@@ -1,0 +1,19 @@
+LICENSE
+  s_0f40bdd54e7c00::t_5e54953e97e74b 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "90a149b2f55cae530e40b07fd9744da2ad839357",
+  "prompts": {},
+  "sessions": {
+    "s_0f40bdd54e7c00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7748766-f12f-4ab5-b962-b20b208cd60d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Gaspard <gaspard@gaspards-macbook.home>"
+    }
+  }
+}
