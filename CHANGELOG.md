@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/verdikt-sh/verdikt/compare/v0.1.0...v0.1.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **task-work:** read a launch run once when its screen gives way mid-read ([a744fa5](https://github.com/verdikt-sh/verdikt/commit/a744fa5e7aee83ebfad0ec80433a22e171786ffe))
+
 ## 0.1.0 (2026-11-29)
 
 
