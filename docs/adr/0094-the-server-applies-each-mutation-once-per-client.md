@@ -25,3 +25,5 @@ status: accepted
 **`sync_seq` is 0 on a row never numbered.** The column is `bigint not null default 0` on the server's synced tables, so a row written without the sync, as the host's repositories do in their Postgres tests, reads as never numbered rather than failing.
 
 Set aside: counting by session (`auth_session`), which a new sign-in would reset; refusing the whole batch on one bad mutation, which would block the outbox for good; one mutation per changed field, which needs a merge the single-writer rule makes useless.
+
+[ADR-0128](0128-only-the-owner-of-a-task-writes-its-documents.md) replaces, for `document.save`, the section on parents: a document's task must be the pusher's own.

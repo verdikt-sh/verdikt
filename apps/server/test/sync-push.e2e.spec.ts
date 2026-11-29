@@ -718,6 +718,43 @@ describe("a pushed mutation, written once and numbered", () => {
     );
   });
 
+  it("refuses a document on a task another member owns, even one shared with the organization, and writes nothing", async () => {
+    const content = `# Alex's plan ${randomUUIDv7()}\n`;
+    await owner.documents.upload({
+      query: { hash: contentHashOf(content) },
+      body: new File([content], "document", {
+        type: "application/octet-stream",
+      }),
+    });
+    const [sharedTask, privateTask] = [randomUUIDv7(), randomUUIDv7()];
+    await alex.client.sync.push({
+      clientId: randomUUIDv7(),
+      mutations: numbered([
+        taskSave(sharedTask),
+        taskSave(privateTask, { visibility: "private" }),
+      ]),
+    });
+    const [onShared, onPrivate] = [randomUUIDv7(), randomUUIDv7()];
+
+    await expect(
+      owner.sync.push({
+        clientId: randomUUIDv7(),
+        mutations: numbered([
+          documentSave({ id: onShared, taskId: sharedTask, content }),
+          documentSave({ id: onPrivate, taskId: privateTask, content }),
+        ]),
+      }),
+    ).resolves.toMatchObject({
+      results: [
+        { status: "refused", code: "SYNC.NOT_OWNER" },
+        { status: "refused", code: "SYNC.PARENT_NOT_FOUND" },
+      ],
+    });
+    await expect(
+      sync.rows("document", [onShared, onPrivate]),
+    ).resolves.toHaveLength(0);
+  });
+
   it.each([
     { declared: true, body: "says its length" },
     { declared: false, body: "comes in chunks" },

@@ -23,3 +23,5 @@ Set aside: the bytes inside the mutation, which a 5 MiB document cannot fit in a
 [ADR-0108](0108-a-shared-folder-copies-a-member-task-s-documents-into-my-worktree.md) makes one exception to the sentence saying the server's copy is never pulled into the files: a member task's documents are copied, read-only, under `.verdikt/shared/` of my worktree.
 
 [ADR-0111](0111-member-documents-are-kept-as-files-on-this-mac.md) makes a second exception to the sentence saying the server's copy is never pulled into the files: each document of a live member task is kept, read-only, under `shared-documents/` of the app's data folder.
+
+[ADR-0128](0128-only-the-owner-of-a-task-writes-its-documents.md) adds a refusal: the server refuses `SYNC.NOT_OWNER` a `document.save` on a task another member owns.

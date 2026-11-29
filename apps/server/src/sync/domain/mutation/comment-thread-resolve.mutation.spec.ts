@@ -23,7 +23,7 @@ describe("a commentThread.resolve mutation", () => {
       name: "commentThread.resolve",
       args: resolveArgs(),
       target: { table: "comment_thread", id: THREAD_ID },
-      parent: { table: "comment_thread", id: THREAD_ID },
+      parent: { table: "comment_thread", id: THREAD_ID, attach: "reader" },
     });
   });
 

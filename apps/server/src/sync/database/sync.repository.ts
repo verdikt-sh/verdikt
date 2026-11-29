@@ -111,11 +111,9 @@ export class SyncRepository {
       if (seen !== null) {
         return seen;
       }
-      if (!(await this.parentFound(trx, toApply))) {
-        return this.refuse(trx, {
-          ...toApply,
-          code: SYNC_REFUSAL_CODES.PARENT_NOT_FOUND,
-        });
+      const parentRefusal = await this.parentRefusal(trx, toApply);
+      if (parentRefusal !== null) {
+        return this.refuse(trx, { ...toApply, code: parentRefusal });
       }
       const write = this.#rows.toWrite(toApply.mutation, {
         organizationId: toApply.organizationId,
@@ -305,17 +303,17 @@ export class SyncRepository {
     return { status: "refused", code: refusal.code };
   }
 
-  private async parentFound(
+  private async parentRefusal(
     trx: SyncTransaction,
     toApply: MutationToApply,
-  ): Promise<boolean> {
+  ): Promise<SyncRefusalCode | null> {
     const { parent } = toApply.mutation;
     if (parent === null) {
-      return true;
+      return null;
     }
     const found = await trx
       .selectFrom(parent.table)
-      .select("id")
+      .select("owner")
       .where("id", "=", parent.id)
       .where("org_id", "=", toApply.organizationId)
       .where((eb) =>
@@ -325,7 +323,12 @@ export class SyncRepository {
         ]),
       )
       .executeTakeFirst();
-    return found !== undefined;
+    if (found === undefined) {
+      return SYNC_REFUSAL_CODES.PARENT_NOT_FOUND;
+    }
+    return parent.attach === "owner" && found.owner !== toApply.memberId
+      ? SYNC_REFUSAL_CODES.NOT_OWNER
+      : null;
   }
 
   private async take(

@@ -31,7 +31,7 @@ describe("a comment.save mutation", () => {
       name: "comment.save",
       args: commentArgs(),
       target: { table: "comment", id: COMMENT_ID },
-      parent: { table: "comment_thread", id: THREAD_ID },
+      parent: { table: "comment_thread", id: THREAD_ID, attach: "reader" },
     });
   });
 

@@ -10,7 +10,7 @@ export interface CommentThreadSaveMutation {
   name: typeof SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE;
   args: CommentThreadSaveArgs;
   target: { table: "comment_thread"; id: string };
-  parent: { table: "task"; id: string };
+  parent: { table: "task"; id: string; attach: "reader" };
 }
 
 export class CommentThreadSaveReader {
@@ -23,7 +23,7 @@ export class CommentThreadSaveReader {
       name: SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE,
       args: parsed.data,
       target: { table: "comment_thread", id: parsed.data.id },
-      parent: { table: "task", id: parsed.data.taskId },
+      parent: { table: "task", id: parsed.data.taskId, attach: "reader" },
     };
   }
 }

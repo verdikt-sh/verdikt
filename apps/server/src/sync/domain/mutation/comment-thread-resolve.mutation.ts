@@ -8,7 +8,7 @@ export interface CommentThreadResolveMutation {
   name: typeof SYNC_MUTATION_NAMES.COMMENT_THREAD_RESOLVE;
   args: CommentThreadResolveArgs;
   target: { table: "comment_thread"; id: string };
-  parent: { table: "comment_thread"; id: string };
+  parent: { table: "comment_thread"; id: string; attach: "reader" };
 }
 
 export class CommentThreadResolveReader {
@@ -21,7 +21,7 @@ export class CommentThreadResolveReader {
       name: SYNC_MUTATION_NAMES.COMMENT_THREAD_RESOLVE,
       args: parsed.data,
       target: { table: "comment_thread", id: parsed.data.id },
-      parent: { table: "comment_thread", id: parsed.data.id },
+      parent: { table: "comment_thread", id: parsed.data.id, attach: "reader" },
     };
   }
 }
