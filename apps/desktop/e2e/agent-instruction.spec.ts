@@ -62,7 +62,7 @@ test("claude starts and resumes with the agent instruction, and Settings shows t
     expect(first.args.slice(-4)).toEqual([FLAG, instruction, "--", PROMPT]);
     expect(instruction.split("\n")[0]).toBe(FIRST_LINE);
     expect(instruction.split("\n").at(-1)).toBe(LAST_LINE);
-    expect(instruction).toContain(".verdikt/tasks/<task>/");
+    expect(instruction).toContain(".verdikt/tasks/ that holds task.md");
     expect(instruction).toContain(LOCKED_COPIES_PARAGRAPH);
 
     const claude = reportedArgv(fakeClaudeState()).map(({ pid }) => pid);
