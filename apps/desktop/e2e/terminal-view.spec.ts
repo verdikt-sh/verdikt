@@ -519,7 +519,7 @@ test.describe("the terminal on the page", () => {
     });
   });
 
-  test("shows the card of a link the program marks, and opens it in the browser on a ⌘-click or a Control-click only", async () => {
+  test("shows the card of a link the program marks, and opens it in the browser on a ⌘-click only, not on a Control-click", async () => {
     await withFakeShell("echo", async (app, page) => {
       await stubOpenExternal(app);
       await openTaskShell(app, page);
@@ -542,9 +542,8 @@ test.describe("the terminal on the page", () => {
 
       await clickHoveredLink(page, "Control");
 
-      await expect
-        .poll(() => openedExternally(app))
-        .toEqual([LINK_URL, LINK_URL]);
+      await page.waitForTimeout(NOTHING_OPENED_MS);
+      expect(await openedExternally(app)).toEqual([LINK_URL]);
     });
   });
 
