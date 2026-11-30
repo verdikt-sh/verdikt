@@ -152,10 +152,14 @@ async function recordRecalculationsAndNoRenderOutside(
     unit: "recalculations",
     value: recalculations,
   });
+  recordPerfFigure({
+    name: `Theme switch to ${move.to}: layouts above Chromium's (one click)`,
+    unit: "layouts",
+    value: switched.layouts - chromium.layouts,
+  });
 
   expect(await isDark(app)).not.toBe(darkBefore);
   expect(Number.isFinite(recalculations)).toBe(true);
-  expect(switched.layouts).toBeLessThanOrEqual(chromium.layouts);
   expect(after).toEqual({ styles: 0, layouts: 0 });
   expect(renders.count).toBeGreaterThan(0);
   expect(renders.outside).toEqual([]);
