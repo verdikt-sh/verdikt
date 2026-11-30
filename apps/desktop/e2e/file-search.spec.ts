@@ -233,8 +233,11 @@ test(
         await expect(
           taskPanel(page).getByText(/No documents yet/),
         ).toBeVisible();
+        await searchFiles(taskPanel(page)).click();
         await expect(
-          taskPanel(page).getByText(/Type to search the \d+ files/),
+          taskPanel(page).getByText(
+            /Type to search the \d+ files? of the worktree/,
+          ),
         ).toBeVisible();
 
         await searchFiles(taskPanel(page)).fill("gide");
