@@ -17,6 +17,7 @@ export interface Figure {
 export interface Comparison {
   figure: Figure;
   main: number | null;
+  recent: readonly number[];
   change: number | null;
   worse: boolean;
 }
@@ -136,38 +137,71 @@ export function figureOfEntry(entry: unknown): Figure | null {
   };
 }
 
-export function lastRecorded(dataJs: string, benchmark: string): Figure[] {
+export const RECENT_RUNS = 5;
+
+export function recentRecorded(
+  dataJs: string,
+  benchmark: string,
+  count = RECENT_RUNS,
+): Map<string, number[]> {
+  const recent = new Map<string, number[]>();
   let data: unknown;
   try {
     data = JSON.parse(dataJs.replace(BENCHMARK_DATA, "").replace(/;\s*$/u, ""));
   } catch {
-    return [];
+    return recent;
   }
-  if (!isJsonObject(data) || !isJsonObject(data.entries)) return [];
+  if (!isJsonObject(data) || !isJsonObject(data.entries)) return recent;
   const runs = data.entries[benchmark];
-  if (!Array.isArray(runs)) return [];
-  const last: unknown = runs.at(-1);
-  if (!isJsonObject(last) || !Array.isArray(last.benches)) return [];
-  return last.benches.flatMap((entry: unknown) => figureOfEntry(entry) ?? []);
+  if (!Array.isArray(runs)) return recent;
+  for (const run of runs.slice(-count)) {
+    if (!isJsonObject(run) || !Array.isArray(run.benches)) continue;
+    for (const entry of run.benches) {
+      const figure = figureOfEntry(entry);
+      if (figure === null) continue;
+      recent.set(figure.name, [
+        ...(recent.get(figure.name) ?? []),
+        figure.value,
+      ]);
+    }
+  }
+  return recent;
+}
+
+export function median(values: readonly number[]): number {
+  const sorted = values.toSorted((first, second) => first - second);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? (sorted[middle] ?? 0)
+    : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
+}
+
+function referenceOf(unit: string, recent: readonly number[]): number | null {
+  if (recent.length === 0) return null;
+  return unit === BYTES ? (recent.at(-1) ?? null) : median(recent);
 }
 
 export function compare(
   current: readonly BenchmarkEntry[],
-  baseline: readonly Figure[],
+  history: ReadonlyMap<string, readonly number[]>,
 ): Comparison[] {
-  const mainValues = new Map(baseline.map(({ name, value }) => [name, value]));
   return current.flatMap((entry) => {
     const figure = figureOfEntry(entry);
     if (figure === null) return [];
-    const main = mainValues.get(figure.name) ?? null;
+    const recent = history.get(figure.name) ?? [];
+    const main = referenceOf(figure.unit, recent);
     const change =
       main === null || main === 0 ? null : (figure.value - main) / main;
     return [
       {
         figure,
         main,
+        recent,
         change,
-        worse: change !== null && change > noiseOf(figure.unit),
+        worse:
+          change === null
+            ? main === 0 && figure.value > 0
+            : change > noiseOf(figure.unit),
       },
     ];
   });

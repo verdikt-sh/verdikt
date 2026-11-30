@@ -5,11 +5,12 @@ import {
   benchmarkOf,
   compare,
   figureOfEntry,
-  lastRecorded,
+  median,
+  recentRecorded,
   recordedFigures,
   sizeFigures,
 } from "./benchmark.mts";
-import { formatValue, reportMarkdown } from "./report.mts";
+import { formatRecent, formatValue, reportMarkdown } from "./report.mts";
 
 test("reads size-limit's checks as sizes in bytes, leaving out any limit", () => {
   const figures = sizeFigures([
@@ -102,21 +103,57 @@ test("files an old entry without extra under sizes when it is in bytes", () => {
   );
 });
 
-test("takes the baseline from the last run of the history file", () => {
+test("keeps each figure's values over the last five runs of the history file, oldest first", () => {
   const dataJs = `window.BENCHMARK_DATA = ${JSON.stringify({
     entries: {
-      Verdikt: [
-        { benches: [{ name: "A", unit: "ms", value: 1 }] },
-        { benches: [{ name: "A", unit: "ms", value: 2 }] },
-      ],
+      Verdikt: [1, 2, 3, 4, 5, 6].map((value) => ({
+        benches: [
+          { name: "A", unit: "ms", value },
+          ...(value === 6 ? [{ name: "New", unit: "ms", value: 9 }] : []),
+        ],
+      })),
     },
   })}`;
 
   assert.deepEqual(
-    lastRecorded(dataJs, "Verdikt").map(({ value }) => value),
-    [2],
+    [...recentRecorded(dataJs, "Verdikt")],
+    [
+      ["A", [2, 3, 4, 5, 6]],
+      ["New", [9]],
+    ],
   );
-  assert.deepEqual(lastRecorded("not a history", "Verdikt"), []);
+  assert.deepEqual([...recentRecorded("not a history", "Verdikt")], []);
+});
+
+test("takes the middle value as the median, or the mean of the two middle ones", () => {
+  assert.equal(median([472, 344, 348]), 348);
+  assert.equal(median([4, 1, 3, 2]), 2.5);
+});
+
+test("compares a time with the median of main's recent runs and a size with its last run", () => {
+  const comparisons = compare(
+    benchmarkOf([
+      { name: "Paint", unit: "ms", value: 668, group: "Web" },
+      { name: "JS", unit: "bytes", value: 100, group: "Sizes" },
+    ]),
+    new Map([
+      ["Paint", [344, 472, 348, 360, 600]],
+      ["JS", [90, 95, 100]],
+    ]),
+  );
+
+  assert.deepEqual(
+    comparisons.map(({ figure, main, recent, worse }) => [
+      figure.name,
+      main,
+      recent,
+      worse,
+    ]),
+    [
+      ["JS", 100, [90, 95, 100], false],
+      ["Paint", 360, [344, 472, 348, 360, 600], true],
+    ],
+  );
 });
 
 test("marks a size past 1 % of growth and a time past 20 % as worse", () => {
@@ -133,12 +170,12 @@ test("marks a size past 1 % of growth and a time past 20 % as worse", () => {
       { name: "Echo", unit: "ms", value: 121, group: "Desktop" },
       { name: "New", unit: "ms", value: 5, group: "Desktop" },
     ]),
-    [
-      { name: "JS", unit: "bytes", value: 100, group: "Sizes" },
-      { name: "CSS", unit: "bytes", value: 100, group: "Sizes" },
-      { name: "Open", unit: "ms", value: 100, group: "Desktop" },
-      { name: "Echo", unit: "ms", value: 100, group: "Desktop" },
-    ],
+    new Map([
+      ["JS", [100]],
+      ["CSS", [100]],
+      ["Open", [100]],
+      ["Echo", [100]],
+    ]),
   );
 
   assert.deepEqual(
@@ -169,20 +206,10 @@ test("writes a comment with one table per group, no budget column, the worse fig
         group: "Desktop times",
       },
     ]),
-    [
-      {
-        name: "JS",
-        unit: "bytes",
-        value: 100_000,
-        group: "Sizes",
-      },
-      {
-        name: "Open",
-        unit: "ms",
-        value: 140,
-        group: "Desktop times",
-      },
-    ],
+    new Map([
+      ["JS", [100_000]],
+      ["Open", [140]],
+    ]),
   );
 
   const markdown = reportMarkdown({
@@ -198,7 +225,7 @@ test("writes a comment with one table per group, no budget column, the worse fig
   assert.ok(markdown.startsWith("<!-- verdikt-perf -->\n"));
   assert.match(
     markdown,
-    /compared with the last figures of `main`\. Nothing here blocks\./u,
+    /compared with `main`: a size with its last run, any other figure with the median of its last 5 runs\. Nothing here blocks\./u,
   );
   assert.doesNotMatch(markdown, /budget/iu);
   assert.doesNotMatch(markdown, /not measured/u);
@@ -217,9 +244,12 @@ test("writes a comment with one table per group, no budget column, the worse fig
   );
   assert.match(
     markdown,
-    /#### Desktop times\n\n\| Measure \| This change \| `main` \| Change \| \|\n/u,
+    /#### Desktop times\n\n\| Measure \| This change \| `main` \| Change \| Last 5 runs of `main` \| \|\n/u,
   );
-  assert.match(markdown, /\| Open \| 150 ms \| 140 ms \| \+7\.1 % \| {2}\|/u);
+  assert.match(
+    markdown,
+    /\| Open \| 150 ms \| 140 ms \| \+7\.1 % \| 140 ms \| {2}\|/u,
+  );
   assert.match(markdown, /\| `pnpm perf`, macOS \| measured \|/u);
   assert.match(markdown, /\| Server boot \| not run \|/u);
 });
@@ -241,4 +271,54 @@ test("formats each unit for a reader", () => {
   assert.equal(formatValue(4.26, "ms"), "4.3 ms");
   assert.equal(formatValue(42.6, "ms"), "43 ms");
   assert.equal(formatValue(0.84, "% of a core"), "0.8 % of a core");
+  assert.equal(formatValue(0, "long tasks"), "0 long tasks");
+  assert.equal(formatValue(3, "long tasks"), "3 long tasks");
+  assert.equal(formatRecent([344, 472.4, 348], "ms"), "344 · 472 · 348 ms");
+  assert.equal(formatRecent([], "ms"), "–");
+});
+
+test("marks a count that rose from zero on main as worse, and keeps zero to zero unchanged", () => {
+  const comparisons = compare(
+    benchmarkOf([
+      { name: "Long tasks", unit: "long tasks", value: 2, group: "Desktop" },
+      { name: "Idle tasks", unit: "long tasks", value: 0, group: "Desktop" },
+    ]),
+    new Map([
+      ["Long tasks", [0]],
+      ["Idle tasks", [0]],
+    ]),
+  );
+
+  assert.deepEqual(
+    comparisons.map(({ figure, main, change, worse }) => [
+      figure.name,
+      main,
+      change,
+      worse,
+    ]),
+    [
+      ["Idle tasks", 0, null, false],
+      ["Long tasks", 0, null, true],
+    ],
+  );
+
+  const markdown = reportMarkdown({
+    comparisons,
+    outcomes: [],
+    sha: "abc123",
+    runUrl: "https://example.test/run",
+  });
+
+  assert.match(
+    markdown,
+    /\*\*Worse than `main` beyond noise:\*\* Long tasks \(from 0\)\./u,
+  );
+  assert.match(
+    markdown,
+    /\| Long tasks \| 2 long tasks \| 0 long tasks \| from 0 \| 0 long tasks \| \*\*worse\*\* \|/u,
+  );
+  assert.match(
+    markdown,
+    /\| Idle tasks \| 0 long tasks \| 0 long tasks \| – \| 0 long tasks \| {2}\|/u,
+  );
 });

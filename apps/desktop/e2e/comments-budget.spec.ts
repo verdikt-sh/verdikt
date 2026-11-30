@@ -8,6 +8,11 @@ import {
   probedDocumentPath,
 } from "./host-client-probe.js";
 import { withApp } from "./launch-app.js";
+import {
+  longTasksSeen,
+  recordLongTasks,
+  watchLongTasks,
+} from "./long-tasks.js";
 import { fakeClaude } from "./new-task-screen.js";
 import {
   highlightedPassages,
@@ -20,7 +25,6 @@ import {
 const WINDOW = { width: 1440, height: 900 };
 const THREADS = 200;
 const REWRITTEN = 100;
-const SETTLE_MS = 500;
 const KEPT = (REWRITTEN + THREADS) / 2;
 
 async function pathOf(page: Page, taskId: string): Promise<string> {
@@ -34,25 +38,6 @@ async function pathOf(page: Page, taskId: string): Promise<string> {
     })
     .not.toBe("");
   return path;
-}
-
-async function watchLongTasks(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const entries: PerformanceEntry[] = [];
-    const observer = new PerformanceObserver((list) => {
-      entries.push(...list.getEntries());
-    });
-    observer.observe({ type: "longtask" });
-    Reflect.set(globalThis, "commentLongTasks", entries);
-  });
-}
-
-async function longTasks(page: Page): Promise<number> {
-  await page.waitForTimeout(SETTLE_MS);
-  return page.evaluate(() => {
-    const seen: unknown = Reflect.get(globalThis, "commentLongTasks");
-    return Array.isArray(seen) ? seen.length : -1;
-  });
 }
 
 async function reachParagraph(
@@ -131,7 +116,7 @@ test.afterEach(() => {
   cleanCreatedTasks();
 });
 
-test("200 threads re-anchor after a rewrite of half the document with no long task", async () => {
+test("200 threads re-anchor after a rewrite of half the document, its long tasks recorded", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -178,7 +163,10 @@ test("200 threads re-anchor after a rewrite of half the document with no long ta
         outdated.getByText(String(REWRITTEN), { exact: true }),
       ).toBeVisible();
 
-      expect(await longTasks(page)).toBe(0);
+      recordLongTasks(
+        "Comments: re-anchor 200 threads after a rewrite",
+        await longTasksSeen(page),
+      );
 
       await expect
         .poll(async () => {

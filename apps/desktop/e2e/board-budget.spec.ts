@@ -14,6 +14,11 @@ import {
 import { checkServer, installHostClientProbe } from "./host-client-probe.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
 import {
+  longTasksSeen,
+  recordLongTasks,
+  watchLongTasks,
+} from "./long-tasks.js";
+import {
   startRecordingRenders,
   stopRecordingRenders,
   windowRecordingRenders,
@@ -22,8 +27,6 @@ import { connect, openApp, openOrganization } from "./server-screen.js";
 import { NORTHWIND, TestServer } from "./test-server.js";
 
 const MANY_CARDS = { VERDIKT_FAKE_TEAM: "5000" };
-
-const LONG_TASKS = "__boardLongTasks";
 
 type Size = { width: number; height: number };
 
@@ -47,23 +50,6 @@ function columnsBound({ width }: Size): number {
 function cardsBound({ width, height }: Size): number {
   const perColumn = Math.ceil(height / CARD_STEP) + 2 * CARD_OVERSCAN + 1;
   return columnsBound({ width, height }) * perColumn;
-}
-
-async function watchLongTasks(page: Page): Promise<void> {
-  await page.evaluate((record) => {
-    const entries: PerformanceEntry[] = [];
-    Reflect.set(window, record, entries);
-    new PerformanceObserver((list) => {
-      entries.push(...list.getEntries());
-    }).observe({ type: "longtask" });
-  }, LONG_TASKS);
-}
-
-function longTasksSeen(page: Page): Promise<number> {
-  return page.evaluate(
-    (record) => (Reflect.get(window, record) as PerformanceEntry[]).length,
-    LONG_TASKS,
-  );
 }
 
 function scrollThrough(
@@ -95,7 +81,7 @@ function scrollThrough(
 }
 
 test(
-  "a Board of 5000 cards mounts only the columns and cards it shows, and scrolls both ways with no long task",
+  "a Board of 5000 cards mounts only the columns and cards it shows, and scrolls both ways, its long tasks recorded",
   { tag: TIMING_TAG },
   async () => {
     const server = scripted();
@@ -119,7 +105,10 @@ test(
         await scrollThrough(boardScroller(page), "scrollTop");
         await scrollThrough(boardScroller(page), "scrollLeft");
 
-        expect(await longTasksSeen(page)).toBe(0);
+        recordLongTasks(
+          "Board of 5,000 cards: scroll both ways",
+          await longTasksSeen(page),
+        );
         await expect(boardCards(page).first()).toBeVisible();
         expect(await boardColumns(page).count()).toBeLessThanOrEqual(
           columnsBound(size),

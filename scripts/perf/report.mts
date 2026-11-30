@@ -13,8 +13,9 @@ import {
   compare,
   type Comparison,
   type Figure,
-  lastRecorded,
   noiseOf,
+  RECENT_RUNS,
+  recentRecorded,
   recordedFigures,
   sizeFigures,
 } from "./benchmark.mts";
@@ -42,25 +43,42 @@ function round(value: number, digits: number): string {
   });
 }
 
-export function formatValue(value: number, unit: string): string {
-  if (unit === "bytes") return `${round(value / 1000, 2)} kB`;
-  if (unit === "ms") return `${round(value, value < 10 ? 1 : 0)} ms`;
-  return `${round(value, 1)} ${unit}`;
+function amountOf(value: number, unit: string): [string, string] {
+  if (unit === "bytes") return [round(value / 1000, 2), "kB"];
+  if (unit === "ms") return [round(value, value < 10 ? 1 : 0), "ms"];
+  return [round(value, 1), unit];
 }
 
-function formatChange(change: number | null): string {
+export function formatValue(value: number, unit: string): string {
+  return amountOf(value, unit).join(" ");
+}
+
+export function formatRecent(values: readonly number[], unit: string): string {
+  if (values.length === 0) return "–";
+  const amounts = values.map((value) => amountOf(value, unit)[0]);
+  return `${amounts.join(" · ")} ${amountOf(0, unit)[1]}`;
+}
+
+function showsRecent(comparisons: readonly Comparison[]): boolean {
+  return comparisons.some(({ figure }) => figure.unit !== "bytes");
+}
+
+function formatChange({ figure, main, change }: Comparison): string {
+  if (main === 0 && figure.value > 0) return "from 0";
   if (change === null) return "–";
   const percent = change * 100;
   const sign = percent > 0 ? "+" : "";
   return `${sign}${round(percent, 1)} %`;
 }
 
-function row({ figure, main, change, worse }: Comparison): string {
+function row(comparison: Comparison, withRecent: boolean): string {
+  const { figure, main, recent, worse } = comparison;
   const cells = [
     figure.name,
     formatValue(figure.value, figure.unit),
     main === null ? "–" : formatValue(main, figure.unit),
-    formatChange(change),
+    formatChange(comparison),
+    ...(withRecent ? [formatRecent(recent, figure.unit)] : []),
     worse ? "**worse**" : "",
   ];
   return `| ${cells.map((cell) => cell.replaceAll("|", "\\|")).join(" | ")} |`;
@@ -83,7 +101,7 @@ export function reportMarkdown({
     MARKER,
     "### Performance and size",
     "",
-    `Measured on ${sha} and compared with the last figures of \`main\`. Nothing here blocks. [The run](${runUrl}).`,
+    `Measured on ${sha} and compared with \`main\`: a size with its last run, any other figure with the median of its last ${RECENT_RUNS} runs. Nothing here blocks. [The run](${runUrl}).`,
     "",
   ];
   if (sizesMissing) {
@@ -93,7 +111,10 @@ export function reportMarkdown({
   if (worse.length > 0) {
     lines.push(
       `**Worse than \`main\` beyond noise:** ${worse
-        .map(({ figure, change }) => `${figure.name} (${formatChange(change)})`)
+        .map(
+          (comparison) =>
+            `${comparison.figure.name} (${formatChange(comparison)})`,
+        )
         .join(", ")}.`,
       "",
     );
@@ -101,12 +122,17 @@ export function reportMarkdown({
   const groups = [...new Set(comparisons.map(({ figure }) => figure.group))];
   for (const group of groups) {
     const rows = comparisons.filter(({ figure }) => figure.group === group);
+    const withRecent = showsRecent(rows);
     lines.push(
       `#### ${group}`,
       "",
-      "| Measure | This change | `main` | Change | |",
-      "| --- | ---: | ---: | ---: | --- |",
-      ...rows.map(row),
+      withRecent
+        ? `| Measure | This change | \`main\` | Change | Last ${RECENT_RUNS} runs of \`main\` | |`
+        : "| Measure | This change | `main` | Change | |",
+      withRecent
+        ? "| --- | ---: | ---: | ---: | ---: | --- |"
+        : "| --- | ---: | ---: | ---: | --- |",
+      ...rows.map((comparison) => row(comparison, withRecent)),
       "",
     );
   }
@@ -175,10 +201,10 @@ function run(): void {
     }),
   ];
   const benchmark = benchmarkOf(figures);
-  const baseline =
+  const history =
     values.baseline === undefined
-      ? []
-      : lastRecorded(readIfPresent(values.baseline), BENCHMARK);
+      ? new Map<string, number[]>()
+      : recentRecorded(readIfPresent(values.baseline), BENCHMARK);
   const outcomes = values.outcome.map((pair) => {
     const [label, result] = pairOf(pair);
     return { label, result };
@@ -191,7 +217,7 @@ function run(): void {
   writeFileSync(
     join(values.out, "report.md"),
     reportMarkdown({
-      comparisons: compare(benchmark, baseline),
+      comparisons: compare(benchmark, history),
       outcomes,
       sha: values.sha,
       runUrl: values["run-url"],

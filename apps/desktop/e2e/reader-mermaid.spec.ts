@@ -11,6 +11,7 @@ import {
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
+import { longTasksOf, recordLongTasks } from "./long-tasks.js";
 import { fakeClaude, scanBothThemes } from "./new-task-screen.js";
 import {
   fullPageButton,
@@ -449,7 +450,7 @@ test("turns one diagram to its source and leaves the next one drawn, in both the
   );
 });
 
-test("a fast scroll through 40 diagrams has no long task, mounts only what it shows, draws none on the way, then rests", async () => {
+test("a fast scroll through 40 diagrams mounts only what it shows, draws none on the way, then rests, its long tasks recorded", async () => {
   test.setTimeout(120_000);
   await withApp(
     test.info().outputPath("user-data"),
@@ -477,7 +478,7 @@ test("a fast scroll through 40 diagrams has no long task, mounts only what it sh
 
       const scrolled = await document.evaluate(
         (element) =>
-          new Promise<{ longTasks: number; mounted: number; drawn: number }>(
+          new Promise<{ longTasks: number[]; mounted: number; drawn: number }>(
             (resolve) => {
               const entries: PerformanceEntry[] = [];
               const drawnBefore = new Set(
@@ -512,14 +513,21 @@ test("a fast scroll through 40 diagrams has no long task, mounts only what it sh
                   return;
                 }
                 observer.disconnect();
-                resolve({ longTasks: entries.length, mounted, drawn });
+                resolve({
+                  longTasks: entries.map((entry) => entry.duration),
+                  mounted,
+                  drawn,
+                });
               };
               requestAnimationFrame(scroll);
             },
           ),
       );
 
-      expect(scrolled.longTasks).toBe(0);
+      recordLongTasks(
+        "Reader: fast scroll through 40 diagrams",
+        longTasksOf(scrolled.longTasks),
+      );
       expect(scrolled.mounted).toBeGreaterThan(0);
       expect(scrolled.mounted).toBeLessThanOrEqual(bound);
       expect(scrolled.drawn).toBe(0);

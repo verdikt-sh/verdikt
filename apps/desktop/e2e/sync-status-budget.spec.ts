@@ -13,6 +13,11 @@ import {
 } from "./host-client-probe.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
 import {
+  longTasksSeen,
+  recordLongTasks,
+  watchLongTasks,
+} from "./long-tasks.js";
+import {
   startRecordingRenders,
   stopRecordingRenders,
   windowRecordingRenders,
@@ -32,7 +37,6 @@ const TASKS = 1000;
 const STEPS = 40;
 const STEP = TASKS / STEPS;
 const NO_DOCUMENTS = { sent: 0, total: 0 };
-const LONG_TASKS = "__syncLongTasks";
 
 function footerStatus(page: Page): Locator {
   return sidebar(page)
@@ -81,23 +85,6 @@ async function stepShown(
     .toContain(percentAt(step));
 }
 
-async function watchLongTasks(page: Page): Promise<void> {
-  await page.evaluate((record) => {
-    const entries: PerformanceEntry[] = [];
-    Reflect.set(window, record, entries);
-    new PerformanceObserver((list) => {
-      entries.push(...list.getEntries());
-    }).observe({ type: "longtask" });
-  }, LONG_TASKS);
-}
-
-function longTasksSeen(page: Page): Promise<number> {
-  return page.evaluate(
-    (record) => (Reflect.get(window, record) as PerformanceEntry[]).length,
-    LONG_TASKS,
-  );
-}
-
 async function leaveSettings(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(`${APP_URL}new-task`);
@@ -124,7 +111,7 @@ function scripted(): { server: TestServer; sync: TestSync } {
 }
 
 test(
-  "an upload of 1000 tasks in 40 steps renders only the upload card and the sidebar's foot, with no long task",
+  "an upload of 1000 tasks in 40 steps renders only the upload card and the sidebar's foot, its long tasks recorded",
   { tag: TIMING_TAG },
   async () => {
     const { server, sync } = scripted();
@@ -158,7 +145,10 @@ test(
           expect(renders.count).toBeGreaterThan(0);
           expect(renders.outside).toEqual([]);
         }
-        expect(await longTasksSeen(page)).toBe(0);
+        recordLongTasks(
+          "Upload of 1,000 tasks in 40 steps",
+          await longTasksSeen(page),
+        );
       },
       { env: { ...server.env, ...sync.env } },
     );

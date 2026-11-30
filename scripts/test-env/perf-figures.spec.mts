@@ -48,3 +48,17 @@ test("leaves out a figure that is not a finite number, or is below zero, as a pr
 
   assert.deepEqual(figuresIn(folder), [{ name: "Kept", unit: "ms", value: 1 }]);
 });
+
+test("keeps a count of zero with its own unit, as a spec that saw no long task records", () => {
+  const folder = join(mkdtempSync(join(tmpdir(), "perf-figures-")), "figures");
+  const env = { VERDIKT_PERF_FIGURES: folder };
+
+  recordPerfFigure(
+    { name: "Long tasks (count)", value: 0, unit: "long tasks" },
+    env,
+  );
+
+  assert.deepEqual(figuresIn(folder), [
+    { name: "Long tasks (count)", unit: "long tasks", value: 0 },
+  ]);
+});

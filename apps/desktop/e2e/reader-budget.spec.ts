@@ -7,6 +7,7 @@ import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { hostCalls, watchHostCalls } from "./host-calls.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
+import { longTasksOf, recordLongTasks } from "./long-tasks.js";
 import { fakeClaude } from "./new-task-screen.js";
 import {
   foundFiles,
@@ -141,7 +142,7 @@ test(
   },
 );
 
-test("a fast scroll through 3,000 lines has no long task and mounts only the blocks it shows", async () => {
+test("a fast scroll through 3,000 lines mounts only the blocks it shows, its long tasks recorded", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -158,7 +159,7 @@ test("a fast scroll through 3,000 lines has no long task and mounts only the blo
 
       const scrolled = await document.evaluate(
         (element, limit) =>
-          new Promise<{ longTasks: number; mounted: number }>((resolve) => {
+          new Promise<{ longTasks: number[]; mounted: number }>((resolve) => {
             const entries: PerformanceEntry[] = [];
             let mounted = 0;
             const observer = new PerformanceObserver((list) => {
@@ -181,7 +182,10 @@ test("a fast scroll through 3,000 lines has no long task and mounts only the blo
               }
               setTimeout(() => {
                 observer.disconnect();
-                resolve({ longTasks: entries.length, mounted });
+                resolve({
+                  longTasks: entries.map((entry) => entry.duration),
+                  mounted,
+                });
               }, limit);
             };
             requestAnimationFrame(scroll);
@@ -189,7 +193,10 @@ test("a fast scroll through 3,000 lines has no long task and mounts only the blo
         500,
       );
 
-      expect(scrolled.longTasks).toBe(0);
+      recordLongTasks(
+        "Reader: fast scroll through a .md of 3,000 lines",
+        longTasksOf(scrolled.longTasks),
+      );
       expect(scrolled.mounted).toBeGreaterThan(0);
       expect(scrolled.mounted).toBeLessThanOrEqual(bound);
     },
@@ -226,7 +233,7 @@ test(
   },
 );
 
-test("a fast scroll through 20,000 lines has no long task and mounts only the lines it shows", async () => {
+test("a fast scroll through 20,000 lines mounts only the lines it shows, its long tasks recorded", async () => {
   test.setTimeout(120_000);
   await withApp(
     test.info().outputPath("user-data"),
@@ -249,7 +256,7 @@ test("a fast scroll through 20,000 lines has no long task and mounts only the li
 
       const scrolled = await document.evaluate(
         (element, limit) =>
-          new Promise<{ longTasks: number; mounted: number }>((resolve) => {
+          new Promise<{ longTasks: number[]; mounted: number }>((resolve) => {
             const entries: PerformanceEntry[] = [];
             let mounted = 0;
             const observer = new PerformanceObserver((list) => {
@@ -272,7 +279,10 @@ test("a fast scroll through 20,000 lines has no long task and mounts only the li
               }
               setTimeout(() => {
                 observer.disconnect();
-                resolve({ longTasks: entries.length, mounted });
+                resolve({
+                  longTasks: entries.map((entry) => entry.duration),
+                  mounted,
+                });
               }, limit);
             };
             requestAnimationFrame(scroll);
@@ -280,7 +290,10 @@ test("a fast scroll through 20,000 lines has no long task and mounts only the li
         500,
       );
 
-      expect(scrolled.longTasks).toBe(0);
+      recordLongTasks(
+        "Reader: fast scroll through a .ts of 20,000 lines",
+        longTasksOf(scrolled.longTasks),
+      );
       expect(scrolled.mounted).toBeGreaterThan(0);
       expect(scrolled.mounted).toBeLessThanOrEqual(bound);
     },

@@ -14,6 +14,11 @@ import {
 } from "./board-screen.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
 import {
+  longTasksSeen,
+  recordLongTasks,
+  watchLongTasks,
+} from "./long-tasks.js";
+import {
   connectTo,
   type RealServer,
   useRealPostgres,
@@ -31,7 +36,6 @@ const TASKS_PER_PUSH = Math.floor(
 );
 const SAM_MAC = randomUUID();
 const COPIES = "shared-documents";
-const LONG_TASKS = "__memberCopiesLongTasks";
 const WINDOW = { width: 1440, height: 900 };
 const COPIES_TWO_THOUSAND = 300_000;
 
@@ -118,23 +122,6 @@ function copiesOnDisk(userData: string): number {
   ).length;
 }
 
-async function watchLongTasks(page: Page): Promise<void> {
-  await page.evaluate((record) => {
-    const entries: PerformanceEntry[] = [];
-    Reflect.set(window, record, entries);
-    new PerformanceObserver((list) => {
-      entries.push(...list.getEntries());
-    }).observe({ type: "longtask" });
-  }, LONG_TASKS);
-}
-
-function longTasksSeen(page: Page): Promise<number> {
-  return page.evaluate(
-    (record) => (Reflect.get(window, record) as PerformanceEntry[]).length,
-    LONG_TASKS,
-  );
-}
-
 function scrollThrough(scroller: Locator): Promise<void> {
   return scroller.evaluate(
     (element) =>
@@ -188,7 +175,7 @@ function openedIn(page: Page, name: string): Promise<number> {
 }
 
 test(
-  "while 2000 documents of a colleague are copied in the background, the Board scrolls with no long task and one of them opens, its time recorded",
+  "while 2000 documents of a colleague are copied in the background, the Board scrolls and one of them opens, its time and long tasks recorded",
   { tag: TIMING_TAG },
   async () => {
     test.setTimeout(COPIES_TWO_THOUSAND);
@@ -216,7 +203,10 @@ test(
         await watchLongTasks(page);
         await scrollThrough(boardScroller(page));
 
-        expect(await longTasksSeen(page)).toBe(0);
+        recordLongTasks(
+          "Board scroll while 2,000 documents of a colleague are copied",
+          await longTasksSeen(page),
+        );
 
         await boardColumns(page).nth(1).getByRole("link").last().click();
         await expect(

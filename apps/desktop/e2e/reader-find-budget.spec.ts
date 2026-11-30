@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
@@ -40,6 +40,10 @@ function research(lines: number): string {
   return text.join("\n");
 }
 
+async function terminalTookTheFocus(page: Page): Promise<void> {
+  await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+}
+
 test(
   "a keystroke in the find bar updates its counter on a .md of 3,000 lines, its time recorded",
   { tag: TIMING_TAG },
@@ -51,6 +55,7 @@ test(
         await page.setViewportSize(WINDOW);
         const { taskFolder } = await createTask(app, page, "Find fast");
         writeTaskDocument(taskFolder, "research.md", research(3000));
+        await terminalTookTheFocus(page);
         await taskDocumentRow(page, "research.md").getByRole("link").click();
         await expect(reader(page, "research.md")).toBeVisible();
         await sendKeys(app, chord("f", ["meta"]));
@@ -87,15 +92,20 @@ test(
             subtree: true,
           });
         }, WAITS);
-        await page.keyboard.type(
-          EVERY_KEYSTROKE_CHANGES_THE_COUNT.slice(1).join(""),
-          { delay: 120 },
-        );
-        await expect(bar).toContainText("of");
-        const waits = await page.evaluate(
-          (record) => Reflect.get(window, record) as number[],
-          WAITS,
-        );
+        const waitsSoFar = (): Promise<number[]> =>
+          page.evaluate(
+            (record) => Reflect.get(window, record) as number[],
+            WAITS,
+          );
+        for (const [index, letter] of EVERY_KEYSTROKE_CHANGES_THE_COUNT.slice(
+          1,
+        ).entries()) {
+          await page.keyboard.type(letter);
+          await expect
+            .poll(async () => (await waitsSoFar()).length)
+            .toBe(index + 1);
+        }
+        const waits = await waitsSoFar();
         const slowest = Math.max(-1, ...waits);
         recordPerfFigure({
           name: "Reader find: count after a keystroke (max of 6)",

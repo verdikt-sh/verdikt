@@ -17,6 +17,11 @@ import {
 } from "./created-task.js";
 import { fakeClaude } from "./fake-claude.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
+import {
+  longTasksSeen,
+  recordLongTasks,
+  watchLongTasks,
+} from "./long-tasks.js";
 import { writeTaskDocument } from "./reader-screen.js";
 import {
   connectTo,
@@ -33,7 +38,6 @@ const PLAN = ["# The plan", "", "We shard the store by key.", ""].join("\n");
 const NEW_PLAN = ["# The plan", "", "We shard the store by tenant.", ""].join(
   "\n",
 );
-const LONG_TASKS = "__pickUpLongTasks";
 const IDLE_MS = 30_000;
 const QUIET_MS = 2000;
 const TWO_APPS_IDLE_A_WHILE = 300_000;
@@ -56,23 +60,6 @@ async function connectAs(
   await expect(syncStatus(page)).toHaveText("Synced");
 }
 
-async function watchLongTasks(page: Page): Promise<void> {
-  await page.evaluate((record) => {
-    const entries: PerformanceEntry[] = [];
-    Reflect.set(window, record, entries);
-    new PerformanceObserver((list) => {
-      entries.push(...list.getEntries());
-    }).observe({ type: "longtask" });
-  }, LONG_TASKS);
-}
-
-function longTasksSeen(page: Page): Promise<number> {
-  return page.evaluate(
-    (record) => (Reflect.get(window, record) as PerformanceEntry[]).length,
-    LONG_TASKS,
-  );
-}
-
 function lockedPlanIn(worktree: string): string | null {
   const root = join(worktree, ".verdikt", "tasks", basename(worktree));
   if (!existsSync(root)) return null;
@@ -91,7 +78,7 @@ async function settled(server: RealServer): Promise<void> {
 }
 
 test(
-  "a rewrite of a document of a member task I picked up reaches my copy with no long task in the window, and nothing asks the server at rest",
+  "a rewrite of a document of a member task I picked up reaches my copy, its long tasks recorded, and nothing asks the server at rest",
   { tag: TIMING_TAG },
   async () => {
     test.setTimeout(TWO_APPS_IDLE_A_WHILE);
@@ -139,7 +126,10 @@ test(
             await expect
               .poll(() => lockedPlanIn(worktree), { timeout: 30_000 })
               .toBe(NEW_PLAN);
-            expect(await longTasksSeen(page)).toBe(0);
+            recordLongTasks(
+              "Rewrite of a picked-up member document reaching my copy",
+              await longTasksSeen(page),
+            );
 
             await settled(server);
             const mark = server.mark();

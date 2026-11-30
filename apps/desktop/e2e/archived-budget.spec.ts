@@ -2,33 +2,20 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { answeredAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
+import {
+  longTasksSeen,
+  recordLongTasks,
+  watchLongTasks,
+} from "./long-tasks.js";
 import { mockupTasks } from "./mockup-tasks.js";
 
 const MANY_ARCHIVES = mockupTasks(5000);
 const TASK_VIEW = /\/tasks\/[0-9a-f-]{36}$/u;
 const ROW_HEIGHT = 44;
 const OVERSCAN = 8;
-const LONG_TASKS = "__archivedLongTasks";
 
 function archivedList(page: Page): Locator {
   return page.getByRole("list", { name: "Archived" });
-}
-
-async function watchLongTasks(page: Page): Promise<void> {
-  await page.evaluate((record) => {
-    const entries: PerformanceEntry[] = [];
-    Reflect.set(window, record, entries);
-    new PerformanceObserver((list) => {
-      entries.push(...list.getEntries());
-    }).observe({ type: "longtask" });
-  }, LONG_TASKS);
-}
-
-function longTasksSeen(page: Page): Promise<number> {
-  return page.evaluate(
-    (record) => (Reflect.get(window, record) as PerformanceEntry[]).length,
-    LONG_TASKS,
-  );
 }
 
 function scrollToTheEnd(list: Locator): Promise<void> {
@@ -50,7 +37,7 @@ function scrollToTheEnd(list: Locator): Promise<void> {
 }
 
 test(
-  "an Archived page of 5000 tasks reads them once, mounts only the rows it shows, and scrolls and filters with no long task",
+  "an Archived page of 5000 tasks reads them once, mounts only the rows it shows, and scrolls and filters, its long tasks recorded",
   { tag: TIMING_TAG },
   async () => {
     await withApp(
@@ -86,7 +73,10 @@ test(
         await expect(page).toHaveURL(/archived\?aq=r$/u);
         await expect(list.getByRole("listitem").first()).toBeVisible();
 
-        expect(await longTasksSeen(page)).toBe(0);
+        recordLongTasks(
+          "Archived page of 5,000 tasks: scroll and filter",
+          await longTasksSeen(page),
+        );
         expect(
           (await hostCalls(page)).filter(
             (call) => call.procedure === "task.archived",

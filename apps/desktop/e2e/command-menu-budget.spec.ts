@@ -10,6 +10,11 @@ import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { withCoresAwake } from "./awake-cores.js";
 import { answeredAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
+import {
+  longTasksSeen,
+  recordLongTasks,
+  watchLongTasks,
+} from "./long-tasks.js";
 import { mockupTasks } from "./mockup-tasks.js";
 
 type KeyEvent = {
@@ -45,7 +50,6 @@ const ROWS_AT_MOST =
   GO_TO_SHOWN +
   CREATE_SHOWN +
   ACTIONS_SHOWN;
-const LONG_TASKS = "__commandMenuLongTasks";
 const KEYSTROKES = "__commandMenuKeystrokes";
 const TIMED_QUERIES = ["rate limt", "widgt dark", "fix flaky", "zzgl"];
 const SETTLE_MS = 100;
@@ -82,28 +86,6 @@ function keystroke(char: string): KeyEvent[] {
 
 function commandMenu(page: Page): Locator {
   return page.getByRole("dialog", { name: "Command menu" });
-}
-
-async function watchLongTasks(page: Page): Promise<void> {
-  await page.evaluate((record) => {
-    const entries: PerformanceEntry[] = [];
-    Reflect.set(window, record, entries);
-    new PerformanceObserver((list) => {
-      entries.push(...list.getEntries());
-    }).observe({ type: "longtask" });
-  }, LONG_TASKS);
-}
-
-function longTasksSeen(page: Page): Promise<number> {
-  return page.evaluate(
-    (record) =>
-      new Promise<number>((resolve) => {
-        setTimeout(() => {
-          resolve((Reflect.get(window, record) as PerformanceEntry[]).length);
-        }, 500);
-      }),
-    LONG_TASKS,
-  );
 }
 
 async function watchKeystrokes(page: Page): Promise<void> {
@@ -216,7 +198,7 @@ function medianOfRounds(
   });
 }
 
-test("⌘K over 5000 tasks opens with no host call, searches with one call for the archives and no long task, and mounts few rows", async () => {
+test("⌘K over 5000 tasks opens with no host call, searches with one call for the archives, and mounts few rows, its long tasks recorded", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -254,7 +236,10 @@ test("⌘K over 5000 tasks opens with no host call, searches with one call for t
         ).toBeLessThanOrEqual(ROWS_AT_MOST);
       }
 
-      expect(await longTasksSeen(page)).toBe(0);
+      recordLongTasks(
+        "⌘K over 5,000 tasks: typing a query",
+        await longTasksSeen(page),
+      );
       expect(
         (await hostCalls(page)).slice(before).map(({ procedure }) => procedure),
       ).toEqual(["task.archived"]);

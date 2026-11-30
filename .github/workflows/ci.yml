@@ -246,8 +246,8 @@ jobs:
           gh api -H "Accept: application/vnd.github.raw" \
             "repos/$GITHUB_REPOSITORY/contents/perf/data.js?ref=gh-pages" \
             > "$RUNNER_TEMP/data.js" 2> /dev/null || : > "$RUNNER_TEMP/data.js"
-      # Merges every figure into benchmark.json and compares it with the last
-      # run on main; docs/agents/testing.md gives the noise thresholds.
+      # Merges every figure into benchmark.json and compares it with main's
+      # recent runs; docs/agents/testing.md gives the noise thresholds.
       - name: Write the report
         env:
           PERF: ${{ needs.perf.outputs.perf }}

@@ -21,6 +21,10 @@ function offers(page: Page) {
   return taskPanel(page).getByRole("list", { name: OFFERS });
 }
 
+function worktreeFooter(page: Page) {
+  return taskPanel(page).getByText(/^Type to search the /u);
+}
+
 function offersTitle(page: Page) {
   return taskPanel(page)
     .getByRole("presentation")
@@ -37,7 +41,7 @@ async function warmTooltips(page: Page): Promise<void> {
   ).toHaveCount(0);
 }
 
-test("an offer that arrives renders nothing outside the group of offers", async () => {
+test("an offer that arrives renders nothing outside the group of offers and the worktree's file count", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -49,6 +53,7 @@ test("an offer that arrives renders nothing outside the group of offers", async 
       await expect(offers(page).getByRole("listitem")).toHaveCount(1);
 
       await warmTooltips(page);
+      await expect(worktreeFooter(page)).toContainText("the 2 files");
       await startRecordingRenders(page);
       await page.keyboard.type("tool-write docs/second.md");
       await page.keyboard.press("Enter");
@@ -57,9 +62,11 @@ test("an offer that arrives renders nothing outside the group of offers", async 
       );
       await expect(offers(page).getByRole("listitem")).toHaveCount(2);
       await expect(offersTitle(page)).toHaveText(`${OFFERS}2`);
+      await expect(worktreeFooter(page)).toContainText("the 3 files");
       const renders = await stopRecordingRenders(page, [
         offers(page),
         offersTitle(page),
+        worktreeFooter(page),
       ]);
 
       expect(renders.count).toBeGreaterThan(0);

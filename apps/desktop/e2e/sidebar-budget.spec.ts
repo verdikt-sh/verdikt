@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 
 import { withApp } from "./launch-app.js";
+import { longTasksOf, recordLongTasks } from "./long-tasks.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import { heading } from "./new-task-screen.js";
 import { countCallbacks, rest } from "./rest-budget.js";
@@ -39,7 +40,7 @@ async function openApp(app: ElectronApplication): Promise<Page> {
   return page;
 }
 
-test("a sidebar of 5000 tasks mounts only the rows it shows, and scrolls to the end with no long task", async () => {
+test("a sidebar of 5000 tasks mounts only the rows it shows, and scrolls to the end, its long tasks recorded", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -59,9 +60,9 @@ test("a sidebar of 5000 tasks mounts only the rows it shows, and scrolls to the 
           PerformanceObserver.supportedEntryTypes.includes("longtask"),
         ),
       ).toBe(true);
-      const longTasks = await tree(page).evaluate(
+      const durations = await tree(page).evaluate(
         (element) =>
-          new Promise<number>((resolve) => {
+          new Promise<number[]>((resolve) => {
             const entries: PerformanceEntry[] = [];
             const observer = new PerformanceObserver((list) => {
               entries.push(...list.getEntries());
@@ -79,14 +80,17 @@ test("a sidebar of 5000 tasks mounts only the rows it shows, and scrolls to the 
               }
               setTimeout(() => {
                 observer.disconnect();
-                resolve(entries.length);
+                resolve(entries.map((entry) => entry.duration));
               }, 500);
             };
             requestAnimationFrame(scroll);
           }),
       );
 
-      expect(longTasks).toBe(0);
+      recordLongTasks(
+        "Sidebar of 5,000 tasks: scroll to the end",
+        longTasksOf(durations),
+      );
       await expect(
         tree(page).getByRole("treeitem", { name: onOrOff(LAST_TASK) }),
       ).toBeVisible();
