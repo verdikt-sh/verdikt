@@ -22,7 +22,6 @@
         --grid: #efeff2;
         --line: #5e6ad2;
         --point: #5e6ad2;
-        --budget: #a0a0aa;
         --worse: #d1453b;
         --worse-bg: #fdf0ef;
         --better: #2f8a57;
@@ -40,7 +39,6 @@
           --grid: #222227;
           --line: #8b93ff;
           --point: #8b93ff;
-          --budget: #6e6e78;
           --worse: #ff6b61;
           --worse-bg: #2a1716;
           --better: #4cc384;
@@ -58,7 +56,6 @@
         --grid: #222227;
         --line: #8b93ff;
         --point: #8b93ff;
-        --budget: #6e6e78;
         --worse: #ff6b61;
         --worse-bg: #2a1716;
         --better: #4cc384;
@@ -253,9 +250,6 @@
         color: var(--text);
         font-weight: 600;
       }
-      .chart.over .latest {
-        color: var(--worse);
-      }
       .chart svg {
         display: block;
         width: 100%;
@@ -351,11 +345,6 @@
         return bench.unit === "bytes" ? "Sizes" : "Other";
       }
 
-      function budgetOf(bench) {
-        const budget = extraOf(bench).budget;
-        return typeof budget === "number" ? budget : null;
-      }
-
       function number(value, digits) {
         return value.toLocaleString("en-US", { maximumFractionDigits: digits });
       }
@@ -432,12 +421,7 @@
             }
             const figure = byName.get(bench.name);
             figure.group = groupOf(bench);
-            figure.points.push({
-              index,
-              run,
-              value: bench.value,
-              budget: budgetOf(bench),
-            });
+            figure.points.push({ index, run, value: bench.value });
           }
         });
         return [...byName.values()];
@@ -527,17 +511,8 @@
 
       function scale(points) {
         const values = points.map((point) => point.value);
-        let low = Math.min(...values);
-        let high = Math.max(...values);
-        const budgets = points.map((point) => point.budget).filter((b) => b !== null);
-        // Zoom on the data; bring the budget in only when it sits close to it.
-        for (const budget of budgets) {
-          const span = Math.max(high - low, high * 0.05);
-          if (budget >= low - span && budget <= high + span) {
-            low = Math.min(low, budget);
-            high = Math.max(high, budget);
-          }
-        }
+        const low = Math.min(...values);
+        const high = Math.max(...values);
         if (high === low) {
           const pad = Math.abs(high) * 0.05 || 1;
           return [low - pad, high + pad];
@@ -597,33 +572,6 @@
           chart.append(label);
         }
 
-        const inRange = (value) => value >= low && value <= high;
-        let budgetPath = "";
-        figure.points.forEach((point, at) => {
-          if (point.budget === null || !inRange(point.budget)) return;
-          const previous = figure.points[at - 1];
-          const joined =
-            previous?.budget !== null &&
-            previous !== undefined &&
-            inRange(previous.budget);
-          budgetPath += `${joined ? "L" : "M"}${x(point.index)},${y(point.budget)}`;
-        });
-        if (budgetPath !== "" && figure.points.filter((p) => p.budget !== null).length === 1) {
-          const only = figure.points.find((p) => p.budget !== null);
-          budgetPath = `M${PAD.left},${y(only.budget)}L${width - PAD.right},${y(only.budget)}`;
-        }
-        if (budgetPath !== "") {
-          chart.append(
-            svg("path", {
-              d: budgetPath,
-              fill: "none",
-              stroke: "var(--budget)",
-              "stroke-dasharray": "4 3",
-              "stroke-width": 1,
-            }),
-          );
-        }
-
         chart.append(
           svg("path", {
             d: figure.points
@@ -645,15 +593,13 @@
           "stroke-width": 2,
           visibility: "hidden",
         });
-        for (const point of figure.points) {
-          const over = point.budget !== null && point.value > point.budget;
-          if (!showDots && !over) continue;
+        for (const point of showDots ? figure.points : []) {
           chart.append(
             svg("circle", {
               cx: x(point.index),
               cy: y(point.value),
-              r: over ? 3 : 2,
-              fill: over ? "var(--worse)" : "var(--point)",
+              r: 2,
+              fill: "var(--point)",
             }),
           );
         }
@@ -673,9 +619,6 @@
           highlight.setAttribute("visibility", "visible");
           tooltip.replaceChildren(
             element("span", { class: "value" }, format(nearest.value, figure.unit)),
-            nearest.budget === null
-              ? ""
-              : element("span", { class: "date" }, ` · budget ${format(nearest.budget, figure.unit)}`),
             element("span", { class: "message" }, firstLine(nearest.run.commit?.message)),
             commitLink(nearest.run),
             element("span", { class: "date" }, ` · ${when(nearest.run)}`),
@@ -725,19 +668,15 @@
           root.append(element("section", {}, element("h2", {}, group), grid));
           for (const figure of members) {
             const last = figure.points.at(-1);
-            const over = last.budget !== null && last.value > last.budget;
             const tooltip = element("div", { class: "tooltip", hidden: "" });
             const card = element(
               "div",
-              { class: `card chart${over ? " over" : ""}` },
+              { class: "card chart" },
               element("h3", {}, figure.name),
               element(
                 "div",
                 { class: "figures" },
                 element("span", { class: "latest" }, format(last.value, figure.unit)),
-                last.budget === null
-                  ? ""
-                  : element("span", {}, `budget ${format(last.budget, figure.unit)}`),
                 element(
                   "span",
                   {},

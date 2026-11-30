@@ -22,7 +22,7 @@
     "test:e2e": "node ../../scripts/dev/playwright-test.mts --needs dist/index.html --needs-browser chromium --built-from src --built-from ../../packages -- --project=chromium",
     "test:e2e:all": "pnpm run test:e2e",
     "perf": "node ../../scripts/dev/playwright-test.mts --needs dist/index.html --needs-browser chromium --built-from src --built-from ../../packages -- --project=perf",
-    "test:size": "vite build && size-limit",
+    "size": "vite build && size-limit",
     "clean": "rm -rf .turbo dist"
   },
   "dependencies": {

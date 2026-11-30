@@ -4,7 +4,7 @@ status: accepted
 
 # 0066 — A lazy feature's styles travel with its chunk
 
-The web app has one Tailwind root, `src/index.css`, and Tailwind scans every file under `src/` but the specs for classes; each root excludes `*.spec.{ts,tsx}` with `@source not`, so a word in a test title never reaches a stylesheet. A component loaded with `import()` therefore still puts its classes into the one stylesheet the first screen loads, and that stylesheet has a budget of 17 kB gzip (`apps/web/.size-limit.ts`). When the ⌘K menu was built the initial stylesheet weighed 16,997 bytes: the menu's 38 classes that no other screen uses brought it to 17,490.
+The web app has one Tailwind root, `src/index.css`, and Tailwind scans every file under `src/` but the specs for classes; each root excludes `*.spec.{ts,tsx}` with `@source not`, so a word in a test title never reaches a stylesheet. A component loaded with `import()` therefore still puts its classes into the one stylesheet the first screen loads, and that stylesheet then had a budget of 17 kB gzip (`apps/web/.size-limit.ts`), since dropped (ADR-0142). When the ⌘K menu was built the initial stylesheet weighed 16,997 bytes: the menu's 38 classes that no other screen uses brought it to 17,490.
 
 **Decision: a lazy feature may own a second Tailwind root, a stylesheet its lazy component imports, so Vite attaches it to the feature's chunk and the initial stylesheet does not grow.** For the command menu:
 

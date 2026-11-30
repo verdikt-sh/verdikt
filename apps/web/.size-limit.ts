@@ -64,7 +64,6 @@ export default [
   {
     name: "initial JS",
     path: chunks.map((chunk) => `dist/${chunk.file}`),
-    limit: "240 kB",
     gzip: true,
   },
   {
@@ -72,7 +71,6 @@ export default [
     path: [...new Set(chunks.flatMap((chunk) => chunk.css))].map(
       (file) => `dist/${file}`,
     ),
-    limit: "19.9 kB",
     gzip: true,
   },
 ];

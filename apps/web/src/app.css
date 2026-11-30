@@ -1,6 +1,7 @@
 @import "./index.css";
 @source not "./features/command-menu";
 @source not "./components/ui/command.tsx";
+@source not "./components/ui/tab-strip.tsx";
 @source not "./features/reader/components/markdown/{block-view,callout-block,change-card,code-block,frontmatter-block,rendered-view,safe-html,table-block,unit-counts}.tsx";
 @source not "./features/reader/components/toc";
 @source not "./features/reader/components/source";

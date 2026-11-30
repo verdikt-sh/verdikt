@@ -11,6 +11,7 @@ import {
   isLocalUrl,
   opensForWriting,
   takeViolations,
+  writableFolders,
 } from "./guards.mts";
 
 const ROOTS = { home: "/me", allowed: ["/me/git/repo"] };
@@ -23,6 +24,23 @@ test("a write under the real home is forbidden, outside it or in the repo is not
   assert.equal(forbiddenWrite("/tmp/a", ROOTS), false);
   assert.equal(forbiddenWrite("/meow/a", ROOTS), false);
   assert.equal(forbiddenWrite(3, ROOTS), false);
+});
+
+test("the folder VERDIKT_PERF_FIGURES names is writable, even under the real home", () => {
+  const figures = "/me/work/_temp/perf-figures";
+  const roots = {
+    home: "/me",
+    allowed: writableFolders("/me/git/repo", { VERDIKT_PERF_FIGURES: figures }),
+  };
+
+  assert.deepEqual(roots.allowed, ["/me/git/repo", figures]);
+  assert.equal(forbiddenWrite(`${figures}/123.jsonl`, roots), false);
+  assert.equal(forbiddenWrite("/me/work/_temp/other", roots), true);
+  assert.deepEqual(writableFolders("/me/git/repo", {}), ["/me/git/repo"]);
+  assert.deepEqual(
+    writableFolders("/me/git/repo", { VERDIKT_PERF_FIGURES: "" }),
+    ["/me/git/repo"],
+  );
 });
 
 test("only the flags that write count", () => {

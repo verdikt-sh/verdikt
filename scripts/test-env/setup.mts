@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { installGuards } from "./guards.mts";
+import { installGuards, writableFolders } from "./guards.mts";
 import { isolatedTestEnv, prepareTestHome, realHome } from "./isolated-env.mts";
 
 declare global {
@@ -23,7 +23,10 @@ export function prepareTestEnv(): void {
   process.on("exit", () => {
     rmSync(home, { recursive: true, force: true });
   });
-  installGuards({ home: realHome(), allowed: [REPO_ROOT] });
+  installGuards({
+    home: realHome(),
+    allowed: writableFolders(REPO_ROOT, process.env),
+  });
 }
 
 prepareTestEnv();

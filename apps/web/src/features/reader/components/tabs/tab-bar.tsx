@@ -1,3 +1,4 @@
+import "~/features/reader/components/tabs/tab-bar.css";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import {
@@ -78,7 +79,7 @@ export function TabBar({
     if (doc !== null) bringShownTabIntoView(strip.current);
   }, [doc]);
   return (
-    <>
+    <div data-tab-bar="" className="contents">
       <TabStrip
         ref={attach}
         aria-label="Open files"
@@ -100,6 +101,6 @@ export function TabBar({
         ))}
       </TabStrip>
       <LiftedTab drag={drag} />
-    </>
+    </div>
   );
 }

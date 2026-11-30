@@ -3,6 +3,8 @@ import { syncBuiltinESMExports } from "node:module";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { perfFiguresFolder } from "./perf-figures.mts";
+
 interface Guards {
   takeViolations: () => string[];
 }
@@ -11,6 +13,8 @@ interface Roots {
   home: string;
   allowed: readonly string[];
 }
+
+type Environment = Readonly<Record<string, string | undefined>>;
 
 type Check = (target: unknown, operation: string) => void;
 
@@ -67,6 +71,11 @@ export function forbiddenWrite(
   return (
     isInside(path, home) && !allowed.some((folder) => isInside(path, folder))
   );
+}
+
+export function writableFolders(repoRoot: string, env: Environment): string[] {
+  const figures = perfFiguresFolder(env);
+  return figures === null ? [repoRoot] : [repoRoot, figures];
 }
 
 export function opensForWriting(flags: unknown): boolean {

@@ -101,7 +101,7 @@ jobs:
           turbo-cache: integration
       - run: pnpm test:integration
       - run: pnpm test:compose
-      - name: Time the built server's boot (never blocks)
+      - name: Measure the built server's boot (never blocks ci-ok)
         id: server-perf
         continue-on-error: true
         env:
@@ -146,14 +146,43 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # Performance is tracked, not budgeted (ADR-0142): this job only measures,
+  # and ci-ok does not need it. It still goes red when size-limit fails or
+  # writes no size, so a broken measure shows.
+  size:
+    name: bundle size
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          turbo-cache: size
+      - name: Measure the web app's initial bundle
+        run: |
+          pnpm exec turbo run build --filter=web
+          mkdir -p "$RUNNER_TEMP/size"
+          pnpm --silent --filter web exec size-limit --json > "$RUNNER_TEMP/size/size.json"
+          jq -e 'type == "array" and length > 0 and all(.[]; (.size | type) == "number")' "$RUNNER_TEMP/size/size.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: size
+          path: ${{ runner.temp }}/size/size.json
+          retention-days: 14
+
+  # Performance is tracked, not budgeted (ADR-0142): no figure has a ceiling,
+  # and ci-ok does not need this job. It goes red only when a measure breaks
+  # or a spec's functional check fails.
   perf:
-    name: performance and size
+    name: performance
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: macos-15
     timeout-minutes: 60
     outputs:
       perf: ${{ steps.perf.outcome }}
-      size: ${{ steps.size.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -168,9 +197,8 @@ jobs:
           path: ~/Library/Caches/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm exec playwright install chromium
-      - name: Time budgets, apart from the server's (never blocks)
+      - name: Measure every figure apart from the server's
         id: perf
-        continue-on-error: true
         env:
           VERDIKT_PERF_FIGURES: ${{ runner.temp }}/perf-figures
         run: pnpm exec turbo run perf --continue --concurrency=1 --filter=!server
@@ -181,24 +209,10 @@ jobs:
           path: ${{ runner.temp }}/perf-figures/
           retention-days: 14
           if-no-files-found: ignore
-      - name: Measure the web app's initial bundle (never blocks)
-        id: size
-        continue-on-error: true
-        run: |
-          pnpm exec turbo run build --filter=web
-          mkdir -p "$RUNNER_TEMP/size"
-          pnpm --silent --filter web exec size-limit --json > "$RUNNER_TEMP/size/size.json" || true
-          jq -e 'type == "array" and length > 0' "$RUNNER_TEMP/size/size.json"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ steps.size.outcome == 'success' }}
-        with:
-          name: size
-          path: ${{ runner.temp }}/size/size.json
-          retention-days: 14
 
   perf-report:
     name: performance report
-    needs: [integration, perf]
+    needs: [integration, perf, size]
     if: ${{ always() && (!github.event.repository.private || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -237,7 +251,6 @@ jobs:
       - name: Write the report
         env:
           PERF: ${{ needs.perf.outputs.perf }}
-          SIZE: ${{ needs.perf.outputs.size }}
           SERVER_PERF: ${{ needs.integration.outputs.server-perf }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -250,7 +263,6 @@ jobs:
             --baseline "$RUNNER_TEMP/data.js" \
             --sha "$HEAD_SHA" \
             --run-url "$RUN_URL" \
-            --outcome "Bundle size=$SIZE" \
             --outcome "\`pnpm perf\`, macOS=$PERF" \
             --outcome "The built server's boot, Linux=$SERVER_PERF" \
             --out report

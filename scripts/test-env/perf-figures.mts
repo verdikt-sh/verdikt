@@ -6,30 +6,28 @@ type Environment = Readonly<Record<string, string | undefined>>;
 export interface PerfFigureInput {
   name: string;
   value: number;
-  budget: number;
   unit?: string;
 }
 
 const FIGURES_VARIABLE = "VERDIKT_PERF_FIGURES";
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 
+export function perfFiguresFolder(env: Environment): string | null {
+  const folder = env[FIGURES_VARIABLE];
+  return folder === undefined || folder === ""
+    ? null
+    : resolve(REPO_ROOT, folder);
+}
+
 export function recordPerfFigure(
-  { name, value, budget, unit = "ms" }: PerfFigureInput,
+  { name, value, unit = "ms" }: PerfFigureInput,
   env: Environment = process.env,
 ): void {
-  const folder = env[FIGURES_VARIABLE];
-  if (
-    folder === undefined ||
-    folder === "" ||
-    !Number.isFinite(value) ||
-    value < 0
-  ) {
-    return;
-  }
-  const absolute = resolve(REPO_ROOT, folder);
-  mkdirSync(absolute, { recursive: true });
+  const folder = perfFiguresFolder(env);
+  if (folder === null || !Number.isFinite(value) || value < 0) return;
+  mkdirSync(folder, { recursive: true });
   appendFileSync(
-    join(absolute, `${String(process.pid)}.jsonl`),
-    `${JSON.stringify({ name, unit, value, budget })}\n`,
+    join(folder, `${String(process.pid)}.jsonl`),
+    `${JSON.stringify({ name, unit, value })}\n`,
   );
 }

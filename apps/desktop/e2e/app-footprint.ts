@@ -102,15 +102,11 @@ async function coreShareOver(
 
 export async function coreShareAtRest(
   app: ElectronApplication,
-  rest: { windowMs: number; below: number; windows: number },
+  rest: { windowMs: number; windows: number },
 ): Promise<number> {
   let share = Number.POSITIVE_INFINITY;
-  for (
-    let window = 0;
-    window < rest.windows && share >= rest.below;
-    window += 1
-  ) {
-    share = await coreShareOver(app, rest.windowMs);
+  for (let window = 0; window < rest.windows; window += 1) {
+    share = Math.min(share, await coreShareOver(app, rest.windowMs));
   }
   return share;
 }

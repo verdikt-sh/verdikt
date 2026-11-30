@@ -23,7 +23,7 @@
     "test": "vitest run --project unit",
     "test:watch": "vitest --silent=false --project unit",
     "test:integration": "vitest run --project integration",
-    "perf": "tsx scripts/check-boot-budget.ts && vitest run --project perf",
+    "perf": "tsx scripts/measure-boot.ts && vitest run --project perf",
     "lint": "cd ../.. && oxlint --format=default --deny-warnings --report-unused-disable-directives-severity=error -c packages/host/.oxlintrc.json packages/host"
   },
   "dependencies": {

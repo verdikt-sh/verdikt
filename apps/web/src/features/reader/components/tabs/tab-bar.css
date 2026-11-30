@@ -1,0 +1,9 @@
+@reference "../../../../index.css";
+@source "../../../../components/ui/tab-strip.tsx";
+@source not "../../../../**/*.spec.{ts,tsx}";
+
+@layer utilities {
+  @scope ([data-tab-bar]) {
+    @tailwind utilities source(none);
+  }
+}

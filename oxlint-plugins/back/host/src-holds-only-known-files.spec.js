@@ -45,7 +45,7 @@ suite(rule, {
     },
     {
       title: "a file of the host outside src",
-      file: "/work/verdikt/packages/host/scripts/check-boot-budget.ts",
+      file: "/work/verdikt/packages/host/scripts/measure-boot.ts",
       source,
     },
   ],

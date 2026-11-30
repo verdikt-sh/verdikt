@@ -14,15 +14,13 @@ import {
 
 import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import {
-  bootChecks,
-  bootFailures,
+  bootFigures,
+  brokenFigures,
   median,
   secondFastest,
-} from "./boot-verdict.js";
+} from "./boot-figures.js";
 
 const RUNS = Number(process.env.VERDIKT_BOOT_RUNS ?? 7);
-const BUDGET_MS = Number(process.env.VERDIKT_HOST_BOOT_BUDGET_MS ?? 150);
-const WARM_MEDIAN_CEILING_MS = 250;
 const bundle = fileURLToPath(new URL("../dist/host.mjs", import.meta.url));
 
 type Sample = { bootMs: number; wallMs: number };
@@ -78,28 +76,23 @@ try {
   const warmMs = warm.map((sample) => sample.bootMs);
   const wallMs = median(warm.map((sample) => sample.wallMs));
   console.log(
-    `host boot (process start -> oRPC ready): cold ${cold?.bootMs.toFixed(1)} ms, second fastest warm ${secondFastest(warmMs).toFixed(1)} ms (budget ${BUDGET_MS} ms), warm median ${median(warmMs).toFixed(1)} ms (ceiling ${WARM_MEDIAN_CEILING_MS} ms) over ${warm.length} runs, spawn-to-ready wall ${wallMs.toFixed(1)} ms`,
+    `host boot (process start -> oRPC ready): cold ${cold?.bootMs.toFixed(1)} ms, second fastest warm ${secondFastest(warmMs).toFixed(1)} ms, warm median ${median(warmMs).toFixed(1)} ms over ${warm.length} runs, spawn-to-ready wall ${wallMs.toFixed(1)} ms`,
   );
   console.log(
     `samples: ${samples.map((sample) => sample.bootMs.toFixed(1)).join(", ")}`,
   );
-  const measured = { coldMs: cold?.bootMs ?? 0, warmMs };
-  const limits = {
-    budgetMs: BUDGET_MS,
-    medianCeilingMs: WARM_MEDIAN_CEILING_MS,
-  };
-  for (const { name, value, limit } of bootChecks(measured, limits)) {
+  const figures = bootFigures({ coldMs: cold?.bootMs ?? 0, warmMs });
+  for (const { name, value } of figures) {
     recordPerfFigure({
       name: `Host process boot: ${name} (of ${String(RUNS)} runs)`,
       value,
-      budget: limit,
     });
   }
-  const failures = bootFailures(measured, limits);
-  for (const failure of failures) {
-    console.error(`host boot: ${failure}`);
+  const broken = brokenFigures(figures);
+  for (const figure of broken) {
+    console.error(`host boot: ${figure}`);
   }
-  if (failures.length > 0) {
+  if (broken.length > 0) {
     process.exitCode = 1;
   }
 } finally {

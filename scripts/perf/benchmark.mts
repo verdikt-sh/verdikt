@@ -11,7 +11,6 @@ export interface Figure {
   name: string;
   unit: string;
   value: number;
-  budget: number | null;
   group: string;
 }
 
@@ -20,7 +19,6 @@ export interface Comparison {
   main: number | null;
   change: number | null;
   worse: boolean;
-  overBudget: boolean;
 }
 
 const SIZES_GROUP = "Sizes";
@@ -48,7 +46,6 @@ export function sizeFigures(sizeLimitOutput: unknown): Figure[] {
         name: `${check.name} (gzip)`,
         unit: BYTES,
         value,
-        budget: finiteNumber(check.sizeLimit),
         group: SIZES_GROUP,
       },
     ];
@@ -69,7 +66,6 @@ function figureOfLine(line: string, group: string): Figure | null {
     name: parsed.name,
     unit: typeof parsed.unit === "string" ? parsed.unit : "ms",
     value,
-    budget: finiteNumber(parsed.budget),
     group,
   };
 }
@@ -103,11 +99,11 @@ export function benchmarkOf(figures: readonly Figure[]): BenchmarkEntry[] {
         first.group.localeCompare(second.group) ||
         first.name.localeCompare(second.name),
     )
-    .map(({ name, unit, value, budget, group }) => ({
+    .map(({ name, unit, value, group }) => ({
       name,
       unit,
       value,
-      extra: JSON.stringify({ group, budget }),
+      extra: JSON.stringify({ group }),
     }));
 }
 
@@ -131,7 +127,6 @@ export function figureOfEntry(entry: unknown): Figure | null {
     name: entry.name,
     unit,
     value,
-    budget: finiteNumber(extra.budget),
     group:
       typeof extra.group === "string"
         ? extra.group
@@ -173,7 +168,6 @@ export function compare(
         main,
         change,
         worse: change !== null && change > noiseOf(figure.unit),
-        overBudget: figure.budget !== null && figure.value > figure.budget,
       },
     ];
   });

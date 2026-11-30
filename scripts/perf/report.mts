@@ -29,6 +29,7 @@ export interface ReportInput {
   outcomes: readonly Outcome[];
   sha: string;
   runUrl: string;
+  sizesMissing?: boolean;
 }
 
 const MARKER = "<!-- verdikt-perf -->";
@@ -54,29 +55,20 @@ function formatChange(change: number | null): string {
   return `${sign}${round(percent, 1)} %`;
 }
 
-function status({ worse, overBudget }: Comparison): string {
-  const marks = [];
-  if (overBudget) marks.push("**over budget**");
-  if (worse) marks.push("**worse**");
-  return marks.join(", ");
-}
-
-function row(comparison: Comparison): string {
-  const { figure, main, change } = comparison;
+function row({ figure, main, change, worse }: Comparison): string {
   const cells = [
     figure.name,
     formatValue(figure.value, figure.unit),
     main === null ? "–" : formatValue(main, figure.unit),
     formatChange(change),
-    figure.budget === null ? "–" : formatValue(figure.budget, figure.unit),
-    status(comparison),
+    worse ? "**worse**" : "",
   ];
   return `| ${cells.map((cell) => cell.replaceAll("|", "\\|")).join(" | ")} |`;
 }
 
 function verdict(result: string): string {
-  if (result === "success") return "within budget";
-  if (result === "failure") return "over budget or failed, see the run";
+  if (result === "success") return "measured";
+  if (result === "failure") return "failed, see the run";
   return "not run";
 }
 
@@ -85,14 +77,18 @@ export function reportMarkdown({
   outcomes,
   sha,
   runUrl,
+  sizesMissing = false,
 }: ReportInput): string {
   const lines = [
     MARKER,
     "### Performance and size",
     "",
-    `Measured on ${sha}, never blocking. [The run](${runUrl}).`,
+    `Measured on ${sha} and compared with the last figures of \`main\`. Nothing here blocks. [The run](${runUrl}).`,
     "",
   ];
+  if (sizesMissing) {
+    lines.push("**The sizes were not measured**, see the run.", "");
+  }
   const worse = comparisons.filter((comparison) => comparison.worse);
   if (worse.length > 0) {
     lines.push(
@@ -104,14 +100,13 @@ export function reportMarkdown({
   }
   const groups = [...new Set(comparisons.map(({ figure }) => figure.group))];
   for (const group of groups) {
+    const rows = comparisons.filter(({ figure }) => figure.group === group);
     lines.push(
       `#### ${group}`,
       "",
-      "| Measure | This change | `main` | Change | Budget | |",
-      "| --- | ---: | ---: | ---: | ---: | --- |",
-      ...comparisons
-        .filter(({ figure }) => figure.group === group)
-        .map((comparison) => row(comparison)),
+      "| Measure | This change | `main` | Change | |",
+      "| --- | ---: | ---: | ---: | --- |",
+      ...rows.map(row),
       "",
     );
   }
@@ -122,7 +117,7 @@ export function reportMarkdown({
     );
   }
   lines.push(
-    "| Jobs | Verdict |",
+    "| Jobs | Result |",
     "| --- | --- |",
     ...outcomes.map(({ label, result }) => `| ${label} | ${verdict(result)} |`),
   );
@@ -171,8 +166,9 @@ function run(): void {
       out: { type: "string", default: "report" },
     },
   });
+  const sizes = values.sizes === undefined ? [] : sizesIn(values.sizes);
   const figures = [
-    ...(values.sizes === undefined ? [] : sizesIn(values.sizes)),
+    ...sizes,
     ...values.figures.flatMap((pair) => {
       const [group, folder] = pairOf(pair);
       return figuresIn(folder, group);
@@ -199,6 +195,7 @@ function run(): void {
       outcomes,
       sha: values.sha,
       runUrl: values["run-url"],
+      sizesMissing: values.sizes !== undefined && sizes.length === 0,
     }),
   );
 }

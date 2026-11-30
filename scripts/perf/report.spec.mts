@@ -11,7 +11,7 @@ import {
 } from "./benchmark.mts";
 import { formatValue, reportMarkdown } from "./report.mts";
 
-test("reads size-limit's checks as sizes in bytes, with their limit as the budget", () => {
+test("reads size-limit's checks as sizes in bytes, leaving out any limit", () => {
   const figures = sizeFigures([
     { name: "initial JS", size: 123_456, passed: true, sizeLimit: 240_000 },
     { name: "broken", passed: false },
@@ -22,7 +22,6 @@ test("reads size-limit's checks as sizes in bytes, with their limit as the budge
       name: "initial JS (gzip)",
       unit: "bytes",
       value: 123_456,
-      budget: 240_000,
       group: "Sizes",
     },
   ]);
@@ -31,10 +30,10 @@ test("reads size-limit's checks as sizes in bytes, with their limit as the budge
 test("reads the recorded figures line by line, skipping a torn or empty line", () => {
   const figures = recordedFigures(
     [
-      '{"name":"Task switch (p99)","unit":"ms","value":42,"budget":100}',
+      '{"name":"Task switch (p99)","unit":"ms","value":42}',
       '{"name":"Torn',
       "",
-      '{"name":"Memory","unit":"MB","value":300,"budget":330}',
+      '{"name":"Memory","unit":"MB","value":300}',
     ].join("\n"),
     "Desktop times",
   );
@@ -48,13 +47,13 @@ test("reads the recorded figures line by line, skipping a torn or empty line", (
   );
 });
 
-test("orders sizes, desktop times and the server first, keeps the worst value of a figure recorded twice and carries its group and budget in extra", () => {
+test("orders sizes, desktop times and the server first, keeps the worst value of a figure recorded twice and carries its group in extra", () => {
   const benchmark = benchmarkOf([
-    { name: "B", unit: "ms", value: 10, budget: 50, group: "Server" },
-    { name: "C", unit: "bytes", value: 1, budget: null, group: "Sizes" },
-    { name: "A", unit: "ms", value: 30, budget: 50, group: "Desktop times" },
-    { name: "A", unit: "ms", value: 40, budget: 50, group: "Desktop times" },
-    { name: "A", unit: "ms", value: 35, budget: 50, group: "Desktop times" },
+    { name: "B", unit: "ms", value: 10, group: "Server" },
+    { name: "C", unit: "bytes", value: 1, group: "Sizes" },
+    { name: "A", unit: "ms", value: 30, group: "Desktop times" },
+    { name: "A", unit: "ms", value: 40, group: "Desktop times" },
+    { name: "A", unit: "ms", value: 35, group: "Desktop times" },
   ]);
 
   assert.deepEqual(benchmark, [
@@ -62,21 +61,33 @@ test("orders sizes, desktop times and the server first, keeps the worst value of
       name: "C",
       unit: "bytes",
       value: 1,
-      extra: '{"group":"Sizes","budget":null}',
+      extra: '{"group":"Sizes"}',
     },
     {
       name: "A",
       unit: "ms",
       value: 40,
-      extra: '{"group":"Desktop times","budget":50}',
+      extra: '{"group":"Desktop times"}',
     },
     {
       name: "B",
       unit: "ms",
       value: 10,
-      extra: '{"group":"Server","budget":50}',
+      extra: '{"group":"Server"}',
     },
   ]);
+});
+
+test("reads an old entry's group and leaves out the budget it carries in extra", () => {
+  assert.deepEqual(
+    figureOfEntry({
+      name: "Open",
+      unit: "ms",
+      value: 1,
+      extra: '{"group":"Desktop times","budget":200}',
+    }),
+    { name: "Open", unit: "ms", value: 1, group: "Desktop times" },
+  );
 });
 
 test("files an old entry without extra under sizes when it is in bytes", () => {
@@ -86,7 +97,6 @@ test("files an old entry without extra under sizes when it is in bytes", () => {
       name: "initial JS (gzip)",
       unit: "bytes",
       value: 1,
-      budget: null,
       group: "Sizes",
     },
   );
@@ -109,61 +119,53 @@ test("takes the baseline from the last run of the history file", () => {
   assert.deepEqual(lastRecorded("not a history", "Verdikt"), []);
 });
 
-test("marks a size past 1 % of growth and a time past 20 % as worse, and a value past its budget", () => {
+test("marks a size past 1 % of growth and a time past 20 % as worse", () => {
   const comparisons = compare(
     benchmarkOf([
-      { name: "JS", unit: "bytes", value: 102, budget: 101, group: "Sizes" },
+      { name: "JS", unit: "bytes", value: 102, group: "Sizes" },
       {
         name: "CSS",
         unit: "bytes",
         value: 100.5,
-        budget: null,
         group: "Sizes",
       },
-      { name: "Open", unit: "ms", value: 119, budget: 200, group: "Desktop" },
-      { name: "Echo", unit: "ms", value: 121, budget: 200, group: "Desktop" },
-      { name: "New", unit: "ms", value: 5, budget: 200, group: "Desktop" },
+      { name: "Open", unit: "ms", value: 119, group: "Desktop" },
+      { name: "Echo", unit: "ms", value: 121, group: "Desktop" },
+      { name: "New", unit: "ms", value: 5, group: "Desktop" },
     ]),
     [
-      { name: "JS", unit: "bytes", value: 100, budget: null, group: "Sizes" },
-      { name: "CSS", unit: "bytes", value: 100, budget: null, group: "Sizes" },
-      { name: "Open", unit: "ms", value: 100, budget: null, group: "Desktop" },
-      { name: "Echo", unit: "ms", value: 100, budget: null, group: "Desktop" },
+      { name: "JS", unit: "bytes", value: 100, group: "Sizes" },
+      { name: "CSS", unit: "bytes", value: 100, group: "Sizes" },
+      { name: "Open", unit: "ms", value: 100, group: "Desktop" },
+      { name: "Echo", unit: "ms", value: 100, group: "Desktop" },
     ],
   );
 
   assert.deepEqual(
-    comparisons.map(({ figure, worse, overBudget, main }) => [
-      figure.name,
-      worse,
-      overBudget,
-      main,
-    ]),
+    comparisons.map(({ figure, worse, main }) => [figure.name, worse, main]),
     [
-      ["CSS", false, false, 100],
-      ["JS", true, true, 100],
-      ["Echo", true, false, 100],
-      ["New", false, false, null],
-      ["Open", false, false, 100],
+      ["CSS", false, 100],
+      ["JS", true, 100],
+      ["Echo", true, 100],
+      ["New", false, null],
+      ["Open", false, 100],
     ],
   );
 });
 
-test("writes a comment with one table per group, the worse figures named above, and the jobs' verdicts", () => {
+test("writes a comment with one table per group, no budget column, the worse figures named above, and the jobs' results", () => {
   const comparisons = compare(
     benchmarkOf([
       {
         name: "JS",
         unit: "bytes",
         value: 120_000,
-        budget: 240_000,
         group: "Sizes",
       },
       {
         name: "Open",
         unit: "ms",
         value: 150,
-        budget: 200,
         group: "Desktop times",
       },
     ]),
@@ -172,14 +174,12 @@ test("writes a comment with one table per group, the worse figures named above, 
         name: "JS",
         unit: "bytes",
         value: 100_000,
-        budget: null,
         group: "Sizes",
       },
       {
         name: "Open",
         unit: "ms",
         value: 140,
-        budget: null,
         group: "Desktop times",
       },
     ],
@@ -198,18 +198,42 @@ test("writes a comment with one table per group, the worse figures named above, 
   assert.ok(markdown.startsWith("<!-- verdikt-perf -->\n"));
   assert.match(
     markdown,
+    /compared with the last figures of `main`\. Nothing here blocks\./u,
+  );
+  assert.doesNotMatch(markdown, /budget/iu);
+  assert.doesNotMatch(markdown, /not measured/u);
+  assert.match(
+    markdown,
     /\*\*Worse than `main` beyond noise:\*\* JS \(\+20 %\)\./u,
   );
   assert.match(markdown, /#### Sizes[\s\S]*#### Desktop times/u);
   assert.match(
     markdown,
-    /\| JS \| 120 kB \| 100 kB \| \+20 % \| 240 kB \| \*\*worse\*\* \|/u,
+    /#### Sizes\n\n\| Measure \| This change \| `main` \| Change \| \|\n/u,
   );
   assert.match(
     markdown,
-    /\| Open \| 150 ms \| 140 ms \| \+7\.1 % \| 200 ms \| {2}\|/u,
+    /\| JS \| 120 kB \| 100 kB \| \+20 % \| \*\*worse\*\* \|/u,
   );
+  assert.match(
+    markdown,
+    /#### Desktop times\n\n\| Measure \| This change \| `main` \| Change \| \|\n/u,
+  );
+  assert.match(markdown, /\| Open \| 150 ms \| 140 ms \| \+7\.1 % \| {2}\|/u);
+  assert.match(markdown, /\| `pnpm perf`, macOS \| measured \|/u);
   assert.match(markdown, /\| Server boot \| not run \|/u);
+});
+
+test("says so when the sizes were asked for but none was read", () => {
+  const markdown = reportMarkdown({
+    comparisons: [],
+    outcomes: [],
+    sha: "abc123",
+    runUrl: "https://example.test/run",
+    sizesMissing: true,
+  });
+
+  assert.match(markdown, /\*\*The sizes were not measured\*\*, see the run\./u);
 });
 
 test("formats each unit for a reader", () => {
