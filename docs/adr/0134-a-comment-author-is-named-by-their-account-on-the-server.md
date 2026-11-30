@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0133 — A comment author is named by their account on the server
+# 0134 — A comment author is named by their account on the server
 
 [ADR-0084](0084-comment-threads-are-two-synced-tables.md) named the comments written on this Mac after the full name of the macOS account, read once per run of the host, while another member's comments showed the name the **Member directory** holds ([ADR-0105](0105-every-member-reads-the-member-directory-and-resolves-a-thread-they-see.md)). Two Macs of one person could then show two names for them, and a teammate saw a name the author never chose. This replaces, in ADR-0084, the sentence on the name shown beside a comment.
 

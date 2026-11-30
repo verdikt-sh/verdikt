@@ -20,4 +20,4 @@ Set aside: one table with the comments in a JSON column of the thread (two peopl
 
 [ADR-0104](0104-the-rows-of-other-members-are-kept-apart-from-what-this-mac-writes.md) replaces, for the rows of other members, the sentence saying a thread is a row of `comment_thread`: theirs live in tables of their own.
 
-[ADR-0133](0133-a-comment-author-is-named-by-their-account-on-the-server.md) replaces the sentence on the name shown beside a comment: every author is named by their account on the server, and the current author is `You` in solo.
+[ADR-0134](0134-a-comment-author-is-named-by-their-account-on-the-server.md) replaces the sentence on the name shown beside a comment: every author is named by their account on the server, and the current author is `You` in solo.

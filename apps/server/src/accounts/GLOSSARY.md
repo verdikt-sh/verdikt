@@ -1,6 +1,6 @@
 # Accounts
 
-Who may use the organisation's server, and how a person gets in: the members, their roles and devices, and the single-use links that let someone set a password. `AccountsService` issues, inspects and accepts links; `MembersService` lists, removes, resets and renames members, and gives the member directory; a member renames only themself, and a rename publishes `MemberRenamedEvent` (ADR-0133); `DevicesService` lists and signs out a member's devices; `FirstAdminService` issues the first admin's link.
+Who may use the organisation's server, and how a person gets in: the members, their roles and devices, and the single-use links that let someone set a password. `AccountsService` issues, inspects and accepts links; `MembersService` lists, removes, resets and renames members, and gives the member directory; a member renames only themself, and a rename publishes `MemberRenamedEvent` (ADR-0134); `DevicesService` lists and signs out a member's devices; `FirstAdminService` issues the first admin's link.
 
 ## Language
 
