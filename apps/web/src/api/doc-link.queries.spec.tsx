@@ -43,7 +43,7 @@ function connected(
     connection: {
       organisation: { name: "Northwind" },
       server: { origin: SERVER, host: "verdikt.northwind.dev" },
-      account: { email: "ada@northwind.dev", role: "member" },
+      account: { email: "ada@northwind.dev", role: "member", name: null },
       link: "reachable",
       incompatibility,
     },

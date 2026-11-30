@@ -162,6 +162,7 @@ export function JoinContainer() {
           host={valid.server.host}
           invitedBy={valid.invitedBy}
           email={valid.email}
+          suggestedName={accessLink.data?.suggestedName ?? null}
           pending={accept.isPending}
           announcement={
             <JoinAnnouncement organisation={organisationOf(valid)} />

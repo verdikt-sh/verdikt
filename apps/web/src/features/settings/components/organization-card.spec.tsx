@@ -2,6 +2,7 @@ import type { ServerConnection } from "@repo/sdk";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { AccountNameField } from "~/features/settings/components/account-name-field";
 import { OrganizationCard } from "~/features/settings/components/organization-card";
 import type { OrganizationSync } from "~/features/settings/lib/organization-sync";
 
@@ -11,7 +12,7 @@ const CONNECTION: ServerConnection = {
     origin: "https://verdikt.northwind.dev",
     host: "verdikt.northwind.dev",
   },
-  account: { email: "alex@northwind.dev", role: "member" },
+  account: { email: "alex@northwind.dev", role: "member", name: null },
   link: "reachable",
   incompatibility: null,
 };
@@ -39,6 +40,7 @@ function renderCard({
   paused = false,
   sync = SYNCED,
   onRetry = vi.fn(),
+  onRename = vi.fn(),
 }: {
   connection?: ServerConnection;
   unreachable?: boolean;
@@ -46,6 +48,7 @@ function renderCard({
   paused?: boolean;
   sync?: OrganizationSync;
   onRetry?: () => void;
+  onRename?: (name: string) => void;
 } = {}) {
   render(
     <OrganizationCard
@@ -55,9 +58,12 @@ function renderCard({
       paused={paused}
       sync={sync}
       onRetry={onRetry}
+      renderName={(name) => (
+        <AccountNameField name={name} onRename={onRename} />
+      )}
     />,
   );
-  return { onRetry };
+  return { onRetry, onRename };
 }
 
 it("shows the organisation, the server and the account, with the role in words", () => {
@@ -203,4 +209,54 @@ it("says nothing of what waits while the server answers", () => {
   });
 
   expect(screen.queryByText(/Last synced|wait/)).not.toBeInTheDocument();
+});
+
+const NAMED: ServerConnection = {
+  ...CONNECTION,
+  account: { ...CONNECTION.account, name: "Alex Martin" },
+};
+
+it("hides the name of the account while the server gives none", () => {
+  renderCard();
+
+  expect(
+    screen.queryByRole("textbox", { name: "Your name" }),
+  ).not.toBeInTheDocument();
+});
+
+it("renames the account when the name changes and the field is left", () => {
+  const { onRename } = renderCard({ connection: NAMED });
+  const field = screen.getByRole("textbox", { name: "Your name" });
+
+  fireEvent.change(field, { target: { value: "  Alex M.  " } });
+  fireEvent.blur(field);
+
+  expect(onRename).toHaveBeenCalledExactlyOnceWith("Alex M.");
+  expect(field).toHaveValue("Alex M.");
+});
+
+it.each([
+  ["an empty name", "   "],
+  ["the same name", "Alex Martin "],
+])("keeps the name, without renaming, for %s", (_case, typed) => {
+  const { onRename } = renderCard({ connection: NAMED });
+  const field = screen.getByRole("textbox", { name: "Your name" });
+
+  fireEvent.change(field, { target: { value: typed } });
+  fireEvent.blur(field);
+
+  expect(onRename).not.toHaveBeenCalled();
+  expect(field).toHaveValue("Alex Martin");
+});
+
+it("puts the name back on Escape, without renaming", () => {
+  const { onRename } = renderCard({ connection: NAMED });
+  const field = screen.getByRole("textbox", { name: "Your name" });
+  field.focus();
+
+  fireEvent.change(field, { target: { value: "Someone else" } });
+  fireEvent.keyDown(field, { key: "Escape" });
+
+  expect(onRename).not.toHaveBeenCalled();
+  expect(field).toHaveValue("Alex Martin");
 });

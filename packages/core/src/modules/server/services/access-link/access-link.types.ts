@@ -24,4 +24,5 @@ export type AccessLinkTarget = Pick<AccessLink, "kind" | "host">;
 export interface AccessLinkPassword {
   email: string | null;
   password: string;
+  name: string | null;
 }

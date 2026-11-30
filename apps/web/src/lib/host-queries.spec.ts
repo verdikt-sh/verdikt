@@ -19,7 +19,7 @@ const CONNECTED = {
       origin: "https://verdikt.northwind.dev",
       host: "verdikt.northwind.dev",
     },
-    account: { email: "alex@northwind.dev", role: "admin" },
+    account: { email: "alex@northwind.dev", role: "admin", name: null },
     incompatibility: null,
   },
 };

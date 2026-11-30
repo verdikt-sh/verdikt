@@ -68,7 +68,10 @@ export interface ChangePage {
   cursor: number;
   reached: number;
   more: boolean;
+  directory: number;
 }
+
+type Counted = Pick<ChangePage, "reached" | "directory">;
 
 type Bounded = ChangeWindow & { reached: number };
 
@@ -131,13 +134,10 @@ export class SyncRepository {
       const reached = await this.take(trx, toApply.organizationId);
       await this.number(trx, { write, reached });
       await this.advance(trx, toApply);
-      const notification: SyncNotification = {
+      await this.notify(trx, {
         organizationId: toApply.organizationId,
         seq: reached,
-      };
-      await sql`select pg_notify(${SYNC_CHANNEL}, ${JSON.stringify(notification)})`.execute(
-        trx,
-      );
+      });
       return { status: "applied", reached };
     });
   }
@@ -155,7 +155,10 @@ export class SyncRepository {
       .setIsolationLevel("repeatable read")
       .setAccessMode("read only")
       .execute(async (trx): Promise<ChangePage> => {
-        const reached = await this.counted(trx, window.organizationId);
+        const { reached, directory } = await this.counted(
+          trx,
+          window.organizationId,
+        );
         const rows = await this.visibleAfter(trx, { ...window, reached });
         const changes = rows
           .map((row) => this.#rows.toChange(row))
@@ -163,8 +166,8 @@ export class SyncRepository {
           .slice(0, window.limit);
         const last = changes.at(-1);
         return changes.length === window.limit && last !== undefined
-          ? { changes, cursor: last.seq, reached, more: true }
-          : { changes, cursor: reached, reached, more: false };
+          ? { changes, cursor: last.seq, reached, more: true, directory }
+          : { changes, cursor: reached, reached, more: false, directory };
       });
   }
 
@@ -177,20 +180,45 @@ export class SyncRepository {
     return Number(client.last_mutation_id);
   }
 
-  public reached(organizationId: string): Promise<number> {
-    return this.counted(this.db, organizationId);
+  public async reached(organizationId: string): Promise<number> {
+    return (await this.counted(this.db, organizationId)).reached;
+  }
+
+  public directoryChanged(organizationId: string): Promise<number> {
+    return this.db.transaction().execute(async (trx): Promise<number> => {
+      const reached = await this.take(trx, organizationId);
+      await trx
+        .updateTable("sync_counter")
+        .set({ directory_seq: String(reached) })
+        .where("org_id", "=", organizationId)
+        .execute();
+      await this.notify(trx, { organizationId, seq: reached });
+      return reached;
+    });
   }
 
   private async counted(
     db: SyncDb | SyncTransaction,
     organizationId: string,
-  ): Promise<number> {
+  ): Promise<Counted> {
     const counter = await db
       .selectFrom("sync_counter")
-      .select("sync_seq")
+      .select(["sync_seq", "directory_seq"])
       .where("org_id", "=", organizationId)
       .executeTakeFirst();
-    return Number(counter?.sync_seq ?? 0);
+    return {
+      reached: Number(counter?.sync_seq ?? 0),
+      directory: Number(counter?.directory_seq ?? 0),
+    };
+  }
+
+  private async notify(
+    trx: SyncTransaction,
+    notification: SyncNotification,
+  ): Promise<void> {
+    await sql`select pg_notify(${SYNC_CHANNEL}, ${JSON.stringify(notification)})`.execute(
+      trx,
+    );
   }
 
   private async visibleAfter(

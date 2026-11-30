@@ -6,11 +6,13 @@ import { AcceptLinkCommandHandler } from "~/accounts/commands/accept-link/accept
 import { CreateInvitationCommandHandler } from "~/accounts/commands/create-invitation/create-invitation.command-handler";
 import { CreateResetCommandHandler } from "~/accounts/commands/create-reset/create-reset.command-handler";
 import { RemoveMemberCommandHandler } from "~/accounts/commands/remove-member/remove-member.command-handler";
+import { RenameMemberCommandHandler } from "~/accounts/commands/rename-member/rename-member.command-handler";
 import { ResetPasswordCommandHandler } from "~/accounts/commands/reset-password/reset-password.command-handler";
 import { RevokeLinkCommandHandler } from "~/accounts/commands/revoke-link/revoke-link.command-handler";
 import { SignOutDeviceCommandHandler } from "~/accounts/commands/sign-out-device/sign-out-device.command-handler";
 import { AccountRepository } from "~/accounts/database/account.repository";
 import { ACCOUNTS_DB } from "~/accounts/database/accounts.tables";
+import { MemberRepository } from "~/accounts/database/member.repository";
 import { OrganizationRepository } from "~/accounts/database/organization.repository";
 import { DevicesService } from "~/accounts/devices.service";
 import { FirstAdminService } from "~/accounts/first-admin.service";
@@ -27,6 +29,7 @@ import { AuthModule } from "~/auth/auth.module";
   providers: [
     CoreDatabaseModule.provideTables(ACCOUNTS_DB),
     AccountRepository,
+    MemberRepository,
     OrganizationRepository,
     AccountsService,
     FirstAdminService,
@@ -39,6 +42,7 @@ import { AuthModule } from "~/auth/auth.module";
     ResetPasswordCommandHandler,
     RemoveMemberCommandHandler,
     SignOutDeviceCommandHandler,
+    RenameMemberCommandHandler,
     InspectLinkQueryHandler,
     GetAccountQueryHandler,
     ListMembersQueryHandler,

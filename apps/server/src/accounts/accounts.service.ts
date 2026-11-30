@@ -40,6 +40,7 @@ export interface InspectedLink {
 export interface Acceptance {
   token: string;
   email: string | null;
+  name: string | null;
   password: string;
   deviceName: string;
   appVersion: string;
@@ -158,7 +159,7 @@ export class AccountsService {
     const state = link.stateAt(at);
     const creator =
       state === "valid" && link.createdBy !== null
-        ? await this.accounts.findMember(link.createdBy)
+        ? await this.members.find(link.createdBy)
         : null;
     return {
       kind: link.kind,
@@ -182,7 +183,7 @@ export class AccountsService {
         ? { kind: "reset" }
         : {
             kind: "join",
-            newcomer: this.newcomerOf(link, acceptance.email),
+            newcomer: this.newcomerOf(link, acceptance),
           };
     const credential = await this.auth.passwordCredential({
       password: acceptance.password,
@@ -213,7 +214,7 @@ export class AccountsService {
     memberId: string;
     sessionId: string;
   }): Promise<Account> {
-    const member = await this.accounts.findMember(viewer.memberId);
+    const member = await this.members.find(viewer.memberId);
     if (member === null) {
       throw new Error("the member of a live session is gone");
     }
@@ -235,14 +236,20 @@ export class AccountsService {
     );
   }
 
-  private newcomerOf(link: LinkAggregate, typed: string | null): Newcomer {
+  private newcomerOf(
+    link: LinkAggregate,
+    { email: typed, name }: Acceptance,
+  ): Newcomer {
     const email = link.email ?? normalizedEmail(typed);
     if (email === null) {
       throw new MemberEmailRequiredException();
     }
     return {
       id: randomUUIDv7(),
-      name: MemberNameVO.fromEmail(email).value,
+      name: (name === null
+        ? MemberNameVO.fromEmail(email)
+        : MemberNameVO.from(name)
+      ).value,
       email,
     };
   }

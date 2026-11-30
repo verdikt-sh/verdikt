@@ -78,3 +78,9 @@ export const PUT_CONVERSATION_CHUNK_REFUSALS: readonly RefusalRule<PutConversati
 
 export const READ_DOCUMENT_REFUSALS: readonly RefusalRule<ReadDocumentRefusal>[] =
   [{ when: "DOCUMENTS.NOT_FOUND", reason: "document-gone" }];
+
+export const LINK_KINDS = {
+  invite: "invitation",
+  "first-admin": "first-admin",
+  reset: "reset",
+} as const;

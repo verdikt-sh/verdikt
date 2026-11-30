@@ -14,6 +14,7 @@ import { PostgresChangeFeedAdapter } from "~/sync/adapters/change-feed/postgres-
 import { PushMutationsCommandHandler } from "~/sync/commands/push-mutations/push-mutations.command-handler";
 import { SyncRepository } from "~/sync/database/sync.repository";
 import { SYNC_DB } from "~/sync/database/sync.tables";
+import { DirectoryChangedEventHandler } from "~/sync/events/directory-changed.event-handler";
 import { PokeUpgradeMiddleware } from "~/sync/poke/poke-upgrade.middleware";
 import { PokeGateway } from "~/sync/poke/poke.gateway";
 import { PullChangesQueryHandler } from "~/sync/queries/pull-changes/pull-changes.query-handler";
@@ -26,6 +27,7 @@ import { SyncService } from "~/sync/sync.service";
     SyncRepository,
     PushMutationsCommandHandler,
     PullChangesQueryHandler,
+    DirectoryChangedEventHandler,
     {
       provide: PostgresChangeFeedAdapter,
       useFactory: (config: CoreConfigService, logger: LoggingService) =>

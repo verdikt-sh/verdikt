@@ -15,6 +15,7 @@ import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapters";
 import { withoutComputerName } from "@repo/core/test-utils/server-testing";
+import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const OPEN = {
@@ -43,6 +44,7 @@ describe("CheckServerCommandHandler", () => {
     await writeFile(scriptFile, JSON.stringify(SCRIPT));
     ({ module } = await createCoreTestingModule({
       dialect: new InMemoryDatabaseDialectAdapter(),
+      migrations: sqliteMigrations,
       env: { VERDIKT_HOST_ADAPTERS: "fake", VERDIKT_APP_VERSION: "0.1.0" },
       imports: [
         CqrsModule.forRoot(),

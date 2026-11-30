@@ -18,7 +18,7 @@ import {
 type TaskMenuProps = {
   branch: string | null;
   canArchive: boolean;
-  onRename: () => void;
+  onRename: (() => void) | null;
   onCopyBranch: (branch: string) => void;
   onArchive: () => void;
 };
@@ -57,15 +57,17 @@ export function TaskMenu({
           }
         }}
       >
-        <DropdownMenuItem
-          onSelect={() => {
-            renaming.current = true;
-            onRename();
-          }}
-        >
-          <Pencil aria-hidden="true" />
-          Rename
-        </DropdownMenuItem>
+        {onRename !== null && (
+          <DropdownMenuItem
+            onSelect={() => {
+              renaming.current = true;
+              onRename();
+            }}
+          >
+            <Pencil aria-hidden="true" />
+            Rename
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           disabled={branch === null}
           onSelect={() => {

@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import { ACCOUNT_NAME_PORT } from "@repo/core/modules/server/adapters/account-name/account-name.port";
+import { FakeAccountNameAdapter } from "@repo/core/modules/server/adapters/account-name/fake-account-name.adapter";
 import { DEVICE_NAME_PORT } from "@repo/core/modules/server/adapters/device-name/device-name.port";
 import { FakeDeviceNameAdapter } from "@repo/core/modules/server/adapters/device-name/fake-device-name.adapter";
 import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
@@ -110,6 +112,7 @@ describe("MemberService", () => {
       ],
       overrides: [
         { provide: DEVICE_NAME_PORT, useValue: new FakeDeviceNameAdapter() },
+        { provide: ACCOUNT_NAME_PORT, useValue: new FakeAccountNameAdapter() },
       ],
     }));
     await module.init();

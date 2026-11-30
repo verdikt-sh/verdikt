@@ -1,10 +1,4 @@
 import { Module } from "@nestjs/common";
-import {
-  ACCOUNT_NAME_PORT,
-  type AccountNamePort,
-} from "@repo/core/modules/comment/adapters/account-name/account-name.port";
-import { CliAccountNameAdapter } from "@repo/core/modules/comment/adapters/account-name/cli-account-name.adapter";
-import { FakeAccountNameAdapter } from "@repo/core/modules/comment/adapters/account-name/fake-account-name.adapter";
 import { CreateCommentThreadCommandHandler } from "@repo/core/modules/comment/commands/create-comment-thread/create-comment-thread.command-handler";
 import { DeleteCommentCommandHandler } from "@repo/core/modules/comment/commands/delete-comment/delete-comment.command-handler";
 import { EditCommentCommandHandler } from "@repo/core/modules/comment/commands/edit-comment/edit-comment.command-handler";
@@ -24,32 +18,14 @@ import { CommentOutboxQueueService } from "@repo/core/modules/comment/services/c
 import { CommentOutboxService } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.service";
 import { CommentResolutionOutboxService } from "@repo/core/modules/comment/services/comment-resolution-outbox/comment-resolution-outbox.service";
 import { CommentThreadOutboxService } from "@repo/core/modules/comment/services/comment-thread-outbox/comment-thread-outbox.service";
-import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
-import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
-import { ProcessService } from "@repo/core/modules/process/process.service";
 
 @Module({
   imports: [CorePreferenceModule],
   providers: [
     CoreDatabaseModule.provideTables(COMMENT_DB),
     { provide: COMMENT_THREAD_REPOSITORY, useClass: CommentThreadRepository },
-    {
-      provide: ACCOUNT_NAME_PORT,
-      useFactory: (
-        config: CoreConfigService,
-        processes: ProcessService,
-        logging: LoggingService,
-      ): AccountNamePort =>
-        config.getAdapterMode() === "fake"
-          ? new FakeAccountNameAdapter()
-          : new CliAccountNameAdapter({
-              processes,
-              logger: logging.child({ context: "comment" }),
-            }),
-      inject: [CoreConfigService, ProcessService, LoggingService],
-    },
     CommentAuthorService,
     CommentOutboxQueueService,
     CommentThreadOutboxService,

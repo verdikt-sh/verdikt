@@ -1,9 +1,9 @@
-import type { AccountNamePort } from "@repo/core/modules/comment/adapters/account-name/account-name.port";
+import type { AccountNamePort } from "@repo/core/modules/server/adapters/account-name/account-name.port";
 import {
   CliAccountNameAdapter,
   type CliAccountNameOptions,
-} from "@repo/core/modules/comment/adapters/account-name/cli-account-name.adapter";
-import { FakeAccountNameAdapter } from "@repo/core/modules/comment/adapters/account-name/fake-account-name.adapter";
+} from "@repo/core/modules/server/adapters/account-name/cli-account-name.adapter";
+import { FakeAccountNameAdapter } from "@repo/core/modules/server/adapters/account-name/fake-account-name.adapter";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import {
   bootProcessService,

@@ -140,15 +140,6 @@ export class AccountRepository {
     return row === undefined ? null : this.#mapper.toDomain(row);
   }
 
-  public async findMember(id: string): Promise<MemberEntity | null> {
-    const row = await this.db
-      .selectFrom("auth_user")
-      .select(["id", "name", "email", "role", "created_at", "updated_at"])
-      .where("id", "=", id)
-      .executeTakeFirst();
-    return row === undefined ? null : this.#mapper.toMember(row);
-  }
-
   public async ownerExists(): Promise<boolean> {
     const row = await this.db
       .selectFrom("auth_user")

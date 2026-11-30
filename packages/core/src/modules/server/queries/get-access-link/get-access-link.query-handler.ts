@@ -12,6 +12,11 @@ export class GetAccessLinkQueryHandler implements IQueryHandler<GetAccessLinkQue
   public async execute(
     _query: GetAccessLinkQuery,
   ): Promise<GetAccessLinkResponseDto> {
-    return { link: await this.accessLinks.current() };
+    const link = await this.accessLinks.current();
+    return {
+      link,
+      suggestedName:
+        link === null ? null : await this.accessLinks.suggestedName(),
+    };
   }
 }

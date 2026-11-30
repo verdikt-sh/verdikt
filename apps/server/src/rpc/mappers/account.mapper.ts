@@ -1,6 +1,8 @@
-import type { Account } from "@repo/server-contract/account.contract";
+import type { Account, Member } from "@repo/server-contract/account.contract";
 
 import type { Viewer } from "~/access/viewer";
+import { RenameMemberCommand } from "~/accounts/commands/rename-member/rename-member.command";
+import type { RenameMemberResponseDto } from "~/accounts/commands/rename-member/rename-member.response.dto";
 import { GetAccountQuery } from "~/accounts/queries/get-account/get-account.query";
 import type { GetAccountResponseDto } from "~/accounts/queries/get-account/get-account.response.dto";
 
@@ -21,4 +23,18 @@ export function toAccount(account: GetAccountResponseDto): Account {
     server: { url: account.serverUrl },
     deviceId: account.deviceId,
   };
+}
+
+export function toRenameMemberCommand(
+  input: { name: string },
+  viewer: Viewer,
+): RenameMemberCommand {
+  return new RenameMemberCommand({
+    memberId: viewer.memberId,
+    name: input.name,
+  });
+}
+
+export function toRenamedMember(member: RenameMemberResponseDto): Member {
+  return member;
 }

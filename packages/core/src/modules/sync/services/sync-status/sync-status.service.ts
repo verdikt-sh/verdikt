@@ -4,6 +4,7 @@ import { VersionedStream } from "@repo/core/libs/async/versioned-stream";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/member-directory/member-directory-changed.event";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { SyncStatusDomainService } from "@repo/core/modules/sync/domain/services/sync-status/sync-status.domain-service";
@@ -40,11 +41,18 @@ function stepOfSameUpload(shown: SyncStatus, status: SyncStatus): boolean {
   );
 }
 
-@EventsHandler(ServerStateChangedEvent, ServerCheckedEvent)
+type SyncStatusTrigger =
+  | ServerStateChangedEvent
+  | ServerCheckedEvent
+  | MemberDirectoryChangedEvent;
+
+@EventsHandler(
+  ServerStateChangedEvent,
+  ServerCheckedEvent,
+  MemberDirectoryChangedEvent,
+)
 @Injectable()
-export class SyncStatusService implements IEventHandler<
-  ServerStateChangedEvent | ServerCheckedEvent
-> {
+export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
   private readonly stream = new VersionedStream<ShownStatus>({
     same: sameStatus,
   });
@@ -63,9 +71,10 @@ export class SyncStatusService implements IEventHandler<
     this.logger = logging.child({ context: "sync" });
   }
 
-  public handle(
-    _event: ServerStateChangedEvent | ServerCheckedEvent,
-  ): Promise<void> {
+  public handle(event: SyncStatusTrigger): Promise<void> {
+    if (event instanceof MemberDirectoryChangedEvent) {
+      this.notePulled();
+    }
     return this.refresh().catch((error: unknown) => {
       this.logger.warn("the sync status could not be read", { err: error });
     });

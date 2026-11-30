@@ -5,6 +5,7 @@ import type { AcceptLinkResponseDto } from "~/accounts/commands/accept-link/acce
 export interface AcceptLinkProps {
   token: string;
   email: string | null;
+  name: string | null;
   password: string;
   deviceName: string;
   appVersion: string;

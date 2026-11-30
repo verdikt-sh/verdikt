@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { serverProcedure } from "./access.js";
-import { memberSchema } from "./account.contract.js";
+import { memberNameSchema, memberSchema } from "./account.contract.js";
 import { SERVER_ERROR_CODES, linkErrors, memberErrors } from "./errors.js";
 import { memberIdSchema, memberTargetErrors } from "./members.contract.js";
 import { APP_VERSION_MAX_LENGTH, DEVICE_NAME_MAX_LENGTH } from "./sign-in.js";
@@ -75,6 +75,7 @@ export const linksContract = {
       z.object({
         token: tokenSchema,
         email: z.email().max(320).optional(),
+        name: memberNameSchema.optional(),
         password: z.string().min(PASSWORD_LENGTH.min).max(PASSWORD_LENGTH.max),
         deviceName: z.string().min(1).max(DEVICE_NAME_MAX_LENGTH),
         appVersion: z.string().min(1).max(APP_VERSION_MAX_LENGTH),

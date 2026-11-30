@@ -7,6 +7,7 @@ import { CorePreferenceModule } from "@repo/core/modules/preference/preference.m
 import { CoreProcessModule } from "@repo/core/modules/process/process.module";
 import { CoreRepoModule } from "@repo/core/modules/repo/repo.module";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/member-directory/member-directory-changed.event";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
@@ -201,6 +202,17 @@ describe("SyncStatusService", () => {
 
     await expect(changes.next()).resolves.toMatchObject({
       value: { status: { state: "solo" } },
+    });
+  });
+
+  it("counts a change of the member directory as a pull, for the page to name the authors again", async () => {
+    const { next } = await shown();
+    const changes = watchFrom(next);
+
+    module.get(EventBus).publish(new MemberDirectoryChangedEvent("org"));
+
+    await expect(changes.next()).resolves.toMatchObject({
+      value: { status: { state: "synced" }, pulled: 1 },
     });
   });
 

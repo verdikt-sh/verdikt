@@ -120,6 +120,7 @@ const ACCEPT = {
   password: "staple-battery-horse",
   deviceName: "MacBook Air",
   appVersion: "0.1.0",
+  name: null,
 };
 
 const SIGN_IN = {
@@ -918,6 +919,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
             cursor: 1,
             reached: 2,
             more: true,
+            directory: 0,
           },
         });
         expect(rest).toMatchObject({
@@ -926,11 +928,18 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
             changes: [{ seq: 2, table: "comment_thread" }],
             cursor: 2,
             more: false,
+            directory: 0,
           },
         });
         expect(none).toEqual({
           ok: true,
-          value: { changes: [], cursor: 2, reached: 2, more: false },
+          value: {
+            changes: [],
+            cursor: 2,
+            reached: 2,
+            more: false,
+            directory: 0,
+          },
         });
       });
 

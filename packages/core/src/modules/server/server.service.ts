@@ -60,9 +60,7 @@ import { SessionSecretService } from "@repo/core/modules/server/services/session
 
 export type { Device, ServerIncompatibility, ServerLink, ServerSession };
 
-export type { SentConversationChunk };
-
-export type { Refusals };
+export type { Refusals, SentConversationChunk };
 
 const NOT_STORED = { value: false } as const;
 
@@ -135,9 +133,7 @@ export class ServerService {
       await this.current(),
       this.currentIncompatibility === null,
     );
-    if (access !== null) {
-      await this.directory.learn(access, owners);
-    }
+    await this.directory.learn(access, owners);
   }
 
   public link(): ServerLink {
@@ -172,8 +168,11 @@ export class ServerService {
     return this.call((session) => this.api.pushMutations(session, batch), {});
   }
 
-  public pullChanges(window: PullWindow): Promise<PullResult> {
-    return this.call((session) => this.api.pullChanges(session, window), {});
+  public async pullChanges(window: PullWindow): Promise<PullResult> {
+    const pull = (key: SessionKey) => this.api.pullChanges(key, window);
+    const pulled = await this.call(pull, {});
+    await this.directory.follow(this.session, pulled.directory);
+    return pulled;
   }
 
   public putDocument(upload: DocumentUpload): Promise<boolean> {

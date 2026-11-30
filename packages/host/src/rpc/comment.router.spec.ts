@@ -81,10 +81,10 @@ afterEach(async () => {
 });
 
 describe("comment threads over the host router", () => {
-  it("names the author who writes on this Mac", async () => {
+  it("calls the author who writes on this Mac You in solo", async () => {
     const author = await client.comment.author();
 
-    expect(author).toEqual({ id: expect.any(String), name: "Alex Martin" });
+    expect(author).toEqual({ id: expect.any(String), name: "You" });
   });
 
   it("opens a thread, replies to it and lists it with its comments", async () => {

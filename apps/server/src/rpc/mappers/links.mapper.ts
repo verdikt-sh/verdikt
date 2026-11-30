@@ -73,6 +73,7 @@ export function toInspectedLink(link: InspectLinkResponseDto): InspectedLink {
 export function toAcceptLinkCommand(input: {
   token: string;
   email?: string | undefined;
+  name?: string | undefined;
   password: string;
   deviceName: string;
   appVersion: string;
@@ -80,6 +81,7 @@ export function toAcceptLinkCommand(input: {
   return new AcceptLinkCommand({
     token: input.token,
     email: input.email ?? null,
+    name: input.name ?? null,
     password: input.password,
     deviceName: input.deviceName,
     appVersion: input.appVersion,

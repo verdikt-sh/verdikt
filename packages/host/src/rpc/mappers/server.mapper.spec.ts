@@ -38,7 +38,11 @@ it("passes the organisation, the server and the account through", () => {
       origin: "https://verdikt.northwind.dev",
       host: "verdikt.northwind.dev",
     },
-    account: { email: "alex@northwind.dev", role: "member" as const },
+    account: {
+      email: "alex@northwind.dev",
+      role: "member" as const,
+      name: "Alex Martin",
+    },
     link: "unreachable" as const,
     incompatibility: null,
   };
@@ -56,7 +60,11 @@ it.each([
       origin: "https://verdikt.northwind.dev",
       host: "verdikt.northwind.dev",
     },
-    account: { email: "alex@northwind.dev", role: "member" as const },
+    account: {
+      email: "alex@northwind.dev",
+      role: "member" as const,
+      name: "Alex Martin",
+    },
     link: "reachable" as const,
     incompatibility,
   };
@@ -95,7 +103,10 @@ it("passes a device the server knows no name or version of through", () => {
 });
 
 it("says no access link waits", () => {
-  expect(toPendingAccessLink({ link: null })).toEqual({ link: null });
+  expect(toPendingAccessLink({ link: null, suggestedName: null })).toEqual({
+    link: null,
+    suggestedName: null,
+  });
 });
 
 it("passes an access link through, with its organisation and its server's host", () => {
@@ -108,7 +119,8 @@ it("passes an access link through, with its organisation and its server's host",
     email: null,
   };
 
-  expect(toPendingAccessLink({ link })).toEqual({
+  expect(toPendingAccessLink({ link, suggestedName: "Sam Rivera" })).toEqual({
+    suggestedName: "Sam Rivera",
     link: {
       kind: "invitation",
       state: "valid",
@@ -137,6 +149,7 @@ it("passes an access link the app knows no organisation of through", () => {
         invitedBy: null,
         email: null,
       },
+      suggestedName: null,
     }),
   ).toMatchObject({
     link: { organisation: null, server: { host: "elsewhere" } },

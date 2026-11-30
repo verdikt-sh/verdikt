@@ -170,7 +170,13 @@ export class SyncSessionService {
   private pullSolo(window: PullWindow): Promise<SyncAnswer<PullResult>> {
     return Promise.resolve({
       ok: true,
-      value: { changes: [], cursor: window.after, reached: 0, more: false },
+      value: {
+        changes: [],
+        cursor: window.after,
+        reached: 0,
+        more: false,
+        directory: null,
+      },
     });
   }
 

@@ -17,10 +17,16 @@ export const serverIncompatibilitySchema = z.strictObject({
   neededVersion: z.string(),
 });
 
+export const memberNameSchema = z.string().trim().min(1).max(64);
+
 export const serverConnectionSchema = z.strictObject({
   organisation: z.strictObject({ name: z.string() }),
   server: z.strictObject({ origin: z.string(), host: z.string() }),
-  account: z.strictObject({ email: z.string(), role: serverRoleSchema }),
+  account: z.strictObject({
+    email: z.string(),
+    role: serverRoleSchema,
+    name: z.string().nullable(),
+  }),
   link: serverLinkSchema,
   incompatibility: serverIncompatibilitySchema.nullable(),
 });
@@ -76,12 +82,16 @@ export const openedAccessLinkSchema = accessLinkSchema.pick({
 
 export const pendingAccessLinkSchema = z.strictObject({
   link: accessLinkSchema.nullable(),
+  suggestedName: z.string().nullable(),
 });
 
 export const acceptAccessLinkInputSchema = z.object({
   email: z.string().nullable(),
   password: accessLinkPasswordSchema,
+  name: memberNameSchema.nullable(),
 });
+
+export const renameAccountInputSchema = z.object({ name: memberNameSchema });
 
 export const memberSchema = z.strictObject({
   id: z.string(),
@@ -123,6 +133,7 @@ export const serverContract = {
     .input(acceptAccessLinkInputSchema)
     .output(serverDoneSchema),
   dismissAccessLink: oc.output(serverDoneSchema),
+  renameAccount: oc.input(renameAccountInputSchema).output(serverDoneSchema),
   listMembers: oc.output(memberListSchema),
   removeMember: oc.input(memberInputSchema).output(devicesSignedOutSchema),
   resetMemberPassword: oc
@@ -150,6 +161,7 @@ export type AccessLink = z.infer<typeof accessLinkSchema>;
 export type OpenedAccessLink = z.infer<typeof openedAccessLinkSchema>;
 export type PendingAccessLink = z.infer<typeof pendingAccessLinkSchema>;
 export type AcceptAccessLinkInput = z.infer<typeof acceptAccessLinkInputSchema>;
+export type RenameAccountInput = z.infer<typeof renameAccountInputSchema>;
 export type Member = z.infer<typeof memberSchema>;
 export type MemberList = z.infer<typeof memberListSchema>;
 export type MemberInput = z.infer<typeof memberInputSchema>;

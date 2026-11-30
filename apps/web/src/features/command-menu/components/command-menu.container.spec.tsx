@@ -406,7 +406,7 @@ const CONNECTION = {
     origin: "https://verdikt.northwind.dev",
     host: "verdikt.northwind.dev",
   },
-  account: { email: "ada@northwind.dev", role: "member" },
+  account: { email: "ada@northwind.dev", role: "member", name: null },
   link: "reachable",
   incompatibility: null,
 } as const;

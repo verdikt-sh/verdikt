@@ -17,7 +17,7 @@ const CONNECTION = {
     origin: "https://verdikt.northwind.dev",
     host: "verdikt.northwind.dev",
   },
-  account: { email: "alex@northwind.dev", role: "member" },
+  account: { email: "alex@northwind.dev", role: "member", name: null },
   link: "reachable",
 };
 
@@ -76,6 +76,7 @@ const host = vi.hoisted(() => ({
   removeMember: vi.fn<(input: unknown) => Promise<unknown>>(),
   createInvitationLink: vi.fn<() => Promise<unknown>>(),
   createResetLink: vi.fn<(input: unknown) => Promise<unknown>>(),
+  renameAccount: vi.fn<(input: unknown) => Promise<null>>(),
   notify: vi.fn(),
   syncStatus: vi.fn<() => Promise<unknown>>(),
   never: () => new Promise(() => undefined),
@@ -95,6 +96,7 @@ vi.mock("~/lib/host", async () => {
       createInvitationLink: () => host.createInvitationLink(),
       createResetLink: (input: unknown) => host.createResetLink(input),
       resetMemberPassword: host.never,
+      renameAccount: (input: unknown) => host.renameAccount(input),
       revokeAccessLink: () => Promise.resolve(null),
     },
     sync: {
@@ -128,6 +130,8 @@ beforeEach(() => {
   host.createInvitationLink.mockReset();
   host.createInvitationLink.mockReturnValue(new Promise(() => undefined));
   host.createResetLink.mockReset();
+  host.renameAccount.mockReset();
+  host.renameAccount.mockResolvedValue(null);
   host.createResetLink.mockReturnValue(new Promise(() => undefined));
   host.notify.mockReset();
   host.syncStatus.mockReset();
@@ -366,6 +370,56 @@ describe("connected", () => {
     );
   });
 
+  it("renames the account from Your name, then reads the server again", async () => {
+    host.get.mockResolvedValue({
+      connection: {
+        ...CONNECTION,
+        account: { ...CONNECTION.account, name: "Alex Martin" },
+      },
+    });
+    renderOrganization();
+    const field = await screen.findByRole("textbox", { name: "Your name" });
+    const reads = host.get.mock.calls.length;
+
+    fireEvent.change(field, { target: { value: "Alex M." } });
+    fireEvent.blur(field);
+
+    await waitFor(() => {
+      expect(host.renameAccount).toHaveBeenCalledExactlyOnceWith({
+        name: "Alex M.",
+      });
+    });
+    await waitFor(() => {
+      expect(host.get.mock.calls.length).toBeGreaterThan(reads);
+    });
+  });
+
+  it("says why a rename failed, and shows the name the server kept", async () => {
+    host.get.mockResolvedValue({
+      connection: {
+        ...CONNECTION,
+        account: { ...CONNECTION.account, name: "Alex Martin" },
+      },
+    });
+    host.renameAccount.mockRejectedValue(
+      new ORPCError("SERVER.UNREACHABLE", { message: "unreachable" }),
+    );
+    renderOrganization();
+    const field = await screen.findByRole("textbox", { name: "Your name" });
+
+    fireEvent.change(field, { target: { value: "Alex M." } });
+    fireEvent.blur(field);
+
+    await waitFor(() => {
+      expect(host.notify).toHaveBeenCalledWith("SERVER.UNREACHABLE", {
+        server: "verdikt.northwind.dev",
+      });
+    });
+    expect(
+      await screen.findByRole("textbox", { name: "Your name" }),
+    ).toHaveValue("Alex Martin");
+  });
+
   it("lists the signed-in devices once the server answered", async () => {
     renderOrganization();
 
@@ -565,7 +619,7 @@ describe("connected as an admin", () => {
       Promise.resolve({
         connection: {
           ...CONNECTION,
-          account: { email: "alex@northwind.dev", role: "admin" },
+          account: { email: "alex@northwind.dev", role: "admin", name: null },
         },
       }),
     );
@@ -841,7 +895,7 @@ describe("connected while sharing is paused", () => {
     return {
       connection: {
         ...CONNECTION,
-        account: { email: "alex@northwind.dev", role },
+        account: { email: "alex@northwind.dev", role, name: null },
         link,
         incompatibility: SERVER_TOO_OLD,
       },
@@ -883,7 +937,7 @@ describe("connected while sharing is paused", () => {
     host.get.mockResolvedValue({
       connection: {
         ...CONNECTION,
-        account: { email: "alex@northwind.dev", role: "admin" },
+        account: { email: "alex@northwind.dev", role: "admin", name: null },
       },
     });
     const { queryClient } = renderOrganization();
@@ -943,7 +997,7 @@ describe("connected while sharing is paused", () => {
       host.get.mockResolvedValue({
         connection: {
           ...CONNECTION,
-          account: { email: "alex@northwind.dev", role: "admin" },
+          account: { email: "alex@northwind.dev", role: "admin", name: null },
         },
       });
       const { queryClient } = renderOrganization();
@@ -964,7 +1018,7 @@ describe("connected while sharing is paused", () => {
     const reachableAdmin = {
       connection: {
         ...CONNECTION,
-        account: { email: "alex@northwind.dev", role: "admin" },
+        account: { email: "alex@northwind.dev", role: "admin", name: null },
       },
     };
     host.get.mockResolvedValue(reachableAdmin);

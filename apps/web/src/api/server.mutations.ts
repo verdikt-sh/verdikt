@@ -5,6 +5,7 @@ import type {
   MemberInput,
   MemberList,
   OpenedAccessLink,
+  RenameAccountInput,
   RevokeAccessLinkInput,
   SignOutDeviceInput,
 } from "@repo/sdk";
@@ -104,6 +105,20 @@ export function useOpenAccessLink() {
     await queryClient.resetQueries({ queryKey: accessLinkQuery().queryKey });
     return opened;
   };
+}
+
+export function useRenameAccount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.server.renameAccount.mutationKey(),
+    mutationFn: (input: RenameAccountInput) =>
+      orpc.server.renameAccount.call(input),
+    onSettled: () =>
+      Promise.all([
+        invalidateServerState(queryClient),
+        queryClient.invalidateQueries({ queryKey: membersQuery().queryKey }),
+      ]),
+  });
 }
 
 export function useAcceptAccessLink() {

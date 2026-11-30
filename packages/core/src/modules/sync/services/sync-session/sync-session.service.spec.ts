@@ -64,6 +64,7 @@ function nothingAfter(window: PullWindow): Promise<PullResult> {
     cursor: window.after,
     reached: window.after,
     more: false,
+    directory: null,
   });
 }
 
@@ -74,6 +75,7 @@ const CHANGED: PullResult = {
   cursor: 6,
   reached: 6,
   more: false,
+  directory: null,
 };
 
 const MEMBERSHIP = {
@@ -354,7 +356,13 @@ describe.each([
         create(state).pull({ identity, window: { after: reached, limit: 10 } }),
       ).resolves.toEqual({
         ok: true,
-        value: { changes: [], cursor: reached, reached, more: false },
+        value: {
+          changes: [],
+          cursor: reached,
+          reached,
+          more: false,
+          directory: null,
+        },
       });
     },
   );

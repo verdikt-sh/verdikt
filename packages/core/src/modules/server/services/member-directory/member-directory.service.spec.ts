@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { TestingModule } from "@nestjs/testing";
 import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/member-directory/member-directory-changed.event";
+import { MemberService } from "@repo/core/modules/server/services/member/member.service";
 import {
   type BootedServer,
   bootServerService,
@@ -25,6 +26,23 @@ function member(
 
 const ADA = member("ada", "Ada");
 const ALAN = member("alan", "Alan");
+
+function numbering(booted: BootedServer): (next: number) => Promise<unknown> {
+  const pull = booted.server.pullChanges.bind(booted.server);
+  let current = 0;
+  vi.spyOn(booted.server, "pullChanges").mockImplementation(
+    async (session, window) => {
+      const answer = await pull(session, window);
+      return answer.ok
+        ? { ok: true, value: { ...answer.value, directory: current } }
+        : answer;
+    },
+  );
+  return (next) => {
+    current = next;
+    return booted.service.pullChanges({ after: 0, limit: 10 });
+  };
+}
 
 describe("MemberDirectoryService, through ServerService", () => {
   let directory: string;
@@ -214,5 +232,39 @@ describe("MemberDirectoryService, through ServerService", () => {
     await service.learnMembers(new Set(["grace"]));
 
     expect(heard).toHaveLength(1);
+  });
+
+  it("reads the directory again when a pull brings a new number for it, but not at the first number of a launch that read it already, nor at the same number", async () => {
+    const booted = await connected();
+    const asked = vi.spyOn(booted.server, "listMemberDirectory");
+    await script({ members: [...member("ada", "Ada Lovelace"), ...ALAN] });
+    const pulledWith = numbering(booted);
+
+    await pulledWith(4);
+    await pulledWith(4);
+    expect(asked).not.toHaveBeenCalled();
+
+    await pulledWith(5);
+    expect(asked).toHaveBeenCalledTimes(1);
+    await expect(booted.service.memberNames()).resolves.toEqual(
+      new Map([
+        ["ada", "Ada Lovelace"],
+        ["alan", "Alan"],
+      ]),
+    );
+  });
+
+  it("renames its member on the server, and reads the directory again at once", async () => {
+    await script({ members: [...ADA, ...member("alex", "Alex")] });
+    const { module, service } = await connected();
+
+    await module.get(MemberService).rename("Alex Martin");
+
+    await expect(service.memberNames()).resolves.toEqual(
+      new Map([
+        ["ada", "Ada"],
+        ["alex", "Alex Martin"],
+      ]),
+    );
   });
 });
