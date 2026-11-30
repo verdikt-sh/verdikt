@@ -1,0 +1,53 @@
+# GitHub's macOS runners are often short: a job then waits, gets no runner,
+# and fails with "The job was not acquired by Runner", which says nothing of
+# the change. This reruns the CI's failed jobs when such a job stranded it, at
+# most twice per run. It never reruns a run whose blocking jobs failed on their
+# own, nor one a newer run of the same branch replaced, since the rerun would
+# cancel the newer one. It runs none of the pull request's code.
+name: CI rerun
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    name: rerun jobs no runner took
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3 && !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - name: Rerun the failed jobs when no runner took one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+        run: |
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_ID/runs" \
+            -f branch="$BRANCH" -f per_page=1 -X GET --jq '.workflow_runs[0].id')"
+          [ "$latest" = "$RUN_ID" ] || { echo "run $latest replaced run $RUN_ID"; exit 0; }
+          stranded=0
+          while IFS=$'\t' read -r id name; do
+            [ -n "$id" ] || continue
+            if gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message' \
+              | grep -qF "was not acquired by Runner"; then
+              echo "no runner took: $name"
+              stranded=$((stranded + 1))
+            else
+              case "$name" in
+                ci-ok | performance | "performance report") ;;
+                *) echo "$name failed on its own: no rerun"; exit 0 ;;
+              esac
+            fi
+          done < <(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | [.id, .name] | @tsv')
+          [ "$stranded" -gt 0 ] || { echo "every job got a runner"; exit 0; }
+          gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
