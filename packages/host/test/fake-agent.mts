@@ -68,6 +68,7 @@ const LINK_TEXT = "open-the-link";
 const BRACKETED_COMMAND = "bracketed";
 const BRACKETED_PASTE_ON = "\u001B[?2004h";
 const PROMPT_COMMAND = "prompt";
+const MOUSE_REPORTS_ON = "\u001B[?1049h\u001B[?1000h\u001B[?1006h";
 const prompt: { state: PromptState } = { state: EMPTY_PROMPT };
 const LINE_DIGITS = 6;
 const YES_LINES_PER_WRITE = 4096;
@@ -668,6 +669,15 @@ function runInPty(): void {
     process.stdin.setRawMode(true);
     process.stdin.on("data", (chunk: Buffer) => {
       process.stdout.write(`bytes:${chunk.toString("hex")}\r\n`);
+    });
+    return;
+  }
+  if (mode === "mouse") {
+    process.stdin.setRawMode(true);
+    process.stdout.write(`${MOUSE_REPORTS_ON}fake claude ${mode}\r\n`);
+    process.stdin.on("data", (chunk: Buffer) => {
+      const shown = chunk.toString("latin1").replaceAll("\u001B", "ESC");
+      process.stdout.write(`mouse:${shown}\r\n`);
     });
     return;
   }

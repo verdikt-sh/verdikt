@@ -56,10 +56,6 @@ export function onAppLink(listener: (link: AppLink) => void): () => void {
   return connection.onAppLink(listener);
 }
 
-export function reportTerminalFocus(focused: boolean): void {
-  connection.reportTerminalFocus(focused);
-}
-
 export function onQuitRequest(
   listener: (subject: QuitSubject) => void,
 ): () => void {

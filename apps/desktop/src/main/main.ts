@@ -237,11 +237,7 @@ function start(): void {
     isTrustedOrigin: isRendererOrigin,
     extraPorts: underTest,
   });
-  const shortcuts = new ShortcutBroker({
-    logger,
-    platform: process.platform,
-    isTrustedOrigin: isRendererOrigin,
-  });
+  const shortcuts = new ShortcutBroker({ platform: process.platform });
   const deepLinks = new DeepLinkBroker({
     logger,
     isTrustedOrigin: isRendererOrigin,
@@ -404,7 +400,6 @@ function start(): void {
   void app.whenReady().then(async () => {
     timing("app-ready");
     broker.listen();
-    shortcuts.listen();
     deepLinks.listen();
     quits.listen();
     supervisor.start();

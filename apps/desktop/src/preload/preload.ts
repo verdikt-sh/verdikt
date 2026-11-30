@@ -12,7 +12,6 @@ import {
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
-  TERMINAL_FOCUS_MESSAGE,
 } from "@repo/sdk/electron-bridge";
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 
@@ -47,11 +46,6 @@ window.addEventListener("message", (event: MessageEvent) => {
     ipcRenderer.send(APP_LINK_REQUEST);
   } else if (type === QUIT_ANSWER_MESSAGE) {
     ipcRenderer.send(QUIT_ANSWER_MESSAGE, Reflect.get(data, "answer"));
-  } else if (type === TERMINAL_FOCUS_MESSAGE) {
-    ipcRenderer.send(
-      TERMINAL_FOCUS_MESSAGE,
-      Reflect.get(data, "focused") === true,
-    );
   }
 });
 

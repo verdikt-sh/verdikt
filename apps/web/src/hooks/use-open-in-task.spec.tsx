@@ -77,7 +77,7 @@ beforeEach(() => {
 });
 
 describe("useOpenInTask", () => {
-  it("lists the items that are not hidden, in order, and which ones carry ⌘ O and ⌘ ⇧ O", async () => {
+  it("lists the items that are not hidden, in order, and which ones carry ⌘ O and ⇧ ⌘ O", async () => {
     const { result } = await render();
 
     expect(result.current.items).toEqual([ZED, FINDER]);

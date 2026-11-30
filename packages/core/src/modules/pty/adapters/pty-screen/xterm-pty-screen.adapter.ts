@@ -17,6 +17,22 @@ type Terminal = InstanceType<typeof Terminal>;
 
 const DEFAULT_BACKGROUND = 0;
 
+const SGR_MOUSE = 1006;
+const SGR_PIXEL_MOUSE = 1016;
+const SHOW_CURSOR = 25;
+
+type KeptModes = {
+  sgrMouse: boolean;
+  sgrPixelMouse: boolean;
+  hiddenCursor: boolean;
+};
+
+const RESET_MODES: KeptModes = {
+  sgrMouse: false,
+  sgrPixelMouse: false,
+  hiddenCursor: false,
+};
+
 function freshScreenBelow(rows: number): string {
   const up = rows > 1 ? `\u001B[${String(rows - 1)}A` : "";
   return `\u001B[0m${"\r\n".repeat(rows)}${up}`;
@@ -27,6 +43,7 @@ class XtermPtyScreen implements PtyScreen {
   private readonly serializer: InstanceType<typeof SerializeAddon> =
     new SerializeAddon();
   private disposed = false;
+  private modes: KeptModes = { ...RESET_MODES };
 
   public constructor(size: PtySize) {
     this.terminal = new Terminal({
@@ -38,6 +55,7 @@ class XtermPtyScreen implements PtyScreen {
     this.terminal.loadAddon(this.serializer);
     this.terminal.loadAddon(new Unicode11Addon());
     this.terminal.unicode.activeVersion = "11";
+    this.keepModes();
   }
 
   public write(text: string, parsed: () => void): void {
@@ -82,9 +100,9 @@ class XtermPtyScreen implements PtyScreen {
         return;
       }
     }
-    const rest = this.serializer.serialize({
+    const rest = `${this.serializer.serialize({
       scrollback: length - start - rows,
-    });
+    })}${this.keptModes()}`;
     yield start === 0 ? rest : `${freshScreenBelow(rows)}${rest}`;
   }
 
@@ -100,6 +118,35 @@ class XtermPtyScreen implements PtyScreen {
       this.disposed = true;
       this.terminal.dispose();
     }
+  }
+
+  private keepModes(): void {
+    const { parser } = this.terminal;
+    const set = (on: boolean) => (params: (number | number[])[]) => {
+      for (const mode of params) {
+        if (mode === SGR_MOUSE) this.modes.sgrMouse = on;
+        if (mode === SGR_PIXEL_MOUSE) this.modes.sgrPixelMouse = on;
+        if (mode === SHOW_CURSOR) this.modes.hiddenCursor = !on;
+      }
+      return false;
+    };
+    const reset = () => {
+      this.modes = { ...RESET_MODES };
+      return false;
+    };
+    parser.registerCsiHandler({ prefix: "?", final: "h" }, set(true));
+    parser.registerCsiHandler({ prefix: "?", final: "l" }, set(false));
+    parser.registerCsiHandler({ intermediates: "!", final: "p" }, reset);
+    parser.registerEscHandler({ final: "c" }, reset);
+  }
+
+  private keptModes(): string {
+    const { sgrMouse, sgrPixelMouse, hiddenCursor } = this.modes;
+    return [
+      sgrMouse ? `\u001B[?${String(SGR_MOUSE)}h` : "",
+      sgrPixelMouse ? `\u001B[?${String(SGR_PIXEL_MOUSE)}h` : "",
+      hiddenCursor ? `\u001B[?${String(SHOW_CURSOR)}l` : "",
+    ].join("");
   }
 
   private isDisposed(): boolean {

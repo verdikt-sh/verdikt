@@ -124,7 +124,7 @@ it("lists the items in their order, then Edit this list", async () => {
   ).toEqual([
     "tmux window⌘O",
     "Zed",
-    "Finder⌘⇧O",
+    "Finder⇧⌘O",
     "Terminal",
     "Edit this list…",
   ]);

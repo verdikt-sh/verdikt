@@ -30,17 +30,6 @@ it("lists every shortcut of the registry, in its order", () => {
   expect(rows()[15]).toHaveTextContent(/^Mark as unread/);
 });
 
-it("marks the six that also work while Claude has focus", () => {
-  render(<ShortcutsTable shortcuts={SHORTCUTS} platform="darwin" />);
-
-  expect(
-    rows().filter((item) => within(item).queryByText("Terminal too") !== null),
-  ).toHaveLength(6);
-  expect(
-    within(row("Settings")).queryByText("Terminal too"),
-  ).not.toBeInTheDocument();
-});
-
 it("shows each chord one key per key cap, and a run of digits as a range", () => {
   render(<ShortcutsTable shortcuts={SHORTCUTS} platform="darwin" />);
 

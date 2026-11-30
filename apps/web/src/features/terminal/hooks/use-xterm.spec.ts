@@ -8,7 +8,7 @@ import type { OpenPath, PathTarget } from "~/hooks/use-open-path";
 
 const NO_PATHS: OpenPath = {
   root: null,
-  destinationOf: () => undefined,
+  actionOf: () => undefined,
   open: () => undefined,
 };
 
@@ -23,7 +23,6 @@ const pathLinksOf = vi.hoisted(
 );
 
 vi.mock("~/lib/host", () => ({
-  reportTerminalFocus: () => undefined,
   hostPlatform: "darwin",
 }));
 
@@ -51,6 +50,7 @@ vi.mock("~/features/terminal/lib/xterm-factory", () => ({
       write: () => undefined,
       writeSnapshot: () => undefined,
       focus,
+      stopFind: () => undefined,
       dispose: () => undefined,
       park: () => undefined,
       shelve: () => undefined,

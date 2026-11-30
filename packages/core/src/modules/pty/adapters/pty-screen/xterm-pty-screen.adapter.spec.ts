@@ -136,6 +136,14 @@ async function restored(text: string[], size: PtySize): Promise<Terminal> {
   return terminal;
 }
 
+async function modeOf(terminal: Terminal, mode: number): Promise<string> {
+  const answers: string[] = [];
+  const listening = terminal.onData((data) => answers.push(data));
+  await written(terminal, `\u001B[?${String(mode)}$p`);
+  listening.dispose();
+  return answers.join("");
+}
+
 describe("XtermPtyScreenAdapter", () => {
   const opened: { dispose(): void }[] = [];
 
@@ -267,5 +275,59 @@ describe("XtermPtyScreenAdapter", () => {
     );
     expect(taken.slice(0, -1).every((part) => part === "")).toBe(true);
     expect(cells(inParts)).toEqual(cells(whole));
+  });
+
+  describe("restores the modes the serializer leaves out", () => {
+    const size = { cols: 40, rows: 10 };
+
+    async function restoredModes(text: string): Promise<string[]> {
+      const screen = open(size);
+      await parsed(screen, text);
+      const terminal = await restored(parts(screen), size);
+      opened.push(terminal);
+      return [
+        await modeOf(terminal, 1000),
+        await modeOf(terminal, 1006),
+        await modeOf(terminal, 1016),
+        await modeOf(terminal, 25),
+      ];
+    }
+
+    it("puts back SGR mouse reports, pixel ones and a hidden cursor", async () => {
+      expect(
+        await restoredModes("\u001B[?1000h\u001B[?1006h\u001B[?25lfull screen"),
+      ).toEqual([
+        "\u001B[?1000;1$y",
+        "\u001B[?1006;1$y",
+        "\u001B[?1016;2$y",
+        "\u001B[?25;2$y",
+      ]);
+      expect(await restoredModes("\u001B[?1003h\u001B[?1016h")).toEqual([
+        "\u001B[?1000;2$y",
+        "\u001B[?1006;2$y",
+        "\u001B[?1016;1$y",
+        "\u001B[?25;1$y",
+      ]);
+    });
+
+    it("forgets them once the program turns them off or resets the terminal", async () => {
+      const off = [
+        "\u001B[?1000;2$y",
+        "\u001B[?1006;2$y",
+        "\u001B[?1016;2$y",
+        "\u001B[?25;1$y",
+      ];
+      expect(
+        await restoredModes(
+          "\u001B[?1000;1006h\u001B[?25l\u001B[?1000;1006l\u001B[?25h",
+        ),
+      ).toEqual(off);
+      expect(
+        await restoredModes("\u001B[?1006h\u001B[?25l\u001Bcafter"),
+      ).toEqual(off);
+      expect(
+        await restoredModes("\u001B[?1006h\u001B[?25l\u001B[!pafter"),
+      ).toEqual(off);
+    });
   });
 });

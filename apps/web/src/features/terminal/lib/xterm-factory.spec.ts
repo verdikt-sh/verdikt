@@ -1,5 +1,5 @@
 import type { ILink, ILinkProvider, Terminal } from "@xterm/xterm";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { createXterm } from "~/features/terminal/lib/xterm-factory";
 import type {
@@ -7,6 +7,8 @@ import type {
   XtermCallbacks,
   XtermOptions,
 } from "~/features/terminal/lib/xterm-factory";
+import type * as TokenColour from "~/lib/token-colour";
+import type { Rgba } from "~/lib/token-colour";
 
 type FakeWebgl = {
   disposed: number;
@@ -17,6 +19,7 @@ type FakeWebgl = {
 const terminals = vi.hoisted(() => ({
   created: [] as Terminal[],
   linkProviders: [] as ILinkProvider[],
+  wheelHandlers: [] as ((event: WheelEvent) => boolean)[],
 }));
 
 vi.mock("@xterm/xterm", async (importOriginal) => {
@@ -31,6 +34,13 @@ vi.mock("@xterm/xterm", async (importOriginal) => {
         terminals.created.push(this);
       }
 
+      public override attachCustomWheelEventHandler(
+        handler: (event: WheelEvent) => boolean,
+      ) {
+        terminals.wheelHandlers.push(handler);
+        super.attachCustomWheelEventHandler(handler);
+      }
+
       public override registerLinkProvider(provider: ILinkProvider) {
         terminals.linkProviders.push(provider);
         return super.registerLinkProvider(provider);
@@ -42,6 +52,18 @@ vi.mock("@xterm/xterm", async (importOriginal) => {
 type Opened = Xterm & { term: Terminal };
 
 type Clipboard = { text: string; types: string[] };
+
+const brand = vi.hoisted(() => ({
+  rgba: undefined as Rgba | undefined,
+}));
+
+vi.mock("~/lib/token-colour", async (importOriginal) => {
+  const actual = await importOriginal<typeof TokenColour>();
+  return {
+    ...actual,
+    readColour: (colour: string) => brand.rgba ?? actual.readColour(colour),
+  };
+});
 
 const webgl = vi.hoisted(() => ({
   fails: false,
@@ -121,6 +143,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   terminals.created.length = 0;
   terminals.linkProviders.length = 0;
+  terminals.wheelHandlers.length = 0;
   observedResizes.length = 0;
   for (const xterm of opened.splice(0)) {
     xterm.dispose();
@@ -867,4 +890,63 @@ it("survives a clipboard that refuses the write", async () => {
   await vi.waitFor(() => {
     expect(writeText).toHaveBeenCalledTimes(2);
   });
+});
+
+it("finds a text on the screen, counts the matches and moves between them", async () => {
+  brand.rgba = [0, 0, 255, 255];
+  document.documentElement.style.setProperty("--brand", "brand");
+  onTestFinished(() => {
+    brand.rgba = undefined;
+    document.documentElement.style.removeProperty("--brand");
+  });
+  const onFindResults = vi.fn();
+  const xterm = openWith({ onFindResults });
+  await written(xterm, "alpha beta\r\nalpha gamma\r\nalpha");
+
+  xterm.find("alpha", 0);
+  expect(onFindResults).toHaveBeenLastCalledWith({ current: 1, total: 3 });
+  xterm.find("alpha", 1);
+  expect(onFindResults).toHaveBeenLastCalledWith({ current: 2, total: 3 });
+  xterm.find("alpha", -1);
+  expect(onFindResults).toHaveBeenLastCalledWith({ current: 1, total: 3 });
+  xterm.find("zeta", 0);
+  expect(onFindResults).toHaveBeenLastCalledWith({ current: 0, total: 0 });
+  xterm.find("", 0);
+  expect(onFindResults).toHaveBeenLastCalledWith({ current: 0, total: 0 });
+});
+
+it("sends a program that asked for SGR mouse reports one wheel report per line scrolled, trackpad steps added up, and leaves pixel reports to xterm", async () => {
+  const input = vi.fn();
+  const xterm = openWith({ input });
+  const screen = xterm.term.element?.querySelector(".xterm-screen");
+  if (!(screen instanceof HTMLElement)) throw new Error("no screen");
+  Object.defineProperty(screen, "offsetHeight", {
+    value: xterm.term.rows * 20,
+  });
+  Object.defineProperty(screen, "offsetWidth", {
+    value: xterm.term.cols * 10,
+  });
+  const handler = terminals.wheelHandlers.at(-1);
+  const scroll = (deltaY: number) =>
+    handler?.(new WheelEvent("wheel", { deltaY, cancelable: true }));
+
+  await written(xterm, "\u001B[?1000h\u001B[?1006h");
+  for (const _ of [1, 2, 3, 4, 5]) scroll(-5);
+  scroll(45);
+
+  expect(input.mock.calls.flat()).toEqual([
+    "\u001B[<64;1;1M",
+    "\u001B[<65;1;1M\u001B[<65;1;1M",
+  ]);
+
+  input.mockClear();
+  await written(xterm, "\u001B[?1016h");
+  expect(scroll(45)).toBe(true);
+  await written(xterm, "\u001B[?1016l");
+  expect(scroll(45)).toBe(false);
+
+  input.mockClear();
+  await written(xterm, "\u001Bc\u001B[?1000h");
+  expect(scroll(45)).toBe(true);
+  expect(input).not.toHaveBeenCalled();
 });

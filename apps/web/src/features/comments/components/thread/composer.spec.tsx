@@ -5,6 +5,8 @@ import { expect, it, vi } from "vitest";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { Composer } from "~/features/comments/components/thread/composer";
 
+vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
+
 const ADA: CommentAuthor = {
   id: "0190a4c0-0000-7000-8000-0000000000a1",
   name: "Ada",
@@ -51,7 +53,7 @@ it("shows the author, the quote and a focused field with both actions", () => {
   ).toHaveAttribute("aria-disabled", "true");
 });
 
-it("sends the trimmed comment with ⌘ ↵, and lets Enter add a line", () => {
+it("sends the trimmed comment with ⌘ ↵ only, and lets Enter add a line", () => {
   const onSubmit = vi.fn<(body: string) => void>();
   render(composerOf({ docKey: "task\nsend.md", onSubmit }));
   const field = screen.getByRole("textbox", { name: "Comment" });
@@ -61,6 +63,8 @@ it("sends the trimmed comment with ⌘ ↵, and lets Enter add a line", () => {
   expect(onSubmit).not.toHaveBeenCalled();
 
   fireEvent.change(field, { target: { value: "  First line\nSecond  " } });
+  fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
+  expect(onSubmit).not.toHaveBeenCalled();
   fireEvent.keyDown(field, { key: "Enter", metaKey: true });
 
   expect(onSubmit).toHaveBeenCalledWith("First line\nSecond");

@@ -3,7 +3,7 @@ import { SHORTCUTS } from "@repo/sdk/electron-bridge";
 import { pressesShortcut } from "~/lib/shortcut-keys";
 
 const HELD_BY_APP = SHORTCUTS.filter(
-  (shortcut) => shortcut.route === "main" && shortcut.inTerminal,
+  (shortcut) => shortcut.route === "main" && shortcut.acts,
 ).map((shortcut) => shortcut.id);
 
 export function keyHandler(

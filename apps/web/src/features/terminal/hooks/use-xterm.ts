@@ -3,14 +3,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { usePageVisibility } from "~/features/terminal/hooks/use-page-visibility";
 import { Acknowledger } from "~/features/terminal/lib/acknowledger";
-import {
-  keepsFocusOutside,
-  reportFocusWithin,
-} from "~/features/terminal/lib/focus-within";
+import { keepsFocusOutside } from "~/features/terminal/lib/focus-within";
 import type { PastePart } from "~/features/terminal/lib/paste-safety";
 import type { TerminalSurface } from "~/features/terminal/lib/terminal-surface";
 import { createXterm } from "~/features/terminal/lib/xterm-factory";
 import type {
+  FindMove,
+  FindResults,
   Xterm,
   XtermCallbacks,
 } from "~/features/terminal/lib/xterm-factory";
@@ -19,18 +18,23 @@ import type { HeldXterm } from "~/features/terminal/lib/xterm-keep";
 import type { HoveredLink } from "~/features/terminal/lib/xterm-links";
 import { xtermTheme } from "~/features/terminal/lib/xterm-theme";
 import type { OpenPath } from "~/hooks/use-open-path";
-import { hostPlatform, reportTerminalFocus } from "~/lib/host";
+import { hostPlatform } from "~/lib/host";
 import { showTerminalOf } from "~/lib/terminal-focus";
 
 type PendingPaste = { shown: readonly PastePart[]; paste(): void };
 
 type XtermView = {
+  findResults: FindResults;
+  find: (query: string, move: FindMove) => void;
+  stopFind: () => void;
   resizeRefused: boolean;
   hoveredLink: HoveredLink | undefined;
   pendingPaste: PendingPaste | undefined;
   settlePaste: (confirmed: boolean) => void;
   focusTerminal: () => void;
 };
+
+const NO_RESULTS: FindResults = { current: 0, total: 0 };
 
 type XtermPlace = {
   container: HTMLElement | null;
@@ -75,6 +79,7 @@ export function useXterm(
   const [resizeRefused, setResizeRefused] = useState(false);
   const [hoveredLink, setHoveredLink] = useState<HoveredLink | undefined>();
   const [pendingPaste, setPendingPaste] = useState<PendingPaste | undefined>();
+  const [findResults, setFindResults] = useState<FindResults>(NO_RESULTS);
   const terminal = useRef<Xterm | undefined>(undefined);
   const latestPaths = useRef(paths);
   const visible = usePageVisibility();
@@ -85,7 +90,6 @@ export function useXterm(
     if (handle === undefined || container === null) {
       return undefined;
     }
-    const stopFocusReports = reportFocusWithin(container, reportTerminalFocus);
     const { xterm, leave } = heldXterm(
       { container, keep, surface, terminalId: handle.terminalId },
       {
@@ -97,6 +101,7 @@ export function useXterm(
           handle.input(data);
         },
         onLinkHover: setHoveredLink,
+        onFindResults: setFindResults,
         onPasteUnsafe(shown, paste) {
           setPendingPaste({ shown, paste });
         },
@@ -123,8 +128,8 @@ export function useXterm(
           });
     return () => {
       stopFocusRequests();
-      stopFocusReports();
       terminal.current = undefined;
+      xterm.stopFind();
       handle.setVisible(false);
       stopSnapshots();
       stopOutput();
@@ -132,6 +137,7 @@ export function useXterm(
       setResizeRefused(false);
       setHoveredLink(undefined);
       setPendingPaste(undefined);
+      setFindResults(NO_RESULTS);
     };
   }, [handle, container, keep, surface]);
   useEffect(() => {
@@ -140,6 +146,13 @@ export function useXterm(
     }
   }, [handle, container, visible]);
   return {
+    findResults,
+    find: (query, move) => {
+      terminal.current?.find(query, move);
+    },
+    stopFind: () => {
+      terminal.current?.stopFind();
+    },
     resizeRefused,
     hoveredLink,
     pendingPaste,

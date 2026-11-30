@@ -857,7 +857,28 @@ describe("the keys and the full page", () => {
     expect(locationSearch()).toEqual({});
   });
 
-  it("opens and leaves the full page on ⌘⇧↵ and from its button", async () => {
+  it("leaves the tab and the find bar alone on ⌘W and ⌘F while a terminal has focus", async () => {
+    openPanel(search({ tabs: [PLAN_PATH, NOTES_PATH], doc: NOTES_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "Notes" });
+    const terminal = window.document.createElement("main");
+    terminal.dataset.terminalView = "";
+    const field = window.document.createElement("textarea");
+    terminal.append(field);
+    window.document.body.append(terminal);
+    field.focus();
+
+    press("close-tab");
+    press("find");
+
+    expect(locationSearch()).toEqual({
+      tabs: [PLAN_PATH, NOTES_PATH],
+      doc: NOTES_PATH,
+    });
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+    terminal.remove();
+  });
+
+  it("opens and leaves the full page on ⇧⌘↵ and from its button", async () => {
     openPanel(search({ doc: PLAN_PATH }));
     await screen.findByRole("heading", { level: 1, name: "The plan" });
 

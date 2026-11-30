@@ -158,7 +158,7 @@ beforeEach(() => {
 });
 
 describe("ShortcutsContainer", () => {
-  describe("⌘ O and ⌘ ⇧ O", () => {
+  describe("⌘ O and ⇧ ⌘ O", () => {
     it("open the shown task in the first item of Open in, then in Finder", async () => {
       await mount(`/tasks/${FIRST}`);
 

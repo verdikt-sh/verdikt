@@ -1,31 +1,12 @@
 import { EventEmitter } from "node:events";
 
-import {
-  SHORTCUT_MESSAGE,
-  TERMINAL_FOCUS_MESSAGE,
-} from "@repo/sdk/electron-bridge";
+import { SHORTCUT_MESSAGE } from "@repo/sdk/electron-bridge";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import { ShortcutBroker } from "./shortcut-broker.js";
 import type { KeyInput } from "./shortcut-matcher.js";
 
-const listen = vi.hoisted(() =>
-  vi.fn<
-    (
-      channel: string,
-      handler: (event: unknown, focused: unknown) => void,
-    ) => void
-  >(),
-);
-
-vi.mock("electron", () => ({
-  ipcMain: { on: listen },
-}));
-
-const ORIGIN = "verdikt-app://app";
-
 type FakeContents = EventEmitter & {
-  mainFrame: { origin: string };
   send: Mock<(channel: string, fired: unknown) => void>;
 };
 
@@ -33,7 +14,6 @@ type Chord = Partial<KeyInput> & { key: string; code: string };
 
 function fakeContents(): FakeContents {
   return Object.assign(new EventEmitter(), {
-    mainFrame: { origin: ORIGIN },
     send: vi.fn<(channel: string, fired: unknown) => void>(),
   });
 }
@@ -75,28 +55,9 @@ function press(contents: FakeContents, chord: Chord): boolean {
 
 describe("ShortcutBroker", () => {
   let broker: ShortcutBroker;
-  let warn: Mock<(message: string) => void>;
-  let reportFocus: (
-    contents: FakeContents,
-    focused: unknown,
-    frame?: { origin: string },
-  ) => void;
 
   beforeEach(() => {
-    listen.mockReset();
-    warn = vi.fn();
-    broker = new ShortcutBroker({
-      logger: { warn },
-      platform: "darwin",
-      isTrustedOrigin: (origin) => origin === ORIGIN,
-    });
-    broker.listen();
-    reportFocus = (contents, focused, frame = contents.mainFrame) => {
-      const handler = listen.mock.calls.find(
-        ([channel]) => channel === TERMINAL_FOCUS_MESSAGE,
-      )?.[1];
-      handler?.({ sender: contents, senderFrame: frame }, focused);
-    };
+    broker = new ShortcutBroker({ platform: "darwin" });
   });
 
   function attached(): FakeContents {
@@ -160,46 +121,19 @@ describe("ShortcutBroker", () => {
     expect(contents.send).not.toHaveBeenCalled();
   });
 
-  it("holds ⌘W and ⇧⌘↵ outside the terminal, and sends them to the page", () => {
+  it("holds every shortcut of the main process, wherever the focus is, and sends it to the page", () => {
     const contents = attached();
 
     expect(press(contents, CLOSE_TAB)).toBe(true);
     expect(press(contents, FULL_PAGE)).toBe(true);
+    expect(press(contents, COMMAND_MENU)).toBe(true);
+    expect(press(contents, { key: "n", code: "KeyN", meta: true })).toBe(true);
     expect(contents.send.mock.calls).toEqual([
       [SHORTCUT_MESSAGE, { id: "close-tab", index: 0 }],
       [SHORTCUT_MESSAGE, { id: "show-file-full-page", index: 0 }],
+      [SHORTCUT_MESSAGE, { id: "command-menu", index: 0 }],
+      [SHORTCUT_MESSAGE, { id: "new-task", index: 0 }],
     ]);
-  });
-
-  it("leaves ⌘W and ⇧⌘↵ to Claude when the terminal has focus", () => {
-    const contents = attached();
-    reportFocus(contents, true);
-
-    expect(press(contents, CLOSE_TAB)).toBe(false);
-    expect(press(contents, FULL_PAGE)).toBe(false);
-    expect(contents.send).not.toHaveBeenCalled();
-  });
-
-  it("acts on the command menu, in the terminal too, and sends it to the page", () => {
-    const contents = attached();
-    reportFocus(contents, true);
-
-    expect(press(contents, COMMAND_MENU)).toBe(true);
-    expect(contents.send).toHaveBeenCalledExactlyOnceWith(SHORTCUT_MESSAGE, {
-      id: "command-menu",
-      index: 0,
-    });
-  });
-
-  it("acts on New task, in the terminal too, and sends it to the page", () => {
-    const contents = attached();
-    reportFocus(contents, true);
-
-    expect(press(contents, { key: "n", code: "KeyN", meta: true })).toBe(true);
-    expect(contents.send).toHaveBeenCalledExactlyOnceWith(SHORTCUT_MESSAGE, {
-      id: "new-task",
-      index: 0,
-    });
   });
 
   it("sends Open in, ⌘ 1 to 9, Back and Forward to the page once a press", () => {
@@ -227,27 +161,6 @@ describe("ShortcutBroker", () => {
     ]);
   });
 
-  it("acts on Open in while the terminal has focus, and leaves ⌘ 1, Back and Forward to the terminal", () => {
-    const contents = attached();
-    reportFocus(contents, true);
-
-    expect(press(contents, { key: "o", code: "KeyO", meta: true })).toBe(true);
-    expect(press(contents, { key: "1", code: "Digit1", meta: true })).toBe(
-      false,
-    );
-    expect(press(contents, { key: "[", code: "BracketLeft", meta: true })).toBe(
-      false,
-    );
-    expect(
-      press(contents, { key: "]", code: "BracketRight", meta: true }),
-    ).toBe(false);
-
-    expect(contents.send).toHaveBeenCalledExactlyOnceWith(SHORTCUT_MESSAGE, {
-      id: "open-in-editor",
-      index: 0,
-    });
-  });
-
   it("leaves Esc to the page, which acts on it itself", () => {
     const contents = attached();
 
@@ -262,61 +175,5 @@ describe("ShortcutBroker", () => {
       false,
     );
     expect(contents.send).not.toHaveBeenCalled();
-  });
-
-  it("still acts on a shortcut that works in the terminal while the terminal has focus", () => {
-    const contents = attached();
-    reportFocus(contents, true);
-
-    expect(press(contents, TOGGLE_SIDEBAR)).toBe(true);
-    expect(contents.send).toHaveBeenCalledOnce();
-  });
-
-  describe("with a shortcut that acts but leaves the terminal alone", () => {
-    const SETTINGS: Chord = { key: ",", code: "Comma", meta: true };
-
-    it("leaves it to the terminal while the terminal has focus, and acts on it once the focus is gone", () => {
-      const contents = attached();
-
-      reportFocus(contents, true);
-      expect(press(contents, SETTINGS)).toBe(false);
-
-      reportFocus(contents, false);
-      expect(press(contents, SETTINGS)).toBe(true);
-      expect(contents.send).toHaveBeenCalledExactlyOnceWith(SHORTCUT_MESSAGE, {
-        id: "settings",
-        index: 0,
-      });
-    });
-
-    it("refuses a focus report from a subframe or an untrusted origin", () => {
-      const contents = attached();
-
-      reportFocus(contents, true, { origin: ORIGIN });
-      reportFocus(contents, true, { origin: "https://elsewhere.example" });
-
-      expect(press(contents, SETTINGS)).toBe(true);
-      expect(warn).toHaveBeenCalledTimes(2);
-    });
-
-    it("forgets the terminal's focus when the page navigates or its renderer goes", () => {
-      const contents = attached();
-
-      for (const gone of ["did-navigate", "render-process-gone", "destroyed"]) {
-        reportFocus(contents, true);
-        contents.emit(gone);
-        expect(press(contents, SETTINGS)).toBe(true);
-      }
-    });
-
-    it("keeps the focus of each page apart", () => {
-      const focused = attached();
-      const other = attached();
-
-      reportFocus(focused, true);
-
-      expect(press(focused, SETTINGS)).toBe(false);
-      expect(press(other, SETTINGS)).toBe(true);
-    });
   });
 });

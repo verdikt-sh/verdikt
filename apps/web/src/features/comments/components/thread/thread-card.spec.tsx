@@ -156,7 +156,7 @@ it("sends nothing while the reply is empty", () => {
   expect(send).toHaveAttribute("aria-disabled", "true");
 
   fireEvent.click(send);
-  fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
+  fireEvent.keyDown(field, { key: "Enter", metaKey: true });
   expect(onReply).not.toHaveBeenCalled();
 });
 

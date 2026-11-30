@@ -1,4 +1,5 @@
 import type { TerminalSize } from "@repo/sdk";
+import { type ISearchOptions, SearchAddon } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import type { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
@@ -19,18 +20,24 @@ import {
   attachLinks,
   type LinkCallbacks,
 } from "~/features/terminal/lib/xterm-links";
-import { xtermTheme } from "~/features/terminal/lib/xterm-theme";
+import { findColours, xtermTheme } from "~/features/terminal/lib/xterm-theme";
 import {
   type DrawingBuffers,
   loadWebgl,
 } from "~/features/terminal/lib/xterm-webgl";
+import { attachSgrWheel } from "~/features/terminal/lib/xterm-wheel";
 
 export type XtermCallbacks = {
   resize(grid: TerminalSize): Promise<void>;
   onResizeResult(accepted: boolean): void;
   input(data: string): void;
   onPasteUnsafe(shown: readonly PastePart[], paste: () => void): void;
+  onFindResults?(results: FindResults): void;
 } & LinkCallbacks;
+
+export type FindResults = { current: number; total: number };
+
+export type FindMove = 0 | 1 | -1;
 
 export type XtermOptions = {
   theme?: () => ITheme;
@@ -41,6 +48,8 @@ export type Xterm = {
   write(text: string, parsed?: () => void): void;
   writeSnapshot(snapshot: string): void;
   focus(): void;
+  find(query: string, move: FindMove): void;
+  stopFind(): void;
   forgetProgram(): void;
   grid(): TerminalSize;
   park(): void;
@@ -63,6 +72,7 @@ const FOCUS_REPORTS = new Set(["\u001B[I", "\u001B[O"]);
 const OSC_CLIPBOARD = 52;
 const CTRL_V = "\u0016";
 const WEBGL_RELEASE_MS = 1000;
+const FIND_HIGHLIGHT_LIMIT = 1000;
 
 function fontOf(container: HTMLElement): {
   fontFamily: string;
@@ -207,6 +217,17 @@ export function createXterm(
   const output = guardOutput(term, callbacks);
   term.attachCustomKeyEventHandler(keyHandler(platform));
   const links = attachLinks(term, { callbacks, platform });
+  const wheel = attachSgrWheel(term);
+  const search = new SearchAddon({ highlightLimit: FIND_HIGHLIGHT_LIMIT });
+  term.loadAddon(search);
+  const findResults = search.onDidChangeResults(
+    ({ resultIndex, resultCount }) => {
+      callbacks.onFindResults?.({
+        current: resultIndex + 1,
+        total: resultCount,
+      });
+    },
+  );
   term.loadAddon(new Unicode11Addon());
   term.unicode.activeVersion = "11";
   const fit = new StableCellFit();
@@ -325,6 +346,38 @@ export function createXterm(
     focus() {
       term.focus();
     },
+    find(query, move) {
+      if (query === "") {
+        search.clearDecorations();
+        term.clearSelection();
+        callbacks.onFindResults?.({ current: 0, total: 0 });
+        return;
+      }
+      const colours = findColours();
+      const options: ISearchOptions = { incremental: move === 0 };
+      if (colours !== undefined) {
+        options.decorations = {
+          matchBorder: colours.match,
+          matchOverviewRuler: colours.match,
+          activeMatchBackground: colours.current,
+          activeMatchColorOverviewRuler: colours.current,
+        };
+      }
+      const found =
+        move === -1
+          ? search.findPrevious(query, options)
+          : search.findNext(query, options);
+      if (!found || colours === undefined) {
+        callbacks.onFindResults?.({
+          current: found ? 1 : 0,
+          total: found ? 1 : 0,
+        });
+      }
+    },
+    stopFind() {
+      search.clearDecorations();
+      term.clearSelection();
+    },
     grid() {
       return { cols: term.cols, rows: term.rows };
     },
@@ -389,6 +442,9 @@ export function createXterm(
       themeObserver.disconnect();
       resizing.dispose();
       links.dispose();
+      wheel.dispose();
+      findResults.dispose();
+      search.dispose();
       webgl?.dispose();
       webgl = null;
       term.dispose();

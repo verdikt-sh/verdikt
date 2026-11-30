@@ -29,9 +29,13 @@ function modifierKeys(binding: ShortcutBinding): string[] {
   const keys: string[] = [];
   if (binding.ctrl) keys.push("⌃");
   if (binding.alt) keys.push("⌥");
-  if (binding.meta) keys.push("⌘");
   if (binding.shift) keys.push("⇧");
+  if (binding.meta) keys.push("⌘");
   return keys;
+}
+
+export function actsWhereFocused(id: ShortcutId): boolean {
+  return SHORTCUTS.find((candidate) => candidate.id === id)?.route === "local";
 }
 
 export function shortcutKeys(id: ShortcutId, platform: string): string[] {

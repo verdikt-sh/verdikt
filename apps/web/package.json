@@ -37,6 +37,7 @@
     "@tanstack/react-router": "^1.168.10",
     "@tanstack/react-virtual": "3.14.26",
     "@xterm/addon-fit": "catalog:",
+    "@xterm/addon-search": "catalog:",
     "@xterm/addon-unicode11": "catalog:",
     "@xterm/addon-webgl": "catalog:",
     "@xterm/xterm": "catalog:",

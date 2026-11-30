@@ -3,6 +3,7 @@ import { use, useState } from "react";
 
 import { LinkCard } from "~/features/terminal/components/link-card";
 import { PasteConfirmDialog } from "~/features/terminal/components/paste-confirm-dialog";
+import { TerminalFind } from "~/features/terminal/components/terminal-find";
 import { useXterm } from "~/features/terminal/hooks/use-xterm";
 import {
   TERMINAL_SURFACES,
@@ -37,15 +38,21 @@ export function TerminalView({
   use(terminalFontLoaded);
   const handle = useTerminalHandle(terminalId);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const [root, setRoot] = useState<HTMLElement | null>(null);
   const {
     resizeRefused,
     hoveredLink,
     pendingPaste,
     settlePaste,
     focusTerminal,
+    findResults,
+    find,
+    stopFind,
   } = useXterm(handle, { container, keep: keep ?? null, surface, paths });
   return (
     <main
+      ref={setRoot}
+      data-terminal-view=""
       aria-label={label}
       data-surface={surface}
       className={cn(
@@ -59,9 +66,13 @@ export function TerminalView({
           ref={setContainer}
           className={cn("min-h-0 flex-1", TERMINAL_TEXT_CLASSES)}
         />
-        <LinkCard
-          link={hoveredLink}
-          destination={destinationOf(hoveredLink, paths)}
+        <LinkCard link={hoveredLink} action={actionOf(hoveredLink, paths)} />
+        <TerminalFind
+          root={root}
+          results={findResults}
+          find={find}
+          stopFind={stopFind}
+          focusTerminal={focusTerminal}
         />
       </div>
       <p role="status" className="text-body-muted empty:hidden">
@@ -76,14 +87,14 @@ export function TerminalView({
   );
 }
 
-function destinationOf(
+function actionOf(
   link: HoveredLink | undefined,
   paths: OpenPath,
 ): string | undefined {
   if (link?.kind === "path") {
-    return paths.destinationOf(link.target);
+    return paths.actionOf(link.target);
   }
-  return "your browser";
+  return "opens it in your browser";
 }
 
 async function loadTerminalFont(): Promise<void> {

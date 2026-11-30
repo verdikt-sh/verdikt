@@ -53,7 +53,7 @@ const WEB_ADDRESS =
   /https?:\/\/[^\s"'!*(){}|\\^<>`]*[^\s"':,.!?{}|\\^~[\]`()<>]/giu;
 
 function opensLink(click: MouseEvent, platform: string | null): boolean {
-  return click.ctrlKey || (platform === "darwin" && click.metaKey);
+  return platform === "darwin" ? click.metaKey : click.ctrlKey;
 }
 
 function openingKeyOn(platform: string | null): string {

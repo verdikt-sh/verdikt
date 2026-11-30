@@ -33,7 +33,7 @@ A terminal the page is not showing, which is sent nothing until the page shows i
 _Avoid_: background terminal, sleeping terminal, parked terminal
 
 **Snapshot**:
-The whole screen of a terminal, history included, that the PTY process sends when the page shows it.
+The whole screen of a terminal, history and the mouse and cursor modes its program set included, that the PTY process sends when the page shows it.
 _Avoid_: dump, screen dump, serialization
 
 **Detached terminal**:
@@ -61,5 +61,9 @@ A text typed into the prompt of a session's program as one bracketed paste, whic
 _Avoid_: send to agent, inject, submit
 
 **Path link**:
-A path of a file in the task's worktree that a terminal shows as a link.
+A path of a file in the task's worktree that a terminal shows as a link (ADR-0130).
 _Avoid_: file link, file reference
+
+**Terminal find**:
+The search of the text a terminal holds, which for a full-screen program is only its screen (ADR-0132).
+_Avoid_: terminal search

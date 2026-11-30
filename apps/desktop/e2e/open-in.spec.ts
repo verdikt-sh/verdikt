@@ -284,14 +284,14 @@ test("the arrow keys move a row from its handle, and the focus follows it", asyn
   });
 });
 
-test("hiding Finder greys it out and takes ⌘ ⇧ O from it, across a relaunch", async () => {
+test("hiding Finder greys it out and takes ⇧ ⌘ O from it, across a relaunch", async () => {
   const userData = test.info().outputPath("user-data");
 
   await withApp(userData, async (app) => {
     const page = await openDefaultEditor(app);
     await addCommand(page, { name: "Lazygit", line: "lazygit -p {path}" });
     await moveFirstWithKeys(page, "Lazygit");
-    expect(await keysOf(row(page, "Finder"))).toEqual(["⌘", "⇧", "O"]);
+    expect(await keysOf(row(page, "Finder"))).toEqual(["⇧", "⌘", "O"]);
 
     const eye = row(page, "Finder").getByRole("button", {
       name: "Show Finder in the menu",
@@ -435,7 +435,7 @@ test("the header's Open in menu follows Settings, opens the task's worktree in a
       await expect(items.first()).toContainText("⌘O");
       const shown = (await items.allTextContents())
         .slice(0, -1)
-        .map((text) => text.replace(/[⌘⇧]+O$/u, ""));
+        .map((text) => text.replace(/[⇧⌘]+O$/u, ""));
       expect(shown).toEqual(expect.arrayContaining(["Finder", "Terminal"]));
       await page.keyboard.press("Escape");
 

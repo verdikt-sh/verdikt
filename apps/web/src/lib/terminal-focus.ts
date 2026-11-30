@@ -14,3 +14,8 @@ export function showTerminalOf(place: string, focus: () => void): () => void {
     }
   };
 }
+
+export function terminalHasFocus(): boolean {
+  const active = document.activeElement;
+  return Boolean(active?.closest("[data-terminal-view]"));
+}

@@ -65,6 +65,9 @@ function relayTo(target: { current: XtermCallbacks | null }): XtermCallbacks {
     onPasteUnsafe: (shown, paste) => {
       target.current?.onPasteUnsafe(shown, paste);
     },
+    onFindResults: (results) => {
+      target.current?.onFindResults?.(results);
+    },
     pathLinks: () => target.current?.pathLinks() ?? null,
   };
 }

@@ -21,9 +21,6 @@ export function ShortcutsTable({ shortcuts, platform }: ShortcutsTableProps) {
             className="flex min-h-10 items-center gap-3 px-4 py-2 text-body"
           >
             <span className="flex-1">{shortcut.label}</span>
-            {shortcut.inTerminal && (
-              <span className="text-detail-muted">Terminal too</span>
-            )}
             <span className="flex w-24 justify-end">
               {platform !== null && (
                 <KbdGroup>

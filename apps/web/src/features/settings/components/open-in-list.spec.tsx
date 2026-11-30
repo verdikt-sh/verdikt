@@ -71,7 +71,7 @@ function row(name: string): HTMLElement {
   return found;
 }
 
-it("lists the items in order, ⌘ O on the first, ⌘ ⇧ O on Finder, the badge on the default editor", () => {
+it("lists the items in order, ⌘ O on the first, ⇧ ⌘ O on Finder, the badge on the default editor", () => {
   renderList();
 
   const list = screen.getByRole("list", { name: "Open in" });

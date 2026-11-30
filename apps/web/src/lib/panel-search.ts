@@ -15,7 +15,7 @@ export type PanelKey = keyof PanelSearch;
 
 export type PanelBounds = { defaultWidth: number; min: number; max: number };
 
-type PanelTab = { path: string; lines?: string };
+export type PanelTab = { path: string; lines?: string };
 
 export const PLACE_KEYS = [
   "at",

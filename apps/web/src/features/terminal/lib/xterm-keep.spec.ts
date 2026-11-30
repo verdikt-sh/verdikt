@@ -54,6 +54,8 @@ function create(element: HTMLElement, callbacks: XtermCallbacks): Xterm {
     },
     writeSnapshot: vi.fn(),
     focus: vi.fn(),
+    find: vi.fn(),
+    stopFind: vi.fn(),
     grid: () => ({ cols: 89, rows: 44 }),
     park: () => {
       xterm.parked = true;

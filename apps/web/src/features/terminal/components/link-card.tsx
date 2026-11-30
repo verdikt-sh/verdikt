@@ -7,12 +7,12 @@ import { cn } from "~/lib/cn";
 
 type LinkCardProps = {
   link: HoveredLink | undefined;
-  destination: string | undefined;
+  action: string | undefined;
 };
 
 const ROWS_THE_CARD_NEEDS_ABOVE = 5;
 
-export function LinkCard({ link, destination }: LinkCardProps) {
+export function LinkCard({ link, action }: LinkCardProps) {
   if (link === undefined) {
     return null;
   }
@@ -46,13 +46,13 @@ export function LinkCard({ link, destination }: LinkCardProps) {
                   {link.written}
                 </p>
               )}
-              {destination === undefined ? null : (
+              {action === undefined ? null : (
                 <p className="flex items-center gap-1.5 text-note-muted">
                   <KbdGroup>
                     <Kbd>{link.opensWith}</Kbd>
                     <Kbd>click</Kbd>
                   </KbdGroup>
-                  opens it in {destination}
+                  {action}
                 </p>
               )}
             </div>

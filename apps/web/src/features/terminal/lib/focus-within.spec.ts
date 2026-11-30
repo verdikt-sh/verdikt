@@ -1,72 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  keepsFocusOutside,
-  reportFocusWithin,
-} from "~/features/terminal/lib/focus-within";
-
-function setUp() {
-  const container = document.createElement("div");
-  const first = document.createElement("textarea");
-  const second = document.createElement("textarea");
-  const outside = document.createElement("textarea");
-  container.append(first, second);
-  document.body.append(container, outside);
-  const report = vi.fn<(focused: boolean) => void>();
-  const stop = reportFocusWithin(container, report);
-  return { first, second, outside, report, stop };
-}
+import { keepsFocusOutside } from "~/features/terminal/lib/focus-within";
 
 afterEach(() => {
   document.body.replaceChildren();
-});
-
-it("reports the focus entering and leaving the container", () => {
-  const { first, outside, report } = setUp();
-
-  first.focus();
-  outside.focus();
-
-  expect(report.mock.calls).toEqual([[true], [false]]);
-});
-
-it("does not report a loss while the focus moves inside the container", () => {
-  const { first, second, report } = setUp();
-
-  first.focus();
-  second.focus();
-
-  expect(report).not.toHaveBeenCalledWith(false);
-});
-
-it("reports a loss when the window loses the focus", () => {
-  const { first, report } = setUp();
-
-  first.focus();
-  first.blur();
-
-  expect(report).toHaveBeenLastCalledWith(false);
-});
-
-it("reports a loss when it stops while it holds the focus, then nothing more", () => {
-  const { first, second, report, stop } = setUp();
-  first.focus();
-
-  stop();
-  second.focus();
-
-  expect(report.mock.calls).toEqual([[true], [false]]);
-});
-
-it("reports nothing when it stops without the focus, so another container keeps it", () => {
-  const { first, outside, report, stop } = setUp();
-  first.focus();
-  outside.focus();
-  report.mockClear();
-
-  stop();
-
-  expect(report).not.toHaveBeenCalled();
 });
 
 function placeOutside(field: HTMLElement, into?: HTMLElement): HTMLElement {

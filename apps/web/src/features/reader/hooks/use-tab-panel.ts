@@ -5,11 +5,12 @@ import type { PanelState } from "~/features/reader/hooks/use-panel-state";
 import { useClose } from "~/hooks/use-close";
 import { useShortcut } from "~/hooks/use-shortcut";
 import { rememberTab } from "~/lib/panel-search";
+import { terminalHasFocus } from "~/lib/terminal-focus";
 
 function useTabKeys(state: PanelState, actions: PanelActions): void {
   const { doc, full } = state;
   useShortcut("close-tab", () => {
-    if (doc !== null) actions.close(doc);
+    if (doc !== null && !terminalHasFocus()) actions.close(doc);
   });
   useShortcut("show-file-full-page", () => {
     if (doc !== null) actions.toggleFullPage();

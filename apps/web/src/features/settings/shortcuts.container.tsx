@@ -9,7 +9,7 @@ export function ShortcutsContainer() {
     <Page>
       <PageHeader
         title="Shortcuts"
-        description="Fixed: they never change without warning. Those marked “Terminal too” also work while Claude has focus."
+        description="Fixed: they never change without warning. Every ⌘ shortcut also works while Claude has focus, except ⌘W; Esc, ⌘↵ and U stay with Claude."
       />
       <ShortcutsTable shortcuts={SHORTCUTS} platform={hostPlatform} />
     </Page>

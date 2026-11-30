@@ -5,7 +5,6 @@ export const HOST_RESTART_REQUEST = "verdikt:host-restart-request";
 export const HOST_EXTRA_PORT_REQUEST = "verdikt:host-extra-port-request";
 export const HOST_EXTRA_PORT_MESSAGE = "verdikt:host-extra-port";
 export const SHORTCUT_MESSAGE = "verdikt:shortcut";
-export const TERMINAL_FOCUS_MESSAGE = "verdikt:terminal-focus";
 export const APP_LINK_REQUEST = "verdikt:app-link-request";
 export const APP_LINK_MESSAGE = "verdikt:app-link";
 export const QUIT_REQUEST_MESSAGE = "verdikt:quit-request";
@@ -122,7 +121,6 @@ export type Shortcut = {
   id: string;
   label: string;
   route: "main" | "page" | "local";
-  inTerminal: boolean;
   acts: boolean;
   replacesMenuRole: "close" | null;
   darwin: readonly ShortcutBinding[];
@@ -152,7 +150,6 @@ export const SHORTCUTS = [
     id: "command-menu",
     label: "Command menu",
     route: "main",
-    inTerminal: true,
     acts: true,
     replacesMenuRole: null,
     darwin: [command("k", "KeyK", "key")],
@@ -161,7 +158,6 @@ export const SHORTCUTS = [
     id: "new-task",
     label: "New task",
     route: "main",
-    inTerminal: true,
     acts: true,
     replacesMenuRole: null,
     darwin: [command("n", "KeyN", "key")],
@@ -170,7 +166,6 @@ export const SHORTCUTS = [
     id: "toggle-sidebar",
     label: "Show or hide the sidebar",
     route: "main",
-    inTerminal: true,
     acts: true,
     replacesMenuRole: null,
     darwin: [command("b", "KeyB", "key")],
@@ -179,7 +174,6 @@ export const SHORTCUTS = [
     id: "toggle-right-panel",
     label: "Show or hide the right panel",
     route: "main",
-    inTerminal: true,
     acts: true,
     replacesMenuRole: null,
     darwin: [{ ...command("b", "KeyB", "code"), alt: true }],
@@ -188,7 +182,6 @@ export const SHORTCUTS = [
     id: "open-in-editor",
     label: "Open the task in the first item of Open in",
     route: "main",
-    inTerminal: true,
     acts: true,
     replacesMenuRole: null,
     darwin: [command("o", "KeyO", "key")],
@@ -197,7 +190,6 @@ export const SHORTCUTS = [
     id: "open-in-finder",
     label: "Open the task in Finder",
     route: "main",
-    inTerminal: true,
     acts: true,
     replacesMenuRole: null,
     darwin: [{ ...command("o", "KeyO", "key"), shift: true }],
@@ -206,7 +198,6 @@ export const SHORTCUTS = [
     id: "show-file-full-page",
     label: "Show the open file full page",
     route: "main",
-    inTerminal: false,
     acts: true,
     replacesMenuRole: null,
     darwin: [{ ...command("Enter", "Enter", "key"), shift: true }],
@@ -215,7 +206,6 @@ export const SHORTCUTS = [
     id: "settings",
     label: "Settings",
     route: "main",
-    inTerminal: false,
     acts: true,
     replacesMenuRole: null,
     darwin: [command(",", "Comma", "key")],
@@ -224,7 +214,6 @@ export const SHORTCUTS = [
     id: "go-to-task",
     label: "Go to task 1 to 9",
     route: "main",
-    inTerminal: false,
     acts: true,
     replacesMenuRole: null,
     darwin: DIGITS.map((digit) => command(digit, `Digit${digit}`, "code")),
@@ -233,7 +222,6 @@ export const SHORTCUTS = [
     id: "back",
     label: "Back",
     route: "main",
-    inTerminal: false,
     acts: true,
     replacesMenuRole: null,
     darwin: [command("[", "BracketLeft", "code")],
@@ -242,16 +230,14 @@ export const SHORTCUTS = [
     id: "forward",
     label: "Forward",
     route: "main",
-    inTerminal: false,
     acts: true,
     replacesMenuRole: null,
     darwin: [{ ...command("]", "BracketRight", "code"), yieldsTo: ["+"] }],
   },
   {
     id: "find",
-    label: "Find in the document",
+    label: "Find in the document or the terminal",
     route: "main",
-    inTerminal: false,
     acts: true,
     replacesMenuRole: null,
     darwin: [command("f", "KeyF", "key")],
@@ -260,7 +246,6 @@ export const SHORTCUTS = [
     id: "close-tab",
     label: "Close the tab",
     route: "main",
-    inTerminal: false,
     acts: true,
     replacesMenuRole: "close",
     darwin: [command("w", "KeyW", "key")],
@@ -269,7 +254,6 @@ export const SHORTCUTS = [
     id: "close",
     label: "Close, or go back",
     route: "page",
-    inTerminal: false,
     acts: true,
     replacesMenuRole: null,
     darwin: [{ ...command("Escape", "Escape", "key"), meta: false }],
@@ -278,7 +262,6 @@ export const SHORTCUTS = [
     id: "confirm",
     label: "Confirm (except in the terminal)",
     route: "local",
-    inTerminal: false,
     acts: true,
     replacesMenuRole: null,
     darwin: [command("Enter", "Enter", "key")],
@@ -287,7 +270,6 @@ export const SHORTCUTS = [
     id: "mark-unread",
     label: "Mark as unread",
     route: "local",
-    inTerminal: false,
     acts: true,
     replacesMenuRole: null,
     darwin: [{ ...command("u", "KeyU", "key"), meta: false }],

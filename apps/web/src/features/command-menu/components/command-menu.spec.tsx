@@ -413,7 +413,7 @@ it("says what found nothing, and what the menu searches", async () => {
 
   expect(screen.queryAllByRole("option")).toEqual([]);
   expect(screen.getByRole("status")).toHaveTextContent(
-    "No results for “zzgl”⌘K searches the names of tasks, sessions, documents and pages.",
+    "No results for “zzgl”This menu searches the names of tasks, sessions, documents and pages.",
   );
 });
 

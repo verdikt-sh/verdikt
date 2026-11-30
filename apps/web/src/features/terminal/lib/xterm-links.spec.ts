@@ -194,8 +194,8 @@ it("places a hovered link from the rows shown, not from the top of the scrollbac
 it.each([
   {
     platform: "darwin",
-    opensOn: [COMMAND, CONTROL, BOTH],
-    refused: [PLAIN],
+    opensOn: [COMMAND, BOTH],
+    refused: [PLAIN, CONTROL],
     key: "⌘",
   },
   {
@@ -206,7 +206,7 @@ it.each([
   },
   { platform: null, opensOn: [CONTROL], refused: [PLAIN, COMMAND], key: "⌃" },
 ])(
-  "on $platform, opens a link only on a click with its key held, Control too on macOS, and names $key",
+  "on $platform, opens a link only on a click with its key held, and names $key",
   async ({ platform, opensOn, refused, key }) => {
     const { term, provider, onLinkHover } = linked(platform);
     await written(term, "https://example.com/plain\r\n");
@@ -277,7 +277,7 @@ it("follows the same rule for a link the program marks itself (OSC 8)", () => {
   ]);
 });
 
-it("links a path of the worktree, shows it as written, and opens it on a click with ⌘ or Control held", async () => {
+it("links a path of the worktree, shows it as written, and opens it only on a click with ⌘ held on macOS", async () => {
   const { term, paths, onLinkHover, onPathOpen } = linked();
   await written(term, "\r\n  failed at src/a.ts:12:5 and /etc/hosts\r\n");
 
@@ -308,7 +308,6 @@ it("links a path of the worktree, shows it as written, and opens it on a click w
     [undefined],
   ]);
   expect(onPathOpen.mock.calls).toEqual([
-    [{ path: "src/a.ts", line: 12, column: 5 }],
     [{ path: "src/a.ts", line: 12, column: 5 }],
   ]);
 });

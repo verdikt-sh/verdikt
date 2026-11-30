@@ -194,7 +194,11 @@ test("Shortcuts lists the sixteen fixed shortcuts, About the version and its cha
     await nav.getByRole("link", { name: "Shortcuts" }).click();
     const shortcuts = page.getByRole("list", { name: "Shortcuts" });
     await expect(shortcuts.getByRole("listitem")).toHaveCount(16);
-    await expect(shortcuts.getByText("Terminal too")).toHaveCount(6);
+    await expect(
+      page.getByText("Every ⌘ shortcut also works while Claude has focus", {
+        exact: false,
+      }),
+    ).toBeVisible();
 
     await nav.getByRole("link", { name: "About" }).click();
     const { version, packaged } = await app.evaluate(
@@ -210,7 +214,7 @@ test("Shortcuts lists the sixteen fixed shortcuts, About the version and its cha
   });
 });
 
-test("⌘, stays with the terminal while it has focus, Esc goes back to the task, and the terminal keeps its output across a visit to Settings", async () => {
+test("⌘, opens Settings while the terminal has focus, Esc goes back to the task, and the terminal keeps its output across a visit to Settings", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -221,15 +225,6 @@ test("⌘, stays with the terminal while it has focus, Esc goes back to the task
       await sendKeys(app, [...typed("kept"), ...ENTER]);
       await expectTerminalText(page, "echo:kept");
 
-      await openSettingsKeys(app);
-      await page.waitForTimeout(300);
-      expect(page.url()).toBe(work);
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
-
-      await page
-        .getByRole("navigation", { name: "Main" })
-        .click({ position: { x: 1, y: 4 } });
-      await expect(page.locator(".xterm-helper-textarea")).not.toBeFocused();
       await expect(async () => {
         await openSettingsKeys(app);
         await expect(page).toHaveURL(`${APP_URL}settings/organization`, {

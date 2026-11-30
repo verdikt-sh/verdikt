@@ -28,6 +28,7 @@ import {
   type SettingsSection,
   settingsPath,
 } from "~/lib/settings-section";
+import { actsWhereFocused } from "~/lib/shortcut-keys";
 
 export type MenuEffects = {
   go: <const To extends string | undefined>(
@@ -170,7 +171,9 @@ function noActivity(): number {
 }
 
 export function shortcutEnd(shortcut: ShortcutId | null): End | null {
-  return shortcut === null ? null : { kind: "shortcut", shortcut };
+  return shortcut === null || actsWhereFocused(shortcut)
+    ? null
+    : { kind: "shortcut", shortcut };
 }
 
 export function fixedSource<Row extends object>(

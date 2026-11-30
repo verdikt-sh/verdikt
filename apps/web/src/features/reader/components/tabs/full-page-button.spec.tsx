@@ -36,7 +36,7 @@ it("opens the full page, named with its shortcut", async () => {
     full.focus();
   });
   expect(await screen.findByRole("tooltip")).toHaveTextContent(
-    /^Full page⌘⇧↵$/,
+    /^Full page⇧⌘↵$/,
   );
   fireEvent.click(full);
 

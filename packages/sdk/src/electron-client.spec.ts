@@ -14,7 +14,6 @@ import {
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
-  TERMINAL_FOCUS_MESSAGE,
 } from "./electron-bridge.js";
 import type { AccessAppLink, DesktopBridge } from "./electron-bridge.js";
 import {
@@ -705,20 +704,6 @@ describe("ElectronHostConnection shortcuts", () => {
     );
 
     expect(listener).not.toHaveBeenCalled();
-  });
-
-  it("tells the desktop app whether the terminal has focus", () => {
-    const fake = createFakeWindow();
-    const connection = connect(fake);
-
-    connection.reportTerminalFocus(true);
-    connection.reportTerminalFocus(false);
-
-    expect(fake.posted).toEqual([
-      { type: HOST_PORT_REQUEST },
-      { type: TERMINAL_FOCUS_MESSAGE, focused: true },
-      { type: TERMINAL_FOCUS_MESSAGE, focused: false },
-    ]);
   });
 });
 

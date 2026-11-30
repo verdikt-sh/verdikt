@@ -297,15 +297,15 @@ describe.each(PLATFORMS)("the fixed shortcuts on %s", (platform) => {
     }
   });
 
-  it("never take a chord the terminal needs for a shortcut that works in the terminal", () => {
-    const inTerminal = new Set<string>(
-      SHORTCUTS.filter((shortcut) => shortcut.inTerminal).map(
+  it("never take a chord the terminal needs for a shortcut of the main process", () => {
+    const decidedInMain = new Set<string>(
+      SHORTCUTS.filter((shortcut) => shortcut.route === "main").map(
         (shortcut) => shortcut.id,
       ),
     );
     for (const press of TERMINAL_CHORDS) {
       const taken = shortcutsMatching(press, platform).filter((id) =>
-        inTerminal.has(id),
+        decidedInMain.has(id),
       );
       expect(taken).toEqual([]);
     }
@@ -316,12 +316,16 @@ describe("the registry", () => {
   it("leaves Esc to the page", () => {
     const esc = SHORTCUTS.find((shortcut) => shortcut.id === "close");
 
-    expect(esc).toMatchObject({ route: "page", inTerminal: false });
+    expect(esc).toMatchObject({ route: "page" });
   });
 
-  it("only lets a shortcut the main process decides work in the terminal", () => {
-    for (const shortcut of SHORTCUTS.filter((entry) => entry.inTerminal)) {
-      expect(shortcut.route).toBe("main");
+  it("gives every shortcut the main process decides a ⌘, so it never takes a key the terminal needs", () => {
+    for (const shortcut of SHORTCUTS.filter(
+      (entry) => entry.route === "main",
+    )) {
+      for (const binding of shortcut.darwin) {
+        expect(binding.meta).toBe(true);
+      }
     }
   });
 });

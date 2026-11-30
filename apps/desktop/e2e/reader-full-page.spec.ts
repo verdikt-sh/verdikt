@@ -10,7 +10,6 @@ import {
 import {
   SHORTCUT_MESSAGE,
   type ShortcutFired,
-  TERMINAL_FOCUS_MESSAGE,
 } from "@repo/sdk/electron-bridge";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
@@ -42,8 +41,6 @@ const PLAN = "# The plan\n\n## Rollout\n\nShip it behind a flag.\n";
 const NOTES = "# Notes\n\nWhat was found while working.\n";
 
 const SENT = "__verdiktSentShortcuts";
-
-const FOCUS_REPORTS = "__verdiktTerminalFocus";
 
 test.afterEach(() => {
   cleanCreatedTasks();
@@ -141,31 +138,11 @@ function sentShortcuts(app: ElectronApplication): Promise<ShortcutFired[]> {
   );
 }
 
-async function recordTerminalFocus(app: ElectronApplication): Promise<void> {
-  await app.evaluate(
-    ({ ipcMain }, names) => {
-      const reports: unknown[] = [];
-      Reflect.set(globalThis, names.record, reports);
-      ipcMain.on(names.channel, (_event, focused: unknown) => {
-        reports.push(focused);
-      });
-    },
-    { record: FOCUS_REPORTS, channel: TERMINAL_FOCUS_MESSAGE },
-  );
-}
-
-function lastTerminalFocus(app: ElectronApplication): Promise<unknown> {
-  return app.evaluate(
-    (_, record) => (Reflect.get(globalThis, record) as unknown[]).at(-1),
-    FOCUS_REPORTS,
-  );
-}
-
 const FULL_PAGE_KEYS = chord("Enter", ["meta", "shift"]);
 
 const CLOSE_TAB_KEYS = chord("w", ["meta"]);
 
-test("the full page covers everything right of the sidebar from its button, ⌘⇧↵ and Esc, and a session brings the panel back", async () => {
+test("the full page covers everything right of the sidebar from its button, ⇧⌘↵ and Esc, and a session brings the panel back", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -261,7 +238,7 @@ test("without the sidebar, the full page starts at the window's edge and its tab
   );
 });
 
-test("⌘W closes the tab on display, does nothing without a tab, and goes to Claude in the terminal, while Close Window moves to ⇧⌘W", async () => {
+test("⌘W closes the tab on display, and does nothing without a tab or while the terminal has focus, while Close Window moves to ⇧⌘W", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -291,12 +268,14 @@ test("⌘W closes the tab on display, does nothing without a tab, and goes to Cl
       );
       expect(search(page)).toEqual({});
 
-      await recordTerminalFocus(app);
+      await openTab(page, "plan.md");
       await focusTerminal(page);
-      await expect.poll(() => lastTerminalFocus(app)).toBe(true);
       await sendKeys(app, CLOSE_TAB_KEYS);
-      await expect.poll(() => pageKeys(page)).toContain("keydown:meta+KeyW");
-      expect(await sentShortcuts(app)).toHaveLength(3);
+      await expect.poll(() => sentShortcuts(app)).toHaveLength(4);
+      await expect(reader(page, "plan.md")).toBeVisible();
+      expect(await pageKeys(page)).not.toContainEqual(
+        expect.stringContaining("KeyW"),
+      );
 
       const closeWindow = await app.evaluate(({ Menu }) => {
         const file = Menu.getApplicationMenu()?.items.find(

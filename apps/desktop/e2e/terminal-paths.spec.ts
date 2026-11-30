@@ -8,6 +8,7 @@ import { fakeShellEnv, installFakeClaude } from "./fake-claude.js";
 import { type FakeOpen, installFakeOpen } from "./fake-open.js";
 import { withApp } from "./launch-app.js";
 import { heading } from "./new-task-screen.js";
+import { reader } from "./reader-screen.js";
 import {
   clickHoveredLink,
   hoverLink,
@@ -17,7 +18,7 @@ import {
 import { expectTerminalText } from "./terminal-screen.js";
 
 const NOTHING_OPENED_MS = 500;
-const OPENS_IN = /⌘\s*click\s*opens it in \S/u;
+const SHOWS_IN_READER = /⌘\s*click\s*shows it in the reader/u;
 
 test.afterEach(() => {
   cleanCreatedTasks();
@@ -70,39 +71,43 @@ function openedFile(fake: FakeOpen, call: number): string {
   return file === undefined ? "" : realpathSync(file);
 }
 
-test("opens a path of the worktree the program prints in the default editor on a ⌘-click only, whatever its line suffix", async () => {
+test("shows a path of the worktree the program prints in the reader on a ⌘-click only, whatever its line suffix, keeps the terminal focused, and leaves a file the reader cannot show to the editor", async () => {
   await withTaskShell(async (page, { worktree, fake }) => {
     mkdirSync(join(worktree, "src"), { recursive: true });
-    const file = join(worktree, "src", "a.ts");
-    writeFileSync(file, "export const a = 1;\n");
+    writeFileSync(join(worktree, "src", "a.ts"), "export const a = 1;\n");
+    writeFileSync(join(worktree, "src", "b.ts"), "export const b = 2;\n");
+    const picture = join(worktree, "src", "shot.png");
+    writeFileSync(picture, "");
 
     await printed(page, "src/a.ts:12:5");
     await hoverLink(page, startOf("src/a.ts:12:5"));
     await expect(linkCard(page)).toContainText("src/a.ts:12:5");
-    await expect(linkCard(page)).toContainText(OPENS_IN);
+    await expect(linkCard(page)).toContainText(SHOWS_IN_READER);
     await clickHoveredLink(page);
     await page.waitForTimeout(NOTHING_OPENED_MS);
+    await expect(reader(page, "a.ts, source")).toHaveCount(0);
+
+    await clickHoveredLink(page, "Meta");
+    await expect(reader(page, "a.ts, source")).toBeVisible();
+    await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+
+    await printed(page, "src/b.ts(12,5)");
+    await hoverLink(page, startOf("src/b.ts(12,5)"));
+    await clickHoveredLink(page, "Meta");
+    await expect(reader(page, "b.ts, source")).toBeVisible();
+
+    await printed(page, `${worktree}/src/./a.ts`);
+    await hoverLink(page, startOf(worktree.slice(0, 12)));
+    await expect(linkCard(page)).toContainText(SHOWS_IN_READER);
+    await clickHoveredLink(page, "Meta");
+    await expect(reader(page, "a.ts, source")).toBeVisible();
     expect(fake.calls()).toEqual([]);
 
+    await printed(page, "src/shot.png");
+    await hoverLink(page, startOf("src/shot.png"));
     await clickHoveredLink(page, "Meta");
-
-    await expect(toast(page, /Opened a\.ts in \S/u)).toBeVisible();
     await expect.poll(() => fake.calls().length).toBe(1);
-    expect(openedFile(fake, 0)).toBe(realpathSync(file));
-
-    await printed(page, "src/a.ts(12,5)");
-    await hoverLink(page, startOf("src/a.ts(12,5)"));
-    await expect(linkCard(page)).toContainText("src/a.ts(12,5)");
-    await clickHoveredLink(page, "Meta");
-    await expect.poll(() => fake.calls().length).toBe(2);
-    expect(openedFile(fake, 1)).toBe(realpathSync(file));
-
-    await printed(page, `${worktree}/src/a.ts`);
-    await hoverLink(page, startOf(worktree.slice(0, 12)));
-    await expect(linkCard(page)).toContainText(OPENS_IN);
-    await clickHoveredLink(page, "Meta");
-    await expect.poll(() => fake.calls().length).toBe(3);
-    expect(openedFile(fake, 2)).toBe(realpathSync(file));
+    expect(openedFile(fake, 0)).toBe(realpathSync(picture));
   });
 });
 

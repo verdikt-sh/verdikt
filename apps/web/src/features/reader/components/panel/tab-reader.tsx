@@ -7,10 +7,10 @@ import {
   CommentSurfaceProvider,
   type DocumentOwner,
 } from "~/components/app-shell/comment-surface";
+import { FindBar } from "~/components/find-bar";
 import { SelectionBubble } from "~/components/ui/selection-bubble";
 import { useFileContent } from "~/features/reader/api/file.queries";
 import { CodeReader } from "~/features/reader/components/code-reader";
-import { FindBar } from "~/features/reader/components/find/find-bar";
 import { FindButton } from "~/features/reader/components/find/find-button";
 import { FindProvider } from "~/features/reader/components/find/find-context";
 import { AddToDocumentsButton } from "~/features/reader/components/header/add-to-documents-button";
@@ -26,6 +26,8 @@ import { HtmlReader } from "~/features/reader/components/html-reader";
 import { MarkdownReader } from "~/features/reader/components/markdown-reader";
 import { useCommentsSlot } from "~/features/reader/components/panel/comments-slot";
 import { FileNotShown } from "~/features/reader/components/panel/file-not-shown";
+
+import "~/features/reader/components/find/find.css";
 import { HeaderComments } from "~/features/reader/components/panel/header-comments";
 import { useFindBar } from "~/features/reader/hooks/use-find-bar";
 import { useOpenFile } from "~/features/reader/hooks/use-open-file";
@@ -59,6 +61,7 @@ import type { AnchoredThread } from "~/lib/comment-anchor";
 import { outdatedThreads } from "~/lib/comment-threads";
 import { documentFrameUrl } from "~/lib/host";
 import { MESSAGES } from "~/lib/messages";
+import { terminalHasFocus } from "~/lib/terminal-focus";
 
 type TabReaderProps = {
   taskId: string;
@@ -315,7 +318,7 @@ export function TabReader({
   });
   const bar = useFindBar(shown);
   useShortcut("find", () => {
-    if (shown) bar.show();
+    if (shown && !terminalHasFocus()) bar.show();
   });
   const closeFind = () => {
     bar.close();

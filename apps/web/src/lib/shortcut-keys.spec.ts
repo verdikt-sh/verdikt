@@ -1,17 +1,21 @@
 import { expect, it } from "vitest";
 
-import { pressesShortcut, shortcutKeys } from "~/lib/shortcut-keys";
+import {
+  actsWhereFocused,
+  pressesShortcut,
+  shortcutKeys,
+} from "~/lib/shortcut-keys";
 
 it("spells a chord's modifiers in the mockup's order, then its key", () => {
   expect(shortcutKeys("toggle-sidebar", "darwin")).toEqual(["⌘", "B"]);
   expect(shortcutKeys("toggle-right-panel", "darwin")).toEqual(["⌥", "⌘", "B"]);
-  expect(shortcutKeys("open-in-finder", "darwin")).toEqual(["⌘", "⇧", "O"]);
+  expect(shortcutKeys("open-in-finder", "darwin")).toEqual(["⇧", "⌘", "O"]);
 });
 
 it("names the keys that have no character", () => {
   expect(shortcutKeys("show-file-full-page", "darwin")).toEqual([
-    "⌘",
     "⇧",
+    "⌘",
     "↵",
   ]);
   expect(shortcutKeys("close", "darwin")).toEqual(["Esc"]);
@@ -72,4 +76,11 @@ it("recognises no press on a platform the registry declares no chord for", () =>
       platform: "linux",
     }),
   ).toBe(false);
+});
+
+it("tells a key that acts only where the focus is from a chord the whole app answers", () => {
+  expect(actsWhereFocused("mark-unread")).toBe(true);
+  expect(actsWhereFocused("confirm")).toBe(true);
+  expect(actsWhereFocused("open-in-editor")).toBe(false);
+  expect(actsWhereFocused("command-menu")).toBe(false);
 });

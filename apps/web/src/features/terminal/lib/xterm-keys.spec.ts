@@ -70,10 +70,7 @@ it.each([
   },
 );
 
-it.each([
-  { name: "⇧⌘↵", shiftKey: true },
-  { name: "⌘↵", shiftKey: false },
-])("sends $name to the program as a return", ({ shiftKey }) => {
+it("sends ⌘↵ to the program as a return", () => {
   const { input, box } = openTerminal();
 
   fireEvent.keyDown(box, {
@@ -81,10 +78,23 @@ it.each([
     code: "Enter",
     keyCode: 13,
     metaKey: true,
-    shiftKey,
   });
 
   expect(input).toHaveBeenCalledExactlyOnceWith("\r");
+});
+
+it("never sends ⇧⌘↵, which shows the file full page, to the program", () => {
+  const { input, box } = openTerminal();
+
+  fireEvent.keyDown(box, {
+    key: "Enter",
+    code: "Enter",
+    keyCode: 13,
+    metaKey: true,
+    shiftKey: true,
+  });
+
+  expect(input).not.toHaveBeenCalled();
 });
 
 it.each([
@@ -94,11 +104,6 @@ it.each([
   { name: "⌥⌘B", key: "∫", code: "KeyB", altKey: true },
   { name: "⌘O", key: "o", code: "KeyO" },
   { name: "⇧⌘O", key: "O", code: "KeyO", shiftKey: true },
-])("keeps $name, which the app takes, away from the terminal", (chord) => {
-  expect(keyHandler("darwin")(press({ metaKey: true, ...chord }))).toBe(false);
-});
-
-it.each([
   { name: "⌘,", key: ",", code: "Comma" },
   { name: "⌘1", key: "1", code: "Digit1" },
   { name: "⌘[", key: "[", code: "BracketLeft" },
@@ -106,7 +111,13 @@ it.each([
   { name: "⌘F", key: "f", code: "KeyF" },
   { name: "⌘W", key: "w", code: "KeyW" },
   { name: "⇧⌘↵", key: "Enter", code: "Enter", shiftKey: true },
+])("keeps $name, which the app takes, away from the terminal", (chord) => {
+  expect(keyHandler("darwin")(press({ metaKey: true, ...chord }))).toBe(false);
+});
+
+it.each([
   { name: "⌘↵", key: "Enter", code: "Enter" },
+  { name: "⌘C", key: "c", code: "KeyC" },
 ])("leaves $name to the terminal", (chord) => {
   expect(keyHandler("darwin")(press({ metaKey: true, ...chord }))).toBe(true);
 });

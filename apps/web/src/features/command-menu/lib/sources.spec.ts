@@ -8,6 +8,7 @@ import {
   type MenuEffects,
   type MenuItem,
   sessionsSource,
+  shortcutEnd,
   tasksSource,
 } from "~/features/command-menu/lib/sources";
 import { search } from "~/lib/match";
@@ -263,4 +264,13 @@ it("opens the Archived page searched on the name of the archived row chosen", ()
 
 it("finds no archived row before the archives are loaded", () => {
   expect(search(archivedSource(listed(TASKS)), "rate").hits).toEqual([]);
+});
+
+it("shows a row the chord that runs it, but not a key that only acts where the focus is", () => {
+  expect(shortcutEnd("open-in-editor")).toEqual({
+    kind: "shortcut",
+    shortcut: "open-in-editor",
+  });
+  expect(shortcutEnd("mark-unread")).toBeNull();
+  expect(shortcutEnd(null)).toBeNull();
 });

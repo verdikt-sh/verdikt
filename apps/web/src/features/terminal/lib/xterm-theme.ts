@@ -6,6 +6,11 @@ import {
 } from "~/features/terminal/lib/terminal-surface";
 import { type ColourReader, readColour, toHex } from "~/lib/token-colour";
 
+export type FindColours = {
+  match: string;
+  current: string;
+};
+
 type TokenSource = { getPropertyValue(name: string): string };
 
 type XtermThemeOptions = {
@@ -39,4 +44,15 @@ export function xtermTheme(
     }
   }
   return theme;
+}
+
+export function findColours(
+  tokens: TokenSource = getComputedStyle(document.documentElement),
+  read: ColourReader = readColour,
+): FindColours | undefined {
+  const value = tokens.getPropertyValue("--brand").trim();
+  const rgba = value === "" ? undefined : read(value);
+  if (rgba === undefined) return undefined;
+  const brand = toHex([rgba[0], rgba[1], rgba[2], 1]).slice(0, 7);
+  return { match: brand, current: brand };
 }

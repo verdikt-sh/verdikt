@@ -23,7 +23,7 @@ function hovered(link: Partial<HoveredWebLink> = {}): HoveredWebLink {
 }
 
 it("shows the whole address with its host, and how to open it", () => {
-  render(<LinkCard link={hovered()} destination="your browser" />);
+  render(<LinkCard link={hovered()} action="opens it in your browser" />);
 
   const card = screen.getByRole("tooltip");
   expect(card).toHaveTextContent(
@@ -39,7 +39,7 @@ it("flags a host written in another alphabet, and says what it is", () => {
   render(
     <LinkCard
       link={hovered({ host: "xn--datatrcker-4qi.ietf.org", lookalike: true })}
-      destination="your browser"
+      action="opens it in your browser"
     />,
   );
 
@@ -51,7 +51,10 @@ it("flags a host written in another alphabet, and says what it is", () => {
 
 it("names the key the link opens with", () => {
   render(
-    <LinkCard link={hovered({ opensWith: "⌃" })} destination="your browser" />,
+    <LinkCard
+      link={hovered({ opensWith: "⌃" })}
+      action="opens it in your browser"
+    />,
   );
 
   expect(screen.getByRole("tooltip")).toHaveTextContent(
@@ -61,7 +64,7 @@ it("names the key the link opens with", () => {
 
 it("sits above the link, or below it when the link is on the first rows", () => {
   const { rerender } = render(
-    <LinkCard link={hovered()} destination="your browser" />,
+    <LinkCard link={hovered()} action="opens it in your browser" />,
   );
   expect(screen.getByRole("tooltip")).toHaveClass("pb-1");
   expect(screen.getByRole("tooltip")).not.toHaveClass("pt-1");
@@ -69,7 +72,7 @@ it("sits above the link, or below it when the link is on the first rows", () => 
   rerender(
     <LinkCard
       link={hovered({ place: { left: 0, top: 17, height: 17 } })}
-      destination="your browser"
+      action="opens it in your browser"
     />,
   );
   expect(screen.getByRole("tooltip")).toHaveClass("pt-1");
@@ -77,7 +80,7 @@ it("sits above the link, or below it when the link is on the first rows", () => 
 });
 
 it("shows an address alone when it is not told where it opens", () => {
-  render(<LinkCard link={hovered()} destination={undefined} />);
+  render(<LinkCard link={hovered()} action={undefined} />);
 
   expect(screen.getByRole("tooltip")).toHaveTextContent(
     /^https:\/\/datatracker\.ietf\.org\/doc\/draft\/$/u,
@@ -85,7 +88,7 @@ it("shows an address alone when it is not told where it opens", () => {
 });
 
 it("shows nothing without a hovered link", () => {
-  render(<LinkCard link={undefined} destination="your browser" />);
+  render(<LinkCard link={undefined} action="opens it in your browser" />);
 
   expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 });
@@ -98,16 +101,16 @@ const PATH_LINK: HoveredLink = {
   place: { left: 24, top: 170, height: 17 },
 };
 
-it("shows a path as it is written, and where it opens", () => {
-  render(<LinkCard link={PATH_LINK} destination="Zed" />);
+it("shows a path as it is written, and what a click on it does", () => {
+  render(<LinkCard link={PATH_LINK} action="shows it in the reader" />);
 
   expect(screen.getByRole("tooltip")).toHaveTextContent(
-    "src/auth/login.ts:12:5⌘clickopens it in Zed",
+    "src/auth/login.ts:12:5⌘clickshows it in the reader",
   );
 });
 
 it("shows only the path while it does not know where the path opens", () => {
-  render(<LinkCard link={PATH_LINK} destination={undefined} />);
+  render(<LinkCard link={PATH_LINK} action={undefined} />);
 
   expect(screen.getByRole("tooltip")).toHaveTextContent(
     /^src\/auth\/login\.ts:12:5$/u,

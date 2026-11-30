@@ -222,7 +222,7 @@ async function openTaskView(page: Page, taskId: string): Promise<void> {
   ).toBeVisible();
 }
 
-test("⌘O opens the shown task in the first item of Open in and ⌘⇧O in Finder, once per press, and nothing outside a task", async () => {
+test("⌘O opens the shown task in the first item of Open in and ⇧⌘O in Finder, once per press, and nothing outside a task", async () => {
   const fake = fakeOpen();
   await withApp(
     test.info().outputPath("user-data"),
@@ -276,7 +276,7 @@ test("⌘O opens the shown task in the first item of Open in and ⌘⇧O in Find
   );
 });
 
-test("with the terminal focused, ⌘O still opens the task while ⌘1, ⌘[, ⌘], ⌘, and ⇧⌘↵ go to the terminal", async () => {
+test("with the terminal focused, ⌘O, ⌘, and ⌘[ act as anywhere else, and the terminal never sees them", async () => {
   const fake = fakeOpen();
   await withApp(
     test.info().outputPath("user-data"),
@@ -284,7 +284,8 @@ test("with the terminal focused, ⌘O still opens the task while ⌘1, ⌘[, ⌘
       const page = await openApp(app);
       const { taskId } = await openTaskShell(app, page);
       const work = new RegExp(`/tasks/${taskId}/work$`, "u");
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+      const terminal = page.locator(".xterm-helper-textarea");
+      await expect(terminal).toBeFocused();
       await countPageKeys(page);
 
       await sendKeys(app, chord("o", OPEN_IN_EDITOR));
@@ -292,41 +293,17 @@ test("with the terminal focused, ⌘O still opens the task while ⌘1, ⌘[, ⌘
       await sendKeys(app, [...typed("plain"), ...ENTER]);
       await expectTerminalText(page, "echo:plain");
       await expect(terminalScreen(page)).not.toContainText("echo:oplain");
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
-
-      await sendKeys(app, [
-        ...chord("1", ["meta"]),
-        ...chord("[", ["meta"]),
-        ...chord("]", ["meta"]),
-      ]);
-      await expect
-        .poll(() => pageKeys(page))
-        .toEqual(
-          expect.arrayContaining([
-            "keydown:meta+Digit1",
-            "keydown:meta+BracketLeft",
-            "keydown:meta+BracketRight",
-          ]),
-        );
-      await page.waitForTimeout(300);
-      await expect(page).toHaveURL(work);
-      expect(await pageKeys(page)).not.toContainEqual(
-        expect.stringContaining("KeyO"),
-      );
+      await expect(terminal).toBeFocused();
 
       await sendKeys(app, chord(",", ["meta"]));
-      await expect
-        .poll(() => pageKeys(page))
-        .toContainEqual("keydown:meta+Comma");
-      await page.waitForTimeout(300);
+      await expect(page).toHaveURL(/\/settings\//u);
+      await sendKeys(app, chord("[", ["meta"]));
       await expect(page).toHaveURL(work);
-      await sendKeys(app, [
-        ...typed("full"),
-        ...chord("Enter", ["meta", "shift"]),
-      ]);
-      await expectTerminalText(page, "echo:full");
-      await expect(terminalScreen(page)).not.toContainText("echo:,full");
-      await expect(page).toHaveURL(work);
+      expect(await pageKeys(page)).not.toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/KeyO|Comma|BracketLeft/u),
+        ]),
+      );
     },
     { env: { ...fake.env, ...fakeShell() } },
   );
@@ -363,16 +340,13 @@ test("⌘1 to ⌘9 go to the task at that place in the sidebar, pinned ones firs
   );
 });
 
-const WITHOUT_TARGET_BEFORE_STEP_4 = [
+const ACTED_ON_IN_THE_READER = [
   "find",
   "close-tab",
   "show-file-full-page",
 ] as const satisfies readonly ShortcutId[];
 
-type WithTarget = Exclude<
-  ShortcutId,
-  (typeof WITHOUT_TARGET_BEFORE_STEP_4)[number]
->;
+type WithTarget = Exclude<ShortcutId, (typeof ACTED_ON_IN_THE_READER)[number]>;
 
 type Scene = {
   app: ElectronApplication;
@@ -387,7 +361,7 @@ const ESCAPE: KeyEvent[] = chord("Escape", []);
 const CONFIRM: KeyEvent[] = chord("Enter", ["meta"]);
 
 function hasTarget(id: ShortcutId): id is WithTarget {
-  return !WITHOUT_TARGET_BEFORE_STEP_4.some((without) => without === id);
+  return !ACTED_ON_IN_THE_READER.some((without) => without === id);
 }
 
 function taskViewOf({ taskId }: Scene): string {
@@ -506,7 +480,7 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
   },
 };
 
-test("every fixed shortcut with a target does its action", async () => {
+test("every fixed shortcut outside the reader does its action", async () => {
   expect(SHORTCUTS.map(({ id }) => id).filter((id) => !hasTarget(id))).toEqual([
     "show-file-full-page",
     "find",
@@ -557,7 +531,7 @@ test("⌘↵ with the terminal focused reaches the shell as Enter and confirms n
   );
 });
 
-test("⌘F, ⌘W and ⇧⌘↵ have no target until step 4 brings the document reader: with the terminal focused, ⇧⌘↵ reaches the shell as Enter, ⌘F and ⌘W reach the terminal but send the shell no character, and the page does nothing", async () => {
+test("with the terminal focused, ⌘W and ⇧⌘↵ do nothing and send the shell nothing, while ⌘F finds in the terminal", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -569,26 +543,31 @@ test("⌘F, ⌘W and ⇧⌘↵ have no target until step 4 brings the document r
       await countPageKeys(page);
 
       await sendKeys(app, [
-        ...chord("f", ["meta"]),
         ...chord("w", ["meta"]),
         ...typed("full"),
         ...chord("Enter", ["meta", "shift"]),
       ]);
-
-      await expectTerminalText(page, "echo:full");
-      await expect(terminalScreen(page)).not.toContainText(/echo:[fw]+full/u);
-      expect(await pageKeys(page)).toEqual(
-        expect.arrayContaining([
-          "keydown:meta+KeyF",
-          "keydown:meta+KeyW",
-          "keydown:meta+Enter",
-        ]),
-      );
       await page.waitForTimeout(300);
+      await expect(terminalScreen(page)).not.toContainText("echo:");
+      await sendKeys(app, ENTER);
+      await expectTerminalText(page, "echo:full");
+      await expect(terminalScreen(page)).not.toContainText("echo:wfull");
+      expect(await pageKeys(page)).not.toEqual(
+        expect.arrayContaining([expect.stringMatching(/meta\+(KeyW|Enter)/u)]),
+      );
       expect(app.windows()).toHaveLength(1);
       await expect(page).toHaveURL(work);
-      await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(terminal).toBeFocused();
+
+      await sendKeys(app, chord("f", ["meta"]));
+      const find = page.getByRole("textbox", { name: "Find in terminal" });
+      await expect(find).toBeFocused();
+      await page.keyboard.type("echo:full");
+      await expect(page.getByRole("search")).toContainText("1 of 1");
+      await page.keyboard.press("Escape");
+      await expect(find).toHaveCount(0);
+      await expect(terminal).toBeFocused();
+      await expect(page).toHaveURL(work);
     },
     { env: fakeShell() },
   );

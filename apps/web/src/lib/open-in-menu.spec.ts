@@ -37,7 +37,7 @@ describe("shownItems", () => {
 });
 
 describe("describeMenu", () => {
-  it("gives ⌘ O to the first shown item, ⌘ ⇧ O to Finder, and names the first editor", () => {
+  it("gives ⌘ O to the first shown item, ⇧ ⌘ O to Finder, and names the first editor", () => {
     expect(describeMenu([ZED, FINDER, TERMINAL])).toEqual({
       editorShortcutId: "zed",
       editorShortcutName: "Zed",

@@ -15,7 +15,7 @@ The utility process that runs every PTY outside the host and answers the host's 
 _Avoid_: pty host, pty worker, pty server
 
 **Screen**:
-What a PTY shows right now, history included, kept in the PTY process so a page can be sent it again as a terminal's snapshot.
+What a PTY shows right now, history and the mouse and cursor modes its program set included, kept in the PTY process so a page can be sent it again as a terminal's snapshot.
 _Avoid_: buffer, terminal state, framebuffer
 
 **Last screen**:

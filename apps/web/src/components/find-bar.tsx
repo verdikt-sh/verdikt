@@ -1,4 +1,3 @@
-import "~/features/reader/components/find/find.css";
 import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 
 import {
@@ -15,6 +14,7 @@ import {
 import { formatCount } from "~/lib/format";
 
 type FindBarProps = {
+  label?: string;
   query: string;
   current: number;
   total: number;
@@ -76,6 +76,7 @@ function BarButton({
 }
 
 export function FindBar({
+  label = "Find in document",
   query,
   current,
   total,
@@ -102,8 +103,8 @@ export function FindBar({
         <InputGroupInput
           key={focusToken}
           ref={focusAndSelect}
-          aria-label="Find in document"
-          placeholder="Find in document"
+          aria-label={label}
+          placeholder={label}
           value={query}
           spellCheck={false}
           onChange={(event) => {

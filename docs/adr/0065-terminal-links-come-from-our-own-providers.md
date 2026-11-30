@@ -15,3 +15,7 @@ We accept owning the code that joins wrapped rows and maps text back to cells, w
 Rejected: asking the host whether each path exists before underlining it, a call per hovered row that needs a procedure the host does not have; linking every absolute path and letting the host refuse it, a card that promises an editor and then says the file is not there.
 
 Also rejected: keeping the addon for ASCII addresses and adding a provider for the others, which gives one link two code paths; comparing the written host with the parsed one to spot a look-alike, which warns for harmless ASCII forms such as `http://0x7f.1`; looking for a non-ASCII letter in the written host, which misses a host written with percent escapes (`https://%D0%B0pple.com`) and warns for fullwidth ASCII letters that stand for plain ones (`https://ａpple.com`).
+
+[ADR-0130](0130-a-path-link-shows-its-file-in-the-reader.md) replaces where a path link opens: a ⌘-click shows the file in the reader, after `document.checkPaths`.
+
+[ADR-0131](0131-a-terminal-link-opens-on-a-command-click-alone-on-macos.md) replaces the Ctrl-click that opened a link on macOS too: a link opens on a ⌘-click alone there.

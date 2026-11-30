@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { FindBar } from "~/components/find-bar";
 import { TooltipProvider } from "~/components/ui/tooltip";
-import { FindBar } from "~/features/reader/components/find/find-bar";
 
 function bar(props: Partial<React.ComponentProps<typeof FindBar>> = {}) {
   const handlers = {

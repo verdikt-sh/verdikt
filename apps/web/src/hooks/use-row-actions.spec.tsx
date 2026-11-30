@@ -599,7 +599,7 @@ it("marks the session it greys Mark as unread by, from the same shown status", a
   expect(host.markUnread).not.toHaveBeenCalled();
 });
 
-it("opens the task in the first item of Open in, then in Finder, and says where, as ⌘ O and ⌘ ⇧ O do", async () => {
+it("opens the task in the first item of Open in, then in Finder, and says where, as ⌘ O and ⇧ ⌘ O do", async () => {
   const { run } = runner(PALETTE);
 
   act(() => {

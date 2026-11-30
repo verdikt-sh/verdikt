@@ -1,8 +1,11 @@
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useOpenFile } from "~/api/open-in.mutations";
 import { useOpenIn } from "~/api/open-in.queries";
 import { useTaskList } from "~/api/task.queries";
+import { useShowInReader } from "~/hooks/use-show-in-reader";
+import { orpc } from "~/lib/host";
 import { notify } from "~/lib/notify";
 import { describeMenu } from "~/lib/open-in-menu";
 
@@ -14,9 +17,11 @@ export type PathTarget = {
 
 export type OpenPath = {
   root: string | null;
-  destinationOf: (target: PathTarget) => string | undefined;
+  actionOf: (target: PathTarget) => string | undefined;
   open: (target: PathTarget) => void;
 };
+
+const SHOWS_IN_READER = "shows it in the reader";
 
 export type OpenInEditor = {
   name: string | undefined;
@@ -54,16 +59,65 @@ export function useOpenInEditor(taskId: string): OpenInEditor {
   };
 }
 
+export function pathInWorktree(path: string, root: string): string | null {
+  const top = root.replace(/\/+$/u, "");
+  const relative = path.startsWith(`${top}/`)
+    ? path.slice(top.length + 1)
+    : path;
+  if (relative.startsWith("/")) return null;
+  const segments: string[] = [];
+  for (const segment of relative.split("/")) {
+    if (segment === "..") {
+      if (segments.pop() === undefined) return null;
+    } else if (segment !== "" && segment !== ".") {
+      segments.push(segment);
+    }
+  }
+  return segments.join("/");
+}
+
 export function useOpenPath(taskId: string): OpenPath {
   const root =
     useTaskList().data?.tasks.find(({ id }) => id === taskId)?.worktree.path ??
     null;
   const editor = useOpenInEditor(taskId);
+  const show = useShowInReader();
+  const queryClient = useQueryClient();
   return {
     root,
-    destinationOf: () => editor.name,
+    actionOf: () => SHOWS_IN_READER,
     open: (target) => {
-      editor.open(target.path);
+      const path =
+        root === null ? target.path : pathInWorktree(target.path, root);
+      if (path === null) {
+        notify("OPEN_IN.FILE_NOT_FOUND", { path: target.path });
+        return;
+      }
+      void queryClient
+        .query(
+          orpc.document.checkPaths.queryOptions({
+            input: { taskId, paths: [path] },
+          }),
+        )
+        .then(
+          ({ paths }) => {
+            const kind = paths[0]?.kind ?? null;
+            if (kind === null) {
+              notify("OPEN_IN.FILE_NOT_FOUND", { path });
+            } else if (kind === "other") {
+              editor.open(path);
+            } else {
+              show(
+                target.line === null
+                  ? { path }
+                  : { path, lines: String(target.line) },
+              );
+            }
+          },
+          (error: unknown) => {
+            notify(exceptionCodeOf(error) ?? "UNEXPECTED");
+          },
+        );
     },
   };
 }

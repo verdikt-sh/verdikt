@@ -121,6 +121,53 @@ test("Tab and Shift+Tab typed in the terminal go to claude alone, and the focus 
   );
 });
 
+test("Esc and U typed in the terminal go to claude, never to the page, and the focus stays in the terminal", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await startSession(app, page);
+      const url = page.url();
+
+      await page.keyboard.press("Escape");
+      await expectTerminalText(page, "bytes:1b");
+      await expect(terminalInput(page)).toBeFocused();
+
+      await page.keyboard.press("u");
+      await expectTerminalText(page, "bytes:75");
+      await expect(terminalInput(page)).toBeFocused();
+      await expect(
+        sessionRow(page, TITLE).getByRole("img", { name: "Unread" }),
+      ).toHaveCount(0);
+      expect(page.url()).toBe(url);
+    },
+    { env: { FAKE_AGENT_MODE: "bytes" } },
+  );
+});
+
+test("the wheel still reaches claude as SGR mouse reports once its session has been left and shown again", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await startSession(app, page);
+      const screen = sessionTerminal(page).locator(".xterm-screen");
+
+      await screen.hover();
+      await page.mouse.wheel(0, -200);
+      await expectTerminalText(page, "mouse:ESC[<64;");
+
+      await openNewTask(app, page);
+      await sessionRow(page, TITLE).click();
+      await expect(terminalInput(page)).toBeFocused();
+      await screen.hover();
+      await page.mouse.wheel(0, 200);
+      await expectTerminalText(page, "mouse:ESC[<65;");
+    },
+    { env: { FAKE_AGENT_MODE: "mouse" } },
+  );
+});
+
 test("a session resumed in the terminal it kept gets no focus report its first claude had asked for", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();

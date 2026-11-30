@@ -16,7 +16,6 @@ import {
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
-  TERMINAL_FOCUS_MESSAGE,
 } from "./electron-bridge.js";
 import type {
   AppLink,
@@ -77,7 +76,6 @@ export type ElectronHostConnection = {
   restart(): void;
   onShortcut(listener: (fired: ShortcutFired) => void): () => void;
   onAppLink(listener: (link: AppLink) => void): () => void;
-  reportTerminalFocus(focused: boolean): void;
   onQuitRequest(listener: (subject: QuitSubject) => void): () => void;
   answerQuit(answer: QuitAnswer): void;
   dispose(): void;
@@ -439,9 +437,6 @@ export function connectElectronHost(
     restart: () => restartHost(state),
     onShortcut: (listener) => addListener(state.shortcutListeners, listener),
     onAppLink: (listener) => listenToAppLinks(state, listener),
-    reportTerminalFocus(focused) {
-      target.postMessage({ type: TERMINAL_FOCUS_MESSAGE, focused }, "*");
-    },
     onQuitRequest: (listener) => addListener(state.quitListeners, listener),
     answerQuit(answer) {
       target.postMessage({ type: QUIT_ANSWER_MESSAGE, answer }, "*");

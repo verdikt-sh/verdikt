@@ -1,12 +1,12 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 
+import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupTextarea,
 } from "~/components/ui/input-group";
-import { Kbd } from "~/components/ui/kbd";
 import {
   Tooltip,
   TooltipContent,
@@ -14,6 +14,8 @@ import {
 } from "~/components/ui/tooltip";
 import { useHeldFocus } from "~/features/comments/hooks/use-held-focus";
 import { useCommentViewActions } from "~/hooks/use-comment-view";
+import { hostPlatform } from "~/lib/host";
+import { pressesShortcut } from "~/lib/shortcut-keys";
 
 type CommentFieldProps = {
   docKey: string;
@@ -84,7 +86,13 @@ export function CommentField({
           change(event.target.value);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+          if (
+            hostPlatform !== null &&
+            pressesShortcut(event.nativeEvent, {
+              id: "confirm",
+              platform: hostPlatform,
+            })
+          ) {
             event.preventDefault();
             send();
           } else if (event.key === "Escape") {
@@ -119,7 +127,7 @@ export function CommentField({
               </TooltipTrigger>
               <TooltipContent>
                 <span>{submit}</span>
-                <Kbd>⌘ ↵</Kbd>
+                <ShortcutHint id="confirm" />
               </TooltipContent>
             </Tooltip>
           </div>
