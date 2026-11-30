@@ -39,7 +39,7 @@ function TabStrip({ className, ...props }: React.ComponentProps<"div">) {
       role="tablist"
       data-slot="tab-strip"
       className={cn(
-        "flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-1 scrollbar-none",
+        "app-no-drag flex min-w-0 flex-1 scroll-px-4 items-center gap-0.5 overflow-x-auto py-1 scrollbar-none data-overflow-end:mask-r-from-[calc(100%-16px)] data-overflow-start:mask-l-from-[calc(100%-16px)]",
         className,
       )}
       {...props}
@@ -60,7 +60,7 @@ function TabStripTab({
       data-tab=""
       data-shown={shown ? "" : undefined}
       data-lifted={lifted ? "" : undefined}
-      className={cn("app-no-drag", tabVariants({ state }), className)}
+      className={cn(tabVariants({ state }), className)}
       {...props}
     />
   );

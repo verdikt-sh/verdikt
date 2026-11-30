@@ -145,7 +145,6 @@ function surfaceOf(change: Partial<CommentSurface> = {}): ReactNode {
             end: null,
             menu: null,
             closeMenu: () => undefined,
-            column: null,
             ...change,
           }}
         >
@@ -224,26 +223,6 @@ it("shows the threads of the selected unit under it, the selected one expanded",
   expect(cards[1]).toHaveAttribute("aria-current", "true");
   expect(cards[0]).not.toHaveAttribute("aria-current");
   expect(wrapperIn(under)).toHaveClass("max-w-md");
-});
-
-it("in a column, shows no thread under the block and still serves the menu", () => {
-  selectThread(ALSO.id);
-  const column = document.createElement("div");
-  const menu = document.createElement("div");
-  document.body.append(column, menu);
-  const placed = new Map<string, AnchoredThread | null>([
-    ...PLACED,
-    [FAR.id, null],
-  ]);
-  render(surfaceOf({ column, menu, end, placed }));
-
-  expect(within(under).queryByRole("article")).not.toBeInTheDocument();
-  expect(within(end).queryByRole("article")).not.toBeInTheDocument();
-  expect(
-    within(menu).getByRole("list", { name: "Open comments" }),
-  ).toBeInTheDocument();
-  column.remove();
-  menu.remove();
 });
 
 it("shows nothing until the reader published a host and the placements", () => {

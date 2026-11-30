@@ -8,7 +8,6 @@ import {
   type CommentSurface,
   useCommentSurface,
 } from "~/components/app-shell/comment-surface";
-import { CommentColumn } from "~/features/comments/components/column/comment-column";
 import { MenuPortal } from "~/features/comments/components/menu/menu-portal";
 import { DraftComposer } from "~/features/comments/components/thread/draft-composer";
 import { OutdatedSection } from "~/features/comments/components/thread/outdated-section";
@@ -80,19 +79,6 @@ function SurfaceComments({ surface }: { surface: CommentSurface }) {
   const drafting = draft !== null && surface.view === "rendered";
   const author = useCommentAuthor();
   const writes = useCommentWrites(surface.taskId, surface.path);
-  if (surface.column !== null) {
-    return (
-      <>
-        <CommentColumn
-          key={surface.key}
-          surface={surface}
-          host={surface.column}
-          writes={writes}
-        />
-        <MenuPortal surface={surface} writes={writes} />
-      </>
-    );
-  }
   return (
     <>
       {drafting ? null : <UnitThreads surface={surface} writes={writes} />}

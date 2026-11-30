@@ -34,7 +34,6 @@ export type MeasuredVirtualListHandle = {
   scrollToKey: (key: string, options: { align: "start" | "center" }) => void;
   scrollToTop: () => void;
   startOfKey: (key: string) => number;
-  startOfIndex: (index: number) => number;
   firstIndex: () => number;
   scrollElement: () => HTMLElement | null;
 };
@@ -49,7 +48,6 @@ type MeasuredVirtualListProps<Row> = React.ComponentPropsWithoutRef<"div"> & {
   paddingEnd?: number;
   handle?: React.Ref<MeasuredVirtualListHandle>;
   onWindowChange?: (window: VirtualWindow) => void;
-  aside?: React.ReactNode;
 };
 
 const OVERSCAN = 8;
@@ -227,7 +225,6 @@ export function MeasuredVirtualList<Row>({
   paddingEnd = 0,
   handle,
   onWindowChange,
-  aside,
   ...container
 }: MeasuredVirtualListProps<Row>) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -288,8 +285,6 @@ export function MeasuredVirtualList<Row>({
       startOfKey: (key) =>
         virtualizer.measurementsCache[indexOf({ rows, rowKey }, key)]?.start ??
         paddingStart,
-      startOfIndex: (index) =>
-        virtualizer.measurementsCache[index]?.start ?? paddingStart,
       firstIndex: () => {
         const offset = virtualizer.scrollOffset ?? 0;
         return (
@@ -353,7 +348,6 @@ export function MeasuredVirtualList<Row>({
             </div>
           );
         })}
-        {aside}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import {
   TabStrip,
@@ -6,6 +6,7 @@ import {
   TabStripDropBar,
 } from "~/components/ui/tab-strip";
 import { Tab, type TabGestures } from "~/features/reader/components/tabs/tab";
+import { useScrollEdges } from "~/features/reader/hooks/use-scroll-edges";
 import { type TabDrag, useTabDrag } from "~/features/reader/hooks/use-tab-drag";
 import { fileName } from "~/features/reader/lib/file-path";
 
@@ -15,16 +16,23 @@ type TabBarProps = TabGestures & {
   onMove: (path: string, index: number) => void;
 };
 
+const FADE_WIDTH = 16;
+
 function bringShownTabIntoView(strip: HTMLElement | null): void {
   const tab = strip?.querySelector("[data-shown]") ?? null;
   if (strip === null || tab === null) return;
   const bar = strip.getBoundingClientRect();
   const shown = tab.getBoundingClientRect();
   if (shown.left < bar.left) {
-    strip.scrollLeft -= bar.left - shown.left;
+    strip.scrollLeft -= bar.left - shown.left + FADE_WIDTH;
   } else if (shown.right > bar.right) {
-    strip.scrollLeft += shown.right - bar.right;
+    strip.scrollLeft += shown.right - bar.right + FADE_WIDTH;
   }
+}
+
+function scrollSideways(event: React.WheelEvent<HTMLElement>): void {
+  if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+  event.currentTarget.scrollLeft += event.deltaY;
 }
 
 function LiftedTab({ drag }: { drag: TabDrag }) {
@@ -59,13 +67,26 @@ export function TabBar({
   onOpenFullPage,
 }: TabBarProps) {
   const strip = useRef<HTMLDivElement>(null);
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const attach = (node: HTMLDivElement | null) => {
+    strip.current = node;
+    setElement(node);
+  };
+  const edges = useScrollEdges(element);
   const drag = useTabDrag({ strip, paths: tabs, onMove });
   useLayoutEffect(() => {
     if (doc !== null) bringShownTabIntoView(strip.current);
   }, [doc]);
   return (
     <>
-      <TabStrip ref={strip} aria-label="Open files" className="flex-initial">
+      <TabStrip
+        ref={attach}
+        aria-label="Open files"
+        className="flex-initial"
+        data-overflow-start={edges.start ? "" : undefined}
+        data-overflow-end={edges.end ? "" : undefined}
+        onWheel={scrollSideways}
+      >
         {tabs.map((path) => (
           <Tab
             key={path}

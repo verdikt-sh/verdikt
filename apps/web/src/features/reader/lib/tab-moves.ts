@@ -45,10 +45,6 @@ export function withView(search: PanelSearch, view: ReaderView): PanelSearch {
   return { ...search, dv: view === "source" ? "source" : undefined };
 }
 
-export function withColumn(search: PanelSearch, on: boolean): PanelSearch {
-  return { ...search, cc: on ? 1 : undefined };
-}
-
 export function withLines(
   search: PanelSearch,
   lines: string | null,

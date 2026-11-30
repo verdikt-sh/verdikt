@@ -74,7 +74,6 @@ export function TabStack({
               place={shownPlace(shown ? state.place : recalledTab(path))}
               links={links}
               actions={actions}
-              column={state.column}
             />
           </Activity>
         );

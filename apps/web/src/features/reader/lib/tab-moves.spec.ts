@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   withAnchor,
-  withColumn,
   withFullPage,
   withLines,
   withoutTab,
@@ -81,20 +80,6 @@ describe("withoutTab", () => {
 
   it("changes nothing for a tab that is not open", () => {
     expect(withoutTab(SHOWN, "d.md")).toBe(SHOWN);
-  });
-
-  it("keeps the comment column when the last tab closes", () => {
-    expect(
-      withoutTab({ tabs: ["a.md"], doc: "a.md", cc: 1 }, "a.md"),
-    ).toMatchObject({ doc: undefined, cc: 1 });
-  });
-});
-
-it("turns the comment column on, and takes it out when turned off", () => {
-  expect(withColumn({ doc: "a.md" }, true)).toEqual({ doc: "a.md", cc: 1 });
-  expect(withColumn({ doc: "a.md", cc: 1 }, false)).toEqual({
-    doc: "a.md",
-    cc: undefined,
   });
 });
 

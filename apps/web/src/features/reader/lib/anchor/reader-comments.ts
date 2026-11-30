@@ -2,7 +2,6 @@ import type { QuoteAnchor } from "~/features/reader/lib/anchor/quote-anchor";
 import type {
   AnchorCapture,
   AnchoredThread,
-  ColumnGeometry,
   Placement,
 } from "~/lib/comment-anchor";
 
@@ -19,8 +18,4 @@ export type ReaderComments = {
   outdated: boolean;
   onEnd: (end: HTMLElement | null) => void;
   selectedOutdated: boolean;
-  column: {
-    onHost: (host: HTMLElement | null) => void;
-    onGeometry: (geometry: ColumnGeometry) => void;
-  } | null;
 };

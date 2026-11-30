@@ -158,7 +158,6 @@ function tabOf(
             focusOnShow={false}
             place={{ view: "rendered", lines: null, at: null }}
             links={LINKS}
-            column={false}
             actions={{
               close: () => undefined,
               move: () => undefined,
@@ -167,7 +166,6 @@ function tabOf(
               setView: () => undefined,
               clearLines: () => undefined,
               followAnchor: () => undefined,
-              toggleColumn: () => undefined,
             }}
           />
         </CommentsSlotProvider>

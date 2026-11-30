@@ -150,7 +150,6 @@ function surfaceOf(change: Partial<CommentSurface> = {}): ReactNode {
             end: null,
             menu: null,
             closeMenu: () => undefined,
-            column: null,
             ...change,
           }}
         >

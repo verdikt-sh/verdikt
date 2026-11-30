@@ -73,7 +73,7 @@ function MemberTaskPanel({
   return (
     <>
       <PanelPortal>
-        <div className="flex min-w-0 flex-1 items-center">
+        <div className="app-no-drag flex min-w-0 flex-1 items-center">
           <TabBar
             tabs={state.tabs}
             doc={doc}

@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
@@ -344,6 +344,83 @@ test("the + opens the files of the task in a popover, marks the open ones, and o
       const again = await openAddFile(page);
       await page.keyboard.press("Escape");
       await expect(again).toBeHidden();
+    },
+    { env: fakeClaude() },
+  );
+});
+
+type Box = { x: number; y: number; width: number; height: number };
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error("not on screen");
+  return box;
+}
+
+async function appRegionsAt(
+  page: Page,
+  points: readonly (readonly [number, number])[],
+): Promise<string[]> {
+  return page.evaluate(
+    (at) =>
+      at.map(([x, y]) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit === null
+          ? "none"
+          : getComputedStyle(hit).getPropertyValue("-webkit-app-region");
+      }),
+    points,
+  );
+}
+
+test("tabs past the panel's width fade at the edge they hide behind, scroll with the wheel, and leave no gap that drags the window", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sized(page);
+      const { taskFolder } = await createTask(app, page, "Read many notes");
+      const names = Array.from(
+        { length: 6 },
+        (_, index) => `a-rather-long-note-name-${index + 1}.md`,
+      );
+      const [first = "", , , , , last = ""] = names;
+      for (const name of names) writeTaskDocument(taskFolder, name, NOTES);
+      await expect(taskDocumentList(page).getByRole("listitem")).toHaveCount(6);
+      await taskDocumentRow(page, first).getByRole("link").click();
+      await expect(reader(page, first)).toBeVisible();
+      const folder = folderOf(taskFolder);
+      await page.evaluate(
+        (paths) => {
+          const url = new URL(location.href);
+          url.searchParams.set("tabs", JSON.stringify(paths));
+          history.replaceState(history.state, "", url);
+        },
+        names.map((name) => `${folder}/${name}`),
+      );
+      await page.reload();
+      const strip = openFiles(page);
+      await expect(strip.getByRole("tab")).toHaveCount(6);
+
+      await expect(strip).toHaveAttribute("data-overflow-end", "");
+      await expect(strip).not.toHaveAttribute("data-overflow-start");
+
+      await tab(page, last).click();
+      await expect(strip).toHaveAttribute("data-overflow-start", "");
+      await expect(strip).not.toHaveAttribute("data-overflow-end");
+
+      const bar = await boxOf(strip);
+      await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+      await page.mouse.wheel(0, -2000);
+      await expect(strip).not.toHaveAttribute("data-overflow-start");
+      await expect(strip).toHaveAttribute("data-overflow-end", "");
+
+      const shown = await boxOf(tab(page, first));
+      const regions = await appRegionsAt(page, [
+        [shown.x + shown.width + 1, shown.y + 4],
+        [shown.x + 8, bar.y + 1],
+      ]);
+      expect(regions).toEqual(["no-drag", "no-drag"]);
     },
     { env: fakeClaude() },
   );

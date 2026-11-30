@@ -6,5 +6,4 @@
 @source not "./features/reader/components/source";
 @source not "./features/comments/components/thread";
 @source not "./features/comments/components/menu";
-@source not "./features/comments/components/column";
 @source not "./**/*.spec.{ts,tsx}";

@@ -59,7 +59,6 @@ function Lines({
     scrollToKey: () => undefined,
     scrollToTop: () => undefined,
     startOfKey: () => 0,
-    startOfIndex: () => 0,
     firstIndex: () => 0,
     scrollElement: () => (scrollElement.available ? scroll.current : null),
   });

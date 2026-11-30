@@ -34,10 +34,6 @@ export function rowsOf(
   return [...head, ...blocks, ...end];
 }
 
-export function firstBlockRowOf(parsed: ParsedDocument): number {
-  return parsed.frontmatter.length === 0 ? 0 : 1;
-}
-
 export function rowKey(row: RenderedRow): string {
   if (row.kind === "block") return blockKey(row.index);
   return row.kind === "outdated" ? OUTDATED_ROW_KEY : row.kind;

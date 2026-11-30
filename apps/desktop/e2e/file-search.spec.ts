@@ -310,3 +310,58 @@ test("the + fits a short list under its button, stops at its cap with the list s
     { env: fakeClaude() },
   );
 });
+
+test("the + is as tall as its 3 artifacts, and a long name truncates before its age and inside the popover", async () => {
+  const long =
+    "0012-trust-the-ranking-of-the-ad-server-for-the-serving-order.md";
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sized(page);
+      const { worktree, taskFolder } = await createTask(
+        app,
+        page,
+        "Fit the files",
+      );
+      writeWorktreeFile(
+        worktree,
+        `docs/adr/0038-${long.slice(5)}`,
+        "# Decision\n",
+      );
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      writeTaskDocument(taskFolder, "notes.md", "# Notes\n");
+      writeTaskDocument(taskFolder, long, "# Trust\n");
+      await taskDocumentRow(page, "plan.md").getByRole("link").click();
+      await expect(reader(page, "plan.md")).toBeVisible();
+
+      const popover = await openAddFile(page);
+      const artifacts = popover.getByRole("list", { name: "Artifacts" });
+      await expect(artifacts.getByRole("listitem")).toHaveCount(3);
+      const box = await boxOf(popover);
+      const footer = await boxOf(popover.getByText(/^Type to search the/u));
+      expect(box.y + box.height - (footer.y + footer.height)).toBeLessThan(16);
+      const row = artifacts.getByRole("listitem").filter({ hasText: "0012" });
+      const name = await boxOf(row.getByText(long));
+      const age = await boxOf(row.getByText("now", { exact: true }));
+      expect(name.x + name.width).toBeLessThanOrEqual(age.x);
+      await expect(row.locator(`[title$="/${long}"]`)).toHaveCount(1);
+
+      await searchFiles(popover).fill("0038");
+      const found = foundFiles(popover).getByRole("option").first();
+      await expect(found).toContainText("0038");
+      const option = await boxOf(found);
+      expect(option.x + option.width).toBeLessThanOrEqual(box.x + box.width);
+      const shown = await found.evaluate((element) => {
+        const label = element.querySelector(".truncate");
+        return label === null
+          ? null
+          : label.getBoundingClientRect().right -
+              element.getBoundingClientRect().right;
+      });
+      expect(shown).not.toBeNull();
+      expect(shown ?? 1).toBeLessThanOrEqual(0);
+    },
+    { env: fakeClaude() },
+  );
+});

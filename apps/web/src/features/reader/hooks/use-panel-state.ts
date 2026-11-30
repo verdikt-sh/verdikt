@@ -15,7 +15,6 @@ export type PanelState = {
   doc: string | null;
   full: boolean;
   place: TabPlace;
-  column: boolean;
 };
 
 export type ShownPlace = {
@@ -46,7 +45,6 @@ export function usePanelState(): PanelState {
       doc: search.doc ?? null,
       full: isFullPage({ taskId, search }),
       place: picked(search, PLACE_KEYS),
-      column: search.cc === 1,
     }),
   });
   return { taskId, ...panel };

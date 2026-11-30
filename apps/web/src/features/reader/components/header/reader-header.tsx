@@ -1,8 +1,6 @@
-import { PanelTitle } from "~/components/app-shell/page";
-import { FileKindIcon } from "~/components/ui/document-thumbnail";
 import { LinesChip } from "~/features/reader/components/lines-chip";
 import { ViewSwitch } from "~/features/reader/components/view-switch";
-import { fileName, folderOf } from "~/features/reader/lib/file-path";
+import { folderOf } from "~/features/reader/lib/file-path";
 import type { LineRange } from "~/features/reader/lib/line-range";
 import type { ReaderView } from "~/features/reader/lib/reader-document";
 import { documentFrameUrl } from "~/lib/host";
@@ -77,21 +75,17 @@ export function ReaderHeader({
   const folder = folderOf(path);
   return (
     <div className="@container flex h-10 shrink-0 items-center gap-2 border-b pr-2 pl-4">
-      <span className="flex shrink-0">
-        <FileKindIcon kind={kind} tone="kind" className="size-4" />
-      </span>
-      <PanelTitle title={path}>{fileName(path)}</PanelTitle>
       {lines !== null && <LinesChip lines={lines} onClear={onClearLines} />}
-      <div className="flex min-w-0 flex-1 items-center gap-2 text-note-muted">
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-note-muted">
         {folder !== "" && (
           <>
             <span
-              className="hidden min-w-0 shrink-3 truncate font-mono @min-[640px]:inline"
+              className="hidden min-w-0 shrink-100 truncate font-mono @min-[430px]:inline"
               title={path}
             >
               {folder}
             </span>
-            <span className="hidden shrink-0 text-muted-foreground/50 @min-[640px]:inline">
+            <span className="hidden shrink-0 text-muted-foreground/50 @min-[430px]:inline">
               ·
             </span>
           </>

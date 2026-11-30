@@ -537,7 +537,6 @@ function commentsOn(
     outdated: false,
     onEnd: () => undefined,
     selectedOutdated: false,
-    column: null,
   };
 }
 
@@ -660,7 +659,7 @@ describe("MarkdownReader comments in the source", () => {
     },
   );
 
-  it("keeps the threads as outdated in the source when the engine fails, column on", async () => {
+  it("keeps the threads as outdated in the source when the engine fails", async () => {
     vi.stubGlobal("Worker", BrokenWorker);
     const onAnchored = vi.fn<ReaderComments["onAnchored"]>();
     const onEnd = vi.fn<ReaderComments["onEnd"]>();
@@ -671,7 +670,6 @@ describe("MarkdownReader comments in the source", () => {
         comments={{
           ...commentsOn(["100 requests per minute"], onAnchored),
           onEnd,
-          column: { onHost: () => undefined, onGeometry: () => undefined },
         }}
       />,
     );

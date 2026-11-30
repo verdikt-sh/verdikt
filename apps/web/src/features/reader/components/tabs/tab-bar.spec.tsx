@@ -145,7 +145,7 @@ it("scrolls the tab on display into view when the bar is too narrow for it", asy
   await bar("src/router.ts");
 
   expect(screen.getByRole("tablist", { name: "Open files" }).scrollLeft).toBe(
-    130,
+    146,
   );
 });
 

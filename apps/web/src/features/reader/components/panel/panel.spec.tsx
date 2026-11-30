@@ -530,15 +530,13 @@ describe("the tabs", () => {
     const notes = notesOnlyThisTest("# Notes\n\nRead before it was parsed.\n");
     const parses = watchParses(notes);
     openPanel(search({ tabs: [PLAN_PATH, NOTES_PATH], doc: NOTES_PATH }));
-    await screen.findByRole("heading", { name: "notes.md" });
+    await screen.findByTitle(NOTES_PATH);
     await vi.waitFor(() => {
       expect(parses.texts).toContain(notes);
     });
     fireEvent.click(screen.getByRole("tab", { name: "plan.md" }));
     await screen.findByRole("heading", { level: 1, name: "The plan" });
-    expect(
-      screen.getByRole("heading", { name: "notes.md", hidden: true }),
-    ).not.toBeVisible();
+    expect(screen.getByTitle(NOTES_PATH)).not.toBeVisible();
     parses.release();
     await vi.waitFor(() => {
       expect(parses.answered).toContain(notes);

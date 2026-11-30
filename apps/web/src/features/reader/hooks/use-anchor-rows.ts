@@ -27,8 +27,6 @@ type AnchorRows = {
   blocks: readonly (readonly AnchorUnit[])[];
   onCapture: ((capture: AnchorCapture | null) => void) | null;
   onSelect: ((threadId: string | null) => void) | null;
-  onPainted: (painted: readonly AnchorRange[]) => void;
-  clearOnMiss: boolean;
 };
 
 function byBlock(marks: readonly AnchorMark[]): Map<number, AnchorMark[]> {
@@ -78,8 +76,6 @@ export function useAnchorRows({
   blocks,
   onCapture,
   onSelect,
-  onPainted,
-  clearOnMiss,
 }: AnchorRows): void {
   const registry = useRef<HighlightRegistry | null>(null);
   const owners = useRef<ReadonlyMap<AbstractRange, string>>(new Map());
@@ -131,7 +127,6 @@ export function useAnchorRows({
       name: ACTIVE_COMMENT_HIGHLIGHT,
       ranges: painted.filter(({ id }) => id === active),
     });
-    onPainted(painted);
   });
 
   useLayoutEffect(() => {
@@ -179,7 +174,6 @@ export function useAnchorRows({
     if (inCommentHost(event.target)) return;
     const owner = ownerAt(event);
     if (owner !== null) onSelect(owner);
-    else if (clearOnMiss) onSelect(null);
   });
 
   const selectable = onSelect !== null;

@@ -5,6 +5,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import {
   askToDeleteComment,
+  commentOnDocument,
   rowsPlacedBelow,
   selectedText,
   sizeWindowKeepingDeviceScale,
@@ -55,6 +56,7 @@ const LONG = [
     "",
   ]).flat(),
 ].join("\n");
+const INLINE_WIDTH = 448;
 
 test.afterEach(() => {
   cleanCreatedTasks();
@@ -83,6 +85,33 @@ async function bubbleGap(page: Page): Promise<number> {
     () => document.getSelection()?.getRangeAt(0).getClientRects()[0]?.top ?? 0,
   );
   return selectionTop - (bubble.y + bubble.height);
+}
+
+async function clickQuote(
+  page: Page,
+  { shown, quote }: { shown: Locator; quote: string },
+): Promise<void> {
+  const box = await shown.evaluate((element, wanted) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (
+      let node = walker.nextNode();
+      node !== null;
+      node = walker.nextNode()
+    ) {
+      const start = node instanceof Text ? node.data.indexOf(wanted) : -1;
+      if (start !== -1) {
+        const range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, start + wanted.length);
+        const { x, y, width, height } =
+          range.getClientRects()[0] ?? range.getBoundingClientRect();
+        return { x, y, width, height };
+      }
+    }
+    return null;
+  }, quote);
+  if (box === null) throw new Error(`no passage "${quote}"`);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
 function paragraph(shown: Locator, text: string): Locator {
@@ -559,6 +588,41 @@ test("dragging over words below an open thread, right after a reply or from its 
       await expect(commentComposer(page).locator("p")).toHaveText(
         "second paragraph keeps",
       );
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("the open card under a block is at most 448 px wide", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sizeWindowKeepingDeviceScale(app, WINDOW);
+      const { taskId, taskFolder } = await createTask(
+        app,
+        page,
+        "Bound the inline card",
+      );
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      await commentOnDocument(page, {
+        taskId,
+        name: "plan.md",
+        quotes: ["throttle every token", "by key"],
+      });
+      const shown = await openDocument(page, "plan.md");
+      await expect(
+        shown.getByRole("button", { name: "2 comments on this passage" }),
+      ).toBeVisible();
+      const documentBox = await shown.boundingBox();
+      expect(documentBox?.width).toBeGreaterThan(INLINE_WIDTH + 64);
+
+      await clickQuote(page, { shown, quote: "throttle every token" });
+
+      const first = commentThread(page, "throttle every token");
+      await expect(first).toHaveAttribute("aria-current", "true");
+      const box = await first.boundingBox();
+      expect(box?.width).toBeLessThanOrEqual(INLINE_WIDTH);
     },
     { env: fakeClaude() },
   );
