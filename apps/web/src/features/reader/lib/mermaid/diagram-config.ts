@@ -2,7 +2,7 @@ import type { MermaidConfig } from "mermaid";
 
 export type ThemeVariables = Readonly<Record<string, string | boolean>>;
 
-export const MERMAID_VERSION = "11.17.2";
+export const MERMAID_VERSION = "12.3.0";
 
 export const FONT_SIZE = 14;
 
