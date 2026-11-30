@@ -769,6 +769,39 @@ it.each([
   },
 );
 
+it("offers neither to rename, archive nor turn a picked up task, which keeps its member's title", async () => {
+  openView({
+    tasks: [task(READY, { pickedUp: { memberName: "Léa Moreau" } })],
+  });
+
+  const heading = await titleHeading();
+  expect(heading).toHaveTextContent("Fix the login");
+  expect(
+    within(heading).queryByRole("button", { name: "Fix the login" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /^Turn/ }),
+  ).not.toBeInTheDocument();
+  const menu = await openMenu();
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Copy branch name"]);
+});
+
+it("does not open the title of a picked up task for renaming when the URL asks for it", async () => {
+  openView(
+    { tasks: [task(READY, { pickedUp: { memberName: "Léa Moreau" } })] },
+    { path: `${VIEW_PATH}?rename=true` },
+  );
+
+  expect(await titleHeading()).toHaveTextContent("Fix the login");
+  expect(
+    screen.queryByRole("textbox", { name: "Task title" }),
+  ).not.toBeInTheDocument();
+});
+
 it("turns the task off at once, says its worktree and branch are kept, and asks the host", async () => {
   host.turn.mockReturnValue(new Promise(() => undefined));
   openView({ tasks: [task(READY)] });

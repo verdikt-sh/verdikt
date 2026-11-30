@@ -17,7 +17,7 @@ import { useTaskList } from "~/api/task.queries";
 import { useWorktreePresence } from "~/api/worktree-presence.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
-import { Page, PageTitle } from "~/components/app-shell/page";
+import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { DocumentList } from "~/features/task-view/components/document-list";
@@ -107,6 +107,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   if (task === null) {
     return <NotFound />;
   }
+  const isPickedUp = task.pickedUp !== null;
 
   return (
     <>
@@ -117,10 +118,14 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
         <TaskOpenIn taskId={taskId} />
         <TaskMenu
           branch={task.branch}
-          canArchive={canArchive(task)}
-          onRename={() => {
-            setRenaming(true);
-          }}
+          canArchive={!isPickedUp && canArchive(task)}
+          onRename={
+            isPickedUp
+              ? null
+              : () => {
+                  setRenaming(true);
+                }
+          }
           onCopyBranch={(branch) => {
             void copyBranch(branch);
           }}
@@ -135,25 +140,29 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
         className="min-h-0 flex-1 overflow-y-auto"
       >
         <Page width="wide">
-          <PageTitle
-            title={task.title}
-            fieldLabel="Task title"
-            maxLength={TASK_TITLE_LENGTH}
-            renaming={renaming}
-            onRenamingChange={setRenaming}
-            onRename={(title) => {
-              renameTask.mutate(
-                { taskId: task.id, title },
-                {
-                  onError: () => {
-                    notifySaveRefused();
+          {isPickedUp ? (
+            <PageHeader title={task.title} scale="view" />
+          ) : (
+            <PageTitle
+              title={task.title}
+              fieldLabel="Task title"
+              maxLength={TASK_TITLE_LENGTH}
+              renaming={renaming}
+              onRenamingChange={setRenaming}
+              onRename={(title) => {
+                renameTask.mutate(
+                  { taskId: task.id, title },
+                  {
+                    onError: () => {
+                      notifySaveRefused();
+                    },
                   },
-                },
-              );
-            }}
-          />
+                );
+              }}
+            />
+          )}
           <TaskMeta repoName={task.repoName} branch={task.branch}>
-            {task.worktree.status === "ready" && (
+            {task.worktree.status === "ready" && !isPickedUp && (
               <WorktreeState
                 task={task}
                 presence={presence}
