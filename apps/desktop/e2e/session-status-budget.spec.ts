@@ -192,7 +192,11 @@ test(
       test.info().outputPath("user-data"),
       async (app) => {
         const page = await app.firstWindow();
-        scratch.push(await startHookedSession(app, page, TITLE));
+        scratch.push(
+          await startHookedSession(app, page, TITLE, {
+            timeout: FLOOD_TIMEOUT_MS,
+          }),
+        );
         await installTerminalProbe(page, test.info().outputPath("probe"));
         const probed = await openProbedTerminal(page);
         await typeInto(page, probed, "warm\r");

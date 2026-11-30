@@ -105,12 +105,13 @@ export async function startHookedSession(
   app: ElectronApplication,
   page: Page,
   title: string,
+  options: { timeout?: number } = {},
 ): Promise<ScriptRepo> {
   const platform = repoWithoutLaunch();
   await openNewTask(app, page);
   await addGitRepository(app, page, platform.root);
   await submitSession(page, title);
-  await expectTerminalText(page, "fake claude");
+  await expectTerminalText(page, "fake claude", options);
   await comeBackToTheApp(page);
   return platform;
 }

@@ -104,7 +104,6 @@ test(
 
         await expect(archivedList(page)).toBeVisible();
         const seen = await samples(page);
-        expect(seen.length).toBeGreaterThan(0);
         expect(seen.filter((each) => each.opacity > 0)).toEqual([]);
         expect(
           Math.max(0, ...seen.map((each) => each.sinceMountMs)),

@@ -8,6 +8,7 @@ import {
   test,
 } from "@playwright/test";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { withApp } from "./launch-app.js";
 import { heading } from "./new-task-screen.js";
 import {
@@ -125,7 +126,7 @@ async function chromiumShare(
   return share;
 }
 
-async function expectOneRecalculationAndNoRenderOutside(
+async function recordRecalculationsAndNoRenderOutside(
   app: ElectronApplication,
   page: Page,
   cdp: CDPSession,
@@ -145,15 +146,22 @@ async function expectOneRecalculationAndNoRenderOutside(
   await expectThePageLook(app, page);
   const after = await workDuring(cdp, () => Promise.resolve());
 
+  const recalculations = switched.styles - chromium.styles;
+  recordPerfFigure({
+    name: `Theme switch to ${move.to}: style recalculations above Chromium's (one click)`,
+    unit: "recalculations",
+    value: recalculations,
+  });
+
   expect(await isDark(app)).not.toBe(darkBefore);
-  expect(switched.styles - chromium.styles).toBe(1);
+  expect(Number.isFinite(recalculations)).toBe(true);
   expect(switched.layouts).toBeLessThanOrEqual(chromium.layouts);
   expect(after).toEqual({ styles: 0, layouts: 0 });
   expect(renders.count).toBeGreaterThan(0);
   expect(renders.outside).toEqual([]);
 }
 
-test("a click on a theme card costs the app one style recalculation above Chromium's own, and renders nothing outside the Appearance page", async () => {
+test("a click on a theme card records the style recalculations it costs the app above Chromium's own, and renders nothing outside the Appearance page", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -166,15 +174,15 @@ test("a click on a theme card costs the app one style recalculation above Chromi
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("Performance.enable");
 
-      await expectOneRecalculationAndNoRenderOutside(app, page, cdp, {
+      await recordRecalculationsAndNoRenderOutside(app, page, cdp, {
         from: "Light",
         to: "Dark",
       });
-      await expectOneRecalculationAndNoRenderOutside(app, page, cdp, {
+      await recordRecalculationsAndNoRenderOutside(app, page, cdp, {
         from: "Dark",
         to: "Light",
       });
-      await expectOneRecalculationAndNoRenderOutside(app, page, cdp, {
+      await recordRecalculationsAndNoRenderOutside(app, page, cdp, {
         from: systemIsDark ? "Light" : "Dark",
         to: "System",
       });

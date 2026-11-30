@@ -7,8 +7,9 @@ export function terminalScreen(page: Page): Locator {
 export async function expectTerminalText(
   page: Page,
   text: string,
+  options: { timeout?: number } = {},
 ): Promise<void> {
-  await expect(terminalScreen(page)).toContainText(text);
+  await expect(terminalScreen(page)).toContainText(text, options);
 }
 
 export async function focusTerminal(page: Page): Promise<void> {
