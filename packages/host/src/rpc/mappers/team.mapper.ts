@@ -1,9 +1,7 @@
-import { StartMemberSessionCommand } from "@repo/core/modules/team/commands/start-member-session/start-member-session.command";
+import { PickUpMemberTaskCommand } from "@repo/core/modules/team/commands/pick-up-member-task/pick-up-member-task.command";
 import { GetBoardQuery } from "@repo/core/modules/team/queries/get-board/get-board.query";
 import type { GetBoardResponseDto } from "@repo/core/modules/team/queries/get-board/get-board.response.dto";
 import { GetMemberTaskQuery } from "@repo/core/modules/team/queries/get-member-task/get-member-task.query";
-import { ListSharedFoldersQuery } from "@repo/core/modules/team/queries/list-shared-folders/list-shared-folders.query";
-import type { ListSharedFoldersResponseDto } from "@repo/core/modules/team/queries/list-shared-folders/list-shared-folders.response.dto";
 import { MemberDocumentPathQuery } from "@repo/core/modules/team/queries/member-document-path/member-document-path.query";
 import type { MemberDocumentPathResponseDto } from "@repo/core/modules/team/queries/member-document-path/member-document-path.response.dto";
 import { ReadMemberDocumentQuery } from "@repo/core/modules/team/queries/read-member-document/read-member-document.query";
@@ -11,7 +9,6 @@ import type {
   Card as CoreCard,
   MemberTaskRead,
 } from "@repo/core/modules/team/team.service";
-import { toCreateTaskCommand } from "@repo/host/rpc/mappers/task.mapper";
 import type {
   Board,
   Card,
@@ -19,13 +16,12 @@ import type {
   MemberDocumentPathInput,
   MemberTaskInput,
   MemberTaskView,
+  PickUpInput,
   ReadMemberDocumentInput,
-  SharedFolders,
-  StartMemberSessionInput,
 } from "@repo/sdk";
 
 export { toFileRead as toMemberDocumentRead } from "@repo/host/rpc/mappers/document.mapper";
-export { toTask as toStartedTask } from "@repo/host/rpc/mappers/task.mapper";
+export { toTask as toPickedUpTask } from "@repo/host/rpc/mappers/task.mapper";
 
 function toCard(card: CoreCard): Card {
   return {
@@ -102,27 +98,9 @@ export function toMemberTask(read: MemberTaskRead | null): MemberTaskView {
   };
 }
 
-export function toStartMemberSessionCommand(
-  input: StartMemberSessionInput,
-): StartMemberSessionCommand {
-  return new StartMemberSessionCommand({
-    task: toCreateTaskCommand(input).props,
-    memberTaskId: input.memberTaskId,
-  });
-}
-
-export function toListSharedFoldersQuery(): ListSharedFoldersQuery {
-  return new ListSharedFoldersQuery();
-}
-
-export function toSharedFolders({
-  folders,
-}: ListSharedFoldersResponseDto): SharedFolders {
-  return {
-    folders: folders.map(({ taskId, memberTaskId, memberName }) => ({
-      taskId,
-      memberTaskId,
-      memberName,
-    })),
-  };
+export function toPickUpMemberTaskCommand({
+  taskId,
+  repoId,
+}: PickUpInput): PickUpMemberTaskCommand {
+  return new PickUpMemberTaskCommand({ taskId, repoId });
 }

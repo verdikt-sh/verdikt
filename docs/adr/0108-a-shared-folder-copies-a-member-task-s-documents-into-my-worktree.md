@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0133
 ---
 
 # 0108 — A shared folder copies a member task's documents into my worktree

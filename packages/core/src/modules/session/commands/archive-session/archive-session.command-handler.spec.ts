@@ -74,7 +74,7 @@ describe("ArchiveSessionCommandHandler", () => {
     const archiving = archive(SESSION);
     const turning = sessions.turn(SESSION, "on");
     const starting = sessions
-      .start(SESSION, () =>
+      .start({ sessionId: SESSION }, () =>
         processes.start({
           owner: OWNER,
           command: FAKE_CLAUDE.path,

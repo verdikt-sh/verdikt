@@ -4,13 +4,14 @@ import { MessageChannel } from "node:worker_threads";
 import { postMessagePortMessage } from "@orpc/client/message-port";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   TerminalGoneException,
   TerminalLimitReachedException,
 } from "@repo/core/modules/terminal/domain/terminal/terminal.exceptions";
+import { OFFERED_TERMINAL_PORT_TIMEOUT_MS } from "@repo/core/modules/terminal/services/offered-terminal-ports/offered-terminal-ports.service";
 import {
   GONE_TERMINALS_REMEMBERED,
-  OFFERED_TERMINAL_PORT_TIMEOUT_MS,
   TerminalService,
 } from "@repo/core/modules/terminal/terminal.service";
 import {
@@ -68,6 +69,7 @@ describe("TerminalService", () => {
     terminals = terminalServiceOf(bed, {
       scripts: scripts.service,
       sessions: scripts.module.get(SessionService),
+      tasks: scripts.module.get(TaskService),
       graceMs: GRACE_MS,
     });
   });

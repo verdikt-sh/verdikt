@@ -1,0 +1,109 @@
+import { Module } from "@nestjs/common";
+import type { TestingModule } from "@nestjs/testing";
+import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { PickedUpTaskRepository } from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository";
+import {
+  PICKED_UP_TASK_REPOSITORY,
+  type PickedUpTaskRepositoryPort,
+} from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
+import { TASK_DB } from "@repo/core/modules/task/database/task.tables";
+import { PickedUpTaskAggregate } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
+import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
+import {
+  startDatabaseUnderTest,
+  testDatabaseKind,
+} from "@repo/core/test-utils/database-under-test";
+import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+@Module({
+  providers: [
+    CoreDatabaseModule.provideTables(TASK_DB),
+    { provide: PICKED_UP_TASK_REPOSITORY, useClass: PickedUpTaskRepository },
+  ],
+})
+class PickedUpTaskFixtureModule {}
+
+function pickedUp(index: number, at: string): PickedUpTaskAggregate {
+  return PickedUpTaskAggregate.pickUp({
+    taskId: `0193f5a0-7c1e-7a00-8000-00000000000${String(index)}`,
+    orgId: "org-1",
+    memberId: "member-grace",
+    memberName: "Grace",
+    title: `Their task ${String(index)}`,
+    repoName: "platform",
+    at: new Date(at),
+  });
+}
+
+function shown(task: PickedUpTaskAggregate | null) {
+  return task === null
+    ? null
+    : {
+        taskId: task.taskId,
+        orgId: task.orgId,
+        memberId: task.memberId,
+        memberName: task.memberName,
+        title: task.title,
+        repoName: task.repoName,
+        createdAt: task.createdAt,
+      };
+}
+
+describe.runIf(testDatabaseKind() === "sqlite")(
+  "PickedUpTaskRepository, on SQLite only: the tasks picked up stay on this Mac",
+  () => {
+    let module: TestingModule;
+    let tasks: PickedUpTaskRepositoryPort;
+
+    beforeEach(async () => {
+      const database = await startDatabaseUnderTest("sqlite");
+      ({ module } = await createCoreTestingModule({
+        dialect: database.dialect(),
+        migrations: sqliteMigrations,
+        imports: [PickedUpTaskFixtureModule],
+      }));
+      tasks = module.get<symbol, PickedUpTaskRepositoryPort>(
+        PICKED_UP_TASK_REPOSITORY,
+      );
+    });
+
+    afterEach(async () => {
+      await module.close();
+    });
+
+    it("gives back a task picked up by the id its member gave it, with a new title kept", async () => {
+      const saved = pickedUp(1, "2026-11-20T10:00:00.123Z");
+
+      await tasks.save(saved);
+      saved.retitle("Fix the sign-in");
+      await tasks.save(saved);
+
+      expect(shown(await tasks.getById(saved.taskId))).toEqual(shown(saved));
+      await expect(tasks.getById("unknown")).resolves.toBeNull();
+    });
+
+    it("lists the tasks picked up from the oldest", async () => {
+      await tasks.save([
+        pickedUp(2, "2026-11-21T10:00:00.000Z"),
+        pickedUp(1, "2026-11-20T10:00:00.000Z"),
+      ]);
+
+      const all = await tasks.findAll();
+
+      expect(all.map(({ taskId }) => taskId)).toEqual([
+        "0193f5a0-7c1e-7a00-8000-000000000001",
+        "0193f5a0-7c1e-7a00-8000-000000000002",
+      ]);
+    });
+
+    it("puts a task down, and says when it was not picked up", async () => {
+      const saved = pickedUp(1, "2026-11-20T10:00:00.000Z");
+      await tasks.save(saved);
+
+      await expect(tasks.delete(saved)).resolves.toBe(true);
+      await expect(tasks.delete(saved)).resolves.toBe(false);
+      await expect(tasks.findAll()).resolves.toEqual([]);
+    });
+  },
+);

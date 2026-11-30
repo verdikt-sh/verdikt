@@ -74,6 +74,7 @@ function task(id: string, pinned: boolean): Task {
     id,
     title: `Task ${id.slice(-1)}`,
     pinned,
+    pickedUp: null,
     sessions: [],
     repoName: "platform",
     branch: null,

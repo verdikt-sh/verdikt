@@ -22,6 +22,7 @@ function task(id: string, sessions: Session[]): Task {
     id,
     title: `Task ${id}`,
     pinned: false,
+    pickedUp: null,
     sessions,
     repoName: "platform",
     branch: null,

@@ -2,7 +2,6 @@ import { TASK_TITLE_LENGTH } from "@repo/sdk/task-title";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, GripVertical } from "lucide-react";
 
-import { MemberAvatar } from "~/components/member-avatar";
 import { StatusDot } from "~/components/status-glyph";
 import { Input } from "~/components/ui/input";
 import type { DropLine, TreeRow } from "~/features/sidebar/lib/tree-rows";
@@ -66,20 +65,6 @@ function markOf(row: TaskRowProps["row"]): Mark | null {
   return row.off ? "off" : null;
 }
 
-function SharedFromMark({ memberName }: { memberName: string }) {
-  const name = `From ${memberName}'s documents, read only`;
-  return (
-    <span
-      role="img"
-      aria-label={name}
-      title={name}
-      className="relative z-10 shrink-0 group-data-dim/row:opacity-65"
-    >
-      <MemberAvatar name={memberName} size="xs" />
-    </span>
-  );
-}
-
 export function TaskRow({
   row,
   selected,
@@ -99,6 +84,7 @@ export function TaskRow({
   const sessionFailed = useSessionsFailed(row.task.sessions);
   const needsYou = row.worktreeFailed || sessionsNeedYou;
   const mark = markOf(row);
+  const movable = row.task.pickedUp === null;
   return (
     <div
       id={`row-${row.key}`}
@@ -110,7 +96,7 @@ export function TaskRow({
       aria-expanded={row.expanded}
       aria-selected={selected}
       aria-label={nameOf(row)}
-      draggable={!renaming}
+      draggable={movable && !renaming}
       data-dragging={dragging || undefined}
       data-drop-before={drop === "top" || undefined}
       data-drop-after={drop === "bottom" || undefined}
@@ -121,12 +107,14 @@ export function TaskRow({
       data-menu={menu || undefined}
       className="group/row relative flex h-full cursor-pointer items-center gap-1 rounded-md pr-1.5 pl-3 text-item select-none hover:bg-sidebar-accent/60 data-menu:bg-sidebar-accent/60 aria-selected:bg-sidebar-accent aria-selected:text-sidebar-accent-foreground data-dragging:opacity-40 data-drop-after:after:absolute data-drop-after:after:inset-x-1 data-drop-after:after:-bottom-px data-drop-after:after:h-0.5 data-drop-after:after:rounded-full data-drop-after:after:bg-ring data-drop-before:before:absolute data-drop-before:before:inset-x-1 data-drop-before:before:-top-px data-drop-before:before:h-0.5 data-drop-before:before:rounded-full data-drop-before:before:bg-ring"
     >
-      <span
-        aria-hidden="true"
-        className="absolute top-1/2 left-0 flex h-4 w-3 -translate-y-1/2 cursor-grab items-center justify-center text-muted-foreground/60 opacity-0 transition-opacity duration-100 group-hover/row:opacity-100"
-      >
-        <GripVertical className="size-3" />
-      </span>
+      {movable && (
+        <span
+          aria-hidden="true"
+          className="absolute top-1/2 left-0 flex h-4 w-3 -translate-y-1/2 cursor-grab items-center justify-center text-muted-foreground/60 opacity-0 transition-opacity duration-100 group-hover/row:opacity-100"
+        >
+          <GripVertical className="size-3" />
+        </span>
+      )}
       <span
         data-chevron
         aria-hidden="true"
@@ -159,9 +147,6 @@ export function TaskRow({
         >
           {row.task.title}
         </Link>
-      )}
-      {row.sharedFrom !== null && (
-        <SharedFromMark memberName={row.sharedFrom.memberName} />
       )}
       {mark !== null && (
         <span

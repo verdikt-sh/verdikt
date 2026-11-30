@@ -8,6 +8,7 @@ import {
   TASK_LIST,
   type TaskListPort,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
+import { TaskPickUpService } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
 
 @EventsHandler(SessionTurnedOnEvent)
 @Injectable()
@@ -17,6 +18,7 @@ export class TaskSessionTurnService implements IEventHandler<SessionTurnedOnEven
   public constructor(
     @Inject(TASK_LIST) private readonly tasks: TaskListPort,
     private readonly sessions: SessionService,
+    private readonly pickUps: TaskPickUpService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "task" });
@@ -24,6 +26,9 @@ export class TaskSessionTurnService implements IEventHandler<SessionTurnedOnEven
 
   public async handle({ taskId }: SessionTurnedOnEvent): Promise<void> {
     try {
+      if (await this.pickUps.isPickedUp(taskId)) {
+        return;
+      }
       if (await this.tasks.isArchived(taskId)) {
         await this.sessions.turnOffAll(taskId);
         return;

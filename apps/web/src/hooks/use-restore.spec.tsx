@@ -115,6 +115,7 @@ function task(id: string, title: string): Task {
     id,
     title,
     pinned: false,
+    pickedUp: null,
     sessions: [],
     repoName: "platform",
     branch: `verdikt/${title}`,

@@ -76,10 +76,6 @@ export function memberDocumentPathQuery(input: MemberDocumentPathInput) {
   return orpc.team.documentPath.queryOptions({ input });
 }
 
-export function sharedFoldersQuery() {
-  return orpc.team.sharedFolders.queryOptions({ staleTime: Infinity });
-}
-
 export function serverQuery() {
   return orpc.server.get.queryOptions();
 }

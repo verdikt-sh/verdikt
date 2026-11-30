@@ -13,12 +13,12 @@ import {
   type FileWatcherPort,
 } from "@repo/core/modules/worktree/adapters/file-watcher/file-watcher.port";
 import { ParcelFileWatcherAdapter } from "@repo/core/modules/worktree/adapters/file-watcher/parcel-file-watcher.adapter";
-import { InMemorySharedFolderDiskAdapter } from "@repo/core/modules/worktree/adapters/shared-folder-disk/in-memory-shared-folder-disk.adapter";
-import { NodeSharedFolderDiskAdapter } from "@repo/core/modules/worktree/adapters/shared-folder-disk/node-shared-folder-disk.adapter";
+import { InMemoryLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/in-memory-locked-copies-disk.adapter";
 import {
-  SHARED_FOLDER_DISK_PORT,
-  type SharedFolderDiskPort,
-} from "@repo/core/modules/worktree/adapters/shared-folder-disk/shared-folder-disk.port";
+  LOCKED_COPIES_DISK_PORT,
+  type LockedCopiesDiskPort,
+} from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
+import { NodeLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/node-locked-copies-disk.adapter";
 import { InMemoryWorktreeDiskAdapter } from "@repo/core/modules/worktree/adapters/worktree-disk/in-memory-worktree-disk.adapter";
 import { NodeWorktreeDiskAdapter } from "@repo/core/modules/worktree/adapters/worktree-disk/node-worktree-disk.adapter";
 import {
@@ -35,16 +35,16 @@ import { WORKTREE_DB } from "@repo/core/modules/worktree/database/worktree.table
 import { WorktreeRepository } from "@repo/core/modules/worktree/database/worktree/worktree.repository";
 import { WORKTREE_REPOSITORY } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { BranchNameDomainService } from "@repo/core/modules/worktree/domain/services/branch-name/branch-name.domain-service";
-import { SharedFolderPathDomainService } from "@repo/core/modules/worktree/domain/services/shared-folder-path/shared-folder-path.domain-service";
+import { LockedCopiesPathDomainService } from "@repo/core/modules/worktree/domain/services/locked-copies-path/locked-copies-path.domain-service";
 import { WorktreePathDomainService } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 import { WorktreeRemovalDomainService } from "@repo/core/modules/worktree/domain/services/worktree-removal/worktree-removal.domain-service";
 import { WorktreeCreationService } from "@repo/core/modules/worktree/services/worktree-creation/worktree-creation.service";
 import { WorktreeDocumentsService } from "@repo/core/modules/worktree/services/worktree-documents/worktree-documents.service";
 import { WorktreeFileService } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
+import { WorktreeLockedCopiesService } from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
 import { WorktreeRecreationService } from "@repo/core/modules/worktree/services/worktree-recreation/worktree-recreation.service";
 import { WorktreeRemovalService } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
-import { WorktreeSharedFolderService } from "@repo/core/modules/worktree/services/worktree-shared-folder/worktree-shared-folder.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 @Module({
@@ -111,18 +111,18 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     WorktreeDocumentsService,
     WorktreeService,
     {
-      provide: SHARED_FOLDER_DISK_PORT,
+      provide: LOCKED_COPIES_DISK_PORT,
       useFactory: (
         config: CoreConfigService,
-        paths: SharedFolderPathDomainService,
-      ): SharedFolderDiskPort =>
+        paths: LockedCopiesPathDomainService,
+      ): LockedCopiesDiskPort =>
         config.getAdapterMode() === "fake"
-          ? new InMemorySharedFolderDiskAdapter(paths)
-          : new NodeSharedFolderDiskAdapter(paths),
-      inject: [CoreConfigService, SharedFolderPathDomainService],
+          ? new InMemoryLockedCopiesDiskAdapter(paths)
+          : new NodeLockedCopiesDiskAdapter(paths),
+      inject: [CoreConfigService, LockedCopiesPathDomainService],
     },
-    SharedFolderPathDomainService,
-    WorktreeSharedFolderService,
+    LockedCopiesPathDomainService,
+    WorktreeLockedCopiesService,
   ],
   exports: [WorktreeService],
 })

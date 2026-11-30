@@ -3,7 +3,9 @@ import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import type { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
+import type { PickedUpTaskRepositoryPort } from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
 import type { TaskRepositoryPort } from "@repo/core/modules/task/database/task/task.repository.port";
+import type { PickedUpTaskAggregate } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
 import type { TaskOrderDomainService } from "@repo/core/modules/task/domain/services/task-order/task-order.domain-service";
 import { TaskRelaunchAskedEvent } from "@repo/core/modules/task/domain/task/task-relaunch-asked.event";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
@@ -12,7 +14,10 @@ import type {
   TaskArchive,
   TaskRetitling,
 } from "@repo/core/modules/task/domain/task/task.aggregate";
-import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
+import {
+  TaskMapper,
+  type TaskSurroundings,
+} from "@repo/core/modules/task/mappers/task.mapper";
 import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
 import type {
   ArchivedSession,
@@ -38,30 +43,44 @@ export class StoredTaskListService implements TaskListPort {
     private readonly taskOrder: TaskOrderDomainService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
+    private readonly pickedUp: PickedUpTaskRepositoryPort,
   ) {}
 
   public async list(): Promise<TaskResponseDto[]> {
-    return this.responsesOf(await this.tasks.findAll());
+    const [tasks, pickedUp] = await Promise.all([
+      this.tasks.findAll(),
+      this.pickedUp.findAll(),
+    ]);
+    return this.responsesOf(tasks, pickedUp);
   }
 
   private async responsesOf(
     tasks: readonly TaskAggregate[],
+    pickedUp: readonly PickedUpTaskAggregate[] = [],
   ): Promise<TaskResponseDto[]> {
-    const taskIds = tasks.map((task) => task.id);
+    const taskIds = [
+      ...tasks.map((task) => task.id),
+      ...pickedUp.map((task) => task.taskId),
+    ];
     const [worktrees, sessions] = await Promise.all([
       this.worktrees.forTasks(taskIds),
       this.sessions.forTasks(taskIds),
     ]);
-    return tasks.map((task) => {
-      const worktree = worktrees.get(task.id);
+    const surroundingsOf = (taskId: string): TaskSurroundings => {
+      const worktree = worktrees.get(taskId);
       if (worktree === undefined) {
-        throw new Error(`no worktree view was given for task ${task.id}`);
+        throw new Error(`no worktree view was given for task ${taskId}`);
       }
-      return this.#mapper.toResponse(task, {
-        worktree,
-        sessions: sessions.get(task.id) ?? [],
-      });
-    });
+      return { worktree, sessions: sessions.get(taskId) ?? [] };
+    };
+    return [
+      ...tasks.map((task) =>
+        this.#mapper.toResponse(task, surroundingsOf(task.id)),
+      ),
+      ...pickedUp.map((task) =>
+        this.#mapper.toPickedUpResponse(task, surroundingsOf(task.taskId)),
+      ),
+    ];
   }
 
   public async archived(): Promise<ListArchivedResponseDto> {

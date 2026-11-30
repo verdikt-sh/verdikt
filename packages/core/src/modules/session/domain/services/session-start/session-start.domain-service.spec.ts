@@ -50,6 +50,7 @@ describe("SessionStartDomainService", () => {
         fastMode: false,
         hooksUrl: null,
         theme: null,
+        lockedFolder: null,
       }),
     ).toEqual([
       "--session-id",
@@ -75,6 +76,7 @@ describe("SessionStartDomainService", () => {
         fastMode: true,
         hooksUrl: null,
         theme: null,
+        lockedFolder: null,
       }),
     ).toEqual([
       "--resume",
@@ -106,6 +108,7 @@ describe("SessionStartDomainService", () => {
         fastMode: false,
         hooksUrl: null,
         theme: null,
+        lockedFolder: null,
       });
 
       expect(args.slice(2, -6)).toEqual(flags);
@@ -118,6 +121,7 @@ describe("SessionStartDomainService", () => {
       fastMode: false,
       hooksUrl: null,
       theme: null,
+      lockedFolder: null,
     });
 
     expect(args).not.toContain("--effort");
@@ -139,12 +143,14 @@ describe("SessionStartDomainService", () => {
       fastMode: true,
       hooksUrl: null,
       theme: null,
+      lockedFolder: null,
     });
     const refused = builder.argumentsOf(session({ fastMode: true }), {
       effort: "high",
       fastMode: false,
       hooksUrl: null,
       theme: null,
+      lockedFolder: null,
     });
 
     expect(fast.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -158,12 +164,14 @@ describe("SessionStartDomainService", () => {
       fastMode: true,
       hooksUrl: null,
       theme: "auto",
+      lockedFolder: null,
     });
     const plain = builder.argumentsOf(session(), {
       effort: "high",
       fastMode: false,
       hooksUrl: null,
       theme: null,
+      lockedFolder: null,
     });
 
     expect(themed.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -173,12 +181,46 @@ describe("SessionStartDomainService", () => {
     expect(plain).not.toContain("--settings");
   });
 
+  it("locks the folder it is given against edits, in the rules and in the sandbox, in the one --settings", () => {
+    const folder =
+      "/worktrees/platform/ship-the-sync/.verdikt/tasks/ship-the-sync";
+    const args = builder.argumentsOf(session(), {
+      effort: "high",
+      fastMode: true,
+      hooksUrl: null,
+      theme: null,
+      lockedFolder: folder,
+    });
+
+    expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
+    const settings: unknown = JSON.parse(
+      args[args.indexOf("--settings") + 1] ?? "",
+    );
+    expect(settings).toEqual({
+      fastMode: true,
+      permissions: {
+        deny: [
+          `Edit(/${folder}/**)`,
+          `Write(/${folder}/**)`,
+          `NotebookEdit(/${folder}/**)`,
+        ],
+      },
+      sandbox: {
+        enabled: true,
+        allowUnsandboxedCommands: false,
+        failIfUnavailable: true,
+        filesystem: { denyWrite: [folder] },
+      },
+    });
+  });
+
   it("declares the ten hooks in the one --settings, each posting to its own path with the token read from the environment", () => {
     const args = builder.argumentsOf(session(), {
       effort: "high",
       fastMode: true,
       hooksUrl: HOOKS,
       theme: null,
+      lockedFolder: null,
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -214,6 +256,7 @@ describe("SessionStartDomainService", () => {
       fastMode: false,
       hooksUrl: HOOKS,
       theme: null,
+      lockedFolder: null,
     });
 
     const settings: unknown = JSON.parse(
@@ -229,6 +272,7 @@ describe("SessionStartDomainService", () => {
       fastMode: true,
       hooksUrl: HOOKS,
       theme: null,
+      lockedFolder: null,
     } as const;
     const first = builder.argumentsOf(session(), options);
     const started = session();
@@ -261,6 +305,7 @@ describe("SessionStartDomainService", () => {
       fastMode: false,
       hooksUrl: null,
       theme: null,
+      lockedFolder: null,
     });
 
     expect(args.slice(-2)).toEqual(["--", prompt]);

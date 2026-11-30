@@ -169,7 +169,11 @@ const EXCEPTION_MESSAGES = {
   },
   "TEAM.MEMBER_TASK_GONE": {
     text: "This task is no longer shared with you.",
-    detail: "It was archived or removed before the session could start.",
+    detail: "It was archived or removed before you could pick it up.",
+  },
+  "TEAM.PICK_UP_REPO_UNKNOWN": {
+    text: "Verdikt found no repository on this Mac that matches it.",
+    detail: "Choose the repository to pick the task up in.",
   },
 } as const satisfies Record<ExceptionCode, Message>;
 

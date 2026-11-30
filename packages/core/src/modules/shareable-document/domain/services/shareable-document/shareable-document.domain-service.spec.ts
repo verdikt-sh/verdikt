@@ -40,20 +40,6 @@ describe("ShareableDocumentDomainService", () => {
     expect(shareable.isTaskDocument(scope, `${FOLDER}/%2e%2e.md`)).toBe(false);
   });
 
-  it("refuses a copy in the shared folder, even when added, and keeps the task folder", () => {
-    const shared = ".verdikt/shared/0193f5a0-7c1e-7a00-8000-000000000001";
-    const added = {
-      folder: FOLDER,
-      added: new Set([`${shared}/plan.md`, `${shared}/repo/docs/notes.md`]),
-    };
-
-    expect(shareable.isTaskDocument(added, `${shared}/plan.md`)).toBe(false);
-    expect(
-      shareable.isTaskDocument(added, `${shared}/repo/docs/notes.md`),
-    ).toBe(false);
-    expect(shareable.isTaskDocument(added, `${FOLDER}/plan.md`)).toBe(true);
-  });
-
   it("caps the bytes read by the document kind of the path", () => {
     expect(shareable.maxBytesOf(`${FOLDER}/plan.md`)).toBe(
       SYNC_DOCUMENT_MAX_BYTES.markdown,

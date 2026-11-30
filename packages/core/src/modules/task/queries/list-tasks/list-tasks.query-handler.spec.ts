@@ -56,6 +56,7 @@ describe("ListTasksQueryHandler", () => {
           id: "0190a3c2-7b1e-7c00-8000-000000000002",
           title: "Second task",
           pinned: false,
+          pickedUp: null,
           sessions: [
             {
               id: firstSessionIdOf("0190a3c2-7b1e-7c00-8000-000000000002"),

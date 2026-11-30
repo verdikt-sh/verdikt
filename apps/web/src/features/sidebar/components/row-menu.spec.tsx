@@ -40,6 +40,7 @@ const TASK: Task = {
   id: "0190a4c0-0000-7000-8000-000000000001",
   title: "Fix the login",
   pinned: false,
+  pickedUp: null,
   sessions: [SESSION],
   repoName: "platform",
   branch: null,

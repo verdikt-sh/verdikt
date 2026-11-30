@@ -117,6 +117,7 @@ function task(state: Task["state"], sessionState: Session["state"]): Task {
     id: TASK_ID,
     title: "Fix the login",
     pinned: false,
+    pickedUp: null,
     sessions: [session(sessionState)],
     repoName: "platform",
     branch: null,

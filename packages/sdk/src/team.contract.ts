@@ -2,7 +2,7 @@ import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
 import { fileReadSchema } from "./document.contract.js";
-import { createTaskInputSchema, taskSchema } from "./task.contract.js";
+import { taskSchema } from "./task.contract.js";
 
 export const boardMemberSchema = z.strictObject({
   id: z.string().min(1),
@@ -87,18 +87,9 @@ export const memberDocumentPathSchema = z.strictObject({
   path: z.string().nullable(),
 });
 
-export const startMemberSessionInputSchema = createTaskInputSchema.extend({
-  memberTaskId: z.string().min(1),
-});
-
-export const sharedFolderSchema = z.strictObject({
-  taskId: z.string().min(1),
-  memberTaskId: z.string().min(1),
-  memberName: z.string(),
-});
-
-export const sharedFoldersSchema = z.strictObject({
-  folders: z.array(sharedFolderSchema),
+export const pickUpInputSchema = z.strictObject({
+  taskId: z.uuid(),
+  repoId: z.string().min(1).nullable(),
 });
 
 export const teamContract = {
@@ -114,8 +105,7 @@ export const teamContract = {
   documentPath: oc
     .input(memberDocumentPathInputSchema)
     .output(memberDocumentPathSchema),
-  startSession: oc.input(startMemberSessionInputSchema).output(taskSchema),
-  sharedFolders: oc.output(sharedFoldersSchema),
+  pickUp: oc.input(pickUpInputSchema).output(taskSchema),
 };
 
 export type Board = z.infer<typeof boardSchema>;
@@ -130,13 +120,9 @@ export type MemberDocumentPathInput = z.infer<
 export type MemberTask = z.infer<typeof memberTaskSchema>;
 export type MemberTaskInput = z.infer<typeof memberTaskInputSchema>;
 export type MemberTaskView = z.infer<typeof memberTaskViewSchema>;
+export type PickUpInput = z.infer<typeof pickUpInputSchema>;
 export type ReadMemberDocumentInput = z.infer<
   typeof readMemberDocumentInputSchema
->;
-export type SharedFolder = z.infer<typeof sharedFolderSchema>;
-export type SharedFolders = z.infer<typeof sharedFoldersSchema>;
-export type StartMemberSessionInput = z.infer<
-  typeof startMemberSessionInputSchema
 >;
 export type WatchBoardInput = z.infer<typeof watchBoardInputSchema>;
 export type WatchMemberTaskInput = z.infer<typeof watchMemberTaskInputSchema>;

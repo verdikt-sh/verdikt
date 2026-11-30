@@ -8,7 +8,6 @@ export type TeamDb = Kysely<
     | "member_task"
     | "member_document"
     | "member_task_outside"
-    | "shared_folder"
     | "member_document_copy"
   >
 >;

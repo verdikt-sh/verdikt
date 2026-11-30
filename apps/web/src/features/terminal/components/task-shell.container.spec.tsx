@@ -73,6 +73,7 @@ const TASK_LIST: TaskList = {
       id: TASK_ID,
       title: "Fix the login",
       pinned: false,
+      pickedUp: null,
       sessions: [],
       repoName: "platform",
       branch: null,

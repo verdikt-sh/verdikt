@@ -25,7 +25,6 @@ import { Route as AppBoardTasksTaskIdRouteImport } from './routes/_app/board/tas
 import { Route as AppTasksTaskIdIndexRouteImport } from './routes/_app/tasks/$taskId/index'
 import { Route as AppTasksTaskIdNewSessionRouteImport } from './routes/_app/tasks/$taskId/new-session'
 import { Route as AppTasksTaskIdWorkRouteImport } from './routes/_app/tasks/$taskId/work'
-import { Route as AppBoardTasksTaskIdNewSessionRouteImport } from './routes/_app/board/tasks/$taskId_.new-session'
 import { Route as AppTasksTaskIdSessionsSessionIdRouteImport } from './routes/_app/tasks/$taskId/sessions/$sessionId'
 
 const FirstLaunchLazyRouteImport = createFileRoute('/first-launch')()
@@ -182,16 +181,6 @@ const AppTasksTaskIdWorkRoute = AppTasksTaskIdWorkRouteImport.update({
 } as any).lazy(() =>
   import('./routes/_app/tasks/$taskId/work.lazy').then((d) => d.Route),
 )
-const AppBoardTasksTaskIdNewSessionRoute =
-  AppBoardTasksTaskIdNewSessionRouteImport.update({
-    id: '/board/tasks/$taskId_/new-session',
-    path: '/board/tasks/$taskId/new-session',
-    getParentRoute: () => AppRoute,
-  } as any).lazy(() =>
-    import('./routes/_app/board/tasks/$taskId_.new-session.lazy').then(
-      (d) => d.Route,
-    ),
-  )
 const AppTasksTaskIdSessionsSessionIdRoute =
   AppTasksTaskIdSessionsSessionIdRouteImport.update({
     id: '/tasks/$taskId/sessions/$sessionId',
@@ -225,7 +214,6 @@ export interface FileRoutesByFullPath {
   '/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
   '/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
-  '/board/tasks/$taskId/new-session': typeof AppBoardTasksTaskIdNewSessionRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
 }
 export interface FileRoutesByTo {
@@ -249,7 +237,6 @@ export interface FileRoutesByTo {
   '/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
   '/tasks/$taskId': typeof AppTasksTaskIdIndexRoute
-  '/board/tasks/$taskId/new-session': typeof AppBoardTasksTaskIdNewSessionRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
 }
 export interface FileRoutesById {
@@ -276,7 +263,6 @@ export interface FileRoutesById {
   '/_app/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/_app/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
   '/_app/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
-  '/_app/board/tasks/$taskId_/new-session': typeof AppBoardTasksTaskIdNewSessionRoute
   '/_app/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
 }
 export interface FileRouteTypes {
@@ -303,7 +289,6 @@ export interface FileRouteTypes {
     | '/tasks/$taskId/new-session'
     | '/tasks/$taskId/work'
     | '/tasks/$taskId/'
-    | '/board/tasks/$taskId/new-session'
     | '/tasks/$taskId/sessions/$sessionId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -327,7 +312,6 @@ export interface FileRouteTypes {
     | '/tasks/$taskId/new-session'
     | '/tasks/$taskId/work'
     | '/tasks/$taskId'
-    | '/board/tasks/$taskId/new-session'
     | '/tasks/$taskId/sessions/$sessionId'
   id:
     | '__root__'
@@ -353,7 +337,6 @@ export interface FileRouteTypes {
     | '/_app/tasks/$taskId/new-session'
     | '/_app/tasks/$taskId/work'
     | '/_app/tasks/$taskId/'
-    | '/_app/board/tasks/$taskId_/new-session'
     | '/_app/tasks/$taskId/sessions/$sessionId'
   fileRoutesById: FileRoutesById
 }
@@ -520,13 +503,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTasksTaskIdWorkRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/board/tasks/$taskId_/new-session': {
-      id: '/_app/board/tasks/$taskId_/new-session'
-      path: '/board/tasks/$taskId/new-session'
-      fullPath: '/board/tasks/$taskId/new-session'
-      preLoaderRoute: typeof AppBoardTasksTaskIdNewSessionRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/tasks/$taskId/sessions/$sessionId': {
       id: '/_app/tasks/$taskId/sessions/$sessionId'
       path: '/tasks/$taskId/sessions/$sessionId'
@@ -547,7 +523,6 @@ interface AppRouteChildren {
   AppTasksTaskIdNewSessionRoute: typeof AppTasksTaskIdNewSessionRoute
   AppTasksTaskIdWorkRoute: typeof AppTasksTaskIdWorkRoute
   AppTasksTaskIdIndexRoute: typeof AppTasksTaskIdIndexRoute
-  AppBoardTasksTaskIdNewSessionRoute: typeof AppBoardTasksTaskIdNewSessionRoute
   AppTasksTaskIdSessionsSessionIdRoute: typeof AppTasksTaskIdSessionsSessionIdRoute
 }
 
@@ -561,7 +536,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppTasksTaskIdNewSessionRoute: AppTasksTaskIdNewSessionRoute,
   AppTasksTaskIdWorkRoute: AppTasksTaskIdWorkRoute,
   AppTasksTaskIdIndexRoute: AppTasksTaskIdIndexRoute,
-  AppBoardTasksTaskIdNewSessionRoute: AppBoardTasksTaskIdNewSessionRoute,
   AppTasksTaskIdSessionsSessionIdRoute: AppTasksTaskIdSessionsSessionIdRoute,
 }
 

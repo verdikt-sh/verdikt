@@ -131,6 +131,7 @@ function task([id, title]: [string, string], sessions: Session[] = []): Task {
     id,
     title,
     pinned: false,
+    pickedUp: null,
     sessions,
     repoName: "platform",
     branch: id === "t1" ? "verdikt/rate-limiting" : null,

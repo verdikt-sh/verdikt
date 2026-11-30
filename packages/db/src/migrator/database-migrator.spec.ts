@@ -440,15 +440,16 @@ describe("DatabaseMigrator", () => {
       ]);
     });
 
-    it("creates the shared folder links as a STRICT table", async () => {
+    it("creates the picked-up tasks as a STRICT table, and drops the shared folder links", async () => {
       await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
 
       const { rows } = await sql<{
+        name: string;
         strict: number;
-      }>`select strict from pragma_table_list where name = 'shared_folder'`.execute(
+      }>`select name, strict from pragma_table_list where name in ('picked_up_task', 'shared_folder')`.execute(
         db,
       );
-      expect(rows).toEqual([{ strict: 1 }]);
+      expect(rows).toEqual([{ name: "picked_up_task", strict: 1 }]);
     });
 
     it("creates the index of member document copies as a STRICT table keyed by task and path", async () => {

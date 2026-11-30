@@ -131,7 +131,7 @@ describe("SessionHooksService, with the real receiver", () => {
   describe("listening", () => {
     beforeEach(async () => {
       await boot(new NodeHttpHookReceiverAdapter());
-      await sessions.start(SESSION, (given) => {
+      await sessions.start({ sessionId: SESSION }, (given) => {
         start = given;
         return Promise.resolve(null);
       });
@@ -262,7 +262,7 @@ describe("SessionHooksService, with the real receiver", () => {
       bed.events.pipe(ofType(SessionFileWrittenEvent)).subscribe((event) => {
         written.push(event);
       });
-      await sessions.start(SESSION, (given) => {
+      await sessions.start({ sessionId: SESSION }, (given) => {
         start = given;
         return Promise.resolve(null);
       });
@@ -348,7 +348,7 @@ describe("SessionHooksService, with the real receiver", () => {
         { provide: CONVERSATION_STORE_PORT, useValue: store },
         { provide: SHELL_ENVIRONMENT_PORT, useValue: shell },
       ]);
-      await sessions.start(SESSION, (given) => {
+      await sessions.start({ sessionId: SESSION }, (given) => {
         start = given;
         return Promise.resolve(null);
       });
@@ -401,7 +401,7 @@ describe("SessionHooksService, with the real receiver", () => {
     vi.spyOn(broken, "listen").mockRejectedValue(new Error("EADDRINUSE"));
     await boot(broken);
 
-    await sessions.start(SESSION, (given) => {
+    await sessions.start({ sessionId: SESSION }, (given) => {
       start = given;
       return Promise.resolve(null);
     });

@@ -35,6 +35,7 @@ function task(id: string, options: Partial<Task> = {}): Task {
     id,
     title: `Task ${id}`,
     pinned: false,
+    pickedUp: null,
     sessions: [session(`${id}1`)],
     repoName: "platform",
     branch: null,
@@ -316,26 +317,46 @@ describe("a task that is off", () => {
       { kind: "session", taskOff: false },
     ]);
   });
+});
 
-  it("marks a task started from a member's documents with that member, joined by its id", () => {
-    const lea = { taskId: "a", memberTaskId: "c1", memberName: "Léa Moreau" };
-    const [, shared, mine] = toTreeRows([task("a"), task("b")], {
-      expanded: new Set(),
-      sharedFrom: new Map([
-        ["a", lea],
-        ["z", { taskId: "z", memberTaskId: "c2", memberName: "Sam Ortiz" }],
-      ]),
-    });
+describe("a picked up task", () => {
+  const LEA = { memberName: "Léa Moreau" };
+  const WITH_PICKED_UP: Task[] = [
+    task("x", { pickedUp: LEA }),
+    ...TASKS,
+    task("y", { pickedUp: LEA, pinned: true }),
+  ];
 
-    expect(shared).toMatchObject({ key: "task:a" });
-    expect(shared?.kind === "task" && shared.sharedFrom).toBe(lea);
-    expect(mine).toMatchObject({ key: "task:b", sharedFrom: null });
+  it("is listed last, under Picked up, whether pinned or not", () => {
+    expect(keys(toTreeRows(WITH_PICKED_UP, { expanded: new Set() }))).toEqual([
+      "label:pinned",
+      "task:p",
+      "task:q",
+      "label:tasks",
+      "task:a",
+      "task:b",
+      "task:c",
+      "label:picked-up",
+      "task:x",
+      "task:y",
+    ]);
+    expect(ids(tasksInSidebarOrder(WITH_PICKED_UP))).toEqual([
+      "p",
+      "q",
+      "a",
+      "b",
+      "c",
+      "x",
+      "y",
+    ]);
   });
 
-  it("marks no task when no link is known", () => {
-    const [, row] = toTreeRows([task("a")], { expanded: new Set() });
+  it("cannot be dragged", () => {
+    const rows = toTreeRows(WITH_PICKED_UP, { expanded: new Set() });
 
-    expect(row).toMatchObject({ sharedFrom: null });
+    expect(
+      dropTarget(rows, { dragged: "task:x", offsetTop: topOf(rows, "task:y") }),
+    ).toBeNull();
   });
 });
 

@@ -1,13 +1,21 @@
 import type { Task } from "@repo/sdk";
 
 export const SIDEBAR_SECTIONS = [
-  { pinned: true, key: "label:pinned", text: "Pinned" },
-  { pinned: false, key: "label:tasks", text: "Tasks" },
+  { key: "label:pinned", text: "Pinned" },
+  { key: "label:tasks", text: "Tasks" },
+  { key: "label:picked-up", text: "Picked up" },
 ] as const;
 
+export type SidebarSectionKey = (typeof SIDEBAR_SECTIONS)[number]["key"];
+
+export function sidebarSectionOf(task: Task): SidebarSectionKey {
+  if (task.pickedUp !== null) return "label:picked-up";
+  return task.pinned ? "label:pinned" : "label:tasks";
+}
+
 export function tasksInSidebarOrder(tasks: readonly Task[]): Task[] {
-  return SIDEBAR_SECTIONS.flatMap(({ pinned }) =>
-    tasks.filter((task) => task.pinned === pinned),
+  return SIDEBAR_SECTIONS.flatMap(({ key }) =>
+    tasks.filter((task) => sidebarSectionOf(task) === key),
   );
 }
 

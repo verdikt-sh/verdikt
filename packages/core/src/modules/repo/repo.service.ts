@@ -13,6 +13,11 @@ export interface RepoView {
   name: string;
 }
 
+export interface RepoIdentity {
+  remote: string | null;
+  name: string;
+}
+
 @Injectable()
 export class RepoService {
   public constructor(
@@ -36,6 +41,23 @@ export class RepoService {
       });
     }
     return { id: repo.id, root: repo.root, name: repo.name };
+  }
+
+  public async matching({
+    remote,
+    name,
+  }: RepoIdentity): Promise<RepoView | null> {
+    const repos = await this.all();
+    if (remote !== null) {
+      const remotes = await Promise.all(
+        repos.map((repo) => this.remoteOf(repo).catch(() => null)),
+      );
+      const byRemote = repos.find((_repo, index) => remotes[index] === remote);
+      if (byRemote !== undefined) {
+        return byRemote;
+      }
+    }
+    return repos.find((repo) => repo.name === name) ?? null;
   }
 
   public async all(): Promise<RepoView[]> {

@@ -24,6 +24,8 @@ import {
 import { HOOK_TOKEN_VARIABLE } from "@repo/core/modules/session/domain/session/session.types";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+import type { TaskService } from "@repo/core/modules/task/task.service";
+import { OfferedTerminalPortsService } from "@repo/core/modules/terminal/services/offered-terminal-ports/offered-terminal-ports.service";
 import { SessionPasteService } from "@repo/core/modules/terminal/services/session-paste/session-paste.service";
 import { CoreTerminalModule } from "@repo/core/modules/terminal/terminal.module";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
@@ -42,16 +44,24 @@ export function terminalServiceOf(
   {
     scripts,
     sessions,
+    tasks,
     graceMs,
-  }: { scripts: ScriptService; sessions: SessionService; graceMs: number },
+  }: {
+    scripts: ScriptService;
+    sessions: SessionService;
+    tasks: TaskService;
+    graceMs: number;
+  },
 ): TerminalService {
   return new TerminalService(
     bed.ptyService,
     scripts,
     sessions,
+    tasks,
     bed.module.get(ShellEnvironmentService),
     new ClockService(new FakeClockAdapter()),
     new SessionPasteService(sessions),
+    new OfferedTerminalPortsService(),
     bed.module.get(LoggingService),
     { graceMs },
   );

@@ -8,6 +8,7 @@ import {
 } from "@repo/core/modules/shareable-document/database/document/document.repository.port";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
 import type { DocumentSaveArgs } from "@repo/core/modules/shareable-document/shareable-document.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   bootDocuments,
   type DocumentBed,
@@ -19,6 +20,7 @@ const TASK_ID = documentTaskId(1);
 const SLUG = "fix-the-login";
 const ORG_ID = "0190a3c2-7b1e-7c00-8000-00000000a001";
 const OWNER = "0190a3c2-7b1e-7c00-8000-00000000b001";
+const PICKED_UP_ID = documentTaskId(9);
 const EARLIER = new Date("2026-11-01T10:00:00.000Z");
 const LATER = new Date("2026-11-01T11:00:00.000Z");
 
@@ -95,6 +97,34 @@ describe("DocumentScanService", () => {
     await bed.shareable.scan(TASK_ID);
 
     expect(await rows()).toEqual([]);
+  });
+
+  it("writes nothing for a picked up task, whose task folder holds another member's copies", async () => {
+    await connect();
+    const repo = await bed.addRepo({ root: "/code/other" });
+    await bed.module.get(TaskService).pickUp({
+      taskId: PICKED_UP_ID,
+      repoId: repo.id,
+      orgId: ORG_ID,
+      memberId: OWNER,
+      memberName: "Grace",
+      title: "Their plan",
+      taskFolder: null,
+      lockedCopies: () => Promise.resolve(null),
+    });
+    bed.disk.writeFile({
+      path: `${bed.taskFolderOf("their-plan")}/plan.md`,
+      content: "# Their plan",
+      at: EARLIER,
+    });
+
+    await bed.shareable.scan(PICKED_UP_ID);
+
+    expect(
+      await bed.module
+        .get<DocumentRepositoryPort>(DOCUMENT_REPOSITORY)
+        .findByTask(PICKED_UP_ID),
+    ).toEqual([]);
   });
 
   it("writes a row per Markdown and HTML file and queues it", async () => {

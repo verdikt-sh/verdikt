@@ -28,11 +28,16 @@ import {
   type TaskListPort,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
 import { TaskOutboxService } from "@repo/core/modules/task/services/task-outbox/task-outbox.service";
+import {
+  type PickedUpTask,
+  type PickUpInput,
+  TaskPickUpService,
+} from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export type { CreateTaskProps } from "@repo/core/modules/task/commands/create-task/create-task.command";
 
-export type { CreateTaskOptions };
+export type { CreateTaskOptions, PickedUpTask, PickUpInput };
 
 export type { TaskArchive, TaskResponseDto, TaskState };
 
@@ -82,6 +87,7 @@ export class TaskService implements OnApplicationBootstrap {
     private readonly clock: ClockService,
     private readonly outbox: TaskOutboxService,
     private readonly creation: TaskCreationService,
+    private readonly pickUps: TaskPickUpService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "task" });
@@ -102,6 +108,26 @@ export class TaskService implements OnApplicationBootstrap {
     options: CreateTaskOptions,
   ): Promise<TaskResponseDto> {
     return this.creation.create(props, options);
+  }
+
+  public pickUp(input: PickUpInput): Promise<TaskResponseDto> {
+    return this.pickUps.pickUp(input);
+  }
+
+  public pickedUp(): Promise<PickedUpTask[]> {
+    return this.pickUps.all();
+  }
+
+  public isPickedUp(taskId: string): Promise<boolean> {
+    return this.pickUps.isPickedUp(taskId);
+  }
+
+  public retitlePickedUp(taskId: string, title: string): Promise<void> {
+    return this.pickUps.retitle(taskId, title);
+  }
+
+  public lockedFolderOf(taskId: string): Promise<string | null> {
+    return this.pickUps.lockedFolderOf(taskId);
   }
 
   public async stateOf(taskId: string): Promise<TaskState> {

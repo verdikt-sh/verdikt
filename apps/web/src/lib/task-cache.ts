@@ -1,6 +1,7 @@
 import type {
   ArchivedList,
   CreateTaskInput,
+  PickUpInput,
   Session,
   Task,
   TaskList,
@@ -16,12 +17,19 @@ type SessionPlace = { taskId: string; sessionId: string };
 
 export type NewTask = CreateTaskInput & { repoName: string };
 
+export type PickUp = PickUpInput & {
+  title: string;
+  memberName: string;
+  repoName: string;
+};
+
 export function creatingTask({ id, prompt, repoName, session }: NewTask): Task {
   const title = taskTitleOf(prompt);
   return {
     id,
     title,
     pinned: false,
+    pickedUp: null,
     sessions: [
       {
         id: session.id,
@@ -33,6 +41,25 @@ export function creatingTask({ id, prompt, repoName, session }: NewTask): Task {
         conversationMissing: false,
       },
     ],
+    repoName,
+    branch: null,
+    worktree: { status: "creating", path: null, failure: null },
+    state: "on",
+  };
+}
+
+export function pickingUpTask({
+  taskId,
+  title,
+  memberName,
+  repoName,
+}: PickUp): Task {
+  return {
+    id: taskId,
+    title,
+    pinned: false,
+    pickedUp: { memberName },
+    sessions: [],
     repoName,
     branch: null,
     worktree: { status: "creating", path: null, failure: null },

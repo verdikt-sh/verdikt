@@ -65,7 +65,7 @@ describe("SessionStatusReportService", () => {
       permissionMode: "own",
       fastMode: false,
     });
-    await sessions.start(SESSION, (start) => {
+    await sessions.start({ sessionId: SESSION }, (start) => {
       token = start.env.VERDIKT_HOOK_TOKEN ?? "";
       return Promise.resolve(null);
     });

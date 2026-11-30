@@ -44,9 +44,9 @@ import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregat
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { FakeFileWatcherAdapter } from "@repo/core/modules/worktree/adapters/file-watcher/fake-file-watcher.adapter";
 import { FILE_WATCHER_PORT } from "@repo/core/modules/worktree/adapters/file-watcher/file-watcher.port";
-import { InMemorySharedFolderDiskAdapter } from "@repo/core/modules/worktree/adapters/shared-folder-disk/in-memory-shared-folder-disk.adapter";
-import { NodeSharedFolderDiskAdapter } from "@repo/core/modules/worktree/adapters/shared-folder-disk/node-shared-folder-disk.adapter";
-import { SHARED_FOLDER_DISK_PORT } from "@repo/core/modules/worktree/adapters/shared-folder-disk/shared-folder-disk.port";
+import { InMemoryLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/in-memory-locked-copies-disk.adapter";
+import { LOCKED_COPIES_DISK_PORT } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
+import { NodeLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/node-locked-copies-disk.adapter";
 import { InMemoryWorktreeDiskAdapter } from "@repo/core/modules/worktree/adapters/worktree-disk/in-memory-worktree-disk.adapter";
 import { NodeWorktreeDiskAdapter } from "@repo/core/modules/worktree/adapters/worktree-disk/node-worktree-disk.adapter";
 import { WORKTREE_DISK_PORT } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
@@ -56,7 +56,7 @@ import {
   WORKTREE_REPOSITORY,
   type WorktreeRepositoryPort,
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
-import { SharedFolderPathDomainService } from "@repo/core/modules/worktree/domain/services/shared-folder-path/shared-folder-path.domain-service";
+import { LockedCopiesPathDomainService } from "@repo/core/modules/worktree/domain/services/locked-copies-path/locked-copies-path.domain-service";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 
@@ -133,22 +133,22 @@ export function realDisks(keptDocuments: string): Override[] {
       useValue: new NodeWorktreeDiskAdapter({ keptDocuments }),
     },
     {
-      provide: SHARED_FOLDER_DISK_PORT,
-      useValue: new NodeSharedFolderDiskAdapter(
-        new SharedFolderPathDomainService(),
+      provide: LOCKED_COPIES_DISK_PORT,
+      useValue: new NodeLockedCopiesDiskAdapter(
+        new LockedCopiesPathDomainService(),
       ),
     },
   ];
 }
 
-export function fakeSharedFolderDiskOf(
+export function fakeLockedCopiesDiskOf(
   app: INestApplicationContext,
-): InMemorySharedFolderDiskAdapter {
-  const disk = app.get<symbol, unknown>(SHARED_FOLDER_DISK_PORT, {
+): InMemoryLockedCopiesDiskAdapter {
+  const disk = app.get<symbol, unknown>(LOCKED_COPIES_DISK_PORT, {
     strict: false,
   });
-  if (!(disk instanceof InMemorySharedFolderDiskAdapter)) {
-    throw new TypeError("the app does not run the fake shared folder disk");
+  if (!(disk instanceof InMemoryLockedCopiesDiskAdapter)) {
+    throw new TypeError("the app does not run the fake locked copies disk");
   }
   return disk;
 }

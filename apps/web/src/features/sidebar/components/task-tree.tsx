@@ -1,4 +1,5 @@
 import type { MoveTaskInput, RenameTaskInput } from "@repo/sdk";
+import { Lock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { SessionRename } from "~/api/session-title.mutations";
@@ -234,8 +235,11 @@ export function TaskTree({
         return (
           <div
             role="presentation"
-            className="flex h-full items-end px-2 pb-1.5 text-label text-muted-foreground"
+            className="flex h-full items-end gap-1 px-2 pb-1.5 text-label text-muted-foreground"
           >
+            {row.key === "label:picked-up" && (
+              <Lock aria-hidden="true" className="mb-px size-3" />
+            )}
             {row.text}
           </div>
         );

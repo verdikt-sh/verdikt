@@ -349,6 +349,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
       id,
       title: "Fix the login",
       pinned: false,
+      pickedUp: null,
       sessions: [
         {
           id: session.id,

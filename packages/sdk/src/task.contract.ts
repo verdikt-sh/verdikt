@@ -41,6 +41,7 @@ export const taskSchema = z.strictObject({
   id: z.uuid(),
   title: z.string(),
   pinned: z.boolean(),
+  pickedUp: z.strictObject({ memberName: z.string() }).nullable(),
   sessions: z.array(sessionSchema),
   repoName: z.string(),
   branch: z.string().nullable(),

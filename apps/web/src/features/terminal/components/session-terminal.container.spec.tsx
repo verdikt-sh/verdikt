@@ -141,6 +141,7 @@ function listWith(state: Session["state"]): TaskList {
         id: TASK_ID,
         title: "Fix the login",
         pinned: false,
+        pickedUp: null,
         sessions: [
           {
             id: SESSION_ID,

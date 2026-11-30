@@ -61,11 +61,10 @@ function renderRow(
     state = "on",
     sessions = [],
     renaming = NOT_RENAMING,
-    sharedFrom,
+    pickedUp = null,
     running,
-  }: Pick<Partial<Task>, "state" | "sessions"> & {
+  }: Pick<Partial<Task>, "state" | "sessions" | "pickedUp"> & {
     renaming?: Renaming;
-    sharedFrom?: string;
     running?: TaskRunning;
   } = {},
 ): void {
@@ -75,6 +74,7 @@ function renderRow(
         id: TASK_ID,
         title: "Fix the login",
         pinned: false,
+        pickedUp,
         sessions,
         repoName: "platform",
         branch: null,
@@ -84,11 +84,6 @@ function renderRow(
     ],
     {
       expanded: new Set(),
-      sharedFrom: new Map(
-        sharedFrom === undefined
-          ? []
-          : [[TASK_ID, { memberTaskId: "c1", memberName: sharedFrom }]],
-      ),
       readings: new Map(running === undefined ? [] : [[TASK_ID, running]]),
     },
   );
@@ -195,33 +190,15 @@ it("does not mark a task that is on as off", async () => {
   expect(within(row).queryByText("off")).not.toBeInTheDocument();
 });
 
-it("marks a task started from a member's documents with that member's initial, after its title and before off", async () => {
+it("does not let a picked up task drag, nor show its grip", async () => {
   renderRow(
     { status: "ready", path: "/w", failure: null },
-    { state: "off", sharedFrom: "Léa Moreau" },
+    { pickedUp: { memberName: "Léa Moreau" } },
   );
-
-  const row = await screen.findByRole("treeitem", {
-    name: "Fix the login, off",
-  });
-  const initial = within(row).getByRole("img", {
-    name: "From Léa Moreau's documents, read only",
-  });
-  expect(initial).toHaveAttribute(
-    "title",
-    "From Léa Moreau's documents, read only",
-  );
-  expect(initial).toHaveTextContent(/^L$/u);
-  expect(row).toHaveTextContent(/^Fix the loginL off$/u);
-});
-
-it("marks no task that was not started from a member's documents", async () => {
-  renderRow({ status: "ready", path: "/w", failure: null });
 
   const row = await screen.findByRole("treeitem", { name: "Fix the login" });
-  expect(
-    within(row).queryByRole("img", { name: /documents, read only/u }),
-  ).not.toBeInTheDocument();
+  expect(row).toHaveAttribute("draggable", "false");
+  expect(row.innerHTML).not.toContain("lucide-grip-vertical");
 });
 
 it("names a task whose worktree failed by its failure, even when it is off", async () => {

@@ -35,6 +35,7 @@ function task(id: string, pinned = false) {
     id,
     title: id,
     pinned,
+    pickedUp: null,
     sessions: [] as { id: string }[],
     repoName: "platform",
     branch: null,

@@ -46,6 +46,7 @@ const TASK: Task = {
   id: "t1",
   title: "Rate limiting on the public API",
   pinned: false,
+  pickedUp: null,
   sessions: ["s1", "s2"].map((id) => ({
     id,
     title: `Session ${id}`,

@@ -53,6 +53,7 @@ export const EXCEPTION_CODES = [
   "EXPORT.NOT_FOUND",
   "TEAM.DOCUMENT_UNAVAILABLE",
   "TEAM.MEMBER_TASK_GONE",
+  "TEAM.PICK_UP_REPO_UNKNOWN",
 ] as const;
 
 export type ExceptionCode = (typeof EXCEPTION_CODES)[number];

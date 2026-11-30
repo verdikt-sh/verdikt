@@ -1,7 +1,6 @@
 import { homedir } from "node:os";
 
 import { Inject, Injectable } from "@nestjs/common";
-import { onMessagePortClose } from "@orpc/client/message-port";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
@@ -20,6 +19,7 @@ import {
   SessionService,
 } from "@repo/core/modules/session/session.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import type { AttachTerminalProps } from "@repo/core/modules/terminal/commands/attach-terminal/attach-terminal.command";
 import type { CloseTerminalProps } from "@repo/core/modules/terminal/commands/close-terminal/close-terminal.command";
 import type { OpenTerminalProps } from "@repo/core/modules/terminal/commands/open-terminal/open-terminal.command";
@@ -30,6 +30,7 @@ import {
   TerminalGoneException,
   TerminalLimitReachedException,
 } from "@repo/core/modules/terminal/domain/terminal/terminal.exceptions";
+import { OfferedTerminalPortsService } from "@repo/core/modules/terminal/services/offered-terminal-ports/offered-terminal-ports.service";
 import { SessionPasteService } from "@repo/core/modules/terminal/services/session-paste/session-paste.service";
 import type { TerminalProgram } from "@repo/core/modules/terminal/terminal.config";
 
@@ -66,13 +67,6 @@ interface StartedPty {
   taskId: string | null;
 }
 
-interface OfferedTerminalPort {
-  port: TerminalPort;
-  expiry: NodeJS.Timeout;
-}
-
-export const OFFERED_TERMINAL_PORT_TIMEOUT_MS = 10_000;
-
 export const GONE_TERMINALS_REMEMBERED = 1024;
 
 const MAX_OPEN_TERMINALS = 64;
@@ -99,7 +93,6 @@ const PROGRAM_ARGS: Readonly<Record<TerminalProgram, readonly string[]>> = {
 
 @Injectable()
 export class TerminalService {
-  private readonly offeredPorts = new Map<string, OfferedTerminalPort>();
   private readonly terminals = new Map<string, TerminalEntry>();
   private readonly gone = new Set<string>();
   private readonly logger: LoggerPort;
@@ -108,9 +101,11 @@ export class TerminalService {
     private readonly ptys: PtyService,
     private readonly scripts: ScriptService,
     private readonly sessions: SessionService,
+    private readonly tasks: TaskService,
     private readonly shellEnvironment: ShellEnvironmentService,
     private readonly clock: ClockService,
     private readonly sessionPaste: SessionPasteService,
+    private readonly offeredPorts: OfferedTerminalPortsService,
     logging: LoggingService,
     @Inject(TERMINAL_TIMINGS) private readonly timings: TerminalTimings,
   ) {
@@ -118,20 +113,12 @@ export class TerminalService {
   }
 
   public offerTerminalPort(terminalId: string, port: TerminalPort): void {
-    this.takeOfferedPort(terminalId)?.close();
-    const expiry = setTimeout(() => {
-      this.dropOfferedPort(terminalId, port);
-    }, OFFERED_TERMINAL_PORT_TIMEOUT_MS);
-    expiry.unref();
-    this.offeredPorts.set(terminalId, { port, expiry });
-    onMessagePortClose(port, () => {
-      this.dropOfferedPort(terminalId, port);
-    });
+    this.offeredPorts.offer(terminalId, port);
   }
 
   public async open(input: OpenTerminalProps): Promise<void> {
     const { terminalId } = input;
-    const port = this.takeOfferedPort(terminalId);
+    const port = this.offeredPorts.take(terminalId);
     if (port === null) {
       throw new ArgumentInvalidException(
         "no port was offered for the terminal",
@@ -200,7 +187,8 @@ export class TerminalService {
     if (program !== "claude") {
       throw new ArgumentInvalidException("a session runs only claude");
     }
-    return this.sessions.start(sessionId, async (session) => {
+    const request = { sessionId, folders: this.tasks };
+    return this.sessions.start(request, async (session) => {
       const { cwd, env } = await this.scripts.shellPlace(session.taskId);
       return start({
         owner: { kind: "session", id: sessionId },
@@ -276,7 +264,7 @@ export class TerminalService {
   }
 
   public attach({ terminalId }: AttachTerminalProps): void {
-    const port = this.takeOfferedPort(terminalId);
+    const port = this.offeredPorts.take(terminalId);
     if (port === null) {
       throw new ArgumentInvalidException(
         "no port was offered for the terminal",
@@ -331,9 +319,7 @@ export class TerminalService {
   }
 
   public async closeAll(): Promise<void> {
-    for (const terminalId of this.offeredPorts.keys()) {
-      this.takeOfferedPort(terminalId)?.close();
-    }
+    this.offeredPorts.closeAll();
     await Promise.all(
       [...this.terminals.values()].map((entry) => this.closeEntry(entry)),
     );
@@ -416,22 +402,6 @@ export class TerminalService {
         err: error,
       });
     });
-  }
-
-  private takeOfferedPort(terminalId: string): TerminalPort | null {
-    const offered = this.offeredPorts.get(terminalId) ?? null;
-    if (offered === null) {
-      return null;
-    }
-    clearTimeout(offered.expiry);
-    this.offeredPorts.delete(terminalId);
-    return offered.port;
-  }
-
-  private dropOfferedPort(terminalId: string, port: TerminalPort): void {
-    if (this.offeredPorts.get(terminalId)?.port === port) {
-      this.takeOfferedPort(terminalId)?.close();
-    }
   }
 
   private detach(entry: TerminalEntry): void {

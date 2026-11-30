@@ -74,6 +74,7 @@ function task(change: Partial<Task> = {}): Task {
     id: TASK_ID,
     title: "Fix the login",
     pinned: false,
+    pickedUp: null,
     sessions: [session()],
     repoName: "platform",
     branch: null,

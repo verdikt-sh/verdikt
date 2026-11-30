@@ -88,7 +88,7 @@ describe("SessionService", () => {
 
   async function startWithHooks(): Promise<string> {
     let given = "";
-    await sessions.start(FIRST, (start) => {
+    await sessions.start({ sessionId: FIRST }, (start) => {
       given = start.env.VERDIKT_HOOK_TOKEN ?? "";
       return Promise.resolve(null);
     });
@@ -99,7 +99,7 @@ describe("SessionService", () => {
     await sessions.ended(FIRST, CLEAN);
     await sessions.turn(FIRST, "on");
     let args: string[] = [];
-    await sessions.start(FIRST, (start) => {
+    await sessions.start({ sessionId: FIRST }, (start) => {
       args = start.args;
       return Promise.resolve(null);
     });
@@ -331,7 +331,7 @@ describe("SessionService", () => {
       const conversation = (await sessions.startOf(FIRST)).args[1];
       bed.clock.advance(5000);
 
-      await sessions.start(FIRST, () => Promise.resolve(null));
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
 
       expect((await sessions.startOf(FIRST)).args.slice(0, 2)).toEqual([
         "--resume",
@@ -358,7 +358,7 @@ describe("SessionService", () => {
         SessionOffException,
       );
       await expect(
-        sessions.start(FIRST, () => Promise.resolve(null)),
+        sessions.start({ sessionId: FIRST }, () => Promise.resolve(null)),
       ).rejects.toBeInstanceOf(SessionOffException);
     });
 
@@ -459,7 +459,7 @@ describe("SessionService", () => {
       await sessions.create(newSession());
       await sessions.turn(FIRST, "off");
       await sessions.turn(FIRST, "on");
-      await sessions.start(FIRST, () => Promise.resolve(null));
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
 
       await sessions.ended(FIRST, CLEAN);
 
@@ -471,7 +471,7 @@ describe("SessionService", () => {
       await sessions.create(newSession());
 
       await Promise.all([
-        sessions.start(FIRST, () => Promise.resolve(null)),
+        sessions.start({ sessionId: FIRST }, () => Promise.resolve(null)),
         sessions.ended(FIRST, CLEAN),
       ]);
 
@@ -509,7 +509,7 @@ describe("SessionService", () => {
       );
 
       await expect(
-        sessions.start(FIRST, () => Promise.resolve("spawned")),
+        sessions.start({ sessionId: FIRST }, () => Promise.resolve("spawned")),
       ).resolves.toBe("spawned");
 
       expect(bed.logger.messages("error")).toContain(
@@ -736,7 +736,9 @@ describe("SessionService", () => {
       await sessions.turn(FIRST, "on");
 
       await expect(
-        sessions.start(FIRST, () => Promise.reject(new Error("no pty"))),
+        sessions.start({ sessionId: FIRST }, () =>
+          Promise.reject(new Error("no pty")),
+        ),
       ).rejects.toThrow("no pty");
 
       expect(receiver.admitted()).toEqual([]);

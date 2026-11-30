@@ -4,15 +4,13 @@ import {
   toBoard,
   toGetBoardQuery,
   toGetMemberTaskQuery,
-  toListSharedFoldersQuery,
   toMemberDocumentPath,
   toMemberDocumentPathQuery,
   toMemberDocumentRead,
   toMemberTask,
+  toPickedUpTask,
+  toPickUpMemberTaskCommand,
   toReadMemberDocumentQuery,
-  toSharedFolders,
-  toStartedTask,
-  toStartMemberSessionCommand,
 } from "@repo/host/rpc/mappers/team.mapper";
 import { hostContract } from "@repo/sdk";
 
@@ -41,12 +39,9 @@ export const teamRouter = {
       await context.queryBus.execute(toMemberDocumentPathQuery(input)),
     ),
   ),
-  startSession: os.team.startSession.handler(async ({ context, input }) =>
-    toStartedTask(
-      await context.commandBus.execute(toStartMemberSessionCommand(input)),
+  pickUp: os.team.pickUp.handler(async ({ context, input }) =>
+    toPickedUpTask(
+      await context.commandBus.execute(toPickUpMemberTaskCommand(input)),
     ),
-  ),
-  sharedFolders: os.team.sharedFolders.handler(async ({ context }) =>
-    toSharedFolders(await context.queryBus.execute(toListSharedFoldersQuery())),
   ),
 };

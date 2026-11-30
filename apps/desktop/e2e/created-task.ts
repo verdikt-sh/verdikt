@@ -42,7 +42,7 @@ function worktreeOf(repo: string, taskId: string): string {
 const LIST_FAILS_ON_A_WORKTREE_STILL_BEING_ADDED =
   /failed to read [^\n]*worktrees\/[^/\n]+\//u;
 
-function worktreeOnceAdded(repo: string, taskId: string): string {
+export function worktreeOnceAdded(repo: string, taskId: string): string {
   try {
     return worktreeOf(repo, taskId);
   } catch (error) {

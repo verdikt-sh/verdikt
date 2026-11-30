@@ -37,6 +37,7 @@ import * as createMemberDocumentCopy from "@repo/db/sqlite/migrations/0035-creat
 import * as createConversationUpload from "@repo/db/sqlite/migrations/0036-create-conversation-upload";
 import * as createSessionScreen from "@repo/db/sqlite/migrations/0037-create-session-screen";
 import * as addRepoRemote from "@repo/db/sqlite/migrations/0038-add-repo-remote";
+import * as createPickedUpTask from "@repo/db/sqlite/migrations/0039-create-picked-up-task";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -77,4 +78,5 @@ export const sqliteMigrations: Migrations = {
   "0036-create-conversation-upload": createConversationUpload,
   "0037-create-session-screen": createSessionScreen,
   "0038-add-repo-remote": addRepoRemote,
+  "0039-create-picked-up-task": createPickedUpTask,
 };

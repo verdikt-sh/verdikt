@@ -13,7 +13,10 @@ export interface StartOptions {
   fastMode: boolean;
   hooksUrl: string | null;
   theme: string | null;
+  lockedFolder: string | null;
 }
+
+const LOCKED_TOOLS = ["Edit", "Write", "NotebookEdit"] as const;
 
 const PERMISSION_MODE_FLAGS: Readonly<
   Record<SessionPermissionMode, string | null>
@@ -53,16 +56,41 @@ export class SessionStartDomainService {
         ];
   }
 
-  private settingsOf({ fastMode, hooksUrl, theme }: StartOptions): string[] {
-    if (!fastMode && hooksUrl === null && theme === null) {
+  private settingsOf({
+    fastMode,
+    hooksUrl,
+    theme,
+    lockedFolder,
+  }: StartOptions): string[] {
+    if (
+      !fastMode &&
+      hooksUrl === null &&
+      theme === null &&
+      lockedFolder === null
+    ) {
       return [];
     }
     const settings = {
       ...(fastMode ? { fastMode: true } : {}),
       ...(theme === null ? {} : { theme }),
       ...(hooksUrl === null ? {} : { hooks: this.hooksOf(hooksUrl) }),
+      ...(lockedFolder === null ? {} : this.lockOf(lockedFolder)),
     };
     return ["--settings", JSON.stringify(settings)];
+  }
+
+  private lockOf(folder: string): Record<string, unknown> {
+    return {
+      permissions: {
+        deny: LOCKED_TOOLS.map((tool) => `${tool}(/${folder}/**)`),
+      },
+      sandbox: {
+        enabled: true,
+        allowUnsandboxedCommands: false,
+        failIfUnavailable: true,
+        filesystem: { denyWrite: [folder] },
+      },
+    };
   }
 
   private hooksOf(hooksUrl: string): Record<string, unknown[]> {

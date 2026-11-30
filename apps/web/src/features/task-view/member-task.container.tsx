@@ -13,9 +13,9 @@ import { DocumentList } from "~/features/task-view/components/document-list";
 import { MemberOwner } from "~/features/task-view/components/member-owner";
 import { MemberTaskArchived } from "~/features/task-view/components/member-task-archived";
 import { MemberTaskBreadcrumb } from "~/features/task-view/components/member-task-breadcrumb";
+import { PickUpTask } from "~/features/task-view/components/pick-up-task";
 import { TaskMeta } from "~/features/task-view/components/task-meta";
 import { TaskViewColumns } from "~/features/task-view/components/task-view-columns";
-import { WorkFromDocuments } from "~/features/task-view/components/work-from-documents";
 import { useNow } from "~/hooks/use-now";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import {
@@ -117,8 +117,11 @@ function MemberTaskPage({
             archived ? (
               <MemberTaskArchived firstName={firstName} />
             ) : (
-              <WorkFromDocuments
+              <PickUpTask
                 taskId={view.task.taskId}
+                title={view.task.title}
+                repoName={view.task.repoName}
+                memberName={view.member.name}
                 firstName={firstName}
                 disabledReason={agentLaunchBlock}
               />

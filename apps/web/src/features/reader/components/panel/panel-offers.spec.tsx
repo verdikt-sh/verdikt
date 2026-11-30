@@ -82,6 +82,7 @@ const TASK: Task = {
   id: TASK_ID,
   title: "Fix the login",
   pinned: false,
+  pickedUp: null,
   sessions: [],
   repoName: "platform",
   branch: "alex/fix-the-login",

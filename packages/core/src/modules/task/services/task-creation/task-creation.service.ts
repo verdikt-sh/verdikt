@@ -16,12 +16,12 @@ import { TaskOrderDomainService } from "@repo/core/modules/task/domain/services/
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import {
-  type SharedFolderProvider,
+  type LockedCopiesProvider,
   WorktreeService,
 } from "@repo/core/modules/worktree/worktree.service";
 
 export interface CreateTaskOptions {
-  sharedFolder?: SharedFolderProvider;
+  lockedCopies?: LockedCopiesProvider;
 }
 
 @Injectable()

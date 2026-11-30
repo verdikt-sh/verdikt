@@ -101,7 +101,10 @@ export class DocumentScanService
   }
 
   public async scan(taskId: string): Promise<void> {
-    if ((await this.outbox.target()) === null) {
+    if (
+      (await this.outbox.target()) === null ||
+      (await this.tasks.isPickedUp(taskId))
+    ) {
       return;
     }
     const archived = await this.tasks.isArchived(taskId);

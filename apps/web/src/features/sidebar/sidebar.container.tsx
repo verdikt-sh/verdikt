@@ -12,7 +12,6 @@ import { useRenameSession } from "~/api/session-title.mutations";
 import { useSyncMode } from "~/api/sync.queries";
 import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList } from "~/api/task.queries";
-import { useSharedFolders } from "~/api/team.queries";
 import { useMissingWorktrees } from "~/api/worktree-presence.queries";
 import { useMoveTask } from "~/features/sidebar/api/task.mutations";
 import { ClaudeCodeMissingNotice } from "~/features/sidebar/components/claude-code-missing-notice";
@@ -81,7 +80,6 @@ function selectionOf({ taskId, sessionId, newSession }: OpenPlace): TreeMove {
 export function SidebarContainer({ footer }: SidebarContainerProps) {
   const taskList = useTaskList();
   const missing = useMissingWorktrees();
-  const sharedFrom = useSharedFolders();
   const readings = useTaskReadings();
   const syncMode = useSyncMode();
   const moveTask = useMoveTask();
@@ -126,7 +124,6 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
       : toTreeRows(taskList.data.tasks, {
           expanded,
           missing,
-          sharedFrom,
           readings,
         });
 

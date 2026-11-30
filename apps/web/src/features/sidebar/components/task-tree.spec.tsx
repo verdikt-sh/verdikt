@@ -45,6 +45,7 @@ function task([id, title]: [string, string], sessions: Task["sessions"]): Task {
     id,
     title,
     pinned: false,
+    pickedUp: null,
     sessions,
     repoName: "platform",
     branch: null,

@@ -7,9 +7,8 @@ import {
   memberDocumentPathInputSchema,
   memberDocumentPathSchema,
   memberTaskViewSchema,
+  pickUpInputSchema,
   readMemberDocumentInputSchema,
-  sharedFoldersSchema,
-  startMemberSessionInputSchema,
 } from "./team.contract.js";
 
 const CARD = {
@@ -47,7 +46,7 @@ const TASK = {
 };
 
 describe("teamContract", () => {
-  it("is mounted on the host contract as team, with its board, its task, their streams, the content of a document, the path of its copy and the sessions started from a member task", () => {
+  it("is mounted on the host contract as team, with its board, its task, their streams, the content of a document, the path of its copy and the pick up of a member task", () => {
     expect(Object.keys(hostContract.team)).toEqual([
       "board",
       "watchBoard",
@@ -55,8 +54,7 @@ describe("teamContract", () => {
       "watchTask",
       "readDocument",
       "documentPath",
-      "startSession",
-      "sharedFolders",
+      "pickUp",
     ]);
   });
 
@@ -137,44 +135,18 @@ describe("teamContract", () => {
     ).toBe(false);
   });
 
-  it("starts a session as a new task of mine from a member task it names", () => {
-    const start = {
-      id: "01890a5d-ac96-774b-bcce-b302099a8059",
-      prompt: "Read their plan",
-      repoId: "01890a5d-ac96-774b-bcce-b302099a8060",
-      session: {
-        id: "01890a5d-ac96-774b-bcce-b302099a8057",
-        model: "opus",
-        effort: "high",
-        permissionMode: "own",
-        fastMode: false,
-      },
-      memberTaskId: "0193f5a0-7c1e-7a00-8000-000000000001",
-    };
+  it("picks up a member task by its id, in a repository it names or in the one Verdikt finds", () => {
+    const found = { taskId: CARD.taskId, repoId: null };
+    const chosen = { taskId: CARD.taskId, repoId: "repo-1" };
 
-    expect(startMemberSessionInputSchema.parse(start)).toEqual(start);
+    expect(pickUpInputSchema.parse(found)).toEqual(found);
+    expect(pickUpInputSchema.parse(chosen)).toEqual(chosen);
     expect(
-      startMemberSessionInputSchema.safeParse({ ...start, memberTaskId: "" })
-        .success,
+      pickUpInputSchema.safeParse({ ...found, taskId: "their-task" }).success,
     ).toBe(false);
-  });
-
-  it("lists my tasks started from a member task, with no field it does not name", () => {
-    const folders = {
-      folders: [
-        {
-          taskId: "01890a5d-ac96-774b-bcce-b302099a8059",
-          memberTaskId: "0193f5a0-7c1e-7a00-8000-000000000001",
-          memberName: "Grace",
-        },
-      ],
-    };
-
-    expect(sharedFoldersSchema.parse(folders)).toEqual(folders);
     expect(
-      sharedFoldersSchema.safeParse({
-        folders: [{ ...folders.folders[0], path: ".verdikt/shared/x" }],
-      }).success,
+      pickUpInputSchema.safeParse({ ...found, memberTaskId: CARD.taskId })
+        .success,
     ).toBe(false);
   });
 });

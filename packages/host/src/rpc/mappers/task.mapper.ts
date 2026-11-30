@@ -94,6 +94,7 @@ export function toTask(task: CreateTaskResponseDto): Task {
     id: task.id,
     title: task.title,
     pinned: task.pinned,
+    pickedUp: task.pickedUp,
     sessions: task.sessions.map((session) => toTaskSession(session)),
     repoName: task.repoName,
     branch: task.branch,

@@ -17,7 +17,7 @@ import {
 } from "@repo/core/modules/team/database/member-task/member-task.repository.port";
 import type { MemberDocumentCopyAggregate } from "@repo/core/modules/team/domain/member-document-copy/member-document-copy.aggregate";
 import { MemberDocumentUnavailableException } from "@repo/core/modules/team/domain/member-document/member-document.exceptions";
-import { SharedFolderFilesDomainService } from "@repo/core/modules/team/domain/services/shared-folder-files/shared-folder-files.domain-service";
+import { LockedCopiesFilesDomainService } from "@repo/core/modules/team/domain/services/locked-copies-files/locked-copies-files.domain-service";
 import { BoardService } from "@repo/core/modules/team/services/board/board.service";
 import {
   type DueMemberDocument,
@@ -47,7 +47,7 @@ export class MemberDocumentCopyService {
     private readonly copyRows: MemberDocumentCopyRepositoryPort,
     @Inject(MEMBER_TASK_REPOSITORY)
     private readonly memberTasks: MemberTaskRepositoryPort,
-    private readonly files: SharedFolderFilesDomainService,
+    private readonly files: LockedCopiesFilesDomainService,
     private readonly due: DueMemberDocumentsService,
     private readonly documents: MemberDocumentService,
     board: BoardService,

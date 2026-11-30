@@ -34,10 +34,12 @@ describe("ViewSessionCommandHandler", () => {
         fastMode: false,
       }),
     );
-    await bed.module.get(SessionService).start(SESSION, (start) => {
-      token = start.env.VERDIKT_HOOK_TOKEN ?? "";
-      return Promise.resolve(null);
-    });
+    await bed.module
+      .get(SessionService)
+      .start({ sessionId: SESSION }, (start) => {
+        token = start.env.VERDIKT_HOOK_TOKEN ?? "";
+        return Promise.resolve(null);
+      });
   });
 
   afterEach(async () => {

@@ -20,7 +20,7 @@ Set aside: the bytes inside the mutation, which a 5 MiB document cannot fit in a
 
 [ADR-0104](0104-the-rows-of-other-members-are-kept-apart-from-what-this-mac-writes.md) replaces, for the rows of other members, the sentence saying a pull leaves `document` rows aside: theirs are kept as metadata.
 
-[ADR-0108](0108-a-shared-folder-copies-a-member-task-s-documents-into-my-worktree.md) makes one exception to the sentence saying the server's copy is never pulled into the files: a member task's documents are copied, read-only, under `.verdikt/shared/` of my worktree.
+[ADR-0133](0133-a-picked-up-task-keeps-its-id-and-locks-its-documents.md) makes one exception to the sentence saying the server's copy is never pulled into the files: the documents of a member task I picked up are copied, read-only, into its folder of `.verdikt/tasks/` in my worktree (it replaced the `.verdikt/shared/` folder of ADR-0108).
 
 [ADR-0111](0111-member-documents-are-kept-as-files-on-this-mac.md) makes a second exception to the sentence saying the server's copy is never pulled into the files: each document of a live member task is kept, read-only, under `shared-documents/` of the app's data folder.
 

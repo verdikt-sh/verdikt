@@ -9,8 +9,6 @@ import {
   SYNC_DOCUMENT_MAX_BYTES,
 } from "@repo/server-contract/document-path";
 
-const SHARED_FOLDER = ".verdikt/shared/";
-
 export interface TaskDocumentScope {
   folder: string;
   added: ReadonlySet<string>;
@@ -27,11 +25,7 @@ export class ShareableDocumentDomainService {
     { folder, added }: TaskDocumentScope,
     path: string,
   ): boolean {
-    if (
-      documentPathRefusal(path) !== null ||
-      documentKindOf(path) === null ||
-      path.startsWith(SHARED_FOLDER)
-    ) {
+    if (documentPathRefusal(path) !== null || documentKindOf(path) === null) {
       return false;
     }
     return added.has(path) || this.isNamedIn(folder, path);

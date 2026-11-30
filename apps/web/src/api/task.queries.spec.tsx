@@ -40,6 +40,7 @@ function task(id: string, worktree: Task["worktree"]): Task {
     id,
     title: id,
     pinned: false,
+    pickedUp: null,
     sessions: [],
     repoName: "platform",
     branch: null,

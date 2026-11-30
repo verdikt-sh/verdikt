@@ -17,6 +17,11 @@ import {
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import {
+  type LockedFolders,
+  NO_LOCKED_FOLDER,
+  type SessionStartInput,
+} from "@repo/core/modules/session/domain/services/session-start/session-start.types";
+import {
   PROCESS_EXIT_EVENT,
   PROCESS_EXIT_N,
 } from "@repo/core/modules/session/domain/session-event/session-event.types";
@@ -263,11 +268,11 @@ export class SessionService implements OnApplicationBootstrap {
   }
 
   public start<T>(
-    sessionId: string,
+    { sessionId, folders = NO_LOCKED_FOLDER }: SessionStartInput,
     spawn: (start: SessionStart) => Promise<T>,
   ): Promise<T> {
     return this.writer.run(sessionId, async (queued) => {
-      const start = await this.startedOrOff(queued);
+      const start = await this.startedOrOff(queued, folders);
       let started: T;
       try {
         started = await spawn(start);
@@ -281,7 +286,10 @@ export class SessionService implements OnApplicationBootstrap {
     });
   }
 
-  public async startOf(sessionId: string): Promise<SessionStart> {
+  public async startOf(
+    sessionId: string,
+    folders: LockedFolders = NO_LOCKED_FOLDER,
+  ): Promise<SessionStart> {
     const session = await this.writer.found(sessionId);
     if (!session.isOn()) {
       throw new SessionOffException("the session is off", {
@@ -300,7 +308,10 @@ export class SessionService implements OnApplicationBootstrap {
       effort: session.effort,
       fastMode: session.fastMode,
     });
-    const hooks = await this.hooks.open(sessionId, session.taskId);
+    const [hooks, lockedFolder] = await Promise.all([
+      this.hooks.open(sessionId, session.taskId),
+      folders.lockedFolderOf(session.taskId),
+    ]);
     return {
       taskId: session.taskId,
       command: accepted.command,
@@ -309,6 +320,7 @@ export class SessionService implements OnApplicationBootstrap {
         fastMode: accepted.fastMode,
         hooksUrl: hooks?.url ?? null,
         theme: accepted.theme,
+        lockedFolder,
       }),
       env: hooks?.env ?? {},
     };
@@ -389,9 +401,12 @@ export class SessionService implements OnApplicationBootstrap {
     return this.titles.watch(options);
   }
 
-  private async startedOrOff(queued: QueuedSession): Promise<SessionStart> {
+  private async startedOrOff(
+    queued: QueuedSession,
+    folders: LockedFolders,
+  ): Promise<SessionStart> {
     try {
-      return await this.startOf(queued.sessionId);
+      return await this.startOf(queued.sessionId, folders);
     } catch (error) {
       if (error instanceof SessionConversationNotFoundException) {
         await this.writer.write(queued, (session, at) =>

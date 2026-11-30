@@ -1,5 +1,6 @@
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
 import type { SessionView } from "@repo/core/modules/session/session.service";
+import type { PickedUpTaskAggregate } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
 import type { WorktreeView } from "@repo/core/modules/worktree/worktree.service";
@@ -87,23 +88,29 @@ export class TaskMapper implements PersistenceMapper<TaskAggregate, TaskTable> {
       id: task.id,
       title: task.title,
       pinned: task.pinned,
-      sessions: sessions.map((session) => ({
-        id: session.id,
-        title: session.title,
-        status: session.status,
-        markedUnread: session.markedUnread,
-        state: session.state,
-        lastActiveAt: session.lastActiveAt,
-        conversationMissing: session.conversationMissing,
-      })),
+      sessions: this.sessionsOf(sessions),
       repoName: task.repoName,
       branch: task.branch ?? worktree.branch,
       state: task.state,
-      worktree: {
-        status: worktree.status,
-        path: worktree.path,
-        failure: worktree.failure,
-      },
+      worktree: this.worktreeOf(worktree),
+      pickedUp: null,
+    };
+  }
+
+  public toPickedUpResponse(
+    task: PickedUpTaskAggregate,
+    { worktree, sessions }: TaskSurroundings,
+  ): TaskResponseDto {
+    return {
+      id: task.taskId,
+      title: task.title,
+      pinned: false,
+      sessions: this.sessionsOf(sessions),
+      repoName: task.repoName,
+      branch: worktree.branch,
+      state: "on",
+      worktree: this.worktreeOf(worktree),
+      pickedUp: { memberName: task.memberName },
     };
   }
 
@@ -125,6 +132,28 @@ export class TaskMapper implements PersistenceMapper<TaskAggregate, TaskTable> {
       pinned: task.pinned,
       archived_at: task.archivedAt,
       archived_documents: task.archivedDocuments,
+    };
+  }
+
+  private sessionsOf(
+    sessions: readonly SessionView[],
+  ): TaskResponseDto["sessions"] {
+    return sessions.map((session) => ({
+      id: session.id,
+      title: session.title,
+      status: session.status,
+      markedUnread: session.markedUnread,
+      state: session.state,
+      lastActiveAt: session.lastActiveAt,
+      conversationMissing: session.conversationMissing,
+    }));
+  }
+
+  private worktreeOf(worktree: WorktreeView): TaskResponseDto["worktree"] {
+    return {
+      status: worktree.status,
+      path: worktree.path,
+      failure: worktree.failure,
     };
   }
 }

@@ -17,7 +17,7 @@ The last folder of a repo's root, which names the repo in the menu and the folde
 _Avoid_: label
 
 **Repo remote**:
-The repository a repo's `origin` points to, written `host/owner/repo` with the host in lowercase and no scheme, user, port or `.git`, so that two clones of one repository on two Macs share it whatever URL each cloned from. A task keeps the remote of its repo when it is created, and shares it with its organisation.
+The repository a repo's `origin` points to, the same for every clone of that repository whatever URL it was cloned from.
 _Avoid_: remote URL, origin URL, upstream
 
 **Folder picker**:

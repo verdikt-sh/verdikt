@@ -86,6 +86,7 @@ describe("CreateTaskCommandHandler", () => {
       id: TASK_ID,
       title: "Rate limit the public API",
       pinned: false,
+      pickedUp: null,
       sessions: [
         {
           id: firstSessionIdOf(TASK_ID),

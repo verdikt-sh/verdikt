@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import type { MemberDocument, MemberTaskView } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -33,6 +34,8 @@ const host = vi.hoisted(() => ({
   incompatibility: null as Incompatibility | null,
   claudeCode: { installation: { path: "/usr/local/bin/claude" } } as unknown,
   task: vi.fn<(input: { taskId: string }) => Promise<unknown>>(),
+  tasks: [] as unknown[],
+  pickUp: vi.fn<(input: unknown) => Promise<unknown>>(),
   watchTask:
     vi.fn<
       (
@@ -59,7 +62,18 @@ vi.mock("~/lib/host", async () => {
     },
     sync: { mode: () => Promise.resolve({ mode: host.mode }) },
     claudeCode: { find: () => Promise.resolve(host.claudeCode) },
+    task: {
+      list: () => Promise.resolve({ tasks: host.tasks }),
+      create: () => Promise.resolve({}),
+    },
+    repo: {
+      list: () =>
+        Promise.resolve({
+          repos: [{ id: REPO_ID, name: "platform", firstName: "platform" }],
+        }),
+    },
     team: {
+      pickUp: (input: unknown) => host.pickUp(input),
       task: (input: { taskId: string }) => host.task(input),
       documentPath: () => Promise.resolve({ path: null }),
       watchTask: (
@@ -77,6 +91,8 @@ vi.mock("~/lib/host", async () => {
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000042";
+
+const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 
 let router: ReturnType<typeof createRouter>;
 
@@ -166,8 +182,8 @@ function openTask(path = `/board/tasks/${TASK_ID}`) {
         }),
         createRoute({
           getParentRoute: () => app,
-          path: "/board/tasks/$taskId/new-session",
-          component: () => <p>New session from the member</p>,
+          path: "/tasks/$taskId",
+          component: () => <p>My picked up task</p>,
         }),
         createRoute({
           getParentRoute: () => app,
@@ -209,6 +225,8 @@ beforeEach(() => {
   host.incompatibility = null;
   host.claudeCode = { installation: { path: "/usr/local/bin/claude" } };
   host.task.mockReset();
+  host.tasks = [];
+  host.pickUp.mockReset();
   host.task.mockResolvedValue(VIEW);
   host.watchTask.mockReset();
   host.watchTask.mockReturnValue(new Promise(() => undefined));
@@ -252,38 +270,87 @@ it("shows a member's task read only: owner, title, repository, branch, documents
   ).toBeInTheDocument();
 });
 
-it("offers no rename, no menu and no Open in: its only control starts a session of mine", async () => {
+it("offers no rename, no menu and no Open in: its only control picks the task up", async () => {
   openTask();
 
   const main = await screen.findByRole("main", { name: "Léa Moreau's task" });
   expect(
-    await within(main).findByRole("link", { name: "Start a session" }),
+    await within(main).findByRole("button", { name: "Pick up" }),
   ).toBeInTheDocument();
-  expect(within(main).queryByRole("button")).not.toBeInTheDocument();
+  expect(within(main).getAllByRole("button")).toHaveLength(1);
   expect(within(header()).queryByRole("button")).not.toBeInTheDocument();
 });
 
-it("starts a session from the member's documents with the card's button", async () => {
+it("picks the task up with the card's button, then opens it among my tasks", async () => {
+  host.pickUp.mockResolvedValue({});
   openTask();
 
   const card = await screen.findByRole("region", {
-    name: "Start from Léa's documents",
+    name: "Pick up Léa's task",
   });
   expect(card).toHaveTextContent(
-    "Starts a task of your own. Claude gets Léa's documents as read-only context, kept up to date.",
+    "Makes the same task yours, in a fresh worktree from the default branch. Claude gets Léa's documents as read-only copies, kept up to date.",
   );
   expect(card).toHaveTextContent(
     "You only get the documents: Léa's conversations and code are never shared.",
   );
-  expect(card).not.toHaveTextContent(/sees none/u);
-  const start = await within(card).findByRole("link", {
-    name: "Start a session",
+  fireEvent.click(await within(card).findByRole("button", { name: "Pick up" }));
+
+  expect(await screen.findByText("My picked up task")).toBeInTheDocument();
+  expect(host.pickUp).toHaveBeenCalledWith({ taskId: TASK_ID, repoId: null });
+});
+
+it("asks for the repository when its own is not on this Mac, then picks the task up there", async () => {
+  host.pickUp
+    .mockRejectedValueOnce(
+      new ORPCError("TEAM.PICK_UP_REPO_UNKNOWN", {
+        message: "TEAM.PICK_UP_REPO_UNKNOWN",
+      }),
+    )
+    .mockResolvedValue({});
+  openTask();
+
+  const card = await screen.findByRole("region", {
+    name: "Pick up Léa's task",
   });
-  expect(start).toHaveAttribute("href", `/board/tasks/${TASK_ID}/new-session`);
-  fireEvent.click(start);
+  fireEvent.click(await within(card).findByRole("button", { name: "Pick up" }));
+  const choices = await within(card).findByRole("list", {
+    name: "Choose the repository to pick the task up in.",
+  });
+  fireEvent.click(
+    await within(choices).findByRole("button", { name: "platform" }),
+  );
+
+  expect(await screen.findByText("My picked up task")).toBeInTheDocument();
+  expect(host.pickUp).toHaveBeenLastCalledWith({
+    taskId: TASK_ID,
+    repoId: REPO_ID,
+  });
+});
+
+it("opens the task instead once I picked it up", async () => {
+  host.tasks = [
+    {
+      id: TASK_ID,
+      title: "SSO for the console",
+      pinned: false,
+      pickedUp: { memberName: "Léa Moreau" },
+      sessions: [],
+      repoName: "platform",
+      branch: null,
+      worktree: { status: "ready", path: "/w", failure: null },
+      state: "on",
+    },
+  ];
+  openTask();
+
+  const card = await screen.findByRole("region", {
+    name: "Pick up Léa's task",
+  });
   expect(
-    await screen.findByText("New session from the member"),
-  ).toBeInTheDocument();
+    await within(card).findByRole("link", { name: "Open the task" }),
+  ).toHaveAttribute("href", `/tasks/${TASK_ID}`);
+  expect(within(card).queryByRole("button")).not.toBeInTheDocument();
 });
 
 it("keeps the button without Claude Code, disabled, and says why on hover", async () => {
@@ -291,19 +358,21 @@ it("keeps the button without Claude Code, disabled, and says why on hover", asyn
   openTask();
 
   const card = await screen.findByRole("region", {
-    name: "Start from Léa's documents",
+    name: "Pick up Léa's task",
   });
-  const start = await within(card).findByRole("button", {
-    name: "Start a session",
+  await vi.waitFor(() => {
+    expect(
+      within(card).getByRole("button", { name: "Pick up" }),
+    ).toHaveAttribute("aria-disabled", "true");
   });
-  expect(start).toHaveAttribute("aria-disabled", "true");
-  expect(within(card).queryByRole("link")).not.toBeInTheDocument();
+  const start = within(card).getByRole("button", { name: "Pick up" });
   fireEvent.focus(start);
   expect(
     await screen.findByRole("tooltip", {
       name: "Needs Claude Code, which is not installed on this Mac.",
     }),
   ).toBeInTheDocument();
+  expect(host.pickUp).not.toHaveBeenCalled();
 });
 
 it("leads back to the Board from the breadcrumb, with the member and the title", async () => {
@@ -360,11 +429,9 @@ it("says the member archived the task while it is open, keeps its documents and 
   ).toBeInTheDocument();
   expect(screen.getByRole("list", { name: "Documents" })).toBeInTheDocument();
   expect(
-    screen.queryByRole("link", { name: "Start a session" }),
+    screen.queryByRole("button", { name: "Pick up" }),
   ).not.toBeInTheDocument();
-  expect(
-    screen.queryByText("Start from Léa's documents"),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByText("Pick up Léa's task")).not.toBeInTheDocument();
 });
 
 it("renders not found for a task that is not a member's", async () => {
@@ -401,7 +468,7 @@ it("says the member's task is paused when this app is too old, keeps the breadcr
     screen.queryByRole("list", { name: "Documents" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("link", { name: "Start a session" }),
+    screen.queryByRole("button", { name: "Pick up" }),
   ).not.toBeInTheDocument();
   expect(host.watchTask).not.toHaveBeenCalled();
 });

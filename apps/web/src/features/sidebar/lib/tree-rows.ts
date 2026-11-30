@@ -1,14 +1,12 @@
-import type {
-  MoveTaskInput,
-  Session,
-  SharedFolder,
-  Task,
-  TaskRunning,
-} from "@repo/sdk";
+import type { MoveTaskInput, Session, Task, TaskRunning } from "@repo/sdk";
 
 import { readsOff, readsPaused } from "~/lib/missing-worktree";
 import type { RowTarget } from "~/lib/row-actions";
-import { SIDEBAR_SECTIONS } from "~/lib/sidebar-sections";
+import {
+  SIDEBAR_SECTIONS,
+  type SidebarSectionKey,
+  sidebarSectionOf,
+} from "~/lib/sidebar-sections";
 
 type TaskRowKey = `task:${string}`;
 
@@ -16,10 +14,8 @@ type SessionRowKey = `session:${string}/${string}`;
 
 type NewSessionRowKey = `new-session:${string}`;
 
-type SharedFrom = Pick<SharedFolder, "memberTaskId" | "memberName">;
-
 export type TreeRow =
-  | { kind: "label"; key: "label:pinned" | "label:tasks"; text: string }
+  | { kind: "label"; key: SidebarSectionKey; text: string }
   | {
       kind: "task";
       key: TaskRowKey;
@@ -28,7 +24,6 @@ export type TreeRow =
       worktreeFailed: boolean;
       off: boolean;
       paused: boolean;
-      sharedFrom: SharedFrom | null;
       setSize: number;
       posInSet: number;
     }
@@ -64,12 +59,10 @@ type Placed = { row: TreeRow; top: number };
 type TreeShown = {
   expanded: ReadonlySet<string>;
   missing?: ReadonlySet<string>;
-  sharedFrom?: ReadonlyMap<string, SharedFrom>;
   readings?: ReadonlyMap<string, TaskRunning>;
 };
 
 const NONE_MISSING: ReadonlySet<string> = new Set();
-const NONE_SHARED: ReadonlyMap<string, SharedFrom> = new Map();
 const NO_READINGS: ReadonlyMap<string, TaskRunning> = new Map();
 const LABEL_HEIGHT = 30;
 const ITEM_HEIGHT = 28;
@@ -123,15 +116,10 @@ function worktreeFailed(task: Task): boolean {
 
 export function toTreeRows(
   tasks: readonly Task[],
-  {
-    expanded,
-    missing = NONE_MISSING,
-    sharedFrom = NONE_SHARED,
-    readings = NO_READINGS,
-  }: TreeShown,
+  { expanded, missing = NONE_MISSING, readings = NO_READINGS }: TreeShown,
 ): TreeRow[] {
-  return SIDEBAR_SECTIONS.flatMap(({ pinned, key, text }) => {
-    const section = tasks.filter((task) => task.pinned === pinned);
+  return SIDEBAR_SECTIONS.flatMap(({ key, text }) => {
+    const section = tasks.filter((task) => sidebarSectionOf(task) === key);
     if (section.length === 0) return [];
     return [
       { kind: "label" as const, key, text },
@@ -143,7 +131,6 @@ export function toTreeRows(
             running: readings.get(task.id),
             missing: missing.has(task.id),
           }),
-          sharedFrom: sharedFrom.get(task.id) ?? null,
           setSize: section.length,
           posInSet: index + 1,
         }),
@@ -170,13 +157,11 @@ function taskRows(
   {
     off,
     paused,
-    sharedFrom,
     ...position
   }: {
     expanded: boolean;
     off: boolean;
     paused: boolean;
-    sharedFrom: SharedFrom | null;
     setSize: number;
     posInSet: number;
   },
@@ -188,7 +173,6 @@ function taskRows(
     worktreeFailed: worktreeFailed(task),
     off,
     paused,
-    sharedFrom,
     ...position,
   };
   if (!position.expanded) return [row];
@@ -275,10 +259,10 @@ function layOut(rows: readonly TreeRow[]): Placed[] {
   });
 }
 
-function sectionOf(placed: readonly Placed[], pinned: boolean): Placed[] {
-  const label = SIDEBAR_SECTIONS.find(
-    (section) => section.pinned === pinned,
-  )?.key;
+function sectionOf(
+  placed: readonly Placed[],
+  label: SidebarSectionKey,
+): Placed[] {
   const start = placed.findIndex(({ row }) => row.key === label);
   if (start === -1) return [];
   const end = placed.findIndex(
@@ -289,7 +273,7 @@ function sectionOf(placed: readonly Placed[], pinned: boolean): Placed[] {
 
 function draggedTask(rows: readonly TreeRow[], dragged: string): Task | null {
   const row = rows.find((candidate) => candidate.key === dragged);
-  return row?.kind === "task" ? row.task : null;
+  return row?.kind === "task" && row.task.pickedUp === null ? row.task : null;
 }
 
 export function dropTarget(
@@ -299,7 +283,7 @@ export function dropTarget(
   const task = draggedTask(rows, drag.dragged);
   if (task === null) return null;
   const placed = layOut(rows);
-  const section = sectionOf(placed, task.pinned);
+  const section = sectionOf(placed, sidebarSectionOf(task));
   const first = section[0];
   const last = section.at(-1);
   if (first === undefined || last === undefined) return null;
@@ -328,7 +312,7 @@ export function dropLine(
   }
   const task = draggedTask(rows, taskRowKey(target.taskId));
   if (task === null) return null;
-  const last = sectionOf(layOut(rows), task.pinned).at(-1);
+  const last = sectionOf(layOut(rows), sidebarSectionOf(task)).at(-1);
   return last === undefined ? null : { key: last.row.key, edge: "bottom" };
 }
 
@@ -343,7 +327,9 @@ export function reorderTasks(
   const rest = tasks.filter((candidate) => candidate !== task);
   const at =
     move.beforeTaskId === null
-      ? rest.findLastIndex((candidate) => candidate.pinned === task.pinned) + 1
+      ? rest.findLastIndex(
+          (candidate) => sidebarSectionOf(candidate) === sidebarSectionOf(task),
+        ) + 1
       : rest.findIndex((candidate) => candidate.id === move.beforeTaskId);
   if (at === -1) return [...tasks];
   return [...rest.slice(0, at), task, ...rest.slice(at)];
@@ -358,6 +344,8 @@ export function undoMove(
   if (task === undefined) return null;
   const next = tasks
     .slice(at + 1)
-    .find((candidate) => candidate.pinned === task.pinned);
+    .find(
+      (candidate) => sidebarSectionOf(candidate) === sidebarSectionOf(task),
+    );
   return { taskId: task.id, beforeTaskId: next?.id ?? null };
 }

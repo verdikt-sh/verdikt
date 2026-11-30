@@ -146,6 +146,7 @@ describe("the repos and the real tasks over the host router", () => {
       id: TASK_ID,
       title: "Fix the login",
       pinned: false,
+      pickedUp: null,
       sessions: [
         {
           id: SESSION.id,

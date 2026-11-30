@@ -1,6 +1,6 @@
 # Worktree
 
-A worktree is the folder of its own in which one task works on a repo, on a branch of its own. `WorktreeService` carries the context, from the making of a task's worktree to its removal and recreation, with the files and the task folder it holds and the documents kept while it is gone. Each worktree is one row of a table only the host has (ADR-0025).
+A worktree is the folder of its own in which one task works on a repo, on a branch of its own. `WorktreeService` carries the context, from the making of a task's worktree to its removal and recreation, with the files and the task folder it holds and the documents kept while it is gone. Each worktree is one row of a table only the host has (ADR-0025). A worktree made for a task picked up from another member is made like any other, from the repository's default branch, and `CreateWorktreeInput.lockedCopies` gives it the **Locked copies** to write, flat and read only, in its task folder under `.verdikt/tasks/` (`LOCKED_COPIES_ROOT`), before it is ready, 10 s at most, never failing it; `WorktreeService.writeLockedCopies` writes them again, through `LOCKED_COPIES_DISK_PORT`, the only writer of that folder, and `WorktreeService.lockedFolderOf` gives its absolute path, or `null` while the worktree is not ready (ADR-0133).
 
 ## Language
 
@@ -76,6 +76,6 @@ _Avoid_: aborted, cancelled
 The worktree a task works in once it is ready, seen from outside the worktree module.
 _Avoid_: location, cwd
 
-**Shared folder**:
-The folder of a worktree that holds read-only copies of the documents of the **Member task** its task was started from.
-_Avoid_: shared documents, colleague folder
+**Locked copies**:
+The **Locked copies** of the team glossary, as the files of the task folder of a worktree (ADR-0133).
+_Avoid_: shared folder, shared documents, colleague folder

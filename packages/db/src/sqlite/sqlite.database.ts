@@ -61,6 +61,10 @@ import {
   type OutsideDocumentTable,
 } from "@repo/db/sqlite/tables/outside-document.table";
 import {
+  PICKED_UP_TASK_COLUMNS,
+  type PickedUpTaskTable,
+} from "@repo/db/sqlite/tables/picked-up-task.table";
+import {
   PORT_RANGE_COLUMNS,
   type PortRangeTable,
 } from "@repo/db/sqlite/tables/port-range.table";
@@ -92,10 +96,6 @@ import {
   SESSION_COLUMNS,
   type SessionTable,
 } from "@repo/db/sqlite/tables/session.table";
-import {
-  SHARED_FOLDER_COLUMNS,
-  type SharedFolderTable,
-} from "@repo/db/sqlite/tables/shared-folder.table";
 import {
   SYNC_ORGANISATION_COLUMNS,
   type SyncOrganisationTable,
@@ -149,7 +149,7 @@ export interface HostTables {
   member_comment_thread: MemberCommentThreadTable;
   member_comment: MemberCommentTable;
   comment_resolution_outbox: CommentResolutionOutboxTable;
-  shared_folder: SharedFolderTable;
+  picked_up_task: PickedUpTaskTable;
   member_document_copy: MemberDocumentCopyTable;
   conversation_upload: ConversationUploadTable;
   session_screen: SessionScreenTable;
@@ -185,7 +185,7 @@ export const SQLITE_COLUMNS = {
   member_comment_thread: MEMBER_COMMENT_THREAD_COLUMNS,
   member_comment: MEMBER_COMMENT_COLUMNS,
   comment_resolution_outbox: COMMENT_RESOLUTION_OUTBOX_COLUMNS,
-  shared_folder: SHARED_FOLDER_COLUMNS,
+  picked_up_task: PICKED_UP_TASK_COLUMNS,
   member_document_copy: MEMBER_DOCUMENT_COPY_COLUMNS,
   conversation_upload: CONVERSATION_UPLOAD_COLUMNS,
   session_screen: SESSION_SCREEN_COLUMNS,

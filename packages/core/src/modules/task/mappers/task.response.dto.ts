@@ -24,6 +24,10 @@ export interface TaskWorktreeResponseDto {
   failure: WorktreeFailure | null;
 }
 
+export interface TaskPickedUpResponseDto {
+  memberName: string;
+}
+
 export interface TaskResponseDto {
   id: string;
   title: string;
@@ -33,4 +37,5 @@ export interface TaskResponseDto {
   branch: string | null;
   worktree: TaskWorktreeResponseDto;
   state: TaskState;
+  pickedUp: TaskPickedUpResponseDto | null;
 }

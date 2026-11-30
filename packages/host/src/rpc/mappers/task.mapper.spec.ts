@@ -222,6 +222,7 @@ it("passes the first session's choices into the command, and its sessions out wi
       id: input.id,
       title: "Fix the login",
       pinned: false,
+      pickedUp: null,
       sessions: [
         {
           id: input.session.id,

@@ -14,7 +14,7 @@ import {
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { FileWatch } from "@repo/core/modules/worktree/adapters/file-watcher/file-watcher.port";
-import type { SharedFolderWritten } from "@repo/core/modules/worktree/adapters/shared-folder-disk/shared-folder-disk.port";
+import type { LockedCopiesWritten } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
 import {
   type FolderPresence,
   type KeptDocumentReadInput,
@@ -60,6 +60,10 @@ import {
 } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
 import {
+  type WriteLockedCopiesInput,
+  WorktreeLockedCopiesService,
+} from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
+import {
   type RecreateWorktreeInput,
   type WorktreeBranch,
   type WorktreeBranchInput,
@@ -71,10 +75,6 @@ import {
   type WorktreeRemoval,
   WorktreeRemovalService,
 } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
-import {
-  type WriteSharedFolderInput,
-  WorktreeSharedFolderService,
-} from "@repo/core/modules/worktree/services/worktree-shared-folder/worktree-shared-folder.service";
 
 export type {
   FolderPresence,
@@ -107,15 +107,16 @@ export type {
 } from "@repo/core/modules/worktree/services/worktree-recreation/worktree-recreation.service";
 
 export type {
-  SharedFolderContent,
-  SharedFolderFile,
-  SharedFolderWritten,
-} from "@repo/core/modules/worktree/adapters/shared-folder-disk/shared-folder-disk.port";
+  LockedCopiesContent,
+  LockedCopiesFiles,
+  LockedCopy,
+  LockedCopiesWritten,
+} from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
 
 export type {
-  SharedFolderProvider,
-  WriteSharedFolderInput,
-} from "@repo/core/modules/worktree/services/worktree-shared-folder/worktree-shared-folder.service";
+  LockedCopiesProvider,
+  WriteLockedCopiesInput,
+} from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
 
 export {
   WORKTREE_FAILURES,
@@ -193,7 +194,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly removal: WorktreeRemovalService,
     private readonly recreation: WorktreeRecreationService,
     private readonly documents: WorktreeDocumentsService,
-    private readonly sharedFolders: WorktreeSharedFolderService,
+    private readonly lockedCopies: WorktreeLockedCopiesService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -405,10 +406,17 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.documents.restoreTaskFile(input);
   }
 
-  public writeSharedFolder(
-    input: WriteSharedFolderInput,
-  ): Promise<SharedFolderWritten | null> {
-    return this.sharedFolders.write(input);
+  public writeLockedCopies(
+    input: WriteLockedCopiesInput,
+  ): Promise<LockedCopiesWritten | null> {
+    return this.lockedCopies.write(input);
+  }
+
+  public async lockedFolderOf(taskId: string): Promise<string | null> {
+    const worktree = await this.worktrees.getById(taskId);
+    return worktree?.isReady() === true
+      ? this.lockedCopies.folderOf(worktree.path)
+      : null;
   }
 
   public async placeOf(taskId: string): Promise<WorktreePlace | null> {

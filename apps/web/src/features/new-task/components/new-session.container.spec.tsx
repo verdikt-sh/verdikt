@@ -140,6 +140,7 @@ function task({
     id,
     title,
     pinned: false,
+    pickedUp: null,
     sessions: [
       {
         id: SESSION_ID,

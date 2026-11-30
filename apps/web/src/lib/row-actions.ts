@@ -210,10 +210,24 @@ function archiveActions(target: RowTarget, context: RowContext): RowAction[] {
   ];
 }
 
+function pickedUpTaskActions(
+  target: RowTarget,
+  context: RowContext,
+): RowAction[] {
+  const marked = markUnreadAction(target, context);
+  if (context.surface === "row-menu") {
+    return [marked];
+  }
+  return [...openInActions(context.openIn), marked, copyBranchAction(target)];
+}
+
 export function rowActions(
   target: RowTarget,
   context: RowContext,
 ): RowAction[] {
+  if (target.kind === "task" && target.task.pickedUp !== null) {
+    return pickedUpTaskActions(target, context);
+  }
   const shared: RowAction[] = [
     turnAction(target, context),
     ...turnOffPausedActions(target, context),

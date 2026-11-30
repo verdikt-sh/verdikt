@@ -92,22 +92,6 @@ const THEIR_PLAN = {
   size: 12,
 };
 
-function aSession(repoId: string, memberTaskId: string) {
-  return {
-    id: "0190a3c2-7b1e-7c00-8000-000000000001",
-    prompt: "Read their plan",
-    repoId,
-    session: {
-      id: "0190a3c2-7b1e-7c00-9000-000000000001",
-      model: "opus" as const,
-      effort: "high" as const,
-      permissionMode: "own" as const,
-      fastMode: false,
-    },
-    memberTaskId,
-  };
-}
-
 describe("the team over the host router", () => {
   let directory: string;
   let app: INestApplicationContext;
@@ -443,31 +427,39 @@ describe("the team over the host router", () => {
     return repo?.id ?? "";
   }
 
-  it("starts a session from a member task as a task of mine, and lists it among the shared folders", async () => {
+  it("picks up a member task under its own id, in the repository it names, and lists it among my tasks with its member", async () => {
     await boot();
     await connect();
     await pull([theirTask("Their task", CREATED)], [THEIR_PLAN]);
     const repoId = await aRepo();
 
-    await expect(client.team.sharedFolders()).resolves.toEqual({
-      folders: [],
-    });
-    const task = await client.team.startSession(aSession(repoId, THEIR_TASK));
+    const task = await client.team.pickUp({ taskId: THEIR_TASK, repoId });
 
     expect(task).toMatchObject({
-      id: "0190a3c2-7b1e-7c00-8000-000000000001",
+      id: THEIR_TASK,
+      title: "Their task",
+      pickedUp: { memberName: "Grace" },
       repoName: "platform",
       state: "on",
     });
-    await expect(client.team.sharedFolders()).resolves.toEqual({
-      folders: [
-        {
-          taskId: "0190a3c2-7b1e-7c00-8000-000000000001",
-          memberTaskId: THEIR_TASK,
-          memberName: "Grace",
-        },
-      ],
+    const { tasks } = await client.task.list();
+    expect(tasks.map(({ id, pickedUp }) => ({ id, pickedUp }))).toEqual([
+      { id: THEIR_TASK, pickedUp: { memberName: "Grace" } },
+    ]);
+  });
+
+  it("brings TEAM.PICK_UP_REPO_UNKNOWN to the page when no repository of this Mac matches the member task", async () => {
+    await boot();
+    await connect();
+    await pull([theirTask("Their task", CREATED)], [THEIR_PLAN]);
+    await aRepo();
+
+    await expect(
+      client.team.pickUp({ taskId: THEIR_TASK, repoId: null }),
+    ).rejects.toMatchObject({
+      code: CORE_EXCEPTION_CODES.TEAM_PICK_UP_REPO_UNKNOWN,
     });
+    await expect(client.task.list()).resolves.toEqual({ tasks: [] });
   });
 
   it("brings TEAM.MEMBER_TASK_GONE to the page when the member task is no longer shared", async () => {
@@ -476,12 +468,10 @@ describe("the team over the host router", () => {
     const repoId = await aRepo();
 
     await expect(
-      client.team.startSession(aSession(repoId, THEIR_TASK)),
+      client.team.pickUp({ taskId: THEIR_TASK, repoId }),
     ).rejects.toMatchObject({
       code: CORE_EXCEPTION_CODES.TEAM_MEMBER_TASK_GONE,
     });
-    await expect(client.team.sharedFolders()).resolves.toEqual({
-      folders: [],
-    });
+    await expect(client.task.list()).resolves.toEqual({ tasks: [] });
   });
 });

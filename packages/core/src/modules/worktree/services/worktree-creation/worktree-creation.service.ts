@@ -30,9 +30,9 @@ import {
   type WorktreeFailure,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 import {
-  type SharedFolderProvider,
-  WorktreeSharedFolderService,
-} from "@repo/core/modules/worktree/services/worktree-shared-folder/worktree-shared-folder.service";
+  type LockedCopiesProvider,
+  WorktreeLockedCopiesService,
+} from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
 
 export interface CreateWorktreeInput {
   taskId: string;
@@ -41,7 +41,7 @@ export interface CreateWorktreeInput {
   repoName: string;
   title: string;
   prompt: string;
-  sharedFolder?: SharedFolderProvider;
+  lockedCopies?: LockedCopiesProvider;
 }
 
 interface RepositoryFacts {
@@ -77,7 +77,7 @@ export class WorktreeCreationService {
     private readonly clock: ClockService,
     private readonly events: EventBus,
     private readonly guard: WorktreeRemovalDomainService,
-    private readonly sharedFolder: WorktreeSharedFolderService,
+    private readonly lockedCopies: WorktreeLockedCopiesService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -88,9 +88,9 @@ export class WorktreeCreationService {
     folder: string,
   ): Promise<WorktreeAggregate> {
     const shared =
-      input.sharedFolder === undefined
+      input.lockedCopies === undefined
         ? null
-        : this.sharedFolder.readSafely(input.sharedFolder);
+        : this.lockedCopies.readSafely(input.lockedCopies);
     const { facts, failure: unread } = await this.readRepository(
       input.repoRoot,
     );
@@ -117,7 +117,7 @@ export class WorktreeCreationService {
       (await this.add({ input, branch, path, base: facts.base })) ??
       (await this.writeTaskFile({ path, slug, prompt: input.prompt }));
     if (failure === null && shared !== null) {
-      await this.sharedFolder.writeAtCreation(path, shared);
+      await this.lockedCopies.writeAtCreation(path, shared);
     }
     if (failure === null) {
       worktree.ready(this.clock.now());

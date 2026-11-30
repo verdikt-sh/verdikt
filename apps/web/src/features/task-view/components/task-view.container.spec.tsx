@@ -151,6 +151,7 @@ function task(worktree: Task["worktree"], overrides: Partial<Task> = {}): Task {
     id: TASK_ID,
     title: "Fix the login",
     pinned: false,
+    pickedUp: null,
     sessions: [],
     repoName: "platform",
     branch: worktree.status === "ready" ? BRANCH : null,
