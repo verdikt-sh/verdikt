@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.2.0](https://github.com/verdikt-sh/verdikt/compare/v0.1.1...v0.2.0) (2026-11-30)
+
+
+### Features
+
+* each member is named by the name of their account on the server ([#13](https://github.com/verdikt-sh/verdikt/issues/13)) ([2a93370](https://github.com/verdikt-sh/verdikt/commit/2a93370636fca45e20629bea5906f6a40eabaa35))
+* **sync:** a task carries the remote of its repository ([#8](https://github.com/verdikt-sh/verdikt/issues/8)) ([739ced3](https://github.com/verdikt-sh/verdikt/commit/739ced341e5cc44534c046773c743d2482904abe))
+* **team:** pick up a member task, with read-only copies of its documents ([#12](https://github.com/verdikt-sh/verdikt/issues/12)) ([3d8bc52](https://github.com/verdikt-sh/verdikt/commit/3d8bc52b8b5ba2b8ee0e8f52a7d5586f2165bf9b))
+* **web:** Copy for agent puts the comments on the clipboard, with no dialog ([#18](https://github.com/verdikt-sh/verdikt/issues/18)) ([930bd1b](https://github.com/verdikt-sh/verdikt/commit/930bd1bada4e3a28c514b658c80d671ec4cd679d))
+
+
+### Bug Fixes
+
+* **app:** polish toasts, comments, panels, unread marks, board, stages, window controls ([#25](https://github.com/verdikt-sh/verdikt/issues/25)) ([f903285](https://github.com/verdikt-sh/verdikt/commit/f9032853d9bcef752d20b91f21806479ded58d33))
+* **deps:** move mermaid to 12 so the reader's katex gets its security fix ([#27](https://github.com/verdikt-sh/verdikt/issues/27)) ([d4ee827](https://github.com/verdikt-sh/verdikt/commit/d4ee8276eaae3840a2a8a7df9b5e4bc6126dd659))
+* **reader:** one Copy menu copies the contents, path and link, with a check instead of a toast ([#28](https://github.com/verdikt-sh/verdikt/issues/28)) ([9a94492](https://github.com/verdikt-sh/verdikt/commit/9a94492bbc6488e4d6318b663d36e921d810cba0))
+* **reader:** tighter file search, a quieter header and tab bar, and no comment column ([#26](https://github.com/verdikt-sh/verdikt/issues/26)) ([b8548a0](https://github.com/verdikt-sh/verdikt/commit/b8548a0aff5d684c12a9b1f79e93edb8736a208a))
+* **session:** the agent instruction says what Verdikt lists and renders ([#23](https://github.com/verdikt-sh/verdikt/issues/23)) ([9436057](https://github.com/verdikt-sh/verdikt/commit/943605717fbf512c75439755694554819a890117))
+* **sync:** the server refuses a document on a task another member owns ([#6](https://github.com/verdikt-sh/verdikt/issues/6)) ([1d69f4e](https://github.com/verdikt-sh/verdikt/commit/1d69f4e2e8f3427a797b7cf4c1f4a640c0aad147))
+* **task-view:** offer no rename, archive or turn on a picked-up task ([#16](https://github.com/verdikt-sh/verdikt/issues/16)) ([3f0960b](https://github.com/verdikt-sh/verdikt/commit/3f0960bf4dc8c51bfad29d7dcf527eb7dbb1c35a))
+* **team:** name the pick-up repository up front, lock its session, and let it add one ([#33](https://github.com/verdikt-sh/verdikt/issues/33)) ([0a7000b](https://github.com/verdikt-sh/verdikt/commit/0a7000b83361ceede43b52d8ac5ca68455579ddf))
+* **terminal:** ⌘ shortcuts work in the terminal, the wheel keeps scrolling, ⌘-click shows a path ([#9](https://github.com/verdikt-sh/verdikt/issues/9)) ([e39a58e](https://github.com/verdikt-sh/verdikt/commit/e39a58e040798cbcc5c40a2b29ef469567a756c0))
+* **web:** move the tab strip's styles to the reader's chunk, and track performance without budgets ([#34](https://github.com/verdikt-sh/verdikt/issues/34)) ([ee02c80](https://github.com/verdikt-sh/verdikt/commit/ee02c80d39043eaebec523460814ca3f692cabbf))
+
 ## [0.1.1](https://github.com/verdikt-sh/verdikt/compare/v0.1.0...v0.1.1) (2026-11-29)
 
 
