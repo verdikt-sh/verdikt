@@ -57,7 +57,10 @@ beforeEach(() => {
   host.get.mockReset();
   host.get.mockResolvedValue({ connection: null });
   host.getAccessLink.mockReset();
-  host.getAccessLink.mockResolvedValue({ link: INVITATION });
+  host.getAccessLink.mockResolvedValue({
+    link: INVITATION,
+    suggestedName: "Sam Rivera",
+  });
   host.acceptAccessLink.mockReset();
   host.acceptAccessLink.mockResolvedValue(null);
   host.dismissAccessLink.mockReset();
@@ -143,6 +146,7 @@ it("creates the password, then opens the app", async () => {
   expect(host.acceptAccessLink).toHaveBeenCalledExactlyOnceWith({
     email: "sam@northwind.dev",
     password: PASSWORD,
+    name: "Sam Rivera",
   });
 });
 
@@ -284,7 +288,7 @@ it("lets a connected app go back to Verdikt from a spent link", async () => {
         origin: "https://verdikt.northwind.dev",
         host: "verdikt.northwind.dev",
       },
-      account: { email: "alex@northwind.dev", role: "admin" },
+      account: { email: "alex@northwind.dev", role: "admin", name: null },
       link: "reachable",
       incompatibility: null,
     },
@@ -306,7 +310,10 @@ it("says the server could not be reached, then looks again on Try again", async 
   expect(
     await screen.findByRole("heading", { name: "Can't reach the server." }),
   ).toBeInTheDocument();
-  host.getAccessLink.mockResolvedValue({ link: INVITATION });
+  host.getAccessLink.mockResolvedValue({
+    link: INVITATION,
+    suggestedName: "Sam Rivera",
+  });
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(

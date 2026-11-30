@@ -4,6 +4,7 @@ import {
   BUSY,
   FORBIDDEN_REFUSALS,
   INSPECT_ACCESS_LINK_REFUSALS,
+  LINK_KINDS,
   MEMBER_REFUSALS,
   PUT_CONVERSATION_CHUNK_REFUSALS,
   PUT_DOCUMENT_REFUSALS,
@@ -81,12 +82,6 @@ const SERVER_ERROR_STATUS = 500;
 const UNREACHABLE = { ok: false, failure: "unreachable" } as const;
 
 const UNAUTHORIZED = { ok: false, failure: "unauthorized" } as const;
-
-const LINK_KINDS = {
-  invite: "invitation",
-  "first-admin": "first-admin",
-  reset: "reset",
-} as const;
 
 interface Translation<Payload, Value, Refusal extends string> {
   procedure: string;
@@ -166,6 +161,18 @@ export class HttpServerApiAdapter implements ServerApiPort {
         email: account.member.email,
         role: account.member.role,
       }),
+    });
+  }
+
+  public async renameAccount(
+    session: SessionKey,
+    name: string,
+  ): Promise<ServerAnswer<null>> {
+    return this.answer({
+      procedure: "account.rename",
+      outcome: await this.http.renameAccount(session, name),
+      refusals: [],
+      toValue: () => null,
     });
   }
 

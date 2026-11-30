@@ -160,6 +160,7 @@ export const pullOutputSchema = z.object({
   cursor: z.number().int(),
   reached: z.number().int(),
   more: z.boolean(),
+  directory: z.number().int().min(0).nullable().default(null),
 });
 
 export const syncContract = {

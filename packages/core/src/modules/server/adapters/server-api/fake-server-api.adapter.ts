@@ -1,6 +1,7 @@
 import { FakeAccessLinks } from "@repo/core/modules/server/adapters/server-api/fake-access-links.fixture";
 import { FakeConversationShelf } from "@repo/core/modules/server/adapters/server-api/fake-conversation-shelf.fixture";
 import { FakeDocumentShelf } from "@repo/core/modules/server/adapters/server-api/fake-document-shelf.fixture";
+import { FakeMemberDirectory } from "@repo/core/modules/server/adapters/server-api/fake-member-directory.fixture";
 import { FakeMutationLedger } from "@repo/core/modules/server/adapters/server-api/fake-mutation-ledger.fixture";
 import {
   BUSY,
@@ -27,7 +28,6 @@ import type {
   Account,
   Aimed,
   Granted,
-  ScriptedMember,
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
 import type {
   AcceptAccessLinkInput,
@@ -71,8 +71,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
   private readonly signedOutDevices = new Set<string>();
   private readonly joined: Account[] = [];
   private readonly newPasswords = new Map<string, string>();
-  private readonly removedMembers = new Set<string>();
-  private readonly resetMembers = new Set<string>();
+  private readonly members = new FakeMemberDirectory();
   private readonly links = new FakeAccessLinks();
   private readonly ledger = new FakeMutationLedger((orgId, hash) =>
     this.shelf.has(orgId, hash),
@@ -118,6 +117,19 @@ export class FakeServerApiAdapter implements ServerApiPort {
       ok: true,
       value: identityOf(script, account),
     }));
+  }
+
+  public async renameAccount(
+    session: SessionKey,
+    name: string,
+  ): Promise<ServerAnswer<null>> {
+    return this.asMember(session, ({ script, account }) => {
+      const member = script.members.find(
+        ({ email }) => email === account.email,
+      );
+      if (member !== undefined) this.members.rename(member, name);
+      return { ok: true, value: null };
+    });
   }
 
   public async listDevices(
@@ -196,12 +208,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
     if ("failure" in actor) {
       return actor;
     }
-    return {
-      ok: true,
-      value: actor.script.members
-        .filter(({ id }) => !this.removedMembers.has(id))
-        .map((member) => ({ ...member, deviceCount: this.devicesOf(member) })),
-    };
+    return { ok: true, value: this.members.listed(actor.script.members) };
   }
 
   public async listMemberDirectory(
@@ -209,9 +216,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
   ): Promise<ServerAnswer<DirectoryMember[]>> {
     return this.asMember(session, ({ script }) => ({
       ok: true,
-      value: script.members
-        .filter(({ id }) => !this.removedMembers.has(id))
-        .map(({ id, name }) => ({ id, name })),
+      value: this.members.directory(script.members),
     }));
   }
 
@@ -220,7 +225,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
     memberId: string,
   ): Promise<ServerAnswer<DevicesSignedOut, MemberRefusal>> {
     const target = await this.target(session, memberId);
-    return this.signOutMember(target, this.removedMembers);
+    return this.signOutMember(target, "removed");
   }
 
   public async resetMemberPassword(
@@ -228,7 +233,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
     memberId: string,
   ): Promise<ServerAnswer<DevicesSignedOut, MemberRefusal>> {
     const target = await this.target(session, memberId);
-    return this.signOutMember(target, this.resetMembers);
+    return this.signOutMember(target, "reset");
   }
 
   public async createInvitationLink(
@@ -295,7 +300,10 @@ export class FakeServerApiAdapter implements ServerApiPort {
   ): Promise<ServerAnswer<PullResult>> {
     return this.asMember(session, ({ script }) => ({
       ok: true,
-      value: this.ledger.pull(script.organisationId, window),
+      value: {
+        ...this.ledger.pull(script.organisationId, window),
+        directory: this.members.directoryNumber,
+      },
     }));
   }
 
@@ -393,7 +401,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
     }
     const member =
       actor.script.members.find(
-        ({ id }) => id === memberId && !this.removedMembers.has(id),
+        ({ id }) => id === memberId && !this.members.isRemoved(id),
       ) ?? null;
     if (member === null) {
       return MEMBER_GONE;
@@ -405,24 +413,16 @@ export class FakeServerApiAdapter implements ServerApiPort {
 
   private signOutMember(
     target: Aimed | Denied | typeof MEMBER_GONE,
-    into: Set<string>,
+    why: "removed" | "reset",
   ): ServerAnswer<DevicesSignedOut, MemberRefusal> {
-    if ("failure" in target) {
-      return target;
-    }
-    const devicesSignedOut = this.devicesOf(target.member);
-    into.add(target.member.id);
-    return { ok: true, value: { devicesSignedOut } };
-  }
-
-  private devicesOf({ id, deviceCount }: ScriptedMember): number {
-    return this.resetMembers.has(id) ? 0 : deviceCount;
+    return "failure" in target
+      ? target
+      : { ok: true, value: this.members.signOut(target.member, why) };
   }
 
   private nameOf({ script, account }: Granted): string | null {
-    return (
-      script.members.find(({ email }) => email === account.email)?.name ?? null
-    );
+    const member = script.members.find(({ email }) => email === account.email);
+    return member === undefined ? null : this.members.nameOf(member);
   }
 
   private reset({
@@ -480,7 +480,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
       token === null ||
       script.session === "revoked" ||
       script.members.some(
-        ({ id, email }) => email === token.email && this.removedMembers.has(id),
+        ({ id, email }) => email === token.email && this.members.isRemoved(id),
       )
     ) {
       return null;

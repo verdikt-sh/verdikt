@@ -4,6 +4,12 @@ import { CoreDatabaseModule } from "@repo/core/modules/database/database.module"
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import {
+  ACCOUNT_NAME_PORT,
+  type AccountNamePort,
+} from "@repo/core/modules/server/adapters/account-name/account-name.port";
+import { CliAccountNameAdapter } from "@repo/core/modules/server/adapters/account-name/cli-account-name.adapter";
+import { FakeAccountNameAdapter } from "@repo/core/modules/server/adapters/account-name/fake-account-name.adapter";
+import {
   DEVICE_NAME_PORT,
   type DeviceNamePort,
 } from "@repo/core/modules/server/adapters/device-name/device-name.port";
@@ -23,6 +29,7 @@ import { CreateResetLinkCommandHandler } from "@repo/core/modules/server/command
 import { DismissAccessLinkCommandHandler } from "@repo/core/modules/server/commands/dismiss-access-link/dismiss-access-link.command-handler";
 import { OpenAccessLinkCommandHandler } from "@repo/core/modules/server/commands/open-access-link/open-access-link.command-handler";
 import { RemoveMemberCommandHandler } from "@repo/core/modules/server/commands/remove-member/remove-member.command-handler";
+import { RenameAccountCommandHandler } from "@repo/core/modules/server/commands/rename-account/rename-account.command-handler";
 import { ResetMemberPasswordCommandHandler } from "@repo/core/modules/server/commands/reset-member-password/reset-member-password.command-handler";
 import { RevokeAccessLinkCommandHandler } from "@repo/core/modules/server/commands/revoke-access-link/revoke-access-link.command-handler";
 import { SignOutDeviceCommandHandler } from "@repo/core/modules/server/commands/sign-out-device/sign-out-device.command-handler";
@@ -81,6 +88,21 @@ export class CoreServerModule {
                 }),
           inject: [CoreConfigService, ProcessService, LoggingService],
         },
+        {
+          provide: ACCOUNT_NAME_PORT,
+          useFactory: (
+            config: CoreConfigService,
+            processes: ProcessService,
+            logging: LoggingService,
+          ): AccountNamePort =>
+            config.getAdapterMode() === "fake"
+              ? new FakeAccountNameAdapter()
+              : new CliAccountNameAdapter({
+                  processes,
+                  logger: logging.child({ context: "server" }),
+                }),
+          inject: [CoreConfigService, ProcessService, LoggingService],
+        },
         CoreDatabaseModule.provideTables(SERVER_DB),
         {
           provide: MEMBER_DIRECTORY_REPOSITORY,
@@ -105,6 +127,7 @@ export class CoreServerModule {
         MemberService,
         ListMembersQueryHandler,
         RemoveMemberCommandHandler,
+        RenameAccountCommandHandler,
         ResetMemberPasswordCommandHandler,
         CreateInvitationLinkCommandHandler,
         CreateResetLinkCommandHandler,

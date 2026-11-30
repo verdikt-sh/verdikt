@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import {
   useConnect,
   useRemoveMember,
+  useRenameAccount,
   useSignOutDevice,
 } from "~/api/server.mutations";
 import { useDevices, useMembers, useServer } from "~/api/server.queries";
@@ -14,6 +15,7 @@ import { Page, PageHeader } from "~/components/app-shell/page";
 import { ExportButton } from "~/components/export-button";
 import { SharingPaused } from "~/components/sharing-paused";
 import { SyncAnnouncement } from "~/components/sync-announcement";
+import { AccountNameField } from "~/features/settings/components/account-name-field";
 import {
   type ConnectError,
   ConnectForm,
@@ -107,6 +109,28 @@ function SoloAnnouncement() {
   const announcement = useSyncAnnouncement();
   return (
     <SyncAnnouncement counts={announcement.data ?? null} organisation={null} />
+  );
+}
+
+function AccountName({ name, host }: { name: string; host: string }) {
+  const rename = useRenameAccount();
+  const [refusals, setRefusals] = useState(0);
+  return (
+    <AccountNameField
+      key={refusals}
+      name={name}
+      onRename={(next) => {
+        rename.mutate(
+          { name: next },
+          {
+            onError: (error) => {
+              setRefusals((count) => count + 1);
+              notify(exceptionCodeOf(error) ?? "UNEXPECTED", { server: host });
+            },
+          },
+        );
+      }}
+    />
   );
 }
 
@@ -256,6 +280,9 @@ export function OrganizationContainer({ upload }: OrganizationContainerProps) {
           paused={paused}
           sync={sync}
           onRetry={check}
+          renderName={(name) => (
+            <AccountName name={name} host={connection.server.host} />
+          )}
         />
         {manages &&
           (pause === null ? (

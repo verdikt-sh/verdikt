@@ -90,6 +90,7 @@ import {
   toDeviceList,
   toDevicesSignedOut,
   toDismissAccessLinkCommand,
+  toRenameAccountCommand,
   toGetAccessLinkQuery,
   toGetServerQuery,
   toIssuedAccessLink,
@@ -327,6 +328,11 @@ export const hostRouter = os.router({
         toServerDone(
           await context.commandBus.execute(toDismissAccessLinkCommand()),
         ),
+    ),
+    renameAccount: os.server.renameAccount.handler(async ({ context, input }) =>
+      toServerDone(
+        await context.commandBus.execute(toRenameAccountCommand(input)),
+      ),
     ),
     listMembers: os.server.listMembers.handler(async ({ context }) =>
       toMemberList(await context.queryBus.execute(toListMembersQuery())),

@@ -1,7 +1,7 @@
 import type { ClientContext } from "@orpc/client";
 import type { ContractRouterClient } from "@orpc/contract";
 import type { JsonifiedClient } from "@orpc/openapi-client";
-import type { Account } from "@repo/server-contract/account.contract";
+import type { Account, Member } from "@repo/server-contract/account.contract";
 import type { Compatibility } from "@repo/server-contract/compatibility.contract";
 import type { Devices } from "@repo/server-contract/devices.contract";
 import type { ServerContract } from "@repo/server-contract/index";
@@ -49,6 +49,7 @@ export interface HttpAcceptAccessLinkInput {
   password: string;
   deviceName: string;
   appVersion: string;
+  name: string | null;
 }
 
 export interface ServerHttpClientOptions {
@@ -168,6 +169,17 @@ export class ServerHttpClient {
     });
   }
 
+  public renameAccount(
+    key: HttpSessionKey,
+    name: string,
+  ): Promise<HttpOutcome<Member>> {
+    return this.call({
+      key,
+      send: (client, options) => client.account.rename({ name }, options),
+      schemaOf: (loaded) => loaded.account.memberSchema,
+    });
+  }
+
   public devices(key: HttpSessionKey): Promise<HttpOutcome<Devices>> {
     return this.call({
       key,
@@ -200,15 +212,16 @@ export class ServerHttpClient {
 
   public acceptAccessLink(
     origin: string,
-    { email, ...input }: HttpAcceptAccessLinkInput,
+    { email, name, ...input }: HttpAcceptAccessLinkInput,
   ): Promise<HttpOutcome<AcceptedLink>> {
+    const typed = {
+      ...input,
+      ...(email === null ? {} : { email }),
+      ...(name === null ? {} : { name }),
+    };
     return this.call({
       key: { origin, token: null },
-      send: (client, options) =>
-        client.links.accept(
-          email === null ? input : { ...input, email },
-          options,
-        ),
+      send: (client, options) => client.links.accept(typed, options),
       schemaOf: (loaded) => loaded.links.acceptedLinkSchema,
     });
   }

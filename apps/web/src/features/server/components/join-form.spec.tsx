@@ -30,6 +30,7 @@ async function renderForm(props: Partial<Props> = {}) {
         host="verdikt.northwind.dev"
         invitedBy="Léa Moreau"
         email={null}
+        suggestedName="Sam Rivera"
         pending={false}
         error={null}
         announcement={null}
@@ -95,6 +96,7 @@ it("shows the email the link carries, read only, and starts on Password", async 
   expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
     email: null,
     password: PASSWORD,
+    name: "Sam Rivera",
   });
 });
 
@@ -128,6 +130,7 @@ it("asks only for a new password on a reset link", async () => {
     "For alex@northwind.dev in Northwind on verdikt.northwind.dev. Your old password no longer works.",
   );
   expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Password")).toHaveFocus();
   expect(
     screen.getByRole("button", { name: /Save password and sign in/ }),
@@ -175,7 +178,39 @@ it("sends the typed email and the password on ⌘↵", async () => {
   expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
     email: "sam@northwind.dev",
     password: PASSWORD,
+    name: "Sam Rivera",
   });
+});
+
+it("fills Your name with the name of the Mac's account, and sends the name typed instead", async () => {
+  const { onSubmit } = await renderForm({ email: "ines@northwind.dev" });
+
+  expect(screen.getByLabelText("Your name")).toHaveValue("Sam Rivera");
+  type("Your name", "  Inès Laurent ");
+  type("Password", PASSWORD);
+  type("Confirm password", PASSWORD);
+  fireEvent.keyDown(window, { key: "Enter", code: "Enter", metaKey: true });
+
+  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
+    email: null,
+    password: PASSWORD,
+    name: "Inès Laurent",
+  });
+});
+
+it("asks for a name when Your name is left empty, and sends nothing", async () => {
+  const { onSubmit } = await renderForm({
+    email: "ines@northwind.dev",
+    suggestedName: null,
+  });
+
+  expect(screen.getByLabelText("Your name")).toHaveValue("");
+  type("Password", PASSWORD);
+  type("Confirm password", PASSWORD);
+  fireEvent.keyDown(window, { key: "Enter", code: "Enter", metaKey: true });
+
+  expect(screen.getByText("Enter your name.")).toBeInTheDocument();
+  expect(onSubmit).not.toHaveBeenCalled();
 });
 
 it("greys the button and sends nothing more while it sends", async () => {

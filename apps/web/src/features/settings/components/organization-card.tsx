@@ -1,5 +1,6 @@
 import type { ServerConnection } from "@repo/sdk";
 import { Check, CloudOff, RotateCw, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { OrganisationTile } from "~/components/organisation-tile";
 import { Button } from "~/components/ui/button";
@@ -20,6 +21,7 @@ type OrganizationCardProps = {
   paused: boolean;
   sync: OrganizationSync;
   onRetry: () => void;
+  renderName: (name: string) => ReactNode;
 };
 
 function changesWait(waiting: number, until: string): string | null {
@@ -57,6 +59,7 @@ export function OrganizationCard({
   paused,
   sync,
   onRetry,
+  renderName,
 }: OrganizationCardProps) {
   const { organisation, server, account } = connection;
   const pausedWait = changesWait(sync.waiting, "once they match");
@@ -135,6 +138,14 @@ export function OrganizationCard({
           {ROLE_LABELS[account.role]}
         </span>
       </SettingsRow>
+      {account.name !== null && (
+        <SettingsRow
+          title="Your name"
+          description="Your team sees it on your comments."
+        >
+          {renderName(account.name)}
+        </SettingsRow>
+      )}
     </Card>
   );
 }

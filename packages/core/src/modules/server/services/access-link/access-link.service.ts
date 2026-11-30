@@ -2,6 +2,10 @@ import { Inject, Injectable } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { SecretStoreService } from "@repo/core/modules/secret-store/secret-store.service";
 import {
+  ACCOUNT_NAME_PORT,
+  type AccountNamePort,
+} from "@repo/core/modules/server/adapters/account-name/account-name.port";
+import {
   DEVICE_NAME_PORT,
   type DeviceNamePort,
 } from "@repo/core/modules/server/adapters/device-name/device-name.port";
@@ -61,9 +65,12 @@ function openedKindOf({ kind }: OpenedAccessLink): AccessLinkKind {
 export class AccessLinkService {
   private pending: Pending | null = null;
 
+  #suggestedName: Promise<string | null> | null = null;
+
   public constructor(
     @Inject(SERVER_API_PORT) private readonly api: ServerApiPort,
     @Inject(DEVICE_NAME_PORT) private readonly deviceNames: DeviceNamePort,
+    @Inject(ACCOUNT_NAME_PORT) private readonly accountNames: AccountNamePort,
     private readonly server: ServerService,
     private readonly secrets: SecretStoreService,
     private readonly config: CoreConfigService,
@@ -115,6 +122,11 @@ export class AccessLinkService {
     await this.exchange({ pending, origin, link, answer });
   }
 
+  public suggestedName(): Promise<string | null> {
+    this.#suggestedName ??= this.accountNames.read();
+    return this.#suggestedName;
+  }
+
   public dismiss(): void {
     this.pending = null;
   }
@@ -148,6 +160,7 @@ export class AccessLinkService {
           token: pending.opened.token,
           email: answer.email,
           password: answer.password,
+          name: answer.name ?? null,
           deviceName: await this.deviceNames.read(),
           appVersion: this.config.getAppVersion(),
         }),

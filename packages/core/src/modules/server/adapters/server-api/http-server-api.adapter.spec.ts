@@ -393,6 +393,7 @@ describe("HttpServerApiAdapter on the wire", () => {
         password: "correct-horse-battery",
         deviceName: "Mac",
         appVersion: "0.1.0",
+        name: null,
       }),
     ).resolves.toEqual({ ok: true, value: { token: TOKEN } });
     expect(seen[0]?.url).toBe("/api/v1/links/accept");
@@ -424,6 +425,7 @@ describe("HttpServerApiAdapter on the wire", () => {
           password: "correct-horse-battery",
           deviceName: "Mac",
           appVersion: "0.1.0",
+          name: null,
         }),
       ).resolves.toEqual({ ok: false, failure: "refused", reason });
     },

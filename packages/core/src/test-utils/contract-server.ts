@@ -106,6 +106,16 @@ function routerOf(api: ServerApiPort) {
           deviceId: CONTRACT_SERVER_DEVICE_ID,
         };
       }),
+      rename: os.account.rename.handler(async ({ context, input }) => {
+        valueOf(await api.renameAccount(keyOf(context), input.name));
+        const identity = valueOf(await api.me(keyOf(context)));
+        return {
+          id: identity.memberId ?? identity.email,
+          name: input.name,
+          email: identity.email,
+          role: identity.role,
+        };
+      }),
     },
     devices: {
       list: os.devices.list.handler(async ({ context }) => ({
@@ -173,9 +183,11 @@ function routerOf(api: ServerApiPort) {
         };
       }),
       accept: os.links.accept.handler(async ({ context, input, errors }) => {
+        const { name, ...typed } = input;
         const answer = await api.acceptAccessLink(context.origin, {
-          ...input,
+          ...typed,
           email: input.email ?? null,
+          name: name ?? null,
         });
         if (!answer.ok && answer.failure === "refused") {
           const refusals = {

@@ -388,9 +388,17 @@ describe("SyncPullService, run by the sync engine", () => {
     const { cursor: reached } = await pullAll({ after: 0, limit: 500 });
     const pulls = vi.mocked(server.pullChanges);
     pulls
-      .mockResolvedValueOnce({ ...pageOf(before, [outside]), more: true })
+      .mockResolvedValueOnce({
+        ...pageOf(before, [outside]),
+        more: true,
+        directory: null,
+      })
       .mockResolvedValueOnce(pageOf(before + 1, [back]))
-      .mockResolvedValueOnce({ ...pageOf(0, [outside]), more: true })
+      .mockResolvedValueOnce({
+        ...pageOf(0, [outside]),
+        more: true,
+        directory: null,
+      })
       .mockResolvedValueOnce({ ...pageOf(1, [back]), cursor: reached });
     const asked = pulls.mock.calls.length;
 
@@ -477,6 +485,7 @@ describe("SyncPullService, run by the sync engine", () => {
       cursor: before + 5,
       reached: before + 5,
       more: false,
+      directory: null,
     });
 
     await renamedElsewhere("Renamed elsewhere");
@@ -501,6 +510,7 @@ describe("SyncPullService, run by the sync engine", () => {
       cursor: before + 1,
       reached: before + 1,
       more: false,
+      directory: null,
     });
 
     await renamedElsewhere("Renamed elsewhere");
@@ -715,7 +725,7 @@ function pageOf(
     seq: after + index + 1,
   }));
   const last = after + rows.length;
-  return { changes, cursor: last, reached: last, more: false };
+  return { changes, cursor: last, reached: last, more: false, directory: null };
 }
 
 function theirTask(
@@ -781,5 +791,6 @@ function pageOfOne(all: PullResult): PullResult {
     cursor: first.seq,
     reached: all.reached,
     more: all.changes.length > 1,
+    directory: all.directory,
   };
 }

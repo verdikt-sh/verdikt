@@ -19,3 +19,5 @@ The user leaves comments on passages of a task's Markdown documents, for an agen
 Set aside: one table with the comments in a JSON column of the thread (two people answering one thread would overwrite each other); an `author` column beside `owner` (two ids for one person); a stored tombstone or outdated flag (a value that can disagree with the rows and the document it is worked out from); a Postgres migration now (no server reads the tables yet).
 
 [ADR-0104](0104-the-rows-of-other-members-are-kept-apart-from-what-this-mac-writes.md) replaces, for the rows of other members, the sentence saying a thread is a row of `comment_thread`: theirs live in tables of their own.
+
+[ADR-0133](0133-a-comment-author-is-named-by-their-account-on-the-server.md) replaces the sentence on the name shown beside a comment: every author is named by their account on the server, and the current author is `You` in solo.

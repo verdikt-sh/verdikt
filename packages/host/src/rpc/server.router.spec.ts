@@ -170,7 +170,7 @@ describe("server access link procedures over a message port", () => {
 
   async function codeOfAccept(email: string | null): Promise<string> {
     const { error } = await safe(
-      client.server.acceptAccessLink({ email, password: PASSWORD }),
+      client.server.acceptAccessLink({ email, password: PASSWORD, name: null }),
     );
     return codeOf(error);
   }
@@ -178,6 +178,7 @@ describe("server access link procedures over a message port", () => {
   it("answers no access link until the page opens one", async () => {
     await expect(client.server.getAccessLink()).resolves.toEqual({
       link: null,
+      suggestedName: null,
     });
   });
 
@@ -196,6 +197,7 @@ describe("server access link procedures over a message port", () => {
         invitedBy: "Léa Moreau",
         email: null,
       },
+      suggestedName: "Alex Martin",
     });
   });
 
@@ -220,6 +222,7 @@ describe("server access link procedures over a message port", () => {
         invitedBy: null,
         email: null,
       },
+      suggestedName: "Alex Martin",
     });
   });
 
@@ -230,6 +233,7 @@ describe("server access link procedures over a message port", () => {
       client.server.acceptAccessLink({
         email: "sam@northwind.dev",
         password: PASSWORD,
+        name: "Sam Rivera",
       }),
     ).resolves.toBeNull();
 
@@ -241,6 +245,7 @@ describe("server access link procedures over a message port", () => {
     });
     await expect(client.server.getAccessLink()).resolves.toEqual({
       link: null,
+      suggestedName: null,
     });
   });
 
@@ -251,6 +256,7 @@ describe("server access link procedures over a message port", () => {
 
     await expect(client.server.getAccessLink()).resolves.toEqual({
       link: null,
+      suggestedName: null,
     });
   });
 
@@ -258,7 +264,25 @@ describe("server access link procedures over a message port", () => {
     await client.server.openAccessLink(INVITATION);
 
     const { error } = await safe(
-      client.server.acceptAccessLink({ email: null, password: "short" }),
+      client.server.acceptAccessLink({
+        email: null,
+        password: "short",
+        name: null,
+      }),
+    );
+
+    expect(codeOf(error)).toBe("BAD_REQUEST");
+  });
+
+  it("refuses an empty name before it reaches the server", async () => {
+    await client.server.openAccessLink(INVITATION);
+
+    const { error } = await safe(
+      client.server.acceptAccessLink({
+        email: "sam@northwind.dev",
+        password: PASSWORD,
+        name: "   ",
+      }),
     );
 
     expect(codeOf(error)).toBe("BAD_REQUEST");
@@ -544,7 +568,7 @@ describe("server procedures over a message port", () => {
           origin: "https://verdikt.northwind.dev",
           host: "verdikt.northwind.dev",
         },
-        account: { email: "alex@northwind.dev", role: "member" },
+        account: { email: "alex@northwind.dev", role: "member", name: null },
         link: "reachable",
         incompatibility: null,
       },

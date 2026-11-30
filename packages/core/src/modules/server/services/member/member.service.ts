@@ -14,6 +14,10 @@ import {
   type Refusals,
   ServerService,
 } from "@repo/core/modules/server/server.service";
+import {
+  type DirectoryAccess,
+  MemberDirectoryService,
+} from "@repo/core/modules/server/services/member-directory/member-directory.service";
 import type { ListedMember } from "@repo/core/modules/server/services/member/member.types";
 
 function notAllowed(): ServerNotAllowedException {
@@ -33,7 +37,19 @@ export class MemberService {
   public constructor(
     @Inject(SERVER_API_PORT) private readonly api: ServerApiPort,
     private readonly server: ServerService,
+    private readonly directory: MemberDirectoryService,
   ) {}
+
+  public async rename(name: string): Promise<void> {
+    await this.server.call(
+      (session) => this.api.renameAccount(session, name),
+      {},
+    );
+    const access = await this.directoryAccess();
+    if (access !== null) {
+      await this.directory.reread(access);
+    }
+  }
 
   public async list(): Promise<ListedMember[]> {
     const members = await this.server.call(
@@ -80,5 +96,11 @@ export class MemberService {
       (session) => this.api.revokeAccessLink(session, linkId),
       { forbidden: notAllowed, "link-unknown": () => ({ value: null }) },
     );
+  }
+
+  private async directoryAccess(): Promise<DirectoryAccess | null> {
+    const session = await this.server.current();
+    const incompatibility = await this.server.incompatibility();
+    return this.directory.accessOf(session, incompatibility === null);
   }
 }

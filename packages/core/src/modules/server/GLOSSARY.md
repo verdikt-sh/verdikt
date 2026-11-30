@@ -1,6 +1,6 @@
 # Server
 
-The organisation's server, as this Mac sees it: the session that connects the app to it, and whether the app and the server can still work together. `ServerService` connects and disconnects the app, keeps the session in the secret store through `SessionSecretService`, which reads it and writes it one change at a time, and learns the link at each call; `AccessLinkService` holds the access link the page opened and exchanges it for a session; `MemberService` lists, removes and resets the members, and issues and revokes their access links; `MemberDirectoryService` keeps the **Member directory** of the organisation, which `ServerService.memberNames()`, `members()` and `learnMembers()` serve to the other modules; `GetServerQuery`, `ListDevicesQuery`, `ConnectServerCommand`, `CheckServerCommand`, `SignOutDeviceCommand`, `GetAccessLinkQuery`, `OpenAccessLinkCommand`, `AcceptAccessLinkCommand`, `DismissAccessLinkCommand`, `ListMembersQuery`, `RemoveMemberCommand`, `ResetMemberPasswordCommand`, `CreateInvitationLinkCommand`, `CreateResetLinkCommand` and `RevokeAccessLinkCommand` serve the page; `CompatibilityDomainService` compares the two sides' floors, `ServerAnswerDomainService` turns a refused or unreachable answer into the value or the exception each call names for it, and `ServerApiPort` is how the app calls the server. `ServerService.putDocument`, `listDocuments` and `readDocument` carry the content of documents for the `sync` module, under the same session (ADR-0100). `ServerFeaturesService` keeps the features a compatible server named when the app connected to it, then at each check, forgotten with the session, which `ServerService.offers` reads; `ServerService.putConversationChunk` sends a chunk of a conversation copy for the `conversation-upload` module under the same session. `ServerService` publishes `ServerStateChangedEvent` when the session or the link changes, and `ServerCheckedEvent` after each check of the server. `MemberDirectoryChangedEvent` announces that a refresh of the **Member directory** changed who is listed or how they are named.
+The organisation's server, as this Mac sees it: the session that connects the app to it, and whether the app and the server can still work together. `ServerService` connects and disconnects the app, keeps the session in the secret store through `SessionSecretService`, which reads it and writes it one change at a time, and learns the link at each call; `AccessLinkService` holds the access link the page opened and exchanges it for a session; `MemberService` lists, removes and resets the members, and issues and revokes their access links; `MemberDirectoryService` keeps the **Member directory** of the organisation, which `ServerService.memberNames()`, `members()` and `learnMembers()` serve to the other modules; `GetServerQuery`, `ListDevicesQuery`, `ConnectServerCommand`, `CheckServerCommand`, `SignOutDeviceCommand`, `GetAccessLinkQuery`, `OpenAccessLinkCommand`, `AcceptAccessLinkCommand`, `RenameAccountCommand`, `DismissAccessLinkCommand`, `ListMembersQuery`, `RemoveMemberCommand`, `ResetMemberPasswordCommand`, `CreateInvitationLinkCommand`, `CreateResetLinkCommand` and `RevokeAccessLinkCommand` serve the page; `CompatibilityDomainService` compares the two sides' floors, `ServerAnswerDomainService` turns a refused or unreachable answer into the value or the exception each call names for it, and `ServerApiPort` is how the app calls the server. `ServerService.putDocument`, `listDocuments` and `readDocument` carry the content of documents for the `sync` module, under the same session (ADR-0100). `ServerFeaturesService` keeps the features a compatible server named when the app connected to it, then at each check, forgotten with the session, which `ServerService.offers` reads; `ServerService.putConversationChunk` sends a chunk of a conversation copy for the `conversation-upload` module under the same session. `ServerService` publishes `ServerStateChangedEvent` when the session or the link changes, and `ServerCheckedEvent` after each check of the server. `MemberDirectoryChangedEvent` announces that a refresh of the **Member directory** changed who is listed or how they are named. `ServerService.pullChanges` hands the **Directory number** of each pull to `MemberDirectoryService.follow`, which reads the directory again when it moved. `AccountNamePort` reads the full name of the macOS account, which `GetAccessLinkQuery` serves as the name Join suggests (ADR-0133).
 
 ## Language
 
@@ -29,7 +29,7 @@ The team that owns the server, whose name the app shows once connected.
 _Avoid_: company, workspace, tenant
 
 **Account**:
-The email and role the session signed in with.
+The email and role the session signed in with, and the name the member chose, which only they change.
 _Avoid_: user, profile
 
 **Role**:
@@ -43,6 +43,10 @@ _Avoid_: teammate, seat, colleague
 **Member directory**:
 The id and name of every member of the organisation, as this Mac last learned them from the server. A member the server no longer lists stays in it, so their comments still show their name.
 _Avoid_: colleague list, roster, address book
+
+**Directory number**:
+A number that moves each time a member renames themself, so this Mac knows to read the **Member directory** again.
+_Avoid_: directory version, rename counter
 
 **Access link**:
 A link the server issues once, as an invitation, a first admin's link or a reset, that lets one person set or replace their password and opens a session.

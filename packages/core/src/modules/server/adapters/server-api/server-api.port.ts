@@ -70,6 +70,7 @@ export type AcceptAccessLinkInput = {
   password: string;
   deviceName: string;
   appVersion: string;
+  name: string | null;
 };
 
 export type Member = {
@@ -136,6 +137,7 @@ export type PullResult = {
   cursor: number;
   reached: number;
   more: boolean;
+  directory: number | null;
 };
 
 export type DocumentKind = "markdown" | "html";
@@ -193,6 +195,7 @@ export interface ServerApiPort {
     input: SignInInput,
   ): Promise<ServerAnswer<{ token: string }, SignInRefusal>>;
   me(session: SessionKey): Promise<ServerAnswer<ServerIdentity>>;
+  renameAccount(session: SessionKey, name: string): Promise<ServerAnswer<null>>;
   listDevices(session: SessionKey): Promise<ServerAnswer<Device[]>>;
   signOutDevice(
     session: SessionKey,

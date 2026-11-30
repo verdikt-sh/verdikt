@@ -6,6 +6,8 @@ import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import type { SecretCipher } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import { ACCOUNT_NAME_PORT } from "@repo/core/modules/server/adapters/account-name/account-name.port";
+import { FakeAccountNameAdapter } from "@repo/core/modules/server/adapters/account-name/fake-account-name.adapter";
 import { DEVICE_NAME_PORT } from "@repo/core/modules/server/adapters/device-name/device-name.port";
 import { FakeDeviceNameAdapter } from "@repo/core/modules/server/adapters/device-name/fake-device-name.adapter";
 import { FakeServerApiAdapter } from "@repo/core/modules/server/adapters/server-api/fake-server-api.adapter";
@@ -28,7 +30,7 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 import { AccessLinkService } from "@repo/core/modules/server/services/access-link/access-link.service";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapters";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SERVER = "https://verdikt.northwind.dev";
 
@@ -110,6 +112,7 @@ describe("AccessLinkService", () => {
   let module: TestingModule;
   let links: AccessLinkService;
   let server: ServerService;
+  let accountName: FakeAccountNameAdapter;
 
   async function script(changes: Partial<FakeServerScriptInput> = {}) {
     await writeFile(scriptFile, JSON.stringify({ ...SCRIPT, ...changes }));
@@ -125,6 +128,7 @@ describe("AccessLinkService", () => {
     await script();
     cipher = new StubCipher();
     api = new CountingServer(scriptFile);
+    accountName = new FakeAccountNameAdapter("Sam Rivera");
     ({ module } = await createCoreTestingModule({
       dialect: new InMemoryDatabaseDialectAdapter(),
       env: {
@@ -140,6 +144,10 @@ describe("AccessLinkService", () => {
       overrides: [
         { provide: SERVER_API_PORT, useValue: api },
         { provide: DEVICE_NAME_PORT, useValue: new FakeDeviceNameAdapter() },
+        {
+          provide: ACCOUNT_NAME_PORT,
+          useValue: accountName,
+        },
       ],
     }));
     await module.init();
@@ -258,7 +266,11 @@ describe("AccessLinkService", () => {
 
     await expect(links.current()).resolves.toMatchObject({ state: "expired" });
     await expect(
-      links.accept({ email: "sam@northwind.dev", password: PASSWORD }),
+      links.accept({
+        email: "sam@northwind.dev",
+        password: PASSWORD,
+        name: null,
+      }),
     ).rejects.toThrow(ServerAccessLinkSpentException);
   });
 
@@ -283,7 +295,11 @@ describe("AccessLinkService", () => {
   it("exchanges an invitation for a session, then forgets the link", async () => {
     open("invitation");
 
-    await links.accept({ email: "sam@northwind.dev", password: PASSWORD });
+    await links.accept({
+      email: "sam@northwind.dev",
+      password: PASSWORD,
+      name: null,
+    });
 
     await expect(server.current()).resolves.toMatchObject({
       organisation: "Northwind",
@@ -294,10 +310,35 @@ describe("AccessLinkService", () => {
     await expect(links.current()).resolves.toBeNull();
   });
 
+  it("sends the name the newcomer typed with the acceptance", async () => {
+    const accepting = vi.spyOn(api, "acceptAccessLink");
+    open("invitation");
+
+    await links.accept({
+      email: "sam@northwind.dev",
+      password: PASSWORD,
+      name: "Sam R.",
+    });
+
+    expect(accepting).toHaveBeenCalledWith(
+      SERVER,
+      expect.objectContaining({ name: "Sam R." }),
+    );
+  });
+
+  it("suggests the name of the macOS account to a newcomer, read once", async () => {
+    const read = vi.spyOn(accountName, "read");
+
+    await expect(links.suggestedName()).resolves.toBe("Sam Rivera");
+    await expect(links.suggestedName()).resolves.toBe("Sam Rivera");
+
+    expect(read).toHaveBeenCalledOnce();
+  });
+
   it("uses the email the link carries", async () => {
     open("named-invitation");
 
-    await links.accept({ email: null, password: PASSWORD });
+    await links.accept({ email: null, password: PASSWORD, name: null });
 
     await expect(server.current()).resolves.toMatchObject({
       email: "ines@northwind.dev",
@@ -309,7 +350,11 @@ describe("AccessLinkService", () => {
     open("invitation");
 
     await expect(
-      links.accept({ email: "sam@northwind.dev", password: PASSWORD }),
+      links.accept({
+        email: "sam@northwind.dev",
+        password: PASSWORD,
+        name: null,
+      }),
     ).rejects.toThrow(ServerKeychainUnavailableException);
 
     await expect(links.current()).resolves.toMatchObject({ state: "valid" });
@@ -329,10 +374,15 @@ describe("AccessLinkService", () => {
       password: PASSWORD,
       deviceName: "MacBook Pro",
       appVersion: "0.1.0",
+      name: null,
     };
     await api.acceptAccessLink(SERVER, lost);
 
-    await links.accept({ email: "sam@northwind.dev", password: PASSWORD });
+    await links.accept({
+      email: "sam@northwind.dev",
+      password: PASSWORD,
+      name: null,
+    });
 
     await expect(server.current()).resolves.toMatchObject({
       email: "sam@northwind.dev",
@@ -349,12 +399,14 @@ describe("AccessLinkService", () => {
       password: PASSWORD,
       deviceName: "MacBook Pro",
       appVersion: "0.1.0",
+      name: null,
     });
 
     await expect(
       links.accept({
         email: "sam@northwind.dev",
         password: "another-password",
+        name: null,
       }),
     ).rejects.toThrow(ServerAccessLinkSpentException);
 
@@ -381,9 +433,9 @@ describe("AccessLinkService", () => {
     async ({ email, error }) => {
       open("invitation");
 
-      await expect(links.accept({ email, password: PASSWORD })).rejects.toThrow(
-        error,
-      );
+      await expect(
+        links.accept({ email, password: PASSWORD, name: null }),
+      ).rejects.toThrow(error);
 
       await expect(links.current()).resolves.toMatchObject({ state: "valid" });
     },
@@ -408,7 +460,11 @@ describe("AccessLinkService", () => {
       await script({ answers });
 
       await expect(
-        links.accept({ email: "sam@northwind.dev", password: PASSWORD }),
+        links.accept({
+          email: "sam@northwind.dev",
+          password: PASSWORD,
+          name: null,
+        }),
       ).rejects.toThrow(error);
 
       await expect(links.current()).resolves.toMatchObject({ state: "valid" });
@@ -417,7 +473,11 @@ describe("AccessLinkService", () => {
 
   it("refuses to accept when no link waits", async () => {
     await expect(
-      links.accept({ email: "sam@northwind.dev", password: PASSWORD }),
+      links.accept({
+        email: "sam@northwind.dev",
+        password: PASSWORD,
+        name: null,
+      }),
     ).rejects.toThrow(ServerAccessLinkSpentException);
   });
 
@@ -430,10 +490,11 @@ describe("AccessLinkService", () => {
       password: PASSWORD,
       deviceName: "MacBook Pro",
       appVersion: "0.1.0",
+      name: null,
     });
 
     await expect(
-      links.accept({ email: null, password: PASSWORD }),
+      links.accept({ email: null, password: PASSWORD, name: null }),
     ).rejects.toThrow(ServerAccessLinkSpentException);
 
     await expect(links.current()).resolves.toMatchObject({ state: "used" });
@@ -447,7 +508,11 @@ describe("AccessLinkService", () => {
     });
     open("invitation");
 
-    await links.accept({ email: "sam@northwind.dev", password: PASSWORD });
+    await links.accept({
+      email: "sam@northwind.dev",
+      password: PASSWORD,
+      name: null,
+    });
 
     await expect(server.current()).resolves.toMatchObject({
       email: "sam@northwind.dev",
@@ -457,7 +522,7 @@ describe("AccessLinkService", () => {
   it("signs a member in again through a reset link", async () => {
     open("reset", "reset");
 
-    await links.accept({ email: null, password: PASSWORD });
+    await links.accept({ email: null, password: PASSWORD, name: null });
 
     await expect(server.current()).resolves.toMatchObject({
       email: "alex@northwind.dev",

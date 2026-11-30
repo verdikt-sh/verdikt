@@ -79,6 +79,7 @@ describe("who may call what on the server", () => {
 
   const callsWithoutSession: Record<string, () => Promise<unknown>> = {
     "account.me": () => anonymous.account.me(),
+    "account.rename": () => anonymous.account.rename({ name: "Someone" }),
     "links.createInvitation": () => anonymous.links.createInvitation({}),
     "links.createReset": () =>
       anonymous.links.createReset({ memberId: SOMEONE }),

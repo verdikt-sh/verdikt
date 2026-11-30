@@ -8,7 +8,7 @@ export interface GetServerResponseDto {
   connection: {
     organisation: { name: string };
     server: { origin: string; host: string };
-    account: { email: string; role: ServerRole };
+    account: { email: string; role: ServerRole; name: string | null };
     link: ServerLink;
     incompatibility: ServerIncompatibility | null;
   } | null;

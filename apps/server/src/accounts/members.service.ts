@@ -6,9 +6,21 @@ import {
   AccountRepository,
   type MemberWithDevices,
 } from "~/accounts/database/account.repository";
+import { MemberRepository } from "~/accounts/database/member.repository";
 import { MemberNotFoundException } from "~/accounts/domain/accounts.exceptions";
+import { MemberNameVO } from "~/accounts/domain/member/member-name.vo";
 import type { MemberEntity } from "~/accounts/domain/member/member.entity";
 import { PasswordRemoval } from "~/auth/password-removal";
+
+export interface Renamed {
+  member: MemberEntity;
+  changed: boolean;
+}
+
+export interface MemberRenaming {
+  memberId: string;
+  name: string;
+}
 
 export interface MemberAction {
   actorId: string;
@@ -36,7 +48,32 @@ export class MembersService {
   public constructor(
     private readonly accounts: AccountRepository,
     private readonly clock: ClockService,
+    private readonly memberRows: MemberRepository,
   ) {}
+
+  public async find(memberId: string): Promise<MemberEntity | null> {
+    return this.memberRows.find(memberId);
+  }
+
+  public async rename({ memberId, name }: MemberRenaming): Promise<Renamed> {
+    const typed = MemberNameVO.from(name).value;
+    const before = await this.memberRows.find(memberId);
+    if (before === null) {
+      throw new MemberNotFoundException();
+    }
+    if (before.name === typed) {
+      return { member: before, changed: false };
+    }
+    const member = await this.memberRows.rename({
+      memberId,
+      name: typed,
+      at: this.clock.now(),
+    });
+    if (member === null) {
+      throw new MemberNotFoundException();
+    }
+    return { member, changed: true };
+  }
 
   public async list(): Promise<MemberWithDevices[]> {
     const members = await this.accounts.listMembers(this.clock.now());
@@ -79,7 +116,7 @@ export class MembersService {
     actorId,
     memberId,
   }: MemberAction): Promise<MemberEntity> {
-    const member = await this.accounts.findMember(memberId);
+    const member = await this.memberRows.find(memberId);
     if (member === null) {
       throw new MemberNotFoundException();
     }

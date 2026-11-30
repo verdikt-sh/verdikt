@@ -1,4 +1,4 @@
-import { accessLinkPasswordSchema } from "@repo/sdk";
+import { accessLinkPasswordSchema, memberNameSchema } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -10,7 +10,11 @@ import { Field, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { useConfirm } from "~/hooks/use-confirm";
 
-export type JoinValues = { email: string | null; password: string };
+export type JoinValues = {
+  email: string | null;
+  password: string;
+  name: string | null;
+};
 
 export type JoinError = {
   field: "email" | "form";
@@ -24,6 +28,7 @@ type JoinFormProps = {
   host: string;
   invitedBy: string | null;
   email: string | null;
+  suggestedName: string | null;
   pending: boolean;
   error: JoinError | null;
   announcement: ReactNode;
@@ -36,15 +41,21 @@ type JoinFieldProps = {
   label: string;
   error: string | undefined;
   inputRef?: React.Ref<HTMLInputElement> | undefined;
-  type: "email" | "password";
+  type: "email" | "password" | "text";
   autoComplete: string;
   placeholder: string | undefined;
   readOnly?: boolean;
+  maxLength?: number | undefined;
   value: string;
   onChange: (value: string) => void;
 };
 
-type Problems = { email?: string; password?: string; confirm?: string };
+type Problems = {
+  email?: string;
+  name?: string;
+  password?: string;
+  confirm?: string;
+};
 
 const FORM_ERROR_ID = "join-form-error";
 
@@ -120,17 +131,24 @@ function headerOf({
 function problemsOf({
   typesEmail,
   email,
+  typesName,
+  name,
   password,
   confirm,
 }: {
   typesEmail: boolean;
   email: string;
+  typesName: boolean;
+  name: string;
   password: string;
   confirm: string;
 }): Problems {
   const problems: Problems = {};
   if (typesEmail && email.trim() === "") {
     problems.email = "Enter your email.";
+  }
+  if (typesName && !memberNameSchema.safeParse(name).success) {
+    problems.name = "Enter your name.";
   }
   if (!accessLinkPasswordSchema.safeParse(password).success) {
     problems.password =
@@ -149,6 +167,7 @@ export function JoinForm({
   host,
   invitedBy,
   email,
+  suggestedName,
   pending,
   error,
   announcement,
@@ -157,7 +176,9 @@ export function JoinForm({
 }: JoinFormProps) {
   const showsEmail = kind !== "reset";
   const typesEmail = showsEmail && email === null;
+  const typesName = kind !== "reset";
   const [typedEmail, setTypedEmail] = useState("");
+  const [name, setName] = useState(suggestedName ?? "");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [problems, setProblems] = useState<Problems>({});
@@ -177,6 +198,8 @@ export function JoinForm({
     const found = problemsOf({
       typesEmail,
       email: typedEmail,
+      typesName,
+      name,
       password,
       confirm,
     });
@@ -184,7 +207,11 @@ export function JoinForm({
     if (Object.keys(found).length > 0) {
       return;
     }
-    onSubmit({ email: typesEmail ? typedEmail.trim() : null, password });
+    onSubmit({
+      email: typesEmail ? typedEmail.trim() : null,
+      password,
+      name: typesName ? name.trim() : null,
+    });
   };
 
   useConfirm(submit, true);
@@ -220,6 +247,19 @@ export function JoinForm({
             readOnly={!typesEmail}
             value={email ?? typedEmail}
             onChange={setTypedEmail}
+          />
+        )}
+        {typesName && (
+          <JoinField
+            id="join-name"
+            label="Your name"
+            error={problems.name}
+            type="text"
+            autoComplete="name"
+            placeholder="How your team will see you"
+            maxLength={memberNameSchema.maxLength ?? undefined}
+            value={name}
+            onChange={setName}
           />
         )}
         <div className="grid grid-cols-2 gap-3">

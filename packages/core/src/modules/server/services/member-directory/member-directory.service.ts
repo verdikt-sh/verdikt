@@ -24,11 +24,14 @@ export interface DirectoryAccess {
   key: SessionKey;
 }
 
+type Refresh = "failed" | "same" | "changed";
+
 @Injectable()
 export class MemberDirectoryService {
   readonly #refreshed = new Set<string>();
-  readonly #refreshing = new Map<string, Promise<boolean>>();
+  readonly #refreshing = new Map<string, Promise<Refresh>>();
   readonly #asked = new Map<string, Set<string>>();
+  readonly #numbers = new Map<string, number>();
 
   public constructor(
     @Inject(MEMBER_DIRECTORY_REPOSITORY)
@@ -65,6 +68,31 @@ export class MemberDirectoryService {
     }
   }
 
+  public async reread(access: DirectoryAccess): Promise<void> {
+    await this.refresh(access);
+  }
+
+  public async follow(
+    session: ServerSession | null,
+    number: number | null,
+  ): Promise<void> {
+    const access = this.accessOf(session, true);
+    if (access === null || number === null) {
+      return;
+    }
+    const seen = this.#numbers.get(access.orgId);
+    if (seen === number) {
+      return;
+    }
+    this.#numbers.set(access.orgId, number);
+    if (seen === undefined && this.#refreshed.has(access.orgId)) {
+      return;
+    }
+    if ((await this.refresh(access)) === "failed") {
+      this.#numbers.delete(access.orgId);
+    }
+  }
+
   public accessOf(
     session: ServerSession | null,
     compatible: boolean,
@@ -78,9 +106,12 @@ export class MemberDirectoryService {
   }
 
   public async learn(
-    access: DirectoryAccess,
+    access: DirectoryAccess | null,
     owners: ReadonlySet<string>,
   ): Promise<void> {
+    if (access === null) {
+      return;
+    }
     const directory = await this.load(access.orgId);
     const asked = this.askedIn(access.orgId);
     const unknown = [...owners].filter(
@@ -92,14 +123,14 @@ export class MemberDirectoryService {
     for (const owner of unknown) {
       asked.add(owner);
     }
-    if (!(await this.refresh(access))) {
+    if ((await this.refresh(access)) === "failed") {
       for (const owner of unknown) {
         asked.delete(owner);
       }
     }
   }
 
-  private refresh(access: DirectoryAccess): Promise<boolean> {
+  private refresh(access: DirectoryAccess): Promise<Refresh> {
     const running = this.#refreshing.get(access.orgId);
     if (running !== undefined) {
       return running;
@@ -114,14 +145,14 @@ export class MemberDirectoryService {
   private async fetchAndSave({
     orgId,
     key,
-  }: DirectoryAccess): Promise<boolean> {
+  }: DirectoryAccess): Promise<Refresh> {
     try {
       const answer = await this.api.listMemberDirectory(key);
       if (!answer.ok) {
         this.logger.info("the server did not give the member directory", {
           failure: answer.failure,
         });
-        return false;
+        return "failed";
       }
       const directory = await this.load(orgId);
       const changed = directory.refreshed(answer.value, this.clock.now());
@@ -130,12 +161,12 @@ export class MemberDirectoryService {
       if (changed) {
         this.events.publish(new MemberDirectoryChangedEvent(orgId));
       }
-      return true;
+      return changed ? "changed" : "same";
     } catch (error) {
       this.logger.warn("the member directory could not be refreshed", {
         err: error,
       });
-      return false;
+      return "failed";
     }
   }
 

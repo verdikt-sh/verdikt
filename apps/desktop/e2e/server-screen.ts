@@ -150,12 +150,18 @@ export function joinScreen(page: Page): Locator {
   });
 }
 
+const NAME_TYPED_ON_JOIN = "Sam Rivera";
+
 export async function createPassword(
   page: Page,
   values: { email?: string; password: string },
 ): Promise<void> {
   if (values.email !== undefined) {
     await page.getByLabel("Email").fill(values.email);
+  }
+  const name = page.getByLabel("Your name");
+  if ((await name.count()) > 0) {
+    await name.fill(NAME_TYPED_ON_JOIN);
   }
   await page.getByLabel("Password", { exact: true }).fill(values.password);
   await page.getByLabel("Confirm password").fill(values.password);

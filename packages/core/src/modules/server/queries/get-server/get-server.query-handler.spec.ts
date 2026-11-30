@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { CommandBus, CqrsModule, QueryBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import { memberIdOf } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import { CheckServerCommand } from "@repo/core/modules/server/commands/check-server/check-server.command";
 import { ConnectServerCommand } from "@repo/core/modules/server/commands/connect-server/connect-server.command";
 import { GetServerQuery } from "@repo/core/modules/server/queries/get-server/get-server.query";
@@ -12,7 +13,9 @@ import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapters";
 import { withoutComputerName } from "@repo/core/test-utils/server-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
+import { MEMBER_NAMES_FEATURE } from "@repo/server-contract/protocol";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const MUTED = {
   encrypt: () => Promise.resolve(null),
@@ -39,6 +42,7 @@ describe("GetServerQueryHandler", () => {
     await writeFile(scriptFile, JSON.stringify(SCRIPT));
     ({ module } = await createCoreTestingModule({
       dialect: new InMemoryDatabaseDialectAdapter(),
+      migrations: sqliteMigrations,
       env: { VERDIKT_HOST_ADAPTERS: "fake", VERDIKT_APP_VERSION: "0.1.0" },
       imports: [
         CqrsModule.forRoot(),
@@ -79,10 +83,44 @@ describe("GetServerQueryHandler", () => {
           origin: "https://verdikt.northwind.dev",
           host: "verdikt.northwind.dev",
         },
-        account: { email: "alex@northwind.dev", role: "admin" },
+        account: { email: "alex@northwind.dev", role: "admin", name: null },
         link: "reachable",
         incompatibility: null,
       },
+    });
+  });
+
+  it("names the account as the member directory of the organisation does", async () => {
+    await writeFile(
+      scriptFile,
+      JSON.stringify({
+        ...SCRIPT,
+        features: [MEMBER_NAMES_FEATURE],
+        members: [
+          {
+            id: memberIdOf("alex@northwind.dev"),
+            name: "Alex Martin",
+            email: "alex@northwind.dev",
+            role: "admin",
+            deviceCount: 1,
+          },
+        ],
+      }),
+    );
+    await module.get(CommandBus).execute(
+      new ConnectServerCommand({
+        server: "https://verdikt.northwind.dev",
+        email: "alex@northwind.dev",
+        password: "pw",
+      }),
+    );
+
+    await vi.waitFor(async () => {
+      await expect(
+        module.get(QueryBus).execute(new GetServerQuery()),
+      ).resolves.toMatchObject({
+        connection: { account: { name: "Alex Martin" } },
+      });
     });
   });
 

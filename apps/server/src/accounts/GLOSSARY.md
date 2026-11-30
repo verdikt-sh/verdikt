@@ -1,6 +1,6 @@
 # Accounts
 
-Who may use the organisation's server, and how a person gets in: the members, their roles and devices, and the single-use links that let someone set a password. `AccountsService` issues, inspects and accepts links; `MembersService` lists, removes and resets members, and gives the member directory; `DevicesService` lists and signs out a member's devices; `FirstAdminService` issues the first admin's link.
+Who may use the organisation's server, and how a person gets in: the members, their roles and devices, and the single-use links that let someone set a password. `AccountsService` issues, inspects and accepts links; `MembersService` lists, removes, resets and renames members, and gives the member directory; a member renames only themself, and a rename publishes `MemberRenamedEvent` (ADR-0133); `DevicesService` lists and signs out a member's devices; `FirstAdminService` issues the first admin's link.
 
 ## Language
 
@@ -9,7 +9,7 @@ The team that runs this server, with one owner.
 _Avoid_: tenant, workspace, company
 
 **Member**:
-A person with an account in the organization, signed in by email and password.
+A person with an account in the organization, signed in by email and password, under a name they choose on joining and alone may change.
 _Avoid_: user, account holder, seat
 
 **Member directory**:

@@ -189,8 +189,34 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
           cursor: 3,
           reached: 3,
           more: false,
+          directory: 0,
         },
       });
+    });
+
+    it("lets a member rename themself, and moves the directory number of the next pull", async () => {
+      const { api, session } = await signedInAs("member");
+
+      await expect(api.renameAccount(session, "Alex M.")).resolves.toEqual({
+        ok: true,
+        value: null,
+      });
+
+      await expect(api.listMemberDirectory(session)).resolves.toMatchObject({
+        ok: true,
+        value: expect.arrayContaining([{ id: "alex", name: "Alex M." }]),
+      });
+      await expect(
+        api.pullChanges(session, { after: 0, limit: 10 }),
+      ).resolves.toMatchObject({ ok: true, value: { directory: 1 } });
+    });
+
+    it("refuses a rename without a session", async () => {
+      const { api, session } = await signedInAs("member");
+
+      await expect(
+        api.renameAccount({ ...session, token: "forged" }, "Alex M."),
+      ).resolves.toEqual({ ok: false, failure: "unauthorized" });
     });
   },
 );

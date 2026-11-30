@@ -21,6 +21,6 @@ describe("GetCommentAuthorQueryHandler", () => {
     const identity = await bed.module
       .get(PreferenceService)
       .get("localIdentity");
-    expect(author).toEqual({ id: identity?.owner, name: "Alex Martin" });
+    expect(author).toEqual({ id: identity?.owner, name: "You" });
   });
 });

@@ -5,7 +5,12 @@ import { accessMiddleware, signedInMiddleware } from "~/rpc/access.middleware";
 import { conversationsRouter } from "~/rpc/conversations.router";
 import { documentsRouter } from "~/rpc/documents.router";
 import { exceptionMiddleware } from "~/rpc/exception.middleware";
-import { toAccount, toGetAccountQuery } from "~/rpc/mappers/account.mapper";
+import {
+  toAccount,
+  toGetAccountQuery,
+  toRenameMemberCommand,
+  toRenamedMember,
+} from "~/rpc/mappers/account.mapper";
 import {
   toCompatibility,
   toGetCompatibilityQuery,
@@ -64,6 +69,15 @@ export const serverRouter = os.router({
       .handler(async ({ context }) =>
         toAccount(
           await context.queryBus.execute(toGetAccountQuery(context.viewer)),
+        ),
+      ),
+    rename: os.account.rename
+      .use(signedInMiddleware)
+      .handler(async ({ context, input }) =>
+        toRenamedMember(
+          await context.commandBus.execute(
+            toRenameMemberCommand(input, context.viewer),
+          ),
         ),
       ),
   },

@@ -1,8 +1,8 @@
 import { userInfo } from "node:os";
 
-import type { AccountNamePort } from "@repo/core/modules/comment/adapters/account-name/account-name.port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type { ProcessService } from "@repo/core/modules/process/process.service";
+import type { AccountNamePort } from "@repo/core/modules/server/adapters/account-name/account-name.port";
 
 const ID = "/usr/bin/id";
 const READ_TIMEOUT_MS = 1000;

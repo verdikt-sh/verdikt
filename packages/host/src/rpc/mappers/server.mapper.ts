@@ -8,6 +8,7 @@ import { DismissAccessLinkCommand } from "@repo/core/modules/server/commands/dis
 import { OpenAccessLinkCommand } from "@repo/core/modules/server/commands/open-access-link/open-access-link.command";
 import { RemoveMemberCommand } from "@repo/core/modules/server/commands/remove-member/remove-member.command";
 import type { RemoveMemberResponseDto } from "@repo/core/modules/server/commands/remove-member/remove-member.response.dto";
+import { RenameAccountCommand } from "@repo/core/modules/server/commands/rename-account/rename-account.command";
 import { ResetMemberPasswordCommand } from "@repo/core/modules/server/commands/reset-member-password/reset-member-password.command";
 import { RevokeAccessLinkCommand } from "@repo/core/modules/server/commands/revoke-access-link/revoke-access-link.command";
 import { SignOutDeviceCommand } from "@repo/core/modules/server/commands/sign-out-device/sign-out-device.command";
@@ -31,6 +32,7 @@ import type {
   OpenAccessLinkInput,
   OpenedAccessLink,
   PendingAccessLink,
+  RenameAccountInput,
   RevokeAccessLinkInput,
   Server,
   ServerDone,
@@ -62,6 +64,7 @@ export function toServer(server: GetServerResponseDto): Server {
             account: {
               email: server.connection.account.email,
               role: server.connection.account.role,
+              name: server.connection.account.name,
             },
             link: server.connection.link,
             incompatibility:
@@ -148,6 +151,7 @@ export function toPendingAccessLink(
 ): PendingAccessLink {
   return {
     link: pending.link === null ? null : toAccessLink(pending.link),
+    suggestedName: pending.suggestedName,
   };
 }
 
@@ -169,7 +173,14 @@ export function toAcceptAccessLinkCommand(
   return new AcceptAccessLinkCommand({
     email: input.email,
     password: input.password,
+    name: input.name,
   });
+}
+
+export function toRenameAccountCommand(
+  input: RenameAccountInput,
+): RenameAccountCommand {
+  return new RenameAccountCommand({ name: input.name });
 }
 
 export function toDismissAccessLinkCommand(): DismissAccessLinkCommand {

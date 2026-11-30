@@ -63,7 +63,7 @@ describe("CreateCommentThreadCommandHandler", () => {
       comments: [
         {
           id: COMMENT_ID,
-          author: { id: identity?.owner, name: "Alex Martin" },
+          author: { id: identity?.owner, name: "You" },
           body: "Is this still true?",
           createdAt: bed.clock.now(),
           editedAt: null,
