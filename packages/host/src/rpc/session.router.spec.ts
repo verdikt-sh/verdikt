@@ -14,21 +14,17 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
-import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
 import type { HostContract } from "@repo/sdk";
-import { TERMINAL_PORT_FRAME } from "@repo/sdk/electron-bridge";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
 const OTHER_SESSION = "0190a3c2-7b1e-7c00-9000-000000000002";
 const ROOT = "/code/platform";
-const TERMINAL = "0190a3c2-7b1e-7c00-8000-000000000101";
-const BRACKETED_ON = "\u001B[?2004h";
 const SILENT_KEYCHAIN = {
   encrypt: () => Promise.resolve(null),
   decrypt: () => Promise.resolve(null),
@@ -52,9 +48,6 @@ describe("the status of sessions over the host router", () => {
     app.get(SystemService).markReady();
     channel = new MessageChannel();
     const server = new HostRpcServer(hostRouter, () => undefined);
-    server.acceptTerminalPorts((terminalId, port) => {
-      app.get(TerminalService).offerTerminalPort(terminalId, port);
-    });
     server.connect(channel.port2, {
       queryBus: app.get(QueryBus),
       commandBus: app.get(CommandBus),
@@ -273,84 +266,5 @@ describe("the status of sessions over the host router", () => {
     await expect(
       client.session.lastScreen({ sessionId: OTHER_SESSION }),
     ).resolves.toBeNull();
-  });
-
-  describe("a paste into a session", () => {
-    let page: MessageChannel;
-    let output: string;
-
-    beforeEach(async () => {
-      page = new MessageChannel();
-      output = "";
-      page.port1.on("message", (frame: unknown) => {
-        output += String(frame);
-      });
-      channel.port1.postMessage(
-        { type: TERMINAL_PORT_FRAME, terminalId: TERMINAL },
-        [page.port2],
-      );
-      await client.terminal.open({
-        terminalId: TERMINAL,
-        program: "claude",
-        cols: 80,
-        rows: 24,
-        cwd: null,
-        taskId: null,
-        sessionId: SESSION,
-      });
-    });
-
-    afterEach(() => {
-      page.port1.close();
-    });
-
-    async function bracketedPasteOn(): Promise<void> {
-      page.port1.postMessage(BRACKETED_ON);
-      await vi.waitFor(() => {
-        expect(output).toContain(BRACKETED_ON);
-      });
-    }
-
-    it("types the text into the session's claude as one bracketed frame, without sending it", async () => {
-      await bracketedPasteOn();
-
-      await expect(
-        client.session.paste({ sessionId: SESSION, text: "Fix it\nnow" }),
-      ).resolves.toBeNull();
-
-      await vi.waitFor(() => {
-        expect(output).toBe(`${BRACKETED_ON}\u001B[200~Fix it\nnow\u001B[201~`);
-      });
-    });
-
-    it("shows an end of paste the text holds instead of letting it close the frame", async () => {
-      await bracketedPasteOn();
-
-      await client.session.paste({
-        sessionId: SESSION,
-        text: "a\u001B[201~\rb",
-      });
-
-      await vi.waitFor(() => {
-        expect(output).toContain("\u001B[200~a␛[201~\nb\u001B[201~");
-      });
-    });
-
-    it("refuses a claude that never asked for bracketed paste", async () => {
-      await expect(
-        client.session.paste({ sessionId: SESSION, text: "Fix it" }),
-      ).rejects.toMatchObject({ code: "SESSION.PASTE_NOT_READY" });
-    });
-
-    it("refuses a session that is off, and a session id that is not a UUID", async () => {
-      await client.session.turn({ sessionId: SESSION, state: "off" });
-
-      await expect(
-        client.session.paste({ sessionId: SESSION, text: "Fix it" }),
-      ).rejects.toMatchObject({ code: "SESSION.OFF" });
-      await expect(
-        client.session.paste({ sessionId: "s1", text: "Fix it" }),
-      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    });
   });
 });

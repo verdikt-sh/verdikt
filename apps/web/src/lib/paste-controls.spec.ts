@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { neutralisePasteControls } from "./paste-safety.js";
+import { neutralisePasteControls } from "~/lib/paste-controls";
 
 describe("neutralisePasteControls", () => {
   it("shows ESC and the 8-bit CSI as a visible escape", () => {

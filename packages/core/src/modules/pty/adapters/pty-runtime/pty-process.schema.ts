@@ -1,7 +1,4 @@
-import {
-  PTY_PASTE_OUTCOMES,
-  PTY_STATUS_REPORTS,
-} from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
+import { PTY_STATUS_REPORTS } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
 import { z } from "zod";
 
 export const PTY_PROCESS_BEAT_MS = 5000;
@@ -34,12 +31,6 @@ export const hostToPtyProcessSchema = z.discriminatedUnion("type", [
     attachId: z.string(),
   }),
   z.object({ type: z.literal("dispose"), terminalId: z.string() }),
-  z.object({
-    type: z.literal("paste"),
-    requestId: z.string(),
-    terminalId: z.string(),
-    text: z.string(),
-  }),
 ]);
 
 export const ptyProcessToHostSchema = z.discriminatedUnion("type", [
@@ -78,11 +69,6 @@ export const ptyProcessToHostSchema = z.discriminatedUnion("type", [
     screen: z.string(),
   }),
   z.object({ type: z.literal("beat") }),
-  z.object({
-    type: z.literal("pasted"),
-    requestId: z.string(),
-    outcome: z.enum(PTY_PASTE_OUTCOMES),
-  }),
 ]);
 
 export type HostToPtyProcess = z.infer<typeof hostToPtyProcessSchema>;
@@ -90,5 +76,3 @@ export type HostToPtyProcess = z.infer<typeof hostToPtyProcessSchema>;
 export type PtyProcessToHost = z.infer<typeof ptyProcessToHostSchema>;
 
 export type PtySpawnRequest = Extract<HostToPtyProcess, { type: "spawn" }>;
-
-export type PtyPasteRequest = Extract<HostToPtyProcess, { type: "paste" }>;

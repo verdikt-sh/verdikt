@@ -23,7 +23,6 @@ import { TaskService } from "@repo/core/modules/task/task.service";
 import type { AttachTerminalProps } from "@repo/core/modules/terminal/commands/attach-terminal/attach-terminal.command";
 import type { CloseTerminalProps } from "@repo/core/modules/terminal/commands/close-terminal/close-terminal.command";
 import type { OpenTerminalProps } from "@repo/core/modules/terminal/commands/open-terminal/open-terminal.command";
-import type { PasteIntoSessionProps } from "@repo/core/modules/terminal/commands/paste-into-session/paste-into-session.command";
 import type { ResizeTerminalProps } from "@repo/core/modules/terminal/commands/resize-terminal/resize-terminal.command";
 import { TerminalAggregate } from "@repo/core/modules/terminal/domain/terminal/terminal.aggregate";
 import {
@@ -31,7 +30,6 @@ import {
   TerminalLimitReachedException,
 } from "@repo/core/modules/terminal/domain/terminal/terminal.exceptions";
 import { OfferedTerminalPortsService } from "@repo/core/modules/terminal/services/offered-terminal-ports/offered-terminal-ports.service";
-import { SessionPasteService } from "@repo/core/modules/terminal/services/session-paste/session-paste.service";
 import type { TerminalProgram } from "@repo/core/modules/terminal/terminal.config";
 
 interface TerminalEntry {
@@ -104,7 +102,6 @@ export class TerminalService {
     private readonly tasks: TaskService,
     private readonly shellEnvironment: ShellEnvironmentService,
     private readonly clock: ClockService,
-    private readonly sessionPaste: SessionPasteService,
     private readonly offeredPorts: OfferedTerminalPortsService,
     logging: LoggingService,
     @Inject(TERMINAL_TIMINGS) private readonly timings: TerminalTimings,
@@ -291,26 +288,6 @@ export class TerminalService {
       throw new ArgumentInvalidException("the terminal is not open");
     }
     pty.resize({ cols, rows });
-  }
-
-  public pasteIntoSession(props: PasteIntoSessionProps): Promise<void> {
-    return this.sessionPaste.paste(props, () =>
-      this.livePtyOf(props.sessionId),
-    );
-  }
-
-  private livePtyOf(sessionId: string): ManagedPty | null {
-    for (const entry of this.terminals.values()) {
-      if (
-        entry.sessionId === sessionId &&
-        entry.pty !== null &&
-        !entry.programEnded &&
-        entry.closing === null
-      ) {
-        return entry.pty;
-      }
-    }
-    return null;
   }
 
   public close({ terminalId }: CloseTerminalProps): Promise<void> {

@@ -9,7 +9,6 @@ const fixedFiles = new Set([
   "terminal-channel.ts",
   "uuid-v7.ts",
   "task-title.ts",
-  "paste-safety.ts",
 ]);
 const specEnding = ".spec.ts";
 
@@ -19,7 +18,7 @@ export const srcHoldsOnlyKnownFiles = {
     type: "problem",
     docs: {
       description:
-        "Restrict packages/sdk/src to contracts, index.ts, the Electron bridge and client, the exception codes, the terminal channel, the UUIDv7 minter, the task title rule, the paste safety rule, and their specs, with no subfolder.",
+        "Restrict packages/sdk/src to contracts, index.ts, the Electron bridge and client, the exception codes, the terminal channel, the UUIDv7 minter, the task title rule, and their specs, with no subfolder.",
     },
     schema: [],
   },

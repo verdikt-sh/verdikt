@@ -14,7 +14,6 @@ import {
 } from "@repo/core/modules/pty/adapters/pty-runtime/pty-process-link.port";
 import {
   PTY_RUNTIME_PORT,
-  type PtyPasteOutcome,
   type PtyRuntimePort,
   type PtyStatusReport,
   type TerminalPort,
@@ -39,7 +38,6 @@ export interface ManagedPty extends ManagedProcess {
   resize(size: PtySize): void;
   attach(terminalPort: TerminalPort): void;
   dispose(): void;
-  paste(text: string): Promise<PtyPasteOutcome>;
 }
 
 @Injectable()

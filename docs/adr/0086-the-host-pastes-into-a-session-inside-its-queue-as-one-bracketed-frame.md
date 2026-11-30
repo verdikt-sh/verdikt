@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0138
 ---
 
 # 0086 — The host pastes into a session inside its queue, as one bracketed frame

@@ -75,11 +75,6 @@ export const restoreSessionInputSchema = z.object({
   sessionId: z.uuid(),
 });
 
-export const pasteIntoSessionInputSchema = z.object({
-  sessionId: z.uuid(),
-  text: z.string(),
-});
-
 export const sessionStatusChangeSchema = z.strictObject({
   sessionId: z.uuid(),
   status: sessionStatusSchema,
@@ -113,7 +108,6 @@ export const sessionContract = {
   rename: oc.input(renameSessionInputSchema).output(sessionDoneSchema),
   view: oc.input(viewSessionInputSchema).output(sessionDoneSchema),
   markUnread: oc.input(markSessionUnreadInputSchema).output(sessionDoneSchema),
-  paste: oc.input(pasteIntoSessionInputSchema).output(sessionDoneSchema),
   archive: oc.input(archiveSessionInputSchema).output(sessionDoneSchema),
   restore: oc.input(restoreSessionInputSchema).output(sessionSchema),
   watchStatuses: oc.output(eventIterator(sessionStatusChangesSchema)),
@@ -136,7 +130,6 @@ export type MarkSessionUnreadInput = z.infer<
 >;
 export type ArchiveSessionInput = z.infer<typeof archiveSessionInputSchema>;
 export type RestoreSessionInput = z.infer<typeof restoreSessionInputSchema>;
-export type PasteIntoSessionInput = z.infer<typeof pasteIntoSessionInputSchema>;
 export type SessionStatusChange = z.infer<typeof sessionStatusChangeSchema>;
 export type SessionStatusChanges = z.infer<typeof sessionStatusChangesSchema>;
 export type SessionTitleChange = z.infer<typeof sessionTitleChangeSchema>;

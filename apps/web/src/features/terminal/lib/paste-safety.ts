@@ -1,4 +1,4 @@
-import { neutralisePasteControls } from "@repo/sdk/paste-safety";
+import { neutralisePasteControls } from "~/lib/paste-controls";
 
 const TAB = "\t";
 const FIRST_PRINTABLE = 0x20;

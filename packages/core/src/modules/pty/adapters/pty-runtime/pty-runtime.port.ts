@@ -18,15 +18,6 @@ export const PTY_STATUS_REPORTS = [
 
 export type PtyStatusReport = (typeof PTY_STATUS_REPORTS)[number];
 
-export const PTY_PASTE_OUTCOMES = [
-  "pasted",
-  "not-bracketed",
-  "gone",
-  "unsafe",
-] as const;
-
-export type PtyPasteOutcome = (typeof PTY_PASTE_OUTCOMES)[number];
-
 export interface PtyExitFrame {
   exit: { code: number | null; signal: string | null };
 }
@@ -45,7 +36,6 @@ export interface SpawnedPty {
   resize(size: PtySize): void;
   attach(terminalPort: TerminalPort): void;
   dispose(): void;
-  paste(text: string): Promise<PtyPasteOutcome>;
 }
 
 export interface PtyRuntimePort {

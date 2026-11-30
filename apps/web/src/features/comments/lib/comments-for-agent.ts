@@ -1,7 +1,7 @@
 import type { CommentThread } from "@repo/sdk";
-import { neutralisePasteControls } from "@repo/sdk/paste-safety";
 
 import { firstNameOf } from "~/lib/member-document";
+import { neutralisePasteControls } from "~/lib/paste-controls";
 
 export type AgentComments = {
   path: string;

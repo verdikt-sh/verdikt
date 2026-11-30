@@ -10,13 +10,11 @@ import { GetAgentInstructionQuery } from "@repo/core/modules/session/queries/get
 import type { GetAgentInstructionResponseDto } from "@repo/core/modules/session/queries/get-agent-instruction/get-agent-instruction.response.dto";
 import { GetSessionScreenQuery } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.query";
 import type { GetSessionScreenResponseDto } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.response.dto";
-import { PasteIntoSessionCommand } from "@repo/core/modules/terminal/commands/paste-into-session/paste-into-session.command";
 import type {
   ArchiveSessionInput,
   AgentInstruction,
   CreateSessionInput,
   MarkSessionUnreadInput,
-  PasteIntoSessionInput,
   RenameSessionInput,
   RestoreSessionInput,
   Session,
@@ -26,7 +24,6 @@ import type {
   TurnSessionInput,
   ViewSessionInput,
 } from "@repo/sdk";
-import { neutralisePasteControls } from "@repo/sdk/paste-safety";
 
 export function toCreateSessionCommand(
   input: CreateSessionInput,
@@ -133,13 +130,4 @@ export function toSessionScreen(
     return null;
   }
   return { screen: kept.screen };
-}
-
-export function toPasteIntoSessionCommand(
-  input: PasteIntoSessionInput,
-): PasteIntoSessionCommand {
-  return new PasteIntoSessionCommand({
-    sessionId: input.sessionId,
-    text: neutralisePasteControls(input.text),
-  });
 }

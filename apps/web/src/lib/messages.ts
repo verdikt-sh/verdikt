@@ -114,18 +114,6 @@ const EXCEPTION_MESSAGES = {
     detail:
       "“{title}” cannot resume: Claude Code no longer has this conversation, and Verdikt has no copy of it to put back. The worktree, the branch and the documents of the task are untouched.",
   },
-  "SESSION.WAITING_FOR_INPUT": {
-    text: "This session is waiting for your answer.",
-    detail: "Answer it in the session, then paste again.",
-  },
-  "SESSION.PASTE_NOT_READY": {
-    text: "This session is not ready for a paste.",
-    detail: "Open it, wait for Claude's prompt, then try again.",
-  },
-  "SESSION.PASTE_TOO_LONG": {
-    text: "This text is too long to paste.",
-    detail: "Paste fewer comments at a time.",
-  },
   "SESSION.TASK_ARCHIVED": {
     text: "This session's task is archived. Restore the task first.",
   },

@@ -33,7 +33,6 @@ import {
   SessionAlreadyRunningException,
   SessionConversationNotFoundException,
   SessionOffException,
-  SessionWaitingForInputException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type {
   MarkedStatus,
@@ -324,24 +323,6 @@ export class SessionService implements OnApplicationBootstrap {
       }),
       env: hooks?.env ?? {},
     };
-  }
-
-  public paste(sessionId: string, write: () => Promise<void>): Promise<void> {
-    return this.writer.run(sessionId, async (queued) => {
-      const session = await this.writer.found(sessionId);
-      if (!session.isOn()) {
-        throw new SessionOffException("the session is off", {
-          metadata: { sessionId },
-        });
-      }
-      if ((await this.status.current(queued)) === "needs-input") {
-        throw new SessionWaitingForInputException(
-          "the session is waiting for an answer",
-          { metadata: { sessionId } },
-        );
-      }
-      await write();
-    });
   }
 
   public async ended(
