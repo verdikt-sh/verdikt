@@ -11,6 +11,7 @@ import {
   useSessionsNeedYou,
 } from "~/hooks/use-session-statuses";
 import { MESSAGES } from "~/lib/messages";
+import { isPickedUp } from "~/lib/picked-up-task";
 import { SESSION_STATUS_LOOK } from "~/lib/session-status";
 
 type TaskRowProps = {
@@ -84,7 +85,7 @@ export function TaskRow({
   const sessionFailed = useSessionsFailed(row.task.sessions);
   const needsYou = row.worktreeFailed || sessionsNeedYou;
   const mark = markOf(row);
-  const movable = row.task.pickedUp === null;
+  const movable = !isPickedUp(row.task);
   return (
     <div
       id={`row-${row.key}`}

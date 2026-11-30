@@ -13,7 +13,6 @@ import { ExportNameDomainService } from "@repo/core/modules/export/domain/servic
 const MANIFEST_VERSION = 1;
 const FOLDER_LENGTH = 60;
 const UNTITLED_FOLDER = "task";
-const TASK_FOLDER_FILE = /^\.verdikt\/tasks\/[^/]+\/(?<name>[^/]+)$/u;
 
 function slug(title: string): string {
   const cleaned = title
@@ -45,12 +44,15 @@ export class ExportManifestDomainService {
     }));
   }
 
-  public files(paths: readonly string[]): ReadonlyMap<string, string> {
+  public files(
+    paths: readonly string[],
+    taskFolderNameOf: (path: string) => string | null,
+  ): ReadonlyMap<string, string> {
     const taken = new Set<string>();
     const files = new Map<string, string>();
     for (const path of paths) {
       if (!files.has(path)) {
-        const name = TASK_FOLDER_FILE.exec(path)?.groups?.name ?? path;
+        const name = taskFolderNameOf(path) ?? path;
         files.set(path, this.names.freeName(name, taken));
       }
     }

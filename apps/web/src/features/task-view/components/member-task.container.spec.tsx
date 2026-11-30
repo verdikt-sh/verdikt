@@ -9,7 +9,13 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
@@ -36,6 +42,10 @@ const host = vi.hoisted(() => ({
   task: vi.fn<(input: { taskId: string }) => Promise<unknown>>(),
   tasks: [] as unknown[],
   pickUp: vi.fn<(input: unknown) => Promise<unknown>>(),
+  pickUpRepo: vi.fn<(input: { taskId: string }) => Promise<unknown>>(),
+  repos: [] as unknown[],
+  reposListed: Promise.resolve(),
+  addRepo: vi.fn<() => Promise<unknown>>(),
   watchTask:
     vi.fn<
       (
@@ -67,13 +77,12 @@ vi.mock("~/lib/host", async () => {
       create: () => Promise.resolve({}),
     },
     repo: {
-      list: () =>
-        Promise.resolve({
-          repos: [{ id: REPO_ID, name: "platform", firstName: "platform" }],
-        }),
+      list: () => host.reposListed.then(() => ({ repos: host.repos })),
+      add: () => host.addRepo(),
     },
     team: {
       pickUp: (input: unknown) => host.pickUp(input),
+      pickUpRepo: (input: { taskId: string }) => host.pickUpRepo(input),
       task: (input: { taskId: string }) => host.task(input),
       documentPath: () => Promise.resolve({ path: null }),
       watchTask: (
@@ -93,6 +102,10 @@ vi.mock("~/lib/host", async () => {
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000042";
 
 const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
+
+const ADDED_REPO_ID = "0190a4c0-0000-7000-8000-0000000000bb";
+
+const PLATFORM = { id: REPO_ID, name: "platform", firstName: "platform" };
 
 let router: ReturnType<typeof createRouter>;
 
@@ -227,6 +240,13 @@ beforeEach(() => {
   host.task.mockReset();
   host.tasks = [];
   host.pickUp.mockReset();
+  host.repos = [PLATFORM];
+  host.reposListed = Promise.resolve();
+  host.pickUpRepo.mockReset();
+  host.pickUpRepo.mockResolvedValue({
+    repo: { id: REPO_ID, name: "platform" },
+  });
+  host.addRepo.mockReset();
   host.task.mockResolvedValue(VIEW);
   host.watchTask.mockReset();
   host.watchTask.mockReturnValue(new Promise(() => undefined));
@@ -275,13 +295,13 @@ it("offers no rename, no menu and no Open in: its only control picks the task up
 
   const main = await screen.findByRole("main", { name: "Léa Moreau's task" });
   expect(
-    await within(main).findByRole("button", { name: "Pick up" }),
+    await within(main).findByRole("button", { name: "Pick up in platform" }),
   ).toBeInTheDocument();
   expect(within(main).getAllByRole("button")).toHaveLength(1);
   expect(within(header()).queryByRole("button")).not.toBeInTheDocument();
 });
 
-it("picks the task up with the card's button, then opens it among my tasks", async () => {
+it("picks the task up in the repository of this Mac that matches it, named on the card's button, then opens it among my tasks", async () => {
   host.pickUp.mockResolvedValue({});
   openTask();
 
@@ -294,26 +314,46 @@ it("picks the task up with the card's button, then opens it among my tasks", asy
   expect(card).toHaveTextContent(
     "You only get the documents: Léa's conversations and code are never shared.",
   );
-  fireEvent.click(await within(card).findByRole("button", { name: "Pick up" }));
+  fireEvent.click(
+    await within(card).findByRole("button", { name: "Pick up in platform" }),
+  );
 
   expect(await screen.findByText("My picked up task")).toBeInTheDocument();
-  expect(host.pickUp).toHaveBeenCalledWith({ taskId: TASK_ID, repoId: null });
+  expect(host.pickUp).toHaveBeenCalledWith({
+    taskId: TASK_ID,
+    repoId: REPO_ID,
+  });
+  expect(host.pickUpRepo).toHaveBeenCalledWith({ taskId: TASK_ID });
 });
 
-it("asks for the repository when its own is not on this Mac, then picks the task up there", async () => {
-  host.pickUp
-    .mockRejectedValueOnce(
-      new ORPCError("TEAM.PICK_UP_REPO_UNKNOWN", {
-        message: "TEAM.PICK_UP_REPO_UNKNOWN",
-      }),
-    )
-    .mockResolvedValue({});
+it("waits for the repository before it offers to pick the task up", async () => {
+  host.pickUpRepo.mockReturnValue(new Promise(() => undefined));
   openTask();
 
   const card = await screen.findByRole("region", {
     name: "Pick up Léa's task",
   });
-  fireEvent.click(await within(card).findByRole("button", { name: "Pick up" }));
+  expect(
+    await within(card).findByRole("button", { name: "Pick up" }),
+  ).toBeDisabled();
+});
+
+it("asks for the repository straight away when its own is not on this Mac, then picks the task up there", async () => {
+  host.pickUpRepo.mockResolvedValue({ repo: null });
+  host.pickUp.mockResolvedValue({});
+  openTask();
+
+  const card = await screen.findByRole("region", {
+    name: "Pick up Léa's task",
+  });
+  expect(
+    await within(card).findByText(
+      "Verdikt found no repository on this Mac that matches it.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(card).queryByRole("button", { name: /^Pick up/u }),
+  ).not.toBeInTheDocument();
   const choices = await within(card).findByRole("list", {
     name: "Choose the repository to pick the task up in.",
   });
@@ -326,6 +366,161 @@ it("asks for the repository when its own is not on this Mac, then picks the task
     taskId: TASK_ID,
     repoId: REPO_ID,
   });
+});
+
+it("still asks for the repository when the one it matched is gone by the time it picks up", async () => {
+  host.pickUp
+    .mockRejectedValueOnce(
+      new ORPCError("TEAM.PICK_UP_REPO_UNKNOWN", {
+        message: "TEAM.PICK_UP_REPO_UNKNOWN",
+      }),
+    )
+    .mockResolvedValue({});
+  openTask();
+
+  const card = await screen.findByRole("region", {
+    name: "Pick up Léa's task",
+  });
+  fireEvent.click(
+    await within(card).findByRole("button", { name: "Pick up in platform" }),
+  );
+
+  expect(
+    await within(card).findByRole("list", {
+      name: "Choose the repository to pick the task up in.",
+    }),
+  ).toBeInTheDocument();
+});
+
+it("picks the task up on its own once I add a repository that matches it", async () => {
+  host.repos = [];
+  host.pickUpRepo
+    .mockResolvedValueOnce({ repo: null })
+    .mockResolvedValue({ repo: { id: ADDED_REPO_ID, name: "platform" } });
+  host.addRepo.mockResolvedValue({
+    id: ADDED_REPO_ID,
+    name: "platform",
+    firstName: "platform",
+  });
+  host.pickUp.mockResolvedValue({});
+  openTask();
+
+  const card = await screen.findByRole("region", {
+    name: "Pick up Léa's task",
+  });
+  const choices = await within(card).findByRole("list", {
+    name: "Choose the repository to pick the task up in.",
+  });
+  fireEvent.click(
+    within(choices).getByRole("button", { name: "Add a repository…" }),
+  );
+
+  expect(await screen.findByText("My picked up task")).toBeInTheDocument();
+  expect(host.addRepo).toHaveBeenCalledTimes(1);
+  expect(host.pickUp).toHaveBeenCalledExactlyOnceWith({
+    taskId: TASK_ID,
+    repoId: ADDED_REPO_ID,
+  });
+});
+
+it("still picks the task up when the card names the added repository before the repository list comes back", async () => {
+  host.repos = [];
+  host.pickUpRepo
+    .mockResolvedValueOnce({ repo: null })
+    .mockResolvedValue({ repo: { id: ADDED_REPO_ID, name: "platform" } });
+  const listed = Promise.withResolvers<void>();
+  host.addRepo.mockImplementation(() => {
+    host.reposListed = listed.promise;
+    return Promise.resolve({
+      id: ADDED_REPO_ID,
+      name: "platform",
+      firstName: "platform",
+    });
+  });
+  host.pickUp.mockResolvedValue({});
+  openTask();
+
+  const card = await screen.findByRole("region", {
+    name: "Pick up Léa's task",
+  });
+  fireEvent.click(
+    await within(card).findByRole("button", { name: "Add a repository…" }),
+  );
+  await within(card).findByRole("button", { name: "Pick up in platform" });
+  listed.resolve();
+
+  await waitFor(() => {
+    expect(host.pickUp).toHaveBeenCalledExactlyOnceWith({
+      taskId: TASK_ID,
+      repoId: ADDED_REPO_ID,
+    });
+  });
+});
+
+it("keeps asking when the repository I add does not match the task, and lists it to choose", async () => {
+  host.repos = [];
+  host.pickUpRepo.mockResolvedValue({ repo: null });
+  host.addRepo.mockImplementation(() => {
+    host.repos = [{ id: ADDED_REPO_ID, name: "other", firstName: "other" }];
+    return Promise.resolve(host.repos[0]);
+  });
+  openTask();
+
+  const card = await screen.findByRole("region", {
+    name: "Pick up Léa's task",
+  });
+  fireEvent.click(
+    await within(card).findByRole("button", { name: "Add a repository…" }),
+  );
+
+  expect(
+    await within(card).findByRole("button", { name: "other" }),
+  ).toBeInTheDocument();
+  expect(host.pickUp).not.toHaveBeenCalled();
+});
+
+it("gives the command to clone the task's repository when it is not on this Mac", async () => {
+  host.pickUpRepo.mockResolvedValue({ repo: null });
+  host.task.mockResolvedValue({
+    ...VIEW,
+    task: { ...VIEW.task, repoRemote: "github.com/northwind/platform" },
+  });
+  const writeText = vi.fn<(text: string) => Promise<void>>(() =>
+    Promise.resolve(),
+  );
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  openTask();
+
+  const card = await screen.findByRole("region", {
+    name: "Pick up Léa's task",
+  });
+  expect(
+    await within(card).findByText(
+      "git clone https://github.com/northwind/platform",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(
+    within(card).getByRole("button", { name: "Copy the clone command" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(writeText).toHaveBeenCalledWith(
+      "git clone https://github.com/northwind/platform",
+    );
+  });
+});
+
+it("gives no clone command for a task whose repository has no remote", async () => {
+  host.pickUpRepo.mockResolvedValue({ repo: null });
+  openTask();
+
+  const card = await screen.findByRole("region", {
+    name: "Pick up Léa's task",
+  });
+  await within(card).findByRole("button", { name: "Add a repository…" });
+  expect(
+    within(card).queryByRole("button", { name: "Copy the clone command" }),
+  ).not.toBeInTheDocument();
 });
 
 it("opens the task instead once I picked it up", async () => {

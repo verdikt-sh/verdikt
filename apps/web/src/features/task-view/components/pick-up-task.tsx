@@ -1,12 +1,15 @@
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import type { ExceptionCode } from "@repo/sdk/exception-codes";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Hand, Lock } from "lucide-react";
+import { Check, Copy, Hand, Lock, Plus } from "lucide-react";
 import { useId, useState } from "react";
 
+import { useAddRepo } from "~/api/repo.mutations";
 import { useRepos } from "~/api/repo.queries";
 import { useTaskList } from "~/api/task.queries";
 import { usePickUpTask } from "~/api/team.mutations";
+import { usePickUpRepo } from "~/api/team.queries";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
 import {
@@ -14,6 +17,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { useCopied } from "~/hooks/use-copied";
+import { writeClipboard } from "~/lib/clipboard";
+import { pickUpRepoQuery } from "~/lib/host-queries";
 import { messageOf } from "~/lib/messages";
 import { notify } from "~/lib/notify";
 
@@ -21,6 +27,7 @@ type PickUpTaskProps = {
   taskId: string;
   title: string;
   repoName: string;
+  repoRemote: string | null;
   memberName: string;
   firstName: string;
   disabledReason: string | null;
@@ -61,12 +68,16 @@ function PickUpAction({
   taskId,
   title,
   repoName,
+  repoRemote,
   memberName,
   disabledReason,
 }: PickUpTaskProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const tasks = useTaskList();
+  const repo = usePickUpRepo(taskId);
   const pickUp = usePickUpTask();
+  const addRepo = useAddRepo();
   const [choosing, setChoosing] = useState(false);
 
   if (tasks.data?.tasks.some(({ id }) => id === taskId) === true) {
@@ -111,30 +122,67 @@ function PickUpAction({
     );
   };
 
-  if (choosing) {
-    return <RepoChoice pending={pickUp.isPending} onChoose={start} />;
+  const resume = async () => {
+    const found = await queryClient
+      .query({ ...pickUpRepoQuery(taskId), staleTime: 0 })
+      .catch(() => null);
+    if (found !== null && found.repo !== null) {
+      start(found.repo.id);
+    }
+  };
+
+  const add = () => {
+    addRepo.mutate(undefined, {
+      onSuccess: (added) => {
+        if (added !== null) {
+          void resume();
+        }
+      },
+      onError: (error) => {
+        notify(exceptionCodeOf(error) ?? "REPO.NOT_ADDED");
+      },
+    });
+  };
+
+  const matched = repo.data?.repo;
+  if (choosing || matched === null) {
+    return (
+      <RepoChoice
+        pending={pickUp.isPending}
+        adding={addRepo.isPending}
+        remote={repoRemote}
+        onChoose={start}
+        onAdd={add}
+      />
+    );
   }
   return (
     <Button
       size="sm"
       className="mt-3 w-full"
-      disabled={pickUp.isPending}
+      disabled={pickUp.isPending || repo.isPending}
       onClick={() => {
-        start(null);
+        start(matched?.id ?? null);
       }}
     >
       <Hand aria-hidden="true" />
-      {LABEL}
+      {matched === undefined ? LABEL : `${LABEL} in ${matched.name}`}
     </Button>
   );
 }
 
 function RepoChoice({
   pending,
+  adding,
+  remote,
   onChoose,
+  onAdd,
 }: {
   pending: boolean;
+  adding: boolean;
+  remote: string | null;
   onChoose: (repoId: string) => void;
+  onAdd: () => void;
 }) {
   const repos = useRepos();
   const listId = useId();
@@ -162,7 +210,62 @@ function RepoChoice({
             </Button>
           </li>
         ))}
+        <li>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="w-full justify-start"
+            disabled={pending || adding}
+            onClick={onAdd}
+          >
+            <Plus aria-hidden="true" />
+            Add a repository…
+          </Button>
+        </li>
       </ul>
+      {remote === null ? null : <CloneCommand remote={remote} />}
+    </div>
+  );
+}
+
+function CloneCommand({ remote }: { remote: string }) {
+  const { copied, markCopied } = useCopied();
+  const command = `git clone https://${remote}`;
+  const copy = async () => {
+    if (await writeClipboard({ text: command, html: null })) {
+      markCopied();
+      notify("TEAM.CLONE_COMMAND_COPIED");
+    } else {
+      notify("TEAM.CLONE_COMMAND_NOT_COPIED");
+    }
+  };
+  return (
+    <div className="mt-3">
+      <p className="text-row-muted">
+        Not on this Mac yet? Clone it, then add it:
+      </p>
+      <Card tone="code" size="snippet" className="mt-1">
+        <div className="flex items-center gap-1 py-1 pr-1 pl-2.5">
+          <code className="min-w-0 flex-1 truncate font-mono text-detail text-code-foreground">
+            {command}
+          </code>
+          <Button
+            variant="ghost"
+            size="xs"
+            aria-label="Copy the clone command"
+            title="Copy the clone command"
+            onClick={() => {
+              void copy();
+            }}
+          >
+            {copied ? (
+              <Check aria-hidden="true" />
+            ) : (
+              <Copy aria-hidden="true" />
+            )}
+          </Button>
+        </div>
+      </Card>
     </div>
   );
 }

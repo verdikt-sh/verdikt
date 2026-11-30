@@ -1,10 +1,13 @@
 import {
   existsSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 import {
@@ -15,14 +18,20 @@ import {
   test,
 } from "@playwright/test";
 
-import { boardColumns, memberTask, openBoard } from "./board-screen.js";
+import { board, boardColumns, memberTask, openBoard } from "./board-screen.js";
 import {
   cleanCreatedTasks,
   createTask,
   worktreeOnceAdded,
 } from "./created-task.js";
 import { fakeClaude } from "./fake-claude.js";
+import { createGitRepo, git } from "./git-repo.js";
 import { withApp } from "./launch-app.js";
+import {
+  addGitRepository,
+  openNewTask,
+  pickFolderWith,
+} from "./new-task-screen.js";
 import { writeTaskDocument } from "./reader-screen.js";
 import {
   connectTo,
@@ -36,6 +45,8 @@ import { leaveSettings, OWNER, rowsOf, syncStatus } from "./sync-screen.js";
 const MEMBER = { email: "sam@northwind.dev", password: "member-password-1" };
 const MY_TITLE = "Throttle the tokens";
 const TITLE = "Shard the token store";
+const OTHER_TITLE = "Rotate the signing keys";
+const ORIGIN = "https://github.com/northwind/platform.git";
 const PLAN = ["# The plan", "", "We shard the store by key.", ""].join("\n");
 const NEW_PLAN = ["# The plan", "", "We shard the store by tenant.", ""].join(
   "\n",
@@ -46,9 +57,22 @@ const TWO_APPS_IN_A_WHILE = 240_000;
 
 useRealPostgres();
 
+const folders: string[] = [];
+
 test.afterEach(() => {
   cleanCreatedTasks();
+  for (const folder of folders.splice(0)) {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
+
+function cloneOfOrigin(name: string): string {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), "verdikt-e2e-")));
+  folders.push(folder);
+  const repo = createGitRepo(join(folder, name));
+  git(repo, "remote", "add", "origin", ORIGIN);
+  return repo;
+}
 
 async function connectAs(
   app: ElectronApplication,
@@ -119,6 +143,21 @@ function taskRow(page: Page, title: string): Locator {
     .getByRole("treeitem", { level: 1, name: title, exact: true });
 }
 
+function memberTaskLink(page: Page, title: string): Locator {
+  return board(page).getByRole("link").filter({ hasText: title });
+}
+
+async function worktreeIn(repo: string, taskId: string): Promise<string> {
+  let worktree = "";
+  await expect
+    .poll(() => {
+      worktree = worktreeOnceAdded(repo, taskId);
+      return worktree;
+    })
+    .not.toBe("");
+  return worktree;
+}
+
 async function expectOwnTaskUntouched(page: Page): Promise<void> {
   await taskRow(page, TITLE).click();
   await expect(
@@ -160,7 +199,6 @@ test("on a real server, a member task picked up keeps its id, gets read-only cop
           const card = memberTask(page).getByRole("region", {
             name: /^Pick up .+ task$/u,
           });
-          await card.getByRole("button", { name: "Pick up" }).click();
           await card
             .getByRole("button", { name: basename(repo), exact: true })
             .click();
@@ -208,6 +246,77 @@ test("on a real server, a member task picked up keeps its id, gets read-only cop
           ).toHaveLength(1);
 
           await expectOwnTaskUntouched(samPage);
+        },
+        { env: fakeClaude() },
+      );
+    });
+  });
+});
+
+test("on a real server, a member task whose repository I have not added offers to clone and add it, picks itself up once added, and the next one names that repository straight away", async () => {
+  test.setTimeout(TWO_APPS_IN_A_WHILE);
+  await withRealServer(async (server) => {
+    const ownerToken = await server.createOwner(OWNER);
+    await server.accept(await server.createInvitation(ownerToken), MEMBER);
+
+    await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
+      const samPage = await openApp(sam, "light");
+      const upstream = cloneOfOrigin("platform");
+      await openNewTask(sam, samPage);
+      await addGitRepository(sam, samPage, upstream);
+      const first = await createTask(sam, samPage, TITLE, { repo: upstream });
+      writeTaskDocument(first.taskFolder, "plan.md", PLAN);
+      const second = await createTask(sam, samPage, OTHER_TITLE, {
+        repo: upstream,
+      });
+      await connectAs(sam, samPage, server, MEMBER);
+      await sharedOf(server, first.taskId, ["plan.md"]);
+
+      await withApp(
+        test.info().outputPath("me", "user-data"),
+        async (me) => {
+          const page = await openApp(me, "light");
+          await connectAs(me, page, server, OWNER);
+
+          await openBoard(page);
+          await memberTaskLink(page, TITLE).click();
+          const card = memberTask(page).getByRole("region", {
+            name: /^Pick up .+ task$/u,
+          });
+          const add = card.getByRole("button", { name: "Add a repository…" });
+          await expect(add).toBeVisible();
+          await expect(card.getByRole("listitem")).toHaveCount(1);
+          await expect(
+            card.getByText("git clone https://github.com/northwind/platform", {
+              exact: true,
+            }),
+          ).toBeVisible();
+
+          const mine = cloneOfOrigin("token-store");
+          await pickFolderWith(me, mine);
+          await add.click();
+          await expect(page).toHaveURL(
+            new RegExp(`/tasks/${first.taskId}$`, "u"),
+          );
+          await expect(taskRow(page, TITLE)).toBeVisible();
+          const worktree = await worktreeIn(mine, first.taskId);
+          await expect
+            .poll(() => copiesIn(worktree))
+            .toMatchObject({ "plan.md": PLAN });
+
+          await openBoard(page);
+          await memberTaskLink(page, OTHER_TITLE).click();
+          await expect(page).toHaveURL(
+            new RegExp(`/board/tasks/${second.taskId}$`, "u"),
+          );
+          await card
+            .getByRole("button", { name: "Pick up in token-store" })
+            .click();
+          await expect(page).toHaveURL(
+            new RegExp(`/tasks/${second.taskId}$`, "u"),
+          );
+          await expect(taskRow(page, OTHER_TITLE)).toBeVisible();
+          await worktreeIn(mine, second.taskId);
         },
         { env: fakeClaude() },
       );

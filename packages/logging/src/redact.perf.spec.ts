@@ -1,6 +1,8 @@
 import { redact, redactText } from "@repo/logging/redact";
 import { describe, expect, it } from "vitest";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
+
 const HOSTILE_BUDGET_MS = 250;
 
 const BOMB_BUDGET_MS = 2000;
@@ -30,13 +32,19 @@ describe("redactText on hostile input", () => {
     ["a key that never ends", `-----BEGIN PRIVATE KEY-----${fill("a")}`],
     ["a key full of dashes", `-----BEGIN PRIVATE KEY-----${fill("a-")}`],
     ["spaces", " "],
-  ])("masks %s within its budget", (_form, unit) => {
+  ])("masks %s within its budget", (form, unit) => {
     const text = fill(unit);
 
     const start = performance.now();
     redactText(text);
+    const tookMs = performance.now() - start;
 
-    expect(performance.now() - start).toBeLessThan(HOSTILE_BUDGET_MS);
+    recordPerfFigure({
+      name: `Logging: redact 64 KiB of ${form} (one run)`,
+      value: tookMs,
+      budget: HOSTILE_BUDGET_MS,
+    });
+    expect(tookMs).toBeLessThan(HOSTILE_BUDGET_MS);
   });
 });
 
@@ -55,7 +63,13 @@ describe("redact on a hostile object", () => {
 
     const start = performance.now();
     redact({ bomb: new Multiplying() });
+    const tookMs = performance.now() - start;
 
-    expect(performance.now() - start).toBeLessThan(BOMB_BUDGET_MS);
+    recordPerfFigure({
+      name: "Logging: redact a toJSON that multiplies itself (one run)",
+      value: tookMs,
+      budget: BOMB_BUDGET_MS,
+    });
+    expect(tookMs).toBeLessThan(BOMB_BUDGET_MS);
   });
 });

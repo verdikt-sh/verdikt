@@ -16,6 +16,7 @@ import { ExportService } from "@repo/core/modules/export/export.service";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CoreShareableDocumentModule } from "@repo/core/modules/shareable-document/shareable-document.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
+import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { CoreTaskModule } from "@repo/core/modules/task/task.module";
     CoreShareableDocumentModule,
     CoreCommentModule,
     CoreOpenInModule,
+    CoreWorktreeModule,
   ],
   providers: [
     {

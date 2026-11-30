@@ -4,6 +4,8 @@ import type { GetBoardResponseDto } from "@repo/core/modules/team/queries/get-bo
 import { GetMemberTaskQuery } from "@repo/core/modules/team/queries/get-member-task/get-member-task.query";
 import { MemberDocumentPathQuery } from "@repo/core/modules/team/queries/member-document-path/member-document-path.query";
 import type { MemberDocumentPathResponseDto } from "@repo/core/modules/team/queries/member-document-path/member-document-path.response.dto";
+import { PickUpRepoQuery } from "@repo/core/modules/team/queries/pick-up-repo/pick-up-repo.query";
+import type { PickUpRepoResponseDto } from "@repo/core/modules/team/queries/pick-up-repo/pick-up-repo.response.dto";
 import { ReadMemberDocumentQuery } from "@repo/core/modules/team/queries/read-member-document/read-member-document.query";
 import type {
   Card as CoreCard,
@@ -17,6 +19,8 @@ import type {
   MemberTaskInput,
   MemberTaskView,
   PickUpInput,
+  PickUpRepo,
+  PickUpRepoInput,
   ReadMemberDocumentInput,
 } from "@repo/sdk";
 
@@ -70,6 +74,16 @@ export function toMemberDocumentPath({
   path,
 }: MemberDocumentPathResponseDto): MemberDocumentPath {
   return { path };
+}
+
+export function toPickUpRepoQuery({
+  taskId,
+}: PickUpRepoInput): PickUpRepoQuery {
+  return new PickUpRepoQuery({ taskId });
+}
+
+export function toPickUpRepo({ repo }: PickUpRepoResponseDto): PickUpRepo {
+  return { repo: repo === null ? null : { id: repo.id, name: repo.name } };
 }
 
 export function toMemberTask(read: MemberTaskRead | null): MemberTaskView {

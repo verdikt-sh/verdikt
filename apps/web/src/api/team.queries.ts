@@ -1,7 +1,7 @@
-import type { MemberDocumentPathInput } from "@repo/sdk";
-import { useQuery } from "@tanstack/react-query";
+import type { MemberDocumentPathInput, PickUpRepo } from "@repo/sdk";
+import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 
-import { memberDocumentPathQuery } from "~/lib/host-queries";
+import { memberDocumentPathQuery, pickUpRepoQuery } from "~/lib/host-queries";
 
 const NO_DOCUMENT: MemberDocumentPathInput = { taskId: "", path: "" };
 
@@ -14,4 +14,8 @@ export function useMemberDocumentPath(
     refetchOnWindowFocus: false,
   });
   return document === null ? null : (query.data?.path ?? null);
+}
+
+export function usePickUpRepo(taskId: string): UseQueryResult<PickUpRepo> {
+  return useQuery(pickUpRepoQuery(taskId));
 }

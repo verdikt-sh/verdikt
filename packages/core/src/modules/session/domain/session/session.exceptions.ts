@@ -13,6 +13,10 @@ export class SessionConversationNotFoundException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SESSION_CONVERSATION_NOT_FOUND;
 }
 
+export class SessionLockNotReadyException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SESSION_LOCK_NOT_READY;
+}
+
 export class SessionTaskArchivedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SESSION_TASK_ARCHIVED;
 }

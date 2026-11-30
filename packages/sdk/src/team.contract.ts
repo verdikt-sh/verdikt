@@ -92,6 +92,14 @@ export const pickUpInputSchema = z.strictObject({
   repoId: z.string().min(1).nullable(),
 });
 
+export const pickUpRepoInputSchema = z.strictObject({
+  taskId: z.uuid(),
+});
+
+export const pickUpRepoSchema = z.strictObject({
+  repo: z.strictObject({ id: z.string().min(1), name: z.string() }).nullable(),
+});
+
 export const teamContract = {
   board: oc.output(boardSchema),
   watchBoard: oc
@@ -105,6 +113,7 @@ export const teamContract = {
   documentPath: oc
     .input(memberDocumentPathInputSchema)
     .output(memberDocumentPathSchema),
+  pickUpRepo: oc.input(pickUpRepoInputSchema).output(pickUpRepoSchema),
   pickUp: oc.input(pickUpInputSchema).output(taskSchema),
 };
 
@@ -121,6 +130,8 @@ export type MemberTask = z.infer<typeof memberTaskSchema>;
 export type MemberTaskInput = z.infer<typeof memberTaskInputSchema>;
 export type MemberTaskView = z.infer<typeof memberTaskViewSchema>;
 export type PickUpInput = z.infer<typeof pickUpInputSchema>;
+export type PickUpRepo = z.infer<typeof pickUpRepoSchema>;
+export type PickUpRepoInput = z.infer<typeof pickUpRepoInputSchema>;
 export type ReadMemberDocumentInput = z.infer<
   typeof readMemberDocumentInputSchema
 >;

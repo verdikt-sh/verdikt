@@ -61,15 +61,23 @@ export class WorktreePathDomainService {
     return `${TASKS_FOLDER}/${slug}`;
   }
 
-  public taskFolderNameOf(path: string): string | null {
+  public taskFolderFileOf(path: string): TaskFolderName | null {
     const prefix = `${TASKS_FOLDER}${SEPARATOR}`;
     if (!path.startsWith(prefix)) {
       return null;
     }
     const [slug, name, ...deeper] = path.slice(prefix.length).split(SEPARATOR);
-    return slug === undefined || name === undefined || deeper.length > 0
+    return slug === undefined ||
+      slug === "" ||
+      name === undefined ||
+      name === "" ||
+      deeper.length > 0
       ? null
-      : name;
+      : { slug, name };
+  }
+
+  public taskFolderNameOf(path: string): string | null {
+    return this.taskFolderFileOf(path)?.name ?? null;
   }
 
   public withExtensions(

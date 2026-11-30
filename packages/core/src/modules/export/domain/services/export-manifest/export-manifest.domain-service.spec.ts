@@ -16,6 +16,12 @@ const TASK = {
   updatedAt: LATER,
 };
 
+function taskFolderNameOf(path: string): string | null {
+  return path.startsWith(".verdikt/tasks/")
+    ? (path.split("/").at(-1) ?? null)
+    : null;
+}
+
 function comment(body: string, deleted = false) {
   return {
     author: { name: "Ada Lovelace" },
@@ -82,12 +88,15 @@ describe("ExportManifestDomainService", () => {
   describe("files", () => {
     it("lays the task folder documents flat and keeps the path of an added one", () => {
       expect([
-        ...manifests.files([
-          ".verdikt/tasks/rate-limit/task.md",
-          ".verdikt/tasks/rate-limit/plan.md",
-          "docs/notes.md",
-          ".verdikt/tasks/rate-limit/plan.md",
-        ]),
+        ...manifests.files(
+          [
+            ".verdikt/tasks/rate-limit/task.md",
+            ".verdikt/tasks/rate-limit/plan.md",
+            "docs/notes.md",
+            ".verdikt/tasks/rate-limit/plan.md",
+          ],
+          taskFolderNameOf,
+        ),
       ]).toEqual([
         [".verdikt/tasks/rate-limit/task.md", "task.md"],
         [".verdikt/tasks/rate-limit/plan.md", "plan.md"],
@@ -97,7 +106,10 @@ describe("ExportManifestDomainService", () => {
 
     it("gives a second document of the same name a free one", () => {
       expect([
-        ...manifests.files([".verdikt/tasks/a/plan.md", "Plan.md", "README"]),
+        ...manifests.files(
+          [".verdikt/tasks/a/plan.md", "Plan.md", "README"],
+          taskFolderNameOf,
+        ),
       ]).toEqual([
         [".verdikt/tasks/a/plan.md", "plan.md"],
         ["Plan.md", "Plan-2.md"],
@@ -108,7 +120,10 @@ describe("ExportManifestDomainService", () => {
 
   describe("manifest", () => {
     it("writes version 1 with the tasks, their documents and the comments they show, without ids or absolute paths", () => {
-      const files = manifests.files([".verdikt/tasks/rate-limit/plan.md"]);
+      const files = manifests.files(
+        [".verdikt/tasks/rate-limit/plan.md"],
+        taskFolderNameOf,
+      );
 
       const manifest = manifests.manifest({
         exportedAt: LATER,

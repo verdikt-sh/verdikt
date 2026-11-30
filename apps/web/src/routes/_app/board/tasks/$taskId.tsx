@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { memberTaskQuery } from "~/lib/host-queries";
+import { memberTaskQuery, pickUpRepoQuery } from "~/lib/host-queries";
 import {
   taskViewSearchMiddlewares,
   validateTaskViewSearch,
@@ -14,6 +14,9 @@ export const Route = createFileRoute("/_app/board/tasks/$taskId")({
   loader: ({ context, params }) => {
     void context.queryClient
       .query(memberTaskQuery(params.taskId))
+      .catch(() => null);
+    void context.queryClient
+      .query(pickUpRepoQuery(params.taskId))
       .catch(() => null);
   },
 });

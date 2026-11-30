@@ -29,6 +29,10 @@ import {
   type WorktreeRepositoryPort,
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { BranchNameDomainService } from "@repo/core/modules/worktree/domain/services/branch-name/branch-name.domain-service";
+import {
+  type TaskFolderName,
+  WorktreePathDomainService,
+} from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 import type {
   WorktreeAggregate,
   WorktreeFailure,
@@ -129,6 +133,7 @@ export type {
   FileWatchSignal,
 } from "@repo/core/modules/worktree/adapters/file-watcher/file-watcher.port";
 
+export type { TaskFolderName } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 export type { WorktreeFileListing } from "@repo/core/modules/worktree/adapters/worktree-files/worktree-files.port";
 
 export type {
@@ -187,6 +192,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     @Inject(WORKTREE_DISK_PORT) private readonly disk: WorktreeDiskPort,
     private readonly git: GitService,
     private readonly branchName: BranchNameDomainService,
+    private readonly paths: WorktreePathDomainService,
     private readonly clock: ClockService,
     private readonly files: WorktreeFileService,
     private readonly line: WorktreeLineService,
@@ -334,6 +340,10 @@ export class WorktreeService implements OnApplicationBootstrap {
 
   public taskFolderPresence(taskId: string): Promise<FolderPresence> {
     return this.files.taskFolderPresence(taskId);
+  }
+
+  public taskFolderFileOf(path: string): TaskFolderName | null {
+    return this.paths.taskFolderFileOf(path);
   }
 
   private view(worktree: WorktreeAggregate): WorktreeView {

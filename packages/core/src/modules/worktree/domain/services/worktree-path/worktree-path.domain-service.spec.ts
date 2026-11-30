@@ -105,6 +105,22 @@ describe("WorktreePathDomainService", () => {
     });
   });
 
+  describe("a file right in a task folder", () => {
+    it.each([
+      [
+        ".verdikt/tasks/fix-the-login/plan.md",
+        { slug: "fix-the-login", name: "plan.md" },
+      ],
+      [".verdikt/tasks/fix-the-login/deep/inside.md", null],
+      [".verdikt/tasks/plan.md", null],
+      [".verdikt/tasks//plan.md", null],
+      [".verdikt/tasks/fix-the-login/", null],
+      ["docs/plan.md", null],
+    ])("of %j is %j", (path, file) => {
+      expect(paths.taskFolderFileOf(path)).toEqual(file);
+    });
+  });
+
   describe("a file name with one of the wanted extensions", () => {
     it.each([
       ["plan.md", true],

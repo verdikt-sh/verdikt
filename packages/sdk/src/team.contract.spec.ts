@@ -6,6 +6,8 @@ import {
   boardSchema,
   memberDocumentPathInputSchema,
   memberDocumentPathSchema,
+  pickUpRepoInputSchema,
+  pickUpRepoSchema,
   memberTaskViewSchema,
   pickUpInputSchema,
   readMemberDocumentInputSchema,
@@ -46,7 +48,7 @@ const TASK = {
 };
 
 describe("teamContract", () => {
-  it("is mounted on the host contract as team, with its board, its task, their streams, the content of a document, the path of its copy and the pick up of a member task", () => {
+  it("is mounted on the host contract as team, with its board, its task, their streams, the content of a document, the path of its copy, the repository a member task would be picked up in and the pick up of a member task", () => {
     expect(Object.keys(hostContract.team)).toEqual([
       "board",
       "watchBoard",
@@ -54,6 +56,7 @@ describe("teamContract", () => {
       "watchTask",
       "readDocument",
       "documentPath",
+      "pickUpRepo",
       "pickUp",
     ]);
   });
@@ -89,6 +92,23 @@ describe("teamContract", () => {
     });
     expect(
       memberDocumentPathSchema.safeParse({ path: "/a", extra: 1 }).success,
+    ).toBe(false);
+  });
+
+  it("asks the repository of a pick up by a task id, and answers a repository or none", () => {
+    expect(pickUpRepoInputSchema.parse({ taskId: CARD.taskId })).toEqual({
+      taskId: CARD.taskId,
+    });
+    expect(pickUpRepoInputSchema.safeParse({ taskId: "t1" }).success).toBe(
+      false,
+    );
+    expect(
+      pickUpRepoSchema.parse({ repo: { id: "r1", name: "verdikt" } }),
+    ).toEqual({ repo: { id: "r1", name: "verdikt" } });
+    expect(pickUpRepoSchema.parse({ repo: null })).toEqual({ repo: null });
+    expect(
+      pickUpRepoSchema.safeParse({ repo: { id: "r1", name: "v", root: "/a" } })
+        .success,
     ).toBe(false);
   });
 

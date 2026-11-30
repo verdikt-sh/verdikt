@@ -33,8 +33,8 @@ import {
   MemberDocumentMismatchException,
   MemberDocumentUnavailableException,
 } from "@repo/core/modules/team/domain/member-document/member-document.exceptions";
-import { LockedCopiesFilesDomainService } from "@repo/core/modules/team/domain/services/locked-copies-files/locked-copies-files.domain-service";
 import { BoardService } from "@repo/core/modules/team/services/board/board.service";
+import { LockedCopiesFilesService } from "@repo/core/modules/team/services/locked-copies/locked-copies-files.service";
 import {
   MEMBER_DOCUMENT_SOURCE,
   type MemberDocumentSourcePort,
@@ -84,7 +84,7 @@ export class MemberDocumentService {
     @Inject(MEMBER_DOCUMENT_SOURCE)
     private readonly source: MemberDocumentSourcePort,
     private readonly documents: DocumentService,
-    private readonly files: LockedCopiesFilesDomainService,
+    private readonly files: LockedCopiesFilesService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {

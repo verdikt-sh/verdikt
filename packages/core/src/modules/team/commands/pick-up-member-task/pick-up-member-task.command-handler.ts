@@ -12,9 +12,9 @@ import {
   MemberTaskGoneException,
   PickUpRepoUnknownException,
 } from "@repo/core/modules/team/domain/picked-up/pick-up.exceptions";
-import { LockedCopiesFilesDomainService } from "@repo/core/modules/team/domain/services/locked-copies-files/locked-copies-files.domain-service";
 import { BoardService } from "@repo/core/modules/team/services/board/board.service";
 import { LockedCopiesContentService } from "@repo/core/modules/team/services/locked-copies/locked-copies-content.service";
+import { LockedCopiesFilesService } from "@repo/core/modules/team/services/locked-copies/locked-copies-files.service";
 
 @CommandHandler(PickUpMemberTaskCommand)
 @Injectable()
@@ -25,7 +25,7 @@ export class PickUpMemberTaskCommandHandler implements ICommandHandler<PickUpMem
     private readonly repos: RepoService,
     private readonly content: LockedCopiesContentService,
     private readonly tasks: TaskService,
-    private readonly files: LockedCopiesFilesDomainService,
+    private readonly files: LockedCopiesFilesService,
   ) {}
 
   public async execute({

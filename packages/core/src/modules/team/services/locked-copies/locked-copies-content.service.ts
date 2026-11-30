@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { MemberTaskDetail } from "@repo/core/modules/team/domain/board/board.types";
-import { LockedCopiesFilesDomainService } from "@repo/core/modules/team/domain/services/locked-copies-files/locked-copies-files.domain-service";
 import { BoardService } from "@repo/core/modules/team/services/board/board.service";
+import { LockedCopiesFilesService } from "@repo/core/modules/team/services/locked-copies/locked-copies-files.service";
 import { MemberDocumentService } from "@repo/core/modules/team/services/member-document/member-document.service";
 import type {
   LockedCopiesFiles,
@@ -13,7 +13,7 @@ export class LockedCopiesContentService {
   public constructor(
     private readonly board: BoardService,
     private readonly documents: MemberDocumentService,
-    private readonly files: LockedCopiesFilesDomainService,
+    private readonly files: LockedCopiesFilesService,
   ) {}
 
   public async of(memberTaskId: string): Promise<LockedCopiesFiles | null> {

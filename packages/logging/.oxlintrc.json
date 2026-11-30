@@ -61,9 +61,10 @@
                   "!@repo/logging/**",
                   "!node:*",
                   "!pino",
-                  "!vitest"
+                  "!vitest",
+                  "!../../../scripts/test-env/perf-figures.mts"
                 ],
-                "message": "A spec of @repo/logging imports only vitest, Node built-ins, pino and the package's own files."
+                "message": "A spec of @repo/logging imports only vitest, Node built-ins, pino, the package's own files and the helper that records a time budget's figure."
               }
             ]
           }

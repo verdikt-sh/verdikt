@@ -5,6 +5,7 @@ import { readSessionStatus } from "~/hooks/use-session-statuses";
 import { readTaskRunning } from "~/hooks/use-task-running";
 import { readsOff, readsPaused } from "~/lib/missing-worktree";
 import type { OpenInMenu } from "~/lib/open-in-menu";
+import { isPickedUp } from "~/lib/picked-up-task";
 
 export type RowTarget =
   | { kind: "task"; task: Task }
@@ -214,7 +215,7 @@ export function rowActions(
   target: RowTarget,
   context: RowContext,
 ): RowAction[] {
-  if (target.kind === "task" && target.task.pickedUp !== null) {
+  if (target.kind === "task" && isPickedUp(target.task)) {
     return pickedUpTaskActions(target, context);
   }
   const shared: RowAction[] = [

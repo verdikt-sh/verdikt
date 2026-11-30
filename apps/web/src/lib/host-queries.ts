@@ -76,6 +76,10 @@ export function memberDocumentPathQuery(input: MemberDocumentPathInput) {
   return orpc.team.documentPath.queryOptions({ input });
 }
 
+export function pickUpRepoQuery(taskId: string) {
+  return orpc.team.pickUpRepo.queryOptions({ input: { taskId } });
+}
+
 export function serverQuery() {
   return orpc.server.get.queryOptions();
 }

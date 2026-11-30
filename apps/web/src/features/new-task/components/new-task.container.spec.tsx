@@ -51,6 +51,7 @@ vi.mock("~/lib/host", async () => {
       create: (input: unknown) => host.create(input),
     },
     repo: { list: () => host.listRepos(), add: () => host.add() },
+    team: { pickUpRepo: () => Promise.resolve({ repo: null }) },
     preference: {
       get: () => host.getPreferences(),
       set: (input: unknown) => host.setPreference(input),

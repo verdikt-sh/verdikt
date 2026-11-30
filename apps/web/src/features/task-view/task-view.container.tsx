@@ -42,6 +42,7 @@ import {
   showsOff,
 } from "~/lib/missing-worktree";
 import { notifySaveRefused } from "~/lib/notify";
+import { isPickedUp } from "~/lib/picked-up-task";
 import { canArchive } from "~/lib/row-actions";
 import { worktreeFailureMessage } from "~/lib/worktree-failure";
 
@@ -107,7 +108,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   if (task === null) {
     return <NotFound />;
   }
-  const isPickedUp = task.pickedUp !== null;
+  const pickedUp = isPickedUp(task);
 
   return (
     <>
@@ -118,9 +119,9 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
         <TaskOpenIn taskId={taskId} />
         <TaskMenu
           branch={task.branch}
-          canArchive={!isPickedUp && canArchive(task)}
+          canArchive={!pickedUp && canArchive(task)}
           onRename={
-            isPickedUp
+            pickedUp
               ? null
               : () => {
                   setRenaming(true);
@@ -140,7 +141,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
         className="min-h-0 flex-1 overflow-y-auto"
       >
         <Page width="wide">
-          {isPickedUp ? (
+          {pickedUp ? (
             <PageHeader title={task.title} scale="view" />
           ) : (
             <PageTitle
@@ -162,7 +163,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
             />
           )}
           <TaskMeta repoName={task.repoName} branch={task.branch}>
-            {task.worktree.status === "ready" && !isPickedUp && (
+            {task.worktree.status === "ready" && !pickedUp && (
               <WorktreeState
                 task={task}
                 presence={presence}

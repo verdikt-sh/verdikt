@@ -118,9 +118,6 @@ test(
               .filter({ hasText: TITLE })
               .click();
             await memberTask(page)
-              .getByRole("button", { name: "Pick up" })
-              .click();
-            await memberTask(page)
               .getByRole("button", { name: basename(repo), exact: true })
               .click();
             await expect(page).toHaveURL(

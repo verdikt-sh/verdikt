@@ -13,6 +13,7 @@ import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/sessio
 import {
   SessionAlreadyRunningException,
   SessionConversationNotFoundException,
+  SessionLockNotReadyException,
   SessionOffException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import {
@@ -41,6 +42,7 @@ const SECOND = "0190a3c2-7b1e-7c00-9000-000000000002";
 const THIRD = "0190a3c2-7b1e-7c00-9000-000000000003";
 const CLEAN = { code: 0, signal: null, error: null };
 const CRASH = { code: 1, signal: null, error: null };
+const LOCKED_FOLDER = "/worktrees/fix-login/.verdikt/tasks/fix-login";
 const MOVED = "9d2c1b0a-1111-4222-8333-444455556666";
 const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -360,6 +362,36 @@ describe("SessionService", () => {
       await expect(
         sessions.start({ sessionId: FIRST }, () => Promise.resolve(null)),
       ).rejects.toBeInstanceOf(SessionOffException);
+    });
+
+    it("locks the session of a picked-up task to its task folder", async () => {
+      await sessions.create(newSession());
+
+      const start = await sessions.startOf(FIRST, {
+        isPickedUp: () => Promise.resolve(true),
+        lockedFolderOf: () => Promise.resolve(LOCKED_FOLDER),
+      });
+
+      expect(start.args).toContainEqual(
+        expect.stringContaining(`"denyWrite":["${LOCKED_FOLDER}"]`),
+      );
+    });
+
+    it("refuses to start the session of a picked-up task while its task folder is not known, rather than start it unlocked", async () => {
+      await sessions.create(newSession());
+      const notReady = {
+        isPickedUp: () => Promise.resolve(true),
+        lockedFolderOf: () => Promise.resolve(null),
+      };
+      const start = vi.fn(() => Promise.resolve(null));
+
+      await expect(sessions.startOf(FIRST, notReady)).rejects.toBeInstanceOf(
+        SessionLockNotReadyException,
+      );
+      await expect(
+        sessions.start({ sessionId: FIRST, folders: notReady }, start),
+      ).rejects.toBeInstanceOf(SessionLockNotReadyException);
+      expect(start).not.toHaveBeenCalled();
     });
 
     it("refuses to start a session whose claude is still running", async () => {

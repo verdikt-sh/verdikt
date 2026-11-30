@@ -1,5 +1,7 @@
 import type { Task } from "@repo/sdk";
 
+import { isPickedUp } from "~/lib/picked-up-task";
+
 export const SIDEBAR_SECTIONS = [
   { key: "label:pinned", text: "Pinned" },
   { key: "label:tasks", text: "Tasks" },
@@ -9,7 +11,7 @@ export const SIDEBAR_SECTIONS = [
 export type SidebarSectionKey = (typeof SIDEBAR_SECTIONS)[number]["key"];
 
 export function sidebarSectionOf(task: Task): SidebarSectionKey {
-  if (task.pickedUp !== null) return "label:picked-up";
+  if (isPickedUp(task)) return "label:picked-up";
   return task.pinned ? "label:pinned" : "label:tasks";
 }
 

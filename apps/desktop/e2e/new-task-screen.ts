@@ -45,7 +45,7 @@ export function pressNewTask(app: ElectronApplication): Promise<void> {
   return pressWithCommand(app, "n");
 }
 
-function pickFolderWith(
+export function pickFolderWith(
   app: ElectronApplication,
   folder: string,
 ): Promise<void> {

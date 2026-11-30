@@ -36,11 +36,11 @@ import {
 } from "@repo/core/modules/team/database/team.tables";
 import { BoardViewDomainService } from "@repo/core/modules/team/domain/services/board-view/board-view.domain-service";
 import { CardDomainService } from "@repo/core/modules/team/domain/services/card/card.domain-service";
-import { LockedCopiesFilesDomainService } from "@repo/core/modules/team/domain/services/locked-copies-files/locked-copies-files.domain-service";
 import { SyncWindowDomainService } from "@repo/core/modules/team/domain/services/sync-window/sync-window.domain-service";
 import { GetBoardQueryHandler } from "@repo/core/modules/team/queries/get-board/get-board.query-handler";
 import { GetMemberTaskQueryHandler } from "@repo/core/modules/team/queries/get-member-task/get-member-task.query-handler";
 import { MemberDocumentPathQueryHandler } from "@repo/core/modules/team/queries/member-document-path/member-document-path.query-handler";
+import { PickUpRepoQueryHandler } from "@repo/core/modules/team/queries/pick-up-repo/pick-up-repo.query-handler";
 import { ReadMemberDocumentQueryHandler } from "@repo/core/modules/team/queries/read-member-document/read-member-document.query-handler";
 import { BoardEventsService } from "@repo/core/modules/team/services/board-events/board-events.service";
 import { BOARD_PULSE } from "@repo/core/modules/team/services/board/board-pulse.port";
@@ -53,6 +53,7 @@ import { CatalogBoardService } from "@repo/core/modules/team/services/board/cata
 import { StoredBoardService } from "@repo/core/modules/team/services/board/stored-board.service";
 import { LockedCopiesEventsService } from "@repo/core/modules/team/services/locked-copies-events/locked-copies-events.service";
 import { LockedCopiesContentService } from "@repo/core/modules/team/services/locked-copies/locked-copies-content.service";
+import { LockedCopiesFilesService } from "@repo/core/modules/team/services/locked-copies/locked-copies-files.service";
 import { LockedCopiesService } from "@repo/core/modules/team/services/locked-copies/locked-copies.service";
 import { DueMemberDocumentsService } from "@repo/core/modules/team/services/member-document-copy/due-member-documents.service";
 import { MemberDocumentCopyService } from "@repo/core/modules/team/services/member-document-copy/member-document-copy.service";
@@ -179,7 +180,8 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
     GetMemberTaskQueryHandler,
     ReadMemberDocumentQueryHandler,
     MemberDocumentPathQueryHandler,
-    LockedCopiesFilesDomainService,
+    PickUpRepoQueryHandler,
+    LockedCopiesFilesService,
     LockedCopiesContentService,
     LockedCopiesService,
     LockedCopiesEventsService,

@@ -117,6 +117,9 @@ const EXCEPTION_MESSAGES = {
   "SESSION.TASK_ARCHIVED": {
     text: "This session's task is archived. Restore the task first.",
   },
+  "SESSION.LOCK_NOT_READY": {
+    text: "The worktree of this task is not ready yet.",
+  },
   "PROCESS.CWD_INVALID": {
     text: "This could not start: its folder is missing.",
   },

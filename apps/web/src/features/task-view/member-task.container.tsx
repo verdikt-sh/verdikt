@@ -121,6 +121,7 @@ function MemberTaskPage({
                 taskId={view.task.taskId}
                 title={view.task.title}
                 repoName={view.task.repoName}
+                repoRemote={view.task.repoRemote}
                 memberName={view.member.name}
                 firstName={firstName}
                 disabledReason={agentLaunchBlock}

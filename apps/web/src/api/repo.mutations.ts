@@ -11,8 +11,13 @@ export function useAddRepo() {
     onSuccess: (repo) =>
       repo === null
         ? undefined
-        : queryClient.invalidateQueries({
-            queryKey: repoListQuery().queryKey,
-          }),
+        : Promise.all([
+            queryClient.invalidateQueries({
+              queryKey: repoListQuery().queryKey,
+            }),
+            queryClient.invalidateQueries({
+              queryKey: orpc.team.pickUpRepo.key(),
+            }),
+          ]),
   });
 }

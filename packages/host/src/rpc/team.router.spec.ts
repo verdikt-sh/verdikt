@@ -418,11 +418,11 @@ describe("the team over the host router", () => {
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  async function aRepo(): Promise<string> {
+  async function aRepo(root = "/code/platform"): Promise<string> {
     app.get(SystemService).markReady();
     const fakes = fakeTaskCreationOf(app);
-    fakes.git.addRepository({ root: "/code/platform", userName: "Alex" });
-    fakes.picker.answer("/code/platform");
+    fakes.git.addRepository({ root, userName: "Alex" });
+    fakes.picker.answer(root);
     const repo = await client.repo.add();
     return repo?.id ?? "";
   }
@@ -446,6 +446,23 @@ describe("the team over the host router", () => {
     expect(tasks.map(({ id, pickedUp }) => ({ id, pickedUp }))).toEqual([
       { id: THEIR_TASK, pickedUp: { memberName: "Grace" } },
     ]);
+  });
+
+  it("tells the page the repository a member task would be picked up in, or none when no repository of this Mac matches it", async () => {
+    await boot();
+    await connect();
+    await pull([theirTask("Their task", CREATED)], [THEIR_PLAN]);
+    await aRepo();
+
+    await expect(
+      client.team.pickUpRepo({ taskId: THEIR_TASK }),
+    ).resolves.toEqual({ repo: null });
+
+    const repoId = await aRepo("/code/verdikt");
+
+    await expect(
+      client.team.pickUpRepo({ taskId: THEIR_TASK }),
+    ).resolves.toEqual({ repo: { id: repoId, name: "verdikt" } });
   });
 
   it("brings TEAM.PICK_UP_REPO_UNKNOWN to the page when no repository of this Mac matches the member task", async () => {

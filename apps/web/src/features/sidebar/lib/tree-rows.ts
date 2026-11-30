@@ -1,6 +1,7 @@
 import type { MoveTaskInput, Session, Task, TaskRunning } from "@repo/sdk";
 
 import { readsOff, readsPaused } from "~/lib/missing-worktree";
+import { isPickedUp } from "~/lib/picked-up-task";
 import type { RowTarget } from "~/lib/row-actions";
 import {
   SIDEBAR_SECTIONS,
@@ -273,7 +274,7 @@ function sectionOf(
 
 function draggedTask(rows: readonly TreeRow[], dragged: string): Task | null {
   const row = rows.find((candidate) => candidate.key === dragged);
-  return row?.kind === "task" && row.task.pickedUp === null ? row.task : null;
+  return row?.kind === "task" && !isPickedUp(row.task) ? row.task : null;
 }
 
 export function dropTarget(

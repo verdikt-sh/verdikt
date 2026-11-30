@@ -25,6 +25,7 @@ import {
   type TaskSummary,
   TaskService,
 } from "@repo/core/modules/task/task.service";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import { documentContentHash } from "@repo/server-contract/document-content";
 
 const MANIFEST_FILE = "manifest.json";
@@ -47,6 +48,7 @@ export class ExportService {
     private readonly documents: ShareableDocumentService,
     private readonly comments: CommentService,
     private readonly openIn: OpenInService,
+    private readonly worktrees: WorktreeService,
     private readonly manifests: ExportManifestDomainService,
     private readonly names: ExportNameDomainService,
     @Inject(ARCHIVE_WRITER_PORT) private readonly writer: ArchiveWriterPort,
@@ -111,7 +113,10 @@ export class ExportService {
       this.sourceOf(task),
       this.comments.threadsOf(task.taskId),
     ]);
-    const names = this.manifests.files(source.paths);
+    const names = this.manifests.files(
+      source.paths,
+      (path) => this.worktrees.taskFolderFileOf(path)?.name ?? null,
+    );
     const files = new Map<string, string>();
     const documents: ExportedDocument[] = [];
     for (const [path, file] of names) {

@@ -97,6 +97,8 @@ export type PageCode =
   | "SHELL.ENDED"
   | "TASK.BRANCH_COPIED"
   | "TASK.BRANCH_NOT_COPIED"
+  | "TEAM.CLONE_COMMAND_COPIED"
+  | "TEAM.CLONE_COMMAND_NOT_COPIED"
   | "OPEN_IN.FILE_NOT_FOUND"
   | "DOCUMENTS.NOT_LOADED"
   | "SESSION.NOT_RESUMED"
@@ -402,6 +404,11 @@ export const PAGE_MESSAGES = {
   "SHELL.ENDED": { text: "The shell ended." },
   "TASK.BRANCH_COPIED": { text: "Branch name copied" },
   "TASK.BRANCH_NOT_COPIED": { text: "Couldn't copy the branch name" },
+  "TEAM.CLONE_COMMAND_COPIED": { text: "Clone command copied" },
+  "TEAM.CLONE_COMMAND_NOT_COPIED": {
+    text: "Couldn't copy the clone command",
+    detail: "Select it on the card and copy it yourself.",
+  },
   "OPEN_IN.FILE_NOT_FOUND": { text: "{path} is not in this task" },
   "DOCUMENTS.NOT_LOADED": { text: "Documents could not be loaded." },
   "SESSION.NOT_RESUMED": { text: "The session could not be resumed." },
