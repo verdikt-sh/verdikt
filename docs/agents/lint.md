@@ -132,7 +132,7 @@ Third-party plugins: `eslint-plugin-boundaries` and `eslint-plugin-check-file` i
 
 `pnpm lint` runs all of them, then, through turbo, `format:check` (oxfmt), knip and each package's `lint`. knip is a root task (`//#lint:knip`), so a turbo run narrowed with `--filter` leaves it out without a word: after one, run `pnpm lint:knip` on its own.
 
-The pre-commit hook formats with oxfmt, lints with oxlint and runs `pnpm lint:personal-info` on the staged files alone. `pnpm lint:touched` runs the same checks on every file you staged, changed or created, untracked ones included, which `turbo run lint --filter=...[HEAD]` leaves out; a rebase runs no hook, so run it before you continue one whose conflicts you resolved by hand.
+The pre-commit hook formats with oxfmt, lints with oxlint and runs `pnpm lint:personal-info` on the staged files alone, then, when one of them is a source file or a `package.json`, runs `pnpm lint:knip` on the whole repo (a few seconds), so an export left unused is refused at the commit rather than at the push. `pnpm lint:touched` runs the same checks on every file you staged, changed or created, untracked ones included, which `turbo run lint --filter=...[HEAD]` leaves out; a rebase runs no hook, so run it before you continue one whose conflicts you resolved by hand.
 
 ## Adding a rule
 

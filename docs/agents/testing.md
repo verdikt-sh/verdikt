@@ -2,12 +2,12 @@
 
 The CI is the truth. The git hooks run a fast subset of it, and every command the CI runs also runs on your machine, the same way. Nothing needs installing beyond `pnpm install`: it installs the hooks.
 
-| Level      | When        | What runs                                                                                          |
-| ---------- | ----------- | -------------------------------------------------------------------------------------------------- |
-| pre-commit | each commit | oxfmt, oxlint and `pnpm lint:personal-info` on the staged files                                    |
-| pre-push   | each push   | `pnpm check`: the whole lint, the typecheck and the unit tests, cached by turbo; no Docker, no e2e |
-| CI on a PR | each push   | what `pnpm check:ci` runs, plus the end-to-end core; performance and size reported, never blocking |
-| CI on main | each push   | the same, and the performance and size figures recorded in a history                               |
+| Level      | When        | What runs                                                                                                       |
+| ---------- | ----------- | --------------------------------------------------------------------------------------------------------------- |
+| pre-commit | each commit | oxfmt, oxlint and `pnpm lint:personal-info` on the staged files, and `pnpm lint:knip` when one is a source file |
+| pre-push   | each push   | `pnpm check`: the whole lint, the typecheck and the unit tests, cached by turbo; no Docker, no e2e              |
+| CI on a PR | each push   | what `pnpm check:ci` runs, plus the end-to-end core; performance and size reported, never blocking              |
+| CI on main | each push   | the same, and the performance and size figures recorded in a history                                            |
 
 ## Commands
 
@@ -24,7 +24,7 @@ The CI is the truth. The git hooks run a fast subset of it, and every command th
 | `pnpm test:e2e`             | the core of the end-to-end suite, on the built apps: about twenty desktop journeys and the web specs; turbo builds what changed first                                     |
 | `pnpm test:e2e:all`         | every end-to-end behaviour spec; `pnpm test:e2e:all --filter=desktop -- e2e/<name>.spec.ts` runs one file                                                                 |
 | `pnpm perf`                 | the time budgets, apart from every gate: the host's boot, the built server's boot on Postgres (needs Docker), the timed specs of each package and the e2e budgets         |
-| `pnpm lint:touched`         | formats and lints the files you staged, changed or created, as the pre-commit hook will                                                                                   |
+| `pnpm lint:touched`         | formats and lints the files you staged, changed or created, and runs knip, as the pre-commit hook will                                                                    |
 
 ## Unit or integration
 

@@ -23,11 +23,20 @@ function oxlintCommands(files: readonly string[]): string[] {
   );
 }
 
+const KNIP_INPUT = /(?:^|\/)package\.json$|\.[cm]?[jt]sx?$/u;
+
+function knipCommands(files: readonly string[]): string[] {
+  return files.some((file) => KNIP_INPUT.test(file))
+    ? ["pnpm -s lint:knip"]
+    : [];
+}
+
 export function checksFor(files: readonly string[]): string[] {
   return [
     `oxfmt --no-error-on-unmatched-pattern ${files.join(" ")}`,
     ...oxlintCommands(files),
     `tsx scripts/lint/personal-info.mts ${files.join(" ")}`,
+    ...knipCommands(files),
   ];
 }
 

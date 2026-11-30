@@ -65,7 +65,7 @@ Each git worktree gets ports and app data of its own, so two worktrees can run `
 
 The CI is the truth, and the git hooks run a fast subset of it:
 
-- the **pre-commit** hook formats and lints the files you staged;
+- the **pre-commit** hook formats and lints the files you staged, and runs knip for unused exports and files;
 - the **commit-msg** hook checks the Conventional Commits format;
 - the **pre-push** hook runs `pnpm check`: the whole lint, the typecheck and the unit tests.
 
