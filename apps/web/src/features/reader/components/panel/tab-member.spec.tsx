@@ -111,7 +111,6 @@ function memberTab(path = "plan.md") {
           focusOnShow={false}
           place={{ view: "source", lines: null, at: null }}
           links={LINKS}
-          column={false}
           actions={{
             close,
             move: () => undefined,
@@ -120,7 +119,6 @@ function memberTab(path = "plan.md") {
             setView: () => undefined,
             clearLines: () => undefined,
             followAnchor: () => undefined,
-            toggleColumn: () => undefined,
           }}
         />
       </TooltipProvider>

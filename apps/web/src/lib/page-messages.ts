@@ -47,7 +47,6 @@ export type PageCode =
   | "RELEASE.NEWER"
   | "INSTALL_COMMAND.COPIED"
   | "CUSTOM_COMMAND.REMOVED"
-  | "LINK.OPENED"
   | "ACCESS_LINK.INVITATION_USED"
   | "ACCESS_LINK.RESET_USED"
   | "ACCESS_LINK.INVITATION_EXPIRED"
@@ -98,8 +97,6 @@ export type PageCode =
   | "SHELL.ENDED"
   | "TASK.BRANCH_COPIED"
   | "TASK.BRANCH_NOT_COPIED"
-  | "OPEN_IN.OPENED"
-  | "OPEN_IN.FILE_OPENED"
   | "OPEN_IN.FILE_NOT_FOUND"
   | "DOCUMENTS.NOT_LOADED"
   | "SESSION.NOT_RESUMED"
@@ -284,7 +281,6 @@ export const PAGE_MESSAGES = {
   "RELEASE.NEWER": { text: "Verdikt {version} is out", action: "View release" },
   "INSTALL_COMMAND.COPIED": { text: "Install command copied" },
   "CUSTOM_COMMAND.REMOVED": { text: "Custom command removed", action: "Undo" },
-  "LINK.OPENED": { text: "Opened in your browser", detail: "{address}" },
   "ACCESS_LINK.INVITATION_USED": {
     text: "This invitation was already used",
     detail:
@@ -406,11 +402,6 @@ export const PAGE_MESSAGES = {
   "SHELL.ENDED": { text: "The shell ended." },
   "TASK.BRANCH_COPIED": { text: "Branch name copied" },
   "TASK.BRANCH_NOT_COPIED": { text: "Couldn't copy the branch name" },
-  "OPEN_IN.OPENED": { text: "Opened in {name}", detail: "{target}" },
-  "OPEN_IN.FILE_OPENED": {
-    text: "Opened {file} in {name}",
-    detail: "{target}",
-  },
   "OPEN_IN.FILE_NOT_FOUND": { text: "{path} is not in this task" },
   "DOCUMENTS.NOT_LOADED": { text: "Documents could not be loaded." },
   "SESSION.NOT_RESUMED": { text: "The session could not be resumed." },

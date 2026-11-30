@@ -6,6 +6,7 @@ import {
 } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
+import { installArgumentProbe } from "./fake-open.js";
 import { boxOf } from "./file-drop.js";
 import { PACKAGED_TAG, withApp } from "./launch-app.js";
 import { fakeClaude, heading, scanBothThemes } from "./new-task-screen.js";
@@ -23,7 +24,7 @@ import {
 
 const WINDOW = { width: 1440, height: 900 };
 
-const EDITOR = { name: "Harmless", line: "true {path}" };
+const EDITOR_NAME = "Harmless";
 
 const PNG = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0,
@@ -72,6 +73,7 @@ async function pressSettings(app: ElectronApplication): Promise<void> {
 async function makeHarmlessEditorTheDefault(
   app: ElectronApplication,
   page: Page,
+  line: string,
 ): Promise<void> {
   await expect(heading(page)).toBeVisible();
   await expect(async () => {
@@ -85,11 +87,11 @@ async function makeHarmlessEditorTheDefault(
   const list = page.getByRole("list", { name: "Open in" });
   await expect(list.getByRole("listitem").first()).toBeVisible();
   await page.getByRole("button", { name: "Add a custom command" }).click();
-  await page.getByLabel("Name", { exact: true }).fill(EDITOR.name);
-  await page.getByLabel("Command", { exact: true }).fill(EDITOR.line);
+  await page.getByLabel("Name", { exact: true }).fill(EDITOR_NAME);
+  await page.getByLabel("Command", { exact: true }).fill(line);
   await page.getByLabel("Command", { exact: true }).press("Enter");
   const handle = page.getByRole("button", {
-    name: `Move ${EDITOR.name}`,
+    name: `Move ${EDITOR_NAME}`,
     exact: true,
   });
   await expect(handle).toBeVisible();
@@ -99,7 +101,7 @@ async function makeHarmlessEditorTheDefault(
   for (let step = 0; step < count; step += 1) {
     await page.keyboard.press("ArrowUp");
   }
-  await expect(moves.first()).toHaveAccessibleName(`Move ${EDITOR.name}`);
+  await expect(moves.first()).toHaveAccessibleName(`Move ${EDITOR_NAME}`);
   await page.keyboard.press("Escape");
   await expect(page).not.toHaveURL(/settings\//);
 }
@@ -152,13 +154,18 @@ test("the + finds a file of the worktree by a fuzzy name with the arrows and Ent
   );
 });
 
-test("a .png goes to the default editor with a toast, and opens no tab", async () => {
+test("a .png goes to the default editor, and opens no tab", async () => {
+  const probe = installArgumentProbe(test.info().outputPath("probe"));
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await app.firstWindow();
       await sized(page);
-      await makeHarmlessEditorTheDefault(app, page);
+      await makeHarmlessEditorTheDefault(
+        app,
+        page,
+        `/bin/sh '${probe.script}' {path}`,
+      );
       const { worktree } = await createTask(app, page, "Open a picture");
       writeWorktreeFile(worktree, "src/ui/logo.png", PNG);
       await expect(taskPanel(page).getByText(/No documents yet/)).toBeVisible();
@@ -167,15 +174,12 @@ test("a .png goes to the default editor with a toast, and opens no tab", async (
       const option = foundFiles(taskPanel(page)).getByRole("option", {
         name: /logo\.png/,
       });
-      await expect(option).toContainText(`Opens in ${EDITOR.name}`);
+      await expect(option).toContainText(`Opens in ${EDITOR_NAME}`);
       await searchFiles(taskPanel(page)).press("Enter");
 
-      await expect(
-        page
-          .getByRole("region", { name: /Notifications/ })
-          .getByRole("listitem")
-          .filter({ hasText: `Opened logo.png in ${EDITOR.name}` }),
-      ).toBeVisible();
+      await expect
+        .poll(() => probe.received()?.[0]?.endsWith("/src/ui/logo.png"))
+        .toBe(true);
       expect(search(page)).not.toHaveProperty("doc");
     },
     { env: fakeClaude() },
@@ -306,6 +310,61 @@ test("the + fits a short list under its button, stops at its cap with the list s
           );
         });
       expect(scrolls).toBe(true);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("the + is as tall as its 3 artifacts, and a long name truncates before its age and inside the popover", async () => {
+  const long =
+    "0012-trust-the-ranking-of-the-ad-server-for-the-serving-order.md";
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sized(page);
+      const { worktree, taskFolder } = await createTask(
+        app,
+        page,
+        "Fit the files",
+      );
+      writeWorktreeFile(
+        worktree,
+        `docs/adr/0038-${long.slice(5)}`,
+        "# Decision\n",
+      );
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      writeTaskDocument(taskFolder, "notes.md", "# Notes\n");
+      writeTaskDocument(taskFolder, long, "# Trust\n");
+      await taskDocumentRow(page, "plan.md").getByRole("link").click();
+      await expect(reader(page, "plan.md")).toBeVisible();
+
+      const popover = await openAddFile(page);
+      const artifacts = popover.getByRole("list", { name: "Artifacts" });
+      await expect(artifacts.getByRole("listitem")).toHaveCount(3);
+      const box = await boxOf(popover);
+      const footer = await boxOf(popover.getByText(/^Type to search the/u));
+      expect(box.y + box.height - (footer.y + footer.height)).toBeLessThan(16);
+      const row = artifacts.getByRole("listitem").filter({ hasText: "0012" });
+      const name = await boxOf(row.getByText(long));
+      const age = await boxOf(row.getByText("now", { exact: true }));
+      expect(name.x + name.width).toBeLessThanOrEqual(age.x);
+      await expect(row.locator(`[title$="/${long}"]`)).toHaveCount(1);
+
+      await searchFiles(popover).fill("0038");
+      const found = foundFiles(popover).getByRole("option").first();
+      await expect(found).toContainText("0038");
+      const option = await boxOf(found);
+      expect(option.x + option.width).toBeLessThanOrEqual(box.x + box.width);
+      const shown = await found.evaluate((element) => {
+        const label = element.querySelector(".truncate");
+        return label === null
+          ? null
+          : label.getBoundingClientRect().right -
+              element.getBoundingClientRect().right;
+      });
+      expect(shown).not.toBeNull();
+      expect(shown ?? 1).toBeLessThanOrEqual(0);
     },
     { env: fakeClaude() },
   );

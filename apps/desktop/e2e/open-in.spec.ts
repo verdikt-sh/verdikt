@@ -440,7 +440,6 @@ test("the header's Open in menu follows Settings, opens the task's worktree in a
       await page.keyboard.press("Escape");
 
       await chooseInHeader(page, "Terminal");
-      await expect(toast(page, "Opened in Terminal")).toContainText("~/");
       await expect.poll(() => fake.calls().length).toBe(1);
       const [terminal] = fake.calls();
       expect(terminal?.slice(0, 2)).toEqual(["-b", "com.apple.Terminal"]);
@@ -494,10 +493,6 @@ test("a custom command of the header's menu runs in the user's shell with the wo
       await openTaskView(page, taskId);
 
       await chooseInHeader(page, "Probe");
-      const opened = toast(page, "Opened in Probe");
-      await expect(opened).toContainText(
-        `/bin/sh '${probe.script}' --folder=~/`,
-      );
       await expect.poll(() => probe.received()).not.toBeNull();
       const received = probe.received() ?? [];
       expect(received).toHaveLength(1);

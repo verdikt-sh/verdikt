@@ -14,7 +14,7 @@ import {
 import { reader, taskPanel } from "./reader-screen.js";
 import { sessionTerminal } from "./session-screen.js";
 
-export const PARAGRAPHS = 400;
+const PARAGRAPHS = 400;
 
 export function quoteOf(index: number): string {
   return `Paragraph ${index} reads`;
@@ -62,14 +62,6 @@ export async function rowsPlacedBelow(card: Locator): Promise<void> {
 
 export function selectedText(page: Page): Promise<string> {
   return page.evaluate(() => document.getSelection()?.toString() ?? "");
-}
-
-export function columnButton(page: Page): Locator {
-  return taskPanel(page).getByRole("button", { name: "Comment column" });
-}
-
-export function commentColumn(page: Page): Locator {
-  return taskPanel(page).getByRole("complementary", { name: "Comments" });
 }
 
 export function commentsButton(page: Page): Locator {

@@ -61,8 +61,11 @@ function RowBody({
         tone="muted"
         className="size-4 shrink-0"
       />
-      <span className="flex min-w-0 flex-1 items-baseline gap-2 [&_mark]:bg-transparent [&_mark]:text-foreground">
-        <span className="shrink-0 [&_mark]:font-semibold">
+      <span
+        className="flex min-w-0 flex-1 items-baseline gap-2 [&_mark]:bg-transparent [&_mark]:text-foreground"
+        title={file.path}
+      >
+        <span className="min-w-0 truncate [&_mark]:font-semibold">
           <Marked
             text={file.label.slice(nameStart)}
             positions={file.positions}
@@ -70,10 +73,7 @@ function RowBody({
           />
         </span>
         {nameStart > 0 && (
-          <span
-            className="min-w-0 truncate text-detail-muted [&_mark]:font-medium"
-            title={file.path}
-          >
+          <span className="min-w-0 shrink-100 truncate text-detail-muted [&_mark]:font-medium">
             <Marked
               text={file.label.slice(0, nameStart - 1)}
               positions={file.positions}

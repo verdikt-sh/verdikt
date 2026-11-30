@@ -57,7 +57,6 @@ describe("HostModule", () => {
         "ResizeTerminalCommand",
         "AttachTerminalCommand",
         "CloseTerminalCommand",
-        "PasteIntoSessionCommand",
         "ListTasksQuery",
         "ListArchivedQuery",
         "MoveTaskCommand",

@@ -13,6 +13,7 @@ declare module "react" {
     "--grid-gap"?: StandardProperties["gap"];
     "--block-gap"?: StandardProperties["paddingTop"];
     "--sidebar-width"?: StandardProperties["left"];
+    "--window-controls-inset"?: StandardProperties["paddingLeft"];
     "--drag-x"?: StandardProperties["left"];
     "--drag-y"?: StandardProperties["top"];
     "--drop-left"?: StandardProperties["left"];

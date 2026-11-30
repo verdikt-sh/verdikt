@@ -4,7 +4,6 @@ import {
   agentInstructionSchema,
   archiveSessionInputSchema,
   createSessionInputSchema,
-  pasteIntoSessionInputSchema,
   renameSessionInputSchema,
   restoreSessionInputSchema,
   sessionSchema,
@@ -165,26 +164,6 @@ describe("renameSessionInputSchema", () => {
     expect(
       renameSessionInputSchema.safeParse({ sessionId: "s1", title: "Login" })
         .success,
-    ).toBe(false);
-  });
-});
-
-describe("pasteIntoSessionInputSchema", () => {
-  it("takes a session and the text as it is, with no bound on its length", () => {
-    const text = `  ${"a".repeat(70_000)}\r\n\u001B[201~ `;
-
-    expect(
-      pasteIntoSessionInputSchema.parse({ sessionId: CREATE.id, text }),
-    ).toEqual({ sessionId: CREATE.id, text });
-  });
-
-  it("refuses a session id that is not a UUID, or a missing text", () => {
-    expect(
-      pasteIntoSessionInputSchema.safeParse({ sessionId: "s1", text: "a" })
-        .success,
-    ).toBe(false);
-    expect(
-      pasteIntoSessionInputSchema.safeParse({ sessionId: CREATE.id }).success,
     ).toBe(false);
   });
 });

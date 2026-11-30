@@ -91,6 +91,25 @@ test("the Board opens from the sidebar with my column first, then a column per c
   });
 });
 
+test("the Board says no task is there yet while nobody in the organization has one", async () => {
+  const server = scripted();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await connectedApp(app, "light");
+      await page.getByRole("link", { name: "Back to app" }).click();
+      await boardEntry(page).click();
+
+      await expect(board(page).getByText("No tasks yet")).toBeVisible();
+      await expect(board(page)).toContainText(
+        "one column per person, as soon as someone in the organization creates one",
+      );
+      await expect(boardColumns(page)).toHaveCount(0);
+    },
+    { env: server.env },
+  );
+});
+
 for (const { script, says } of [
   {
     script: APP_TOO_OLD,

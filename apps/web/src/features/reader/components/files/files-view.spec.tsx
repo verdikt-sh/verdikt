@@ -216,6 +216,16 @@ it("lists an added file by its name and its folder, aged from when it was added,
   ).toEqual(["rate-limits.mddocs1m"]);
 });
 
+it("truncates a long name before its age, and shows the whole path on hover", async () => {
+  show();
+
+  const list = await screen.findByRole("list", { name: "Artifacts" });
+  const name = within(list).getByText("notes.md");
+
+  expect(name).toHaveClass("min-w-0", "truncate");
+  expect(within(list).getByTitle(`${FOLDER}/notes.md`)).toContainElement(name);
+});
+
 it("says it searches only the first files when the host cut the list", async () => {
   host.listFiles.mockResolvedValue({
     files: Array.from({ length: 50_000 }, (_, index) => `f/${index}.ts`),
@@ -235,20 +245,19 @@ it("groups what a fuzzy name finds, artifacts first, the initial prompt among th
   show();
   await screen.findByText(/Type to search the 7 files/);
 
-  const results = await type("ra");
+  const results = await type("at");
 
   const options = within(results).getAllByRole("option");
   expect(options.map((option) => option.textContent)).toEqual([
     "rate-limit.tssrc/api",
-    "README.md",
     "router.tssrc/api",
     "task.md.verdikt/tasks/fix-the-login",
   ]);
   expect(within(results).queryByText("Artifacts")).not.toBeInTheDocument();
   expect(within(results).getByText("Worktree")).toBeInTheDocument();
-  expect(within(results).getByText("4")).toBeInTheDocument();
+  expect(within(results).getByText("3")).toBeInTheDocument();
   const first = options[0] ?? results;
-  expect(within(first).getAllByText("ra", { selector: "mark" })).toHaveLength(
+  expect(within(first).getAllByText("at", { selector: "mark" })).toHaveLength(
     1,
   );
   expect(field()).toHaveAttribute("aria-expanded", "true");
@@ -305,7 +314,7 @@ it("moves the selection with the arrows, round the ends, and opens it with Enter
 
   press("ArrowUp");
   const options = within(results).getAllByRole("option");
-  expect(options[3]).toHaveAttribute("aria-selected", "true");
+  expect(options[2]).toHaveAttribute("aria-selected", "true");
   press("ArrowDown");
   press("ArrowDown");
   expect(options[1]).toHaveAttribute("aria-selected", "true");
@@ -384,7 +393,6 @@ it("marks only the selected file while searching, not the files already open", a
   const options = within(results).getAllByRole("option");
   expect(options.map((option) => option.dataset.selected)).toEqual([
     "true",
-    "false",
     "false",
     "false",
   ]);

@@ -55,29 +55,15 @@ export function rowContextOf(
   };
 }
 
-function currentSession(
-  task: Task,
-  shownSessionId: string | null,
-): Session | null {
-  const shown = task.sessions.find((session) => session.id === shownSessionId);
-  if (shown !== undefined) return shown;
-  return task.sessions.reduce<Session | null>(
-    (latest, session) =>
-      latest === null ||
-      Date.parse(session.lastActiveAt) > Date.parse(latest.lastActiveAt)
-        ? session
-        : latest,
-    null,
-  );
-}
-
 export function sessionToMark(
   target: RowTarget,
-  shownSessionId: string | null,
+  context: Pick<RowContext, "surface" | "shownSessionId">,
 ): Session | null {
-  return target.kind === "session"
-    ? target.session
-    : currentSession(target.task, shownSessionId);
+  if (target.kind === "session") return target.session;
+  if (context.surface !== "command-menu") return null;
+  return (
+    target.task.sessions.find(({ id }) => id === context.shownSessionId) ?? null
+  );
 }
 
 function turnOffPausedActions(
@@ -172,22 +158,21 @@ function copyBranchAction(target: RowTarget): RowAction {
   };
 }
 
-function markedSession(target: RowTarget, context: RowContext): Session | null {
-  if (context.surface === "command-menu" && context.shownSessionId === null) {
-    return null;
-  }
-  return sessionToMark(target, context.shownSessionId);
-}
-
-function markUnreadAction(target: RowTarget, context: RowContext): RowAction {
-  const session = markedSession(target, context);
-  return {
-    id: "mark-unread",
-    label: "Mark as unread",
-    shortcut: "mark-unread",
-    disabled: session === null || context.statusOf(session) === "unread",
-    detail: session?.title ?? null,
-  };
+function markUnreadActions(
+  target: RowTarget,
+  context: RowContext,
+): RowAction[] {
+  if (target.kind === "task" && context.surface !== "command-menu") return [];
+  const session = sessionToMark(target, context);
+  return [
+    {
+      id: "mark-unread",
+      label: "Mark as unread",
+      shortcut: "mark-unread",
+      disabled: session === null || context.statusOf(session) === "unread",
+      detail: session?.title ?? null,
+    },
+  ];
 }
 
 export function canArchive(task: Task): boolean {
@@ -214,11 +199,15 @@ function pickedUpTaskActions(
   target: RowTarget,
   context: RowContext,
 ): RowAction[] {
-  const marked = markUnreadAction(target, context);
+  const marked = markUnreadActions(target, context);
   if (context.surface === "row-menu") {
-    return [marked];
+    return marked;
   }
-  return [...openInActions(context.openIn), marked, copyBranchAction(target)];
+  return [
+    ...openInActions(context.openIn),
+    ...marked,
+    copyBranchAction(target),
+  ];
 }
 
 export function rowActions(
@@ -239,7 +228,7 @@ export function rowActions(
       disabled: false,
       detail: null,
     },
-    markUnreadAction(target, context),
+    ...markUnreadActions(target, context),
   ];
   if (context.surface === "row-menu") {
     return [...shared, ...archiveActions(target, context)];

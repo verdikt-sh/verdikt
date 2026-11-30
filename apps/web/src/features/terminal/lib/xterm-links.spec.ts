@@ -230,18 +230,22 @@ it.each([
   },
 );
 
-it("says a web link was opened in the browser, with the address it shows", async () => {
+it("opens a web link in the browser without a toast", async () => {
+  const opened = vi.spyOn(window, "open").mockReturnValue(null);
   const { term, provider } = linked("darwin");
   await written(term, "https://example.com/plain?x=1\r\n");
 
   const [link] = await linksOnRow(provider, 1);
   link?.activate(PLAIN, link.text);
-  expect(notify).not.toHaveBeenCalled();
+  expect(opened).not.toHaveBeenCalled();
   link?.activate(COMMAND, link.text);
 
-  expect(notify.mock.calls).toEqual([
-    ["LINK.OPENED", { address: "https://example.com/plain?x=1" }],
-  ]);
+  expect(opened).toHaveBeenCalledExactlyOnceWith(
+    "https://example.com/plain?x=1",
+    "_blank",
+    "noopener",
+  );
+  expect(notify).not.toHaveBeenCalled();
 });
 
 it("follows the same rule for a link the program marks itself (OSC 8)", () => {

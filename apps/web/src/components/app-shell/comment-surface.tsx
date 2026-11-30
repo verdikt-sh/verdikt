@@ -15,7 +15,6 @@ export type CommentSurface = {
   end: HTMLElement | null;
   menu: HTMLElement | null;
   closeMenu: () => void;
-  column: HTMLElement | null;
 };
 
 const CommentSurfaceContext = createContext<CommentSurface | null>(null);

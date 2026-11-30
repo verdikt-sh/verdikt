@@ -100,7 +100,6 @@ function renderComments(): void {
             end,
             menu: null,
             closeMenu: () => undefined,
-            column: null,
           }}
         >
           <DocumentComments />

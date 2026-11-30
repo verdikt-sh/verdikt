@@ -18,13 +18,7 @@ afterEach(() => {
 function panel({ fullPage = false, folded = false } = {}) {
   render(
     <TooltipProvider>
-      <RightPanel
-        reading
-        fullPage={fullPage}
-        folded={folded}
-        besideLights={false}
-        onHide={vi.fn()}
-      >
+      <RightPanel reading fullPage={fullPage} folded={folded} onHide={vi.fn()}>
         <p>plan.md</p>
       </RightPanel>
     </TooltipProvider>,
@@ -41,14 +35,14 @@ it("can be hidden beside the main area", () => {
   ).toBeInTheDocument();
 });
 
-it("covers the main area full page, where it cannot be hidden", () => {
+it("covers the main area full page, where it can still be hidden", () => {
   const aside = panel({ fullPage: true });
 
   expect(aside).toHaveAttribute("data-full-page");
   expect(screen.getByText("plan.md")).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "Hide right panel" }),
-  ).not.toBeInTheDocument();
+    screen.getByRole("button", { name: "Hide right panel" }),
+  ).toBeInTheDocument();
 });
 
 it("leaves the keyboard and assistive technologies out of a folded panel", () => {

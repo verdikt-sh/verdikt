@@ -76,9 +76,8 @@ async function selectTheSessionRow(page: Page): Promise<void> {
   );
 }
 
-async function markUnreadFromTheTaskMenu(page: Page): Promise<void> {
-  await showTaskView(page, TITLE);
-  await taskRow(page, TITLE).click({ button: "right" });
+async function markUnreadFromTheSessionMenu(page: Page): Promise<void> {
+  await sessionRow(page, TITLE).click({ button: "right" });
   await expect(markUnreadItem(page)).toContainText("U");
   await markUnreadItem(page).click();
 }
@@ -321,20 +320,22 @@ test("U on the selected session row marks it Unread and makes its task bold", as
   });
 });
 
-test("Mark as unread on a task's menu marks its current session Unread, without leaving the page", async () => {
+test("a task's menu and U on a task row mark nothing Unread, only a session row does", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
     await startSession(app, page);
     await showTaskView(page, TITLE);
-    const url = page.url();
 
-    await markUnreadFromTheTaskMenu(page);
+    await taskRow(page, TITLE).click({ button: "right" });
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(markUnreadItem(page)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await taskRow(page, TITLE).click();
+    await expect(taskRow(page, TITLE)).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("u");
 
-    await expect(glyphOf(sessionRow(page, TITLE))).toHaveAccessibleName(
-      "Unread",
-    );
-    await expect(taskNeedsYou(page, TITLE)).toBeVisible();
-    expect(page.url()).toBe(url);
+    await expect(glyphOf(sessionRow(page, TITLE))).toHaveCount(0);
+    await expect(taskNeedsYou(page, TITLE)).toHaveCount(0);
   });
 });
 
@@ -373,6 +374,30 @@ test("the session on screen stays Unread once marked, when the window loses the 
 
     await expect(glyphOf(sessionRow(page, TITLE))).toHaveCount(0);
     await expect(taskNeedsYou(page, TITLE)).toHaveCount(0);
+  });
+});
+
+test("the session on screen marked Unread is read again when its row is clicked, or Entered", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await startSession(app, page);
+
+    await sessionRow(page, TITLE).click({ button: "right" });
+    await markUnreadItem(page).click();
+    await expect(headerGlyph(page)).toHaveAccessibleName("Unread");
+    await sessionRow(page, TITLE).click();
+
+    await expect(glyphOf(sessionRow(page, TITLE))).toHaveCount(0);
+    await expect(taskNeedsYou(page, TITLE)).toHaveCount(0);
+
+    await selectTheSessionRow(page);
+    await page.keyboard.press("u");
+    await expect(glyphOf(sessionRow(page, TITLE))).toHaveAccessibleName(
+      "Unread",
+    );
+    await page.keyboard.press("Enter");
+
+    await expect(glyphOf(sessionRow(page, TITLE))).toHaveCount(0);
   });
 });
 
@@ -454,7 +479,7 @@ test("a session marked Unread is still Unread after a relaunch of the app", asyn
       async (app) => {
         const page = await app.firstWindow();
         await startSession(app, page);
-        await markUnreadFromTheTaskMenu(page);
+        await markUnreadFromTheSessionMenu(page);
         await expect(taskNeedsYou(page, TITLE)).toBeVisible();
       },
       { home: testHome },

@@ -17,7 +17,10 @@ import {
 
 import type { CopyChoice } from "~/hooks/use-document-copy";
 import type { RunRowAction } from "~/hooks/use-row-actions";
-import type { ListedSession } from "~/hooks/use-session-statuses";
+import {
+  type ListedSession,
+  openSessionAgain,
+} from "~/hooks/use-session-statuses";
 import type { Candidate, Hit, Searchable, Span } from "~/lib/match";
 import { type Place, samePlace } from "~/lib/recent-places";
 import type { RowContext } from "~/lib/row-actions";
@@ -256,6 +259,7 @@ function presentSession({
         to: "/tasks/$taskId/sessions/$sessionId",
         params: { taskId: task.id, sessionId: session.id },
       });
+      openSessionAgain(session.id);
       askWake(session.id);
       return arrival;
     },

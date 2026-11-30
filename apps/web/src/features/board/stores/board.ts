@@ -184,6 +184,12 @@ export function useBoardMembers(): readonly BoardMember[] {
   return useBoardStore((state) => state.members);
 }
 
+export function useBoardEmpty(): boolean {
+  return useBoardStore(
+    (state) => state.members.length > 0 && state.cards.size === 0,
+  );
+}
+
 export function useBoardColumn(memberId: string): readonly string[] {
   return useBoardStore((state) => state.columns.get(memberId) ?? NO_IDS);
 }

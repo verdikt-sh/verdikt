@@ -1,5 +1,4 @@
 import { Check, Copy } from "lucide-react";
-import { useEffect, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
@@ -7,6 +6,8 @@ import { TokenLines } from "~/features/reader/components/token-line";
 import { useTokens } from "~/features/reader/hooks/use-tokens";
 import type { ColouredPart } from "~/features/reader/lib/engine/engine-protocol";
 import type { Block } from "~/features/reader/lib/markdown/block";
+import { useCopied } from "~/hooks/use-copied";
+import { writeClipboard } from "~/lib/clipboard";
 import { notify } from "~/lib/notify";
 
 type CodeBlockProps = {
@@ -14,34 +15,19 @@ type CodeBlockProps = {
   part: ColouredPart;
 };
 
-const COPIED_FOR = 1400;
-
 export function CodeBlock({ block, part }: CodeBlockProps) {
-  const [copied, setCopied] = useState(false);
+  const { copied, markCopied } = useCopied();
   const tokens = useTokens(
     block.tree ? null : { ...part, language: block.language, code: block.code },
   );
 
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => {
-      setCopied(false);
-    }, COPIED_FOR);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [copied]);
-
-  const copy = () => {
-    navigator.clipboard.writeText(block.code).then(
-      () => {
-        setCopied(true);
-        notify("READER.CODE_COPIED");
-      },
-      () => {
-        notify("READER.CODE_NOT_COPIED");
-      },
-    );
+  const copy = async () => {
+    if (await writeClipboard({ text: block.code, html: null })) {
+      markCopied();
+      notify("READER.CODE_COPIED");
+    } else {
+      notify("READER.CODE_NOT_COPIED");
+    }
   };
 
   return (
@@ -73,7 +59,9 @@ export function CodeBlock({ block, part }: CodeBlockProps) {
               size="xs"
               aria-label="Copy code"
               title="Copy code"
-              onClick={copy}
+              onClick={() => {
+                void copy();
+              }}
             >
               {copied ? (
                 <Check aria-hidden="true" />

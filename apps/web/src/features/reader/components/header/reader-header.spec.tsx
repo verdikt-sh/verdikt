@@ -46,15 +46,15 @@ vi.mock("~/lib/host", () => ({
 }));
 
 describe("ReaderHeader", () => {
-  it("names a task document by its name, with its folder, its age and the view switch", () => {
+  it("shows a task document's folder, its age and the view switch, and leaves its name to the tab", () => {
     const { onViewChange } = header();
 
-    expect(
-      screen.getByRole("heading", { level: 2, name: "plan.md" }),
-    ).toHaveAttribute("title", ".verdikt/tasks/fix-the-login/plan.md");
-    expect(
-      screen.getByText(".verdikt/tasks/fix-the-login/"),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(screen.queryByText("plan.md")).not.toBeInTheDocument();
+    expect(screen.getByText(".verdikt/tasks/fix-the-login/")).toHaveAttribute(
+      "title",
+      ".verdikt/tasks/fix-the-login/plan.md",
+    );
     expect(screen.getByTitle("Last written")).toHaveTextContent("2h");
     expect(screen.queryByText(/In the worktree/)).not.toBeInTheDocument();
     expect(screen.getByRole("group", { name: "View" })).toBeInTheDocument();
@@ -64,6 +64,19 @@ describe("ReaderHeader", () => {
     );
 
     expect(onViewChange).toHaveBeenCalledWith("source");
+  });
+
+  it("truncates a long folder before the age, which never shrinks", () => {
+    header({
+      path: "packages/a-very-long-package-name/src/with/many/nested/folders/plan.md",
+    });
+
+    expect(
+      screen.getByText(
+        "packages/a-very-long-package-name/src/with/many/nested/folders/",
+      ),
+    ).toHaveClass("min-w-0", "truncate", "shrink-100");
+    expect(screen.getByTitle("Last written")).toHaveClass("shrink-0");
   });
 
   it("says a .md outside the task folder is in the worktree", () => {
@@ -151,9 +164,10 @@ describe("ReaderHeader", () => {
     },
   );
 
-  it("names a file at the root without a folder", () => {
+  it("shows no folder for a file at the root, only its age", () => {
     header({ path: "README.md", listing: "worktree" });
 
-    expect(screen.getAllByTitle("README.md")).toHaveLength(1);
+    expect(screen.queryByTitle("README.md")).not.toBeInTheDocument();
+    expect(screen.getByTitle("Last written")).toHaveTextContent("2h");
   });
 });

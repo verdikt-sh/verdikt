@@ -8,7 +8,6 @@ export type PanelSearch = {
   at?: string | undefined;
   dv?: "source" | undefined;
   lines?: string | undefined;
-  cc?: 1 | undefined;
 };
 
 export type PanelKey = keyof PanelSearch;
@@ -35,8 +34,6 @@ export const PANEL_KEYS = [
   "full",
 ] as const satisfies readonly PanelKey[];
 
-const PREFERENCE_KEYS = ["cc"] as const satisfies readonly PanelKey[];
-
 export type TabPlace = Pick<PanelSearch, (typeof PLACE_KEYS)[number]>;
 
 export const READING_BOUNDS: PanelBounds = {
@@ -54,7 +51,7 @@ const places = new Map<string, TabPlace>();
 let placesOwner: string | null = null;
 
 export const panelSearchMiddlewares = [
-  retainSearchParams<PanelSearch>([...RETAINED_KEYS, ...PREFERENCE_KEYS]),
+  retainSearchParams<PanelSearch>([...RETAINED_KEYS]),
 ];
 
 export function boundWidth(bounds: PanelBounds, width: number): number {
@@ -111,10 +108,6 @@ function linesOf(value: unknown): string | undefined {
   return text !== undefined && LINES.test(text) ? text : undefined;
 }
 
-function columnOf(value: unknown): 1 | undefined {
-  return value === 1 || value === "1" ? 1 : undefined;
-}
-
 export function validatePanelSearch(
   search: Record<string, unknown>,
 ): PanelSearch {
@@ -135,8 +128,6 @@ export function validatePanelSearch(
   if (search.dv === "source") panel.dv = "source";
   const lines = linesOf(search.lines);
   if (lines !== undefined) panel.lines = lines;
-  const column = columnOf(search.cc);
-  if (column !== undefined) panel.cc = column;
   return panel;
 }
 

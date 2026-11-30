@@ -81,7 +81,7 @@ export function useRunRowAction<Renamed>({
   };
 
   const markUnread = (target: RowTarget): void => {
-    const session = sessionToMark(target, context.shownSessionId);
+    const session = sessionToMark(target, context);
     if (session === null) return;
     markSessionUnread.mutate(
       { sessionId: session.id },

@@ -12,7 +12,7 @@ export function MainHeader({ title, folded, onShow }: MainHeaderProps) {
   return (
     <header
       data-sidebar-folded={folded.sidebar}
-      className="app-drag flex h-11 shrink-0 items-center gap-2 border-b pr-2 pl-3 data-[sidebar-folded=true]:pl-20"
+      className="app-drag flex h-11 shrink-0 items-center gap-2 border-b pr-2 pl-beside-lights-3"
     >
       {folded.sidebar && (
         <PanelButton

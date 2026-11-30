@@ -103,6 +103,11 @@
     }
   },
   "rules": {
+    // A scroll region whose content holds nothing focusable needs tabIndex 0 to be reached by keyboard (axe scrollable-region-focusable); a labelled region may take it.
+    "jsx-a11y/no-noninteractive-tabindex": [
+      "error",
+      { "roles": ["tabpanel", "region"] }
+    ],
     // jest-dom registers its matchers on Vitest's expect, and their types, through this side-effect import.
     "import/no-unassigned-import": [
       "error",

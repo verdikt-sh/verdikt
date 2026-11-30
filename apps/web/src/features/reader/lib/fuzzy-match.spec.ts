@@ -67,6 +67,28 @@ describe("fuzzyMatch", () => {
     expect(fuzzyMatch("zz", "src/rate.ts")).toBeNull();
   });
 
+  it("drops a match whose letters are mostly scattered", () => {
+    expect(fuzzyMatch("rate", "docs/adr/0012-main-routes.md")).toBeNull();
+    expect(fuzzyMatch("ra", ".verdikt/tasks/task.md")).toBeNull();
+  });
+
+  it("keeps a match when half its letters follow each other or start a word", () => {
+    expect(fuzzyMatch("rate", "src/api/router.ts")?.positions).toEqual([
+      1, 4, 11, 12,
+    ]);
+    expect(fuzzyMatch("ra", "src/api/router.ts")?.positions).toEqual([1, 4]);
+  });
+
+  it("keeps a tight run that comes after the same letters scattered", () => {
+    expect(fuzzyMatch("md", "readme.md")?.positions).toEqual([7, 8]);
+    expect(fuzzyMatch("te", "src/state.ts")?.positions).toEqual([7, 8]);
+    expect(fuzzyMatch("ab", "src/xaxab.ts")?.positions).toEqual([7, 8]);
+  });
+
+  it("matches a single letter anywhere", () => {
+    expect(fuzzyMatch("o", "src/logo.png")?.positions).toEqual([5]);
+  });
+
   it("ranks a dense file name above the same letters spread over a path", () => {
     const name = fuzzyMatch("router", "src/api/router.ts");
     const spread = fuzzyMatch("router", "src/rate/outer.ts");
@@ -76,6 +98,13 @@ describe("fuzzyMatch", () => {
 });
 
 describe("createFileSearch", () => {
+  it("finds a file whose tight run follows the same letters scattered", () => {
+    const search = createFileSearch(["settings.ts", "readme.md"]);
+
+    expect(search.search("ts").total).toBe(1);
+    expect(search.search("md").total).toBe(1);
+  });
+
   it("keeps the best matches first, and counts every match", () => {
     const { matches, total } = createFileSearch(FILES).search("rate");
 
@@ -84,10 +113,8 @@ describe("createFileSearch", () => {
       "src/api/rate-limit.ts",
       "test/rate-limit.spec.ts",
       "src/api/router.ts",
-      "src/main/router.ts",
-      "docs/adr/0012-main-routes.md",
     ]);
-    expect(total).toBe(6);
+    expect(total).toBe(4);
   });
 
   it("finds nothing for a query of spaces", () => {
@@ -126,11 +153,18 @@ describe("createFileSearch", () => {
     }
   });
 
+  it("still finds a file a longer query anchors, after a scattered prefix dropped it", () => {
+    const search = createFileSearch(["src/xaxbc.ts"]);
+
+    expect(search.search("ab").total).toBe(0);
+    expect(search.search("abc").total).toBe(1);
+  });
+
   it("searches the whole list again when the query no longer extends the last one", () => {
     const search = createFileSearch(FILES);
 
     expect(search.search("logo").total).toBe(1);
-    expect(search.search("rate").total).toBe(6);
+    expect(search.search("rate").total).toBe(4);
     expect(search.search("rat").total).toBe(simpleSearch(FILES, "rat").total);
   });
 });

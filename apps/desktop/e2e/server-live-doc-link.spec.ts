@@ -15,10 +15,10 @@ import {
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import {
+  copiedFromMenu,
   reader,
   tab,
   taskDocumentRow,
-  taskPanel,
   writeTaskDocument,
 } from "./reader-screen.js";
 import {
@@ -71,20 +71,6 @@ async function sharedPlanOf(server: RealServer, taskId: string): Promise<void> {
     .toBe(true);
 }
 
-async function copiedLink(
-  app: ElectronApplication,
-  page: Page,
-): Promise<string> {
-  await taskPanel(page)
-    .getByRole("button", { name: "Copy link or path" })
-    .click();
-  await page.getByRole("menuitem", { name: "Copy link" }).click();
-  await expect(
-    page.locator("[data-sonner-toast]").filter({ hasText: "Link copied" }),
-  ).toBeVisible();
-  return await app.evaluate(({ clipboard }) => clipboard.readText());
-}
-
 test("on a real server, the link a member copies on their plan opens its server page, whose app link opens the plan for a colleague, and so does ⌘K", async () => {
   test.setTimeout(TWO_APPS_IN_A_WHILE);
   await withRealServer(async (server) => {
@@ -104,7 +90,7 @@ test("on a real server, the link a member copies on their plan opens its server 
         "aria-selected",
         "true",
       );
-      const link = await copiedLink(sam, samPage);
+      const link = await copiedFromMenu(sam, samPage, "Copy link");
       expect(link).toMatch(
         new RegExp(`^${server.origin}/d/${shared.taskId}/.+/plan\\.md$`, "u"),
       );

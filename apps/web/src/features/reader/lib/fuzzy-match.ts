@@ -13,7 +13,15 @@ export type FileSearch = {
   search: (query: string) => FileSearchResult;
 };
 
-type Probe = { query: string; target: string; from: number };
+type Probe = {
+  query: string;
+  target: string;
+  from: number;
+  start: number;
+  length: number;
+  first: number;
+  bonused: number;
+};
 
 type Narrowing = { query: string; count: number; result: FileSearchResult };
 
@@ -22,6 +30,8 @@ const SHOWN = 60;
 const NAME_BONUS = 40;
 
 const LENGTH_COST = 0.05;
+
+const SCATTERED = Number.NEGATIVE_INFINITY;
 
 const NO_RESULT: FileSearchResult = { matches: [], total: 0 };
 
@@ -37,28 +47,59 @@ function isSeparator(code: number): boolean {
 }
 
 function walk(probe: Probe, positions: number[] | null): number | null {
-  const { query, target, from } = probe;
+  const { query, target, from, start } = probe;
+  probe.bonused = 0;
   let score = 0;
-  let next = from;
+  let next = start;
   let last = -2;
   for (let index = 0; index < query.length; index += 1) {
     const found = target.indexOf(query.charAt(index), next);
     if (found === -1) return null;
+    if (index === 0) probe.first = found;
     score += 1;
-    if (found === last + 1) score += 6;
-    if (
+    const follows = found === last + 1;
+    const startsWord =
       found === from ||
       found === 0 ||
-      isSeparator(target.charCodeAt(found - 1))
-    ) {
-      score += 8;
-    }
+      isSeparator(target.charCodeAt(found - 1));
+    if (follows) score += 6;
+    if (startsWord) score += 8;
+    if (follows || startsWord) probe.bonused += 1;
     score -= Math.min(4, (found - next) * 0.5);
     positions?.push(found);
     last = found;
     next = found + 1;
   }
   return score;
+}
+
+function tight(probe: Probe): boolean {
+  return probe.bonused >= Math.floor(probe.query.length / 2);
+}
+
+function walkTight(probe: Probe, positions: number[] | null): number | null {
+  probe.start = probe.from;
+  for (let tries = 0; ; tries += 1) {
+    if (positions !== null) positions.length = 0;
+    const score = walk(probe, positions);
+    if (score === null) return tries === 0 ? null : SCATTERED;
+    if (tight(probe)) return score;
+    probe.start = probe.target.indexOf(probe.query.charAt(0), probe.first + 1);
+    if (probe.start === -1) return SCATTERED;
+  }
+}
+
+function scoreOf(probe: Probe, positions: number[] | null): number | null {
+  const { length } = probe;
+  const byName = walkTight(probe, positions);
+  if (byName !== null && byName !== SCATTERED) {
+    return byName + NAME_BONUS - length * LENGTH_COST;
+  }
+  probe.from = 0;
+  const byPath = walkTight(probe, positions);
+  return byPath === null || byPath === SCATTERED
+    ? byPath
+    : byPath - length * LENGTH_COST;
 }
 
 function normalized(query: string): string {
@@ -69,28 +110,20 @@ export function fuzzyMatch(query: string, target: string): FuzzyMatch | null {
   const wanted = normalized(query);
   if (wanted === "") return null;
   const lower = target.toLowerCase();
-  const nameStart = lower.lastIndexOf("/") + 1;
-  const byName: number[] = [];
-  const nameScore = walk(
-    { query: wanted, target: lower, from: nameStart },
-    byName,
-  );
-  if (nameScore !== null) {
-    return {
-      path: target,
-      score: nameScore + NAME_BONUS - target.length * LENGTH_COST,
-      positions: byName,
-    };
-  }
-  const byPath: number[] = [];
-  const pathScore = walk({ query: wanted, target: lower, from: 0 }, byPath);
-  return pathScore === null
+  const probe: Probe = {
+    query: wanted,
+    target: lower,
+    from: lower.lastIndexOf("/") + 1,
+    start: 0,
+    length: target.length,
+    first: 0,
+    bonused: 0,
+  };
+  const positions: number[] = [];
+  const score = scoreOf(probe, positions);
+  return score === null || score === SCATTERED
     ? null
-    : {
-        path: target,
-        score: pathScore - target.length * LENGTH_COST,
-        positions: byPath,
-      };
+    : { path: target, score, positions };
 }
 
 export function createFileSearch(files: readonly string[]): FileSearch {
@@ -105,14 +138,10 @@ export function createFileSearch(files: readonly string[]): FileSearch {
   let narrowing: Narrowing | null = null;
 
   const scoreAt = (probe: Probe, index: number): number | null => {
-    const length = (files[index] ?? "").length;
     probe.target = lower[index] ?? "";
     probe.from = nameStarts[index] ?? 0;
-    const byName = walk(probe, null);
-    if (byName !== null) return byName + NAME_BONUS - length * LENGTH_COST;
-    probe.from = 0;
-    const byPath = walk(probe, null);
-    return byPath === null ? null : byPath - length * LENGTH_COST;
+    probe.length = (files[index] ?? "").length;
+    return scoreOf(probe, null);
   };
 
   let shown = 0;
@@ -150,8 +179,17 @@ export function createFileSearch(files: readonly string[]): FileSearch {
       narrowing !== null && wanted.startsWith(narrowing.query)
         ? narrowing.count
         : null;
-    const probe: Probe = { query: wanted, target: "", from: 0 };
+    const probe: Probe = {
+      query: wanted,
+      target: "",
+      from: 0,
+      start: 0,
+      length: 0,
+      first: 0,
+      bonused: 0,
+    };
     let count = 0;
+    let total = 0;
     shown = 0;
     for (let at = 0; at < (narrowed ?? files.length); at += 1) {
       const index = narrowed === null ? at : (matched[at] ?? 0);
@@ -159,9 +197,11 @@ export function createFileSearch(files: readonly string[]): FileSearch {
       if (score === null) continue;
       matched[count] = index;
       count += 1;
+      if (score === SCATTERED) continue;
+      total += 1;
       keep(index, score);
     }
-    const result = { matches: shownMatches(wanted), total: count };
+    const result = { matches: shownMatches(wanted), total };
     narrowing = { query: wanted, count, result };
     return result;
   };

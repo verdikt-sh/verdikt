@@ -63,7 +63,6 @@ function Rows({
     scrollToKey: () => undefined,
     scrollToTop: () => undefined,
     startOfKey: () => 0,
-    startOfIndex: () => 0,
     firstIndex: () => 0,
     scrollElement: () => scroll.current,
   });
@@ -76,8 +75,6 @@ function Rows({
     blocks: BLOCKS,
     onCapture,
     onSelect,
-    onPainted: () => undefined,
-    clearOnMiss: false,
   });
   return mounted ? (
     <div ref={setRoot}>

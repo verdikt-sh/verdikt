@@ -7,7 +7,6 @@ import {
   toGetAgentInstructionQuery,
   toGetSessionScreenQuery,
   toMarkSessionUnreadCommand,
-  toPasteIntoSessionCommand,
   toRenameSessionCommand,
   toRestoreSessionCommand,
   toSession,
@@ -66,11 +65,6 @@ export const sessionRouter = {
   lastScreen: os.session.lastScreen.handler(async ({ context, input }) =>
     toSessionScreen(
       await context.queryBus.execute(toGetSessionScreenQuery(input)),
-    ),
-  ),
-  paste: os.session.paste.handler(async ({ context, input }) =>
-    toSessionDone(
-      await context.commandBus.execute(toPasteIntoSessionCommand(input)),
     ),
   ),
 };

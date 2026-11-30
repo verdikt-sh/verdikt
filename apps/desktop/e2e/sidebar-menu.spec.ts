@@ -31,14 +31,7 @@ const TASKS_FIRST_VIEW = /\/tasks\/00000000-0000-4000-8000-000000000001$/u;
 const PINNED_TITLE = "Keep this task pinned";
 const SESSION_TITLE = "Fix the login";
 const TURNED_TITLE = "Turn this task off and on";
-const PAUSED_MENU = [
-  "Resume",
-  "Turn off",
-  "Pin",
-  "Rename",
-  "Mark as unreadU",
-  "Archive",
-];
+const PAUSED_MENU = ["Resume", "Turn off", "Pin", "Rename", "Archive"];
 
 const scratch: ScriptRepo[] = [];
 
@@ -224,13 +217,7 @@ test("Turn off and Turn on from the menu dim the task and bring it back, where t
     expect(page.url()).toBe(url);
 
     await turnedOff.click({ button: "right" });
-    await expectMenuItems(page, [
-      "Turn on",
-      "Pin",
-      "Rename",
-      "Mark as unreadU",
-      "Archive",
-    ]);
+    await expectMenuItems(page, ["Turn on", "Pin", "Rename", "Archive"]);
     await menuItem(page, "Turn on").click();
 
     await expect(on).not.toHaveAttribute("data-off");
@@ -264,7 +251,6 @@ test("Pin moves a task to Pinned where its place puts it, Unpin gives it back to
       "Turn off",
       "Unpin",
       "Rename",
-      "Mark as unreadU",
       "Archive",
     ]);
     await menuItem(page, "Unpin").click();
@@ -323,7 +309,6 @@ test("a pinned task is still pinned after a relaunch of the app", async () => {
           "Turn off",
           "Unpin",
           "Rename",
-          "Mark as unreadU",
           "Archive",
         ]);
       },

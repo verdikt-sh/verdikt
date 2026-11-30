@@ -34,13 +34,11 @@ function List({
   handle,
   onWindowChange,
   estimate = 10,
-  aside,
 }: {
   rows: readonly Row[];
   handle?: React.Ref<MeasuredVirtualListHandle>;
   onWindowChange?: (window: VirtualWindow) => void;
   estimate?: number;
-  aside?: React.ReactNode;
 }) {
   return (
     <MeasuredVirtualList
@@ -59,7 +57,6 @@ function List({
       paddingEnd={30}
       {...(handle === undefined ? {} : { handle })}
       {...(onWindowChange === undefined ? {} : { onWindowChange })}
-      aside={aside}
     />
   );
 }
@@ -273,31 +270,6 @@ describe("MeasuredVirtualList", () => {
     expect(windows.at(-1)).toMatchObject({ byUser: false });
     expect(handle.current?.startOfKey("row-30")).toBe(3020);
     expect(handle.current?.startOfKey("row-500")).toBe(20);
-    expect(handle.current?.startOfIndex(30)).toBe(3020);
-    expect(handle.current?.startOfIndex(500)).toBe(20);
-  });
-
-  it("draws what it is given aside in the sized box, after the rows", () => {
-    const { rerender } = render(
-      <List
-        rows={listRows}
-        estimate={100}
-        aside={<aside aria-label="Beside" />}
-      />,
-    );
-    const beside = screen.getByRole("complementary", { name: "Beside" });
-    const lastRow = screen.getAllByRole("listitem").at(-1);
-    expect(screen.getByRole("list", { name: "Rows" })).toContainElement(beside);
-    expect(
-      (lastRow?.compareDocumentPosition(beside) ?? 0) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-
-    rerender(<List rows={listRows} estimate={100} />);
-
-    expect(
-      screen.queryByRole("complementary", { name: "Beside" }),
-    ).not.toBeInTheDocument();
   });
 
   it("centres a row, and gives the user back the scroll when they move", () => {

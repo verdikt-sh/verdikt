@@ -95,18 +95,26 @@ const PATH_OF_PLAN = `/Users/ada/Verdikt Worktrees/speed-up/${PLAN}`;
 const MEMBER_COPY = `/Users/ada/Library/Application Support/Verdikt/shared-documents/org/${TASK_ID}/plan.md`;
 
 const writeText = vi.fn<(text: string) => Promise<void>>();
+const write = vi.fn<(items: ClipboardItem[]) => Promise<void>>();
 
 const MINE: DocumentCopyTarget = {
   taskId: TASK_ID,
   path: PLAN,
   ofMember: false,
   shown: true,
+  contents: null,
+  lines: null,
 };
 
 const THEIRS: DocumentCopyTarget = { ...MINE, path: "plan.md", ofMember: true };
 
 const LINK = ["link", "Copy link", null];
 const PATH = ["path", "Copy path", null];
+const CONTENTS = ["contents", "Copy contents", null];
+
+class FakeClipboardItem {
+  constructor(readonly parts: Record<string, Blob>) {}
+}
 
 async function copyOf(target: DocumentCopyTarget) {
   const queryClient = new QueryClient({
@@ -149,7 +157,10 @@ beforeEach(() => {
   host.notify.mockReset();
   writeText.mockReset();
   writeText.mockResolvedValue();
-  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  write.mockReset();
+  write.mockResolvedValue();
+  vi.stubGlobal("navigator", { clipboard: { writeText, write } });
+  vi.stubGlobal("ClipboardItem", FakeClipboardItem);
 });
 
 afterEach(() => {
@@ -157,10 +168,10 @@ afterEach(() => {
 });
 
 describe("useDocumentCopy, by the states of the copy button", () => {
-  it("offers the link, then the path, of my shared document", async () => {
+  it("offers the path, then the link, of my shared document", async () => {
     const result = await copyOf(MINE);
 
-    expect(shapeOf(result.current)).toEqual([LINK, PATH]);
+    expect(shapeOf(result.current)).toEqual([PATH, LINK]);
   });
 
   it("offers the link alone while my task's worktree has no path yet", async () => {
@@ -181,12 +192,12 @@ describe("useDocumentCopy, by the states of the copy button", () => {
     const result = await copyOf(MINE);
 
     expect(shapeOf(result.current)).toEqual([
+      PATH,
       [
         "link",
         "Copy link",
         "Paused: Northwind's server needs 0.4.0 or later. See the banner.",
       ],
-      PATH,
     ]);
   });
 
@@ -248,7 +259,7 @@ describe("useDocumentCopy, on a colleague's document", () => {
     const result = await copyOf(THEIRS);
 
     await waitFor(() => {
-      expect(shapeOf(result.current)).toEqual([LINK, PATH]);
+      expect(shapeOf(result.current)).toEqual([PATH, LINK]);
     });
     expect(host.documentPath).toHaveBeenCalledWith({
       taskId: TASK_ID,
@@ -276,10 +287,13 @@ describe("useDocumentCopy, on a colleague's document", () => {
 });
 
 describe("useDocumentCopy, copying", () => {
-  it("copies the link and shows exactly what it copied", async () => {
+  it("copies the link without a word, and says what it copied when asked to", async () => {
     const result = await copyOf(MINE);
+    const link = choiceOf(result.current, "link");
 
-    await choiceOf(result.current, "link").copy();
+    expect(await link.copy()).toBe(true);
+    expect(host.notify).not.toHaveBeenCalled();
+    link.announce();
 
     expect(writeText).toHaveBeenCalledWith(URL_OF_PLAN);
     expect(host.notify).toHaveBeenCalledWith("DOC_LINK.COPIED", {
@@ -287,21 +301,36 @@ describe("useDocumentCopy, copying", () => {
     });
   });
 
-  it("copies the raw path, spaces unquoted, and shows it", async () => {
+  it("copies the raw path, spaces unquoted", async () => {
     const result = await copyOf(MINE);
+    const path = choiceOf(result.current, "path");
 
-    await choiceOf(result.current, "path").copy();
+    expect(await path.copy()).toBe(true);
+    path.announce();
 
     expect(writeText).toHaveBeenCalledWith(PATH_OF_PLAN);
-    expect(host.notify).toHaveBeenCalledWith("DOC_PATH.COPIED", {
+    expect(host.notify).toHaveBeenCalledExactlyOnceWith("DOC_PATH.COPIED", {
       path: PATH_OF_PLAN,
     });
+  });
+
+  it("adds the selected lines to the path", async () => {
+    const range = await copyOf({ ...MINE, lines: "12-30" });
+    const line = await copyOf({ ...MINE, lines: "7" });
+
+    await choiceOf(range.current, "path").copy();
+    await choiceOf(line.current, "path").copy();
+
+    expect(writeText.mock.calls).toEqual([
+      [`${PATH_OF_PLAN}:12-30`],
+      [`${PATH_OF_PLAN}:7`],
+    ]);
   });
 
   it("copies the path of a colleague's copy", async () => {
     const result = await copyOf(THEIRS);
     await waitFor(() => {
-      expect(shapeOf(result.current)).toEqual([LINK, PATH]);
+      expect(shapeOf(result.current)).toEqual([PATH, LINK]);
     });
 
     await choiceOf(result.current, "path").copy();
@@ -309,14 +338,63 @@ describe("useDocumentCopy, copying", () => {
     expect(writeText).toHaveBeenCalledWith(MEMBER_COPY);
   });
 
-  it("says so when the clipboard refuses the link or the path", async () => {
+  it("says so, and only then, when the clipboard refuses the link or the path", async () => {
     writeText.mockRejectedValue(new Error("denied"));
     const result = await copyOf(MINE);
 
-    await choiceOf(result.current, "link").copy();
-    await choiceOf(result.current, "path").copy();
+    expect(await choiceOf(result.current, "link").copy()).toBe(false);
+    expect(await choiceOf(result.current, "path").copy()).toBe(false);
 
-    expect(host.notify).toHaveBeenCalledWith("DOC_LINK.NOT_COPIED");
-    expect(host.notify).toHaveBeenCalledWith("DOC_PATH.NOT_COPIED");
+    expect(host.notify.mock.calls).toEqual([
+      ["DOC_LINK.NOT_COPIED"],
+      ["DOC_PATH.NOT_COPIED"],
+    ]);
+  });
+});
+
+describe("useDocumentCopy, the contents", () => {
+  it("offers the contents first when the reader gives them", async () => {
+    const result = await copyOf({
+      ...MINE,
+      contents: { text: "x", html: null },
+    });
+
+    expect(shapeOf(result.current)).toEqual([CONTENTS, PATH, LINK]);
+  });
+
+  it("copies the text of a plain file as is", async () => {
+    const result = await copyOf({
+      ...MINE,
+      contents: { text: "const a = 1;\n", html: null },
+    });
+
+    await choiceOf(result.current, "contents").copy();
+
+    expect(writeText).toHaveBeenCalledWith("const a = 1;\n");
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("copies a file that has HTML as both its text and that HTML", async () => {
+    const result = await copyOf({
+      ...MINE,
+      contents: { text: "# Plan\n", html: () => "<h1>Plan</h1>" },
+    });
+
+    expect(await choiceOf(result.current, "contents").copy()).toBe(true);
+
+    const [[[item]]] = write.mock.calls as unknown as [[[FakeClipboardItem]]];
+    expect(await item.parts["text/plain"]?.text()).toBe("# Plan\n");
+    expect(await item.parts["text/html"]?.text()).toBe("<h1>Plan</h1>");
+  });
+
+  it("says so when the clipboard refuses the contents", async () => {
+    write.mockRejectedValue(new Error("denied"));
+    const result = await copyOf({
+      ...MINE,
+      contents: { text: "# Plan\n", html: () => "<h1>Plan</h1>" },
+    });
+
+    expect(await choiceOf(result.current, "contents").copy()).toBe(false);
+    expect(host.notify).toHaveBeenCalledWith("DOC_CONTENTS.NOT_COPIED");
   });
 });

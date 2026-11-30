@@ -7,6 +7,7 @@ import {
   APP_LINK_MESSAGE,
   APP_LINK_REQUEST,
   DESKTOP_GLOBAL,
+  FULL_SCREEN_MESSAGE,
   HOST_LOST_MESSAGE,
   HOST_PORT_MESSAGE,
   HOST_PORT_REQUEST,
@@ -721,6 +722,41 @@ function postQuitRequest(
     listener(event);
   }
 }
+
+function postFullScreen(
+  fake: FakeWindow,
+  source: Window,
+  fullScreen: unknown,
+): void {
+  const event = toMessageEvent({
+    source,
+    data: { type: FULL_SCREEN_MESSAGE, fullScreen },
+    ports: [],
+  });
+  for (const listener of fake.listeners) {
+    listener(event);
+  }
+}
+
+describe("ElectronHostConnection full screen", () => {
+  it("says whether the window is in full screen, from the window alone, and tells its listeners until they unsubscribe", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    const listener = vi.fn();
+    const unsubscribe = connection.onFullScreenChange(listener);
+
+    expect(connection.fullScreen()).toBe(false);
+    postFullScreen(fake, createFakeWindow().window, true);
+    expect(connection.fullScreen()).toBe(false);
+    postFullScreen(fake, fake.window, true);
+    expect(connection.fullScreen()).toBe(true);
+    unsubscribe();
+    postFullScreen(fake, fake.window, "yes");
+
+    expect(connection.fullScreen()).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("ElectronHostConnection quit requests", () => {
   it("passes a request to quit to its listeners until they unsubscribe, from the window alone", () => {

@@ -87,19 +87,17 @@ describe("validatePanelSearch", () => {
     });
   });
 
-  it("keeps the comment column only when it is on", () => {
-    expect(panel.validatePanelSearch({ cc: 1 })).toEqual({ cc: 1 });
-    expect(panel.validatePanelSearch({ cc: "1" })).toEqual({ cc: 1 });
-    expect(panel.validatePanelSearch({ cc: 0 })).toEqual({});
-    expect(panel.validatePanelSearch({ cc: "auto" })).toEqual({});
-    expect(panel.validatePanelSearch({ cc: true })).toEqual({});
+  it("ignores the comment column a link from an older version asks for", () => {
+    expect(panel.validatePanelSearch({ doc: "a.md", cc: 1 })).toEqual({
+      tabs: ["a.md"],
+      doc: "a.md",
+    });
   });
 });
 
 it("tells whether a search holds a key the panel keeps", () => {
   expect(panel.hasPanelKeys({})).toBe(false);
   expect(panel.hasPanelKeys({ full: true })).toBe(false);
-  expect(panel.hasPanelKeys({ cc: 1 })).toBe(false);
   expect(panel.hasPanelKeys({ tabs: undefined, dw: undefined })).toBe(false);
   expect(panel.hasPanelKeys({ dw: 700 })).toBe(true);
   expect(panel.hasPanelKeys({ tabs: ["plan.md"] })).toBe(true);

@@ -28,6 +28,7 @@ import { resolveChannel } from "./channel.js";
 import { DeepLinkBroker } from "./deep-link-broker.js";
 import { parseDeepLink } from "./deep-link.js";
 import { FolderPicker } from "./folder-picker.js";
+import { relayFullScreen } from "./full-screen-relay.js";
 import { hostFatalNotice } from "./host-fatal-notice.js";
 import { HostPortBroker } from "./host-port-broker.js";
 import {
@@ -271,6 +272,7 @@ function start(): void {
     shortcuts.attach(window.webContents);
     deepLinks.attach(window.webContents);
     quits.attach(window.webContents);
+    relayFullScreen(window);
     askBeforeClose(window, {
       ask: () => quits.ask("window"),
       isQuitting: () => stopping || hostFailed,

@@ -6,7 +6,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { TabOpenedProvider } from "~/components/app-shell/tab-link";
@@ -111,19 +111,17 @@ it("opens a file it can read in a tab at once, with its lines, without asking th
   expect(router.history.length).toBe(1);
 });
 
-it("sends a binary file to the default editor, and says which one opened it", async () => {
+it("sends a binary file to the default editor, without a toast", async () => {
   host.openFile.mockResolvedValue(OPENED_IN_ZED);
   const router = await mount(() => undefined);
 
   open({ path: "src/ui/logo.png" });
 
   await vi.waitFor(() => {
-    expect(host.notify).toHaveBeenCalledWith("OPEN_IN.FILE_OPENED", {
-      file: "logo.png",
-      name: "Zed",
-      target: "~/Verdikt/fix-login/src/ui/logo.png",
-    });
+    expect(host.openFile).toHaveBeenCalled();
   });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(host.notify).not.toHaveBeenCalled();
   expect(host.openFile).toHaveBeenCalledWith({
     taskId: TASK_ID,
     path: "src/ui/logo.png",
@@ -176,7 +174,7 @@ it.each([
   });
 });
 
-it("still says which editor opened the file once the row that asked is gone", async () => {
+it("still says a file was not found once the row that asked is gone", async () => {
   const opened = Promise.withResolvers<OpenResult>();
   host.openFile.mockReturnValue(opened.promise);
   await mount(() => undefined);
@@ -186,13 +184,11 @@ it("still says which editor opened the file once the row that asked is gone", as
     expect(host.openFile).toHaveBeenCalledOnce();
   });
   unmount();
-  opened.resolve(OPENED_IN_ZED);
+  opened.resolve({ outcome: "not-found", name: null, shown: null });
 
   await vi.waitFor(() => {
-    expect(host.notify).toHaveBeenCalledWith("OPEN_IN.FILE_OPENED", {
-      file: "logo.png",
-      name: "Zed",
-      target: "~/Verdikt/fix-login/src/ui/logo.png",
+    expect(host.notify).toHaveBeenCalledWith("OPEN_IN.FILE_NOT_FOUND", {
+      path: "src/ui/logo.png",
     });
   });
 });

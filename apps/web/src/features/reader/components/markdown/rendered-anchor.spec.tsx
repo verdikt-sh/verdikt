@@ -210,7 +210,6 @@ function recorder() {
       outdated: false,
       onEnd: () => undefined,
       selectedOutdated: false,
-      column: null,
       onAnchored: (anchored) => {
         calls.push(anchored);
       },

@@ -150,7 +150,6 @@ function surfaceOf(change: Partial<CommentSurface> = {}): ReactNode {
             end: null,
             menu: null,
             closeMenu: () => undefined,
-            column: null,
             ...change,
           }}
         >
@@ -272,14 +271,14 @@ it("replies from the source as in the rendered view", async () => {
   });
 });
 
-it("resolves from the source, closes the thread and offers to undo it", async () => {
+it("resolves from the source, opens the other thread of the line and offers to undo it", async () => {
   selectThread(ALSO.id);
   render(surfaceOf());
   const { result: selected } = renderHook(() => useSelectedThread(KEY));
 
   fireEvent.click(within(under).getByRole("button", { name: "Resolve" }));
 
-  expect(selected.current).toBeNull();
+  expect(selected.current).toBe(NEAR.id);
   expect(notices.undoable).toHaveBeenCalledWith("COMMENT.RESOLVED", {
     detail: "also",
     onUndo: expect.any(Function),

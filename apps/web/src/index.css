@@ -184,14 +184,11 @@
   --color-document-html: var(--document-html);
 
   --spacing-welcome: 12vh;
-  --spacing-blocking: 11vh;
   --spacing-notice: 14vh;
-  --spacing-paused: 16vh;
   --spacing-reader-column: 680px;
   --spacing-toc-column: 212px;
   --spacing-toc-rail: 36px;
   --spacing-toc-popover: 248px;
-  --spacing-comment-column: 300px;
 
   --leading-compact: 1.4;
 
@@ -390,6 +387,13 @@
   animation: appear 150ms ease-out 300ms backwards;
 }
 
+@utility pl-beside-lights-* {
+  padding-left: max(
+    --spacing(--value(number)),
+    calc(var(--window-controls-inset, 0px) - var(--sidebar-width, 0px))
+  );
+}
+
 @utility app-drag {
   -webkit-app-region: drag;
   app-region: drag;
@@ -406,7 +410,16 @@
   --normal-text: var(--popover-foreground);
   --normal-border: var(--border);
   --border-radius: var(--radius);
+  --toast-close-button-start: unset;
+  --toast-close-button-end: 0;
+  --toast-close-button-transform: translate(35%, -35%);
   font-family: inherit;
+}
+
+:root [data-sonner-toast][data-styled="true"]:hover [data-close-button]:hover {
+  background: var(--accent);
+  border-color: var(--border);
+  color: var(--accent-foreground);
 }
 
 :root [data-sonner-toast][data-styled="true"] [data-description] {

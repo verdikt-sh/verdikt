@@ -10,8 +10,7 @@ const popoverContentVariants = cva(
     variants: {
       size: {
         default: "w-72 gap-2.5 p-2.5 text-body",
-        files: "h-[min(440px,70vh)] w-90 gap-0 p-0",
-        "files-fit": "max-h-[min(440px,70vh)] w-90 gap-0 p-0",
+        files: "max-h-[min(440px,70vh)] w-90 gap-0 p-0",
         comments: "w-90 gap-0 p-0",
       },
     },

@@ -166,7 +166,6 @@ export {
   type ArchiveSessionInput,
   type CreateSessionInput,
   type MarkSessionUnreadInput,
-  type PasteIntoSessionInput,
   type RenameSessionInput,
   type RestoreSessionInput,
   type Session,

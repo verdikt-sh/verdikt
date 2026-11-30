@@ -30,7 +30,12 @@ export function SettingsContainer() {
   return (
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background sm:flex-row">
       <SettingsNav />
-      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+      <main
+        role="region"
+        aria-label="Settings"
+        tabIndex={0}
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+      >
         <div className="app-drag h-4 sm:h-11" />
         <div className={paused ? "-my-2 mb-6" : undefined}>
           <BannerSlot />

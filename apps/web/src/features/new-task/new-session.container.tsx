@@ -18,6 +18,7 @@ import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
 import { HeaderTitle, PageHeader } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { Stage } from "~/components/ui/stage";
 import { WorkTitle } from "~/components/work-title";
 import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
 import { NewTaskUnavailable } from "~/features/new-task/components/new-task-unavailable";
@@ -162,53 +163,55 @@ function NewSessionForm() {
           <HeaderTitle tone="current">New session</HeaderTitle>
         </span>
       </HeaderPortal>
-      <div className="flex flex-1 items-start justify-center overflow-y-auto px-8 pt-welcome">
-        <div className="w-full max-w-170 pb-16">
-          <div className="text-center">
-            <PageHeader
-              scale="prompt"
-              title="New session"
-              description={
-                <>
-                  in <span className="text-foreground">{task.title}</span>
-                </>
+      <Stage>
+        <div className="px-8">
+          <div className="mx-auto w-full max-w-170">
+            <div className="text-center">
+              <PageHeader
+                scale="prompt"
+                title="New session"
+                description={
+                  <>
+                    in <span className="text-foreground">{task.title}</span>
+                  </>
+                }
+              />
+            </div>
+            <PromptBlock
+              prompt={prompt}
+              onPromptChange={(text) => {
+                draft.change(taskId, text);
+              }}
+              placeholder={PROMPT_PLACEHOLDER}
+              skills={skills.skills}
+              onSkillListOpen={skills.reread}
+              pathOfFile={pathOfFile}
+              onNoPath={() => {
+                notify("DROP.NO_PATH");
+              }}
+              canLaunch={canCreate}
+              onLaunch={create}
+              menus={
+                <PreferenceMenus
+                  preferences={choices ?? null}
+                  effort={effort}
+                  onEffort={setEffort}
+                  models={models.data?.models}
+                  placeholder={placeholderOf(preferences, PREFERENCES_LOAD)}
+                  extras={retryOf(preferences, PREFERENCES_LOAD.failed)}
+                  modelExtras={retryOf(models, "MODELS.NOT_LOADED")}
+                  onChoose={choose}
+                />
               }
             />
+            {choice?.offered === false ? (
+              <ModelNotOffered />
+            ) : (
+              <SessionNote task={task} tooLong={tooLong} />
+            )}
           </div>
-          <PromptBlock
-            prompt={prompt}
-            onPromptChange={(text) => {
-              draft.change(taskId, text);
-            }}
-            placeholder={PROMPT_PLACEHOLDER}
-            skills={skills.skills}
-            onSkillListOpen={skills.reread}
-            pathOfFile={pathOfFile}
-            onNoPath={() => {
-              notify("DROP.NO_PATH");
-            }}
-            canLaunch={canCreate}
-            onLaunch={create}
-            menus={
-              <PreferenceMenus
-                preferences={choices ?? null}
-                effort={effort}
-                onEffort={setEffort}
-                models={models.data?.models}
-                placeholder={placeholderOf(preferences, PREFERENCES_LOAD)}
-                extras={retryOf(preferences, PREFERENCES_LOAD.failed)}
-                modelExtras={retryOf(models, "MODELS.NOT_LOADED")}
-                onChoose={choose}
-              />
-            }
-          />
-          {choice?.offered === false ? (
-            <ModelNotOffered />
-          ) : (
-            <SessionNote task={task} tooLong={tooLong} />
-          )}
         </div>
-      </div>
+      </Stage>
     </>
   );
 }

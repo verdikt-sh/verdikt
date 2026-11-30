@@ -145,7 +145,6 @@ function surfaceOf(change: Partial<CommentSurface> = {}): ReactNode {
             end: null,
             menu: null,
             closeMenu: () => undefined,
-            column: null,
             ...change,
           }}
         >
@@ -224,26 +223,6 @@ it("shows the threads of the selected unit under it, the selected one expanded",
   expect(cards[1]).toHaveAttribute("aria-current", "true");
   expect(cards[0]).not.toHaveAttribute("aria-current");
   expect(wrapperIn(under)).toHaveClass("max-w-md");
-});
-
-it("in a column, shows no thread under the block and still serves the menu", () => {
-  selectThread(ALSO.id);
-  const column = document.createElement("div");
-  const menu = document.createElement("div");
-  document.body.append(column, menu);
-  const placed = new Map<string, AnchoredThread | null>([
-    ...PLACED,
-    [FAR.id, null],
-  ]);
-  render(surfaceOf({ column, menu, end, placed }));
-
-  expect(within(under).queryByRole("article")).not.toBeInTheDocument();
-  expect(within(end).queryByRole("article")).not.toBeInTheDocument();
-  expect(
-    within(menu).getByRole("list", { name: "Open comments" }),
-  ).toBeInTheDocument();
-  column.remove();
-  menu.remove();
 });
 
 it("shows nothing until the reader published a host and the placements", () => {
@@ -447,7 +426,7 @@ function undoOf(call: number): () => void {
   return notices.undoable.mock.calls[call]?.[1].onUndo ?? (() => undefined);
 }
 
-it("resolves a thread, closes it and offers to undo it", async () => {
+it("resolves a thread, opens the one before it in the unit and offers to undo it", async () => {
   host.resolve.mockResolvedValue({});
   selectThread(ALSO.id);
   render(surfaceOf());
@@ -455,7 +434,7 @@ it("resolves a thread, closes it and offers to undo it", async () => {
 
   fireEvent.click(within(under).getByRole("button", { name: "Resolve" }));
 
-  expect(selected.current).toBeNull();
+  expect(selected.current).toBe(NEAR.id);
   expect(notices.undoable).toHaveBeenCalledWith("COMMENT.RESOLVED", {
     detail: "also",
     onUndo: expect.any(Function),
@@ -473,6 +452,26 @@ it("resolves a thread, closes it and offers to undo it", async () => {
       expect.objectContaining({ threadId: ALSO.id }),
     );
   });
+});
+
+it("after a resolve, opens the next thread of the unit first", () => {
+  selectThread(NEAR.id);
+  render(surfaceOf());
+  const { result: selected } = renderHook(() => useSelectedThread(KEY));
+
+  fireEvent.click(within(under).getByRole("button", { name: "Resolve" }));
+
+  expect(selected.current).toBe(ALSO.id);
+});
+
+it("closes the comments when the resolved thread was alone on its unit", () => {
+  selectThread(FAR.id);
+  render(surfaceOf());
+  const { result: selected } = renderHook(() => useSelectedThread(KEY));
+
+  fireEvent.click(within(under).getByRole("button", { name: "Resolve" }));
+
+  expect(selected.current).toBeNull();
 });
 
 it("keeps an Undo for each resolved thread", async () => {

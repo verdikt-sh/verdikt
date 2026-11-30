@@ -165,6 +165,14 @@ vi.mock("~/features/sidebar/components/task-tree", () => ({
       <button
         type="button"
         onClick={() => {
+          onMenu({ key: `session:${FIRST}/${SESSION}`, x: 40, y: 100 });
+        }}
+      >
+        Right-click the session
+      </button>
+      <button
+        type="button"
+        onClick={() => {
           onTaskRename({ taskId: FIRST, title: "Fix the signup" });
         }}
       >
@@ -785,6 +793,13 @@ it("puts the foot it is given at the bottom of the sidebar", async () => {
   expect(await screen.findByText("Northwind footer")).toBeInTheDocument();
 });
 
+async function openTheSessionMenu() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Right-click the session" }),
+  );
+  return screen.findByRole("menu");
+}
+
 async function openTheMenu() {
   fireEvent.click(
     await screen.findByRole("button", { name: "Right-click the first task" }),
@@ -815,7 +830,7 @@ it("opens the menu of the row the tree aims at, without selecting it", async () 
 
   expect(
     screen.getAllByRole("menuitem").map((item) => item.textContent),
-  ).toEqual(["Turn off", "Pin", "Rename", "Mark as unreadU", "Archive"]);
+  ).toEqual(["Turn off", "Pin", "Rename", "Archive"]);
   expect(screen.getByRole("status", { name: "Menu row" })).toHaveTextContent(
     `task:${FIRST}`,
   );
@@ -828,6 +843,26 @@ it("opens the menu of the row the tree aims at, without selecting it", async () 
       "none",
     );
   });
+});
+
+it("opens no menu on the row of a picked-up task, which has no action there", async () => {
+  host.list.mockResolvedValue({
+    tasks: [
+      { ...task(FIRST, "First"), pickedUp: { memberName: "Léa Moreau" } },
+    ],
+  });
+  renderSidebar();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Right-click the first task" }),
+  );
+  await import("~/features/sidebar/components/row-menu");
+
+  await settleWithoutAct();
+
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  expect(screen.getByRole("status", { name: "Menu row" })).toHaveTextContent(
+    "none",
+  );
 });
 
 it("turns the task the menu aims at off, where the user is", async () => {
@@ -950,7 +985,7 @@ it("marks unread, on U, a session that is off", async () => {
   });
 });
 
-it("marks unread, on U on a task, the session of the task the page shows", async () => {
+it("marks nothing on U on a task, even when the page shows one of its sessions", async () => {
   host.list.mockResolvedValue({
     tasks: [
       firstTaskWith(
@@ -965,9 +1000,11 @@ it("marks unread, on U on a task, the session of the task the page shows", async
     await screen.findByRole("button", { name: "Press U on the first task" }),
   );
 
-  await vi.waitFor(() => {
-    expect(host.markUnread).toHaveBeenCalledWith({ sessionId: OTHER_SESSION });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
   });
+
+  expect(host.markUnread).not.toHaveBeenCalled();
 });
 
 it("marks nothing on U where Mark as unread is greyed out, or on a row with no session", async () => {
@@ -1038,7 +1075,7 @@ it("marks unread on U in the menu what U on the tree would, then closes the menu
     tasks: [firstTaskWith(session(SESSION))],
   });
   renderSidebar();
-  const menu = await openTheMenu();
+  const menu = await openTheSessionMenu();
 
   fireEvent.keyDown(menu, { key: "u", code: "KeyU" });
 
@@ -1058,7 +1095,7 @@ it("keeps the menu open on U where Mark as unread is greyed out, and marks nothi
     tasks: [firstTaskWith(session(SESSION, { status: "unread" }))],
   });
   renderSidebar();
-  const menu = await openTheMenu();
+  const menu = await openTheSessionMenu();
 
   fireEvent.keyDown(menu, { key: "u", code: "KeyU" });
   await act(async () => {

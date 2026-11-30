@@ -5,6 +5,7 @@ import { useViewSession } from "~/api/session-status.mutations";
 import { useSessionStatusFeed } from "~/api/session-status.queries";
 import { useSessionTitleFeed } from "~/api/session-title.queries";
 import {
+  onSessionOpenedAgain,
   onSessionStatusReplaced,
   readSessionStatusEpoch,
   useSessionStatusActions,
@@ -78,7 +79,15 @@ export function SessionStatusContainer() {
     tellHost(viewed);
   }, [viewed]);
 
+  const tellHostOpenedAgain = useEffectEvent((sessionId: string) => {
+    if (readSessionStatusEpoch() > 0 && sessionId === viewed) {
+      viewSession({ sessionId, opened: true });
+    }
+  });
+
   useEffect(() => onSessionStatusReplaced(tellHostAgain), []);
+
+  useEffect(() => onSessionOpenedAgain(tellHostOpenedAgain), []);
 
   return null;
 }

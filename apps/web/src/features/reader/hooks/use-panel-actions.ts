@@ -3,7 +3,6 @@ import { useNavigate } from "@tanstack/react-router";
 import type { ReaderView } from "~/features/reader/lib/reader-document";
 import {
   withAnchor,
-  withColumn,
   withFullPage,
   withLines,
   withoutTab,
@@ -20,7 +19,6 @@ export type PanelActions = {
   setView: (view: ReaderView) => void;
   clearLines: () => void;
   followAnchor: (anchor: string | null) => void;
-  toggleColumn: () => void;
 };
 
 export function usePanelActions(): PanelActions {
@@ -59,9 +57,6 @@ export function usePanelActions(): PanelActions {
     },
     followAnchor: (anchor) => {
       write((search) => withAnchor(search, anchor));
-    },
-    toggleColumn: () => {
-      write((search) => withColumn(search, search.cc !== 1));
     },
   };
 }

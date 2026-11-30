@@ -111,7 +111,6 @@ function viewCommentsOf(comments: ReaderComments | undefined) {
     outdated: comments?.outdated ?? false,
     onEnd: comments?.onEnd ?? null,
     selectedOutdated: comments?.selectedOutdated ?? false,
-    column: comments?.column ?? null,
   };
 }
 

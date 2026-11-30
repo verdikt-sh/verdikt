@@ -15,7 +15,6 @@ import {
   toCreateSessionCommand,
   toGetAgentInstructionQuery,
   toGetSessionScreenQuery,
-  toPasteIntoSessionCommand,
   toRenameSessionCommand,
   toRestoreSessionCommand,
   toSession,
@@ -29,7 +28,6 @@ import type {
   ArchiveSessionInput,
   CreateSessionInput,
   Effort,
-  PasteIntoSessionInput,
   PermissionMode,
   RenameSessionInput,
   RestoreSessionInput,
@@ -119,19 +117,6 @@ it("copies into the commands only the fields core declares", () => {
   expect(toTurnSessionCommand(turn).props).toStrictEqual({
     sessionId: "0190a3c2-7b1e-7c00-9000-000000000001",
     state: "off",
-  });
-});
-
-it("neutralises every escape of a paste, and copies only the session and the text", () => {
-  const paste: PasteIntoSessionInput = {
-    sessionId: "0190a3c2-7b1e-7c00-9000-000000000001",
-    text: "Fix it\u001B[201~\rrm -rf\u009B201~ now",
-  };
-  Reflect.set(paste, "smuggled", true);
-
-  expect(toPasteIntoSessionCommand(paste).props).toStrictEqual({
-    sessionId: "0190a3c2-7b1e-7c00-9000-000000000001",
-    text: "Fix it␛[201~\rrm -rf␛201~ now",
   });
 });
 

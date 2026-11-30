@@ -536,7 +536,6 @@ test.describe("the terminal on the page", () => {
       await clickHoveredLink(page, "Meta");
 
       await expect.poll(() => openedExternally(app)).toEqual([LINK_URL]);
-      await expect(page.getByText("Opened in your browser")).toBeVisible();
       await page.waitForTimeout(NOTHING_OPENED_MS);
       expect(await openedExternally(app)).toEqual([LINK_URL]);
 

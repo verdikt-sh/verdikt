@@ -14,7 +14,6 @@ import { CodeReader } from "~/features/reader/components/code-reader";
 import { FindButton } from "~/features/reader/components/find/find-button";
 import { FindProvider } from "~/features/reader/components/find/find-context";
 import { AddToDocumentsButton } from "~/features/reader/components/header/add-to-documents-button";
-import { CommentColumnButton } from "~/features/reader/components/header/comment-column-button";
 import { CopyButton } from "~/features/reader/components/header/copy-button";
 import { MemberOrigin } from "~/features/reader/components/header/member-origin";
 import {
@@ -26,14 +25,14 @@ import { HtmlReader } from "~/features/reader/components/html-reader";
 import { MarkdownReader } from "~/features/reader/components/markdown-reader";
 import { useCommentsSlot } from "~/features/reader/components/panel/comments-slot";
 import { FileNotShown } from "~/features/reader/components/panel/file-not-shown";
+import { HeaderComments } from "~/features/reader/components/panel/header-comments";
 
 import "~/features/reader/components/find/find.css";
-import { HeaderComments } from "~/features/reader/components/panel/header-comments";
 import { useFindBar } from "~/features/reader/hooks/use-find-bar";
 import { useOpenFile } from "~/features/reader/hooks/use-open-file";
 import type { PanelActions } from "~/features/reader/hooks/use-panel-actions";
 import type { ShownPlace } from "~/features/reader/hooks/use-panel-state";
-import { useReaderAtLeast } from "~/features/reader/hooks/use-reader-at-least";
+import { useReaderCopy } from "~/features/reader/hooks/use-reader-copy";
 import { useSelectionBubble } from "~/features/reader/hooks/use-selection-bubble";
 import type { ReaderComments } from "~/features/reader/lib/anchor/reader-comments";
 import {
@@ -47,14 +46,12 @@ import type {
   ReaderLinks,
   ReaderSource,
 } from "~/features/reader/lib/reader-document";
-import { useColumnGeometryActions } from "~/hooks/use-comment-column";
 import {
   useCommentDraft,
   useCommentViewActions,
   useSelectedThread,
   useSentThread,
 } from "~/hooks/use-comment-view";
-import { useDocumentCopy } from "~/hooks/use-document-copy";
 import { useShortcut } from "~/hooks/use-shortcut";
 import { formatAge } from "~/lib/age";
 import type { AnchoredThread } from "~/lib/comment-anchor";
@@ -74,7 +71,6 @@ type TabReaderProps = {
   place: ShownPlace;
   links: ReaderLinks;
   actions: PanelActions;
-  column: boolean;
 };
 
 type Readable = FileContent & {
@@ -101,10 +97,13 @@ type CommentedBodyProps = {
   slot: React.ReactNode;
   body: BodyProps;
   menu: CommentsMenu;
-  columned: boolean;
 };
 
-const COLUMN_READER_WIDTH = 720;
+function contentsOf(file: FileContent | null | undefined) {
+  return file === null || file === undefined || !isReadable(file)
+    ? null
+    : { text: file.content, markdown: file.kind === "markdown" };
+}
 
 function isReadable(file: FileContent): file is Readable {
   return (
@@ -170,7 +169,6 @@ function CommentedBody({
   slot,
   body,
   menu,
-  columned,
 }: CommentedBodyProps) {
   const threads = useCommentThreads(taskId, path);
   const key = body.document.id;
@@ -185,18 +183,8 @@ function CommentedBody({
   > | null>(null);
   const [under, setUnder] = useState<HTMLElement | null>(null);
   const [end, setEnd] = useState<HTMLElement | null>(null);
-  const [columnHost, setColumnHost] = useState<HTMLElement | null>(null);
-  const { place, forget } = useColumnGeometryActions();
-  useEffect(() => {
-    if (!columned) return;
-    return () => {
-      forget(key);
-    };
-  }, [columned, key, forget]);
   const outdated =
-    !columned &&
-    placed !== null &&
-    outdatedThreads({ threads, placed }).length > 0;
+    placed !== null && outdatedThreads({ threads, placed }).length > 0;
   return (
     <>
       <ReaderBody
@@ -217,16 +205,7 @@ function CommentedBody({
           onHost: setUnder,
           outdated,
           onEnd: setEnd,
-          selectedOutdated:
-            !columned && selected !== null && placed?.get(selected) === null,
-          column: columned
-            ? {
-                onHost: setColumnHost,
-                onGeometry: (geometry) => {
-                  place(key, geometry);
-                },
-              }
-            : null,
+          selectedOutdated: selected !== null && placed?.get(selected) === null,
         }}
       />
       <SelectionBubble
@@ -252,7 +231,6 @@ function CommentedBody({
           end,
           menu: menu.host,
           closeMenu: menu.close,
-          column: columned ? columnHost : null,
         }}
       >
         {slot}
@@ -297,11 +275,8 @@ export function TabReader({
   place,
   links,
   actions,
-  column,
 }: TabReaderProps) {
   const root = useRef<HTMLDivElement>(null);
-  const [bodyElement, setBodyElement] = useState<HTMLDivElement | null>(null);
-  const wide = useReaderAtLeast(bodyElement, COLUMN_READER_WIDTH);
   const file = useFileContent({ taskId, path }, source);
   useEffect(() => {
     if (!focusOnShow) return;
@@ -310,11 +285,13 @@ export function TabReader({
       ?.focus({ preventScroll: true });
   }, [focusOnShow]);
   const openFile = useOpenFile(taskId);
-  const copyChoices = useDocumentCopy({
+  const copy = useReaderCopy({
     taskId,
     path,
     ofMember: source.kind === "member",
     shown,
+    contents: contentsOf(file.data),
+    lines: place.lines,
   });
   const bar = useFindBar(shown);
   useShortcut("find", () => {
@@ -376,7 +353,6 @@ export function TabReader({
     fingerprint: read.fingerprint,
   };
   const commented = commenting && read.kind === "markdown";
-  const offered = commented && place.view === "rendered" && wide;
   const body: BodyProps = {
     document,
     kind: read.kind,
@@ -405,7 +381,13 @@ export function TabReader({
               />
             )
           }
-          copy={<CopyButton choices={copyChoices} />}
+          copy={
+            <CopyButton
+              choices={copy.choices}
+              copied={copy.copied}
+              onCopy={copy.copy}
+            />
+          }
           age={formatAge(
             new Date(read.modifiedAt),
             new Date(file.dataUpdatedAt),
@@ -422,28 +404,17 @@ export function TabReader({
           find={<FindButton pressed={bar.open} onToggle={bar.toggle} />}
           comments={
             commented ? (
-              <>
-                <HeaderComments
-                  taskId={taskId}
-                  path={path}
-                  open={menuOpen}
-                  onOpenChange={setMenuOpen}
-                  onHost={setMenuHost}
-                />
-                {offered ? (
-                  <CommentColumnButton
-                    pressed={column}
-                    onToggle={actions.toggleColumn}
-                  />
-                ) : null}
-              </>
+              <HeaderComments
+                taskId={taskId}
+                path={path}
+                open={menuOpen}
+                onOpenChange={setMenuOpen}
+                onHost={setMenuHost}
+              />
             ) : null
           }
         />
-        <div
-          ref={setBodyElement}
-          className="relative flex min-h-0 flex-1 flex-col"
-        >
+        <div className="relative flex min-h-0 flex-1 flex-col">
           {bar.open && (
             <FindBar
               query={bar.query}
@@ -459,7 +430,6 @@ export function TabReader({
           )}
           {commented ? (
             <CommentedBody
-              columned={column && offered}
               taskId={taskId}
               owner={source.kind === "member" ? "member" : "me"}
               path={path}

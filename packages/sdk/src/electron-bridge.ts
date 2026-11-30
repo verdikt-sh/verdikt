@@ -9,6 +9,7 @@ export const APP_LINK_REQUEST = "verdikt:app-link-request";
 export const APP_LINK_MESSAGE = "verdikt:app-link";
 export const QUIT_REQUEST_MESSAGE = "verdikt:quit-request";
 export const QUIT_ANSWER_MESSAGE = "verdikt:quit-answer";
+export const FULL_SCREEN_MESSAGE = "verdikt:full-screen";
 export const DESKTOP_GLOBAL = "verdiktDesktop";
 export const DOCUMENT_FRAME_SCHEME = "verdikt-document";
 export const DOCUMENT_FRAME_URL = `${DOCUMENT_FRAME_SCHEME}://frame/`;
@@ -241,6 +242,22 @@ export const SHORTCUTS = [
     acts: true,
     replacesMenuRole: null,
     darwin: [command("f", "KeyF", "key")],
+  },
+  {
+    id: "copy-contents",
+    label: "Copy the contents of the open file",
+    route: "main",
+    acts: true,
+    replacesMenuRole: null,
+    darwin: [{ ...command("c", "KeyC", "key"), shift: true }],
+  },
+  {
+    id: "copy-path",
+    label: "Copy the path of the open file",
+    route: "main",
+    acts: true,
+    replacesMenuRole: null,
+    darwin: [{ ...command("c", "KeyC", "code"), alt: true }],
   },
   {
     id: "close-tab",

@@ -8,12 +8,6 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  EMPTY_PROMPT,
-  type PromptState,
-  promptStep,
-} from "./fake-agent-prompt.mts";
-
 type FloodOptions = {
   bytes: number;
   from?: number;
@@ -67,9 +61,7 @@ const statusProbe: {
 const LINK_TEXT = "open-the-link";
 const BRACKETED_COMMAND = "bracketed";
 const BRACKETED_PASTE_ON = "\u001B[?2004h";
-const PROMPT_COMMAND = "prompt";
 const MOUSE_REPORTS_ON = "\u001B[?1049h\u001B[?1000h\u001B[?1006h";
-const prompt: { state: PromptState } = { state: EMPTY_PROMPT };
 const LINE_DIGITS = 6;
 const YES_LINES_PER_WRITE = 4096;
 const STOPPED_MARKER = "stopped-by-ctrl-c";
@@ -581,8 +573,7 @@ function typedLine(line: string): void {
     typedHook(typed) ||
     statusCommand(typed) ||
     writeCommand(typed) ||
-    bracketedCommand(typed) ||
-    promptCommand(typed)
+    bracketedCommand(typed)
   ) {
     return;
   }
@@ -613,32 +604,6 @@ function typedLine(line: string): void {
   } else {
     process.stdout.write(`echo:${typed}\r\n`);
   }
-}
-
-function promptInput(chunk: string): void {
-  const step = promptStep(prompt.state, chunk);
-  prompt.state = step.state;
-  process.stdout.write(step.output);
-  for (const text of step.pasted) {
-    appendFileSync(
-      stateFile,
-      `${JSON.stringify({ name: "pasted", pid: process.pid, text })}\n`,
-    );
-  }
-  for (const line of step.submitted) {
-    typedLine(line);
-  }
-}
-
-function promptCommand(typed: string): boolean {
-  if (typed !== PROMPT_COMMAND) {
-    return false;
-  }
-  setRaw(true);
-  process.stdin.off("data", typedLine);
-  process.stdin.on("data", promptInput);
-  process.stdout.write(`${BRACKETED_PASTE_ON}prompt:on\r\n`);
-  return true;
 }
 
 function runInPty(): void {

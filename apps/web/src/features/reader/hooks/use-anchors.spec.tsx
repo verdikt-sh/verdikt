@@ -38,7 +38,6 @@ function commentsOf(): ReaderComments {
     outdated: false,
     onEnd: () => undefined,
     selectedOutdated: false,
-    column: null,
   };
 }
 

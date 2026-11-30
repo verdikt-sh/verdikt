@@ -448,7 +448,7 @@ it("offers no copy of a document while none is shown", async () => {
   expect(screen.queryByText("Copy link")).not.toBeInTheDocument();
 });
 
-it("offers the link and the path of my shared document on screen, and copies the path", async () => {
+it("offers the path and the link of my shared document on screen, and copies the path", async () => {
   const writeText = vi.fn<(text: string) => Promise<void>>();
   writeText.mockResolvedValue();
   Object.defineProperty(navigator, "clipboard", {
@@ -463,7 +463,7 @@ it("offers the link and the path of my shared document on screen, and copies the
   pressCommandK();
   await screen.findByRole("group", { name: "plan.md" });
 
-  expect(copyRows()).toEqual(["Copy link", "Copy path"]);
+  expect(copyRows()).toEqual(["Copy path", "Copy link"]);
   fireEvent.click(screen.getByRole("option", { name: "Copy path" }));
   await waitFor(() => {
     expect(writeText).toHaveBeenCalledWith(`${WORKTREE}/notes/plan.md`);

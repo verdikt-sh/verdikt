@@ -7,6 +7,7 @@ type SessionStatusActions = {
   replace: (changes: readonly SessionStatusChange[]) => void;
   apply: (changes: readonly SessionStatusChange[]) => void;
   view: (sessionId: string | null, opened?: boolean) => void;
+  openAgain: (sessionId: string) => void;
 };
 
 type ViewedSession = { sessionId: string; heard: boolean; opened: boolean };
@@ -19,6 +20,7 @@ type SessionStatusState = {
   statuses: ReadonlyMap<string, MarkedStatus>;
   viewed: ViewedSession | null;
   epoch: number;
+  openedAgain: { sessionId: string } | null;
   actions: SessionStatusActions;
 };
 
@@ -26,6 +28,7 @@ const useSessionStatusStore = create<SessionStatusState>()((set) => ({
   statuses: new Map(),
   viewed: null,
   epoch: 0,
+  openedAgain: null,
   actions: {
     replace: (changes) => {
       set((state) => ({
@@ -61,6 +64,16 @@ const useSessionStatusStore = create<SessionStatusState>()((set) => ({
         }
         return { viewed: { sessionId, heard: false, opened } };
       });
+    },
+    openAgain: (sessionId) => {
+      set((state) =>
+        state.viewed?.sessionId === sessionId
+          ? {
+              viewed: { sessionId, heard: false, opened: true },
+              openedAgain: { sessionId },
+            }
+          : state,
+      );
     },
   },
 }));
@@ -145,6 +158,23 @@ export function onSessionStatusReplaced(listener: () => void): () => void {
   return useSessionStatusStore.subscribe((state, previous) => {
     if (state.epoch !== previous.epoch) {
       listener();
+    }
+  });
+}
+
+export function openSessionAgain(sessionId: string): void {
+  useSessionStatusStore.getState().actions.openAgain(sessionId);
+}
+
+export function onSessionOpenedAgain(
+  listener: (sessionId: string) => void,
+): () => void {
+  return useSessionStatusStore.subscribe((state, previous) => {
+    if (
+      state.openedAgain !== null &&
+      state.openedAgain !== previous.openedAgain
+    ) {
+      listener(state.openedAgain.sessionId);
     }
   });
 }

@@ -251,6 +251,21 @@ it("puts my column first, then my colleagues', each with its cards", async () =>
   );
 });
 
+it("says no task is on the board yet when the organization has none, without columns", async () => {
+  sendBoard([ME, LEA], []);
+  renderBoard();
+
+  expect(await screen.findByText("No tasks yet")).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "Tasks show up here, one column per person, as soon as someone in the organization creates one.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("group", { name: "Members" }),
+  ).not.toBeInTheDocument();
+});
+
 it("says the Board is paused when this app is too old, and follows nothing", async () => {
   host.incompatibility = {
     outdated: "app",

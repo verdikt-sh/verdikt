@@ -200,7 +200,6 @@ function commentsOf({
     outdated,
     onEnd,
     selectedOutdated: false,
-    column: null,
     onAnchored: () => undefined,
     onPlaced: () => undefined,
     onCapture: null,

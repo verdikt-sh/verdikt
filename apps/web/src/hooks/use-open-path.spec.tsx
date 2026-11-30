@@ -236,7 +236,7 @@ it("says something unexpected happened when the host cannot check the path", asy
   expect(host.show).not.toHaveBeenCalled();
 });
 
-it("opens a file the reader cannot show in the default editor, then says which file opened where", async () => {
+it("opens a file the reader cannot show in the default editor, without a toast", async () => {
   const result = openPathOfTask();
 
   act(() => {
@@ -244,41 +244,15 @@ it("opens a file the reader cannot show in the default editor, then says which f
   });
 
   await waitFor(() => {
-    expect(host.notify).toHaveBeenCalledWith("OPEN_IN.FILE_OPENED", {
-      file: "shot.png",
-      name: "Zed",
-      target: "~/Verdikt/fix-login/src/auth/login.ts",
-    });
+    expect(host.openFile).toHaveBeenCalled();
   });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(host.notify).not.toHaveBeenCalled();
   expect(host.openFile).toHaveBeenCalledExactlyOnceWith({
     taskId: TASK_ID,
     path: "docs/shot.png",
   });
   expect(host.show).not.toHaveBeenCalled();
-});
-
-it("shows the path as written when the host does not say where the file is", async () => {
-  host.openFile.mockResolvedValue({
-    outcome: "opened",
-    name: null,
-    shown: null,
-  });
-  const result = editorOfTask();
-  await waitFor(() => {
-    expect(result.current.name).toBe("Zed");
-  });
-
-  act(() => {
-    result.current.open(TARGET.path);
-  });
-
-  await waitFor(() => {
-    expect(host.notify).toHaveBeenCalledWith("OPEN_IN.FILE_OPENED", {
-      file: "login.ts",
-      name: "Zed",
-      target: "src/auth/login.ts",
-    });
-  });
 });
 
 it("says the path is not in this task when the host finds no such file, and shows nothing", async () => {

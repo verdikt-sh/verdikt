@@ -31,6 +31,7 @@ function board() {
     a: store.useBoardCard("a"),
     b: store.useBoardCard("b"),
     writes: store.useBoardWrites(),
+    empty: store.useBoardEmpty(),
   }));
 }
 
@@ -53,6 +54,21 @@ it("starts empty", () => {
   expect(result.current.members).toEqual([]);
   expect(result.current.lea).toEqual([]);
   expect(result.current.a).toBeUndefined();
+});
+
+it("says the board is empty once its members came without a card, and not before", () => {
+  const { result } = board();
+  expect(result.current.empty).toBe(false);
+
+  act(() => {
+    result.current.writes.replace({ members: [ME, LEA], cards: [] });
+  });
+  expect(result.current.empty).toBe(true);
+
+  act(() => {
+    result.current.writes.apply({ cards: [A], removed: [] });
+  });
+  expect(result.current.empty).toBe(false);
 });
 
 it("sorts each column by the last change, newest first, then by task id", () => {

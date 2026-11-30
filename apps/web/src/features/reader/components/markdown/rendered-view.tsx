@@ -15,7 +15,6 @@ import { LinkTooltip } from "~/features/reader/components/markdown/link-tooltip"
 import {
   type RenderedRow,
   rowHeight,
-  firstBlockRowOf,
   rowKey,
   rowsOf,
 } from "~/features/reader/components/markdown/rendered-rows";
@@ -24,7 +23,6 @@ import { OutlineColumn } from "~/features/reader/components/toc/outline-column";
 import type { TocEntry } from "~/features/reader/components/toc/outline-list";
 import { OutlineRail } from "~/features/reader/components/toc/outline-rail";
 import { useAnchorRows } from "~/features/reader/hooks/use-anchor-rows";
-import { useColumnAnchors } from "~/features/reader/hooks/use-column-anchors";
 import {
   inListItem,
   useCommentHosts,
@@ -35,7 +33,6 @@ import { useOpeningScroll } from "~/features/reader/hooks/use-opening-scroll";
 import { useReaderAtLeast } from "~/features/reader/hooks/use-reader-at-least";
 import { useThreadReveal } from "~/features/reader/hooks/use-thread-reveal";
 import type { AnchorMark } from "~/features/reader/lib/anchor/paint";
-import type { ReaderComments } from "~/features/reader/lib/anchor/reader-comments";
 import {
   type OpenUnit,
   rowComments,
@@ -85,7 +82,6 @@ type RenderedViewProps = {
   outdated: boolean;
   onEnd: ((end: HTMLElement | null) => void) | null;
   selectedOutdated: boolean;
-  column: ReaderComments["column"];
 };
 
 type BlockRowProps = {
@@ -111,7 +107,6 @@ const OVERSCAN = 8;
 const TOP = 44;
 const BOTTOM = 96;
 const OUTLINED_WIDTH = 868;
-const OUTLINED_WIDTH_BESIDE_COMMENTS = 1168;
 const ANCHOR_DELAY = 160;
 const OUTSIDE = /^(?:https?:|mailto:)/i;
 
@@ -119,11 +114,6 @@ const OUTLINED_LIST =
   "relative min-h-0 flex-1 overflow-y-auto pr-8 pl-6 outline-none [overflow-anchor:none]";
 const RAIL_LIST =
   "relative -ml-2 min-h-0 flex-1 overflow-y-auto pr-11 pl-4 outline-none [overflow-anchor:none]";
-const OUTLINED_LIST_BESIDE_COMMENTS =
-  "relative min-h-0 flex-1 overflow-y-auto pr-83 pl-6 outline-none [overflow-anchor:none]";
-const RAIL_LIST_BESIDE_COMMENTS =
-  "relative -ml-2 min-h-0 flex-1 overflow-y-auto pr-81 pl-4 outline-none [overflow-anchor:none]";
-const NO_COUNTS: readonly UnitCount[] = [];
 
 function ignoreHost(): void {}
 
@@ -189,28 +179,6 @@ function BlockRow({
   );
 }
 
-function ColumnHost({
-  onHost,
-}: {
-  onHost: (host: HTMLElement | null) => void;
-}) {
-  return (
-    <div
-      data-comment-host=""
-      data-find-skip=""
-      ref={onHost}
-      className="absolute inset-y-0 left-full w-comment-column"
-    />
-  );
-}
-
-function listClassOf(outlined: boolean, beside: boolean): string {
-  if (beside) {
-    return outlined ? OUTLINED_LIST_BESIDE_COMMENTS : RAIL_LIST_BESIDE_COMMENTS;
-  }
-  return outlined ? OUTLINED_LIST : RAIL_LIST;
-}
-
 function linkOf(target: EventTarget | null): Element | null {
   return target instanceof Element
     ? target.closest("[data-target], a[href]")
@@ -235,7 +203,6 @@ export function RenderedView({
   outdated,
   onEnd,
   selectedOutdated,
-  column,
 }: RenderedViewProps) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const list = useRef<MeasuredVirtualListHandle>(null);
@@ -247,13 +214,9 @@ export function RenderedView({
     lines === null ? blockOf(parsed, initialAnchor) : null,
   );
   const [active, setActive] = useState(opening === null ? null : initialAnchor);
-  const beside = column !== null;
-  const outlined = useReaderAtLeast(
-    root,
-    beside ? OUTLINED_WIDTH_BESIDE_COMMENTS : OUTLINED_WIDTH,
-  );
+  const outlined = useReaderAtLeast(root, OUTLINED_WIDTH);
   const tooltipAnchor = useLinkTooltip(root);
-  const rows = rowsOf(parsed, outdated && !beside);
+  const rows = rowsOf(parsed, outdated);
   const covered = lines === null ? null : coveredBlocks(parsed.blocks, lines);
   const firstCovered = covered?.first ?? null;
   useFindRows({
@@ -265,14 +228,6 @@ export function RenderedView({
     },
     handle: list,
   });
-  const anchors = useColumnAnchors({
-    handle: list,
-    marks,
-    draft,
-    firstBlockRow: firstBlockRowOf(parsed),
-    rowCount: rows.length,
-    column,
-  });
   useAnchorRows({
     root,
     handle: list,
@@ -282,8 +237,6 @@ export function RenderedView({
     blocks: parsed.blocks.map((block) => block.units),
     onCapture,
     onSelect,
-    onPainted: anchors.onPainted,
-    clearOnMiss: beside,
   });
   const threads = threadsByUnit(marks);
   const placement = marks.find((mark) => mark.id === selected)?.placement;
@@ -374,7 +327,6 @@ export function RenderedView({
   );
 
   const onWindowChange = (view: VirtualWindow) => {
-    anchors.onWindow(view);
     if (view.scrollOffset === readAt.current && !view.atEnd) return;
     readAt.current = view.scrollOffset;
     const reading = {
@@ -432,8 +384,8 @@ export function RenderedView({
         highlighted={highlighted}
         edge={highlighted ? edgeOf(covered, row.index) : undefined}
         view={{ name, fingerprint, targets, links }}
-        counts={beside ? NO_COUNTS : comments.counts}
-        open={beside ? null : comments.open}
+        counts={comments.counts}
+        open={comments.open}
         onToggle={(unit) => {
           onSelect?.(comments.toggled(unit));
         }}
@@ -472,7 +424,7 @@ export function RenderedView({
         role="document"
         aria-label={name}
         tabIndex={0}
-        className={listClassOf(outlined, beside)}
+        className={outlined ? OUTLINED_LIST : RAIL_LIST}
         rows={rows}
         rowKey={rowKey}
         estimateHeight={rowHeight}
@@ -482,7 +434,6 @@ export function RenderedView({
         paddingEnd={BOTTOM}
         handle={list}
         onWindowChange={onWindowChange}
-        aside={column === null ? null : <ColumnHost onHost={column.onHost} />}
       />
       <PointTooltip anchor={tooltipAnchor}>
         {tooltipAnchor === null ? null : (

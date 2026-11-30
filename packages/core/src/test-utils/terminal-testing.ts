@@ -26,7 +26,6 @@ import type { SessionService } from "@repo/core/modules/session/session.service"
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import type { TaskService } from "@repo/core/modules/task/task.service";
 import { OfferedTerminalPortsService } from "@repo/core/modules/terminal/services/offered-terminal-ports/offered-terminal-ports.service";
-import { SessionPasteService } from "@repo/core/modules/terminal/services/session-paste/session-paste.service";
 import { CoreTerminalModule } from "@repo/core/modules/terminal/terminal.module";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
 import { FakeClockAdapter } from "@repo/core/test-utils/fake-adapters";
@@ -60,7 +59,6 @@ export function terminalServiceOf(
     tasks,
     bed.module.get(ShellEnvironmentService),
     new ClockService(new FakeClockAdapter()),
-    new SessionPasteService(sessions),
     new OfferedTerminalPortsService(),
     bed.module.get(LoggingService),
     { graceMs },

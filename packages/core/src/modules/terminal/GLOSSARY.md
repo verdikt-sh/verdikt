@@ -1,6 +1,6 @@
 # Terminal
 
-A terminal is how the user reads and talks to a program Verdikt runs for them, such as `claude` or a login shell. `TerminalService` opens, attaches, resizes and closes terminals, and `TerminalAggregate` holds one. The `pty` module starts and stops the program behind it. A task's terminal opens where and with what the script module says, once the task's launch has passed and only while the task is on; the place is asked again once the terminal has started, and a terminal whose task turned off meanwhile is closed. A session's terminal opens with what the session module says to start, in the place of its task, and turns its session off when its program ends, after passing its PTY's last screen for the session to keep (ADR-0113). Closing a session's terminal gives its session no exit, so it never fails, unless the close found its program already ended. `PasteIntoSessionCommand` types a text into the prompt of a session's live program, whether a page shows its terminal or not, through the session module's checks and the PTY process's bracketed paste (ADR-0086).
+A terminal is how the user reads and talks to a program Verdikt runs for them, such as `claude` or a login shell. `TerminalService` opens, attaches, resizes and closes terminals, and `TerminalAggregate` holds one. The `pty` module starts and stops the program behind it. A task's terminal opens where and with what the script module says, once the task's launch has passed and only while the task is on; the place is asked again once the terminal has started, and a terminal whose task turned off meanwhile is closed. A session's terminal opens with what the session module says to start, in the place of its task, and turns its session off when its program ends, after passing its PTY's last screen for the session to keep (ADR-0113). Closing a session's terminal gives its session no exit, so it never fails, unless the close found its program already ended.
 
 ## Language
 
@@ -55,10 +55,6 @@ _Avoid_: dead terminal, stale terminal
 **Link card**:
 The card the page shows over a link of a terminal while the pointer is on it, naming where the link goes before the user opens it.
 _Avoid_: link tooltip, link preview, hover card
-
-**Session paste**:
-A text typed into the prompt of a session's program as one bracketed paste, which the user sends themselves.
-_Avoid_: send to agent, inject, submit
 
 **Path link**:
 A path of a file in the task's worktree that a terminal shows as a link (ADR-0130).

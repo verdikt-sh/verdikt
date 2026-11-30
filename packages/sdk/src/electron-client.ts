@@ -7,6 +7,7 @@ import {
   APP_LINK_MESSAGE,
   APP_LINK_REQUEST,
   DESKTOP_GLOBAL,
+  FULL_SCREEN_MESSAGE,
   HOST_LOST_MESSAGE,
   HOST_PORT_MESSAGE,
   HOST_PORT_REQUEST,
@@ -78,6 +79,8 @@ export type ElectronHostConnection = {
   onAppLink(listener: (link: AppLink) => void): () => void;
   onQuitRequest(listener: (subject: QuitSubject) => void): () => void;
   answerQuit(answer: QuitAnswer): void;
+  fullScreen(): boolean;
+  onFullScreenChange(listener: () => void): () => void;
   dispose(): void;
 };
 
@@ -102,6 +105,8 @@ type ConnectionState = {
   statusListeners: Set<() => void>;
   shortcutListeners: Set<(fired: ShortcutFired) => void>;
   quitListeners: Set<(subject: QuitSubject) => void>;
+  fullScreen: boolean;
+  fullScreenListeners: Set<() => void>;
   appLinks: AppLinkInbox;
 };
 
@@ -396,6 +401,8 @@ export function connectElectronHost(
     statusListeners: new Set(),
     shortcutListeners: new Set(),
     quitListeners: new Set(),
+    fullScreen: false,
+    fullScreenListeners: new Set(),
     appLinks: { requested: false, listeners: new Set(), unheard: null },
   };
 
@@ -420,6 +427,11 @@ export function connectElectronHost(
       for (const listener of state.quitListeners) {
         listener(subject);
       }
+    } else if (type === FULL_SCREEN_MESSAGE) {
+      state.fullScreen = Reflect.get(Object(event.data), "fullScreen") === true;
+      for (const listener of state.fullScreenListeners) {
+        listener();
+      }
     }
   };
 
@@ -441,6 +453,9 @@ export function connectElectronHost(
     answerQuit(answer) {
       target.postMessage({ type: QUIT_ANSWER_MESSAGE, answer }, "*");
     },
+    fullScreen: () => state.fullScreen,
+    onFullScreenChange: (listener) =>
+      addListener(state.fullScreenListeners, listener),
     dispose() {
       target.removeEventListener("message", onMessage);
       state.disposed = true;

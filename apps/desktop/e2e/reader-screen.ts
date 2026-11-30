@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
+  type ElectronApplication,
   expect,
   type FrameLocator,
   type Locator,
@@ -18,6 +19,36 @@ const WIDTHS = "__verdiktPanelWidths";
 
 export function taskPanel(page: Page): Locator {
   return page.getByRole("complementary", { name: "Task panel" });
+}
+
+export type CopyEntry = "Copy contents" | "Copy path" | "Copy link";
+
+export function copyButton(page: Page): Locator {
+  return taskPanel(page).getByRole("button", { name: "Copy", exact: true });
+}
+
+export function copyEntry(page: Page, entry: CopyEntry): Locator {
+  return page
+    .getByRole("menu")
+    .getByRole("menuitem", { name: new RegExp(`^${entry}`, "u") });
+}
+
+export async function copiedFromMenu(
+  app: ElectronApplication,
+  page: Page,
+  entry: CopyEntry,
+): Promise<string> {
+  await app.evaluate(({ clipboard }) => {
+    clipboard.clear();
+  });
+  await copyButton(page).click();
+  await copyEntry(page, entry).click();
+  await expect(page.getByRole("menu")).toBeHidden();
+  await expect(copyButton(page).locator("svg.lucide-check")).toBeVisible();
+  await expect
+    .poll(() => app.evaluate(({ clipboard }) => clipboard.readText()))
+    .not.toBe("");
+  return await app.evaluate(({ clipboard }) => clipboard.readText());
 }
 
 export function taskDocumentList(page: Page): Locator {

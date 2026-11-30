@@ -185,7 +185,7 @@ test("the effort picked in Settings is the one New task proposes, and an effort 
   });
 });
 
-test("Shortcuts lists the sixteen fixed shortcuts, About the version and its channel", async () => {
+test("Shortcuts lists the eighteen fixed shortcuts, About the version and its channel", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
     await openSettings(app, page, "organization");
@@ -193,7 +193,7 @@ test("Shortcuts lists the sixteen fixed shortcuts, About the version and its cha
 
     await nav.getByRole("link", { name: "Shortcuts" }).click();
     const shortcuts = page.getByRole("list", { name: "Shortcuts" });
-    await expect(shortcuts.getByRole("listitem")).toHaveCount(16);
+    await expect(shortcuts.getByRole("listitem")).toHaveCount(18);
     await expect(
       page.getByText("Every ⌘ shortcut also works while Claude has focus", {
         exact: false,

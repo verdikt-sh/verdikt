@@ -21,8 +21,6 @@ suite(rule, {
       "uuid-v7.spec.ts",
       "task-title.ts",
       "task-title.spec.ts",
-      "paste-safety.ts",
-      "paste-safety.spec.ts",
       "system.contract.ts",
       "feature-flags.contract.ts",
       "electron-client.spec.ts",

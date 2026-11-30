@@ -5,6 +5,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import {
   askToDeleteComment,
+  commentOnDocument,
   rowsPlacedBelow,
   selectedText,
   sizeWindowKeepingDeviceScale,
@@ -55,6 +56,7 @@ const LONG = [
     "",
   ]).flat(),
 ].join("\n");
+const INLINE_WIDTH = 448;
 
 test.afterEach(() => {
   cleanCreatedTasks();
@@ -83,6 +85,33 @@ async function bubbleGap(page: Page): Promise<number> {
     () => document.getSelection()?.getRangeAt(0).getClientRects()[0]?.top ?? 0,
   );
   return selectionTop - (bubble.y + bubble.height);
+}
+
+async function clickQuote(
+  page: Page,
+  { shown, quote }: { shown: Locator; quote: string },
+): Promise<void> {
+  const box = await shown.evaluate((element, wanted) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (
+      let node = walker.nextNode();
+      node !== null;
+      node = walker.nextNode()
+    ) {
+      const start = node instanceof Text ? node.data.indexOf(wanted) : -1;
+      if (start !== -1) {
+        const range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, start + wanted.length);
+        const { x, y, width, height } =
+          range.getClientRects()[0] ?? range.getBoundingClientRect();
+        return { x, y, width, height };
+      }
+    }
+    return null;
+  }, quote);
+  if (box === null) throw new Error(`no passage "${quote}"`);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
 function paragraph(shown: Locator, text: string): Locator {
@@ -370,6 +399,48 @@ test("Resolve hides the thread, its highlight and its counter, and Undo brings t
   );
 });
 
+test("Resolve opens the next thread of the passage, and the other threads stay shown", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await page.setViewportSize(WINDOW);
+      const { taskFolder } = await createTask(
+        app,
+        page,
+        "Resolve one of three",
+      );
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      const shown = await openDocument(page, "plan.md");
+      const first = paragraph(shown, "We throttle");
+      for (const [from, to, body] of [
+        ["throttle", "throttle", "Why throttle?"],
+        ["every", "token", "Every one?"],
+        ["by", "key", "Which key?"],
+      ] as const) {
+        await comment(page, { scope: first, from, to, body });
+      }
+      await expect(
+        first.getByRole("button", { name: "3 comments on this passage" }),
+      ).toBeVisible();
+      const middle = commentThread(page, "every token");
+      await middle.getByRole("button", { name: /^Open the thread/u }).click();
+      await expect(
+        middle.getByRole("button", { name: "Resolve" }),
+      ).toBeVisible();
+
+      await middle.getByRole("button", { name: "Resolve" }).click();
+
+      await expect(middle).toBeHidden();
+      await expect(commentThread(page, "throttle")).toBeVisible();
+      const next = commentThread(page, "by key");
+      await expect(next).toHaveAttribute("aria-current", "true");
+      await expect(next.getByRole("textbox", { name: "Reply" })).toBeVisible();
+    },
+    { env: fakeClaude() },
+  );
+});
+
 test("Delete asks for a confirmation, and Cancel or Escape keeps the comment with no notice", async () => {
   await withApp(
     test.info().outputPath("user-data"),
@@ -559,6 +630,41 @@ test("dragging over words below an open thread, right after a reply or from its 
       await expect(commentComposer(page).locator("p")).toHaveText(
         "second paragraph keeps",
       );
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("the open card under a block is at most 448 px wide", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sizeWindowKeepingDeviceScale(app, WINDOW);
+      const { taskId, taskFolder } = await createTask(
+        app,
+        page,
+        "Bound the inline card",
+      );
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      await commentOnDocument(page, {
+        taskId,
+        name: "plan.md",
+        quotes: ["throttle every token", "by key"],
+      });
+      const shown = await openDocument(page, "plan.md");
+      await expect(
+        shown.getByRole("button", { name: "2 comments on this passage" }),
+      ).toBeVisible();
+      const documentBox = await shown.boundingBox();
+      expect(documentBox?.width).toBeGreaterThan(INLINE_WIDTH + 64);
+
+      await clickQuote(page, { shown, quote: "throttle every token" });
+
+      const first = commentThread(page, "throttle every token");
+      await expect(first).toHaveAttribute("aria-current", "true");
+      const box = await first.boundingBox();
+      expect(box?.width).toBeLessThanOrEqual(INLINE_WIDTH);
     },
     { env: fakeClaude() },
   );

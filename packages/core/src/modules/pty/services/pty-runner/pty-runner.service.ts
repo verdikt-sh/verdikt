@@ -14,7 +14,6 @@ import {
 } from "@repo/core/libs/process/message-port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import {
-  type PtyPasteRequest,
   hostToPtyProcessSchema,
   PTY_PROCESS_BEAT_MS,
   type PtyProcessToHost,
@@ -22,7 +21,6 @@ import {
 } from "@repo/core/modules/pty/adapters/pty-runtime/pty-process.schema";
 import type {
   PtyExitFrame,
-  PtyPasteOutcome,
   PtyRuntimeSpawnInput,
   SpawnedPty,
   TerminalPort,
@@ -42,7 +40,6 @@ import {
   isVisibility,
 } from "@repo/core/modules/pty/pty.config";
 import { PtyLastScreen } from "@repo/core/modules/pty/services/pty-runner/pty-last-screen.service";
-import { PtyPaste } from "@repo/core/modules/pty/services/pty-runner/pty-paste.service";
 import {
   type HeldOutput,
   PtySnapshot,
@@ -115,7 +112,6 @@ export class PtyRunnerService {
       onStatusReport === undefined
         ? null
         : new PtyStatusFollower(pty, onStatusReport);
-    const paste = new PtyPaste(pty);
     const screen = this.screens.open(spawn.size);
     const output: PageOutput = {
       terminalId,
@@ -137,7 +133,6 @@ export class PtyRunnerService {
     this.flows.open(output);
     this.connect(output, terminalPort);
     pty.onData((text) => {
-      paste.follow(text);
       followStatus?.follow(text);
       this.receive(output, text);
     });
@@ -167,8 +162,6 @@ export class PtyRunnerService {
         output.disposed = true;
         this.settle(output);
       },
-      paste: async (text) =>
-        output.exit === null && !output.disposed ? paste.paste(text) : "gone",
     };
   }
 
@@ -197,10 +190,6 @@ export class PtyRunnerService {
         return;
       }
       const spawned = running.get(request.terminalId)?.spawned ?? null;
-      if (request.type === "paste") {
-        void this.pasteFor(reply, { spawned, request });
-        return;
-      }
       if (request.type === "resize") {
         spawned?.resize(request.size);
       } else {
@@ -460,24 +449,6 @@ export class PtyRunnerService {
     void spawned.exited.then((exit) => {
       reply({ type: "exited", terminalId, exit });
     });
-  }
-
-  private async pasteFor(
-    reply: ServedChannel["reply"],
-    {
-      spawned,
-      request,
-    }: { spawned: SpawnedPty | null; request: PtyPasteRequest },
-  ): Promise<void> {
-    let outcome: PtyPasteOutcome = "gone";
-    try {
-      outcome = (await spawned?.paste(request.text)) ?? "gone";
-    } catch (error) {
-      this.logger.warn("paste into the pty failed", {
-        error: describeError(error),
-      });
-    }
-    reply({ type: "pasted", requestId: request.requestId, outcome });
   }
 
   private attachFor(

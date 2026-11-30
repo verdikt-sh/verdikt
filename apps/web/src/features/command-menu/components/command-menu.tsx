@@ -93,7 +93,14 @@ function useShownDocument({
   path,
   ofMember,
 }: DocumentOnScreen): ShownDocument {
-  const choices = useDocumentCopy({ taskId, path, ofMember, shown: true });
+  const choices = useDocumentCopy({
+    taskId,
+    path,
+    ofMember,
+    shown: true,
+    contents: null,
+    lines: null,
+  });
   return { name: nameOf(path), choices };
 }
 

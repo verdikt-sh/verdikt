@@ -79,7 +79,7 @@ export function AddFilePopover({
       </Tooltip>
       <PopoverContent
         ref={content}
-        size="files-fit"
+        size="files"
         align="start"
         sideOffset={8}
         aria-label="Files of the task"

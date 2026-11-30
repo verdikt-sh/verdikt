@@ -43,13 +43,7 @@ export function useOpenInEditor(taskId: string): OpenInEditor {
         (result) => {
           if (result.outcome === "not-found") {
             notify("OPEN_IN.FILE_NOT_FOUND", { path });
-            return;
           }
-          notify("OPEN_IN.FILE_OPENED", {
-            file: fileNameOf(path),
-            name: result.name ?? name,
-            target: result.shown ?? path,
-          });
         },
         (error: unknown) => {
           notify(exceptionCodeOf(error) ?? "UNEXPECTED", { name });

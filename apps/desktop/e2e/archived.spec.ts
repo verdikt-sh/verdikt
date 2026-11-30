@@ -32,6 +32,23 @@ function rows(page: Page): Locator {
     .filter({ hasNot: page.getByRole("heading") });
 }
 
+async function expectCentredInStage(message: Locator): Promise<void> {
+  const stage = message.locator("xpath=ancestor::*[@data-slot='stage'][1]");
+  const [messageBox, stageBox] = await Promise.all([
+    message.boundingBox(),
+    stage.boundingBox(),
+  ]);
+  if (messageBox === null || stageBox === null) {
+    throw new Error("The message or its stage is not on screen.");
+  }
+  const messageMiddle = messageBox.y + messageBox.height / 2;
+  const stageMiddle = stageBox.y + stageBox.height / 2;
+  expect(Math.abs(messageMiddle - stageMiddle)).toBeLessThan(
+    stageBox.height / 4,
+  );
+  expect(messageBox.y - stageBox.y).toBeGreaterThan(stageBox.height / 4);
+}
+
 test("the Archived page lists the archives, searches them by name, and keeps the search in the URL", async () => {
   await withApp(
     test.info().outputPath("user-data"),
@@ -78,6 +95,9 @@ test("the Archived page lists the archives, searches them by name, and keeps the
         page.getByText("Nothing archived matches “zzgl”"),
       ).toBeVisible();
       await expect(archivedList(page)).toHaveCount(0);
+      await expectCentredInStage(
+        page.getByText("Nothing archived matches “zzgl”"),
+      );
 
       await searchField(page).press("Escape");
 

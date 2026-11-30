@@ -160,20 +160,6 @@ export function HeaderTitle({
   );
 }
 
-export function PanelTitle({
-  children,
-  title,
-}: {
-  children: React.ReactNode;
-  title: string;
-}) {
-  return (
-    <h2 className="min-w-0 shrink-[0.2] truncate text-item-title" title={title}>
-      {children}
-    </h2>
-  );
-}
-
 export function PageSection({
   title,
   titleRole = "label",

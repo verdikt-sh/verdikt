@@ -139,7 +139,6 @@ function openMenu(): void {
             end: null,
             menu,
             closeMenu,
-            column: null,
           }}
         >
           <DocumentComments />
@@ -294,7 +293,6 @@ it("draws nothing while the reader has no menu open", () => {
           end: null,
           menu: null,
           closeMenu,
-          column: null,
         }}
       >
         <DocumentComments />
