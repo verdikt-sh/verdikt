@@ -1,14 +1,15 @@
 # GitHub's macOS runners are often short: a job then waits, gets no runner,
 # and fails with "The job was not acquired by Runner", which says nothing of
-# the change. This reruns the CI's failed jobs when such a job stranded it, at
-# most twice per run. It never reruns a run whose blocking jobs failed on their
-# own, nor one a newer run of the same branch replaced, since the rerun would
-# cancel the newer one. It runs none of the pull request's code.
-name: CI rerun
+# the change. This reruns the failed jobs of a CI or Release run when such a
+# job stranded it, at most twice per run. It never reruns a run whose blocking
+# jobs failed on their own, nor one a newer run of the same branch or tag
+# replaced, since the rerun would cancel the newer one. It runs none of the
+# pull request's code.
+name: Rerun stranded jobs
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Release]
     types: [completed]
 
 permissions: {}
