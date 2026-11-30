@@ -1,6 +1,3 @@
-import { alert } from "@mdit/plugin-alert";
-import { tasklist } from "@mdit/plugin-tasklist";
-import markdownIt from "markdown-it";
 import type { Env, Token } from "markdown-it";
 
 import type { AnchorUnit } from "~/features/reader/lib/anchor/quote-anchor";
@@ -35,6 +32,7 @@ import {
   linkedPath,
 } from "~/features/reader/lib/markdown/file-reference";
 import { frontmatterOf } from "~/features/reader/lib/markdown/frontmatter";
+import { markdownParser } from "~/features/reader/lib/markdown/markdown-parser";
 import {
   createSlugger,
   type Slugger,
@@ -79,9 +77,7 @@ const TONES: readonly CalloutTone[] = [
   "caution",
 ];
 
-const markdown = markdownIt({ html: false, linkify: false, typographer: false })
-  .use(alert)
-  .use(tasklist);
+const markdown = markdownParser();
 
 const escapeHtml = markdown.utils.escapeHtml;
 

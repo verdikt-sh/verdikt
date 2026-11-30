@@ -244,6 +244,22 @@ export const SHORTCUTS = [
     darwin: [command("f", "KeyF", "key")],
   },
   {
+    id: "copy-contents",
+    label: "Copy the contents of the open file",
+    route: "main",
+    acts: true,
+    replacesMenuRole: null,
+    darwin: [{ ...command("c", "KeyC", "key"), shift: true }],
+  },
+  {
+    id: "copy-path",
+    label: "Copy the path of the open file",
+    route: "main",
+    acts: true,
+    replacesMenuRole: null,
+    darwin: [{ ...command("c", "KeyC", "code"), alt: true }],
+  },
+  {
     id: "close-tab",
     label: "Close the tab",
     route: "main",

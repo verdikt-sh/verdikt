@@ -25,9 +25,9 @@ function keysOn(label: string): string[] {
 it("lists every shortcut of the registry, in its order", () => {
   render(<ShortcutsTable shortcuts={SHORTCUTS} platform="darwin" />);
 
-  expect(rows()).toHaveLength(16);
+  expect(rows()).toHaveLength(18);
   expect(rows()[0]).toHaveTextContent(/^Command menu/);
-  expect(rows()[15]).toHaveTextContent(/^Mark as unread/);
+  expect(rows()[17]).toHaveTextContent(/^Mark as unread/);
 });
 
 it("shows each chord one key per key cap, and a run of digits as a range", () => {
@@ -36,11 +36,13 @@ it("shows each chord one key per key cap, and a run of digits as a range", () =>
   expect(keysOn("Show or hide the right panel")).toEqual(["⌥", "⌘", "B"]);
   expect(keysOn("Go to task 1 to 9")).toEqual(["⌘", "1–9"]);
   expect(keysOn("Close, or go back")).toEqual(["Esc"]);
+  expect(keysOn("Copy the contents of the open file")).toEqual(["⇧", "⌘", "C"]);
+  expect(keysOn("Copy the path of the open file")).toEqual(["⌥", "⌘", "C"]);
 });
 
 it("shows no keys where the platform is not known", () => {
   render(<ShortcutsTable shortcuts={SHORTCUTS} platform={null} />);
 
-  expect(rows()).toHaveLength(16);
+  expect(rows()).toHaveLength(18);
   expect(screen.queryByText("⌘")).not.toBeInTheDocument();
 });

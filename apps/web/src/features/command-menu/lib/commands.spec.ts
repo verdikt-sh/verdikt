@@ -536,8 +536,10 @@ it("indexes the archives ahead when the page is idle, then says the menu is prep
   expect(archiveWork(archived)).toBeLessThan(archiveWork(cold));
 });
 
-const copyLink = vi.fn<() => Promise<void>>();
-const copyPath = vi.fn<() => Promise<void>>();
+const copyLink = vi.fn<() => Promise<boolean>>();
+const copyPath = vi.fn<() => Promise<boolean>>();
+const announceLink = vi.fn<() => void>();
+const announcePath = vi.fn<() => void>();
 
 const PAUSE_REASON =
   "Paused: update Verdikt to 0.4.0 or later. See the banner.";
@@ -547,6 +549,7 @@ const LINK: CopyChoice = {
   label: "Copy link",
   icon: Link2,
   copy: copyLink,
+  announce: announceLink,
   disabledReason: null,
 };
 
@@ -555,6 +558,7 @@ const PATH: CopyChoice = {
   label: "Copy path",
   icon: Copy,
   copy: copyPath,
+  announce: announcePath,
   disabledReason: null,
 };
 
@@ -608,7 +612,7 @@ it("greys the link row with its reason while sharing is paused", () => {
   const paused = onDocument(
     {
       ...LINK,
-      copy: () => Promise.resolve(),
+      copy: () => Promise.resolve(false),
       disabledReason: { text: PAUSE_REASON },
     },
     PATH,
@@ -620,9 +624,11 @@ it("greys the link row with its reason while sharing is paused", () => {
   ]);
 });
 
-it("runs the right copy and stays where it is", async () => {
-  copyLink.mockReset().mockResolvedValue();
-  copyPath.mockReset().mockResolvedValue();
+it("runs the right copy, says what it copied, and stays where it is", async () => {
+  copyLink.mockReset().mockResolvedValue(false);
+  copyPath.mockReset().mockResolvedValue(true);
+  announceLink.mockReset();
+  announcePath.mockReset();
   const effects: MenuEffects = {
     go: () => Promise.resolve("navigated"),
     runRowAction: () => ({ kind: "ran" }),
@@ -634,9 +640,11 @@ it("runs the right copy and stays where it is", async () => {
 
   const path = await items[1]?.run(effects);
   expect(copyPath).toHaveBeenCalledTimes(1);
+  expect(announcePath).toHaveBeenCalledTimes(1);
   expect(copyLink).not.toHaveBeenCalled();
   const link = await items[0]?.run(effects);
 
   expect([link, path]).toEqual(["stayed", "stayed"]);
   expect(copyLink).toHaveBeenCalledTimes(1);
+  expect(announceLink).not.toHaveBeenCalled();
 });

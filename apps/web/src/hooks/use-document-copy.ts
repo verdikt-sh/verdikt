@@ -1,9 +1,10 @@
-import { Copy, Link2, type LucideIcon } from "lucide-react";
+import { Copy, Folder, Link2, type LucideIcon } from "lucide-react";
 
 import { useCachedDocumentListed } from "~/api/document.queries";
 import { useServer } from "~/api/server.queries";
 import { useCachedWorktreePath } from "~/api/task-list.queries";
 import { useMemberDocumentPath } from "~/api/team.queries";
+import { type ClipboardContent, writeClipboard } from "~/lib/clipboard";
 import { buildDocUrl } from "~/lib/doc-link";
 import { ownDocumentPath } from "~/lib/doc-path";
 import { type Message, messageOf } from "~/lib/messages";
@@ -11,18 +12,23 @@ import { notify } from "~/lib/notify";
 import { type SharingPause, sharingPauseOf } from "~/lib/sharing-pause";
 
 export type CopyChoice = {
-  kind: "link" | "path";
+  kind: "contents" | "path" | "link";
   label: string;
   icon: LucideIcon;
-  copy: () => Promise<void>;
+  copy: () => Promise<boolean>;
+  announce: () => void;
   disabledReason: Message | null;
 };
+
+export type DocumentContents = { text: string; html: (() => string) | null };
 
 export type DocumentCopyTarget = {
   taskId: string;
   path: string;
   ofMember: boolean;
   shown: boolean;
+  contents: DocumentContents | null;
+  lines: string | null;
 };
 
 type CopyKind = CopyChoice["kind"];
@@ -31,15 +37,18 @@ const SHOWN_AS: Record<
   CopyKind,
   Pick<CopyChoice, "kind" | "label" | "icon">
 > = {
+  contents: { kind: "contents", label: "Copy contents", icon: Copy },
+  path: { kind: "path", label: "Copy path", icon: Folder },
   link: { kind: "link", label: "Copy link", icon: Link2 },
-  path: { kind: "path", label: "Copy path", icon: Copy },
 };
 
 const NO_CHOICES: readonly CopyChoice[] = [];
 
-function copiesNothing(): Promise<void> {
-  return Promise.resolve();
+function copiesNothing(): Promise<boolean> {
+  return Promise.resolve(false);
 }
+
+function announcesNothing(): void {}
 
 function pausedReason(pause: SharingPause): Message {
   return pause.outdated === "app"
@@ -52,27 +61,25 @@ function pausedReason(pause: SharingPause): Message {
       });
 }
 
-function written(text: string): Promise<boolean> {
-  return navigator.clipboard.writeText(text).then(
-    () => true,
-    () => false,
-  );
+async function copied(
+  content: ClipboardContent,
+  refused:
+    | "DOC_LINK.NOT_COPIED"
+    | "DOC_PATH.NOT_COPIED"
+    | "DOC_CONTENTS.NOT_COPIED",
+): Promise<boolean> {
+  const done = await writeClipboard(content);
+  if (!done) {
+    notify(refused);
+  }
+  return done;
 }
 
-async function copyLink(url: string): Promise<void> {
-  if (await written(url)) {
-    notify("DOC_LINK.COPIED", { link: url });
-  } else {
-    notify("DOC_LINK.NOT_COPIED");
-  }
-}
-
-async function copyPath(path: string): Promise<void> {
-  if (await written(path)) {
-    notify("DOC_PATH.COPIED", { path });
-  } else {
-    notify("DOC_PATH.NOT_COPIED");
-  }
+function clipboardContentOf({
+  text,
+  html,
+}: DocumentContents): ClipboardContent {
+  return { text, html: html === null ? null : html() };
 }
 
 function useShared({ taskId, path, ofMember }: DocumentCopyTarget): boolean {
@@ -91,6 +98,7 @@ function useLinkChoice(target: DocumentCopyTarget): CopyChoice | null {
     return {
       ...SHOWN_AS.link,
       copy: copiesNothing,
+      announce: announcesNothing,
       disabledReason: pausedReason(pause),
     };
   }
@@ -99,7 +107,14 @@ function useLinkChoice(target: DocumentCopyTarget): CopyChoice | null {
   if (url === null) {
     return null;
   }
-  return { ...SHOWN_AS.link, copy: () => copyLink(url), disabledReason: null };
+  return {
+    ...SHOWN_AS.link,
+    copy: () => copied({ text: url, html: null }, "DOC_LINK.NOT_COPIED"),
+    announce: () => {
+      notify("DOC_LINK.COPIED", { link: url });
+    },
+    disabledReason: null,
+  };
 }
 
 function useAbsolutePath({
@@ -115,23 +130,52 @@ function useAbsolutePath({
   return ofMember ? memberCopy : ownDocumentPath(root, path);
 }
 
-function pathChoiceOf(absolute: string | null): CopyChoice | null {
-  return absolute === null
-    ? null
-    : {
-        ...SHOWN_AS.path,
-        copy: () => copyPath(absolute),
-        disabledReason: null,
-      };
+function pathChoiceOf(
+  absolute: string | null,
+  lines: string | null,
+): CopyChoice | null {
+  if (absolute === null) {
+    return null;
+  }
+  const path = lines === null ? absolute : `${absolute}:${lines}`;
+  return {
+    ...SHOWN_AS.path,
+    copy: () => copied({ text: path, html: null }, "DOC_PATH.NOT_COPIED"),
+    announce: () => {
+      notify("DOC_PATH.COPIED", { path });
+    },
+    disabledReason: null,
+  };
+}
+
+function contentsChoiceOf(
+  contents: DocumentContents | null,
+  name: string,
+): CopyChoice | null {
+  if (contents === null) {
+    return null;
+  }
+  return {
+    ...SHOWN_AS.contents,
+    copy: () => copied(clipboardContentOf(contents), "DOC_CONTENTS.NOT_COPIED"),
+    announce: () => {
+      notify("DOC_CONTENTS.COPIED", { name });
+    },
+    disabledReason: null,
+  };
 }
 
 export function useDocumentCopy(
   target: DocumentCopyTarget,
 ): readonly CopyChoice[] {
   const link = useLinkChoice(target);
-  const path = pathChoiceOf(useAbsolutePath(target));
-  if (link === null && path === null) {
+  const path = pathChoiceOf(useAbsolutePath(target), target.lines);
+  const contents = contentsChoiceOf(
+    target.contents,
+    target.path.split("/").at(-1) ?? target.path,
+  );
+  if (link === null && path === null && contents === null) {
     return NO_CHOICES;
   }
-  return [link, path].filter((choice) => choice !== null);
+  return [contents, path, link].filter((choice) => choice !== null);
 }

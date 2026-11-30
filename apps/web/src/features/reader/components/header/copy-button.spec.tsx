@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { Copy, Link2 } from "lucide-react";
+import { Copy, Folder, Link2 } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -15,95 +15,119 @@ import type { CopyChoice } from "~/hooks/use-document-copy";
 
 const REASON = "Paused: update Verdikt to 0.4.0 or later. See the banner.";
 
-const copyLink = vi.fn<() => Promise<void>>();
-const copyPath = vi.fn<() => Promise<void>>();
+const onCopy = vi.fn<(choice: CopyChoice) => void>();
 
-const READY: CopyChoice = {
+const QUIET = {
+  copy: () => Promise.resolve(true),
+  announce: () => {},
+  disabledReason: null,
+};
+
+const CONTENTS: CopyChoice = {
+  ...QUIET,
+  kind: "contents",
+  label: "Copy contents",
+  icon: Copy,
+};
+const PATH: CopyChoice = {
+  ...QUIET,
+  kind: "path",
+  label: "Copy path",
+  icon: Folder,
+};
+const LINK: CopyChoice = {
+  ...QUIET,
   kind: "link",
   label: "Copy link",
   icon: Link2,
-  copy: copyLink,
-  disabledReason: null,
 };
-const PAUSED: CopyChoice = {
-  ...READY,
-  copy: () => Promise.resolve(),
-  disabledReason: { text: REASON },
-};
-const PATH: CopyChoice = {
-  kind: "path",
-  label: "Copy path",
-  icon: Copy,
-  copy: copyPath,
-  disabledReason: null,
-};
+const PAUSED: CopyChoice = { ...LINK, disabledReason: { text: REASON } };
 
-function renderButton(...choices: CopyChoice[]) {
+function renderButton(choices: CopyChoice[], copied = false) {
   render(
     <TooltipProvider delayDuration={0}>
-      <CopyButton choices={choices} />
+      <CopyButton
+        choices={choices}
+        copied={copied}
+        onCopy={onCopy}
+        platform="darwin"
+      />
     </TooltipProvider>,
   );
 }
 
 async function openMenu(): Promise<HTMLElement> {
-  fireEvent.pointerDown(
-    screen.getByRole("button", { name: "Copy link or path" }),
-    { button: 0, ctrlKey: false },
-  );
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Copy" }), {
+    button: 0,
+    ctrlKey: false,
+  });
   return screen.findByRole("menu");
 }
 
-function choose(name: string | RegExp): void {
-  fireEvent.click(screen.getByRole("menuitem", { name }));
-}
-
 beforeEach(() => {
-  copyLink.mockReset().mockResolvedValue();
-  copyPath.mockReset().mockResolvedValue();
+  onCopy.mockReset();
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
 });
 
-describe("CopyButton, with a link and a path", () => {
-  it("opens a menu of two entries, each copying its own text", async () => {
-    renderButton(READY, PATH);
+describe("CopyButton", () => {
+  it("opens a menu of the contents and the path with their shortcuts, then the link past a separator", async () => {
+    renderButton([CONTENTS, PATH, LINK]);
+
+    const menu = await openMenu();
 
     expect(
-      screen.getByRole("button", { name: "Copy link or path" }),
-    ).toHaveClass("hidden", "@min-[430px]:flex");
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Copy contents⇧⌘C", "Copy path⌥⌘C", "Copy link"]);
+    expect(screen.getByRole("separator")).toBeInTheDocument();
+    expect(menu).toHaveClass("w-max", "max-w-72");
+    expect(screen.getByRole("button", { name: "Copy" })).not.toHaveClass(
+      "hidden",
+    );
+  });
+
+  it("hands the chosen entry to its owner and closes", async () => {
+    renderButton([CONTENTS, PATH, LINK]);
+
     await openMenu();
-    choose("Copy link");
+    fireEvent.click(screen.getByRole("menuitem", { name: /Copy path/u }));
+
+    expect(onCopy).toHaveBeenCalledExactlyOnceWith(PATH);
     await waitFor(() => {
       expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     });
-    await openMenu();
-    choose("Copy path");
+  });
 
-    expect(copyLink).toHaveBeenCalledTimes(1);
-    expect(copyPath).toHaveBeenCalledTimes(1);
+  it("opens a menu even with a single entry, and shows no separator", async () => {
+    renderButton([PATH]);
+
+    await openMenu();
+
+    expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+    expect(screen.queryByRole("separator")).not.toBeInTheDocument();
   });
 
   it("is walked with the keyboard, and gives the focus back to the button on Escape", async () => {
-    renderButton(READY, PATH);
-    const button = screen.getByRole("button", { name: "Copy link or path" });
+    renderButton([CONTENTS, PATH]);
+    const button = screen.getByRole("button", { name: "Copy" });
 
     act(() => {
       button.focus();
     });
     fireEvent.keyDown(button, { key: "Enter" });
-    const link = await screen.findByRole("menuitem", { name: "Copy link" });
-    await waitFor(() => {
-      expect(link).toHaveFocus();
+    const contents = await screen.findByRole("menuitem", {
+      name: /Copy contents/u,
     });
-    fireEvent.keyDown(link, { key: "ArrowDown" });
-    const path = screen.getByRole("menuitem", { name: "Copy path" });
+    await waitFor(() => {
+      expect(contents).toHaveFocus();
+    });
+    fireEvent.keyDown(contents, { key: "ArrowDown" });
+    const path = screen.getByRole("menuitem", { name: /Copy path/u });
     await waitFor(() => {
       expect(path).toHaveFocus();
     });
     fireEvent.keyDown(path, { key: "Enter" });
 
-    expect(copyPath).toHaveBeenCalledTimes(1);
-    expect(copyLink).not.toHaveBeenCalled();
+    expect(onCopy).toHaveBeenCalledExactlyOnceWith(PATH);
     await waitFor(() => {
       expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     });
@@ -116,85 +140,30 @@ describe("CopyButton, with a link and a path", () => {
     expect(button).toHaveFocus();
   });
 
-  it("turns off the link entry with its reason while sharing is paused, and still copies the path", async () => {
-    renderButton(PAUSED, PATH);
+  it("turns off the link entry with its reason while sharing is paused, and keeps the menu open on it", async () => {
+    renderButton([PATH, PAUSED]);
 
     await openMenu();
     const link = screen.getByRole("menuitem", { name: /Copy link/u });
     expect(link).toHaveAttribute("aria-disabled", "true");
     expect(link).toHaveTextContent(REASON);
     fireEvent.click(link);
-    expect(copyLink).not.toHaveBeenCalled();
-    choose("Copy path");
 
-    expect(copyPath).toHaveBeenCalledTimes(1);
-  });
-
-  it("lets the keyboard reach the paused link entry, which copies nothing and keeps the menu open", async () => {
-    renderButton(PAUSED, PATH);
-    const button = screen.getByRole("button", { name: "Copy link or path" });
-
-    act(() => {
-      button.focus();
-    });
-    fireEvent.keyDown(button, { key: "Enter" });
-    const link = await screen.findByRole("menuitem", { name: /Copy link/u });
-    await waitFor(() => {
-      expect(link).toHaveFocus();
-    });
-    expect(link).toHaveAttribute("aria-disabled", "true");
-    fireEvent.keyDown(link, { key: "Enter" });
-
-    expect(copyLink).not.toHaveBeenCalled();
+    expect(onCopy).not.toHaveBeenCalled();
     expect(screen.getByRole("menu")).toBeInTheDocument();
-    fireEvent.keyDown(link, { key: "ArrowDown" });
-    await waitFor(() => {
-      expect(screen.getByRole("menuitem", { name: "Copy path" })).toHaveFocus();
-    });
-  });
-});
-
-describe("CopyButton, with one of them", () => {
-  it("copies the link at once when there is no path", () => {
-    renderButton(READY);
-
-    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
-
-    expect(copyLink).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("is turned off with its reason when the paused link is all there is", async () => {
-    renderButton(PAUSED);
-
-    const button = screen.getByRole("button", { name: "Copy link" });
-    expect(button).toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(button);
+  it("shows a check while a copy has just been made", async () => {
+    renderButton([PATH], true);
     act(() => {
-      button.focus();
+      screen.getByRole("button", { name: "Copy" }).focus();
     });
 
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(REASON);
-    expect(copyLink).not.toHaveBeenCalled();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Copied");
   });
 
-  it("copies the path at once in solo, and names nothing Copy link", () => {
-    renderButton(PATH);
-
-    const button = screen.getByRole("button", { name: "Copy path" });
-    expect(button).toHaveClass("hidden", "@min-[430px]:flex");
-    fireEvent.click(button);
-
-    expect(copyPath).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(screen.queryByText("Copy link")).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /Copy link/u }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("is absent when there is neither", () => {
-    renderButton();
+  it("is absent when there is nothing to copy", () => {
+    renderButton([]);
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });

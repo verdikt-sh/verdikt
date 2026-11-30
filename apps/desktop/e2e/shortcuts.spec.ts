@@ -337,6 +337,8 @@ test("⌘1 to ⌘9 go to the task at that place in the sidebar, pinned ones firs
 
 const ACTED_ON_IN_THE_READER = [
   "find",
+  "copy-contents",
+  "copy-path",
   "close-tab",
   "show-file-full-page",
 ] as const satisfies readonly ShortcutId[];
@@ -478,6 +480,8 @@ test("every fixed shortcut outside the reader does its action", async () => {
   expect(SHORTCUTS.map(({ id }) => id).filter((id) => !hasTarget(id))).toEqual([
     "show-file-full-page",
     "find",
+    "copy-contents",
+    "copy-path",
     "close-tab",
   ]);
   const fake = fakeOpen();

@@ -1,4 +1,5 @@
-import { Link2 } from "lucide-react";
+import type { ShortcutId } from "@repo/sdk/electron-bridge";
+import { Check, Copy } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -6,6 +7,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuItemDescription,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import {
@@ -14,38 +17,36 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import type { CopyChoice } from "~/hooks/use-document-copy";
+import { hostPlatform } from "~/lib/host";
+import { shortcutKeys } from "~/lib/shortcut-keys";
 
-const SHOWN_FROM = "hidden @min-[430px]:flex";
+type CopyButtonProps = {
+  choices: readonly CopyChoice[];
+  copied: boolean;
+  onCopy: (choice: CopyChoice) => void;
+  platform?: string | null;
+};
 
-const MENU_LABEL = "Copy link or path";
+const MENU_LABEL = "Copy";
 
-function ChoiceButton({ choice }: { choice: CopyChoice }) {
+const SHORTCUT_OF: Record<CopyChoice["kind"], ShortcutId | null> = {
+  contents: "copy-contents",
+  path: "copy-path",
+  link: null,
+};
+
+function ChoiceItem({
+  choice,
+  platform,
+  onCopy,
+}: {
+  choice: CopyChoice;
+  platform: string | null;
+  onCopy: (choice: CopyChoice) => void;
+}) {
   const { label, disabledReason } = choice;
   const Icon = choice.icon;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost-muted"
-          size="icon-sm"
-          className={SHOWN_FROM}
-          aria-label={label}
-          aria-disabled={disabledReason === null ? undefined : true}
-          onClick={() => {
-            void choice.copy();
-          }}
-        >
-          <Icon aria-hidden="true" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{disabledReason?.text ?? label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-function ChoiceItem({ choice }: { choice: CopyChoice }) {
-  const { label, disabledReason } = choice;
-  const Icon = choice.icon;
+  const shortcut = SHORTCUT_OF[choice.kind];
   return (
     <DropdownMenuItem
       variant="choice"
@@ -55,7 +56,7 @@ function ChoiceItem({ choice }: { choice: CopyChoice }) {
           event.preventDefault();
           return;
         }
-        void choice.copy();
+        onCopy(choice);
       }}
     >
       <Icon aria-hidden="true" className="mt-0.5" />
@@ -67,11 +68,26 @@ function ChoiceItem({ choice }: { choice: CopyChoice }) {
           </DropdownMenuItemDescription>
         )}
       </span>
+      {shortcut === null || platform === null ? null : (
+        <DropdownMenuShortcut className="mt-px ml-6">
+          {shortcutKeys(shortcut, platform).join("")}
+        </DropdownMenuShortcut>
+      )}
     </DropdownMenuItem>
   );
 }
 
-function CopyMenu({ choices }: { choices: readonly CopyChoice[] }) {
+export function CopyButton({
+  choices,
+  copied,
+  onCopy,
+  platform = hostPlatform,
+}: CopyButtonProps) {
+  if (choices.length === 0) {
+    return null;
+  }
+  const local = choices.filter((choice) => choice.kind !== "link");
+  const shared = choices.filter((choice) => choice.kind === "link");
   return (
     <DropdownMenu modal={false}>
       <Tooltip>
@@ -80,32 +96,39 @@ function CopyMenu({ choices }: { choices: readonly CopyChoice[] }) {
             <Button
               variant="ghost-muted"
               size="icon-sm"
-              className={SHOWN_FROM}
               aria-label={MENU_LABEL}
             >
-              <Link2 aria-hidden="true" />
+              {copied ? (
+                <Check aria-hidden="true" />
+              ) : (
+                <Copy aria-hidden="true" />
+              )}
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent>{MENU_LABEL}</TooltipContent>
+        <TooltipContent>{copied ? "Copied" : MENU_LABEL}</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" className="w-72">
-        {choices.map((choice) => (
-          <ChoiceItem key={choice.kind} choice={choice} />
+      <DropdownMenuContent align="end" className="w-max max-w-72">
+        {local.map((choice) => (
+          <ChoiceItem
+            key={choice.kind}
+            choice={choice}
+            platform={platform}
+            onCopy={onCopy}
+          />
+        ))}
+        {local.length > 0 && shared.length > 0 ? (
+          <DropdownMenuSeparator />
+        ) : null}
+        {shared.map((choice) => (
+          <ChoiceItem
+            key={choice.kind}
+            choice={choice}
+            platform={platform}
+            onCopy={onCopy}
+          />
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-export function CopyButton({ choices }: { choices: readonly CopyChoice[] }) {
-  const [only] = choices;
-  if (only === undefined) {
-    return null;
-  }
-  return choices.length === 1 ? (
-    <ChoiceButton choice={only} />
-  ) : (
-    <CopyMenu choices={choices} />
   );
 }

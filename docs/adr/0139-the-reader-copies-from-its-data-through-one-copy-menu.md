@@ -1,0 +1,15 @@
+---
+status: accepted
+---
+
+# 0139 — The reader copies from its data through one Copy menu
+
+The reader's header held a button that copied at once when there was one thing to copy, and a link icon that opened a menu when there were two; both hid below 430 px, and every copy was said with a toast. Copying the open file's text meant selecting it, and a Markdown file pasted into a mail or a document lost its headings and lists. This completes [ADR-0107](0107-a-document-link-names-its-server-task-and-path-and-the-app-decides-who-opens-it.md), which gave "Copy link", and [ADR-0111](0111-member-documents-are-kept-as-files-on-this-mac.md), which gave "Copy path".
+
+**One Copy icon, always a menu.** The header shows one icon that opens a menu, whatever it holds: `Copy contents`, then `Copy path`, then, past a separator, `Copy link`, each shown only when it applies. The two local entries show their shortcuts, ⇧⌘C and ⌥⌘C, which run them without the menu while the reader is shown. Like ⌘W in [ADR-0132](0132-every-command-shortcut-works-while-the-terminal-has-focus.md), they read the focus when they arrive and do nothing while a terminal has it, so a chord typed in Claude never fills the clipboard with a file the user is not looking at. A link paused by sharing stays in the menu, turned off, with its reason. ⌘K lists the same entries in the same order, path then link, and does not offer the contents.
+
+**A copy is said by a check, not a toast.** After a copy from the reader, by the menu or a shortcut, the icon turns into a check for 1.4 s; a toast appears only when the copy fails. ⌘K stays open after a copy and still says what it copied with a toast, since no icon is in view there. A code block keeps its own Copy button and its toast.
+
+**The reader copies from the data it shows, never from the DOM.** `Copy contents` copies the text of the file as the host read it. For a Markdown file it writes both `text/plain`, the source, and `text/html`, rendered by the reader's own markdown-it setup, callouts and task lists included, raw HTML off and the front matter left out; a Mermaid block stays a code block, since a diagram drawn as SVG does not survive a paste. Every other readable file is copied as plain text only. `Copy path` copies the absolute path raw, spaces unquoted. This replaces, in ADR-0111, the sentence saying the page puts the path in the clipboard raw: the path is now followed by `:from-to` (or `:line` for one line) when the reader holds a line range, picked in the gutter or opened from a link, the form editors and agents read; a text selection adds nothing.
+
+**Considered and set aside.** Keeping a control whose shape depends on the choices: with the contents added, the click would do a different thing from one file to the next; one control that always behaves the same is quicker to learn. Copying the rendered DOM: it carries the reader's own markup, its comment marks and the drawn Mermaid, and differs from the file the agent reads. A success toast in the reader: it covers the screen for a copy the user can already see in the icon.

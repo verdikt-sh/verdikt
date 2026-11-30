@@ -8,7 +8,9 @@ export type DocLinkCode =
   | "DOC_LINK.COPY_PAUSED_APP"
   | "DOC_LINK.COPY_PAUSED_SERVER"
   | "DOC_PATH.COPIED"
-  | "DOC_PATH.NOT_COPIED";
+  | "DOC_PATH.NOT_COPIED"
+  | "DOC_CONTENTS.COPIED"
+  | "DOC_CONTENTS.NOT_COPIED";
 
 export const DOC_LINK_MESSAGES = {
   "DOC_LINK.SOLO": {
@@ -38,6 +40,8 @@ export const DOC_LINK_MESSAGES = {
   },
   "DOC_PATH.COPIED": { text: "Path copied", detail: "{path}" },
   "DOC_PATH.NOT_COPIED": { text: "Could not copy the path" },
+  "DOC_CONTENTS.COPIED": { text: "Contents copied", detail: "{name}" },
+  "DOC_CONTENTS.NOT_COPIED": { text: "Could not copy the contents" },
 } as const satisfies Record<
   DocLinkCode,
   { text: string; detail?: string; action?: string }

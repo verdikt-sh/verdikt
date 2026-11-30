@@ -19,7 +19,14 @@ import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import { readLog, waitForLine } from "./log-files.js";
 import { fakeClaude, openNewTask } from "./new-task-screen.js";
-import { reader, tab, taskPanel, writeTaskDocument } from "./reader-screen.js";
+import {
+  copiedFromMenu,
+  copyButton,
+  copyEntry,
+  reader,
+  tab,
+  writeTaskDocument,
+} from "./reader-screen.js";
 import {
   ADDRESS,
   APP_URL,
@@ -74,12 +81,8 @@ function toast(page: Page, text: string): Locator {
   return page.locator("[data-sonner-toast]").filter({ hasText: text });
 }
 
-function copyButton(page: Page): Locator {
-  return taskPanel(page).getByRole("button", { name: "Copy link or path" });
-}
-
 function linkEntry(page: Page): Locator {
-  return page.getByRole("menuitem", { name: /^Copy link/u });
+  return copyEntry(page, "Copy link");
 }
 
 function clipboardText(app: ElectronApplication): Promise<string> {
@@ -90,19 +93,9 @@ async function copiesItsLink(
   app: ElectronApplication,
   page: Page,
   link: string,
-  { withPath = true }: { withPath?: boolean } = {},
 ): Promise<void> {
-  if (withPath) {
-    await copyButton(page).click();
-    await linkEntry(page).click();
-  } else {
-    await taskPanel(page).getByRole("button", { name: "Copy link" }).click();
-  }
-
-  const copied = toast(page, "Link copied");
-  await expect(copied).toBeVisible();
-  await expect(copied).toContainText(link);
-  await expect.poll(() => clipboardText(app)).toBe(link);
+  expect(await copiedFromMenu(app, page, "Copy link")).toBe(link);
+  await expect(toast(page, "Link copied")).toHaveCount(0);
 }
 
 function taskIdIn(url: string): string {
@@ -354,7 +347,7 @@ test.describe("a document link", () => {
     );
   });
 
-  test("Copy link on a colleague's document of the fake team, which keeps no copy and so no path, copies its https link at once", async () => {
+  test("Copy link on a colleague's document of the fake team, which keeps no copy and so no path, copies its https link from the menu", async () => {
     const server = scripted();
     await withServer(server, async (app, page) => {
       await openColleagueTask(page);
@@ -365,9 +358,7 @@ test.describe("a document link", () => {
         "true",
       );
 
-      await copiesItsLink(app, page, `${ADDRESS}/d/${taskId}/plan.md`, {
-        withPath: false,
-      });
+      await copiesItsLink(app, page, `${ADDRESS}/d/${taskId}/plan.md`);
     });
   });
 

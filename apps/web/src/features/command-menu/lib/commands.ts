@@ -318,7 +318,9 @@ function presentCopyChoice({ row, nameMarks }: Hit<CopyChoice>): MenuItem {
     disabled: disabledReason !== null,
     faded: false,
     run: async () => {
-      await row.copy();
+      if (await row.copy()) {
+        row.announce();
+      }
       return "stayed";
     },
   };

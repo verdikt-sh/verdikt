@@ -12,7 +12,12 @@ import {
 import { boardColumns, memberTask, openBoard } from "./board-screen.js";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
-import { reader, tab, taskPanel, writeTaskDocument } from "./reader-screen.js";
+import {
+  copiedFromMenu,
+  reader,
+  tab,
+  writeTaskDocument,
+} from "./reader-screen.js";
 import {
   connectTo,
   type RealServer,
@@ -113,20 +118,6 @@ async function openTheirPlan(
   ).toBeVisible();
 }
 
-async function copiedPath(
-  app: ElectronApplication,
-  page: Page,
-): Promise<string> {
-  await taskPanel(page)
-    .getByRole("button", { name: "Copy link or path" })
-    .click();
-  await page.getByRole("menuitem", { name: "Copy path" }).click();
-  await expect(
-    page.locator("[data-sonner-toast]").filter({ hasText: "Path copied" }),
-  ).toBeVisible();
-  return await app.evaluate(({ clipboard }) => clipboard.readText());
-}
-
 async function archive(page: Page, title: string): Promise<void> {
   await taskRow(page, title).click({ button: "right" });
   await page
@@ -162,7 +153,7 @@ test("on a real server, a colleague's document I open is kept read-only on this 
         await connectAs(me, page, server, OWNER);
 
         await openTheirPlan(page, TITLE, "The plan");
-        const path = await copiedPath(me, page);
+        const path = await copiedFromMenu(me, page, "Copy path");
         expect(path.startsWith(join(myData, COPIES))).toBe(true);
         expect(readFileSync(path, "utf8")).toBe(PLAN);
         expect(statSync(path).mode & 0o777).toBe(READ_ONLY);
