@@ -198,15 +198,80 @@ function check(): void {
   }
 }
 
-function addedLines(fork: string, file: string): Set<number> {
+export type Move = Adr & { to: string; toNumber: string };
+
+export function planMoves(
+  added: readonly string[],
+  baseNumbers: ReadonlySet<string>,
+  taken: readonly number[],
+): Move[] {
+  let next = Math.max(0, ...taken) + 1;
+  const kept = new Set<string>();
+  const moves: Move[] = [];
+  for (const path of added) {
+    const number = numberOf(path);
+    if (number === null) continue;
+    if (!baseNumbers.has(number) && !kept.has(number)) {
+      kept.add(number);
+      continue;
+    }
+    const toNumber = pad(next);
+    next += 1;
+    moves.push({
+      path,
+      number,
+      toNumber,
+      to: join(dirname(path), basename(path).replace(number, toNumber)),
+    });
+  }
+  return moves;
+}
+
+export function addedLineNumbers(diff: string): Set<number> {
   const lines = new Set<number>();
-  const diff = git(["diff", "-U0", "--no-renames", fork, "--", file]);
   for (const hunk of diff.matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)) {
     const start = Number(hunk[1]);
     const count = hunk[2] === undefined ? 1 : Number(hunk[2]);
     for (let line = start; line < start + count; line += 1) lines.add(line);
   }
   return lines;
+}
+
+export function rewriteAddedLines(
+  text: string,
+  added: ReadonlySet<number>,
+  moves: readonly Move[],
+): string {
+  const renumber = new Map(moves.map((move) => [move.number, move.toNumber]));
+  const rename = moves.map(
+    (move) => [basename(move.path), basename(move.to)] as const,
+  );
+  return text
+    .split("\n")
+    .map((line, index) => {
+      if (!added.has(index + 1)) return line;
+      let result = line.replace(REFERENCE, (whole, number: string) =>
+        renumber.has(number) ? `ADR-${renumber.get(number)}` : whole,
+      );
+      for (const [from, to] of rename) result = result.split(from).join(to);
+      return result;
+    })
+    .join("\n");
+}
+
+export function renumberTitle(text: string, move: Move): string {
+  const title = TITLE_LINE.exec(text);
+  if (!title) return text;
+  const heading = title[0].replace(
+    /^(#[ \t]\s*)(\d{4})/,
+    (whole, prefix: string, number: string) =>
+      number === move.number ? prefix + move.toNumber : whole,
+  );
+  return (
+    text.slice(0, title.index) +
+    heading +
+    text.slice(title.index + title[0].length)
+  );
 }
 
 function rebaseInProgress(): boolean {
@@ -230,7 +295,7 @@ function fix(base: string): void {
       .map((path) => numberOf(path))
       .filter((number): number is string => number !== null),
   );
-  const newcomers: Adr[] = git([
+  const added = git([
     "diff",
     "--name-only",
     "--no-renames",
@@ -239,11 +304,7 @@ function fix(base: string): void {
   ])
     .split("\n")
     .filter((path) => ROOT_ADR_PATH.test(path))
-    .toSorted()
-    .flatMap((path) => {
-      const number = numberOf(path);
-      return number === null ? [] : [{ path, number }];
-    });
+    .toSorted();
   const taken = [
     ...baseNumbers,
     ...trackedFiles()
@@ -252,79 +313,35 @@ function fix(base: string): void {
   ]
     .filter((number): number is string => number !== null)
     .map(Number);
-  let next = Math.max(0, ...taken) + 1;
+  const moves = planMoves(added, baseNumbers, taken);
+  if (moves.length === 0) return;
 
-  const kept = new Set<string>();
-  const moves: Array<Adr & { to: string; toNumber: string }> = [];
-  for (const adr of newcomers) {
-    if (!baseNumbers.has(adr.number) && !kept.has(adr.number)) {
-      kept.add(adr.number);
-      continue;
-    }
-    const toNumber = pad(next);
-    next += 1;
-    moves.push({
-      ...adr,
-      toNumber,
-      to: join(
-        dirname(adr.path),
-        basename(adr.path).replace(adr.number, toNumber),
-      ),
-    });
-  }
-
-  if (moves.length === 0) {
-    console.log(`${NAME}: no ADR added since ${base} collides with it`);
-    return;
-  }
-
-  const renumber = new Map(moves.map((move) => [move.number, move.toNumber]));
-  const rename = moves.map(
-    (move) => [basename(move.path), basename(move.to)] as const,
-  );
   for (const file of git(["diff", "--name-only", "--no-renames", fork])
     .split("\n")
     .filter(Boolean)) {
     if (!existsSync(file)) continue;
-    const added = addedLines(fork, file);
-    if (added.size === 0) continue;
+    const lines = addedLineNumbers(
+      git(["diff", "-U0", "--no-renames", fork, "--", file]),
+    );
+    if (lines.size === 0) continue;
     const original = readFileSync(file, "utf8");
-    const rewritten = original
-      .split("\n")
-      .map((line, index) => {
-        if (!added.has(index + 1)) return line;
-        let result = line.replace(REFERENCE, (whole, number: string) =>
-          renumber.has(number) ? `ADR-${renumber.get(number)}` : whole,
-        );
-        for (const [from, to] of rename) result = result.split(from).join(to);
-        return result;
-      })
-      .join("\n");
+    const rewritten = rewriteAddedLines(original, lines, moves);
     if (rewritten !== original) writeFileSync(file, rewritten);
   }
 
   for (const move of moves) {
-    const text = readFileSync(move.path, "utf8");
-    const title = TITLE_LINE.exec(text);
-    if (title) {
-      const heading = title[0].replace(
-        /^(#[ \t]\s*)(\d{4})/,
-        (whole, prefix: string, number: string) =>
-          number === move.number ? prefix + move.toNumber : whole,
-      );
-      writeFileSync(
-        move.path,
-        text.slice(0, title.index) +
-          heading +
-          text.slice(title.index + title[0].length),
-      );
-    }
+    writeFileSync(
+      move.path,
+      renumberTitle(readFileSync(move.path, "utf8"), move),
+    );
     git(["mv", move.path, move.to]);
     console.log(`${move.path} -> ${move.to}`);
   }
 }
 
-const args = process.argv.slice(2);
-const fixAt = args.indexOf("--fix");
-if (fixAt === -1) check();
-else fix(args[fixAt + 1] ?? "origin/main");
+if (process.argv[1] === import.meta.filename) {
+  const args = process.argv.slice(2);
+  const fixAt = args.indexOf("--fix");
+  if (fixAt === -1) check();
+  else fix(args[fixAt + 1] ?? "origin/main");
+}

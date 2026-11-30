@@ -23,16 +23,15 @@ const host = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const client = {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({
     comment: {
-      countOpen: (input: unknown) => host.countOpen(input),
-      listThreads: (input: unknown) => host.listThreads(input),
-      author: () => host.author(),
+      countOpen: host.countOpen,
+      listThreads: host.listThreads,
+      author: host.author,
     },
-    sync: { mode: () => host.mode() },
-  };
-  return { orpc: createTanstackQueryUtils(client as never) };
+    sync: { mode: host.mode },
+  });
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";

@@ -1,0 +1,119 @@
+# Renumbers the ADRs a pull request added when its base took their numbers
+# first (ADR-0140). The CI starts it when its ADR check fails, and
+# adr-recheck.yml when `main` gains an ADR. It pushes with a GitHub App's token:
+# a push made with the workflow's own token starts no workflow, and would leave
+# the pull request without the `ci-ok` it needs.
+name: ADR renumbering
+
+on:
+  workflow_call:
+    inputs:
+      base:
+        description: The branch the pull request merges into.
+        required: true
+        type: string
+      head:
+        description: The pull request's branch, in this repository.
+        required: true
+        type: string
+    secrets:
+      ADR_BOT_APP_ID:
+        required: false
+      ADR_BOT_PRIVATE_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      base:
+        description: The branch the pull request merges into.
+        required: true
+        default: main
+        type: string
+      head:
+        description: The pull request's branch, in this repository.
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  renumber:
+    name: renumber the colliding ADRs
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    concurrency:
+      group: adr-fix-${{ inputs.head }}
+      cancel-in-progress: false
+    env:
+      BASE: ${{ inputs.base }}
+      HEAD: ${{ inputs.head }}
+    steps:
+      - name: Look for the bot's secrets
+        id: bot
+        env:
+          APP_ID: ${{ secrets.ADR_BOT_APP_ID }}
+          PRIVATE_KEY: ${{ secrets.ADR_BOT_PRIVATE_KEY }}
+        run: |
+          if [ -n "$APP_ID" ] && [ -n "$PRIVATE_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=ADR renumbering skipped::The ADR_BOT_APP_ID and ADR_BOT_PRIVATE_KEY secrets are not set. Renumber by hand: node scripts/lint/adr-format.mts --fix origin/$BASE on $HEAD."
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ steps.bot.outputs.ready == 'true' }}
+        with:
+          ref: ${{ inputs.head }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install the pinned Node.js
+        if: ${{ steps.bot.outputs.ready == 'true' }}
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+
+      - name: Renumber with the base's script
+        id: fix
+        if: ${{ steps.bot.outputs.ready == 'true' }}
+        run: |
+          git show "origin/$BASE:scripts/lint/adr-format.mts" > "$RUNNER_TEMP/adr-format.mts"
+          node "$RUNNER_TEMP/adr-format.mts" --fix "origin/$BASE" > "$RUNNER_TEMP/moves"
+          if [ -s "$RUNNER_TEMP/moves" ]; then
+            cat "$RUNNER_TEMP/moves"
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=No ADR to renumber::No ADR that $HEAD adds collides with $BASE."
+          fi
+
+      - name: Mint the bot's token
+        id: token
+        if: ${{ steps.fix.outputs.moved == 'true' }}
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ secrets.ADR_BOT_APP_ID }}
+          private-key: ${{ secrets.ADR_BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Commit and push the renumbering
+        if: ${{ steps.fix.outputs.moved == 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          SLUG: ${{ steps.token.outputs.app-slug }}
+        run: |
+          user_id="$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)"
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${user_id}+${SLUG}[bot]@users.noreply.github.com"
+          {
+            echo "docs(adr): renumber the ADRs that collide with $BASE"
+            echo
+            cat "$RUNNER_TEMP/moves"
+          } > "$RUNNER_TEMP/message"
+          git add --update
+          git commit --quiet --file "$RUNNER_TEMP/message"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push origin "HEAD:refs/heads/$HEAD"

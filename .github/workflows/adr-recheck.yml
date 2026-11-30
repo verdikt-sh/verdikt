@@ -1,0 +1,52 @@
+# When `main` gains an ADR, an open pull request that adds one may now share
+# its number, and nothing reruns that pull request's CI. This dispatches
+# adr-fix.yml for each pull request of this repository that adds an ADR whose
+# number `main` now holds (ADR-0140).
+name: ADR recheck
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/adr/**"]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    name: renumber the open pull requests' ADRs
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/adr
+
+      - name: Dispatch adr-fix for each colliding pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          gh pr list --repo "$GITHUB_REPOSITORY" --base "$BASE" --state open --limit 1000 \
+            --json number,headRefName,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | "\(.number) \(.headRefName)"' |
+          while read -r number head; do
+            collides=false
+            for path in $(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$number/files" \
+              --jq '.[] | select(.status == "added") | .filename | select(test("^docs/adr/[0-9]{4}-[^/]+\\.md$"))'); do
+              name="${path#docs/adr/}"
+              if [ ! -e "$path" ] && compgen -G "docs/adr/${name%%-*}-*.md" > /dev/null; then
+                collides=true
+              fi
+            done
+            if [ "$collides" = true ]; then
+              echo "#$number ($head) adds an ADR whose number $BASE now holds"
+              gh workflow run adr-fix.yml --repo "$GITHUB_REPOSITORY" --ref "$BASE" \
+                -f base="$BASE" -f head="$head"
+            fi
+          done

@@ -5,18 +5,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { AgentInstructionContainer } from "~/features/settings/agent-instruction.container";
 
 const host = vi.hoisted(() => ({
-  agentInstruction: vi.fn<() => Promise<unknown>>(),
+  agentInstruction: vi.fn<() => Promise<{ text: string }>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const client = {
-    session: { agentInstruction: () => host.agentInstruction() },
-  };
-  return {
-    hostPlatform: "darwin",
-    orpc: createTanstackQueryUtils(client as never),
-  };
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({ session: { agentInstruction: host.agentInstruction } });
 });
 
 const TEXT = [

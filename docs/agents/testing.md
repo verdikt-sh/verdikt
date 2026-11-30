@@ -57,6 +57,7 @@ A behaviour test that fails because the machine is loaded is repaired, by waitin
 | Job                  | Runner | What runs                                                                                                                                        |
 | -------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | lint and typecheck   | macOS  | `pnpm lint`, `pnpm typecheck`                                                                                                                    |
+| ADR numbers          | Linux  | `pnpm lint:adr`'s script alone; when it fails on a pull request of this repository, `adr-fix.yml` renumbers the colliding ADRs (ADR-0140)        |
 | unit tests           | macOS  | `pnpm test`, with `VERDIKT_TEST_MAX_WORKERS=100%`                                                                                                |
 | integration tests    | Linux  | `pnpm test:integration`, `pnpm test:compose`, then the built server's boot budget, which never blocks                                            |
 | end-to-end core      | macOS  | `pnpm test:e2e` against a Homebrew Postgres; a failed test is retried twice, and the results of a failed run are kept as an artifact for 14 days |
@@ -64,7 +65,7 @@ A behaviour test that fails because the machine is loaded is repaired, by waitin
 | performance report   | Linux  | compares the figures with the last ones of `main` and writes the report; on `main`, the figures join the history on the `gh-pages` branch        |
 | ci-ok                | Linux  | passes when every blocking job passed: the one check a pull request must pass                                                                    |
 
-`.github/workflows/perf-comment.yml` posts the report on the pull request, as one comment each push updates. `pr-title.yml` checks that a pull request's title follows the commit format (`scripts/lint/commit-message.mts`), since the squash commit takes it. `pr-policy.yml` closes a pull request from outside the project that does not close an `accepted` issue, and `triage.yml` acts on the `needs-repro`, `wontfix` and `duplicate` labels and on `/assign`.
+`.github/workflows/perf-comment.yml` posts the report on the pull request, as one comment each push updates. `pr-title.yml` checks that a pull request's title follows the commit format (`scripts/lint/commit-message.mts`), since the squash commit takes it. `adr-recheck.yml` starts `adr-fix.yml` for each open pull request that adds an ADR under a number `main` just took. `pr-policy.yml` closes a pull request from outside the project that does not close an `accepted` issue, and `triage.yml` acts on the `needs-repro`, `wontfix` and `duplicate` labels and on `/assign`.
 
 The macOS runners have no Docker. The end-to-end specs against a real server reach Postgres through `VERDIKT_E2E_POSTGRES_URL` when it is set, and create their databases on that server; unset, they start Postgres through Testcontainers, as on your machine. The tests that need Docker run on the Linux runner.
 
@@ -72,6 +73,7 @@ Every job runs only once the repository is public, or when started by hand from 
 
 - the secret `VERDIKT_PERSONAL_INFO`, the comma-separated list `pnpm lint:personal-info` checks; in the CI it skips the runner's own identity and checks that list alone;
 - a `gh-pages` branch, for the history of the figures;
+- a GitHub App installed on the repository alone, with read and write access to its contents, and the secrets `ADR_BOT_APP_ID` and `ADR_BOT_PRIVATE_KEY` holding its id and private key, for the pushes of `adr-fix.yml`; without them, that workflow skips with a notice;
 - a ruleset on `main` that requires the `ci-ok` and `pr-title` checks.
 
 Actions are pinned to a commit, with their version in a comment; each job asks for the least the token can do, and a newer run of the same pull request cancels the one before.
@@ -79,5 +81,7 @@ Actions are pinned to a commit, with their version in a comment; each job asks f
 ## Unit specs of the web app
 
 The web app's specs run in jsdom. `apps/web/src/__tests__/jsdom-stubs.ts` holds the stubs of the browser APIs jsdom lacks, such as `NoResizeObserver`; a spec imports them rather than declaring its own. A spec that drives the page as a user would uses `@testing-library/user-event`, which types and clicks through the same events a browser fires.
+
+A spec that mocks the host, `~/lib/host`, builds the mock with `fakeHost` of `apps/web/src/__tests__/fake-host.ts`, imported inside the factory of `vi.mock` since that factory runs before the spec's imports: `vi.mock("~/lib/host", async () => (await import("~/__tests__/fake-host")).fakeHost({ comment: { countOpen: host.countOpen } }))`, with its spies made by `vi.hoisted`. It takes only the procedures the spec drives, typed on the host's contract, so a procedure renamed or an answer of the wrong shape fails the typecheck; every procedure it is not given answers a promise that never settles, so a hook that starts reading or invalidating one more query leaves its query pending instead of breaking specs that never look at it. Its second argument replaces the other exports of the module, which default to a connected desktop host on macOS. A spec that hand-builds the client with `createTanstackQueryUtils(client as never)` moves to `fakeHost` the day it breaks or is rewritten.
 
 Code split out of the first bundle loads into a store of `apps/web/src/lib/loaded-code.ts` and shows the moment it arrives (ADR-0127). A spec that renders such a part before its code is in, such as one that calls `vi.resetModules()`, awaits the store's `load()` first, as the terminal specs do. A spec that proves a part shows without the wait React puts on revealing suspended content renders it, awaits the import of the part's module, then calls `settleWithoutAct()` of `apps/web/src/__tests__/settle-without-act.ts`: it lets the event loop turn outside `act()`, which skips that wait, and passes no wall time a test could depend on. A spec that checks what shows while the code is not in, such as `quit-confirm-slow-dialog.spec.tsx`, makes the mocked module wait.

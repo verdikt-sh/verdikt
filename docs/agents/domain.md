@@ -91,10 +91,10 @@ Two modules never exchange commands or queries: those belong to the bus that `pa
 - The file name is four digits, a hyphen and a lowercase kebab-case slug: `0004-bill-each-organisation-monthly.md`.
 - The file opens with front matter holding a `status`. Allowed values: `proposed`, `accepted`, `deprecated`, and `superseded by ADR-NNNN`.
 - The title is `# NNNN — Title`, with the same number as the file name.
-- A number belongs to one decision across all `docs/adr/` folders. Number a new ADR one above the current maximum; never reuse a number.
+- A number belongs to one decision across all `docs/adr/` folders. Number a new ADR one above the current maximum; never reuse a number. If another pull request lands the same number first, a bot renumbers yours (ADR-0140).
 - Every `ADR-NNNN` written anywhere in tracked files (outside `CHANGELOG.md` files) must point at an existing ADR.
 
-If `main` took your number while your branch was open, finish rebasing onto it, then run `node scripts/lint/adr-format.mts --fix origin/main` once, before you land. It works over the whole branch since `origin/main`: it gives the ADRs the branch added the next free numbers, renames them, and rewrites the references on every line the branch added, whichever commit added it. It refuses to run in the middle of a rebase, where it would see only the commits replayed so far.
+If `main` took your number while your branch was open, the `adr-fix.yml` workflow renumbers your ADRs and pushes the result to your branch: the CI starts it when its ADR check fails on your pull request, and `adr-recheck.yml` when `main` gains an ADR (ADR-0140). Pull that commit before you push again. On a branch from a fork, or by hand, finish rebasing onto `main`, then run `node scripts/lint/adr-format.mts --fix origin/main` once, before you land. It works over the whole branch since `origin/main`: it gives the ADRs the branch added the next free numbers, renames them, and rewrites the references on every line the branch added, whichever commit added it. It prints each move, and nothing when no ADR collides. It refuses to run in the middle of a rebase, where it would see only the commits replayed so far.
 
 Both `lint:adr` and `lint:glossary` run in `pnpm lint:docs`, which `pnpm lint` runs.
 

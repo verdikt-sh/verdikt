@@ -14,8 +14,8 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { AddFilePopover } from "~/features/reader/components/tabs/add-file-popover";
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const client = {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({
     document: {
       listFiles: () =>
         Promise.resolve({
@@ -23,7 +23,6 @@ vi.mock("~/lib/host", async () => {
           truncated: false,
           next: 1,
         }),
-      watchFiles: () => new Promise(() => undefined),
     },
     openIn: {
       list: () =>
@@ -31,14 +30,10 @@ vi.mock("~/lib/host", async () => {
           items: [{ id: "zed", kind: "editor", name: "Zed", hidden: false }],
           detected: true,
         }),
-      openFile: () => Promise.resolve({ name: "Zed" }),
+      openFile: () =>
+        Promise.resolve({ outcome: "opened", name: "Zed", shown: null }),
     },
-  };
-  return {
-    hostConnectionStatus: () => "connected",
-    onHostConnectionChange: () => () => undefined,
-    orpc: createTanstackQueryUtils(client as never),
-  };
+  });
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";

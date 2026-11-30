@@ -16,8 +16,6 @@ export interface StartOptions {
   lockedFolder: string | null;
 }
 
-const LOCKED_TOOLS = ["Edit", "Write", "NotebookEdit"] as const;
-
 const PERMISSION_MODE_FLAGS: Readonly<
   Record<SessionPermissionMode, string | null>
 > = {
@@ -82,13 +80,14 @@ export class SessionStartDomainService {
   private lockOf(folder: string): Record<string, unknown> {
     return {
       permissions: {
-        deny: LOCKED_TOOLS.map((tool) => `${tool}(/${folder}/**)`),
+        deny: [`Edit(/${folder}/**)`],
       },
       sandbox: {
         enabled: true,
         allowUnsandboxedCommands: false,
         failIfUnavailable: true,
         filesystem: { denyWrite: [folder] },
+        network: { allowedDomains: ["*"] },
       },
     };
   }

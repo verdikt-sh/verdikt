@@ -10,14 +10,22 @@ const host = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const client = {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({
     preference: {
-      get: () => Promise.resolve({ theme: "system" }),
-      set: (choice: unknown) => host.set(choice),
+      get: () =>
+        Promise.resolve({
+          theme: "system",
+          firstLaunch: "done",
+          lastRepo: null,
+          model: "opus",
+          effort: "high",
+          permissionMode: "own",
+          fastMode: false,
+        }),
+      set: host.set,
     },
-  };
-  return { orpc: createTanstackQueryUtils(client as never) };
+  });
 });
 
 beforeEach(() => {

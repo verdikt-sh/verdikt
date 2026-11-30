@@ -35,6 +35,40 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
 
+  adr:
+    name: ADR numbers
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Node.js
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+      - run: node scripts/lint/adr-format.mts
+
+  # The lint job fails on the same collision, so ci-ok stays red until the
+  # renumbering push starts a new run (ADR-0140).
+  adr-fix:
+    name: renumber colliding ADRs
+    needs: [adr]
+    if: >-
+      ${{ failure() && needs.adr.result == 'failure'
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/adr-fix.yml
+    with:
+      base: ${{ github.event.pull_request.base.ref }}
+      head: ${{ github.event.pull_request.head.ref }}
+    secrets:
+      ADR_BOT_APP_ID: ${{ secrets.ADR_BOT_APP_ID }}
+      ADR_BOT_PRIVATE_KEY: ${{ secrets.ADR_BOT_PRIVATE_KEY }}
+
   unit:
     name: unit tests
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}

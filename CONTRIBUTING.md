@@ -86,7 +86,7 @@ Nothing personal goes in the repository: no name, email, path of your home folde
 ## Resolving conflicts
 
 - `pnpm-lock.yaml`: take either side, then run `pnpm install`.
-- An ADR number taken on `main` while you worked: once the rebase is done, `node scripts/lint/adr-format.mts --fix origin/main` renumbers yours and its references.
+- An ADR number taken on `main` while you worked: on a branch of this repository, a bot renumbers yours and its references and pushes the commit; pull it. From a fork, once the rebase is done, `node scripts/lint/adr-format.mts --fix origin/main` does the same.
 - `GLOSSARY-MAP.md`: `pnpm lint:glossary` checks the result.
 
 ## License

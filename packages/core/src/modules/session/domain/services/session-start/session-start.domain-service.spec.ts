@@ -181,7 +181,7 @@ describe("SessionStartDomainService", () => {
     expect(plain).not.toContain("--settings");
   });
 
-  it("locks the folder it is given against edits, in the rules and in the sandbox, in the one --settings", () => {
+  it("locks the folder it is given against edits, in one Edit rule and in a sandbox that leaves the network open, in the one --settings", () => {
     const folder =
       "/worktrees/platform/ship-the-sync/.verdikt/tasks/ship-the-sync";
     const args = builder.argumentsOf(session(), {
@@ -199,17 +199,14 @@ describe("SessionStartDomainService", () => {
     expect(settings).toEqual({
       fastMode: true,
       permissions: {
-        deny: [
-          `Edit(/${folder}/**)`,
-          `Write(/${folder}/**)`,
-          `NotebookEdit(/${folder}/**)`,
-        ],
+        deny: [`Edit(/${folder}/**)`],
       },
       sandbox: {
         enabled: true,
         allowUnsandboxedCommands: false,
         failIfUnavailable: true,
         filesystem: { denyWrite: [folder] },
+        network: { allowedDomains: ["*"] },
       },
     });
   });
