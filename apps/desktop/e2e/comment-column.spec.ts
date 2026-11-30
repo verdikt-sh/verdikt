@@ -5,7 +5,6 @@ import {
   commentColumn,
   commentOnDocument,
   openDocument,
-  pasteDialog,
   sizeWindowKeepingDeviceScale,
 } from "./comments-screen.js";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
@@ -374,13 +373,13 @@ test("Comment opens the composer in the column beside its quote, the other cards
   );
 });
 
-test("the column header counts the threads and pastes them all to the agent", async () => {
+test("the column header counts the threads and copies them all for the agent", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await app.firstWindow();
       await sizeWindowKeepingDeviceScale(app, WINDOW);
-      const created = await createTask(app, page, "Paste from the column");
+      const created = await createTask(app, page, "Copy from the column");
       await openColumnInFullPage(page, created);
 
       await expect(
@@ -390,12 +389,18 @@ test("the column header counts the threads and pastes them all to the agent", as
         commentColumn(page).getByText("2", { exact: true }),
       ).toBeVisible();
       await commentColumn(page)
-        .getByRole("button", { name: "Paste all comments to agent" })
+        .getByRole("button", { name: "Copy all for agent" })
         .click();
 
-      await expect(pasteDialog(page)).toHaveAccessibleName(
-        "Paste all comments to agent",
+      await expect(
+        page.locator("[data-sonner-toast]").filter({
+          hasText: "Copied for your agent",
+        }),
+      ).toBeVisible();
+      const copied = await app.evaluate(({ clipboard }) =>
+        clipboard.readText(),
       );
+      expect(copied).toMatch(/^2 comments on /u);
     },
     { env: fakeClaude() },
   );

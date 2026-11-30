@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useResolvedThreads } from "~/api/comment.queries";
 import type { CommentSurface } from "~/components/app-shell/comment-surface";
 import { CommentsMenu } from "~/features/comments/components/menu/comments-menu";
-import { usePasteAll } from "~/features/comments/hooks/use-paste-all";
+import { useCopyAll } from "~/features/comments/hooks/use-copy-all";
 import { useReopenThread } from "~/features/comments/hooks/use-reopen-thread";
 import { useSurfaceThreads } from "~/features/comments/hooks/use-surface-threads";
 import type { CommentWrites } from "~/features/comments/hooks/use-thread-card";
@@ -23,7 +23,7 @@ export function MenuPortal({ surface, writes }: MenuPortalProps) {
   const resolved = useResolvedThreads(surface.taskId, surface.path);
   const selected = useSelectedThread(surface.key);
   const { select } = useCommentViewActions();
-  const pasteAll = usePasteAll(surface);
+  const copyAll = useCopyAll(surface);
   const reopen = useReopenThread({
     surface,
     writes,
@@ -43,9 +43,9 @@ export function MenuPortal({ surface, writes }: MenuPortalProps) {
         surface.closeMenu();
       }}
       onReopen={reopen}
-      onPasteAll={() => {
+      onCopyAll={() => {
         surface.closeMenu();
-        pasteAll();
+        copyAll();
       }}
     />,
     surface.menu,

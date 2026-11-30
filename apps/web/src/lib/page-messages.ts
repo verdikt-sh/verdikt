@@ -109,8 +109,6 @@ export type PageCode =
   | "SESSION.TASK_OFF"
   | "SESSION.HOOKS_OFF"
   | "SESSION.NO_STATUS"
-  | "SESSION.PASTED"
-  | "SESSION.NOT_PASTED"
   | "SESSIONS.TASK_OFF"
   | "MODELS.NOT_LOADED"
   | "PROMPT.TOO_LONG"
@@ -137,6 +135,8 @@ export type PageCode =
   | "DOCUMENT.ADDED"
   | "COMMENT.RESOLVED"
   | "COMMENT.DELETED"
+  | "COMMENTS.COPIED"
+  | "COMMENTS.NOT_COPIED"
   | DocLinkCode;
 
 const SCRIPT_DECLINED_DETAIL =
@@ -426,14 +426,6 @@ export const PAGE_MESSAGES = {
     text: "This task is off. Launching turns it back on: {script}, then Claude.",
   },
   "SESSION.NO_STATUS": { text: "No status" },
-  "SESSION.PASTED": {
-    text: 'Pasted into "{name}"',
-    detail: "Not sent. Press Enter in the session when you are ready.",
-  },
-  "SESSION.NOT_PASTED": {
-    text: "The text could not be pasted.",
-    detail: "Check the session's prompt before you try again.",
-  },
   "SESSION.HOOKS_OFF": {
     text: "No status: hooks are off in Claude Code.",
     detail:
@@ -495,6 +487,11 @@ export const PAGE_MESSAGES = {
   "COMMENT.DELETED": {
     text: "Comment deleted",
   },
+  "COMMENTS.COPIED": {
+    text: "Copied for your agent",
+    detail: "Paste it into your agent's prompt.",
+  },
+  "COMMENTS.NOT_COPIED": { text: "Couldn't copy the comments" },
   ...DOC_LINK_MESSAGES,
   ...ARCHIVE_MESSAGES,
 } as const satisfies Record<PageCode, Message>;

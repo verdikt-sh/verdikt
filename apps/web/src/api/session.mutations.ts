@@ -1,7 +1,6 @@
 import type {
   ArchiveSessionInput,
   CreateSessionInput,
-  PasteIntoSessionInput,
   RestoreSessionInput,
   Session,
   SessionState,
@@ -289,12 +288,4 @@ export function useSessionCreating(sessionId: string): boolean {
         createsSession(mutation.state.variables, sessionId),
     }) > 0
   );
-}
-
-export function usePasteToSession() {
-  return useMutation({
-    mutationKey: orpc.session.paste.mutationKey(),
-    mutationFn: (input: PasteIntoSessionInput) =>
-      orpc.session.paste.call(input),
-  });
 }

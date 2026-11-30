@@ -60,7 +60,7 @@ function menu({
   const calls = {
     onChoose: vi.fn<(thread: CommentThread) => void>(),
     onReopen: vi.fn<(thread: CommentThread) => void>(),
-    onPasteAll: vi.fn<() => void>(),
+    onCopyAll: vi.fn<() => void>(),
   };
   render(
     <TooltipProvider>
@@ -135,22 +135,20 @@ it("offers only Reopen on a resolved thread", () => {
   expect(onChoose).not.toHaveBeenCalled();
 });
 
-it("pastes all comments from the header", () => {
-  const { onPasteAll } = menu();
+it("copies all comments from the header", () => {
+  const { onCopyAll } = menu();
 
-  fireEvent.click(
-    screen.getByRole("button", { name: "Paste all comments to agent" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Copy all for agent" }));
 
-  expect(onPasteAll).toHaveBeenCalledOnce();
+  expect(onCopyAll).toHaveBeenCalledOnce();
 });
 
-it("hides Paste all and the outdated group with no open thread", () => {
+it("hides Copy all and the outdated group with no open thread", () => {
   menu({ open: [], outdated: [] });
 
   expect(screen.getByText("0")).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "Paste all comments to agent" }),
+    screen.queryByRole("button", { name: "Copy all for agent" }),
   ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("list", { name: "Outdated comments" }),

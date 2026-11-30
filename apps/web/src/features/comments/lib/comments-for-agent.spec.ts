@@ -1,7 +1,7 @@
 import type { Comment, CommentThread } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
-import { buildPasteText } from "~/features/comments/lib/paste-text";
+import { commentsForAgent } from "~/features/comments/lib/comments-for-agent";
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const AT = "2026-11-16T10:00:00.000Z";
@@ -41,9 +41,9 @@ function thread(
   };
 }
 
-describe("buildPasteText", () => {
-  it("pastes one thread of one comment without a name", () => {
-    const text = buildPasteText({
+describe("commentsForAgent", () => {
+  it("writes one thread of one comment without a name", () => {
+    const text = commentsForAgent({
       path: "docs/plan.md",
       threads: [
         thread(
@@ -60,7 +60,7 @@ describe("buildPasteText", () => {
   });
 
   it("counts the threads and separates them by a blank line", () => {
-    const text = buildPasteText({
+    const text = commentsForAgent({
       path: "docs/plan.md",
       threads: [
         thread([1, "One."], [comment([1, "First."])]),
@@ -77,7 +77,7 @@ describe("buildPasteText", () => {
   });
 
   it("names the first name of each author when a thread has more than one comment", () => {
-    const text = buildPasteText({
+    const text = commentsForAgent({
       path: "docs/plan.md",
       threads: [
         thread(
@@ -97,7 +97,7 @@ describe("buildPasteText", () => {
   });
 
   it("leaves a deleted comment out but keeps the names of the others", () => {
-    const text = buildPasteText({
+    const text = commentsForAgent({
       path: "docs/plan.md",
       threads: [
         thread(
@@ -125,7 +125,7 @@ describe("buildPasteText", () => {
       ],
     );
 
-    const text = buildPasteText({
+    const text = commentsForAgent({
       path: "docs/plan.md",
       threads: [gone, thread([2, "Two."], [comment([3, "Second."])])],
       outdated: new Set([gone.id]),
@@ -137,7 +137,7 @@ describe("buildPasteText", () => {
   });
 
   it("quotes every line of a quote on several lines", () => {
-    const text = buildPasteText({
+    const text = commentsForAgent({
       path: "docs/plan.md",
       threads: [
         thread(
@@ -159,7 +159,7 @@ describe("buildPasteText", () => {
       [comment([1, "Why not Postgres?"])],
     );
 
-    const text = buildPasteText({
+    const text = commentsForAgent({
       path: "docs/plan.md",
       threads: [changed],
       outdated: new Set([changed.id]),
@@ -171,7 +171,7 @@ describe("buildPasteText", () => {
   });
 
   it("turns a CR in a body into a line feed", () => {
-    const text = buildPasteText({
+    const text = commentsForAgent({
       path: "docs/plan.md",
       threads: [thread([1, "Quote."], [comment([1, "One\r\nTwo\rThree"])])],
       outdated: NONE,
@@ -183,7 +183,7 @@ describe("buildPasteText", () => {
   });
 
   it("shows an escape and an eight-bit CSI as a visible mark", () => {
-    const text = buildPasteText({
+    const text = commentsForAgent({
       path: "docs/plan.md",
       threads: [
         thread([1, "Quote\u009B201~"], [comment([1, "End\u001B[201~ now"])]),
@@ -197,7 +197,7 @@ describe("buildPasteText", () => {
   });
 
   it("ends with a line feed", () => {
-    const text = buildPasteText({
+    const text = commentsForAgent({
       path: "a.md",
       threads: [thread([1, "Quote."], [comment([1, "Body."])])],
       outdated: NONE,

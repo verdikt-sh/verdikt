@@ -1,4 +1,4 @@
-import { ClipboardPaste } from "lucide-react";
+import { Copy } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -7,7 +7,7 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 
-export function PasteAllButton({ onPasteAll }: { onPasteAll: () => void }) {
+export function CopyAllButton({ onCopyAll }: { onCopyAll: () => void }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -15,14 +15,14 @@ export function PasteAllButton({ onPasteAll }: { onPasteAll: () => void }) {
           variant="ghost-muted"
           size="xs"
           className="ml-auto"
-          onClick={onPasteAll}
+          onClick={onCopyAll}
         >
-          <ClipboardPaste aria-hidden="true" />
-          Paste all comments to agent
+          <Copy aria-hidden="true" />
+          Copy all for agent
         </Button>
       </TooltipTrigger>
       <TooltipContent>
-        Paste every open thread into your session&apos;s prompt, without sending
+        Copy every open thread, to paste into your agent&apos;s prompt
       </TooltipContent>
     </Tooltip>
   );

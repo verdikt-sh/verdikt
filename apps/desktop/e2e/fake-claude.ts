@@ -182,21 +182,6 @@ export function agentPids(stateFile: string): number[] {
     });
 }
 
-export function pastedTexts(stateFile: string, pid: number): string[] {
-  return writtenEntries(stateFile)
-    .filter((entry) => named(entry, "pasted"))
-    .filter((entry) => Reflect.get(Object(entry), "pid") === pid)
-    .map((entry) => {
-      const text: unknown = Reflect.get(Object(entry), "text");
-      if (typeof text !== "string") {
-        throw new TypeError(
-          `the fake claude wrote a paste without its text: ${JSON.stringify(entry)}`,
-        );
-      }
-      return text;
-    });
-}
-
 export function floodWritten(stateFile: string): number {
   return written(stateFile, "flood");
 }

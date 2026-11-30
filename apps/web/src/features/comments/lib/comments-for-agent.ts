@@ -1,8 +1,13 @@
 import type { CommentThread } from "@repo/sdk";
 import { neutralisePasteControls } from "@repo/sdk/paste-safety";
 
-import type { PasteRequest } from "~/hooks/use-paste-request";
 import { firstNameOf } from "~/lib/member-document";
+
+export type AgentComments = {
+  path: string;
+  threads: readonly CommentThread[];
+  outdated: ReadonlySet<string>;
+};
 
 const CHANGED = "(this passage has changed since the comment)";
 
@@ -26,11 +31,11 @@ function threadText(
   return `${[...quote, ...changed].join("\n")}\n${comments.join("\n")}`;
 }
 
-export function buildPasteText({
+export function commentsForAgent({
   path,
   threads,
   outdated,
-}: Pick<PasteRequest, "path" | "threads" | "outdated">): string {
+}: AgentComments): string {
   const count =
     threads.length === 1 ? "A comment" : `${threads.length} comments`;
   const blocks = threads.map((thread) => threadText(thread, outdated));

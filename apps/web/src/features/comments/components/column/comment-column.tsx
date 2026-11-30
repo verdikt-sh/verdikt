@@ -18,7 +18,7 @@ import {
   useColumnHeightActions,
   useColumnHeights,
 } from "~/features/comments/hooks/use-column-heights";
-import { usePasteAll } from "~/features/comments/hooks/use-paste-all";
+import { useCopyAll } from "~/features/comments/hooks/use-copy-all";
 import { useReopenThread } from "~/features/comments/hooks/use-reopen-thread";
 import { useSurfaceThreads } from "~/features/comments/hooks/use-surface-threads";
 import {
@@ -241,7 +241,7 @@ export function CommentColumn({ surface, host, writes }: CommentColumnProps) {
   const heights = useColumnHeights(surface.key);
   const card = useThreadCard({ surface, writes });
   const reopen = useReopenThread({ surface, writes });
-  const pasteAll = usePasteAll(surface);
+  const copyAll = useCopyAll(surface);
   const now = useNow();
   const watch = useHeightWatch(surface.key);
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
@@ -272,7 +272,7 @@ export function CommentColumn({ surface, host, writes }: CommentColumnProps) {
         "--footer-room": `${footerRoom}px`,
       }}
     >
-      <ColumnHeader count={threads.length} onPasteAll={pasteAll} />
+      <ColumnHeader count={threads.length} onCopyAll={copyAll} />
       {threads.length === 0 && draft === null ? (
         <p className="absolute top-12 right-5 left-1 text-row-muted">
           No comments yet. Select a passage in the document, then Comment.

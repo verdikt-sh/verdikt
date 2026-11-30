@@ -4,14 +4,14 @@ import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import type { useCommentWrites } from "~/api/comment.mutations";
 import { useCommentAuthor } from "~/api/comment.queries";
 import type { CommentSurface } from "~/components/app-shell/comment-surface";
-import { PasteAction } from "~/features/comments/components/thread/paste-action";
+import { CopyForAgentAction } from "~/features/comments/components/thread/copy-for-agent-action";
 import { ThreadCard } from "~/features/comments/components/thread/thread-card";
+import { copyForAgent } from "~/features/comments/lib/copy-for-agent";
 import {
   useCommentViewActions,
   useSelectedThread,
 } from "~/hooks/use-comment-view";
 import { useNow } from "~/hooks/use-now";
-import { usePasteRequestActions } from "~/hooks/use-paste-request";
 import {
   notify,
   notifyDismissible,
@@ -42,7 +42,6 @@ export function useThreadCard({
   const { select } = useCommentViewActions();
   const author = useCommentAuthor();
   const now = useNow();
-  const paste = usePasteRequestActions();
   const send = (reply: {
     threadId: string;
     body: string;
@@ -89,15 +88,12 @@ export function useThreadCard({
         select(surface.key, thread.id);
       }}
       actions={
-        <PasteAction
-          onPaste={() => {
-            paste.open({
-              taskId: surface.taskId,
-              owner: surface.owner,
+        <CopyForAgentAction
+          onCopy={() => {
+            void copyForAgent({
               path: surface.path,
               threads: [thread],
               outdated: new Set(outdated ? [thread.id] : []),
-              all: false,
             });
           }}
         />

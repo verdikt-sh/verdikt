@@ -17,16 +17,13 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { DocumentComments } from "~/features/comments/components/thread/document-comments";
 import { useColumnHeights } from "~/features/comments/hooks/use-column-heights";
 import type * as ColumnCards from "~/features/comments/lib/column-cards";
+import { commentsForAgent } from "~/features/comments/lib/comments-for-agent";
 import { useColumnGeometryActions } from "~/hooks/use-comment-column";
 import {
   useCommentDraft,
   useCommentViewActions,
   useSelectedThread,
 } from "~/hooks/use-comment-view";
-import {
-  usePasteRequest,
-  usePasteRequestActions,
-} from "~/hooks/use-paste-request";
 import type {
   AnchorCapture,
   AnchoredThread,
@@ -99,6 +96,7 @@ vi.mock("~/features/comments/lib/column-cards", async (original) => {
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const KEY = `${TASK_ID}\nplan.md`;
+const writeText = vi.fn<(text: string) => Promise<void>>();
 const ADA: CommentAuthor = {
   id: "0190a4c0-0000-7000-8000-0000000000a1",
   name: "Ada",
@@ -338,6 +336,12 @@ beforeEach(() => {
   host.createThread.mockReset();
   host.createThread.mockReturnValue(new Promise(() => undefined));
   notices.notify.mockReset();
+  writeText.mockReset();
+  writeText.mockResolvedValue();
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
   column = document.createElement("div");
   document.body.append(column);
   placeAnchors();
@@ -348,10 +352,6 @@ afterEach(() => {
   observers.clear();
   observations = 0;
   selectThread(null);
-  const { result: paste } = renderHook(() => usePasteRequestActions());
-  act(() => {
-    paste.current.close();
-  });
   const { result } = renderHook(() => useColumnGeometryActions());
   act(() => {
     result.current.forget(KEY);
@@ -393,26 +393,24 @@ it("opens an outdated thread chosen elsewhere in the group at the bottom", () =>
   ).toHaveAttribute("aria-current", "true");
 });
 
-it("counts every open thread in its header, outdated included, and pastes them all", () => {
+it("counts every open thread in its header, outdated included, and copies them all", () => {
   render(columnOf());
-  const { result: request } = renderHook(() => usePasteRequest());
 
   expect(within(column).getByText("Comments")).toBeInTheDocument();
   expect(within(column).getByText("4")).toBeInTheDocument();
   fireEvent.click(
     within(column).getByRole("button", {
-      name: "Paste all comments to agent",
+      name: "Copy all for agent",
     }),
   );
 
-  expect(request.current).toEqual({
-    taskId: TASK_ID,
-    owner: "me",
-    path: "plan.md",
-    threads: [NEAR, ALSO, FAR, GONE],
-    outdated: new Set([GONE.id]),
-    all: true,
-  });
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(
+    commentsForAgent({
+      path: "plan.md",
+      threads: [NEAR, ALSO, FAR, GONE],
+      outdated: new Set([GONE.id]),
+    }),
+  );
 });
 
 it("says how to comment while the document has no thread and no draft", () => {
@@ -426,7 +424,7 @@ it("says how to comment while the document has no thread and no draft", () => {
   ).toBeInTheDocument();
   expect(
     within(column).queryByRole("button", {
-      name: "Paste all comments to agent",
+      name: "Copy all for agent",
     }),
   ).not.toBeInTheDocument();
 
@@ -707,14 +705,14 @@ it("closes the open thread on a click on the empty-state text", () => {
   expect(selected.current).toBeNull();
 });
 
-it("keeps the open thread when Paste all is pressed", () => {
+it("keeps the open thread when Copy all is pressed", () => {
   selectThread(NEAR.id);
   render(columnOf());
   const { result: selected } = renderHook(() => useSelectedThread(KEY));
 
   fireEvent.click(
     within(column).getByRole("button", {
-      name: "Paste all comments to agent",
+      name: "Copy all for agent",
     }),
   );
 

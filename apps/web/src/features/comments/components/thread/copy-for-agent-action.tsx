@@ -1,4 +1,4 @@
-import { ClipboardPaste } from "lucide-react";
+import { Copy } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -11,7 +11,7 @@ function keepReplyFieldOpen(event: React.MouseEvent): void {
   event.preventDefault();
 }
 
-export function PasteAction({ onPaste }: { onPaste: () => void }) {
+export function CopyForAgentAction({ onCopy }: { onCopy: () => void }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -20,15 +20,14 @@ export function PasteAction({ onPaste }: { onPaste: () => void }) {
           size="xs"
           className="-ml-0.5"
           onMouseDown={keepReplyFieldOpen}
-          onClick={onPaste}
+          onClick={onCopy}
         >
-          <ClipboardPaste aria-hidden="true" />
-          Paste to agent
+          <Copy aria-hidden="true" />
+          Copy for agent
         </Button>
       </TooltipTrigger>
       <TooltipContent>
-        Paste the quote and the comments into your session&apos;s prompt,
-        without sending
+        Copy the quote and the comments, to paste into your agent&apos;s prompt
       </TooltipContent>
     </Tooltip>
   );

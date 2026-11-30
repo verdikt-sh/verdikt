@@ -1,6 +1,6 @@
 import type { CommentThread } from "@repo/sdk";
 
-import { PasteAllButton } from "~/features/comments/components/menu/paste-all-button";
+import { CopyAllButton } from "~/features/comments/components/menu/copy-all-button";
 import { ResolvedRow } from "~/features/comments/components/menu/resolved-row";
 import { ThreadRow } from "~/features/comments/components/menu/thread-row";
 
@@ -12,7 +12,7 @@ type CommentsMenuProps = {
   now: Date;
   onChoose: (thread: CommentThread) => void;
   onReopen: (thread: CommentThread) => void;
-  onPasteAll: () => void;
+  onCopyAll: () => void;
 };
 
 type GroupProps = {
@@ -45,7 +45,7 @@ export function CommentsMenu({
   now,
   onChoose,
   onReopen,
-  onPasteAll,
+  onCopyAll,
 }: CommentsMenuProps) {
   const count = open.length + outdated.length;
   const row = (thread: CommentThread, stale: boolean) => (
@@ -65,7 +65,7 @@ export function CommentsMenu({
       <div className="flex h-10 shrink-0 items-center gap-1.5 border-b pr-1.5 pl-3">
         <span className="text-row font-medium">Comments</span>
         <span className="text-note-muted tabular-nums">{count}</span>
-        {count > 0 ? <PasteAllButton onPasteAll={onPasteAll} /> : null}
+        {count > 0 ? <CopyAllButton onCopyAll={onCopyAll} /> : null}
       </div>
       {count === 0 && resolved.length === 0 ? (
         <p className="px-3 py-4 text-row-muted">

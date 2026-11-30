@@ -87,12 +87,6 @@ export async function openCommentsMenu(page: Page): Promise<Locator> {
   return menu;
 }
 
-export function pasteDialog(page: Page): Locator {
-  return page.getByRole("dialog", {
-    name: /^Paste (?:all comments )?to agent$/u,
-  });
-}
-
 export async function askToDeleteComment(
   page: Page,
   { thread, index }: { thread: Locator; index: number },
@@ -128,13 +122,6 @@ export async function focusSession(page: Page): Promise<void> {
   await expect(
     sessionTerminal(page).locator(".xterm-helper-textarea"),
   ).toBeFocused();
-}
-
-export async function typePrompt(page: Page): Promise<void> {
-  await focusSession(page);
-  await page.keyboard.type("prompt");
-  await page.keyboard.press("Enter");
-  await expect(sessionScreen(page)).toContainText("prompt:on");
 }
 
 export async function commentOnDocument(

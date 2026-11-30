@@ -10,20 +10,16 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import {
-  CommentSurfaceProvider,
-  type DocumentOwner,
-} from "~/components/app-shell/comment-surface";
+import { CommentSurfaceProvider } from "~/components/app-shell/comment-surface";
 import { TooltipProvider } from "~/components/ui/tooltip";
+import { CopyForAgentAction } from "~/features/comments/components/thread/copy-for-agent-action";
 import { DocumentComments } from "~/features/comments/components/thread/document-comments";
-import { PasteAction } from "~/features/comments/components/thread/paste-action";
+import { commentsForAgent } from "~/features/comments/lib/comments-for-agent";
 import { useCommentViewActions } from "~/hooks/use-comment-view";
-import {
-  usePasteRequest,
-  usePasteRequestActions,
-} from "~/hooks/use-paste-request";
 import type { AnchoredThread } from "~/lib/comment-anchor";
 import { commentAuthorQuery, commentThreadsQuery } from "~/lib/host-queries";
+
+const writeText = vi.fn<(text: string) => Promise<void>>();
 
 const never = vi.hoisted(() => ({
   pending: () => new Promise<never>(() => undefined),
@@ -84,14 +80,14 @@ function select(threadId: string | null): void {
   });
 }
 
-function renderComments(owner: DocumentOwner = "me"): void {
+function renderComments(): void {
   render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <CommentSurfaceProvider
           value={{
             taskId: TASK_ID,
-            owner,
+            owner: "me",
             path: "plan.md",
             key: KEY,
             view: "rendered",
@@ -114,10 +110,6 @@ function renderComments(owner: DocumentOwner = "me"): void {
   );
 }
 
-function request() {
-  return renderHook(() => usePasteRequest()).result.current;
-}
-
 beforeEach(() => {
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -129,88 +121,73 @@ beforeEach(() => {
   under = document.createElement("div");
   end = document.createElement("div");
   document.body.append(under, end);
+  writeText.mockReset();
+  writeText.mockResolvedValue();
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
 });
 
 afterEach(() => {
   select(null);
-  const { result } = renderHook(() => usePasteRequestActions());
-  act(() => {
-    result.current.close();
-  });
   under.remove();
   end.remove();
 });
 
-it("pastes when pressed", () => {
-  const onPaste = vi.fn<() => void>();
+it("copies when pressed", () => {
+  const onCopy = vi.fn<() => void>();
   render(
     <TooltipProvider>
-      <PasteAction onPaste={onPaste} />
+      <CopyForAgentAction onCopy={onCopy} />
     </TooltipProvider>,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Paste to agent" }));
+  fireEvent.click(screen.getByRole("button", { name: "Copy for agent" }));
 
-  expect(onPaste).toHaveBeenCalledOnce();
+  expect(onCopy).toHaveBeenCalledOnce();
 });
 
 it("leaves the focus where it was when pressed, so a focused reply field above does not collapse under the pointer", () => {
   render(
     <TooltipProvider>
-      <PasteAction onPaste={() => undefined} />
+      <CopyForAgentAction onCopy={() => undefined} />
     </TooltipProvider>,
   );
 
   const pressed = fireEvent.mouseDown(
-    screen.getByRole("button", { name: "Paste to agent" }),
+    screen.getByRole("button", { name: "Copy for agent" }),
   );
 
   expect(pressed).toBe(false);
 });
 
-it("offers Paste to agent on the expanded card only, for that thread", () => {
+it("offers Copy for agent on the expanded card only, and copies that thread", () => {
   select(ALSO.id);
   renderComments();
 
   const buttons = within(under).getAllByRole("button", {
-    name: "Paste to agent",
+    name: "Copy for agent",
   });
   expect(buttons).toHaveLength(1);
   fireEvent.click(buttons[0] ?? under);
 
-  expect(request()).toEqual({
-    taskId: TASK_ID,
-    owner: "me",
-    path: "plan.md",
-    threads: [ALSO],
-    outdated: new Set(),
-    all: false,
-  });
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(
+    commentsForAgent({ path: "plan.md", threads: [ALSO], outdated: new Set() }),
+  );
 });
 
-it("says an outdated thread is outdated when it is pasted", () => {
+it("says an outdated thread is outdated when it is copied", () => {
   select(GONE.id);
   renderComments();
 
-  fireEvent.click(within(end).getByRole("button", { name: "Paste to agent" }));
+  fireEvent.click(within(end).getByRole("button", { name: "Copy for agent" }));
 
-  expect(request()).toEqual({
-    taskId: TASK_ID,
-    owner: "me",
-    path: "plan.md",
-    threads: [GONE],
-    outdated: new Set([GONE.id]),
-    all: false,
-  });
-});
-
-it("asks the paste for a colleague's document when the comments sit on one", () => {
-  select(ALSO.id);
-  renderComments("member");
-
-  fireEvent.click(
-    within(under).getByRole("button", { name: "Paste to agent" }),
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(
+    commentsForAgent({
+      path: "plan.md",
+      threads: [GONE],
+      outdated: new Set([GONE.id]),
+    }),
   );
-
-  expect(request()).toMatchObject({ taskId: TASK_ID, owner: "member" });
 });

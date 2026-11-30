@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   useCreateSession,
-  usePasteToSession,
   useSessionTurning,
   useTurnSession,
 } from "~/api/session.mutations";
@@ -25,7 +24,6 @@ const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<unknown>>(),
   turn: vi.fn<(input: unknown) => Promise<unknown>>(),
   create: vi.fn<(input: unknown) => Promise<unknown>>(),
-  paste: vi.fn<(input: unknown) => Promise<unknown>>(),
   models: vi.fn<(input: { fresh: boolean }) => Promise<unknown>>(),
 }));
 
@@ -36,7 +34,6 @@ vi.mock("~/lib/host", async () => {
     session: {
       turn: (input: unknown) => host.turn(input),
       create: (input: unknown) => host.create(input),
-      paste: (input: unknown) => host.paste(input),
     },
     script: { get: () => host.list() },
     claudeCode: {
@@ -92,7 +89,6 @@ beforeEach(() => {
   host.list.mockReturnValue(new Promise(() => undefined));
   host.turn.mockReset();
   host.create.mockReset();
-  host.paste.mockReset();
   host.models.mockReset();
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -532,34 +528,5 @@ describe("useCreateSession", () => {
     });
 
     expect(shown()).toEqual(list("on"));
-  });
-});
-
-describe("usePasteToSession", () => {
-  it("asks the host to paste the text into the session and says it is pending until the host answers", async () => {
-    const answer = Promise.withResolvers<null>();
-    host.paste.mockReturnValue(answer.promise);
-    const { result } = renderHook(() => usePasteToSession(), { wrapper });
-
-    act(() => {
-      result.current.mutate({ sessionId: SESSION_ID, text: "A comment\n" });
-    });
-
-    await vi.waitFor(() => {
-      expect(result.current.isPending).toBe(true);
-    });
-    expect(host.paste).toHaveBeenCalledWith({
-      sessionId: SESSION_ID,
-      text: "A comment\n",
-    });
-
-    await act(async () => {
-      answer.resolve(null);
-      await answer.promise;
-    });
-
-    await vi.waitFor(() => {
-      expect(result.current.isPending).toBe(false);
-    });
   });
 });

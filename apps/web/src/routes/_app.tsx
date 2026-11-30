@@ -7,7 +7,6 @@ import {
 
 import { ArchiveConfirmContainer } from "~/features/archive/archive-confirm.container";
 import { DocumentCommentsContainer } from "~/features/comments/document-comments.container";
-import { PasteToAgentContainer } from "~/features/comments/paste-to-agent.container";
 import { ReaderPanelContainer } from "~/features/reader/reader-panel.container";
 import { ServerBannerContainer } from "~/features/server/server-banner.container";
 import { ShellContainer } from "~/features/shell/shell.container";
@@ -44,7 +43,6 @@ function AppLayout() {
   return (
     <>
       <ServerBannerContainer />
-      <PasteToAgentContainer />
       <ArchiveConfirmContainer />
       <TerminalPreloadContainer />
       <ShellContainer

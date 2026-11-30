@@ -8,19 +8,16 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { CommentSurfaceProvider } from "~/components/app-shell/comment-surface";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { DocumentComments } from "~/features/comments/components/thread/document-comments";
+import { commentsForAgent } from "~/features/comments/lib/comments-for-agent";
 import {
   useCommentViewActions,
   useSelectedThread,
 } from "~/hooks/use-comment-view";
-import {
-  usePasteRequest,
-  usePasteRequestActions,
-} from "~/hooks/use-paste-request";
 import type { AnchoredThread } from "~/lib/comment-anchor";
 import {
   commentAuthorQuery,
@@ -172,13 +169,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  const { result } = renderHook(() => ({
-    view: useCommentViewActions(),
-    paste: usePasteRequestActions(),
-  }));
+  const { result } = renderHook(() => useCommentViewActions());
   act(() => {
-    result.current.view.select(KEY, null);
-    result.current.paste.close();
+    result.current.select(KEY, null);
   });
   menu.remove();
 });
@@ -249,32 +242,28 @@ it("keeps the menu open and selects nothing when the reopen is refused", async (
   expect(closeMenu).not.toHaveBeenCalled();
 });
 
-it("closes the menu, then pastes every open thread, outdated included, in list order", () => {
-  const actions = renderHook(() => usePasteRequestActions()).result.current;
-  const paste = vi.spyOn(actions, "open");
-  onTestFinished(() => {
-    paste.mockRestore();
+it("closes the menu, then copies every open thread, outdated included, in list order", () => {
+  const writeText = vi.fn<(text: string) => Promise<void>>();
+  writeText.mockResolvedValue();
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
   });
   openMenu();
   const shown = within(menu);
 
-  fireEvent.click(
-    shown.getByRole("button", { name: "Paste all comments to agent" }),
-  );
+  fireEvent.click(shown.getByRole("button", { name: "Copy all for agent" }));
 
-  const request = renderHook(() => usePasteRequest()).result.current;
-  expect(request).toEqual({
-    taskId: TASK_ID,
-    owner: "me",
-    path: "plan.md",
-    threads: [NEAR, GONE, FAR],
-    outdated: new Set([GONE.id]),
-    all: true,
-  });
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(
+    commentsForAgent({
+      path: "plan.md",
+      threads: [NEAR, GONE, FAR],
+      outdated: new Set([GONE.id]),
+    }),
+  );
   expect(closeMenu).toHaveBeenCalledOnce();
-  expect(paste).toHaveBeenCalledOnce();
   expect(closeMenu.mock.invocationCallOrder[0]).toBeLessThan(
-    paste.mock.invocationCallOrder[0] ?? 0,
+    writeText.mock.invocationCallOrder[0] ?? 0,
   );
 });
 
