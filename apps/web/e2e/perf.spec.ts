@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
+
 const REPORT_DIR = resolve(import.meta.dirname, "../../../tmp");
 
 const FIRST_CONTENTFUL_PAINT_BUDGET_MS = 1000;
@@ -44,6 +46,11 @@ test.afterAll(() => {
 test("paints within budget on an unthrottled CPU", async ({ page }) => {
   const result = await measure(page);
   results.unthrottled = result;
+  recordPerfFigure({
+    name: "Web app: first contentful paint (one load)",
+    value: result.firstContentfulPaintMs,
+    budget: FIRST_CONTENTFUL_PAINT_BUDGET_MS,
+  });
   test.info().annotations.push({
     type: "perf",
     description: JSON.stringify(result),
@@ -62,6 +69,11 @@ test("paints within twice the budget with a 4x CPU slowdown", async ({
 
   const result = await measure(page);
   results.cpuThrottled4x = result;
+  recordPerfFigure({
+    name: "Web app: first contentful paint, 4x CPU slowdown (one load)",
+    value: result.firstContentfulPaintMs,
+    budget: FIRST_CONTENTFUL_PAINT_BUDGET_MS * 2,
+  });
   test.info().annotations.push({
     type: "perf",
     description: JSON.stringify(result),

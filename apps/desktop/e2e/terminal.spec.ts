@@ -9,6 +9,7 @@ import {
   reportedAgents,
 } from "@repo/host/test/process-probe";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import {
   type FakeClaudeMode,
   fakeClaudeEnv,
@@ -621,6 +622,11 @@ test.describe("the pty process", () => {
             await page.waitForTimeout(PING_GAP_MS);
           }
 
+          recordPerfFigure({
+            name: "Terminal echo while the host runs heavy SQL (p99)",
+            value: percentile99(latencies),
+            budget: ECHO_P99_MS,
+          });
           expect(latencies).toHaveLength(KEYSTROKES);
           expect(percentile99(latencies)).toBeLessThan(ECHO_P99_MS);
           expect(Math.max(...pings)).toBeGreaterThan(BUSY_HOST_MS);
@@ -656,6 +662,11 @@ test.describe("the pty process", () => {
           process.stdout.write(
             `echo under a shown flood: p50 ${String(sorted[Math.floor(sorted.length / 2)])} ms, p99 ${String(percentile99(latencies))} ms, max ${String(sorted.at(-1))} ms, ${String(after - before)} chars flooded meanwhile\n`,
           );
+          recordPerfFigure({
+            name: "Terminal echo while another shown terminal floods (p99)",
+            value: percentile99(latencies),
+            budget: ECHO_P99_MS,
+          });
           expect(after).toBeGreaterThan(before + MIB);
           expect(floodWritten(stateFile)).toBeLessThan(BACKGROUND_FLOOD);
           expect(percentile99(latencies)).toBeLessThan(ECHO_P99_MS);

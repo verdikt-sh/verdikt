@@ -5,6 +5,7 @@ import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { BuiltServer, assertBuilt } from "./built-server";
 import { databaseUrlFor } from "./server-under-test";
 
@@ -68,6 +69,11 @@ describe("the built server", () => {
     console.log(
       `server cold start to first /health answer: median ${medianMs.toFixed(0)} ms over ${RUNS} runs (${samples.map((sample) => sample.toFixed(0)).join(", ")}), budget ${BUDGET_MS} ms`,
     );
+    recordPerfFigure({
+      name: `Server: cold start to its first /health answer (median of ${String(RUNS)})`,
+      value: medianMs,
+      budget: BUDGET_MS,
+    });
     expect(medianMs).toBeLessThan(BUDGET_MS);
   });
 

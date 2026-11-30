@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { SYNC_PUSH_MAX_MUTATIONS } from "@repo/server-contract/sync.contract";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import {
   boardColumns,
   boardScroller,
@@ -225,6 +226,11 @@ test(
         expect(copiesOnDisk(userData)).toBeLessThan(DOCUMENTS);
 
         const opened = await openedIn(page, "doc-1.md");
+        recordPerfFigure({
+          name: "Board: open a colleague's document while 2,000 copy (one run)",
+          value: opened,
+          budget: OPEN_MS,
+        });
         expect(opened).toBeGreaterThanOrEqual(0);
         expect(opened).toBeLessThan(OPEN_MS);
 

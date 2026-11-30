@@ -6,6 +6,7 @@ import {
   test,
 } from "@playwright/test";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { withCoresAwake } from "./awake-cores.js";
 import { answeredAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
@@ -303,11 +304,15 @@ test(
           new Set(keystrokes.map(({ shownAfterScript }) => shownAfterScript))
             .size,
         ).toBeGreaterThan(TIMED_QUERIES.length);
-        expect(
-          medianOfRounds(keystrokes, perRound).filter(
-            ({ ms }) => ms >= KEYSTROKE_BUDGET_MS,
-          ),
-        ).toEqual([]);
+        const medians = medianOfRounds(keystrokes, perRound);
+        recordPerfFigure({
+          name: "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+          value: Math.max(...medians.map(({ ms }) => ms)),
+          budget: KEYSTROKE_BUDGET_MS,
+        });
+        expect(medians.filter(({ ms }) => ms >= KEYSTROKE_BUDGET_MS)).toEqual(
+          [],
+        );
       },
       { seed: MANY_TASKS },
     );

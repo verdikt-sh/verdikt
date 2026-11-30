@@ -22,6 +22,8 @@ import { HostRpcServer } from "@repo/host/rpc/rpc.server";
 import type { HostContract } from "@repo/sdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { recordPerfFigure } from "../../../../scripts/test-env/perf-figures.mts";
+
 const FAKE_CARDS = 5000;
 const BOARD_BUDGET_MS = 2000;
 const EMAIL = "alex@northwind.dev";
@@ -109,7 +111,13 @@ it(`serves ${FAKE_CARDS} fake cards within ${BOARD_BUDGET_MS} ms`, async () => {
 
   const started = performance.now();
   const board = await client.team.board();
+  const tookMs = performance.now() - started;
 
-  expect(performance.now() - started).toBeLessThan(BOARD_BUDGET_MS);
+  recordPerfFigure({
+    name: `Host: serve a board of ${String(FAKE_CARDS)} fake cards (one call)`,
+    value: tookMs,
+    budget: BOARD_BUDGET_MS,
+  });
+  expect(tookMs).toBeLessThan(BOARD_BUDGET_MS);
   expect(board.cards).toHaveLength(FAKE_CARDS);
 });

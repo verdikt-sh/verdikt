@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { sendKeys, chord } from "./key-events.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
@@ -97,6 +98,11 @@ test(
           WAITS,
         );
         const slowest = Math.max(-1, ...waits);
+        recordPerfFigure({
+          name: "Reader find: count after a keystroke (max of 6)",
+          value: slowest,
+          budget: KEYSTROKE_MS,
+        });
 
         expect(waits).toHaveLength(6);
         expect(slowest).toBeGreaterThan(0);

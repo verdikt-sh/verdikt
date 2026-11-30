@@ -10,6 +10,7 @@
         "scripts/dev/*.spec.mts",
         "scripts/lint/lint-staged.config.mts",
         "scripts/lint/*.spec.mts",
+        "scripts/perf/*.spec.mts",
         "scripts/test-env/*.spec.{mts,ts}"
       ],
       "oxlint": {

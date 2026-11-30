@@ -1,0 +1,790 @@
+<!doctype html>
+<!--
+  The performance history of main, served from gh-pages at perf/index.html.
+  CI's perf-record job copies this file there on every record; the figures
+  come from data.js, which github-action-benchmark writes next to it.
+  No build step and no dependency: the charts are plain SVG.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Verdikt performance</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #fbfbfc;
+        --surface: #ffffff;
+        --border: #e6e6ea;
+        --text: #1b1b1f;
+        --muted: #6b6b76;
+        --faint: #a0a0aa;
+        --grid: #efeff2;
+        --line: #5e6ad2;
+        --point: #5e6ad2;
+        --budget: #a0a0aa;
+        --worse: #d1453b;
+        --worse-bg: #fdf0ef;
+        --better: #2f8a57;
+        --accent: #5e6ad2;
+        --shadow: 0 1px 2px rgb(0 0 0 / 4%);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #0f0f11;
+          --surface: #17171a;
+          --border: #26262b;
+          --text: #ececf0;
+          --muted: #9a9aa5;
+          --faint: #62626c;
+          --grid: #222227;
+          --line: #8b93ff;
+          --point: #8b93ff;
+          --budget: #6e6e78;
+          --worse: #ff6b61;
+          --worse-bg: #2a1716;
+          --better: #4cc384;
+          --accent: #8b93ff;
+          --shadow: none;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #0f0f11;
+        --surface: #17171a;
+        --border: #26262b;
+        --text: #ececf0;
+        --muted: #9a9aa5;
+        --faint: #62626c;
+        --grid: #222227;
+        --line: #8b93ff;
+        --point: #8b93ff;
+        --budget: #6e6e78;
+        --worse: #ff6b61;
+        --worse-bg: #2a1716;
+        --better: #4cc384;
+        --accent: #8b93ff;
+        --shadow: none;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Inter",
+          "Segoe UI",
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 32px 16px 64px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px 24px;
+        margin-bottom: 24px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .subtitle {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      a {
+        color: inherit;
+      }
+      .period {
+        display: inline-flex;
+        padding: 2px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+      }
+      .period button {
+        padding: 4px 12px;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        color: var(--muted);
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .period button[aria-pressed="true"] {
+        background: var(--grid);
+        color: var(--text);
+        font-weight: 500;
+      }
+      .card {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+      }
+      .summary {
+        padding: 16px;
+        margin-bottom: 32px;
+      }
+      .summary-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 10px;
+        margin-bottom: 12px;
+      }
+      .summary-head .label {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+      }
+      .sha {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        color: var(--accent);
+        text-decoration: none;
+      }
+      .sha:hover {
+        text-decoration: underline;
+      }
+      .message {
+        min-width: 0;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .date {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .deltas {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 4px 24px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .deltas li {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+      .deltas li.worse {
+        background: var(--worse-bg);
+        color: var(--worse);
+        font-weight: 500;
+      }
+      .deltas .name {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .deltas .value {
+        flex: none;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .deltas li.worse .value {
+        color: inherit;
+      }
+      .change.better {
+        color: var(--better);
+      }
+      .note {
+        margin: 12px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      h2 {
+        margin: 0 0 12px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+      }
+      section + section {
+        margin-top: 32px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 12px;
+      }
+      .chart {
+        position: relative;
+        min-width: 0;
+        padding: 12px 12px 8px;
+      }
+      .chart h3 {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .chart .figures {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        margin: 2px 0 8px;
+        color: var(--muted);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      .chart .latest {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .chart.over .latest {
+        color: var(--worse);
+      }
+      .chart svg {
+        display: block;
+        width: 100%;
+        height: 120px;
+        overflow: visible;
+        touch-action: pan-y;
+      }
+      .chart svg text {
+        fill: var(--faint);
+        font-size: 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      .tooltip {
+        position: absolute;
+        z-index: 1;
+        max-width: min(280px, calc(100% - 16px));
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+        font-size: 12px;
+        pointer-events: none;
+      }
+      .tooltip[hidden] {
+        display: none;
+      }
+      .tooltip .value {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .tooltip .message {
+        display: block;
+        margin: 2px 0;
+        font-weight: 400;
+      }
+      .empty {
+        padding: 24px;
+        color: var(--muted);
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Verdikt performance</h1>
+          <p class="subtitle" id="subtitle">Every figure measured on main, merge by merge.</p>
+        </div>
+        <div class="period" role="group" aria-label="Period">
+          <button type="button" data-count="30">Last 30</button>
+          <button type="button" data-count="100">Last 100</button>
+          <button type="button" data-count="0">All</button>
+        </div>
+      </header>
+      <div id="summary"></div>
+      <div id="groups"></div>
+    </main>
+    <script src="data.js"></script>
+    <script>
+      "use strict";
+      // Same thresholds as the pull request's comment (scripts/perf/benchmark.mts).
+      const NOISE = { bytes: 0.01, other: 0.2 };
+      const GROUPS = ["Sizes", "Desktop times", "Server"];
+      const SVG = "http://www.w3.org/2000/svg";
+      const HEIGHT = 120;
+      const PAD = { top: 8, right: 8, bottom: 18, left: 44 };
+
+      const runs = (window.BENCHMARK_DATA?.entries?.Verdikt ?? []).filter(
+        (run) => Array.isArray(run.benches),
+      );
+      let period = 30;
+      try {
+        period = Number(localStorage.getItem("perf-period") ?? 30);
+      } catch {}
+
+      function noise(unit) {
+        return unit === "bytes" ? NOISE.bytes : NOISE.other;
+      }
+
+      function extraOf(bench) {
+        try {
+          return JSON.parse(bench.extra ?? "{}") ?? {};
+        } catch {
+          return {};
+        }
+      }
+
+      function groupOf(bench) {
+        const group = extraOf(bench).group;
+        if (typeof group === "string") return group;
+        return bench.unit === "bytes" ? "Sizes" : "Other";
+      }
+
+      function budgetOf(bench) {
+        const budget = extraOf(bench).budget;
+        return typeof budget === "number" ? budget : null;
+      }
+
+      function number(value, digits) {
+        return value.toLocaleString("en-US", { maximumFractionDigits: digits });
+      }
+
+      function format(value, unit) {
+        if (unit === "bytes") return `${number(value / 1000, 2)} kB`;
+        if (unit === "ms") return `${number(value, value < 10 ? 1 : 0)} ms`;
+        return `${number(value, 1)} ${unit}`;
+      }
+
+      function axis(value, unit) {
+        if (unit === "bytes") return `${number(value / 1000, 1)}k`;
+        return number(value, Math.abs(value) < 10 ? 1 : 0);
+      }
+
+      function percent(change) {
+        const sign = change > 0 ? "+" : "";
+        return `${sign}${number(change * 100, 1)} %`;
+      }
+
+      function firstLine(message) {
+        return (message ?? "").split("\n")[0];
+      }
+
+      function when(run) {
+        const date = new Date(run.commit?.timestamp ?? run.date);
+        return date.toLocaleString("en-GB", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+
+      function element(tag, attributes = {}, ...children) {
+        const node = document.createElement(tag);
+        for (const [key, value] of Object.entries(attributes)) {
+          if (key === "class") node.className = value;
+          else node.setAttribute(key, value);
+        }
+        node.append(...children);
+        return node;
+      }
+
+      function svg(tag, attributes = {}) {
+        const node = document.createElementNS(SVG, tag);
+        for (const [key, value] of Object.entries(attributes)) {
+          node.setAttribute(key, String(value));
+        }
+        return node;
+      }
+
+      function commitLink(run) {
+        return element(
+          "a",
+          { class: "sha", href: run.commit?.url ?? "#" },
+          (run.commit?.id ?? "").slice(0, 7),
+        );
+      }
+
+      // Every figure ever recorded, in the order of its group, then its name.
+      function series(shown) {
+        const byName = new Map();
+        shown.forEach((run, index) => {
+          for (const bench of run.benches) {
+            if (!byName.has(bench.name)) {
+              byName.set(bench.name, {
+                name: bench.name,
+                unit: bench.unit,
+                group: groupOf(bench),
+                points: [],
+              });
+            }
+            const figure = byName.get(bench.name);
+            figure.group = groupOf(bench);
+            figure.points.push({
+              index,
+              run,
+              value: bench.value,
+              budget: budgetOf(bench),
+            });
+          }
+        });
+        return [...byName.values()];
+      }
+
+      function compareLast() {
+        const last = runs.at(-1);
+        const previous = runs.at(-2);
+        const before = new Map(
+          (previous?.benches ?? []).map((bench) => [bench.name, bench.value]),
+        );
+        return last.benches
+          .map((bench) => {
+            const main = before.get(bench.name);
+            const change =
+              main === undefined || main === 0 ? null : (bench.value - main) / main;
+            return {
+              bench,
+              change,
+              worse: change !== null && change > noise(bench.unit),
+              better: change !== null && change < -noise(bench.unit),
+            };
+          })
+          .sort(
+            (first, second) =>
+              Number(second.worse) - Number(first.worse) ||
+              (second.change ?? 0) - (first.change ?? 0),
+          );
+      }
+
+      function renderSummary() {
+        const root = document.getElementById("summary");
+        root.replaceChildren();
+        if (runs.length === 0) {
+          root.append(
+            element("div", { class: "card empty" }, "No figure recorded yet."),
+          );
+          return;
+        }
+        const last = runs.at(-1);
+        const rows = compareLast();
+        const worse = rows.filter((row) => row.worse).length;
+        const list = element(
+          "ul",
+          { class: "deltas" },
+          ...rows.map(({ bench, change, worse, better }) =>
+            element(
+              "li",
+              { class: worse ? "worse" : "" },
+              element("span", { class: "name" }, bench.name),
+              element(
+                "span",
+                { class: "value" },
+                `${format(bench.value, bench.unit)} `,
+                element(
+                  "span",
+                  { class: `change${better ? " better" : ""}` },
+                  change === null ? "new" : percent(change),
+                ),
+              ),
+            ),
+          ),
+        );
+        root.append(
+          element(
+            "div",
+            { class: "card summary" },
+            element(
+              "div",
+              { class: "summary-head" },
+              element("span", { class: "label" }, "Last merge"),
+              commitLink(last),
+              element("span", { class: "message" }, firstLine(last.commit?.message)),
+              element("span", { class: "date" }, when(last)),
+            ),
+            list,
+            element(
+              "p",
+              { class: "note" },
+              runs.length < 2
+                ? "The first merge recorded: nothing to compare yet."
+                : `${worse === 0 ? "Nothing" : `${worse} figure${worse === 1 ? "" : "s"}`} worse than the merge before beyond noise (sizes 1 %, times 20 %).`,
+            ),
+          ),
+        );
+      }
+
+      function scale(points) {
+        const values = points.map((point) => point.value);
+        let low = Math.min(...values);
+        let high = Math.max(...values);
+        const budgets = points.map((point) => point.budget).filter((b) => b !== null);
+        // Zoom on the data; bring the budget in only when it sits close to it.
+        for (const budget of budgets) {
+          const span = Math.max(high - low, high * 0.05);
+          if (budget >= low - span && budget <= high + span) {
+            low = Math.min(low, budget);
+            high = Math.max(high, budget);
+          }
+        }
+        if (high === low) {
+          const pad = Math.abs(high) * 0.05 || 1;
+          return [low - pad, high + pad];
+        }
+        const pad = (high - low) * 0.1;
+        return [Math.max(0, low - pad), high + pad];
+      }
+
+      function renderChart(container, figure, count, tooltip) {
+        const width = Math.max(container.clientWidth, 200);
+        const [low, high] = scale(figure.points);
+        const plotWidth = width - PAD.left - PAD.right;
+        const plotHeight = HEIGHT - PAD.top - PAD.bottom;
+        const x = (index) =>
+          PAD.left + (count <= 1 ? plotWidth / 2 : (index / (count - 1)) * plotWidth);
+        const y = (value) =>
+          PAD.top + plotHeight - ((value - low) / (high - low)) * plotHeight;
+        const chart = svg("svg", {
+          viewBox: `0 0 ${width} ${HEIGHT}`,
+          role: "img",
+          "aria-label": figure.name,
+        });
+
+        for (const tick of [low, (low + high) / 2, high]) {
+          chart.append(
+            svg("line", {
+              x1: PAD.left,
+              x2: width - PAD.right,
+              y1: y(tick),
+              y2: y(tick),
+              stroke: "var(--grid)",
+            }),
+          );
+          const label = svg("text", {
+            x: PAD.left - 6,
+            y: y(tick) + 3,
+            "text-anchor": "end",
+          });
+          label.textContent = axis(tick, figure.unit);
+          chart.append(label);
+        }
+        const first = figure.points[0];
+        const last = figure.points.at(-1);
+        for (const [point, anchor] of [
+          [first, "start"],
+          [last, "end"],
+        ]) {
+          if (first === last && anchor === "end") break;
+          const label = svg("text", {
+            x: x(point.index),
+            y: HEIGHT - 4,
+            "text-anchor": first === last ? "middle" : anchor,
+          });
+          label.textContent = new Date(
+            point.run.commit?.timestamp ?? point.run.date,
+          ).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+          chart.append(label);
+        }
+
+        const inRange = (value) => value >= low && value <= high;
+        let budgetPath = "";
+        figure.points.forEach((point, at) => {
+          if (point.budget === null || !inRange(point.budget)) return;
+          const previous = figure.points[at - 1];
+          const joined =
+            previous?.budget !== null &&
+            previous !== undefined &&
+            inRange(previous.budget);
+          budgetPath += `${joined ? "L" : "M"}${x(point.index)},${y(point.budget)}`;
+        });
+        if (budgetPath !== "" && figure.points.filter((p) => p.budget !== null).length === 1) {
+          const only = figure.points.find((p) => p.budget !== null);
+          budgetPath = `M${PAD.left},${y(only.budget)}L${width - PAD.right},${y(only.budget)}`;
+        }
+        if (budgetPath !== "") {
+          chart.append(
+            svg("path", {
+              d: budgetPath,
+              fill: "none",
+              stroke: "var(--budget)",
+              "stroke-dasharray": "4 3",
+              "stroke-width": 1,
+            }),
+          );
+        }
+
+        chart.append(
+          svg("path", {
+            d: figure.points
+              .map(
+                (point, at) => `${at === 0 ? "M" : "L"}${x(point.index)},${y(point.value)}`,
+              )
+              .join(""),
+            fill: "none",
+            stroke: "var(--line)",
+            "stroke-width": 1.5,
+            "stroke-linejoin": "round",
+          }),
+        );
+        const showDots = figure.points.length <= 40;
+        const highlight = svg("circle", {
+          r: 4,
+          fill: "var(--surface)",
+          stroke: "var(--point)",
+          "stroke-width": 2,
+          visibility: "hidden",
+        });
+        for (const point of figure.points) {
+          const over = point.budget !== null && point.value > point.budget;
+          if (!showDots && !over) continue;
+          chart.append(
+            svg("circle", {
+              cx: x(point.index),
+              cy: y(point.value),
+              r: over ? 3 : 2,
+              fill: over ? "var(--worse)" : "var(--point)",
+            }),
+          );
+        }
+        chart.append(highlight);
+
+        let nearest = null;
+        const pick = (event) => {
+          const box = chart.getBoundingClientRect();
+          const at = ((event.clientX - box.left) / box.width) * width;
+          nearest = figure.points.reduce((best, point) =>
+            Math.abs(x(point.index) - at) < Math.abs(x(best.index) - at)
+              ? point
+              : best,
+          );
+          highlight.setAttribute("cx", x(nearest.index));
+          highlight.setAttribute("cy", y(nearest.value));
+          highlight.setAttribute("visibility", "visible");
+          tooltip.replaceChildren(
+            element("span", { class: "value" }, format(nearest.value, figure.unit)),
+            nearest.budget === null
+              ? ""
+              : element("span", { class: "date" }, ` · budget ${format(nearest.budget, figure.unit)}`),
+            element("span", { class: "message" }, firstLine(nearest.run.commit?.message)),
+            commitLink(nearest.run),
+            element("span", { class: "date" }, ` · ${when(nearest.run)}`),
+          );
+          tooltip.hidden = false;
+          const card = container.getBoundingClientRect();
+          const left = box.left - card.left + (x(nearest.index) / width) * box.width;
+          const top = box.top - card.top + (y(nearest.value) / HEIGHT) * box.height;
+          const tipWidth = tooltip.offsetWidth;
+          tooltip.style.left = `${Math.min(Math.max(8, left - tipWidth / 2), card.width - tipWidth - 8)}px`;
+          // Above the point when it fits in the card, below it otherwise.
+          const above = top - tooltip.offsetHeight - 12;
+          tooltip.style.top = `${above >= 4 ? above : top + 12}px`;
+        };
+        chart.addEventListener("pointermove", pick);
+        chart.addEventListener("pointerdown", pick);
+        chart.addEventListener("pointerleave", () => {
+          tooltip.hidden = true;
+          highlight.setAttribute("visibility", "hidden");
+        });
+        chart.addEventListener("click", (event) => {
+          pick(event);
+          // A touch shows the point first; a second tap on it opens the commit.
+          if (event.pointerType === "touch" && chart.dataset.tapped !== String(nearest.index)) {
+            chart.dataset.tapped = String(nearest.index);
+            return;
+          }
+          const url = nearest?.run.commit?.url;
+          if (url) window.open(url, "_blank", "noopener");
+        });
+        chart.style.cursor = "pointer";
+        return chart;
+      }
+
+      function renderGroups() {
+        const root = document.getElementById("groups");
+        root.replaceChildren();
+        const shown = period > 0 ? runs.slice(-period) : runs;
+        const figures = series(shown);
+        const order = [...GROUPS, ...new Set(figures.map((f) => f.group))];
+        for (const group of new Set(order)) {
+          const members = figures
+            .filter((figure) => figure.group === group)
+            .sort((first, second) => first.name.localeCompare(second.name));
+          if (members.length === 0) continue;
+          const grid = element("div", { class: "grid" });
+          root.append(element("section", {}, element("h2", {}, group), grid));
+          for (const figure of members) {
+            const last = figure.points.at(-1);
+            const over = last.budget !== null && last.value > last.budget;
+            const tooltip = element("div", { class: "tooltip", hidden: "" });
+            const card = element(
+              "div",
+              { class: `card chart${over ? " over" : ""}` },
+              element("h3", {}, figure.name),
+              element(
+                "div",
+                { class: "figures" },
+                element("span", { class: "latest" }, format(last.value, figure.unit)),
+                last.budget === null
+                  ? ""
+                  : element("span", {}, `budget ${format(last.budget, figure.unit)}`),
+                element(
+                  "span",
+                  {},
+                  `${figure.points.length} run${figure.points.length === 1 ? "" : "s"}`,
+                ),
+              ),
+              tooltip,
+            );
+            grid.append(card);
+            card.append(renderChart(card, figure, shown.length, tooltip));
+          }
+        }
+      }
+
+      function render() {
+        for (const button of document.querySelectorAll(".period button")) {
+          button.setAttribute(
+            "aria-pressed",
+            String(Number(button.dataset.count) === period),
+          );
+        }
+        renderSummary();
+        renderGroups();
+      }
+
+      for (const button of document.querySelectorAll(".period button")) {
+        button.addEventListener("click", () => {
+          period = Number(button.dataset.count);
+          try {
+            localStorage.setItem("perf-period", String(period));
+          } catch {}
+          render();
+        });
+      }
+      if (![30, 100, 0].includes(period)) period = 30;
+      const updated = window.BENCHMARK_DATA?.lastUpdate;
+      if (updated) {
+        document.getElementById("subtitle").textContent =
+          `Every figure measured on main, merge by merge. ${runs.length} merges, updated ${new Date(updated).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.`;
+      }
+      let width = document.body.clientWidth;
+      new ResizeObserver(() => {
+        if (document.body.clientWidth === width) return;
+        width = document.body.clientWidth;
+        renderGroups();
+      }).observe(document.body);
+      render();
+    </script>
+  </body>
+</html>

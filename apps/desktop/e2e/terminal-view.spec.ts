@@ -10,6 +10,7 @@ import {
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 import { alive, reportedAgents } from "@repo/host/test/process-probe";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import {
   cleanCreatedTasks,
   createTask,
@@ -611,6 +612,11 @@ test.describe("the terminal on the page", () => {
         process.stdout.write(
           `screen echo p99 ${p99.toFixed(1)} ms over ${String(KEYSTROKES)} keystrokes\n`,
         );
+        recordPerfFigure({
+          name: "Terminal view: a keystroke's echo on the screen (p99)",
+          value: p99,
+          budget: ECHO_P99_MS,
+        });
         expect(p99).toBeLessThan(ECHO_P99_MS);
       });
     },

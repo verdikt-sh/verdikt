@@ -104,7 +104,16 @@ jobs:
       - name: Time the built server's boot (never blocks)
         id: server-perf
         continue-on-error: true
+        env:
+          VERDIKT_PERF_FIGURES: ${{ runner.temp }}/perf-figures
         run: pnpm exec turbo run perf --filter=server
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: perf-figures-server
+          path: ${{ runner.temp }}/perf-figures/
+          retention-days: 14
+          if-no-files-found: ignore
 
   e2e:
     name: end-to-end core
@@ -162,7 +171,16 @@ jobs:
       - name: Time budgets, apart from the server's (never blocks)
         id: perf
         continue-on-error: true
+        env:
+          VERDIKT_PERF_FIGURES: ${{ runner.temp }}/perf-figures
         run: pnpm exec turbo run perf --continue --concurrency=1 --filter=!server
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: perf-figures-desktop
+          path: ${{ runner.temp }}/perf-figures/
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Measure the web app's initial bundle (never blocks)
         id: size
         continue-on-error: true
@@ -185,21 +203,37 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Node.js
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: size
-          path: size
-      - name: Read the last figures recorded on main
+          path: ${{ runner.temp }}/size
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: perf-figures-desktop
+          path: ${{ runner.temp }}/perf-figures-desktop
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: perf-figures-server
+          path: ${{ runner.temp }}/perf-figures-server
+      - name: Read the history recorded on main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh api -H "Accept: application/vnd.github.raw" \
-            "repos/$GITHUB_REPOSITORY/contents/perf/data.js?ref=gh-pages" > data.js 2> /dev/null; then
-            sed 's/^window.BENCHMARK_DATA = //' data.js | jq '.entries.Verdikt[-1].benches // []' > baseline.json
-          else
-            echo '[]' > baseline.json
-          fi
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$GITHUB_REPOSITORY/contents/perf/data.js?ref=gh-pages" \
+            > "$RUNNER_TEMP/data.js" 2> /dev/null || : > "$RUNNER_TEMP/data.js"
+      # Merges every figure into benchmark.json and compares it with the last
+      # run on main; docs/agents/testing.md gives the noise thresholds.
       - name: Write the report
         env:
           PERF: ${{ needs.perf.outputs.perf }}
@@ -209,45 +243,18 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          verdict() {
-            case "$1" in
-              success) echo "within budget" ;;
-              failure) echo "over budget or failed, see the run" ;;
-              *) echo "not run" ;;
-            esac
-          }
-          mkdir -p report
-          if [ -s size/size.json ]; then
-            jq '[.[] | {name: "\(.name) (gzip)", unit: "bytes", value: .size}]' size/size.json > benchmark.json
-          else
-            echo '[]' > benchmark.json
-          fi
-          {
-            echo '<!-- verdikt-perf -->'
-            echo '### Performance and size'
-            echo
-            echo "Measured on ${HEAD_SHA}, never blocking. [The run]($RUN_URL)."
-            echo
-            if [ "$(jq length benchmark.json)" -gt 0 ]; then
-              echo '| Measure | This change | `main` | Change |'
-              echo '| --- | ---: | ---: | ---: |'
-              jq -r --slurpfile base baseline.json '
-                def kb: "\((. / 10 | round) / 100) kB";
-                .[] as $now
-                | ($base[0] | map(select(.name == $now.name)) | .[0].value) as $main
-                | "| \($now.name) | \($now.value | kb) | \(if $main then ($main | kb) else "–" end) | \(if $main then "\((($now.value - $main) * 1000 / $main | round) / 10) %" else "–" end) |"
-              ' benchmark.json
-            else
-              echo "Size: $(verdict "$SIZE")."
-            fi
-            echo
-            echo '| Time budgets | Verdict |'
-            echo '| --- | --- |'
-            echo "| \`pnpm perf\`, macOS | $(verdict "$PERF") |"
-            echo "| The built server's boot, Linux | $(verdict "$SERVER_PERF") |"
-          } > report/report.md
+          node scripts/perf/report.mts \
+            --sizes "$RUNNER_TEMP/size/size.json" \
+            --figures "Desktop times=$RUNNER_TEMP/perf-figures-desktop" \
+            --figures "Server=$RUNNER_TEMP/perf-figures-server" \
+            --baseline "$RUNNER_TEMP/data.js" \
+            --sha "$HEAD_SHA" \
+            --run-url "$RUN_URL" \
+            --outcome "Bundle size=$SIZE" \
+            --outcome "\`pnpm perf\`, macOS=$PERF" \
+            --outcome "The built server's boot, Linux=$SERVER_PERF" \
+            --out report
           if [ -n "$PR_NUMBER" ]; then echo "$PR_NUMBER" > report/pr-number; fi
-          cp benchmark.json report/benchmark.json
           cat report/report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -291,6 +298,29 @@ jobs:
           alert-threshold: "120%"
           comment-on-alert: false
           fail-on-alert: false
+      # The action writes the page only when gh-pages has none, so the page
+      # kept in the repository is copied over on every record.
+      - name: Publish the history page
+        if: ${{ steps.figures.outputs.count != '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pages="$RUNNER_TEMP/gh-pages"
+          git clone --quiet --depth 1 --branch gh-pages \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$pages"
+          for _ in 1 2 3; do
+            mkdir -p "$pages/perf"
+            cp .github/perf/index.html "$pages/perf/index.html"
+            git -C "$pages" add perf/index.html
+            if git -C "$pages" diff --cached --quiet; then exit 0; fi
+            git -C "$pages" -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "Update the performance history page"
+            if git -C "$pages" push --quiet origin gh-pages; then exit 0; fi
+            git -C "$pages" fetch --quiet --depth 1 origin gh-pages
+            git -C "$pages" reset --quiet --hard origin/gh-pages
+          done
+          exit 1
 
   ci-ok:
     name: ci-ok

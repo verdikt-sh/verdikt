@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { expect, type Page, test } from "@playwright/test";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { hostCalls, watchHostCalls } from "./host-calls.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
@@ -129,7 +130,13 @@ test(
         await expect(taskDocumentRow(page, "research.md")).toBeVisible();
         await settled(page);
 
-        expect(await openedIn(page, "research.md")).toBeLessThan(OPEN_MS);
+        const opened = await openedIn(page, "research.md");
+        recordPerfFigure({
+          name: "Reader: open a .md of 3,000 lines, cold (one run)",
+          value: opened,
+          budget: OPEN_MS,
+        });
+        expect(opened).toBeLessThan(OPEN_MS);
       },
       { env: fakeClaude() },
     );
@@ -208,7 +215,13 @@ test(
         const opened = codeOpenedIn(page, "big.ts");
         await page.keyboard.press("Enter");
 
-        expect(await opened).toBeLessThan(CODE_OPEN_MS);
+        const openedMs = await opened;
+        recordPerfFigure({
+          name: "Reader: open a .ts of 20,000 lines, cold (one run)",
+          value: openedMs,
+          budget: CODE_OPEN_MS,
+        });
+        expect(openedMs).toBeLessThan(CODE_OPEN_MS);
       },
       { env: fakeClaude() },
     );

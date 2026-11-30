@@ -13,12 +13,18 @@ export function secondFastest(values: readonly number[]): number {
   return values.toSorted((a, b) => a - b)[1] ?? Number.POSITIVE_INFINITY;
 }
 
-export function bootFailures(
+export type BootCheck = {
+  name: string;
+  value: number;
+  limit: number;
+  limitName: string;
+};
+
+export function bootChecks(
   { coldMs, warmMs }: BootSamples,
   { budgetMs, medianCeilingMs }: BootLimits,
-): string[] {
-  const coldLimitMs = budgetMs * COLD_BUDGETS;
-  const checks = [
+): BootCheck[] {
+  return [
     {
       name: "second fastest warm start",
       value: secondFastest(warmMs),
@@ -34,11 +40,17 @@ export function bootFailures(
     {
       name: "cold start",
       value: coldMs,
-      limit: coldLimitMs,
+      limit: budgetMs * COLD_BUDGETS,
       limitName: "twice the budget,",
     },
   ];
-  return checks
+}
+
+export function bootFailures(
+  samples: BootSamples,
+  limits: BootLimits,
+): string[] {
+  return bootChecks(samples, limits)
     .filter(({ value, limit }) => value > limit)
     .map(
       ({ name, value, limit, limitName }) =>

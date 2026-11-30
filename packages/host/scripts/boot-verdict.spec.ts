@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { bootFailures } from "./boot-verdict.js";
+import { bootChecks, bootFailures } from "./boot-verdict.js";
 
 const LIMITS = { budgetMs: 150, medianCeilingMs: 250 };
 
@@ -61,5 +61,25 @@ it("names every number that failed", () => {
 it("fails a run with fewer than two warm starts", () => {
   expect(bootFailures({ coldMs: 100, warmMs: [100] }, LIMITS)).toEqual([
     "second fastest warm start Infinity ms exceeds the budget 150 ms",
+  ]);
+});
+
+it("gives every check with its limit, passed or not", () => {
+  expect(
+    bootChecks({ coldMs: 210, warmMs: [195, 104, 201, 136, 199, 188] }, LIMITS),
+  ).toEqual([
+    {
+      name: "second fastest warm start",
+      value: 136,
+      limit: 150,
+      limitName: "the budget",
+    },
+    { name: "warm median", value: 195, limit: 250, limitName: "its ceiling" },
+    {
+      name: "cold start",
+      value: 210,
+      limit: 300,
+      limitName: "twice the budget,",
+    },
   ]);
 });

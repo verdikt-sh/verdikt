@@ -6,6 +6,7 @@ import {
 } from "@playwright/test";
 import { alive, hardKill, reportedArgv } from "@repo/host/test/process-probe";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { fakeClaudeState } from "./fake-claude.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
 import {
@@ -225,6 +226,13 @@ test(
         process.stdout.write(
           `session switch, ${name}: p50 ${percentile(latencies, 0.5).toFixed(1)} ms, p99 ${percentile(latencies, 0.99).toFixed(1)} ms, max ${Math.max(...latencies).toFixed(1)} ms over ${String(latencies.length)} switches\n`,
         );
+      }
+      for (const { name, latencies } of series) {
+        recordPerfFigure({
+          name: `Session switch, ${name} (p99)`,
+          value: percentile(latencies, 0.99),
+          budget: SWITCH_P99_MS,
+        });
       }
       for (const { latencies } of series) {
         expect(percentile(latencies, 0.99)).toBeLessThan(SWITCH_P99_MS);

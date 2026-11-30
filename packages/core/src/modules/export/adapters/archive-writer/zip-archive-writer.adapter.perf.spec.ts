@@ -8,6 +8,8 @@ import { ExportNameDomainService } from "@repo/core/modules/export/domain/servic
 import { afterEach, expect, it } from "vitest";
 import * as yauzl from "yauzl";
 
+import { recordPerfFigure } from "../../../../../../../scripts/test-env/perf-figures.mts";
+
 const NAME = "verdikt-export-2026-11-13.zip";
 const MANY = 10_000;
 const MANY_WITHIN_MS = 20_000;
@@ -34,8 +36,14 @@ it(`writes ${MANY} small entries within ${MANY_WITHIN_MS} ms`, async () => {
     });
   }
   await archive.close();
+  const tookMs = performance.now() - started;
 
-  expect(performance.now() - started).toBeLessThan(MANY_WITHIN_MS);
+  recordPerfFigure({
+    name: `Export: write ${String(MANY)} small entries to a zip (one run)`,
+    value: tookMs,
+    budget: MANY_WITHIN_MS,
+  });
+  expect(tookMs).toBeLessThan(MANY_WITHIN_MS);
   const zip = await yauzl.openPromise(join(downloads, NAME));
   try {
     expect(zip.entryCount).toBe(MANY);

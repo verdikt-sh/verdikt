@@ -12,7 +12,13 @@ import {
   isHostToParentMessage,
 } from "@repo/host/host-protocol";
 
-import { bootFailures, median, secondFastest } from "./boot-verdict.js";
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
+import {
+  bootChecks,
+  bootFailures,
+  median,
+  secondFastest,
+} from "./boot-verdict.js";
 
 const RUNS = Number(process.env.VERDIKT_BOOT_RUNS ?? 7);
 const BUDGET_MS = Number(process.env.VERDIKT_HOST_BOOT_BUDGET_MS ?? 150);
@@ -77,10 +83,19 @@ try {
   console.log(
     `samples: ${samples.map((sample) => sample.bootMs.toFixed(1)).join(", ")}`,
   );
-  const failures = bootFailures(
-    { coldMs: cold?.bootMs ?? 0, warmMs },
-    { budgetMs: BUDGET_MS, medianCeilingMs: WARM_MEDIAN_CEILING_MS },
-  );
+  const measured = { coldMs: cold?.bootMs ?? 0, warmMs };
+  const limits = {
+    budgetMs: BUDGET_MS,
+    medianCeilingMs: WARM_MEDIAN_CEILING_MS,
+  };
+  for (const { name, value, limit } of bootChecks(measured, limits)) {
+    recordPerfFigure({
+      name: `Host process boot: ${name} (of ${String(RUNS)} runs)`,
+      value,
+      budget: limit,
+    });
+  }
+  const failures = bootFailures(measured, limits);
   for (const failure of failures) {
     console.error(`host boot: ${failure}`);
   }

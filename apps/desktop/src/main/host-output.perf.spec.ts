@@ -1,8 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
+import { recordPerfFigure } from "../../../../scripts/test-env/perf-figures.mts";
 import { hidePrivateKeys, hostLogLine, splitLines } from "./host-output.js";
 
 const time = new Date("2026-11-03T10:00:00.000Z");
+const LINE_BUDGET_MS = 500;
+const lineMs: number[] = [];
+
+afterAll(() => {
+  recordPerfFigure({
+    name: "Desktop: pass a hostile host output line to the log (max of its forms)",
+    value: Math.max(...lineMs),
+    budget: LINE_BUDGET_MS,
+  });
+});
 
 function pipeline(chunks: readonly Buffer[]): string[] {
   const written: string[] = [];
@@ -37,8 +48,10 @@ describe("the host output pipeline on a hostile line", () => {
 
     const start = performance.now();
     pipeline(chunksOf(`${line}\n`));
+    const tookMs = performance.now() - start;
 
-    expect(performance.now() - start).toBeLessThan(500);
+    lineMs.push(tookMs);
+    expect(tookMs).toBeLessThan(LINE_BUDGET_MS);
   });
 
   it("handles a JSON object made of tiny strings without freezing", () => {
@@ -50,7 +63,9 @@ describe("the host output pipeline on a hostile line", () => {
 
     const start = performance.now();
     pipeline(chunksOf(`${line}\n`));
+    const tookMs = performance.now() - start;
 
-    expect(performance.now() - start).toBeLessThan(500);
+    lineMs.push(tookMs);
+    expect(tookMs).toBeLessThan(LINE_BUDGET_MS);
   });
 });

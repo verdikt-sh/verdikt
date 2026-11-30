@@ -10,6 +10,7 @@ import {
 } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import {
   installHostClientProbe,
   probedHostVersion,
@@ -169,6 +170,11 @@ test.describe("desktop shell with apps/web", () => {
       expect(isAlive(pid)).toBe(true);
       const bootMs = hostReadyEvents(logsDir).at(-1)?.bootMs ?? 0;
       expect(bootMs).toBeGreaterThan(0);
+      recordPerfFigure({
+        name: "App launch: the host's boot (one launch)",
+        value: bootMs,
+        budget: BOOT_BUDGET_MS,
+      });
       expect(bootMs).toBeLessThan(BOOT_BUDGET_MS);
       const starting = readLog(logsDir, "main.log").find(
         (line) => line.msg === "Verdikt starting",

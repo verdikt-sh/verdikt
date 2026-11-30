@@ -5,6 +5,7 @@ import {
   test,
 } from "@playwright/test";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { answeredAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
 import { withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
@@ -108,6 +109,11 @@ test("switching from one task to another shows the other one's task view within 
       process.stdout.write(
         `task switch: p50 ${percentile(latencies, 0.5).toFixed(1)} ms, p99 ${percentile(latencies, 0.99).toFixed(1)} ms, max ${Math.max(...latencies).toFixed(1)} ms over ${String(latencies.length)} switches\n`,
       );
+      recordPerfFigure({
+        name: "Task switch (p99)",
+        value: percentile(latencies, 0.99),
+        budget: SWITCH_P99_MS,
+      });
       expect(percentile(latencies, 0.99)).toBeLessThan(SWITCH_P99_MS);
     },
     { seed: MOCKUP_TASKS },

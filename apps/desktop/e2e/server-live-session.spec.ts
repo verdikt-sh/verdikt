@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { TIMING_TAG, withApp } from "./launch-app.js";
 import { numberField, readLog, waitForLine } from "./log-files.js";
 import {
@@ -79,6 +80,11 @@ test(
         const bootMs =
           ready === undefined ? 0 : (numberField(ready, "bootMs") ?? 0);
         expect(bootMs).toBeGreaterThan(0);
+        recordPerfFigure({
+          name: "App relaunch connected to a server: the host's boot (one launch)",
+          value: bootMs,
+          budget: BOOT_BUDGET_MS,
+        });
         expect(bootMs).toBeLessThan(BOOT_BUDGET_MS);
       });
     });

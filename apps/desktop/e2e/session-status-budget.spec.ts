@@ -5,6 +5,7 @@ import {
   test,
 } from "@playwright/test";
 
+import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import {
   coreShareAtRest,
   physicalFootprintMb,
@@ -166,6 +167,18 @@ test.describe("the app's footprint", () => {
         process.stdout.write(
           `ten idle sessions: ${memoryMb.toFixed(1)} MB, ${(share * 100).toFixed(2)}% of a core\n`,
         );
+        recordPerfFigure({
+          name: "Ten idle sessions: memory footprint (one sample)",
+          value: memoryMb,
+          budget: MEMORY_BUDGET_MB,
+          unit: "MB",
+        });
+        recordPerfFigure({
+          name: "Ten idle sessions: CPU at rest (first 10 s window under budget, of up to 6)",
+          value: share * 100,
+          budget: CPU_BUDGET_SHARE * 100,
+          unit: "% of a core",
+        });
 
         expect(memoryMb).toBeLessThan(MEMORY_BUDGET_MB);
         expect(share).toBeLessThan(CPU_BUDGET_SHARE);
@@ -209,6 +222,11 @@ test(
         process.stdout.write(
           `echo under a hook flood: p99 ${String(percentile99(latencies))} ms, ${String(KEYSTROKES)} keys in ${String(measuredMs)} ms, the flood ended ${String(Date.now() - startedAt)} ms after the first key\n`,
         );
+        recordPerfFigure({
+          name: "Terminal echo under a hook flood and heavy SQL (p99)",
+          value: percentile99(latencies),
+          budget: ECHO_P99_MS,
+        });
         expect(latencies).toHaveLength(KEYSTROKES);
         expect(percentile99(latencies)).toBeLessThan(ECHO_P99_MS);
       },
