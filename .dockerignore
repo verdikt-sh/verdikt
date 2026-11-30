@@ -17,3 +17,23 @@ apps/server/.blobs
 **/.env
 **/.env.*
 !**/.env.example
+
+# What no build of the server reads, so editing it leaves every layer cached
+/*.md
+docs
+scripts
+config
+**/*.spec.ts
+**/*.spec.tsx
+**/test-utils
+apps/server/test
+apps/server/scripts
+
+# The apps and packages the server never depends on: turbo prune reads only
+# their manifests
+apps/desktop/*
+!apps/desktop/package.json
+apps/web/*
+!apps/web/package.json
+packages/e2e/*
+!packages/e2e/package.json
