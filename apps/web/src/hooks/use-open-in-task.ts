@@ -20,9 +20,6 @@ function useOpenTaskIn(): (taskId: string, item: OpenInItem) => void {
     openTask.mutate(
       { taskId, itemId: item.id },
       {
-        onSuccess: (opened) => {
-          notify("OPEN_IN.OPENED", { name: item.name, target: opened.shown });
-        },
         onError: (error) => {
           notify(exceptionCodeOf(error) ?? "UNEXPECTED", { name: item.name });
         },

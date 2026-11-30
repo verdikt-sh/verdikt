@@ -285,6 +285,46 @@ describe("a session marked unread", () => {
     expect(result.current).toBe("idle");
   });
 
+  it("hides the mark again when the user opens the session already on screen, and tells the listeners", () => {
+    const { result } = renderHook(() =>
+      hooks.useSessionStatus(session(ONE, "idle")),
+    );
+    const store = storeActions();
+    const openedAgain = vi.fn<(sessionId: string) => void>();
+    hooks.onSessionOpenedAgain(openedAgain);
+    act(() => {
+      store.view(ONE, true);
+      store.apply([{ sessionId: ONE, status: "idle", markedUnread: true }]);
+    });
+    expect(result.current).toBe("unread");
+
+    act(() => {
+      store.openAgain(ONE);
+    });
+
+    expect(result.current).toBe("idle");
+    expect(openedAgain).toHaveBeenCalledExactlyOnceWith(ONE);
+  });
+
+  it("opens nothing when the session asked for is not the one on screen", () => {
+    const { result } = renderHook(() =>
+      hooks.useSessionStatus(markedSession(ONE, "idle")),
+    );
+    const store = storeActions();
+    const openedAgain = vi.fn<(sessionId: string) => void>();
+    hooks.onSessionOpenedAgain(openedAgain);
+    act(() => {
+      store.view(TWO, true);
+    });
+
+    act(() => {
+      store.openAgain(ONE);
+    });
+
+    expect(result.current).toBe("unread");
+    expect(openedAgain).not.toHaveBeenCalled();
+  });
+
   it("makes its task need the user", () => {
     const { result } = renderHook(() =>
       hooks.useSessionsNeedYou([markedSession(ONE, "working")]),

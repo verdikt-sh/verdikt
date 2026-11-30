@@ -87,7 +87,7 @@ describe("useOpenInTask", () => {
     });
   });
 
-  it("opens the task in the item, then says where", async () => {
+  it("opens the task in the item, without a toast", async () => {
     host.openTask.mockResolvedValue({ shown: "~/Verdikt/fix-login" });
     const { result } = await render();
 
@@ -96,11 +96,10 @@ describe("useOpenInTask", () => {
     });
 
     await waitFor(() => {
-      expect(host.notify).toHaveBeenCalledWith("OPEN_IN.OPENED", {
-        name: "Zed",
-        target: "~/Verdikt/fix-login",
-      });
+      expect(host.openTask).toHaveBeenCalled();
     });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(host.notify).not.toHaveBeenCalled();
     expect(host.openTask).toHaveBeenCalledWith({
       taskId: TASK_ID,
       itemId: "zed",
@@ -160,11 +159,10 @@ describe("useOpenInDefault", () => {
       [{ taskId: TASK_ID, itemId: "finder" }],
     ]);
     await waitFor(() => {
-      expect(host.notify).toHaveBeenCalledWith("OPEN_IN.OPENED", {
-        name: "Finder",
-        target: "~/Verdikt/fix-login",
-      });
+      expect(host.openTask).toHaveBeenCalled();
     });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(host.notify).not.toHaveBeenCalled();
   });
 
   it("waits for the list when it is not read yet", async () => {

@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { EmptyIcon } from "~/components/ui/empty";
+import { Stage } from "~/components/ui/stage";
 import {
   Tooltip,
   TooltipContent,
@@ -95,73 +96,75 @@ export function MissingWorktree({
     <section
       role="alert"
       aria-label="Missing worktree"
-      className="min-h-0 flex-1 overflow-y-auto"
+      className="flex min-h-0 flex-1 flex-col"
     >
-      <div className="mx-auto w-full max-w-140 px-8 pt-notice pb-10">
-        <EmptyIcon>
-          <FolderX aria-hidden="true" className="size-4.5" />
-        </EmptyIcon>
-        <p className="mt-4 text-title">{message.text}</p>
-        <p className="mt-1.5 text-body-muted">
-          {filled(message.detail, {
-            launch: <code className="font-mono">launch</code>,
-            repo: <span className="text-foreground">{repoName}</span>,
-            base: (
-              <code className="font-mono text-foreground">
-                {baseName(branch?.base ?? null)}
-              </code>
-            ),
-          })}
-        </p>
-        <Card size="list" className="mt-5">
-          <Row
-            icon={<FolderX aria-hidden="true" className="size-3.5" />}
-            label="Path"
-          >
-            <dd className="min-w-0 flex-1 truncate font-mono">
-              {presence.shown}
-            </dd>
-            <dd className="shrink-0 text-destructive">
-              {MESSAGES["WORKTREE.PATH_NOT_FOUND"].text}
-            </dd>
-          </Row>
-          {branch !== null && (
+      <Stage>
+        <div className="mx-auto w-full max-w-140 px-8">
+          <EmptyIcon>
+            <FolderX aria-hidden="true" className="size-4.5" />
+          </EmptyIcon>
+          <p className="mt-4 text-title">{message.text}</p>
+          <p className="mt-1.5 text-body-muted">
+            {filled(message.detail, {
+              launch: <code className="font-mono">launch</code>,
+              repo: <span className="text-foreground">{repoName}</span>,
+              base: (
+                <code className="font-mono text-foreground">
+                  {baseName(branch?.base ?? null)}
+                </code>
+              ),
+            })}
+          </p>
+          <Card size="list" className="mt-5">
             <Row
-              icon={<GitBranch aria-hidden="true" className="size-3.5" />}
-              label="Branch"
+              icon={<FolderX aria-hidden="true" className="size-3.5" />}
+              label="Path"
             >
               <dd className="min-w-0 flex-1 truncate font-mono">
-                {gone ? (
-                  <del className="text-muted-foreground">{branch.name}</del>
-                ) : (
-                  branch.name
-                )}
+                {presence.shown}
               </dd>
-              <BranchState state={branch.state} />
+              <dd className="shrink-0 text-destructive">
+                {MESSAGES["WORKTREE.PATH_NOT_FOUND"].text}
+              </dd>
             </Row>
-          )}
-        </Card>
-        <div className="mt-5 flex flex-col items-start gap-2.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="sm"
-                aria-disabled={blocked ? true : undefined}
-                onClick={() => {
-                  if (!blocked) {
-                    onRestore(choice.branch);
-                  }
-                }}
+            {branch !== null && (
+              <Row
+                icon={<GitBranch aria-hidden="true" className="size-3.5" />}
+                label="Branch"
               >
-                <RotateCcw aria-hidden="true" />
-                {choice.label}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{blockReason ?? choice.hint}</TooltipContent>
-          </Tooltip>
-          <p className="text-note-muted">{note.text}</p>
+                <dd className="min-w-0 flex-1 truncate font-mono">
+                  {gone ? (
+                    <del className="text-muted-foreground">{branch.name}</del>
+                  ) : (
+                    branch.name
+                  )}
+                </dd>
+                <BranchState state={branch.state} />
+              </Row>
+            )}
+          </Card>
+          <div className="mt-5 flex flex-col items-start gap-2.5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="sm"
+                  aria-disabled={blocked ? true : undefined}
+                  onClick={() => {
+                    if (!blocked) {
+                      onRestore(choice.branch);
+                    }
+                  }}
+                >
+                  <RotateCcw aria-hidden="true" />
+                  {choice.label}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{blockReason ?? choice.hint}</TooltipContent>
+            </Tooltip>
+            <p className="text-note-muted">{note.text}</p>
+          </div>
         </div>
-      </div>
+      </Stage>
     </section>
   );
 }

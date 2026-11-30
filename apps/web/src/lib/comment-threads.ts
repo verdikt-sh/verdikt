@@ -99,6 +99,27 @@ export function threadsOfLine({
   );
 }
 
+export function threadsOfPassage({
+  inSource,
+  ...passage
+}: {
+  inSource: boolean;
+  threads: readonly CommentThread[];
+  placed: ReadonlyMap<string, AnchoredThread | null>;
+  selected: string;
+}): readonly CommentThread[] {
+  return inSource ? threadsOfLine(passage) : threadsOfUnit(passage);
+}
+
+export function neighbourOf(
+  shown: readonly CommentThread[],
+  threadId: string,
+): string | null {
+  const index = shown.findIndex(({ id }) => id === threadId);
+  if (index === -1) return null;
+  return (shown[index + 1] ?? shown[index - 1])?.id ?? null;
+}
+
 export function withReply(
   list: CommentThreadList,
   { threadId, comment }: Reply,

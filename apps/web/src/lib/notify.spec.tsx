@@ -77,8 +77,10 @@ it("shows no action when the caller gives no retry", async () => {
 
   expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
   expect(
-    within(toastSaying(NOT_SAVED)).queryByRole("button"),
-  ).not.toBeInTheDocument();
+    within(toastSaying(NOT_SAVED))
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label")),
+  ).toEqual(["Dismiss"]);
 });
 
 it("drops the retry of a refusal still on screen when the next refusal gives none", async () => {
@@ -162,8 +164,29 @@ it("says a neutral notice in a toast that carries no action", async () => {
 
   expect(await screen.findByText("Install command copied")).toBeInTheDocument();
   const notice = toastSaying("Install command copied");
-  expect(within(notice).queryByRole("button")).not.toBeInTheDocument();
+  expect(
+    within(notice)
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label")),
+  ).toEqual(["Dismiss"]);
   expect(notice).not.toHaveAttribute("data-type", "error");
+});
+
+it("closes a toast from its Dismiss button", async () => {
+  render(<Toaster />);
+
+  notify("INSTALL_COMMAND.COPIED");
+
+  const notice = await screen.findByText("Install command copied");
+  fireEvent.click(
+    within(toastSaying("Install command copied")).getByRole("button", {
+      name: "Dismiss",
+    }),
+  );
+
+  await vi.waitFor(() => {
+    expect(notice).not.toBeInTheDocument();
+  });
 });
 
 it("fills a notice with the values its caller gives", async () => {

@@ -9,7 +9,6 @@ type RightPanelProps = {
   reading: boolean;
   fullPage: boolean;
   folded: boolean;
-  besideLights: boolean;
   onHide: () => void;
   children: React.ReactNode;
 };
@@ -18,7 +17,6 @@ export function RightPanel({
   reading,
   fullPage,
   folded,
-  besideLights,
   onHide,
   children,
 }: RightPanelProps) {
@@ -38,14 +36,14 @@ export function RightPanel({
         <div
           className={cn(
             "app-drag flex h-11 shrink-0 items-center justify-end border-b pr-2",
-            reading ? "gap-1 pl-1.5" : "gap-1.5 pl-3",
-            besideLights && "pl-21",
+            reading ? "gap-1" : "gap-1.5",
+            !fullPage && (reading ? "pl-1.5" : "pl-3"),
+            fullPage &&
+              (reading ? "pl-beside-lights-1.5" : "pl-beside-lights-3"),
           )}
         >
           <PanelSlot />
-          {!fullPage && (
-            <PanelButton side="right" action="hide" onClick={onHide} />
-          )}
+          <PanelButton side="right" action="hide" onClick={onHide} />
         </div>
         <div className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col">
           {children}

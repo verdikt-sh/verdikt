@@ -6,6 +6,7 @@ import {
 } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
+import { installArgumentProbe } from "./fake-open.js";
 import { boxOf } from "./file-drop.js";
 import { PACKAGED_TAG, withApp } from "./launch-app.js";
 import { fakeClaude, heading, scanBothThemes } from "./new-task-screen.js";
@@ -23,7 +24,7 @@ import {
 
 const WINDOW = { width: 1440, height: 900 };
 
-const EDITOR = { name: "Harmless", line: "true {path}" };
+const EDITOR_NAME = "Harmless";
 
 const PNG = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0,
@@ -72,6 +73,7 @@ async function pressSettings(app: ElectronApplication): Promise<void> {
 async function makeHarmlessEditorTheDefault(
   app: ElectronApplication,
   page: Page,
+  line: string,
 ): Promise<void> {
   await expect(heading(page)).toBeVisible();
   await expect(async () => {
@@ -85,11 +87,11 @@ async function makeHarmlessEditorTheDefault(
   const list = page.getByRole("list", { name: "Open in" });
   await expect(list.getByRole("listitem").first()).toBeVisible();
   await page.getByRole("button", { name: "Add a custom command" }).click();
-  await page.getByLabel("Name", { exact: true }).fill(EDITOR.name);
-  await page.getByLabel("Command", { exact: true }).fill(EDITOR.line);
+  await page.getByLabel("Name", { exact: true }).fill(EDITOR_NAME);
+  await page.getByLabel("Command", { exact: true }).fill(line);
   await page.getByLabel("Command", { exact: true }).press("Enter");
   const handle = page.getByRole("button", {
-    name: `Move ${EDITOR.name}`,
+    name: `Move ${EDITOR_NAME}`,
     exact: true,
   });
   await expect(handle).toBeVisible();
@@ -99,7 +101,7 @@ async function makeHarmlessEditorTheDefault(
   for (let step = 0; step < count; step += 1) {
     await page.keyboard.press("ArrowUp");
   }
-  await expect(moves.first()).toHaveAccessibleName(`Move ${EDITOR.name}`);
+  await expect(moves.first()).toHaveAccessibleName(`Move ${EDITOR_NAME}`);
   await page.keyboard.press("Escape");
   await expect(page).not.toHaveURL(/settings\//);
 }
@@ -152,13 +154,18 @@ test("the + finds a file of the worktree by a fuzzy name with the arrows and Ent
   );
 });
 
-test("a .png goes to the default editor with a toast, and opens no tab", async () => {
+test("a .png goes to the default editor, and opens no tab", async () => {
+  const probe = installArgumentProbe(test.info().outputPath("probe"));
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await app.firstWindow();
       await sized(page);
-      await makeHarmlessEditorTheDefault(app, page);
+      await makeHarmlessEditorTheDefault(
+        app,
+        page,
+        `/bin/sh '${probe.script}' {path}`,
+      );
       const { worktree } = await createTask(app, page, "Open a picture");
       writeWorktreeFile(worktree, "src/ui/logo.png", PNG);
       await expect(taskPanel(page).getByText(/No documents yet/)).toBeVisible();
@@ -167,15 +174,12 @@ test("a .png goes to the default editor with a toast, and opens no tab", async (
       const option = foundFiles(taskPanel(page)).getByRole("option", {
         name: /logo\.png/,
       });
-      await expect(option).toContainText(`Opens in ${EDITOR.name}`);
+      await expect(option).toContainText(`Opens in ${EDITOR_NAME}`);
       await searchFiles(taskPanel(page)).press("Enter");
 
-      await expect(
-        page
-          .getByRole("region", { name: /Notifications/ })
-          .getByRole("listitem")
-          .filter({ hasText: `Opened logo.png in ${EDITOR.name}` }),
-      ).toBeVisible();
+      await expect
+        .poll(() => probe.received()?.[0]?.endsWith("/src/ui/logo.png"))
+        .toBe(true);
       expect(search(page)).not.toHaveProperty("doc");
     },
     { env: fakeClaude() },

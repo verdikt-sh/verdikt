@@ -106,18 +106,7 @@ it("says a file was added to the artifacts where it is, and offers to undo it", 
   });
 });
 
-it("says where an Open in item opened", () => {
-  expect(PAGE_MESSAGES["OPEN_IN.OPENED"]).toEqual({
-    text: "Opened in {name}",
-    detail: "{target}",
-  });
-});
-
-it("says which file opened where, and that a path is not in the task", () => {
-  expect(PAGE_MESSAGES["OPEN_IN.FILE_OPENED"]).toEqual({
-    text: "Opened {file} in {name}",
-    detail: "{target}",
-  });
+it("says a path is not in the task", () => {
   expect(PAGE_MESSAGES["OPEN_IN.FILE_NOT_FOUND"]).toEqual({
     text: "{path} is not in this task",
   });

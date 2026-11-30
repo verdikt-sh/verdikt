@@ -21,7 +21,7 @@ Where a session stands for the user: idle, working, unread, needs input or faile
 _Avoid_: phase
 
 **Unread mark**:
-The user's note to come back to a session, which stands beside its session status until the user opens the session, by going to it from elsewhere.
+The user's note to come back to a session, which stands beside its session status until the user opens the session.
 _Avoid_: flag, bookmark, todo
 
 **Session state**:

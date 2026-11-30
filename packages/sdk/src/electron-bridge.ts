@@ -9,6 +9,7 @@ export const APP_LINK_REQUEST = "verdikt:app-link-request";
 export const APP_LINK_MESSAGE = "verdikt:app-link";
 export const QUIT_REQUEST_MESSAGE = "verdikt:quit-request";
 export const QUIT_ANSWER_MESSAGE = "verdikt:quit-answer";
+export const FULL_SCREEN_MESSAGE = "verdikt:full-screen";
 export const DESKTOP_GLOBAL = "verdiktDesktop";
 export const DOCUMENT_FRAME_SCHEME = "verdikt-document";
 export const DOCUMENT_FRAME_URL = `${DOCUMENT_FRAME_SCHEME}://frame/`;

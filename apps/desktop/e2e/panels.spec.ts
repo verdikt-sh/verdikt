@@ -17,6 +17,8 @@ import { heading } from "./new-task-screen.js";
 type Widths = { sidebar: number; main: number; right: number };
 
 const WINDOW = { width: 1280, height: 820 };
+const LIGHTS = 84;
+const FULL_SCREEN_MESSAGE = "verdikt:full-screen";
 const TASK_VIEW = /\/tasks\/[0-9a-f-]{36}$/u;
 
 test.afterEach(() => {
@@ -153,7 +155,7 @@ test("the main header shows a folded panel back", async () => {
     const showSidebar = header.getByRole("button", { name: "Show sidebar" });
     await expect
       .poll(async () => (await showSidebar.boundingBox())?.x)
-      .toBe(80);
+      .toBe(LIGHTS);
     await showSidebar.click();
     await header.getByRole("button", { name: "Show right panel" }).click();
     await expectWidths(page, { sidebar: 260, right: 300 });
@@ -191,11 +193,49 @@ test("dragging past the minimum folds the panel during the drag, and its handle 
     await expectWidths(page, { sidebar: 200 });
     await page.mouse.move(120, start.y, { steps: 4 });
     await expectWidths(page, { sidebar: 0 });
+    await expect(page.getByRole("banner")).toHaveAttribute(
+      "data-sidebar-folded",
+      "true",
+    );
+    await expect(page.getByRole("banner")).toHaveCSS(
+      "padding-left",
+      `${LIGHTS}px`,
+    );
     await page.mouse.up();
 
     await expect(edgeHandle(page, "sidebar")).toBeVisible();
     await edgeHandle(page, "sidebar").click();
     await expectWidths(page, { sidebar: 300 });
+  });
+});
+
+function tellFullScreen(
+  app: ElectronApplication,
+  fullScreen: boolean,
+): Promise<void> {
+  return app.evaluate(
+    ({ BrowserWindow }, { channel, value }) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.send(channel, value);
+    },
+    { channel: FULL_SCREEN_MESSAGE, value: fullScreen },
+  );
+}
+
+test("the header keeps clear of the window controls while the sidebar is folded, and takes their room back in full screen", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    const header = page.getByRole("banner");
+    await expect(header).toHaveCSS("padding-left", "12px");
+
+    await page.getByRole("button", { name: "Hide sidebar" }).click();
+    await expectWidths(page, { sidebar: 0 });
+    await expect(header).toHaveCSS("padding-left", `${LIGHTS}px`);
+
+    await tellFullScreen(app, true);
+    await expect(header).toHaveCSS("padding-left", "12px");
+
+    await tellFullScreen(app, false);
+    await expect(header).toHaveCSS("padding-left", `${LIGHTS}px`);
   });
 });
 
@@ -282,6 +322,35 @@ test("a panel the narrow window folds shows as folded and comes back from its ha
     await expectWidths(page, { sidebar: 260, right: 300 });
     await expect(edgeHandle(page, "sidebar")).toHaveCount(0);
     await expect(edgeHandle(page, "right")).toHaveCount(0);
+  });
+});
+
+const PRESS_SETTLES_MS = 300;
+
+async function pressInPlace(page: Page, handle: Locator): Promise<void> {
+  const before = await handle.boundingBox();
+  if (before === null) throw new Error("The handle is not shown.");
+  await page.mouse.move(
+    before.x + before.width / 2,
+    before.y + before.height / 2,
+  );
+  await page.mouse.down();
+  await page.waitForTimeout(PRESS_SETTLES_MS);
+  expect(await handle.boundingBox()).toEqual(before);
+  await page.mouse.up();
+}
+
+test("an edge handle stays in place while pressed, and opens its panel on release, on both sides", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    await narrowWindow(app, page);
+    await expectWidths(page, { sidebar: 0, right: 280 });
+
+    await pressInPlace(page, edgeHandle(page, "sidebar"));
+    await expectWidths(page, { sidebar: 260, right: 0 });
+
+    await pressInPlace(page, edgeHandle(page, "right"));
+    await expectWidths(page, { sidebar: 0, right: 280 });
   });
 });
 

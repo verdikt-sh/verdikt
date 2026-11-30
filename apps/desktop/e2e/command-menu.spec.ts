@@ -158,7 +158,6 @@ test("⌘K on a session runs the actions of its task: Open in, Copy branch name,
       await expect(openIn).toHaveText(/^Open in Terminal/u);
       await sendKeys(app, ENTER);
       await expect(commandMenu(page)).toBeHidden();
-      await expect(toast(page, "Opened in Terminal")).toBeVisible();
       await expect.poll(() => fake.calls().length).toBe(1);
       expect(fake.calls()[0]?.slice(0, 2)).toEqual([
         "-b",

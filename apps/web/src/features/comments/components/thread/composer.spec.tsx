@@ -53,6 +53,14 @@ it("shows the author, the quote and a focused field with both actions", () => {
   ).toHaveAttribute("aria-disabled", "true");
 });
 
+it("shows ⌘ ↵ inside the Comment button, which keeps its name", () => {
+  render(composerOf({ docKey: "task\nhint.md" }));
+
+  const send = screen.getByRole("button", { name: "Comment" });
+  expect(send).toHaveTextContent("⌘↵");
+  expect(send).toHaveAttribute("aria-keyshortcuts", "Meta+Enter");
+});
+
 it("sends the trimmed comment with ⌘ ↵ only, and lets Enter add a line", () => {
   const onSubmit = vi.fn<(body: string) => void>();
   render(composerOf({ docKey: "task\nsend.md", onSubmit }));

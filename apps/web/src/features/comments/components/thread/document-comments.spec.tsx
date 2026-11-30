@@ -447,7 +447,7 @@ function undoOf(call: number): () => void {
   return notices.undoable.mock.calls[call]?.[1].onUndo ?? (() => undefined);
 }
 
-it("resolves a thread, closes it and offers to undo it", async () => {
+it("resolves a thread, opens the one before it in the unit and offers to undo it", async () => {
   host.resolve.mockResolvedValue({});
   selectThread(ALSO.id);
   render(surfaceOf());
@@ -455,7 +455,7 @@ it("resolves a thread, closes it and offers to undo it", async () => {
 
   fireEvent.click(within(under).getByRole("button", { name: "Resolve" }));
 
-  expect(selected.current).toBeNull();
+  expect(selected.current).toBe(NEAR.id);
   expect(notices.undoable).toHaveBeenCalledWith("COMMENT.RESOLVED", {
     detail: "also",
     onUndo: expect.any(Function),
@@ -473,6 +473,26 @@ it("resolves a thread, closes it and offers to undo it", async () => {
       expect.objectContaining({ threadId: ALSO.id }),
     );
   });
+});
+
+it("after a resolve, opens the next thread of the unit first", () => {
+  selectThread(NEAR.id);
+  render(surfaceOf());
+  const { result: selected } = renderHook(() => useSelectedThread(KEY));
+
+  fireEvent.click(within(under).getByRole("button", { name: "Resolve" }));
+
+  expect(selected.current).toBe(ALSO.id);
+});
+
+it("closes the comments when the resolved thread was alone on its unit", () => {
+  selectThread(FAR.id);
+  render(surfaceOf());
+  const { result: selected } = renderHook(() => useSelectedThread(KEY));
+
+  fireEvent.click(within(under).getByRole("button", { name: "Resolve" }));
+
+  expect(selected.current).toBeNull();
 });
 
 it("keeps an Undo for each resolved thread", async () => {

@@ -1,6 +1,6 @@
 import type { ArchivedList, Session, Task } from "@repo/sdk";
 import { Folder, SquareTerminal } from "lucide-react";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import {
   archivedSource,
@@ -13,6 +13,22 @@ import {
 } from "~/features/command-menu/lib/sources";
 import { search } from "~/lib/match";
 import type { RowContext } from "~/lib/row-actions";
+
+const host = vi.hoisted(() => ({
+  openSessionAgain: vi.fn<(sessionId: string) => void>(),
+  askWake: vi.fn<(sessionId: string) => void>(),
+}));
+
+vi.mock("~/hooks/use-session-statuses", () => ({
+  openSessionAgain: host.openSessionAgain,
+}));
+
+vi.mock("~/lib/session-wake", () => ({ askWake: host.askWake }));
+
+beforeEach(() => {
+  host.openSessionAgain.mockReset();
+  host.askWake.mockReset();
+});
 
 const ROW_CONTEXT: RowContext = {
   agentLaunchBlock: null,
@@ -261,6 +277,26 @@ it("opens the Archived page searched on the name of the archived row chosen", ()
   expect(
     archivedSession === undefined ? null : searchOf(archivedSession),
   ).toEqual(["/archived", { aq: "Benchmark against staging" }]);
+});
+
+it("opens the session chosen, and opens it again when it is the one on screen", async () => {
+  const source = sessionsSource(listed(TASKS));
+  const [hit] = search(source, "middleware").hits;
+  const gone: unknown[] = [];
+  const go: MenuEffects["go"] = (options) => {
+    gone.push(options.to);
+    return Promise.resolve("navigated");
+  };
+
+  expect(hit).toBeDefined();
+  if (hit === undefined) return;
+  await source
+    .present(hit)
+    .run({ go, runRowAction: () => ({ kind: "refused" }) });
+
+  expect(gone).toEqual(["/tasks/$taskId/sessions/$sessionId"]);
+  expect(host.openSessionAgain).toHaveBeenCalledExactlyOnceWith("s1");
+  expect(host.askWake).toHaveBeenCalledExactlyOnceWith("s1");
 });
 
 it("finds no archived row before the archives are loaded", () => {

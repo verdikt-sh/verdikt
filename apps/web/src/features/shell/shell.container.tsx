@@ -1,4 +1,4 @@
-import { useParams, useSearch } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
 import { BannerSlot } from "~/components/app-shell/banner-slot";
 import { HeaderSlotProvider } from "~/components/app-shell/header-slot";
@@ -16,14 +16,18 @@ import { usePanelLayout } from "~/features/shell/hooks/use-panel-layout";
 import { PANEL_ACTIONS } from "~/features/shell/lib/panel-actions";
 import {
   COLLAPSE_BELOW_MIN,
+  headerInset,
+  isFolded,
   MAIN_MIN_WIDTH,
   PANEL_IDS,
   type PanelSide,
   rightPanelMode,
 } from "~/features/shell/lib/panel-layout";
 import { usePanel, usePanelsActions } from "~/features/shell/stores/panels";
+import { useFullScreen } from "~/hooks/use-full-screen";
 import { useShortcut } from "~/hooks/use-shortcut";
-import { isFullPage } from "~/lib/panel-search";
+import { hostPlatform } from "~/lib/host";
+import { cleared, isFullPage } from "~/lib/panel-search";
 
 type ShellContainerProps = {
   sidebar: React.ReactNode;
@@ -48,6 +52,8 @@ export function ShellContainer({
   list,
 }: ShellContainerProps) {
   const actions = usePanelsActions();
+  const fullScreen = useFullScreen();
+  const navigate = useNavigate();
   const rightFolded = usePanel("right").folded;
   const taskId = useParams({
     strict: false,
@@ -97,8 +103,22 @@ export function ShellContainer({
     actions.unfold(side);
   };
 
+  const hideRight = (): void => {
+    actions.fold("right");
+    if (fullPage) {
+      void navigate({
+        to: ".",
+        search: (previous) => ({ ...previous, ...cleared(["full"]) }),
+        replace: true,
+        resetScroll: false,
+      });
+    }
+  };
+
   const toggle = (side: PanelSide): void => {
-    if (layout.folded[side]) {
+    if (side === "right" && fullPage) {
+      hideRight();
+    } else if (layout.folded[side]) {
       actions.unfold(side);
     } else {
       actions.fold(side);
@@ -124,7 +144,10 @@ export function ShellContainer({
     <TabOpenedProvider onOpened={unfoldToRead}>
       <div
         className="relative flex h-dvh min-h-0 overflow-hidden"
-        style={{ "--sidebar-width": `${layout.sidebarWidth}px` }}
+        style={{
+          "--sidebar-width": `${layout.sidebarWidth}px`,
+          "--window-controls-inset": `${headerInset({ platform: hostPlatform, fullScreen })}px`,
+        }}
       >
         <ResizablePanelGroup
           orientation="horizontal"
@@ -160,7 +183,7 @@ export function ShellContainer({
                 <MainHeader
                   title={title}
                   folded={{
-                    sidebar: layout.folded.sidebar,
+                    sidebar: isFolded(layout.sidebarWidth),
                     right: list && layout.folded.right,
                   }}
                   onShow={show}
@@ -177,10 +200,7 @@ export function ShellContainer({
                 reading={reading}
                 fullPage={fullPage}
                 folded={layout.folded.right}
-                besideLights={fullPage && layout.folded.sidebar}
-                onHide={() => {
-                  actions.fold("right");
-                }}
+                onHide={hideRight}
               >
                 {rightPanel}
               </RightPanel>

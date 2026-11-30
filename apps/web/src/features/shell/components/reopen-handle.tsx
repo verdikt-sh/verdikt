@@ -23,7 +23,7 @@ export function ReopenHandle({ side, onOpen }: ReopenHandleProps) {
           size="edge-handle"
           aria-label={label}
           data-side={side}
-          className="app-no-drag absolute top-1/2 z-30 -translate-y-1/2 data-[side=right]:right-0 data-[side=sidebar]:left-0"
+          className="app-no-drag absolute inset-y-0 z-30 my-auto data-[side=right]:right-0 data-[side=sidebar]:left-0"
           onClick={onOpen}
         />
       </TooltipTrigger>

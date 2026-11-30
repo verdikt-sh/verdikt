@@ -1,6 +1,7 @@
 import {
   APP_LINK_MESSAGE,
   APP_LINK_REQUEST,
+  FULL_SCREEN_MESSAGE,
   DESKTOP_GLOBAL,
   type DesktopBridge,
   HOST_EXTRA_PORT_MESSAGE,
@@ -71,4 +72,8 @@ ipcRenderer.on(APP_LINK_MESSAGE, (_event, link: unknown) => {
 
 ipcRenderer.on(QUIT_REQUEST_MESSAGE, (_event, subject: unknown) => {
   window.postMessage({ type: QUIT_REQUEST_MESSAGE, subject }, "*");
+});
+
+ipcRenderer.on(FULL_SCREEN_MESSAGE, (_event, fullScreen: unknown) => {
+  window.postMessage({ type: FULL_SCREEN_MESSAGE, fullScreen }, "*");
 });

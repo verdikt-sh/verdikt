@@ -66,6 +66,14 @@ export function answerQuit(answer: QuitAnswer): void {
   connection.answerQuit(answer);
 }
 
+export function hostFullScreen(): boolean {
+  return connection.fullScreen();
+}
+
+export function onFullScreenChange(listener: () => void): () => void {
+  return connection.onFullScreenChange(listener);
+}
+
 export function openHostTerminal(
   options: OpenTerminalOptions,
 ): Promise<TerminalHandle> {

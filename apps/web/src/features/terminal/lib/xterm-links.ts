@@ -16,7 +16,6 @@ import {
   webLinkParts,
 } from "~/features/terminal/lib/web-link";
 import type { OpenPath, PathTarget } from "~/hooks/use-open-path";
-import { notify } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
 
 type CellPlace = { left: number; top: number; height: number };
@@ -113,9 +112,6 @@ function webLink(
     shown: { kind: "web", ...shown },
     open: () => {
       openOutside(href);
-      notify("LINK.OPENED", {
-        address: `${shown.scheme}${shown.host}${shown.rest}`,
-      });
     },
   });
 }

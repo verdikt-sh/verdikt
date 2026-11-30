@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
@@ -88,11 +88,10 @@ it("offers the items of the Open in list that are not hidden, and opens the task
   fireEvent.click(within(menu).getByRole("menuitem", { name: /Terminal/u }));
 
   await vi.waitFor(() => {
-    expect(host.notify).toHaveBeenCalledWith("OPEN_IN.OPENED", {
-      name: "Terminal",
-      target: "~/Verdikt/fix-the-login",
-    });
+    expect(host.openTask).toHaveBeenCalled();
   });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(host.notify).not.toHaveBeenCalled();
   expect(host.openTask).toHaveBeenCalledWith({
     taskId: TASK_ID,
     itemId: "terminal",

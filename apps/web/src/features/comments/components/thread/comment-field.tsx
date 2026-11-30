@@ -7,11 +7,6 @@ import {
   InputGroupAddon,
   InputGroupTextarea,
 } from "~/components/ui/input-group";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip";
 import { useHeldFocus } from "~/features/comments/hooks/use-held-focus";
 import { useCommentViewActions } from "~/hooks/use-comment-view";
 import { hostPlatform } from "~/lib/host";
@@ -114,22 +109,17 @@ export function CommentField({
             >
               Cancel
             </Button>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="xs"
-                  aria-disabled={!ready || undefined}
-                  onMouseDown={keepFocus}
-                  onClick={send}
-                >
-                  {submit}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <span>{submit}</span>
-                <ShortcutHint id="confirm" />
-              </TooltipContent>
-            </Tooltip>
+            <Button
+              size="xs"
+              aria-label={submit}
+              aria-keyshortcuts="Meta+Enter"
+              aria-disabled={!ready || undefined}
+              onMouseDown={keepFocus}
+              onClick={send}
+            >
+              {submit}
+              <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
+            </Button>
           </div>
         </InputGroupAddon>
       ) : null}

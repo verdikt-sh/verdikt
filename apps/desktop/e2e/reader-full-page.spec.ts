@@ -170,7 +170,7 @@ test("the full page covers everything right of the sidebar from its button, â‡§â
       ).toBeVisible();
       await expect(
         taskPanel(page).getByRole("button", { name: "Hide right panel" }),
-      ).toHaveCount(0);
+      ).toBeVisible();
       await expect(reader(page, "plan.md")).toBeFocused();
       await expect(outlineRail(page)).toHaveCount(0);
       await expect(tableOfContents(page)).toBeVisible();
@@ -211,6 +211,51 @@ test("the full page covers everything right of the sidebar from its button, â‡§â
       });
       expect(search(page)).not.toHaveProperty("full");
       await expect(tab(page, "plan.md")).toBeVisible();
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("Hide right panel leaves the full page and hides the panel, and Show right panel brings it back beside the main area", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openTask(app, page, "Hide the full page");
+      await openTab(page, "plan.md");
+      const hide = taskPanel(page).getByRole("button", {
+        name: "Hide right panel",
+      });
+      const besideMain = await hide.boundingBox();
+      await fullPageButton(page).click();
+      await expectPanelAt(page, { x: SIDEBAR, width: WINDOW.width - SIDEBAR });
+      expect(await hide.boundingBox()).toEqual(besideMain);
+
+      await hide.click();
+
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document.getElementById("right-panel")?.getBoundingClientRect()
+                .width,
+          ),
+        )
+        .toBe(0);
+      expect(search(page)).not.toHaveProperty("full");
+
+      await page
+        .getByRole("banner")
+        .getByRole("button", { name: "Show right panel" })
+        .click();
+      await expectPanelAt(page, {
+        x: WINDOW.width - READING,
+        width: READING,
+      });
+      await expect(fullPageButton(page)).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
     },
     { env: fakeClaude() },
   );

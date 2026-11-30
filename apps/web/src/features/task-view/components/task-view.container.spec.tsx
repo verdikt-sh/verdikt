@@ -15,7 +15,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import {
   afterAll,
   afterEach,
@@ -284,10 +284,11 @@ it("puts Open in before More actions in the header, and opens the task in the ch
   fireEvent.pointerDown(openIn, { button: 0, ctrlKey: false });
   fireEvent.click(await screen.findByRole("menuitem", { name: /Finder/u }));
 
-  expect(
-    await screen.findByText("~/Verdikt/worktrees/platform/fix-the-login"),
-  ).toBeInTheDocument();
-  expect(screen.getByText("Opened in Finder")).toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(host.openTask).toHaveBeenCalledOnce();
+  });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(screen.queryByText("Opened in Finder")).not.toBeInTheDocument();
   expect(host.openTask).toHaveBeenCalledWith({
     taskId: TASK_ID,
     itemId: "finder",

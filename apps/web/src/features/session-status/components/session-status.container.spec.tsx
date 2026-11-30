@@ -393,6 +393,22 @@ it("tells the host the user opened the session again when the route leaves for a
   });
 });
 
+it("tells the host the user opened the session on screen again when its row is opened again", async () => {
+  await showAt(SESSION_PATH);
+  await send(0);
+  await vi.waitFor(() => {
+    expect(viewed()).toHaveLength(1);
+  });
+
+  act(() => {
+    hooks.openSessionAgain(SESSION_ID);
+  });
+
+  await vi.waitFor(() => {
+    expect(viewed().at(-1)).toEqual({ sessionId: SESSION_ID, opened: true });
+  });
+});
+
 it("tells the host the user opened a session they went to before the stream opened, and hides the mark the stream brings until the host answers", async () => {
   await showAt(TASK_PATH);
   await goTo(SESSION_PATH);

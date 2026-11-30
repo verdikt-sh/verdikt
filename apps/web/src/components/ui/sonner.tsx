@@ -4,6 +4,7 @@ import {
   LoaderCircle,
   OctagonX,
   TriangleAlert,
+  X,
 } from "lucide-react";
 import { Toaster as Sonner, toast } from "sonner";
 
@@ -15,6 +16,7 @@ const ICONS = {
   loading: (
     <LoaderCircle className="size-4 animate-spin motion-reduce:animate-pulse!" />
   ),
+  close: <X className="size-3" />,
 };
 
 function Toaster() {
@@ -27,7 +29,11 @@ function Toaster() {
       hotkey={[]}
       customAriaLabel="Notifications"
       icons={ICONS}
-      toastOptions={{ classNames: { description: "text-item-detail-muted" } }}
+      closeButton
+      toastOptions={{
+        closeButtonAriaLabel: "Dismiss",
+        classNames: { description: "text-item-detail-muted" },
+      }}
     />
   );
 }

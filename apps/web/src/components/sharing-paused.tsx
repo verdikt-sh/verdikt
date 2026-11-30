@@ -1,6 +1,7 @@
 import { Unplug } from "lucide-react";
 
 import { Empty } from "~/components/ui/empty";
+import { Stage } from "~/components/ui/stage";
 import { messageOf } from "~/lib/messages";
 import type { SharingPause } from "~/lib/sharing-pause";
 
@@ -31,19 +32,20 @@ export function SharingPaused({
   const message = messageOf(CODES[about][pause.outdated], {
     organisation: pause.organisation,
   });
-  return (
-    <div
-      className={
-        place === "page" ? "flex flex-1 flex-col px-8 pt-paused" : "mt-8"
-      }
+  const empty = (
+    <Empty
+      icon={<Unplug aria-hidden="true" className="size-4.5" />}
+      title={title}
+      frame={place === "page" ? "none" : "dashed"}
     >
-      <Empty
-        icon={<Unplug aria-hidden="true" className="size-4.5" />}
-        title={title}
-        frame={place === "page" ? "none" : "dashed"}
-      >
-        {message.text} {message.detail}
-      </Empty>
-    </div>
+      {message.text} {message.detail}
+    </Empty>
+  );
+  return place === "page" ? (
+    <Stage>
+      <div className="px-8">{empty}</div>
+    </Stage>
+  ) : (
+    <div className="mt-8">{empty}</div>
   );
 }

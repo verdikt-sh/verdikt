@@ -141,13 +141,7 @@ it("stays closed until a row is aimed at, then opens with its actions", async ()
   aimAt(AT_TASK);
 
   expect(await screen.findByRole("menu")).toBeInTheDocument();
-  expect(itemNames()).toEqual([
-    "Turn off",
-    "Pin",
-    "Rename",
-    "Mark as unreadU",
-    "Archive",
-  ]);
+  expect(itemNames()).toEqual(["Turn off", "Pin", "Rename", "Archive"]);
 });
 
 it("puts Archive last, after a separator, with an archive box", async () => {
@@ -280,7 +274,7 @@ it("gives the focus back to where it was when it closes otherwise", async () => 
 });
 
 it("draws Mark as unread with a dotted circle and its U key, as the mockup does", async () => {
-  renderMenu(AT_TASK);
+  renderMenu(AT_SESSION);
 
   const item = await screen.findByRole("menuitem", { name: /^Mark as unread/ });
 

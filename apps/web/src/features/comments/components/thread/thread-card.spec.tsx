@@ -145,6 +145,15 @@ it("sends the trimmed reply with ⌘ ↵ and empties the field", () => {
   expect(field).toHaveValue("");
 });
 
+it("shows ⌘ ↵ inside the Reply button, which keeps its name", () => {
+  render(cardOf({ docKey: "task\nhint.md", expanded: true }));
+  fireEvent.focus(screen.getByRole("textbox", { name: "Reply" }));
+
+  const send = screen.getByRole("button", { name: "Reply" });
+  expect(send).toHaveTextContent("⌘↵");
+  expect(send).toHaveAttribute("aria-keyshortcuts", "Meta+Enter");
+});
+
 it("sends nothing while the reply is empty", () => {
   const onReply = vi.fn<(body: string) => void>();
   render(cardOf({ docKey: "task\nempty.md", expanded: true, onReply }));

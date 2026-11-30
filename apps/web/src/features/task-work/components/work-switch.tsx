@@ -3,6 +3,7 @@ import type { ScriptName, ScriptRun, Task } from "@repo/sdk";
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useWorktreePresence } from "~/api/worktree-presence.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { Stage } from "~/components/ui/stage";
 import { useRestoreRun } from "~/features/task-work/api/restore.queries";
 import { useScriptRun } from "~/features/task-work/api/script.queries";
 import { LaunchBar } from "~/features/task-work/components/launch-bar";
@@ -210,11 +211,14 @@ function ScriptNotLoaded({ failed }: { failed: boolean }) {
 
 export function WorkLine({ children }: { children: React.ReactNode }) {
   return (
-    <section
-      aria-label="Task"
-      className="flex flex-1 items-start justify-center px-8 pt-welcome"
-    >
-      <p className="max-w-170 text-center text-body-muted">{children}</p>
+    <section aria-label="Task" className="flex min-h-0 flex-1 flex-col">
+      <Stage>
+        <div className="px-8">
+          <p className="mx-auto max-w-170 text-center text-body-muted">
+            {children}
+          </p>
+        </div>
+      </Stage>
     </section>
   );
 }

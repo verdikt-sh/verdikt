@@ -491,7 +491,7 @@ it("marks a session unread on the host, and leaves the list as it is", async () 
   expect(host.notifySaveRefused).not.toHaveBeenCalled();
 });
 
-it("marks the session a task row aims at: the one the page shows", async () => {
+it("marks, from the command menu, the session of the task on screen", async () => {
   host.markUnread.mockResolvedValue(null);
   const shownId = "0190a4c0-0000-7000-9000-000000000002";
   const owner: Task = {
@@ -505,7 +505,7 @@ it("marks the session a task row aims at: the one the page shows", async () => {
       },
     ],
   };
-  const { run } = runner({ shownSessionId: shownId });
+  const { run } = runner({ surface: "command-menu", shownSessionId: shownId });
 
   act(() => {
     run({ kind: "task", task: owner }, "mark-unread");
@@ -516,14 +516,11 @@ it("marks the session a task row aims at: the one the page shows", async () => {
   });
 });
 
-it("marks nothing on a task with no session", () => {
-  const { run } = runner();
+it("marks nothing on a task row of the sidebar, even with the session on screen", () => {
+  const { run } = runner({ shownSessionId: SESSION_ID });
 
   act(() => {
-    run(
-      { kind: "task", task: { ...task("on", "on"), sessions: [] } },
-      "mark-unread",
-    );
+    run(taskTarget("on"), "mark-unread");
   });
 
   expect(host.markUnread).not.toHaveBeenCalled();
@@ -589,6 +586,8 @@ it("marks a session that is working", async () => {
 
 it("marks the session it greys Mark as unread by, from the same shown status", async () => {
   const { run } = runner({
+    surface: "command-menu",
+    shownSessionId: SESSION_ID,
     statusOf: (listed) => (listed.id === SESSION_ID ? "unread" : "idle"),
   });
 
@@ -600,18 +599,17 @@ it("marks the session it greys Mark as unread by, from the same shown status", a
   expect(host.markUnread).not.toHaveBeenCalled();
 });
 
-it("opens the task in the first item of Open in, then in Finder, and says where, as ⌘ O and ⇧ ⌘ O do", async () => {
+it("opens the task in the first item of Open in, then in Finder, without a toast, as ⌘ O and ⇧ ⌘ O do", async () => {
   const { run } = runner(PALETTE);
 
   act(() => {
     run(taskTarget("on"), "open-in");
   });
   await vi.waitFor(() => {
-    expect(host.notify).toHaveBeenCalledWith("OPEN_IN.OPENED", {
-      name: "Zed",
-      target: "~/Verdikt/fix-login",
-    });
+    expect(host.openTask).toHaveBeenCalled();
   });
+  await settled();
+  expect(host.notify).not.toHaveBeenCalled();
   act(() => {
     run(taskTarget("on"), "open-in-finder");
   });

@@ -211,10 +211,6 @@ function realpathOf(path: string | undefined): string {
   return path === undefined ? "" : realpathSync(path);
 }
 
-function toast(page: Page, text: string) {
-  return page.locator("[data-sonner-toast]").filter({ hasText: text });
-}
-
 async function openTaskView(page: Page, taskId: string): Promise<void> {
   await page.goto(`${APP_URL}tasks/${taskId}`);
   await expect(
@@ -234,7 +230,6 @@ test("⌘O opens the shown task in the first item of Open in and ⇧⌘O in Find
       await countPageKeys(page);
 
       await sendKeys(app, chord("o", OPEN_IN_EDITOR));
-      await expect(toast(page, "Opened in Terminal")).toContainText("~/");
       await expect.poll(() => fake.calls().length).toBe(1);
       const [terminal] = fake.calls();
       expect(terminal?.slice(0, 2)).toEqual(["-b", "com.apple.Terminal"]);
@@ -413,12 +408,11 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
     await expectWidth(page, "right-panel", 300);
   },
   "open-in-editor": async (scene) => {
-    const { app, page, fake } = scene;
+    const { app, fake } = scene;
     await onTaskView(scene);
     const before = fake.calls().length;
     await sendKeys(app, chord("o", OPEN_IN_EDITOR));
     await expect.poll(() => fake.calls().length).toBe(before + 1);
-    await expect(toast(page, "Opened in Terminal")).toBeVisible();
   },
   "open-in-finder": async (scene) => {
     const { app, fake } = scene;

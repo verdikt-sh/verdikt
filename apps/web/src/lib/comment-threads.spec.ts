@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import type { AnchoredThread } from "~/lib/comment-anchor";
 import {
   isLastCommentLeft,
+  neighbourOf,
   outdatedThreads,
   resolvedThreads,
   threadsOfLine,
@@ -67,6 +68,15 @@ it("gives the threads of the selected thread's unit, in list order", () => {
   const shown = threadsOfUnit({ threads, placed, selected: "t3" });
 
   expect(shown.map(({ id }) => id)).toEqual(["t1", "t3"]);
+});
+
+it("gives the thread after the one resolved, else the one before, else none", () => {
+  const shown = [threadOf("t1"), threadOf("t2"), threadOf("t3")];
+
+  expect(neighbourOf(shown, "t2")).toBe("t3");
+  expect(neighbourOf(shown, "t3")).toBe("t2");
+  expect(neighbourOf([threadOf("t1")], "t1")).toBeNull();
+  expect(neighbourOf(shown, "gone")).toBeNull();
 });
 
 it("gives no thread while the selected one is not placed", () => {

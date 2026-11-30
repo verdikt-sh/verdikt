@@ -17,11 +17,7 @@ import {
   useThreadCard,
 } from "~/features/comments/hooks/use-thread-card";
 import { useCommentDraft, useSelectedThread } from "~/hooks/use-comment-view";
-import {
-  outdatedThreads,
-  threadsOfLine,
-  threadsOfUnit,
-} from "~/lib/comment-threads";
+import { outdatedThreads, threadsOfPassage } from "~/lib/comment-threads";
 
 type SurfaceProps = { surface: CommentSurface; writes: CommentWrites };
 
@@ -50,8 +46,12 @@ function UnitThreads({ surface, writes }: SurfaceProps) {
   if (surface.under === null || surface.placed === null || selected === null) {
     return null;
   }
-  const pick = surface.view === "source" ? threadsOfLine : threadsOfUnit;
-  const shown = pick({ threads, placed: surface.placed, selected });
+  const shown = threadsOfPassage({
+    inSource: surface.view === "source",
+    threads,
+    placed: surface.placed,
+    selected,
+  });
   if (shown.length === 0) return null;
   return createPortal(
     <div className={`flex flex-col gap-2 py-2 ${inlineWidthOf(surface.view)}`}>

@@ -2,7 +2,7 @@ import type { CommentAuthor, CommentThread } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 
 import type { useCommentWrites } from "~/api/comment.mutations";
-import { useCommentAuthor } from "~/api/comment.queries";
+import { useCommentAuthor, useCommentThreads } from "~/api/comment.queries";
 import type { CommentSurface } from "~/components/app-shell/comment-surface";
 import { CopyForAgentAction } from "~/features/comments/components/thread/copy-for-agent-action";
 import { ThreadCard } from "~/features/comments/components/thread/thread-card";
@@ -12,6 +12,7 @@ import {
   useSelectedThread,
 } from "~/hooks/use-comment-view";
 import { useNow } from "~/hooks/use-now";
+import { neighbourOf, threadsOfPassage } from "~/lib/comment-threads";
 import {
   notify,
   notifyDismissible,
@@ -42,6 +43,17 @@ export function useThreadCard({
   const { select } = useCommentViewActions();
   const author = useCommentAuthor();
   const now = useNow();
+  const threads = useCommentThreads(surface.taskId, surface.path);
+  const nextAfter = (threadId: string): string | null => {
+    if (surface.placed === null) return null;
+    const shown = threadsOfPassage({
+      inSource: surface.view === "source",
+      threads,
+      placed: surface.placed,
+      selected: threadId,
+    });
+    return neighbourOf(shown, threadId);
+  };
   const send = (reply: {
     threadId: string;
     body: string;
@@ -57,7 +69,7 @@ export function useThreadCard({
   };
   const resolve = (thread: CommentThread): void => {
     const threadId = thread.id;
-    if (selected === threadId) select(surface.key, null);
+    if (selected === threadId) select(surface.key, nextAfter(threadId));
     const drop = notifyUndoable("COMMENT.RESOLVED", {
       detail: thread.anchor.exact,
       onUndo: () => {

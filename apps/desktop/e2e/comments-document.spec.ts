@@ -370,6 +370,48 @@ test("Resolve hides the thread, its highlight and its counter, and Undo brings t
   );
 });
 
+test("Resolve opens the next thread of the passage, and the other threads stay shown", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await page.setViewportSize(WINDOW);
+      const { taskFolder } = await createTask(
+        app,
+        page,
+        "Resolve one of three",
+      );
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      const shown = await openDocument(page, "plan.md");
+      const first = paragraph(shown, "We throttle");
+      for (const [from, to, body] of [
+        ["throttle", "throttle", "Why throttle?"],
+        ["every", "token", "Every one?"],
+        ["by", "key", "Which key?"],
+      ] as const) {
+        await comment(page, { scope: first, from, to, body });
+      }
+      await expect(
+        first.getByRole("button", { name: "3 comments on this passage" }),
+      ).toBeVisible();
+      const middle = commentThread(page, "every token");
+      await middle.getByRole("button", { name: /^Open the thread/u }).click();
+      await expect(
+        middle.getByRole("button", { name: "Resolve" }),
+      ).toBeVisible();
+
+      await middle.getByRole("button", { name: "Resolve" }).click();
+
+      await expect(middle).toBeHidden();
+      await expect(commentThread(page, "throttle")).toBeVisible();
+      const next = commentThread(page, "by key");
+      await expect(next).toHaveAttribute("aria-current", "true");
+      await expect(next.getByRole("textbox", { name: "Reply" })).toBeVisible();
+    },
+    { env: fakeClaude() },
+  );
+});
+
 test("Delete asks for a confirmation, and Cancel or Escape keeps the comment with no notice", async () => {
   await withApp(
     test.info().outputPath("user-data"),

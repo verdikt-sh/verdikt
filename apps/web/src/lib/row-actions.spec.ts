@@ -103,7 +103,7 @@ function turnOf(running: TaskRunning | undefined): string | undefined {
   )[0];
 }
 
-it("offers a task Turn off, Pin, Rename, Mark as unread then Archive, in the mockup's order", () => {
+it("offers a task Turn off, Pin, Rename then Archive, in the mockup's order", () => {
   expect(rowActions({ kind: "task", task: task() }, READY)).toEqual([
     {
       id: "turn",
@@ -120,7 +120,6 @@ it("offers a task Turn off, Pin, Rename, Mark as unread then Archive, in the moc
       disabled: false,
       detail: null,
     },
-    MARK_UNREAD,
     ARCHIVE,
   ]);
 });
@@ -128,13 +127,13 @@ it("offers a task Turn off, Pin, Rename, Mark as unread then Archive, in the moc
 it("offers Unpin for a pinned task", () => {
   expect(
     labels(rowActions({ kind: "task", task: task({ pinned: true }) }, READY)),
-  ).toEqual(["Turn off", "Unpin", "Rename", "Mark as unread", "Archive"]);
+  ).toEqual(["Turn off", "Unpin", "Rename", "Archive"]);
 });
 
 it("offers Turn on for a task that is off", () => {
   expect(
     labels(rowActions({ kind: "task", task: task({ state: "off" }) }, READY)),
-  ).toEqual(["Turn on", "Pin", "Rename", "Mark as unread", "Archive"]);
+  ).toEqual(["Turn on", "Pin", "Rename", "Archive"]);
 });
 
 it("offers Resume for a paused task, whose launch is stopped, and Turn off while it runs or before any reading", () => {
@@ -173,7 +172,7 @@ it("offers Turn off next to Resume for a paused task, so its teardown can still 
         { ...READY, runningOf: () => "stopped" },
       ),
     ),
-  ).toEqual(["Turn on", "Pin", "Rename", "Mark as unread", "Archive"]);
+  ).toEqual(["Turn on", "Pin", "Rename", "Archive"]);
 });
 
 it("offers Turn off, not Turn on, for a task whose worktree is being created", () => {
@@ -189,7 +188,7 @@ it("offers Turn off, not Turn on, for a task whose worktree is being created", (
         { ...READY, runningOf: () => "stopped" },
       ),
     ),
-  ).toEqual(["Turn off", "Pin", "Rename", "Mark as unread"]);
+  ).toEqual(["Turn off", "Pin", "Rename"]);
 });
 
 it("offers a session Turn off, Rename, Mark as unread then Archive session, and no Pin, even in a pinned task", () => {
@@ -273,7 +272,6 @@ it("keeps Turn off, Pin, Rename, Mark as unread and both archives when the agent
     false,
     false,
     false,
-    false,
   ]);
 });
 
@@ -319,36 +317,37 @@ it("reads the status the session shows, not the one the list was loaded with", (
   ).toBe(true);
 });
 
-it("greys Mark as unread out on a task with no session", () => {
+it("offers Mark as unread on a session row only, never on a task row of the sidebar", () => {
+  expect(
+    markUnreadOf(rowActions({ kind: "task", task: task() }, READY)),
+  ).toBeUndefined();
   expect(
     markUnreadOf(
-      rowActions({ kind: "task", task: task({ sessions: [] }) }, READY),
-    )?.disabled,
-  ).toBe(true);
+      rowActions(
+        { kind: "task", task: task() },
+        { ...READY, shownSessionId: SESSION_ID },
+      ),
+    ),
+  ).toBeUndefined();
 });
 
-it.each([
-  { verb: "offers", status: "working", disabled: false },
-  { verb: "greys out", status: "unread", disabled: true },
-] as const)(
-  "$verb Mark as unread on a task whose current session is $status, whatever its other sessions are",
-  ({ status, disabled }) => {
-    const current = task({
-      sessions: [
-        session({
-          id: OTHER_SESSION_ID,
-          status: status === "unread" ? "idle" : "unread",
-        }),
-        session({ status, lastActiveAt: "2026-11-16T11:00:00.000Z" }),
-      ],
-    });
-
-    expect(
-      markUnreadOf(rowActions({ kind: "task", task: current }, READY))
-        ?.disabled,
-    ).toBe(disabled);
-  },
-);
+it("offers nothing on the row of a picked-up task, and Mark as unread for its session on screen in the command menu", () => {
+  const pickedUp = task({ pickedUp: { memberName: "Léa Moreau" } });
+  expect(
+    rowActions(
+      { kind: "task", task: pickedUp },
+      { ...READY, shownSessionId: SESSION_ID },
+    ),
+  ).toEqual([]);
+  expect(
+    markUnreadOf(
+      rowActions(
+        { kind: "task", task: pickedUp },
+        { ...PALETTE, shownSessionId: SESSION_ID },
+      ),
+    ),
+  ).toMatchObject({ disabled: false, detail: "Plan" });
+});
 
 describe("the session Mark as unread aims at", () => {
   const older = session({
@@ -356,47 +355,41 @@ describe("the session Mark as unread aims at", () => {
     lastActiveAt: "2026-11-16T09:00:00.000Z",
   });
   const newer = session({ lastActiveAt: "2026-11-16T11:00:00.000Z" });
+  const both = task({ sessions: [newer, older] });
 
   it("is the session of a session row", () => {
     expect(
+      sessionToMark({ kind: "session", task: both, session: older }, READY),
+    ).toBe(older);
+  });
+
+  it("is, in the command menu, the session on screen", () => {
+    expect(
       sessionToMark(
-        {
-          kind: "session",
-          task: task({ sessions: [newer, older] }),
-          session: older,
-        },
-        SESSION_ID,
+        { kind: "task", task: both },
+        { ...PALETTE, shownSessionId: OTHER_SESSION_ID },
       ),
     ).toBe(older);
   });
 
-  it("is, on a task row, the session the page shows when it belongs to the task", () => {
+  it("is none in the command menu when no session of the task is on screen, nor on a task row", () => {
     expect(
       sessionToMark(
-        { kind: "task", task: task({ sessions: [newer, older] }) },
-        OTHER_SESSION_ID,
+        { kind: "task", task: both },
+        { ...PALETTE, shownSessionId: null },
       ),
-    ).toBe(older);
-  });
-
-  it("is otherwise the task's most recently active session", () => {
+    ).toBe(null);
     expect(
       sessionToMark(
-        { kind: "task", task: task({ sessions: [older, newer] }) },
-        "0190a4c0-0000-7000-9000-0000000000ff",
+        { kind: "task", task: both },
+        { ...PALETTE, shownSessionId: "0190a4c0-0000-7000-9000-0000000000ff" },
       ),
-    ).toBe(newer);
+    ).toBe(null);
     expect(
       sessionToMark(
-        { kind: "task", task: task({ sessions: [newer, older] }) },
-        null,
+        { kind: "task", task: both },
+        { ...READY, shownSessionId: SESSION_ID },
       ),
-    ).toBe(newer);
-  });
-
-  it("is none on a task with no session", () => {
-    expect(
-      sessionToMark({ kind: "task", task: task({ sessions: [] }) }, null),
     ).toBe(null);
   });
 });

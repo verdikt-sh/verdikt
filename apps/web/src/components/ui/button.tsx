@@ -43,7 +43,7 @@ const buttonVariants = cva(
           "text-foreground focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 data-selected:bg-accent",
         grip: "cursor-grab touch-none text-muted-foreground/60 hover:text-foreground data-[dragging=true]:text-foreground focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0",
         "edge-handle":
-          "rounded-none before:h-10 before:w-1 before:rounded-full before:bg-border before:transition-transform before:duration-150 before:content-[''] hover:before:scale-y-140 hover:before:bg-ring focus-visible:border-transparent focus-visible:ring-0 focus-visible:before:bg-ring active:not-aria-[haspopup]:translate-y-0",
+          "rounded-none before:h-10 before:w-1 before:rounded-full before:bg-border before:transition-transform before:duration-150 before:content-[''] hover:before:scale-y-140 hover:before:bg-ring active:before:scale-y-160 focus-visible:border-transparent focus-visible:ring-0 focus-visible:before:bg-ring active:not-aria-[haspopup]:translate-y-0",
         cover:
           "absolute inset-0 cursor-zoom-in rounded-[inherit] border-0 active:not-aria-[haspopup]:translate-y-0",
       },
