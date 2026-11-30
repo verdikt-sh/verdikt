@@ -62,7 +62,7 @@ A behaviour test that fails because the machine is loaded is repaired, by waitin
 | unit tests         | macOS  | `pnpm test`, with `VERDIKT_TEST_MAX_WORKERS=100%`                                                                                                             |
 | integration tests  | Linux  | `pnpm test:integration`, `pnpm test:compose`, then measures the built server's boot, which never blocks and keeps its figure as an artifact                   |
 | end-to-end core    | macOS  | `pnpm test:e2e` against a Homebrew Postgres; a failed test is retried twice, and the results of a failed run are kept as an artifact for 14 days              |
-| performance        | macOS  | `pnpm perf` without the server; ci-ok does not need it; goes red only when a measure breaks; keeps the figures as artifacts                                   |
+| performance        | macOS  | `pnpm perf` without the server; ci-ok does not need it; never red, a failed spec shows in the report (ADR-0143); keeps the figures as artifacts               |
 | bundle size        | Linux  | builds the web app and measures its initial bundle's gzip size (`apps/web/.size-limit.ts`); no ceiling, never blocks; fails if it measures nothing (ADR-0142) |
 | performance report | Linux  | `scripts/perf/report.mts` merges the figures and compares them with `main`'s recent runs; on `main`, they join the history on `gh-pages` (ADR-0141)           |
 | ci-ok              | Linux  | passes when every blocking job passed: the one check a pull request must pass                                                                                 |

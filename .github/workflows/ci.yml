@@ -174,8 +174,8 @@ jobs:
           retention-days: 14
 
   # Performance is tracked, not budgeted (ADR-0142): no figure has a ceiling,
-  # and ci-ok does not need this job. It goes red only when a measure breaks
-  # or a spec's functional check fails.
+  # and ci-ok does not need this job. It never turns the run red (ADR-0143):
+  # a broken measure or a failed functional check shows in the report.
   perf:
     name: performance
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
@@ -199,6 +199,7 @@ jobs:
       - run: pnpm exec playwright install chromium
       - name: Measure every figure apart from the server's
         id: perf
+        continue-on-error: true
         env:
           VERDIKT_PERF_FIGURES: ${{ runner.temp }}/perf-figures
         run: pnpm exec turbo run perf --continue --concurrency=1 --filter=!server
