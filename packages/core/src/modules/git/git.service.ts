@@ -77,6 +77,10 @@ export class GitService {
     return this.port.userName({ git: await this.probe(), root });
   }
 
+  public async originUrl(root: string): Promise<string | null> {
+    return this.port.originUrl({ git: await this.probe(), root });
+  }
+
   public async defaultBase(root: string): Promise<string | null> {
     return this.port.defaultBase({ git: await this.probe(), root });
   }

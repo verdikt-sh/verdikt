@@ -29,6 +29,7 @@ export interface TaskProps extends TaskOwnership {
   visibility: string;
   title: string;
   repoName: string;
+  repoRemote: string | null;
   branch: string | null;
   position: number;
   deletedAt: Date | null;
@@ -46,6 +47,7 @@ export interface CreateTaskInput {
   id: string;
   prompt: string;
   repoName: string;
+  repoRemote: string | null;
   position: number;
   ownership: TaskOwnership;
   at: Date;
@@ -61,6 +63,7 @@ export class TaskAggregate extends Entity<TaskProps> {
         visibility: "organization",
         title: titleOf(input.prompt),
         repoName: input.repoName,
+        repoRemote: input.repoRemote,
         branch: null,
         position: input.position,
         deletedAt: null,
@@ -96,6 +99,10 @@ export class TaskAggregate extends Entity<TaskProps> {
 
   public get repoName(): string {
     return this.props.repoName;
+  }
+
+  public get repoRemote(): string | null {
+    return this.props.repoRemote;
   }
 
   public get branch(): string | null {

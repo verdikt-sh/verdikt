@@ -15,6 +15,7 @@ import { AddRepoCommandHandler } from "@repo/core/modules/repo/commands/add-repo
 import { REPO_DB } from "@repo/core/modules/repo/database/repo.tables";
 import { RepoRepository } from "@repo/core/modules/repo/database/repo/repo.repository";
 import { REPO_REPOSITORY } from "@repo/core/modules/repo/database/repo/repo.repository.port";
+import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services/repo-remote/repo-remote.domain-service";
 import { ListReposQueryHandler } from "@repo/core/modules/repo/queries/list-repos/list-repos.query-handler";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
@@ -41,6 +42,7 @@ export class CoreRepoModule {
               : new DelegatedFolderPickerAdapter(pickFolder),
           inject: [CoreConfigService],
         },
+        RepoRemoteDomainService,
         RepoService,
         AddRepoCommandHandler,
         ListReposQueryHandler,

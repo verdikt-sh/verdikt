@@ -61,6 +61,7 @@ describe("GetMemberTaskQueryHandler, on SQLite", () => {
         taskId: theirTaskId(1),
         title: "Their task 1",
         repoName: "verdikt",
+        repoRemote: null,
         branch: "feat/theirs",
         createdAt: new Date(CREATED),
         archivedAt: null,

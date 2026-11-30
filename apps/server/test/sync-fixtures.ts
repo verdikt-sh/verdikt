@@ -37,6 +37,7 @@ export function taskSave(
       ...syncedArgs(id),
       title: "Fix the login",
       repoName: "verdikt",
+      repoRemote: null,
       branch: "fix/login",
       position: 1,
       state: "on",

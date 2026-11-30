@@ -115,6 +115,28 @@ describe("CreateTaskCommandHandler", () => {
     ]);
   });
 
+  it("keeps the remote its repo's origin points to, so a colleague's clone finds the task", async () => {
+    const cloned = await bed.addRepo({
+      root: "/code/cloned",
+      originUrl: "git@GitHub.com:verdikt-sh/verdikt.git",
+    });
+    await bed.commands.execute(
+      new CreateTaskCommand({
+        id: OTHER_ID,
+        prompt: PROMPT,
+        repoId: cloned.id,
+        session: firstSessionOf(OTHER_ID),
+      }),
+    );
+    await create();
+
+    const tasks = bed.module.get<symbol, TaskRepositoryPort>(TASK_REPOSITORY);
+    expect((await tasks.getById(OTHER_ID))?.repoRemote).toBe(
+      "github.com/verdikt-sh/verdikt",
+    );
+    expect((await tasks.getById(TASK_ID))?.repoRemote).toBeNull();
+  });
+
   it("keeps the first session with the prompt and the choices it was given, before the worktree is made", async () => {
     const sessions: string[][] = [];
     vi.spyOn(bed.git, "worktrees").mockImplementation(async () => {

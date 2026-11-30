@@ -120,6 +120,7 @@ const VIEW: NonNullable<MemberTaskView> = {
     taskId: TASK_ID,
     title: "SSO for the console",
     repoName: "platform",
+    repoRemote: null,
     branch: "lea/sso-for-the-console",
     createdAt: "2026-11-20T10:00:00.000Z",
     archivedAt: null,

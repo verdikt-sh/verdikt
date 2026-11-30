@@ -188,6 +188,22 @@ describe("the changes an app pulls after a number", () => {
     }
   });
 
+  it("gives a task the remote of its repository, and none to a task an older app saved without one", async () => {
+    const [withRemote, withoutRemote] = [randomUUIDv7(), randomUUIDv7()];
+    const before = await sync.reached();
+    await push(owner, [
+      taskSave(withRemote, { repoRemote: "github.com/verdikt-sh/verdikt" }),
+      taskSave(withoutRemote, { repoRemote: undefined }),
+    ]);
+
+    const { changes } = await owner.sync.pull({ after: before });
+
+    expect(changes.map((change) => change.row.repoRemote)).toEqual([
+      "github.com/verdikt-sh/verdikt",
+      null,
+    ]);
+  });
+
   it("gives a document as the arguments of its save, with its path, hash and size", async () => {
     const content = `# Plan ${randomUUIDv7()}\n`;
     await owner.documents.upload({

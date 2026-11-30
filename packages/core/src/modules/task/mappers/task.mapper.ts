@@ -18,6 +18,11 @@ const REMOTE_TASK = z.object({
   deletedAt: instant.nullable(),
   title: z.string().min(1),
   repoName: z.string().min(1),
+  repoRemote: z
+    .string()
+    .min(1)
+    .nullish()
+    .transform((remote) => remote ?? null),
   branch: z.string().min(1).nullable(),
   position: z.number(),
   state: z.string().min(1),
@@ -46,6 +51,7 @@ export class TaskMapper implements PersistenceMapper<TaskAggregate, TaskTable> {
         visibility: row.visibility,
         title: row.title,
         repoName: row.repo_name,
+        repoRemote: row.repo_remote,
         branch: row.branch,
         position: row.position,
         deletedAt: row.deleted_at,
@@ -112,6 +118,7 @@ export class TaskMapper implements PersistenceMapper<TaskAggregate, TaskTable> {
       deleted_at: task.deletedAt,
       title: task.title,
       repo_name: task.repoName,
+      repo_remote: task.repoRemote,
       branch: task.branch,
       position: task.position,
       state: task.storedState,

@@ -74,6 +74,7 @@ function theirTask(title: string, updatedAt: string): Record<string, unknown> {
     deletedAt: null,
     title,
     repoName: "verdikt",
+    repoRemote: "github.com/verdikt-sh/verdikt",
     branch: "feat/theirs",
     archivedAt: null,
   };
@@ -207,6 +208,7 @@ describe("the team over the host router", () => {
         taskId: THEIR_TASK,
         title: "Their task",
         repoName: "verdikt",
+        repoRemote: "github.com/verdikt-sh/verdikt",
         branch: "feat/theirs",
         createdAt: CREATED,
         archivedAt: null,

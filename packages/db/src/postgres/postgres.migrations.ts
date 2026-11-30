@@ -14,6 +14,7 @@ import * as addTaskSyncSeq from "@repo/db/postgres/migrations/0012-add-task-sync
 import * as createSyncJournal from "@repo/db/postgres/migrations/0013-create-sync-journal";
 import * as createDocument from "@repo/db/postgres/migrations/0014-create-document";
 import * as createConversationCopy from "@repo/db/postgres/migrations/0015-create-conversation-copy";
+import * as addTaskRepoRemote from "@repo/db/postgres/migrations/0016-add-task-repo-remote";
 
 export const postgresMigrations: Migrations = {
   "0001-create-auth-tables": createAuthTables,
@@ -31,4 +32,5 @@ export const postgresMigrations: Migrations = {
   "0013-create-sync-journal": createSyncJournal,
   "0014-create-document": createDocument,
   "0015-create-conversation-copy": createConversationCopy,
+  "0016-add-task-repo-remote": addTaskRepoRemote,
 };

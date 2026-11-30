@@ -36,6 +36,7 @@ import * as createSharedFolder from "@repo/db/sqlite/migrations/0034-create-shar
 import * as createMemberDocumentCopy from "@repo/db/sqlite/migrations/0035-create-member-document-copy";
 import * as createConversationUpload from "@repo/db/sqlite/migrations/0036-create-conversation-upload";
 import * as createSessionScreen from "@repo/db/sqlite/migrations/0037-create-session-screen";
+import * as addRepoRemote from "@repo/db/sqlite/migrations/0038-add-repo-remote";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -75,4 +76,5 @@ export const sqliteMigrations: Migrations = {
   "0035-create-member-document-copy": createMemberDocumentCopy,
   "0036-create-conversation-upload": createConversationUpload,
   "0037-create-session-screen": createSessionScreen,
+  "0038-add-repo-remote": addRepoRemote,
 };

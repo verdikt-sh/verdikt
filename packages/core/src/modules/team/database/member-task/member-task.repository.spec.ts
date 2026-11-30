@@ -163,6 +163,24 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ]);
     });
 
+    it("keeps the remote of a task's repository, and none for a task an older app saved", async () => {
+      await team.applyRemote({
+        orgId: ORG,
+        tasks: [
+          taskRow("task-1", { repoRemote: "github.com/verdikt-sh/verdikt" }),
+          taskRow("task-2"),
+        ],
+        documents: [],
+      });
+
+      const tasks = await memberTasks.findByIds(ORG, ["task-1", "task-2"]);
+
+      expect(tasks.map(({ id, repoRemote }) => ({ id, repoRemote }))).toEqual([
+        { id: "task-1", repoRemote: "github.com/verdikt-sh/verdikt" },
+        { id: "task-2", repoRemote: null },
+      ]);
+    });
+
     it("takes a newer version of a task and a document, and removes a deleted document", async () => {
       await team.applyRemote({
         orgId: ORG,

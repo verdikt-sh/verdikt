@@ -62,6 +62,7 @@ function task(index: number, position: number): TaskAggregate {
     id: `0190a3c2-7b1e-7c00-8000-00000000000${String(index)}`,
     prompt: `Task ${String(index)}\nwith details`,
     repoName: "platform",
+    repoRemote: null,
     position,
     ownership: OWNERSHIP,
     at: CREATED,

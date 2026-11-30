@@ -16,6 +16,10 @@ _Avoid_: path, directory, top level
 The last folder of a repo's root, which names the repo in the menu and the folder of its worktrees.
 _Avoid_: label
 
+**Repo remote**:
+The repository a repo's `origin` points to, written `host/owner/repo` with the host in lowercase and no scheme, user, port or `.git`, so that two clones of one repository on two Macs share it whatever URL each cloned from. A task keeps the remote of its repo when it is created, and shares it with its organisation.
+_Avoid_: remote URL, origin URL, upstream
+
 **Folder picker**:
 The dialog of macOS in which the user picks the folder of a repo to add, opened by the main process for the host.
 _Avoid_: file dialog, browser

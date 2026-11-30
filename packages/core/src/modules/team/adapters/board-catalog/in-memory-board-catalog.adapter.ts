@@ -151,6 +151,7 @@ export class InMemoryBoardCatalogAdapter
         taskId: card.taskId,
         title: card.title,
         repoName: "verdikt",
+        repoRemote: "github.com/verdikt-sh/verdikt",
         branch: `feat/task-${index}`,
         createdAt: this.minutesAgo(index + 60),
         archivedAt: null,

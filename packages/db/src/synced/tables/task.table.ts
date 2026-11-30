@@ -8,6 +8,11 @@ import type { ColumnType } from "kysely";
 export interface TaskTable extends SyncedTable {
   title: string;
   repo_name: string;
+  repo_remote: ColumnType<
+    string | null,
+    string | null | undefined,
+    string | null
+  >;
   branch: string | null;
   position: number;
   state: ColumnType<string, string | undefined, string>;
@@ -20,6 +25,7 @@ export const TASK_COLUMNS = {
   ...SYNCED_TABLE_COLUMNS,
   title: { kind: "text", nullable: false, optional: false },
   repo_name: { kind: "text", nullable: false, optional: false },
+  repo_remote: { kind: "text", nullable: true, optional: true },
   branch: { kind: "text", nullable: true, optional: true },
   position: { kind: "number", nullable: false, optional: false },
   state: { kind: "text", nullable: false, optional: true },

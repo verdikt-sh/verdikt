@@ -37,6 +37,7 @@ export class BoardViewDomainService {
         taskId: task.taskId,
         title: task.title,
         repoName: task.repoName,
+        repoRemote: task.repoRemote,
         branch: task.branch,
         createdAt: task.createdAt.toISOString(),
         archivedAt: task.archivedAt?.toISOString() ?? null,

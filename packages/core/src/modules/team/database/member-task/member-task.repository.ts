@@ -140,6 +140,7 @@ export class MemberTaskRepository implements MemberTaskRepositoryPort {
               .doUpdateSet((update) => ({
                 title: update.ref("excluded.title"),
                 repo_name: update.ref("excluded.repo_name"),
+                repo_remote: update.ref("excluded.repo_remote"),
                 branch: update.ref("excluded.branch"),
                 archived_at: update.ref("excluded.archived_at"),
                 updated_at: update.ref("excluded.updated_at"),

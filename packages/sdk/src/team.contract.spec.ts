@@ -26,6 +26,7 @@ const TASK = {
     taskId: CARD.taskId,
     title: "Their task",
     repoName: "verdikt",
+    repoRemote: "github.com/verdikt-sh/verdikt",
     branch: null,
     createdAt: "2026-11-01T09:00:00.000Z",
     archivedAt: null,

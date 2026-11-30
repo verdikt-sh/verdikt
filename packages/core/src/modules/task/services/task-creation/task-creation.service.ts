@@ -48,7 +48,10 @@ export class TaskCreationService {
   ): Promise<CreateTaskResponseDto> {
     const at = this.clock.now();
     const repo = await this.repos.get(props.repoId);
-    const ownership = await this.preferences.writeIdentity(at);
+    const [ownership, repoRemote] = await Promise.all([
+      this.preferences.writeIdentity(at),
+      this.repos.remoteOf(repo),
+    ]);
     if ((await this.tasks.getById(props.id)) !== null) {
       throw new ArgumentInvalidException("a task already has this id");
     }
@@ -57,6 +60,7 @@ export class TaskCreationService {
       id: props.id,
       prompt: props.prompt,
       repoName: repo.name,
+      repoRemote,
       position: this.taskOrder.top(
         existing.map((known) => ({
           id: known.id,

@@ -49,6 +49,7 @@ export const taskSaveArgsSchema = z.object({
   ...syncedRowSchema,
   title: z.string().min(1).max(SYNC_TASK_TITLE_MAX),
   repoName: z.string().min(1).max(SYNC_NAME_MAX),
+  repoRemote: z.string().min(1).max(SYNC_NAME_MAX).nullable().optional(),
   branch: z.string().min(1).max(SYNC_NAME_MAX).nullable(),
   position: z.number(),
   state: z.enum(["on", "off", "archived"]),

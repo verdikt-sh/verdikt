@@ -25,6 +25,7 @@ import { afterEach, describe, expect, it } from "vitest";
 interface RepositoryOptions {
   userName: string | null;
   origin: boolean;
+  originUrl?: string;
 }
 
 interface Worktree {
@@ -154,11 +155,14 @@ async function onDisk(): Promise<World> {
     port,
     git: (await port.locate(SETUP_ENV.PATH)) ?? "git",
     searchPath: SETUP_ENV.PATH,
-    repository: async ({ userName, origin }) => {
+    repository: async ({ userName, origin, originUrl }) => {
       const root = await fresh("repo");
       git(root, "init", "--quiet", "--initial-branch=main");
       if (userName !== null) {
         git(root, "config", "user.name", userName);
+      }
+      if (originUrl !== undefined) {
+        git(root, "remote", "add", "origin", originUrl);
       }
       git(root, "commit", "--quiet", "--allow-empty", "-m", "first");
       if (origin) {
@@ -236,13 +240,14 @@ function inMemory(): Promise<World> {
     port,
     git: FAKE_GIT,
     searchPath: "/fake/empty:/fake/bin",
-    repository: ({ userName, origin }) => {
+    repository: ({ userName, origin, originUrl }) => {
       const root = fresh("repo");
       port.addRepository({
         root,
         folders: [`${root}/src/deep`],
         userName,
         originHead: origin ? "origin/trunk" : null,
+        originUrl: originUrl ?? null,
       });
       return Promise.resolve(root);
     },
@@ -384,6 +389,20 @@ describe.each([
     ).resolves.toBe("Ada Lovelace");
     await expect(
       world.port.userName({ git: world.git, root: anonymous }),
+    ).resolves.toBeNull();
+  });
+
+  it("reads the URL of origin, and null when the repository has no origin", async () => {
+    const cloned = await repository({
+      originUrl: "git@github.com:verdikt-sh/verdikt.git",
+    });
+    const local = await world.repository({ userName: null, origin: false });
+
+    await expect(
+      world.port.originUrl({ git: world.git, root: cloned }),
+    ).resolves.toBe("git@github.com:verdikt-sh/verdikt.git");
+    await expect(
+      world.port.originUrl({ git: world.git, root: local }),
     ).resolves.toBeNull();
   });
 

@@ -35,6 +35,7 @@ export interface MemberTaskFacts {
   taskId: string;
   title: string;
   repoName: string;
+  repoRemote: string | null;
   branch: string | null;
   createdAt: Date;
   archivedAt: Date | null;

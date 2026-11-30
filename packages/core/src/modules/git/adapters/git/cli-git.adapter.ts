@@ -191,6 +191,22 @@ export class CliGitAdapter implements GitPort {
     return name === "" ? null : name;
   }
 
+  public async originUrl({
+    git,
+    root,
+  }: GitRepositoryInput): Promise<string | null> {
+    const ran = await this.internal({
+      git,
+      args: ["remote", "get-url", "origin"],
+      cwd: root,
+    });
+    if (!succeeded(ran)) {
+      return null;
+    }
+    const url = text(ran.output);
+    return url === "" ? null : url;
+  }
+
   public async defaultBase({
     git,
     root,

@@ -36,6 +36,7 @@ export const memberTaskSchema = z.strictObject({
   taskId: z.string().min(1),
   title: z.string(),
   repoName: z.string(),
+  repoRemote: z.string().nullable(),
   branch: z.string().nullable(),
   createdAt: z.iso.datetime(),
   archivedAt: z.iso.datetime().nullable(),

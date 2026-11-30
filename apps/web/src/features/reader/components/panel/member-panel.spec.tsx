@@ -146,6 +146,7 @@ function view(documents: MemberDocument[]): NonNullable<MemberTaskView> {
       taskId: MEMBER_TASK_ID,
       title: "SSO for the console",
       repoName: "platform",
+      repoRemote: null,
       branch: "lea/sso-for-the-console",
       createdAt: "2026-11-20T10:00:00.000Z",
       archivedAt: null,

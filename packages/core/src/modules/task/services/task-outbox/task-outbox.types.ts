@@ -6,6 +6,7 @@ export type TaskSaveArgs = {
   deletedAt: string | null;
   title: string;
   repoName: string;
+  repoRemote: string | null;
   branch: string | null;
   position: number;
   state: string;

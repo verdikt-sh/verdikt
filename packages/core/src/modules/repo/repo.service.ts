@@ -1,9 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { GitService } from "@repo/core/modules/git/git.service";
 import {
   REPO_REPOSITORY,
   type RepoRepositoryPort,
 } from "@repo/core/modules/repo/database/repo/repo.repository.port";
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
+import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services/repo-remote/repo-remote.domain-service";
 
 export interface RepoView {
   id: string;
@@ -15,7 +17,16 @@ export interface RepoView {
 export class RepoService {
   public constructor(
     @Inject(REPO_REPOSITORY) private readonly repos: RepoRepositoryPort,
+    private readonly git: GitService,
+    private readonly remotes: RepoRemoteDomainService,
   ) {}
+
+  public async remoteOf({
+    root,
+  }: Pick<RepoView, "root">): Promise<string | null> {
+    const url = await this.git.originUrl(root);
+    return url === null ? null : this.remotes.of(url);
+  }
 
   public async get(id: string): Promise<RepoView> {
     const repo = await this.repos.getById(id);

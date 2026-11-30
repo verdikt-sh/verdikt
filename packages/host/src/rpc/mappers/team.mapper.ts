@@ -83,6 +83,7 @@ export function toMemberTask(read: MemberTaskRead | null): MemberTaskView {
       taskId: read.task.taskId,
       title: read.task.title,
       repoName: read.task.repoName,
+      repoRemote: read.task.repoRemote,
       branch: read.task.branch,
       createdAt: read.task.createdAt.toISOString(),
       archivedAt: read.task.archivedAt?.toISOString() ?? null,

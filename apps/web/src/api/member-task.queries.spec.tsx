@@ -47,6 +47,7 @@ function view(title: string, next: number): MemberTaskView {
       taskId: TASK_ID,
       title,
       repoName: "platform",
+      repoRemote: null,
       branch: "lea/sso",
       createdAt: "2026-11-20T10:00:00.000Z",
       archivedAt: null,

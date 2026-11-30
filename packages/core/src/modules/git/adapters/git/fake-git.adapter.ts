@@ -23,6 +23,7 @@ export interface FakeGitRepositoryInput {
   root: string;
   folders?: string[];
   userName?: string | null;
+  originUrl?: string | null;
   originHead?: string | null;
   current?: string | null;
   branches?: string[];
@@ -44,6 +45,7 @@ interface FakeRepository {
   root: string;
   folders: string[];
   userName: string | null;
+  originUrl: string | null;
   originHead: string | null;
   current: string | null;
   branches: string[];
@@ -75,6 +77,7 @@ export class FakeGitAdapter implements GitPort {
       root: input.root,
       folders: input.folders ?? [],
       userName: input.userName ?? null,
+      originUrl: input.originUrl ?? null,
       originHead: input.originHead ?? null,
       current,
       branches: input.branches ?? (current === null ? [] : [current]),
@@ -146,6 +149,10 @@ export class FakeGitAdapter implements GitPort {
 
   public userName({ root }: GitRepositoryInput): Promise<string | null> {
     return Promise.resolve(this.repositories.get(root)?.userName ?? null);
+  }
+
+  public originUrl({ root }: GitRepositoryInput): Promise<string | null> {
+    return Promise.resolve(this.repositories.get(root)?.originUrl ?? null);
   }
 
   public defaultBase({ root }: GitRepositoryInput): Promise<string | null> {

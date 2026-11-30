@@ -280,6 +280,7 @@ export function storedTaskTitleOf(prompt: string): string {
     id: "0190a3c2-7b1e-7c00-8000-000000000001",
     prompt,
     repoName: "platform",
+    repoRemote: null,
     position: -1,
     ownership: { orgId: "org", owner: "me" },
     at: new Date("2026-11-14T10:00:00.000Z"),

@@ -21,6 +21,11 @@ const REMOTE_MEMBER_TASK = z.object({
   ...REMOTE_ROW,
   title: z.string().min(1),
   repoName: z.string().min(1),
+  repoRemote: z
+    .string()
+    .min(1)
+    .nullish()
+    .transform((remote) => remote ?? null),
   branch: z.string().min(1).nullable(),
   archivedAt: instant.nullable(),
 });
@@ -65,6 +70,7 @@ export class MemberTaskMapper implements PersistenceMapper<
         owner: task.owner,
         title: task.title,
         repoName: task.repo_name,
+        repoRemote: task.repo_remote,
         branch: task.branch,
         archivedAt: task.archived_at,
         documents: documents.map(
@@ -97,6 +103,7 @@ export class MemberTaskMapper implements PersistenceMapper<
         owner: task.owner,
         title: task.title,
         repo_name: task.repoName,
+        repo_remote: task.repoRemote,
         branch: task.branch,
         archived_at: task.archivedAt,
         created_at: task.createdAt,

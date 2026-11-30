@@ -6,6 +6,7 @@ export interface MemberTaskProps {
   owner: string;
   title: string;
   repoName: string;
+  repoRemote: string | null;
   branch: string | null;
   archivedAt: Date | null;
   documents: MemberDocumentEntity[];
@@ -30,6 +31,10 @@ export class MemberTaskAggregate extends Entity<MemberTaskProps> {
 
   public get repoName(): string {
     return this.props.repoName;
+  }
+
+  public get repoRemote(): string | null {
+    return this.props.repoRemote;
   }
 
   public get branch(): string | null {
