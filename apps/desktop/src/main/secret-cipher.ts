@@ -18,6 +18,7 @@ export type SecretCipherOptions = {
   storage: SafeStorage;
   platform: NodeJS.Platform;
   logger: Logger;
+  plainTextAllowed: boolean;
 };
 
 const PLAIN_TEXT_BACKEND = "basic_text";
@@ -37,10 +38,11 @@ export class SecretCipher {
     action,
     text,
   }: HostSecretRequest): Promise<string | null> {
-    const { storage, platform, logger } = this.options;
+    const { storage, platform, logger, plainTextAllowed } = this.options;
     try {
       if (
         platform === "linux" &&
+        !plainTextAllowed &&
         storage.getSelectedStorageBackend() === PLAIN_TEXT_BACKEND
       ) {
         logger.warn(

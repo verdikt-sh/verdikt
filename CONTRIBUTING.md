@@ -6,7 +6,7 @@ Thank you for helping. This page says how a change gets into Verdikt, from the i
 
 Every change starts as an issue, so that nobody spends time on a pull request that will not land.
 
-- **A bug**: open an issue with the Bug form. Give the steps to reproduce it, what you expected and what happened, and your Verdikt and macOS versions.
+- **A bug**: open an issue with the Bug form. Give the steps to reproduce it, what you expected and what happened, and your Verdikt version and your system with its version.
 - **A feature**: open an issue with the Feature form. Say what you are trying to do and why the app does not let you do it today, before how it should work.
 - **Anything else** that needs a change in the repository, such as docs or tooling: the Other form.
 - **A question or an idea still taking shape**: the Other form too.
@@ -46,7 +46,7 @@ You may write code with a coding agent. What you submit is yours: you read it, y
 
 ### What you need
 
-- macOS or Linux (a glibc distribution such as Ubuntu or Debian). The end-to-end tests run on macOS today.
+- macOS or Linux (a glibc distribution such as Ubuntu or Debian). On Linux, `xvfb-run pnpm test:e2e` runs the end-to-end tests without opening windows on your desktop.
 - [pnpm](https://pnpm.io/installation) 12. pnpm downloads the Node.js version the repo pins on its own. Use pnpm for every package command, even to look a package up with `view`: the repo refuses npm.
 - Docker, for the server in development and the integration tests. Any runtime with a Docker socket works.
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview), to try what starts an agent. The tests use a fake agent and do not need it.

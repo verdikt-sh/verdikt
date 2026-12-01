@@ -14,11 +14,12 @@ import {
   hoverLink,
   linkCard,
   linkUnderMouse,
+  OPENING_MODIFIER,
 } from "./terminal-links.js";
 import { expectTerminalText } from "./terminal-screen.js";
 
 const NOTHING_OPENED_MS = 500;
-const SHOWS_IN_READER = /⌘\s*click\s*shows it in the reader/u;
+const SHOWS_IN_READER = /(⌘|Ctrl)\s*click\s*shows it in the reader/u;
 
 test.afterEach(() => {
   cleanCreatedTasks();
@@ -87,25 +88,25 @@ test("shows a path of the worktree the program prints in the reader on a ⌘-cli
     await page.waitForTimeout(NOTHING_OPENED_MS);
     await expect(reader(page, "a.ts, source")).toHaveCount(0);
 
-    await clickHoveredLink(page, "Meta");
+    await clickHoveredLink(page, OPENING_MODIFIER);
     await expect(reader(page, "a.ts, source")).toBeVisible();
     await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
 
     await printed(page, "src/b.ts(12,5)");
     await hoverLink(page, startOf("src/b.ts(12,5)"));
-    await clickHoveredLink(page, "Meta");
+    await clickHoveredLink(page, OPENING_MODIFIER);
     await expect(reader(page, "b.ts, source")).toBeVisible();
 
     await printed(page, `${worktree}/src/./a.ts`);
     await hoverLink(page, startOf(worktree.slice(0, 12)));
     await expect(linkCard(page)).toContainText(SHOWS_IN_READER);
-    await clickHoveredLink(page, "Meta");
+    await clickHoveredLink(page, OPENING_MODIFIER);
     await expect(reader(page, "a.ts, source")).toBeVisible();
     expect(fake.calls()).toEqual([]);
 
     await printed(page, "src/shot.png");
     await hoverLink(page, startOf("src/shot.png"));
-    await clickHoveredLink(page, "Meta");
+    await clickHoveredLink(page, OPENING_MODIFIER);
     await expect.poll(() => fake.calls().length).toBe(1);
     expect(openedFile(fake, 0)).toBe(realpathSync(picture));
   });
@@ -118,13 +119,13 @@ test("says a path the program prints is not in this task when no such file is th
     await page.waitForTimeout(NOTHING_OPENED_MS);
     await expect(linkCard(page)).toBeHidden();
     await expect(linkUnderMouse(page)).toHaveCount(0);
-    await clickHoveredLink(page, "Meta");
+    await clickHoveredLink(page, OPENING_MODIFIER);
 
     await printed(page, "src/missing.ts");
     await hoverLink(page, startOf("src/missing.ts"));
     await expect(linkCard(page)).toContainText("src/missing.ts");
     await expect(linkUnderMouse(page)).toHaveCount(1);
-    await clickHoveredLink(page, "Meta");
+    await clickHoveredLink(page, OPENING_MODIFIER);
 
     await expect(
       toast(page, "src/missing.ts is not in this task"),

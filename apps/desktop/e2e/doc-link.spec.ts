@@ -150,8 +150,6 @@ function withServer(
 }
 
 test.describe("a document link", () => {
-  test.skip(process.platform !== "darwin", "macOS only for now");
-
   test("opens a colleague's document read only, and logs neither its task nor its path", async () => {
     const server = scripted();
     await withServer(server, async (app, page) => {

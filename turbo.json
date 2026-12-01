@@ -37,7 +37,12 @@
         "VERDIKT_WEB_URL",
         "VERDIKT_USER_DATA_DIR",
         "VERDIKT_E2E_EXECUTABLE",
-        "E2E_PORT"
+        "E2E_PORT",
+        "WAYLAND_DISPLAY",
+        "XDG_CURRENT_DESKTOP",
+        "XDG_SESSION_DESKTOP",
+        "XDG_SESSION_TYPE",
+        "DESKTOP_SESSION"
       ]
     },
     "typecheck": {

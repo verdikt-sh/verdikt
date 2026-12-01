@@ -34,7 +34,7 @@ const SIDEBAR = 260;
 
 const READING = 620;
 
-const LIGHTS = 84;
+const LIGHTS = process.platform === "darwin" ? 84 : 0;
 
 const PLAN = "# The plan\n\n## Rollout\n\nShip it behind a flag.\n";
 
@@ -323,17 +323,15 @@ test("⌘W closes the tab on display, and does nothing without a tab or while th
       );
 
       const closeWindow = await app.evaluate(({ Menu }) => {
-        const file = Menu.getApplicationMenu()?.items.find(
-          (item) => item.label === "File",
-        );
-        const item = file?.submenu?.items.find(
-          (entry) => entry.role === "close",
-        );
+        const item = Menu.getApplicationMenu()
+          ?.items.flatMap((menu) => menu.submenu?.items ?? [])
+          .find((entry) => entry.role === "close");
         return { label: item?.label, accelerator: item?.accelerator };
       });
       expect(closeWindow).toEqual({
         label: "Close Window",
-        accelerator: "Shift+Command+W",
+        accelerator:
+          process.platform === "darwin" ? "Shift+Command+W" : "Ctrl+Shift+Q",
       });
     },
     { env: fakeClaude() },
@@ -397,7 +395,7 @@ test("the tab menu opens a tab full page and closes it", async () => {
       const menu = page.getByRole("menu");
       await expect(menu.getByRole("menuitem")).toHaveText([
         "Open full page",
-        "Close⌘W",
+        `Close${process.platform === "darwin" ? "⌘W" : "Ctrl+Shift+W"}`,
       ]);
       await menu.getByRole("menuitem", { name: "Open full page" }).click();
 

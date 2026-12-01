@@ -31,6 +31,7 @@ type FakeHost = {
   terminalPorts: Map<string, MessagePort>;
   openFails: boolean;
   closeFails: boolean;
+  closeKeepsPort: boolean;
 };
 
 const openPorts: MessagePort[] = [];
@@ -96,7 +97,9 @@ function serveFakeHost(host: FakeHost): MessagePort {
         if (host.closeFails) {
           throw new ORPCError("GENERIC.ARGUMENT_INVALID");
         }
-        host.terminalPorts.get(input.terminalId)?.close();
+        if (!host.closeKeepsPort) {
+          host.terminalPorts.get(input.terminalId)?.close();
+        }
         return null;
       }),
     },
@@ -158,6 +161,7 @@ function newHost(): FakeHost {
     terminalPorts: new Map(),
     openFails: false,
     closeFails: false,
+    closeKeepsPort: false,
   };
 }
 
@@ -426,6 +430,42 @@ describe("openTerminal", () => {
     });
 
     expect(output).toEqual(["meanwhile"]);
+  });
+
+  it("keeps its port, once the host answered the close, until the program's exit arrives", async () => {
+    const host = { ...newHost(), closeKeepsPort: true };
+    const terminal = await open(host);
+    const port = hostPortOf(host, terminal);
+    const closed = closeOf(port);
+    const exited = vi.fn();
+    terminal.onExit(exited);
+
+    const closing = terminal.close();
+    await vi.waitFor(() => {
+      expect(host.events).toContain("close");
+    });
+    expect(closed).not.toHaveBeenCalled();
+    port.postMessage({ exit: { code: null, signal: "SIGTERM" } });
+    await closing;
+
+    expect(exited).toHaveBeenCalledWith({ code: null, signal: "SIGTERM" });
+    await vi.waitFor(() => {
+      expect(closed).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("closes its port a second after the host answered the close, when no exit comes", async () => {
+    const host = { ...newHost(), closeKeepsPort: true };
+    const terminal = await open(host);
+    const closed = closeOf(hostPortOf(host, terminal));
+    const started = performance.now();
+
+    await terminal.close();
+
+    expect(performance.now() - started).toBeGreaterThanOrEqual(900);
+    await vi.waitFor(() => {
+      expect(closed).toHaveBeenCalledOnce();
+    });
   });
 
   it("closes its port even when the host fails to close the terminal", async () => {

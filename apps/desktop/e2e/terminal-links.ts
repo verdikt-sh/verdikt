@@ -6,6 +6,12 @@ const HOVER_BEFORE_CLICK_MS = 500;
 
 export type ClickModifier = "Meta" | "Control";
 
+export const OPENING_MODIFIER: ClickModifier =
+  process.platform === "darwin" ? "Meta" : "Control";
+
+export const OTHER_MODIFIER: ClickModifier =
+  process.platform === "darwin" ? "Control" : "Meta";
+
 export function linkCard(page: Page): Locator {
   return page.getByRole("tooltip");
 }

@@ -15,6 +15,7 @@ if (channelName === "test" && !testBuild) {
   );
 }
 const updateUrl = process.env.VERDIKT_UPDATE_URL;
+const executableName = channel.productName.toLowerCase().replaceAll(" ", "-");
 const arch = process.env.VERDIKT_TARGET_ARCH ?? process.arch;
 const notarize = Boolean(
   process.env.APPLE_TEAM_ID &&
@@ -24,7 +25,11 @@ const notarize = Boolean(
 module.exports = {
   appId: channel.appId,
   productName: channel.productName,
-  extraMetadata: { productName: channel.productName },
+  extraMetadata: {
+    productName: channel.productName,
+    homepage: "https://github.com/verdikt-sh/verdikt",
+    desktopName: `${executableName}.desktop`,
+  },
   protocols: [{ name: channel.productName, schemes: [channel.scheme] }],
   copyright: "Copyright © Verdikt contributors",
   directories: {
@@ -73,6 +78,27 @@ module.exports = {
   },
   dmg: {
     writeUpdateInfo: false,
+  },
+  linux: {
+    category: "Development",
+    executableName,
+    artifactName: "${productName}-${version}-${arch}.${ext}",
+    icon: "build/icon.png",
+    synopsis: "Runs coding agents on your machine",
+    description:
+      "Verdikt runs coding agents on your machine, one worktree per task, and shares their work with your organisation.",
+    target: [{ target: "deb", arch: [arch] }],
+    syncDesktopName: true,
+    desktop: {
+      entry: {
+        StartupWMClass: executableName,
+      },
+    },
+  },
+  deb: {
+    packageName: executableName,
+    packageCategory: "devel",
+    maintainer: "Verdikt contributors",
   },
   publish: updateUrl ? [{ provider: "generic", url: updateUrl }] : null,
 };

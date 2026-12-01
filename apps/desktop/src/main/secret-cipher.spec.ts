@@ -82,11 +82,12 @@ describe("SecretCipher", () => {
     platform = "darwin";
   });
 
-  function cipher(): SecretCipher {
+  function cipher(plainTextAllowed = false): SecretCipher {
     return new SecretCipher({
       storage,
       platform,
       logger: recordingLogger(entries),
+      plainTextAllowed,
     });
   }
 
@@ -134,6 +135,15 @@ describe("SecretCipher", () => {
     await expect(
       cipher().answer(request("encrypt", PLAIN)),
     ).resolves.toMatchObject({ text: null });
+  });
+
+  it("keeps a secret in plain text on Linux only for a launch under test, as macOS tests keep it in the mock keychain", async () => {
+    platform = "linux";
+    storage.backend = "basic_text";
+
+    await expect(
+      cipher(true).answer(request("encrypt", PLAIN)),
+    ).resolves.not.toMatchObject({ text: null });
   });
 
   it("reads the backend only on Linux", async () => {

@@ -105,8 +105,6 @@ function isAlive(pid: number): boolean {
 }
 
 test.describe("the login shell's environment in the real app", () => {
-  test.skip(process.platform !== "darwin", "macOS only for now");
-
   test("reaches an agent, through what a .zshrc prints, and no secret reaches the disk", async () => {
     const at = scene();
     writeShell(

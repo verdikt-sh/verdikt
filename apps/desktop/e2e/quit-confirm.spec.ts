@@ -11,7 +11,7 @@ import { alive, hardKill, reportedArgv } from "@repo/host/test/process-probe";
 import { QUIT_REQUEST_MESSAGE } from "@repo/sdk/electron-bridge";
 
 import { fakeClaudeState } from "./fake-claude.js";
-import { withApp } from "./launch-app.js";
+import { MACOS_TAG, withApp } from "./launch-app.js";
 import type { ScriptRepo } from "./script-tasks.js";
 import { openOrganization } from "./server-screen.js";
 import { sessionRow, sessionTerminal } from "./session-screen.js";
@@ -62,6 +62,19 @@ function windowCount(app: ElectronApplication): Promise<number> {
   return app.evaluate(
     ({ BrowserWindow }) => BrowserWindow.getAllWindows().length,
   );
+}
+
+const AFTER_THE_LAST_WINDOW =
+  process.platform === "darwin" ? "running" : "quit";
+
+async function afterClosing(
+  app: ElectronApplication,
+  main: ChildProcess,
+): Promise<"open" | "running" | "quit"> {
+  if (hasExited(main)) {
+    return "quit";
+  }
+  return (await windowCount(app).catch(() => 0)) === 0 ? "running" : "open";
 }
 
 async function recordQuestions(page: Page): Promise<string[]> {
@@ -158,65 +171,72 @@ test("quitting from Settings while a session works asks first, and Keep working 
   });
 });
 
-test("closing the window while a session works asks first: Keep working keeps the window and its agent, a reload asks nothing, Close window stops the agent and keeps the app", async () => {
+test(
+  "closing the window while a session works asks first: Keep working keeps the window and its agent, a reload asks nothing, Close window stops the agent and keeps the app on macOS",
+  { tag: MACOS_TAG },
+  async () => {
+    await withApp(test.info().outputPath("user-data"), async (app) => {
+      const page = await app.firstWindow();
+      const main = app.process();
+      scratch.push(await startHookedSession(app, page, TITLE));
+      await typeHook(page, "UserPromptSubmit", { prompt: TITLE });
+      await expect(glyphOf(sessionRow(page, TITLE))).toHaveAccessibleName(
+        "Working",
+      );
+      const claude = claudePids();
+      await expect(terminalInput(page)).toBeFocused();
+
+      await askToCloseTheWindow(app);
+
+      const dialog = closeDialog(page);
+      await expect(dialog).toBeVisible();
+      await expect(
+        dialog.getByRole("heading", {
+          name: "Close the window while 1 agent is working?",
+        }),
+      ).toBeVisible();
+      await expect(dialog).toContainText(
+        "Closing the window stops them in the middle of their turn.",
+      );
+      await expect(
+        dialog
+          .getByRole("list", { name: "Working sessions" })
+          .getByRole("listitem"),
+      ).toHaveText([`${TITLE}${TITLE}`]);
+      await expect(
+        dialog.getByRole("button", { name: "Keep working" }),
+      ).toBeFocused();
+
+      await dialog.getByRole("button", { name: "Keep working" }).click();
+
+      await expect(dialog).toHaveCount(0);
+      await expect(terminalInput(page)).toBeFocused();
+      expect(await windowCount(app)).toBe(1);
+      expect(alive(claude)).toEqual(claude);
+
+      await page.reload();
+      await expect(glyphOf(sessionRow(page, TITLE))).toHaveAccessibleName(
+        "Working",
+      );
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(alive(claude)).toEqual(claude);
+
+      await askToCloseTheWindow(app);
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: /^Close window/u }).click();
+
+      await expect
+        .poll(() => afterClosing(app, main))
+        .toBe(AFTER_THE_LAST_WINDOW);
+      await expect.poll(() => alive(claude)).toEqual([]);
+    });
+  },
+);
+
+test("closing the window with no session working asks nothing and stops the agents, and quits the app off macOS", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
-    scratch.push(await startHookedSession(app, page, TITLE));
-    await typeHook(page, "UserPromptSubmit", { prompt: TITLE });
-    await expect(glyphOf(sessionRow(page, TITLE))).toHaveAccessibleName(
-      "Working",
-    );
-    const claude = claudePids();
-    await expect(terminalInput(page)).toBeFocused();
-
-    await askToCloseTheWindow(app);
-
-    const dialog = closeDialog(page);
-    await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole("heading", {
-        name: "Close the window while 1 agent is working?",
-      }),
-    ).toBeVisible();
-    await expect(dialog).toContainText(
-      "Closing the window stops them in the middle of their turn.",
-    );
-    await expect(
-      dialog
-        .getByRole("list", { name: "Working sessions" })
-        .getByRole("listitem"),
-    ).toHaveText([`${TITLE}${TITLE}`]);
-    await expect(
-      dialog.getByRole("button", { name: "Keep working" }),
-    ).toBeFocused();
-
-    await dialog.getByRole("button", { name: "Keep working" }).click();
-
-    await expect(dialog).toHaveCount(0);
-    await expect(terminalInput(page)).toBeFocused();
-    expect(await windowCount(app)).toBe(1);
-    expect(alive(claude)).toEqual(claude);
-
-    await page.reload();
-    await expect(glyphOf(sessionRow(page, TITLE))).toHaveAccessibleName(
-      "Working",
-    );
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(alive(claude)).toEqual(claude);
-
-    await askToCloseTheWindow(app);
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: /^Close window/u }).click();
-
-    await expect.poll(() => windowCount(app)).toBe(0);
-    await expect.poll(() => alive(claude)).toEqual([]);
-    expect(hasExited(app.process())).toBe(false);
-  });
-});
-
-test("closing the window with no session working asks nothing and stops the agents", async () => {
-  await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await app.firstWindow();
+    const main = app.process();
     scratch.push(await startHookedSession(app, page, TITLE));
     const claude = claudePids();
     let asked = false;
@@ -231,11 +251,10 @@ test("closing the window with no session working asks nothing and stops the agen
     await askToCloseTheWindow(app);
 
     await expect
-      .poll(() => windowCount(app), { timeout: QUIT_PROMPTLY_MS })
-      .toBe(0);
+      .poll(() => afterClosing(app, main), { timeout: QUIT_PROMPTLY_MS })
+      .toBe(AFTER_THE_LAST_WINDOW);
     expect(asked).toBe(false);
     await expect.poll(() => alive(claude)).toEqual([]);
-    expect(hasExited(app.process())).toBe(false);
   });
 });
 

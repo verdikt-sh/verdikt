@@ -209,6 +209,7 @@ function start(): void {
     storage: safeStorage,
     platform: process.platform,
     logger,
+    plainTextAllowed: underTest,
   });
   supervisor.onSecretRequest((request) => {
     void secretCipher.answer(request).then((answer) => {

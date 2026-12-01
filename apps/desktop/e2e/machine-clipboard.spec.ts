@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 
 import { expect, test } from "@playwright/test";
 
+import { MACOS_TAG } from "./launch-app.js";
 import {
   type ClipboardItems,
   holdMachineClipboard,
@@ -35,46 +36,50 @@ function deadPid(): number {
   return child.pid;
 }
 
-test.describe("the machine's clipboard around e2e runs", () => {
-  test.skip(
-    process.platform !== "darwin",
-    "the run keeps the clipboard on macOS only, the developer's machine",
-  );
+test.describe(
+  "the machine's clipboard around e2e runs",
+  { tag: MACOS_TAG },
+  () => {
+    test.skip(
+      process.platform !== "darwin",
+      "the run keeps the clipboard on macOS only, the developer's machine",
+    );
 
-  test("comes back with every item and type it held once the last of two overlapping runs ends", () => {
-    const claims = test.info().outputPath("claims");
-    writeMachineClipboard(DEVELOPERS);
+    test("comes back with every item and type it held once the last of two overlapping runs ends", () => {
+      const claims = test.info().outputPath("claims");
+      writeMachineClipboard(DEVELOPERS);
 
-    holdMachineClipboard(claims, process.pid);
-    holdMachineClipboard(claims, process.ppid);
-    writeMachineClipboard(A_TEST_COPY);
+      holdMachineClipboard(claims, process.pid);
+      holdMachineClipboard(claims, process.ppid);
+      writeMachineClipboard(A_TEST_COPY);
 
-    releaseMachineClipboard(claims, process.pid);
-    expect(readMachineClipboard()).toEqual(A_TEST_COPY);
-    releaseMachineClipboard(claims, process.ppid);
-    expect(readMachineClipboard()).toEqual(DEVELOPERS);
-  });
+      releaseMachineClipboard(claims, process.pid);
+      expect(readMachineClipboard()).toEqual(A_TEST_COPY);
+      releaseMachineClipboard(claims, process.ppid);
+      expect(readMachineClipboard()).toEqual(DEVELOPERS);
+    });
 
-  test("is kept afresh by a run that starts after one that died without putting it back", () => {
-    const claims = test.info().outputPath("claims");
-    writeMachineClipboard(A_TEST_COPY);
-    holdMachineClipboard(claims, deadPid());
-    writeMachineClipboard(DEVELOPERS);
+    test("is kept afresh by a run that starts after one that died without putting it back", () => {
+      const claims = test.info().outputPath("claims");
+      writeMachineClipboard(A_TEST_COPY);
+      holdMachineClipboard(claims, deadPid());
+      writeMachineClipboard(DEVELOPERS);
 
-    holdMachineClipboard(claims, process.pid);
-    writeMachineClipboard(A_TEST_COPY);
-    releaseMachineClipboard(claims, process.pid);
+      holdMachineClipboard(claims, process.pid);
+      writeMachineClipboard(A_TEST_COPY);
+      releaseMachineClipboard(claims, process.pid);
 
-    expect(readMachineClipboard()).toEqual(DEVELOPERS);
-  });
+      expect(readMachineClipboard()).toEqual(DEVELOPERS);
+    });
 
-  test("an empty clipboard comes back empty", () => {
-    const claims = test.info().outputPath("claims");
-    writeMachineClipboard([]);
-    holdMachineClipboard(claims, process.pid);
-    writeMachineClipboard(A_TEST_COPY);
-    releaseMachineClipboard(claims, process.pid);
+    test("an empty clipboard comes back empty", () => {
+      const claims = test.info().outputPath("claims");
+      writeMachineClipboard([]);
+      holdMachineClipboard(claims, process.pid);
+      writeMachineClipboard(A_TEST_COPY);
+      releaseMachineClipboard(claims, process.pid);
 
-    expect(readMachineClipboard()).toEqual([]);
-  });
-});
+      expect(readMachineClipboard()).toEqual([]);
+    });
+  },
+);

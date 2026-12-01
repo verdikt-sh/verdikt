@@ -103,8 +103,11 @@ test("after it connects again, the sidebar's foot says Synced only once this dev
     await workElsewhere(server);
 
     await withApp(userData, async (app) => {
-      await app.context().addInitScript(watchSyncedBeforeRenamed, RENAMED);
-      const page = await firstWindowSeenBy(app, WATCHED);
+      const page = await firstWindowSeenBy(app, {
+        mark: WATCHED,
+        install: (opened) =>
+          opened.addInitScript(watchSyncedBeforeRenamed, RENAMED),
+      });
       await expect(syncStatus(page)).toHaveText("Synced", {
         timeout: PULLS_A_LOT,
       });

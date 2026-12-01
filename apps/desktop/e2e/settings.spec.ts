@@ -11,7 +11,7 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 import { cleanCreatedTasks, goBackTo, openTaskShell } from "./created-task.js";
 import { fakeShellEnv, installFakeClaude } from "./fake-claude.js";
 import { type KeyEvent, sendKeys, shortcut } from "./key-events.js";
-import { withApp } from "./launch-app.js";
+import { MACOS_TAG, withApp } from "./launch-app.js";
 import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
 
 const APP_URL = "verdikt-app://app/";
@@ -168,34 +168,41 @@ test("the effort picked in Settings is the one New task proposes, and an effort 
   });
 });
 
-test("Shortcuts lists the eighteen fixed shortcuts, About the version and its channel", async () => {
-  await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await openApp(app);
-    await openSettings(app, page, "organization");
-    const nav = page.getByRole("navigation", { name: "Settings" });
+test(
+  "Shortcuts lists the fixed shortcuts of the platform, About the version and its channel",
+  { tag: MACOS_TAG },
+  async () => {
+    await withApp(test.info().outputPath("user-data"), async (app) => {
+      const page = await openApp(app);
+      await openSettings(app, page, "organization");
+      const nav = page.getByRole("navigation", { name: "Settings" });
 
-    await nav.getByRole("link", { name: "Shortcuts" }).click();
-    const shortcuts = page.getByRole("list", { name: "Shortcuts" });
-    await expect(shortcuts.getByRole("listitem")).toHaveCount(18);
-    await expect(
-      page.getByText("Every ⌘ shortcut also works while Claude has focus", {
-        exact: false,
-      }),
-    ).toBeVisible();
+      await nav.getByRole("link", { name: "Shortcuts" }).click();
+      const shortcuts = page.getByRole("list", { name: "Shortcuts" });
+      await expect(shortcuts.getByRole("listitem")).toHaveCount(
+        process.platform === "darwin" ? 18 : 20,
+      );
+      await expect(
+        page.getByText(
+          `Every ${process.platform === "darwin" ? "⌘" : "Ctrl"} shortcut also works while Claude has focus`,
+          { exact: false },
+        ),
+      ).toBeVisible();
 
-    await nav.getByRole("link", { name: "About" }).click();
-    const { version, packaged } = await app.evaluate(
-      ({ app: electronApp }) => ({
-        version: electronApp.getVersion(),
-        packaged: electronApp.isPackaged,
-      }),
-    );
-    const channel = packaged ? "test" : "dev";
-    await expect(
-      page.getByText(`Version ${version} · ${channel} channel`),
-    ).toBeVisible();
-  });
-});
+      await nav.getByRole("link", { name: "About" }).click();
+      const { version, packaged } = await app.evaluate(
+        ({ app: electronApp }) => ({
+          version: electronApp.getVersion(),
+          packaged: electronApp.isPackaged,
+        }),
+      );
+      const channel = packaged ? "test" : "dev";
+      await expect(
+        page.getByText(`Version ${version} · ${channel} channel`),
+      ).toBeVisible();
+    });
+  },
+);
 
 test("⌘, opens Settings while the terminal has focus, Esc goes back to the task, and the terminal keeps its output across a visit to Settings", async () => {
   await withApp(

@@ -22,6 +22,8 @@ export type ToPage = string | { snapshot: string } | { exit: TerminalExit };
 
 export type ToPty = string | number | { visible: boolean };
 
+const EXIT_AFTER_CLOSE_MS = 1000;
+
 export type OpenTerminalOptions = TerminalSize & {
   program: TerminalProgram;
   cwd: string | null;
@@ -109,6 +111,7 @@ class TerminalChannel implements TerminalHandle {
   private portClosed = false;
   private wasLost = false;
   private closing = false;
+  private readonly ended = Promise.withResolvers<void>();
 
   public constructor(
     public readonly terminalId: string,
@@ -120,6 +123,7 @@ class TerminalChannel implements TerminalHandle {
     });
     port.addEventListener("close", () => {
       this.portClosed = true;
+      this.ended.resolve();
       if (this.exit === null && !this.closing) {
         this.wasLost = true;
         this.lost.emit(null);
@@ -198,8 +202,21 @@ class TerminalChannel implements TerminalHandle {
       await this.connection.client.terminal.close({
         terminalId: this.terminalId,
       });
+      await this.exitOrTimeout();
     } finally {
       this.port.close();
+    }
+  }
+
+  private async exitOrTimeout(): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, EXIT_AFTER_CLOSE_MS);
+    });
+    try {
+      await Promise.race([this.ended.promise, timeout]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -230,6 +247,7 @@ class TerminalChannel implements TerminalHandle {
     }
     this.exit = frame.exit;
     this.exits.emit(frame.exit);
+    this.ended.resolve();
   }
 
   private deliverHeld(): void {

@@ -55,7 +55,7 @@ A behaviour test that fails because the machine is loaded is repaired, by waitin
 
 ## The CI
 
-`.github/workflows/ci.yml` runs on each push to a pull request and to `main`, the same commands as on your machine (ADR-0115, ADR-0116, ADR-0151):
+`.github/workflows/ci.yml` runs on each push to a pull request and to `main`, the same commands as on your machine (ADR-0115, ADR-0116, ADR-0150, ADR-0151):
 
 | Job                | Runner | What runs                                                                                                                                                     |
 | ------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -63,7 +63,8 @@ A behaviour test that fails because the machine is loaded is repaired, by waitin
 | ADR numbers        | Linux  | `pnpm lint:adr`'s script alone; when it fails on a pull request of this repository, `adr-fix.yml` renumbers the colliding ADRs (ADR-0140)                     |
 | unit tests         | Linux  | `pnpm test`, with `VERDIKT_TEST_MAX_WORKERS=100%`                                                                                                             |
 | integration tests  | Linux  | `pnpm test:integration`, `pnpm test:compose`, then measures the built server's boot, which never blocks and keeps its figure as an artifact                   |
-| end-to-end core    | macOS  | `pnpm test:e2e` against a Homebrew Postgres; a failed test is retried twice, and the results of a failed run are kept as an artifact for 14 days              |
+| end-to-end core    | Linux  | `xvfb-run pnpm test:e2e` against a Testcontainers Postgres; a failed test is retried twice, and the results of a failed run are kept for 14 days              |
+| end-to-end macOS   | macOS  | the specs tagged `@macos` against a Homebrew Postgres, then `test:e2e:packaged:tagged` on the packaged app (ADR-0150)                                         |
 | performance        | macOS  | `pnpm perf` without the server; ci-ok does not need it; never red, a failed spec shows in the report (ADR-0143); keeps the figures as artifacts               |
 | bundle size        | Linux  | builds the web app and measures its initial bundle's gzip size (`apps/web/.size-limit.ts`); no ceiling, never blocks; fails if it measures nothing (ADR-0142) |
 | performance report | Linux  | `scripts/perf/report.mts` merges the figures and compares them with `main`'s recent runs; on `main`, they join the history on `gh-pages` (ADR-0141)           |

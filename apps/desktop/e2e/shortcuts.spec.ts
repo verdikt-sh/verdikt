@@ -29,7 +29,7 @@ import {
   sendKeys,
   shortcut,
 } from "./key-events.js";
-import { withApp } from "./launch-app.js";
+import { LINUX_TAG, withApp } from "./launch-app.js";
 import { mockupTaskId, mockupTasks } from "./mockup-tasks.js";
 import { heading } from "./new-task-screen.js";
 import type { ScriptRepo } from "./script-tasks.js";
@@ -575,46 +575,50 @@ test("with the terminal focused, ⌘W and ⇧⌘↵ do nothing and send the shel
   );
 });
 
-test("on Linux, Ctrl+Shift+V pastes into the terminal and Ctrl+Shift+C copies its selection, sending the shell neither key", async () => {
-  test.skip(
-    process.platform !== "linux",
-    "macOS copies and pastes through its Edit menu",
-  );
-  await withApp(
-    test.info().outputPath("user-data"),
-    async (app) => {
-      const page = await openApp(app);
-      await openTaskShell(app, page);
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
-      await app.evaluate(({ clipboard }) => clipboard.writeText("pasted"));
+test(
+  "on Linux, Ctrl+Shift+V pastes into the terminal and Ctrl+Shift+C copies its selection, sending the shell neither key",
+  { tag: LINUX_TAG },
+  async () => {
+    test.skip(
+      process.platform !== "linux",
+      "macOS copies and pastes through its Edit menu",
+    );
+    await withApp(
+      test.info().outputPath("user-data"),
+      async (app) => {
+        const page = await openApp(app);
+        await openTaskShell(app, page);
+        await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+        await app.evaluate(({ clipboard }) => clipboard.writeText("pasted"));
 
-      await sendKeys(app, [...shortcut("paste-in-terminal"), ...ENTER]);
-      await expectTerminalText(page, "echo:pasted");
+        await sendKeys(app, [...shortcut("paste-in-terminal"), ...ENTER]);
+        await expectTerminalText(page, "echo:pasted");
 
-      const screen = page.locator(".xterm-screen");
-      const box = await screen.boundingBox();
-      const rows = await terminalScreen(page).locator("> div").all();
-      const texts = await Promise.all(rows.map((row) => row.textContent()));
-      const line = texts.findIndex((text) => text?.startsWith("echo:pasted"));
-      expect(box).not.toBeNull();
-      expect(line).toBeGreaterThanOrEqual(0);
-      const rowHeight = (box?.height ?? 0) / rows.length;
-      await page.mouse.dblclick(
-        (box?.x ?? 0) + 4,
-        (box?.y ?? 0) + rowHeight * (line + 0.5),
-      );
-      await app.evaluate(({ clipboard }) => {
-        clipboard.clear();
-      });
-      await sendKeys(app, shortcut("copy-in-terminal"));
+        const screen = page.locator(".xterm-screen");
+        const box = await screen.boundingBox();
+        const rows = await terminalScreen(page).locator("> div").all();
+        const texts = await Promise.all(rows.map((row) => row.textContent()));
+        const line = texts.findIndex((text) => text?.startsWith("echo:pasted"));
+        expect(box).not.toBeNull();
+        expect(line).toBeGreaterThanOrEqual(0);
+        const rowHeight = (box?.height ?? 0) / rows.length;
+        await page.mouse.dblclick(
+          (box?.x ?? 0) + 4,
+          (box?.y ?? 0) + rowHeight * (line + 0.5),
+        );
+        await app.evaluate(({ clipboard }) => {
+          clipboard.clear();
+        });
+        await sendKeys(app, shortcut("copy-in-terminal"));
 
-      await expect
-        .poll(() => app.evaluate(({ clipboard }) => clipboard.readText()))
-        .toBe("echo:pasted");
-      await page.keyboard.type("alive");
-      await sendKeys(app, ENTER);
-      await expectTerminalText(page, "echo:alive");
-    },
-    { env: fakeShell() },
-  );
-});
+        await expect
+          .poll(() => app.evaluate(({ clipboard }) => clipboard.readText()))
+          .toBe("echo:pasted");
+        await page.keyboard.type("alive");
+        await sendKeys(app, ENTER);
+        await expectTerminalText(page, "echo:alive");
+      },
+      { env: fakeShell() },
+    );
+  },
+);

@@ -19,7 +19,7 @@ import {
   laterWritten,
   linesWritten,
 } from "./fake-claude.js";
-import { PACKAGED_TAG, TIMING_TAG, withApp } from "./launch-app.js";
+import { MACOS_TAG, PACKAGED_TAG, TIMING_TAG, withApp } from "./launch-app.js";
 import { lastPid, numberField, pidsSaying, waitForLine } from "./log-files.js";
 import { heading } from "./new-task-screen.js";
 import { withPageAfterCrash } from "./renderer-crash.js";
@@ -570,32 +570,36 @@ test.describe("a terminal whose page went away", () => {
     );
   });
 
-  test("reaps the program at once when the window closes, and the app stays", async () => {
-    test.skip(process.platform !== "darwin", "only macOS keeps the app");
-    const { stateFile, env } = fakeClaude("echo");
-    const userData = test.info().outputPath("user-data");
-    await withApp(
-      userData,
-      async (app) => {
-        const page = await app.firstWindow();
-        await ready(page);
-        const terminalId = await openProbedTerminal(page);
-        await expectEcho(page, terminalId, "before");
-        const agent = ptyPid(stateFile);
-        const host = lastPid(userData, "host ready");
+  test(
+    "reaps the program at once when the window closes, and the app stays",
+    { tag: MACOS_TAG },
+    async () => {
+      test.skip(process.platform !== "darwin", "only macOS keeps the app");
+      const { stateFile, env } = fakeClaude("echo");
+      const userData = test.info().outputPath("user-data");
+      await withApp(
+        userData,
+        async (app) => {
+          const page = await app.firstWindow();
+          await ready(page);
+          const terminalId = await openProbedTerminal(page);
+          await expectEcho(page, terminalId, "before");
+          const agent = ptyPid(stateFile);
+          const host = lastPid(userData, "host ready");
 
-        await app.evaluate(({ BrowserWindow }) => {
-          BrowserWindow.getAllWindows()[0]?.close();
-        });
+          await app.evaluate(({ BrowserWindow }) => {
+            BrowserWindow.getAllWindows()[0]?.close();
+          });
 
-        await expect
-          .poll(() => alive([agent]), { timeout: WITHIN_GRACE_MS })
-          .toEqual([]);
-        expect(alive([host])).toEqual([host]);
-      },
-      { env: env },
-    );
-  });
+          await expect
+            .poll(() => alive([agent]), { timeout: WITHIN_GRACE_MS })
+            .toEqual([]);
+          expect(alive([host])).toEqual([host]);
+        },
+        { env: env },
+      );
+    },
+  );
 });
 
 test.describe("the pty process", () => {

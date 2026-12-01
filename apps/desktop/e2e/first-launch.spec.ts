@@ -57,8 +57,10 @@ function watchForTheShell(record: string): void {
 }
 
 async function openFirstWindow(app: ElectronApplication): Promise<Page> {
-  await app.context().addInitScript(watchForTheShell, SHELL_SEEN);
-  return firstWindowSeenBy(app, SHELL_SEEN);
+  return firstWindowSeenBy(app, {
+    mark: SHELL_SEEN,
+    install: (opened) => opened.addInitScript(watchForTheShell, SHELL_SEEN),
+  });
 }
 
 function shellSeen(page: Page): Promise<boolean> {
