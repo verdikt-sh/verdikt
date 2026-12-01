@@ -37,7 +37,7 @@ afterEach(() => {
 
 describe("closeWindowAccelerator", () => {
   it("moves Close Window to ⇧⌘W when a shortcut that acts replaces it", () => {
-    expect(closeWindowAccelerator([closeTab({ acts: true })])).toBe(
+    expect(closeWindowAccelerator([closeTab({ acts: true })], "darwin")).toBe(
       "Shift+Command+W",
     );
   });
@@ -54,7 +54,11 @@ describe("closeWindowAccelerator", () => {
   });
 
   it("moves it for the registry, where ⌘W closes the tab", () => {
-    expect(closeWindowAccelerator(SHORTCUTS)).toBe("Shift+Command+W");
+    expect(closeWindowAccelerator(SHORTCUTS, "darwin")).toBe("Shift+Command+W");
+  });
+
+  it("moves it to Ctrl+Shift+Q on Linux, so that Ctrl+W, which closes a tab elsewhere, never quits the app", () => {
+    expect(closeWindowAccelerator(SHORTCUTS, "linux")).toBe("Ctrl+Shift+Q");
   });
 });
 
@@ -74,5 +78,16 @@ describe("buildAppMenu", () => {
 
     expect(menuItems()).toContainEqual({ role: "fileMenu" });
     expect(menuItems().some((item) => item.label === "File")).toBe(false);
+  });
+
+  it("writes the Window menu on Linux, with Close Window on Ctrl+Shift+Q", () => {
+    onPlatform("linux");
+
+    const window = menuItems().find((item) => item.label === "Window");
+
+    expect(window?.submenu).toEqual([
+      { role: "minimize" },
+      { role: "close", accelerator: "Ctrl+Shift+Q", label: "Close Window" },
+    ]);
   });
 });

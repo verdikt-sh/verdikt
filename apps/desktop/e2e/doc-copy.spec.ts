@@ -11,7 +11,7 @@ import {
 
 import { openDocument } from "./comments-screen.js";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
-import { chord, sendKeys } from "./key-events.js";
+import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import {
@@ -95,12 +95,12 @@ function expectFile(path: string, text: string): void {
 async function copiedByShortcut(
   app: ElectronApplication,
   page: Page,
-  keys: Parameters<typeof chord>[1],
+  id: "copy-contents" | "copy-path",
 ): Promise<string> {
   await app.evaluate(({ clipboard }) => {
     clipboard.clear();
   });
-  await sendKeys(app, chord("c", keys));
+  await sendKeys(app, shortcut(id));
   await expect(copyButton(page).locator("svg.lucide-check")).toBeVisible();
   await expect.poll(() => clipboardText(app)).not.toBe("");
   return await clipboardText(app);
@@ -156,11 +156,11 @@ test.describe("copying a document", () => {
         await openDocument(shown, "plan.md");
         await reader(shown, "plan.md").focus();
 
-        const contents = await copiedByShortcut(app, shown, ["meta", "shift"]);
+        const contents = await copiedByShortcut(app, shown, "copy-contents");
         await expect(
           copyButton(shown).locator("svg.lucide-copy"),
         ).toBeVisible();
-        const absolute = await copiedByShortcut(app, shown, ["meta", "alt"]);
+        const absolute = await copiedByShortcut(app, shown, "copy-path");
 
         expect(contents).toBe(PLAN);
         expect(absolute.startsWith(created.worktree)).toBe(true);

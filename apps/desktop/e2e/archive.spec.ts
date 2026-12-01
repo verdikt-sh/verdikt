@@ -19,7 +19,7 @@ import { alive, hardKill, reportedArgv } from "@repo/host/test/process-probe";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { fakeClaudeState } from "./fake-claude.js";
 import { git } from "./git-repo.js";
-import { chord, sendKeys } from "./key-events.js";
+import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
@@ -246,7 +246,7 @@ test("a task archives from its “…” menu and from ⌘K, says nothing is los
     await expect(dialog).toContainText("is kept.");
     await expect(dialog).not.toContainText("uncommitted");
     await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
-    await page.keyboard.press("Meta+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
 
     await expect(dialog).toHaveCount(0);
     await expect(taskRow(page, "Draft the notes")).toHaveCount(0);
@@ -254,7 +254,7 @@ test("a task archives from its “…” menu and from ⌘K, says nothing is los
     await expect.poll(() => existsSync(second.worktree)).toBe(false);
     expect(existsSync(first.worktree)).toBe(true);
 
-    await sendKeys(app, chord("k", ["meta"]));
+    await sendKeys(app, shortcut("command-menu"));
     const menu = page.getByRole("dialog", { name: "Command menu" });
     await expect(menu).toBeVisible();
     await page.getByRole("combobox").fill("Archive");

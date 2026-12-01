@@ -119,7 +119,9 @@ function fitWhenNeeded(term: Terminal, fit: StableCellFit): boolean {
 function guardOutput(
   term: Terminal,
   callbacks: XtermCallbacks,
-): Pick<Xterm, "write" | "writeSnapshot" | "forgetProgram" | "dispose"> {
+): Pick<Xterm, "write" | "writeSnapshot" | "forgetProgram" | "dispose"> & {
+  copy: (text: string) => void;
+} {
   let pendingSnapshots = 0;
   let pasting = false;
   let programsForgotten = 0;
@@ -194,6 +196,7 @@ function guardOutput(
         programsForgotten -= 1;
       });
     },
+    copy,
     dispose() {
       container?.removeEventListener("paste", onPaste, { capture: true });
       clipboard.dispose();
@@ -217,7 +220,15 @@ export function createXterm(
   });
   term.open(container);
   const output = guardOutput(term, callbacks);
-  term.attachCustomKeyEventHandler(keyHandler(platform));
+  term.attachCustomKeyEventHandler(
+    keyHandler(platform, {
+      copy: () => {
+        if (term.hasSelection()) {
+          output.copy(term.getSelection());
+        }
+      },
+    }),
+  );
   const links = attachLinks(term, { callbacks, platform });
   const wheel = attachSgrWheel(term);
   const search = new SearchAddon({ highlightLimit: FIND_HIGHLIGHT_LIMIT });

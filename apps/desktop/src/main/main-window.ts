@@ -47,7 +47,7 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
           titleBarStyle: "hiddenInset",
           trafficLightPosition: TRAFFIC_LIGHT_POSITION,
         }
-      : {}),
+      : { autoHideMenuBar: true }),
     ...(options.inactive
       ? {
           x: OFF_SCREEN_POSITION,

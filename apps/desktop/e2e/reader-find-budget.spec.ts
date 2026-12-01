@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
-import { sendKeys, chord } from "./key-events.js";
+import { sendKeys, shortcut } from "./key-events.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import {
@@ -58,7 +58,7 @@ test(
         await terminalTookTheFocus(page);
         await taskDocumentRow(page, "research.md").getByRole("link").click();
         await expect(reader(page, "research.md")).toBeVisible();
-        await sendKeys(app, chord("f", ["meta"]));
+        await sendKeys(app, shortcut("find"));
         const bar = taskPanel(page).getByRole("search");
         await expect(bar.getByRole("textbox")).toBeFocused();
         await bar

@@ -36,6 +36,11 @@ function deadPid(): number {
 }
 
 test.describe("the machine's clipboard around e2e runs", () => {
+  test.skip(
+    process.platform !== "darwin",
+    "the run keeps the clipboard on macOS only, the developer's machine",
+  );
+
   test("comes back with every item and type it held once the last of two overlapping runs ends", () => {
     const claims = test.info().outputPath("claims");
     writeMachineClipboard(DEVELOPERS);

@@ -135,7 +135,7 @@ async function comment(
     composer.getByRole("textbox", { name: "Comment" }),
   ).toBeFocused();
   await page.keyboard.type(body);
-  await page.keyboard.press("Meta+Enter");
+  await page.keyboard.press("ControlOrMeta+Enter");
   await expect(composer).toBeHidden();
 }
 
@@ -163,13 +163,15 @@ test("selecting a passage, Comment and a reply create a highlighted thread, and 
         composer.getByRole("textbox", { name: "Comment" }),
       ).toBeFocused();
       await page.keyboard.type("Which key?");
-      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("ControlOrMeta+Enter");
 
       const thread = commentThread(page, "throttle every token");
       await expect(composer).toBeHidden();
       await expect(thread).toContainText("Which key?");
       await thread.getByRole("textbox", { name: "Reply" }).fill("The API key.");
-      await thread.getByRole("textbox", { name: "Reply" }).press("Meta+Enter");
+      await thread
+        .getByRole("textbox", { name: "Reply" })
+        .press("ControlOrMeta+Enter");
       await expect(thread).toContainText("The API key.");
       const counter = first.getByRole("button", {
         name: "1 comment on this passage",
@@ -503,7 +505,7 @@ test("Delete in the confirmation, or ⌘↵, deletes the comment, and the last o
       const thread = commentThread(page, "throttle every token");
       const reply = thread.getByRole("textbox", { name: "Reply" });
       await reply.fill("The API key.");
-      await reply.press("Meta+Enter");
+      await reply.press("ControlOrMeta+Enter");
       await expect(thread).toContainText("The API key.");
 
       const dialog = await askToDeleteComment(page, { thread, index: 1 });
@@ -517,7 +519,7 @@ test("Delete in the confirmation, or ⌘↵, deletes the comment, and the last o
       await expect(page.getByText("Comment deleted")).toBeVisible();
 
       await askToDeleteComment(page, { thread, index: 0 });
-      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("ControlOrMeta+Enter");
 
       await expect(dialog).toBeHidden();
       await expect(thread).toBeHidden();
@@ -611,7 +613,7 @@ test("dragging over words below an open thread, right after a reply or from its 
 
       await reply.click();
       await page.keyboard.type("The API key.");
-      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("ControlOrMeta+Enter");
       await expect(reply).toHaveValue("");
       await expect(
         thread.locator("p", { hasText: "The API key." }),

@@ -166,7 +166,7 @@ test("on a real server, the Board lists me first then the colleague by last chan
           composer.getByRole("textbox", { name: "Comment" }),
         ).toBeFocused();
         await page.keyboard.type(BODY);
-        await page.keyboard.press("Meta+Enter");
+        await page.keyboard.press("ControlOrMeta+Enter");
         await expect(composer).toBeHidden();
 
         const marie = memberOf(await server.dump(), OWNER.email);

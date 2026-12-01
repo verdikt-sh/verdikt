@@ -2,7 +2,7 @@ import type { ShortcutId } from "@repo/sdk/electron-bridge";
 
 import { Kbd, KbdGroup } from "~/components/ui/kbd";
 import { hostPlatform } from "~/lib/host";
-import { shortcutKeys } from "~/lib/shortcut-keys";
+import { shortcutKeys, shortcutText } from "~/lib/shortcut-keys";
 
 type ShortcutHintProps = {
   id: ShortcutId;
@@ -23,9 +23,7 @@ export function ShortcutHint({
     return null;
   }
   if (form === "text") {
-    return (
-      <span className={className}>{shortcutKeys(id, platform).join("")}</span>
-    );
+    return <span className={className}>{shortcutText(id, platform)}</span>;
   }
   return (
     <KbdGroup tone={tone} className={className}>

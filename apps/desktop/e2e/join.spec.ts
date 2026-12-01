@@ -373,18 +373,18 @@ test("the form says what is missing, and ⌘↵ creates the password and joins",
     await expect(page.getByLabel("Email")).toBeFocused();
 
     await page.getByLabel("Password", { exact: true }).fill("short");
-    await page.keyboard.press("Meta+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(page.getByText("Enter your email.")).toBeVisible();
     await expect(page.getByText("Use at least 12 characters.")).toBeVisible();
     await page.getByLabel("Email").fill("sam@northwind.dev");
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByLabel("Confirm password").fill(`${PASSWORD}!`);
-    await page.keyboard.press("Meta+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(
       page.getByText("The two passwords don't match."),
     ).toBeVisible();
     await page.getByLabel("Confirm password").fill(PASSWORD);
-    await page.keyboard.press("Meta+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
 
     await expect(newTaskHeading(page)).toBeVisible();
     await openOrganization(app, page);

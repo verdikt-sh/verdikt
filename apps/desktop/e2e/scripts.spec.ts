@@ -141,7 +141,7 @@ test("a new launch.sh asks first; Don't run and Esc run nothing; ⌘↵ runs it 
 
     await page.getByRole("button", { name: "Review the script" }).click();
     await expect(dialog).toBeVisible();
-    await page.keyboard.press("Meta+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     const log = launchLog(page);
     await expect(log).toContainText(
       "~/Verdikt/worktrees/platform/fix-the-login · VERDIKT_PORT=",
@@ -225,7 +225,7 @@ test("a launch that exits 3 shows its log and its error lines, says the agent ha
     );
     await scanBothThemes(page);
     expect(existsSync(join(worktree, ".verdikt", "fixed"))).toBe(false);
-    await page.keyboard.press("Meta+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(taskShell(page)).toBeVisible();
     expect(existsSync(join(worktree, ".verdikt", "fixed"))).toBe(true);
   });
@@ -251,7 +251,7 @@ test("the script shown and run is the one of the worktree, when the main checkou
 
     await expect(trustDialog(page)).toContainText("echo from origin main");
     await expect(trustDialog(page)).not.toContainText("old commit");
-    await page.keyboard.press("Meta+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(taskShell(page)).toBeVisible();
   });
 });
@@ -353,7 +353,7 @@ test("a launch.sh of 500 lines keeps its header and both buttons in the window, 
     ).toContainText("launch did not run");
     await page.getByRole("button", { name: "Review the script" }).click();
     await expect(dialog).toBeVisible();
-    await page.keyboard.press("Meta+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(taskShell(page)).toBeVisible();
   });
 });
@@ -443,7 +443,7 @@ test("Settings › Scripts lists the repo it trusts, Revoke makes the next task 
     await page.goBack();
     await page.getByRole("button", { name: "Review the script" }).click();
     await expect(trustDialog(page)).toBeVisible();
-    await page.keyboard.press("Meta+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(taskShell(page)).toBeVisible();
 
     await page.goForward();

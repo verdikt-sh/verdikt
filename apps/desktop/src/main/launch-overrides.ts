@@ -43,7 +43,15 @@ export function applyLaunchOverrides({
       return { problem };
     }
     app.setPath("home", testHome);
-    app.setPath("appData", join(testHome, "Library", "Application Support"));
+    app.setPath(
+      "appData",
+      join(
+        testHome,
+        ...(platform === "darwin"
+          ? ["Library", "Application Support"]
+          : [".config"]),
+      ),
+    );
   }
   const userDataOverride = env.VERDIKT_USER_DATA_DIR;
   if (userDataOverride) {

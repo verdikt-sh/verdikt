@@ -81,11 +81,7 @@ export function PromptBlock({
             >
               <ArrowUp aria-hidden="true" />
               Launch
-              <ShortcutHint
-                id="confirm"
-                tone="on-primary-strong"
-                className="ml-0.5"
-              />
+              <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom">

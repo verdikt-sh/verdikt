@@ -18,6 +18,7 @@ const CLAIMS = `/tmp/verdikt-e2e-clipboard-${userInfo().uid}`;
 const OSASCRIPT_TIMEOUT_MS = 15_000;
 const LOCK_TIMEOUT_MS = 20_000;
 const LOCK_POLL_MS = 50;
+const KEEPS_THE_CLIPBOARD = process.platform === "darwin";
 
 const READ = `ObjC.import("AppKit");
 function run(argv) {
@@ -147,6 +148,7 @@ export function holdMachineClipboard(
   claims = CLAIMS,
   holder = process.pid,
 ): void {
+  if (!KEEPS_THE_CLIPBOARD) return;
   locked(claims, () => {
     if (liveHolders(claims).length === 0) {
       writeFileSync(
@@ -162,6 +164,7 @@ export function releaseMachineClipboard(
   claims = CLAIMS,
   holder = process.pid,
 ): void {
+  if (!KEEPS_THE_CLIPBOARD) return;
   locked(claims, () => {
     const mine = join(claims, "holders", String(holder));
     if (!existsSync(mine)) return;

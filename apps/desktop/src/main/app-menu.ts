@@ -6,25 +6,38 @@ import { openExternally } from "./security.js";
 
 const HOMEPAGE = "https://github.com/verdikt-sh/verdikt";
 
-const MOVED_CLOSE_WINDOW = "Shift+Command+W";
+const MOVED_CLOSE_WINDOW: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: "Shift+Command+W",
+  linux: "Ctrl+Shift+Q",
+};
 
 export function closeWindowAccelerator(
   shortcuts: readonly Shortcut[],
+  platform: NodeJS.Platform = process.platform,
 ): string | null {
   const replaced = shortcuts.some(
     (shortcut) => shortcut.acts && shortcut.replacesMenuRole === "close",
   );
-  return replaced ? MOVED_CLOSE_WINDOW : null;
+  return replaced ? (MOVED_CLOSE_WINDOW[platform] ?? null) : null;
+}
+
+function closeItem(): MenuItemConstructorOptions {
+  const accelerator = closeWindowAccelerator(SHORTCUTS);
+  return accelerator === null
+    ? { role: "close" }
+    : { role: "close", accelerator };
 }
 
 function fileMenu(isMac: boolean): MenuItemConstructorOptions {
   if (!isMac) return { role: "fileMenu" };
-  const accelerator = closeWindowAccelerator(SHORTCUTS);
+  return { label: "File", submenu: [closeItem()] };
+}
+
+function windowMenu(isMac: boolean): MenuItemConstructorOptions {
+  if (isMac) return { role: "windowMenu" };
   return {
-    label: "File",
-    submenu: [
-      accelerator === null ? { role: "close" } : { role: "close", accelerator },
-    ],
+    label: "Window",
+    submenu: [{ role: "minimize" }, { ...closeItem(), label: "Close Window" }],
   };
 }
 
@@ -48,7 +61,7 @@ export function buildAppMenu(logger: Logger): Menu {
         { role: "togglefullscreen" },
       ],
     },
-    { role: "windowMenu" },
+    windowMenu(isMac),
     {
       role: "help",
       submenu: [

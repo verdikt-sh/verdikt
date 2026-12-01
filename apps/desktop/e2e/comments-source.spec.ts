@@ -73,7 +73,7 @@ async function commentThePlan(page: Page, shown: Locator): Promise<void> {
     composer.getByRole("textbox", { name: "Comment" }),
   ).toBeFocused();
   await page.keyboard.type("Which key?");
-  await page.keyboard.press("Meta+Enter");
+  await page.keyboard.press("ControlOrMeta+Enter");
   await expect(composer).toBeHidden();
   await expect(commentThread(page, QUOTE)).toBeVisible();
 }
@@ -144,7 +144,7 @@ test("a reply and Resolve from the Source hold when back in the rendered view", 
 
       const reply = thread.getByRole("textbox", { name: "Reply" });
       await reply.fill("The API key.");
-      await reply.press("Meta+Enter");
+      await reply.press("ControlOrMeta+Enter");
       await expect(thread).toContainText("The API key.");
       await thread.getByRole("button", { name: "Resolve" }).click();
 
@@ -293,7 +293,7 @@ test("a thread selected far down the rendered view brings its line on screen in 
       });
       await selectionBubble(page).click();
       await page.keyboard.type("Which key?");
-      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("ControlOrMeta+Enter");
       await expect(commentThread(page, FAR)).toBeVisible();
       await scrollReader(shown, "top");
 
@@ -404,7 +404,7 @@ test("dragging over words below a thread open in the Source, right after a reply
 
       await reply.click();
       await page.keyboard.type("The API key.");
-      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("ControlOrMeta+Enter");
       await expect(reply).toHaveValue("");
       await expect(
         thread.locator("p", { hasText: "The API key." }),

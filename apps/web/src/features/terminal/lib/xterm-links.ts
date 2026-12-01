@@ -56,7 +56,7 @@ function opensLink(click: MouseEvent, platform: string | null): boolean {
 }
 
 function openingKeyOn(platform: string | null): string {
-  return platform === "darwin" ? "⌘" : "⌃";
+  return platform === "darwin" ? "⌘" : "Ctrl";
 }
 
 function placeOf(term: Terminal, start: IBufferCellPosition): CellPlace {

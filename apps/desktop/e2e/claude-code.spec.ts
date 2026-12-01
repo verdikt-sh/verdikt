@@ -142,7 +142,7 @@ test("Install it opens First launch, whose Check again finds a claude put in the
       ).toBeVisible();
       await scanBothThemes(page);
 
-      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("ControlOrMeta+Enter");
 
       await expect(heading(page)).toBeVisible();
       await expect(newTaskLink(page)).toBeVisible();

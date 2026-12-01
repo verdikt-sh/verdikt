@@ -4,6 +4,7 @@ import {
   actsWhereFocused,
   pressesShortcut,
   shortcutKeys,
+  shortcutText,
 } from "~/lib/shortcut-keys";
 
 it("spells a chord's modifiers in the mockup's order, then its key", () => {
@@ -27,7 +28,7 @@ it("spells a run of chords as the range from its first key to its last", () => {
 });
 
 it("shows no key on a platform the registry declares no chord for", () => {
-  expect(shortcutKeys("toggle-sidebar", "linux")).toEqual([]);
+  expect(shortcutKeys("toggle-sidebar", "win32")).toEqual([]);
 });
 
 function keydown(init: KeyboardEventInit): KeyboardEvent {
@@ -73,7 +74,7 @@ it("recognises no press on a platform the registry declares no chord for", () =>
   expect(
     pressesShortcut(keydown({ key: "Escape", code: "Escape" }), {
       id: "close",
-      platform: "linux",
+      platform: "win32",
     }),
   ).toBe(false);
 });
@@ -83,4 +84,38 @@ it("tells a key that acts only where the focus is from a chord the whole app ans
   expect(actsWhereFocused("confirm")).toBe(true);
   expect(actsWhereFocused("open-in-editor")).toBe(false);
   expect(actsWhereFocused("command-menu")).toBe(false);
+});
+
+it("spells a chord in words on Linux, Ctrl before Alt before Shift", () => {
+  expect(shortcutKeys("command-menu", "linux")).toEqual(["Ctrl", "Shift", "K"]);
+  expect(shortcutKeys("toggle-right-panel", "linux")).toEqual([
+    "Ctrl",
+    "Alt",
+    "B",
+  ]);
+  expect(shortcutKeys("show-file-full-page", "linux")).toEqual([
+    "Ctrl",
+    "Shift",
+    "Enter",
+  ]);
+  expect(shortcutKeys("go-to-task", "linux")).toEqual(["Ctrl", "1–9"]);
+});
+
+it("joins a chord's keys with + on Linux and with nothing on macOS", () => {
+  expect(shortcutText("open-in-finder", "linux")).toBe("Ctrl+Alt+O");
+  expect(shortcutText("open-in-finder", "darwin")).toBe("⇧⌘O");
+});
+
+it("recognises Ctrl+Shift+K as the command menu on Linux, and not Ctrl+K, which the terminal needs", () => {
+  const menu = { id: "command-menu", platform: "linux" } as const;
+
+  expect(
+    pressesShortcut(
+      keydown({ key: "K", code: "KeyK", ctrlKey: true, shiftKey: true }),
+      menu,
+    ),
+  ).toBe(true);
+  expect(
+    pressesShortcut(keydown({ key: "k", code: "KeyK", ctrlKey: true }), menu),
+  ).toBe(false);
 });

@@ -127,6 +127,7 @@ export type Shortcut = {
   replacesMenuRole: "close" | null;
   holdsTyping: boolean;
   darwin: readonly ShortcutBinding[];
+  linux: readonly ShortcutBinding[] | null;
 };
 
 function command(
@@ -146,6 +147,18 @@ function command(
   };
 }
 
+function control(binding: ShortcutBinding): ShortcutBinding {
+  return binding.meta ? { ...binding, meta: false, ctrl: true } : binding;
+}
+
+function controlShift(
+  key: string,
+  code: string,
+  match: ShortcutBinding["match"],
+): ShortcutBinding {
+  return { ...control(command(key, code, match)), shift: true };
+}
+
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 export const SHORTCUTS = [
@@ -157,6 +170,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: true,
     darwin: [command("k", "KeyK", "key")],
+    linux: [controlShift("k", "KeyK", "key")],
   },
   {
     id: "new-task",
@@ -166,6 +180,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [command("n", "KeyN", "key")],
+    linux: [controlShift("n", "KeyN", "key")],
   },
   {
     id: "toggle-sidebar",
@@ -175,6 +190,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [command("b", "KeyB", "key")],
+    linux: [controlShift("b", "KeyB", "key")],
   },
   {
     id: "toggle-right-panel",
@@ -184,6 +200,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [{ ...command("b", "KeyB", "code"), alt: true }],
+    linux: null,
   },
   {
     id: "open-in-editor",
@@ -193,15 +210,17 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [command("o", "KeyO", "key")],
+    linux: [controlShift("o", "KeyO", "key")],
   },
   {
     id: "open-in-finder",
-    label: "Open the task in Finder",
+    label: "Open the task's folder",
     route: "main",
     acts: true,
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [{ ...command("o", "KeyO", "key"), shift: true }],
+    linux: [{ ...control(command("o", "KeyO", "key")), alt: true }],
   },
   {
     id: "show-file-full-page",
@@ -211,6 +230,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [{ ...command("Enter", "Enter", "key"), shift: true }],
+    linux: null,
   },
   {
     id: "settings",
@@ -220,6 +240,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [command(",", "Comma", "key")],
+    linux: null,
   },
   {
     id: "go-to-task",
@@ -229,6 +250,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: DIGITS.map((digit) => command(digit, `Digit${digit}`, "code")),
+    linux: null,
   },
   {
     id: "back",
@@ -238,6 +260,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [command("[", "BracketLeft", "code")],
+    linux: [controlShift("[", "BracketLeft", "code")],
   },
   {
     id: "forward",
@@ -247,6 +270,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [{ ...command("]", "BracketRight", "code"), yieldsTo: ["+"] }],
+    linux: [controlShift("]", "BracketRight", "code")],
   },
   {
     id: "find",
@@ -256,6 +280,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [command("f", "KeyF", "key")],
+    linux: [controlShift("f", "KeyF", "key")],
   },
   {
     id: "copy-contents",
@@ -265,6 +290,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [{ ...command("c", "KeyC", "key"), shift: true }],
+    linux: [{ ...controlShift("c", "KeyC", "code"), alt: true }],
   },
   {
     id: "copy-path",
@@ -274,6 +300,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [{ ...command("c", "KeyC", "code"), alt: true }],
+    linux: null,
   },
   {
     id: "close-tab",
@@ -283,6 +310,7 @@ export const SHORTCUTS = [
     replacesMenuRole: "close",
     holdsTyping: false,
     darwin: [command("w", "KeyW", "key")],
+    linux: [controlShift("w", "KeyW", "key")],
   },
   {
     id: "close",
@@ -292,6 +320,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [{ ...command("Escape", "Escape", "key"), meta: false }],
+    linux: null,
   },
   {
     id: "confirm",
@@ -301,6 +330,27 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [command("Enter", "Enter", "key")],
+    linux: null,
+  },
+  {
+    id: "copy-in-terminal",
+    label: "Copy the selection in the terminal",
+    route: "local",
+    acts: true,
+    holdsTyping: false,
+    replacesMenuRole: null,
+    darwin: [],
+    linux: [controlShift("c", "KeyC", "key")],
+  },
+  {
+    id: "paste-in-terminal",
+    label: "Paste in the terminal",
+    route: "local",
+    acts: true,
+    holdsTyping: false,
+    replacesMenuRole: null,
+    darwin: [],
+    linux: [controlShift("v", "KeyV", "key")],
   },
   {
     id: "mark-unread",
@@ -310,6 +360,7 @@ export const SHORTCUTS = [
     replacesMenuRole: null,
     holdsTyping: false,
     darwin: [{ ...command("u", "KeyU", "key"), meta: false }],
+    linux: null,
   },
 ] as const satisfies readonly Shortcut[];
 
@@ -319,7 +370,13 @@ export function bindingsOn(
   shortcut: Shortcut,
   platform: string,
 ): readonly ShortcutBinding[] {
-  return platform === "darwin" ? shortcut.darwin : [];
+  if (platform === "darwin") {
+    return shortcut.darwin;
+  }
+  if (platform === "linux") {
+    return shortcut.linux ?? shortcut.darwin.map(control);
+  }
+  return [];
 }
 
 export type KeyPress = {
