@@ -22,6 +22,7 @@ import {
 } from "@repo/core/modules/process/adapters/process-registry/process-registry.port";
 import { NodeProcessAdapter } from "@repo/core/modules/process/adapters/process/node-process.adapter";
 import { PROCESS_PORT } from "@repo/core/modules/process/adapters/process/process.port";
+import { ProcfsProcessTableClient } from "@repo/core/modules/process/adapters/process/procfs-process-table.client";
 import { PsProcessTableClient } from "@repo/core/modules/process/adapters/process/ps-process-table.client";
 import { SysctlProcessTableClient } from "@repo/core/modules/process/adapters/process/sysctl-process-table.client";
 import { FakeWatchdogAdapter } from "@repo/core/modules/process/adapters/watchdog/fake-watchdog.adapter";
@@ -40,6 +41,7 @@ import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
 } from "@repo/core/test-utils/fake-adapters";
+import { hostPlatform } from "@repo/core/test-utils/platform-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const RUNS = Number(process.env.VERDIKT_PROCESS_RACE_RUNS ?? 25);
@@ -64,7 +66,19 @@ const STAND_IN = [
   "if (life > 0) setTimeout(() => process.exit(0), life);",
   "else setInterval(() => {}, 1000);",
 ].join("\n");
-const TABLES = process.platform === "darwin" ? ["ps", "sysctl"] : ["ps"];
+const LEAVES_AN_ESCAPEE = [
+  'const { spawn } = require("node:child_process");',
+  'const { writeFileSync } = require("node:fs");',
+  'const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore" });',
+  "child.unref();",
+  "writeFileSync(process.argv[1], String(child.pid));",
+].join("\n");
+const NATIVE_TABLES: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: "sysctl",
+  linux: "procfs",
+};
+const NATIVE_TABLE = NATIVE_TABLES[process.platform] ?? null;
+const TABLES = NATIVE_TABLE === null ? ["ps"] : ["ps", NATIVE_TABLE];
 
 function kill(pid: number): void {
   try {
@@ -131,8 +145,8 @@ describe.each(TABLES)("ProcessService on real processes, with %s", (table) => {
     watchdogOf: (real: NodeProcessAdapter) => WatchdogPort = () =>
       new FakeWatchdogAdapter(),
   ): Promise<void> {
-    port = new NodeProcessAdapter(new FakeLoggerAdapter());
-    if (table === "sysctl") {
+    port = new NodeProcessAdapter(new FakeLoggerAdapter(), hostPlatform());
+    if (table !== "ps") {
       await port.onModuleInit();
     }
     ({ module } = await createCoreTestingModule({
@@ -285,12 +299,14 @@ describe.each(TABLES)("ProcessService on real processes, with %s", (table) => {
   it("reads through the table it claims to test", async () => {
     const ps = vi.spyOn(PsProcessTableClient.prototype, "read");
     const sysctl = vi.spyOn(SysctlProcessTableClient.prototype, "read");
+    const procfs = vi.spyOn(ProcfsProcessTableClient.prototype, "read");
     await boot();
 
     await port.readTable();
 
     expect(ps.mock.calls.length > 0).toBe(table === "ps");
     expect(sysctl.mock.calls.length > 0).toBe(table === "sysctl");
+    expect(procfs.mock.calls.length > 0).toBe(table === "procfs");
   });
 
   it(
@@ -547,7 +563,7 @@ describe.each(TABLES)("ProcessService on real processes, with %s", (table) => {
       ]);
     });
 
-    it.runIf(table === "sysctl")(
+    it.runIf(table !== "ps")(
       "is not stopped by the next start after a crash, though it carries a stale marker",
       async () => {
         const path = join(directory, "processes.json");
@@ -585,7 +601,34 @@ describe.each(TABLES)("ProcessService on real processes, with %s", (table) => {
     );
   });
 
-  it.runIf(table === "sysctl")(
+  it.runIf(table !== "ps")(
+    "reaps by its marker a child that left its group and lost its parent, whoever took it in",
+    async () => {
+      await boot();
+      const file = join(directory, "escapee");
+      const { id, pid, exited } = await service.start({
+        owner: OWNER,
+        command: process.execPath,
+        args: ["-e", LEAVES_AN_ESCAPEE, file],
+        cwd: directory,
+        afterExit: "keep",
+      });
+      captured.push(pid);
+      await exited;
+      const escapee = Number(readFileSync(file, "utf8").trim());
+      captured.push(escapee);
+      await vi.waitFor(async () => {
+        const rows = await port.readTable();
+        expect(rows.find((row) => row.pid === escapee)?.ppid).not.toBe(pid);
+      });
+
+      await service.reap(id);
+
+      expect(await isRunning(escapee)).toBe(false);
+    },
+  );
+
+  it.runIf(table !== "ps")(
     "kills at start what carries the marker of an intent left in the registry",
     async () => {
       const id = "11111111-2222-4333-8444-777777777777";

@@ -1,5 +1,6 @@
 import {
   expandTree,
+  orphanParents,
   protectedProcesses,
   signalTargets,
   type ProcessRow,
@@ -159,6 +160,25 @@ describe("protectedProcesses", () => {
     expect([...protection.pgids].toSorted((a, b) => a - b)).toEqual([
       0, 1, 5, 6,
     ]);
+  });
+});
+
+describe("orphanParents", () => {
+  it("counts launchd and every ancestor of the process as taking in orphans, as systemd --user does under GNOME", () => {
+    const rows = [
+      row(1, { ppid: 0 }),
+      row(4429, { ppid: 1 }),
+      row(4878, { ppid: 4429 }),
+      row(7, { ppid: 4878 }),
+    ];
+
+    expect(orphanParents(protectedProcesses(rows, 7), 7)).toEqual(
+      new Set([1, 4429, 4878]),
+    );
+  });
+
+  it("still counts launchd when the process is missing from the table", () => {
+    expect(orphanParents(protectedProcesses([], 7), 7)).toEqual(new Set([1]));
   });
 });
 

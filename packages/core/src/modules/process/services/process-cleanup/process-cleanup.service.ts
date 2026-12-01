@@ -4,7 +4,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   expandTree,
   isSameProcess,
-  LAUNCHD_PID,
+  orphanParents,
   PROCESS_MARKER,
   protectedProcesses,
   type ProcessIdentity,
@@ -143,8 +143,9 @@ export class ProcessCleanupService {
     rows: readonly ProcessRow[],
   ): RegisteredProcess {
     const protection = protectedProcesses(rows, this.port.selfPid());
+    const parents = orphanParents(protection, this.port.selfPid());
     const [adopted] = this.addMarkerProof({
-      rows: rows.filter((row) => row.ppid === LAUNCHD_PID),
+      rows: rows.filter((row) => parents.has(row.ppid)),
       processes: [entry],
       intents: [],
       protection,
@@ -276,10 +277,11 @@ export class ProcessCleanupService {
       ),
     );
     const earliest = earliestStart(processes);
+    const parents = orphanParents(protection, this.port.selfPid());
     const suspects: SuspectProcess[] = [];
     for (const row of rows) {
       if (
-        row.ppid !== LAUNCHD_PID ||
+        !parents.has(row.ppid) ||
         row.isZombie ||
         row.startedAtSeconds < earliest ||
         protection.pids.has(row.pid) ||

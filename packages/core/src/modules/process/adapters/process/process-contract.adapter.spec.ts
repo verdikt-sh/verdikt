@@ -8,6 +8,7 @@ import type {
   SpawnedProcess,
 } from "@repo/core/modules/process/adapters/process/process.port";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
+import { hostPlatform } from "@repo/core/test-utils/platform-testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const MISSING_PID = 999_999;
@@ -80,7 +81,10 @@ function inTurn(pieces: OutputPiece[]): { stream: string; text: string }[] {
 }
 
 async function createNodeAdapter(): Promise<ProcessPort> {
-  const adapter = new NodeProcessAdapter(new FakeLoggerAdapter());
+  const adapter = new NodeProcessAdapter(
+    new FakeLoggerAdapter(),
+    hostPlatform(),
+  );
   await adapter.onModuleInit();
   return adapter;
 }

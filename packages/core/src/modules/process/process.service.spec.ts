@@ -3,6 +3,7 @@ import type { ProcessRow } from "@repo/core/libs/process/process-tree";
 import { InMemoryProcessRegistryAdapter } from "@repo/core/modules/process/adapters/process-registry/in-memory-process-registry.adapter";
 import { PROCESS_REGISTRY_PORT } from "@repo/core/modules/process/adapters/process-registry/process-registry.port";
 import { FakeProcessAdapter } from "@repo/core/modules/process/adapters/process/fake-process.adapter";
+import { ProcfsProcessTableClient } from "@repo/core/modules/process/adapters/process/procfs-process-table.client";
 import { SysctlProcessTableClient } from "@repo/core/modules/process/adapters/process/sysctl-process-table.client";
 import { FakeWatchdogAdapter } from "@repo/core/modules/process/adapters/watchdog/fake-watchdog.adapter";
 import { WATCHDOG_PORT } from "@repo/core/modules/process/adapters/watchdog/watchdog.port";
@@ -932,14 +933,18 @@ describe("ProcessService", () => {
   describe("bootstrap", () => {
     it("has the real adapter loaded before it bootstraps", async () => {
       const order: string[] = [];
+      const slowFailure = async (): Promise<never> => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 5);
+        });
+        order.push("loaded");
+        throw new Error("koffi missing");
+      };
       vi.spyOn(SysctlProcessTableClient.prototype, "load").mockImplementation(
-        async () => {
-          await new Promise((resolve) => {
-            setTimeout(resolve, 5);
-          });
-          order.push("loaded");
-          throw new Error("koffi missing");
-        },
+        slowFailure,
+      );
+      vi.spyOn(ProcfsProcessTableClient.prototype, "load").mockImplementation(
+        slowFailure,
       );
       const bootstrap = ProcessService.prototype.onApplicationBootstrap;
       vi.spyOn(

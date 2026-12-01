@@ -56,6 +56,16 @@ export function protectedProcesses(
   return { pids, pgids };
 }
 
+export function orphanParents(
+  protection: ProtectedProcesses,
+  selfPid: number,
+): ReadonlySet<number> {
+  return new Set([
+    LAUNCHD_PID,
+    ...[...protection.pids].filter((pid) => pid !== selfPid),
+  ]);
+}
+
 export function isSameProcess(
   row: ProcessRow,
   identity: ProcessIdentity,

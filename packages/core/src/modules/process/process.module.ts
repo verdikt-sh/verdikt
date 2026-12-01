@@ -44,7 +44,7 @@ function createProcessAdapter(
 ): ProcessPort {
   return config.getAdapterMode() === "fake"
     ? new FakeProcessAdapter()
-    : new NodeProcessAdapter(logger);
+    : new NodeProcessAdapter(logger, config.getHostPlatform());
 }
 
 function createRegistryAdapter(config: CoreConfigService): ProcessRegistryPort {
