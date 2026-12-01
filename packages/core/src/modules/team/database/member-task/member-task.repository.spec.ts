@@ -163,6 +163,32 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ]);
     });
 
+    it("keeps whether its member turned the task on or off, and counts a state the pull never wrote as a change", async () => {
+      await team.applyRemote({
+        orgId: ORG,
+        tasks: [taskRow("task-1", { state: "off" }), taskRow("task-2")],
+        documents: [],
+      });
+      await db
+        .updateTable("member_task")
+        .set({ state: "off" })
+        .where("id", "=", "task-2")
+        .execute();
+
+      const again = await team.applyRemote({
+        orgId: ORG,
+        tasks: [taskRow("task-1", { state: "off" }), taskRow("task-2")],
+        documents: [],
+      });
+
+      expect(again.touched).toEqual(new Set(["task-2"]));
+      const tasks = await memberTasks.findByIds(ORG, ["task-1", "task-2"]);
+      expect(tasks.map((task) => [task.id, task.state])).toEqual([
+        ["task-1", "off"],
+        ["task-2", "on"],
+      ]);
+    });
+
     it("keeps the remote of a task's repository, and none for a task an older app saved", async () => {
       await team.applyRemote({
         orgId: ORG,

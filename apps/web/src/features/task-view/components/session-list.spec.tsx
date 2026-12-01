@@ -35,6 +35,7 @@ type Showing = {
   sessions?: readonly Session[];
   taskOff?: boolean;
   disabledReason?: string | null;
+  ended?: { state: "archived" | "gone"; memberName: string } | null;
 };
 
 const TASK_ID = "0190a4c0-0000-7000-8000-0000000000aa";
@@ -74,6 +75,7 @@ async function showList({
   sessions = [PLAN, TESTS, REVIEW],
   taskOff = false,
   disabledReason = null,
+  ended = null,
 }: Showing = {}): Promise<HTMLElement> {
   const rootRoute = createRootRoute({
     component: () => (
@@ -83,6 +85,7 @@ async function showList({
           sessions={sessions}
           taskOff={taskOff}
           newSessionDisabledReason={disabledReason}
+          ended={ended}
           now={NOW}
         />
       </TooltipProvider>
@@ -212,3 +215,30 @@ it("shows the status the stream gives a session over the listed one", async () =
   expect(review).toHaveTextContent(/^On/u);
   expect(within(review).queryByRole("img")).not.toBeInTheDocument();
 });
+
+it.each([
+  ["archived", "Léa Moreau archived this task."],
+  ["gone", "Léa Moreau removed this task."],
+] as const)(
+  "offers no new session once the member task is %s, and keeps its sessions readable",
+  async (state, said) => {
+    const section = await showList({
+      taskOff: true,
+      ended: { state, memberName: "Léa Moreau" },
+    });
+
+    expect(lines(section)).toHaveLength(3);
+    expect(
+      within(section).queryByRole("link", { name: "New session" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(section).queryByRole("button", { name: "New session" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(section).getByText(said, { exact: false }),
+    ).toBeInTheDocument();
+    expect(
+      within(section).queryByText("A new session turns the task back on."),
+    ).not.toBeInTheDocument();
+  },
+);

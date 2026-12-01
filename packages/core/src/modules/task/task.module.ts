@@ -55,6 +55,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
         clock: ClockService,
         events: EventBus,
         pickedUp: PickedUpTaskRepositoryPort,
+        pickUps: TaskPickUpService,
       ): TaskListPort =>
         new StoredTaskListService(
           tasks,
@@ -64,6 +65,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
           clock,
           events,
           pickedUp,
+          pickUps,
         ),
       inject: [
         TASK_REPOSITORY,
@@ -73,6 +75,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
         ClockService,
         EventBus,
         PICKED_UP_TASK_REPOSITORY,
+        TaskPickUpService,
       ],
     },
     TaskOrderDomainService,

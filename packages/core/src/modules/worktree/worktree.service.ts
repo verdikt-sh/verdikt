@@ -64,6 +64,8 @@ import {
 } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
 import {
+  type LeaveLockedFolderInput,
+  type RewriteLockedCopiesInput,
   type WriteLockedCopiesInput,
   WorktreeLockedCopiesService,
 } from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
@@ -118,7 +120,9 @@ export type {
 } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
 
 export type {
+  LeaveLockedFolderInput,
   LockedCopiesProvider,
+  RewriteLockedCopiesInput,
   WriteLockedCopiesInput,
 } from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
 
@@ -422,10 +426,28 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.lockedCopies.write(input);
   }
 
-  public async lockedFolderOf(taskId: string): Promise<string | null> {
+  public leaveLockedFolder(input: LeaveLockedFolderInput): Promise<void> {
+    return this.lockedCopies.leave(input);
+  }
+
+  public async rewriteLockedCopies({
+    taskId,
+    lockedCopies,
+    folder,
+  }: RewriteLockedCopiesInput): Promise<LockedCopiesWritten | null> {
+    const content = await this.lockedCopies.readSafely(lockedCopies);
+    return content === null
+      ? null
+      : this.lockedCopies.write({ taskId, content, folder });
+  }
+
+  public async lockedFolderOf(
+    taskId: string,
+    folder: string | null = null,
+  ): Promise<string | null> {
     const worktree = await this.worktrees.getById(taskId);
     return worktree?.isReady() === true
-      ? this.lockedCopies.folderOf(worktree.path)
+      ? this.lockedCopies.folderOf(worktree.path, folder)
       : null;
   }
 

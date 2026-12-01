@@ -142,10 +142,20 @@ export class MemberTaskRepository implements MemberTaskRepositoryPort {
                 repo_name: update.ref("excluded.repo_name"),
                 repo_remote: update.ref("excluded.repo_remote"),
                 branch: update.ref("excluded.branch"),
+                state: update.ref("excluded.state"),
                 archived_at: update.ref("excluded.archived_at"),
                 updated_at: update.ref("excluded.updated_at"),
               }))
-              .whereRef("member_task.updated_at", "<>", "excluded.updated_at"),
+              .where((where) =>
+                where.or([
+                  where(
+                    "member_task.updated_at",
+                    "<>",
+                    where.ref("excluded.updated_at"),
+                  ),
+                  where("member_task.state", "<>", where.ref("excluded.state")),
+                ]),
+              ),
           )
           .execute();
         await trx

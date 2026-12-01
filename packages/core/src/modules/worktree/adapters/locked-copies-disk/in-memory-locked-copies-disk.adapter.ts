@@ -1,6 +1,7 @@
 import {
   LOCKED_COPIES_IGNORE,
   type LockedCopiesDiskPort,
+  type LockedCopiesRemoveInput,
   type LockedCopiesWriteInput,
   type LockedCopiesWritten,
 } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
@@ -14,6 +15,25 @@ export class InMemoryLockedCopiesDiskAdapter implements LockedCopiesDiskPort {
 
   public write(input: LockedCopiesWriteInput): Promise<LockedCopiesWritten> {
     return Promise.resolve().then(() => this.written(input));
+  }
+
+  public remove({
+    worktreePath,
+    folder,
+  }: LockedCopiesRemoveInput): Promise<void> {
+    return Promise.resolve().then(() => this.removed(worktreePath, folder));
+  }
+
+  private removed(worktreePath: string, folder: string): void {
+    this.paths.refuseOutsideTheFolder({ folder, paths: [] });
+    const files =
+      this.#worktrees.get(worktreePath) ?? new Map<string, Uint8Array>();
+    const leaving = [...files.keys()].filter((path) =>
+      path.startsWith(`${folder}/`),
+    );
+    for (const path of leaving) {
+      files.delete(path);
+    }
   }
 
   private written(input: LockedCopiesWriteInput): LockedCopiesWritten {

@@ -51,6 +51,7 @@ describe("BoardViewDomainService", () => {
           repoName: "verdikt",
           repoRemote: "github.com/verdikt-sh/verdikt",
           branch: null,
+          state: "off",
           createdAt: new Date(CREATED),
           archivedAt: new Date(ARCHIVED),
         },

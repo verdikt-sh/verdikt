@@ -8,3 +8,7 @@ export class MemberTaskGoneException extends ExceptionBase {
 export class PickUpRepoUnknownException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.TEAM_PICK_UP_REPO_UNKNOWN;
 }
+
+export class NotPickedUpException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.TEAM_NOT_PICKED_UP;
+}

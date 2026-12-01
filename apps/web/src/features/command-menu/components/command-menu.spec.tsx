@@ -85,6 +85,7 @@ vi.mock("~/lib/host", async () => {
       openTask: () => new Promise(() => undefined),
     },
     claudeCode: { find: () => host.find() },
+    team: { putDown: () => new Promise(() => undefined) },
   };
   return {
     orpc: createTanstackQueryUtils(client as never),

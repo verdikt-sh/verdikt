@@ -110,6 +110,7 @@ describe("DocumentScanService", () => {
       memberName: "Grace",
       title: "Their plan",
       taskFolder: null,
+      memberTaskState: "on",
       lockedCopies: () => Promise.resolve(null),
     });
     bed.disk.writeFile({

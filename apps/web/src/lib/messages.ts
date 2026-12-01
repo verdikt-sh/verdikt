@@ -8,7 +8,24 @@ import {
 
 export type { Message };
 
-export type MessageCode = ExceptionCode | PageCode;
+type PickedUpCode =
+  | "PICKED_UP.ARCHIVED_NAME"
+  | "PICKED_UP.GONE_NAME"
+  | "PICKED_UP.ARCHIVED"
+  | "PICKED_UP.GONE";
+
+const PICKED_UP_MESSAGES = {
+  "PICKED_UP.ARCHIVED_NAME": { text: "{title}, archived" },
+  "PICKED_UP.GONE_NAME": { text: "{title}, removed" },
+  "PICKED_UP.ARCHIVED": {
+    text: "{memberName} archived this task. Its sessions stay readable, but no new one can start.",
+  },
+  "PICKED_UP.GONE": {
+    text: "{memberName} removed this task. Its sessions stay readable, but no new one can start.",
+  },
+} as const;
+
+export type MessageCode = ExceptionCode | PageCode | PickedUpCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
 
@@ -120,6 +137,9 @@ const EXCEPTION_MESSAGES = {
   "SESSION.LOCK_NOT_READY": {
     text: "The worktree of this task is not ready yet.",
   },
+  "SESSION.TASK_PUT_DOWN": {
+    text: "This task is put down. Pick it up again from the Board first.",
+  },
   "PROCESS.CWD_INVALID": {
     text: "This could not start: its folder is missing.",
   },
@@ -166,10 +186,20 @@ const EXCEPTION_MESSAGES = {
     text: "Verdikt found no repository on this Mac that matches it.",
     detail: "Choose the repository to pick the task up in.",
   },
+  "TEAM.NOT_PICKED_UP": { text: "This task is not picked up anymore." },
+  "SESSION.MEMBER_TASK_GONE": {
+    text: "Its member archived or removed this task, so no session of it can start.",
+    detail: "Its sessions stay readable here.",
+  },
+  "TASK.PICKED_UP_WORKTREE_NOT_READY": {
+    text: "The worktree of this task is not ready.",
+    detail: "Pick it up again once it is.",
+  },
 } as const satisfies Record<ExceptionCode, Message>;
 
 export const MESSAGES = {
   ...PAGE_MESSAGES,
+  ...PICKED_UP_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;
 

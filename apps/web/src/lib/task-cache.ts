@@ -58,7 +58,7 @@ export function pickingUpTask({
     id: taskId,
     title,
     pinned: false,
-    pickedUp: { memberName },
+    pickedUp: { memberName, memberTaskState: "on" },
     sessions: [],
     repoName,
     branch: null,

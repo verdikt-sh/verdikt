@@ -23,6 +23,7 @@ import { SyncSessionService } from "@repo/core/modules/sync/services/sync-sessio
 import type { SyncSessionStatus } from "@repo/core/modules/sync/services/sync-session/sync-session.types";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
+import { PickedUpTaskChangedEvent } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task-changed.event";
 import {
   type CoreTestingModule,
   createCoreTestingModule,
@@ -210,6 +211,17 @@ describe("SyncStatusService", () => {
     const changes = watchFrom(next);
 
     module.get(EventBus).publish(new MemberDirectoryChangedEvent("org"));
+
+    await expect(changes.next()).resolves.toMatchObject({
+      value: { status: { state: "synced" }, pulled: 1 },
+    });
+  });
+
+  it("counts a picked-up task that followed its member task as a pull, for the page to read the tasks again", async () => {
+    const { next } = await shown();
+    const changes = watchFrom(next);
+
+    module.get(EventBus).publish(new PickedUpTaskChangedEvent("task-1"));
 
     await expect(changes.next()).resolves.toMatchObject({
       value: { status: { state: "synced" }, pulled: 1 },

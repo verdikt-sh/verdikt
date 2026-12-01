@@ -147,13 +147,15 @@ describe("WorktreeService and the locked copies, on fakes", () => {
     expect(disk().writes).toEqual([]);
   });
 
-  it("writes the locked copies into the task folder of a ready worktree", async () => {
+  it("writes the locked copies into the task folder of a ready worktree, named after the worktree when no folder is given", async () => {
     const view = await created(() => Promise.resolve(null));
 
     await expect(
-      bed.module
-        .get(WorktreeService)
-        .writeLockedCopies({ taskId: TASK_ID, content: lockedContent() }),
+      bed.module.get(WorktreeService).writeLockedCopies({
+        taskId: TASK_ID,
+        content: lockedContent(),
+        folder: null,
+      }),
     ).resolves.toEqual({ written: 1, removed: 0 });
 
     expect(disk().shown(view.path ?? "")).toMatchObject({
@@ -161,13 +163,55 @@ describe("WorktreeService and the locked copies, on fakes", () => {
     });
   });
 
+  it("writes the locked copies into the task folder it is given, and gives that folder as the locked one", async () => {
+    const view = await created(() => Promise.resolve(null));
+    const worktrees = bed.module.get(WorktreeService);
+
+    await worktrees.writeLockedCopies({
+      taskId: TASK_ID,
+      content: lockedContent(),
+      folder: "ship-the-sync",
+    });
+
+    expect(disk().shown(view.path ?? "")).toMatchObject({
+      "ship-the-sync/plan.md": "# Their plan",
+    });
+    await expect(
+      worktrees.lockedFolderOf(TASK_ID, "ship-the-sync"),
+    ).resolves.toBe(
+      join(view.path ?? "", ".verdikt", "tasks", "ship-the-sync"),
+    );
+  });
+
+  it.each(["..", "../escape", "/etc", "deep/inside", "back\\slash"])(
+    "writes the locked copies into the worktree's own folder, and locks that one, when the folder it is given is %j, not a single safe name",
+    async (folder) => {
+      const view = await created(() => Promise.resolve(null));
+      const worktrees = bed.module.get(WorktreeService);
+      const own = basename(view.path ?? "");
+
+      await worktrees.writeLockedCopies({
+        taskId: TASK_ID,
+        content: lockedContent(),
+        folder,
+      });
+
+      expect(disk().writes.map(({ content }) => content.folder)).toEqual([own]);
+      await expect(worktrees.lockedFolderOf(TASK_ID, folder)).resolves.toBe(
+        join(view.path ?? "", ".verdikt", "tasks", own),
+      );
+    },
+  );
+
   it("writes nothing into a worktree that is not ready", async () => {
     bed = await bootTaskCreation();
 
     await expect(
-      bed.module
-        .get(WorktreeService)
-        .writeLockedCopies({ taskId: TASK_ID, content: lockedContent() }),
+      bed.module.get(WorktreeService).writeLockedCopies({
+        taskId: TASK_ID,
+        content: lockedContent(),
+        folder: null,
+      }),
     ).resolves.toBeNull();
     expect(disk().writes).toEqual([]);
   });

@@ -62,6 +62,7 @@ vi.mock("~/lib/host", async (importOriginal) => {
         openTask: () => new Promise(() => undefined),
       },
       claudeCode: { find: () => new Promise(() => undefined) },
+      team: { putDown: () => new Promise(() => undefined) },
     } as never),
   };
 });

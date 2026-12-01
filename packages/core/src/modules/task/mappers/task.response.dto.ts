@@ -26,6 +26,7 @@ export interface TaskWorktreeResponseDto {
 
 export interface TaskPickedUpResponseDto {
   memberName: string;
+  memberTaskState: "on" | "off" | "archived" | "gone";
 }
 
 export interface TaskResponseDto {

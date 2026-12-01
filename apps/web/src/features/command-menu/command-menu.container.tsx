@@ -4,9 +4,8 @@ import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { DocumentOnScreen } from "~/features/command-menu/components/command-menu";
-import { useOnMemberTask } from "~/hooks/use-on-member-task";
-import { useOwnTaskId } from "~/hooks/use-own-task-id";
 import { useShortcut } from "~/hooks/use-shortcut";
+import { useOnMemberDocuments, useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { archivedQuery } from "~/lib/host-queries";
 import { whenIdle } from "~/lib/when-idle";
 
@@ -21,8 +20,10 @@ function useDocumentOnScreen(): DocumentOnScreen | null {
     strict: false,
     select: (search) => search.doc ?? null,
   });
-  const ofMember = useOnMemberTask();
-  return taskId === null || path === null ? null : { taskId, path, ofMember };
+  const ofMember = useOnMemberDocuments();
+  return taskId === null || path === null || ofMember === null
+    ? null
+    : { taskId, path, ofMember };
 }
 
 export function CommandMenuContainer() {

@@ -8,6 +8,7 @@ import {
 } from "@repo/core/modules/task/task.service";
 import { BoardService } from "@repo/core/modules/team/services/board/board.service";
 import { LockedCopiesContentService } from "@repo/core/modules/team/services/locked-copies/locked-copies-content.service";
+import { LockedCopiesFilesService } from "@repo/core/modules/team/services/locked-copies/locked-copies-files.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 @Injectable()
@@ -21,6 +22,7 @@ export class LockedCopiesService {
     private readonly tasks: TaskService,
     private readonly board: BoardService,
     private readonly content: LockedCopiesContentService,
+    private readonly files: LockedCopiesFilesService,
     private readonly worktrees: WorktreeService,
     logging: LoggingService,
   ) {
@@ -76,7 +78,11 @@ export class LockedCopiesService {
     }
   }
 
-  private async written({ taskId, title }: PickedUpTask): Promise<void> {
+  private async written({
+    taskId,
+    title,
+    taskFolder,
+  }: PickedUpTask): Promise<void> {
     const detail = await this.board.task(taskId);
     if (detail === null) {
       this.#signatures.delete(taskId);
@@ -85,6 +91,12 @@ export class LockedCopiesService {
     }
     if (detail.task.title !== title) {
       await this.tasks.retitlePickedUp(taskId, detail.task.title);
+    }
+    const folder = this.files.taskFolderOf(
+      detail.documents.map(({ path }) => path),
+    );
+    if (folder !== null && folder !== taskFolder) {
+      await this.tasks.followPickedUpFolder(taskId, folder);
     }
     const signature = this.content.signatureOf(detail);
     if (this.#signatures.get(taskId) === signature) {
@@ -95,6 +107,7 @@ export class LockedCopiesService {
     const written = await this.worktrees.writeLockedCopies({
       taskId,
       content,
+      folder: folder ?? taskFolder,
     });
     if (written === null) {
       return;

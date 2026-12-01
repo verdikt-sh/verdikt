@@ -12,7 +12,8 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 export { fakeClaude } from "./fake-claude.js";
 
-const SESSION_URL = /\/tasks\/([0-9a-f-]{36})\/sessions\/([0-9a-f-]{36})$/u;
+const SESSION_URL =
+  /\/tasks\/([0-9a-f-]{36})\/sessions\/([0-9a-f-]{36})(?:\?.*)?$/u;
 
 export type SubmittedTask = { taskId: string; sessionId: string };
 const scratch: string[] = [];

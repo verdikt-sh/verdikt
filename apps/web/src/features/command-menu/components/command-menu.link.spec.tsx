@@ -63,7 +63,10 @@ vi.mock("~/lib/host", async () => {
       markUnread: never,
     },
     document: { checkPaths: (input: unknown) => host.checkPaths(input) },
-    team: { task: (input: unknown) => host.task(input) },
+    team: {
+      task: (input: unknown) => host.task(input),
+      putDown: never,
+    },
     openIn: { list: never, openTask: never },
     claudeCode: { find: never },
   };

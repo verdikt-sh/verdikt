@@ -1,6 +1,10 @@
+export type TaskLock =
+  | { kind: "none" }
+  | { kind: "folder"; folder: string | null }
+  | { kind: "refused"; reason: "put-down" | "archived" | "gone" };
+
 export interface LockedFolders {
-  isPickedUp(taskId: string): Promise<boolean>;
-  lockedFolderOf(taskId: string): Promise<string | null>;
+  lockOf(taskId: string): Promise<TaskLock>;
 }
 
 export interface SessionStartInput {
@@ -9,6 +13,5 @@ export interface SessionStartInput {
 }
 
 export const NO_LOCKED_FOLDER: LockedFolders = {
-  isPickedUp: () => Promise.resolve(false),
-  lockedFolderOf: () => Promise.resolve(null),
+  lockOf: () => Promise.resolve({ kind: "none" }),
 };

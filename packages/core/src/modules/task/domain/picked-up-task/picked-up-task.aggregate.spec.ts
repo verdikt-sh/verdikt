@@ -11,9 +11,13 @@ function pickedUp(): PickedUpTaskAggregate {
     memberName: "Grace",
     title: "Fix the login",
     repoName: "platform",
+    taskFolder: "ship-the-sync",
+    memberTaskState: "on",
     at: AT,
   });
 }
+
+const LATER = new Date("2026-11-21T10:00:00.000Z");
 
 describe("PickedUpTaskAggregate", () => {
   it("picks up a member task under the id the member gave it", () => {
@@ -40,11 +44,93 @@ describe("PickedUpTaskAggregate", () => {
     });
   });
 
+  it("keeps the task folder of its member, picked up and not put down", () => {
+    const task = pickedUp();
+
+    expect(task.taskFolder).toBe("ship-the-sync");
+    expect(task.isPutDown()).toBe(false);
+    expect(task.putDownAt).toBeNull();
+  });
+
+  it("follows the task folder the member's documents name, and says when it changed", () => {
+    const task = pickedUp();
+
+    expect(task.followFolder(null)).toBe(false);
+    expect(task.followFolder("ship-the-sync")).toBe(false);
+    expect(task.followFolder("ship-the-sync-2")).toBe(true);
+    expect(task.taskFolder).toBe("ship-the-sync-2");
+  });
+
+  it("is put down once, and says so", () => {
+    const task = pickedUp();
+
+    expect(task.putDown(LATER)).toBe(true);
+    expect(task.putDown(new Date("2026-11-22T10:00:00.000Z"))).toBe(false);
+    expect(task.isPutDown()).toBe(true);
+    expect(task.putDownAt).toEqual(LATER);
+  });
+
+  it("is picked up again only once put down, with the member task as it is now", () => {
+    const task = pickedUp();
+
+    expect(
+      task.pickUpAgain({
+        title: "Ship the sync, take two",
+        memberName: "Grace H.",
+        taskFolder: null,
+        memberTaskState: "off",
+      }),
+    ).toBe(false);
+    task.putDown(LATER);
+
+    expect(
+      task.pickUpAgain({
+        title: "Ship the sync, take two",
+        memberName: "Grace H.",
+        taskFolder: null,
+        memberTaskState: "off",
+      }),
+    ).toBe(true);
+    expect({
+      title: task.title,
+      memberName: task.memberName,
+      taskFolder: task.taskFolder,
+      memberTaskState: task.memberTaskState,
+      putDownAt: task.putDownAt,
+    }).toEqual({
+      title: "Ship the sync, take two",
+      memberName: "Grace H.",
+      taskFolder: "ship-the-sync",
+      memberTaskState: "off",
+      putDownAt: null,
+    });
+  });
+
   it("follows the title the member gives their task, and says when it changed", () => {
     const task = pickedUp();
 
     expect(task.retitle("Fix the login")).toBe(false);
     expect(task.retitle("Fix the sign-in")).toBe(true);
     expect(task.title).toBe("Fix the sign-in");
+  });
+
+  it("follows the state its member gives their task, and says when it changed", () => {
+    const task = pickedUp();
+
+    expect(task.followMemberTask("on")).toBe(false);
+    expect(task.followMemberTask("off")).toBe(true);
+    expect(task.memberTaskState).toBe("off");
+    expect(task.hasEnded()).toBe(false);
+  });
+
+  it("has ended once its member archived or removed the task, and comes back if they restore it", () => {
+    const task = pickedUp();
+
+    task.followMemberTask("archived");
+    expect(task.hasEnded()).toBe(true);
+    task.followMemberTask("gone");
+    expect(task.hasEnded()).toBe(true);
+    task.followMemberTask("on");
+    expect(task.hasEnded()).toBe(false);
   });
 });

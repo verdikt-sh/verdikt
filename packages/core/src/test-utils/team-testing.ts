@@ -11,6 +11,9 @@ import {
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { ServerService } from "@repo/core/modules/server/server.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
+import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
+import type { TaskResponseDto } from "@repo/core/modules/task/task.service";
 import {
   MEMBER_TASK_REPOSITORY,
   type MemberTaskRepositoryPort,
@@ -297,6 +300,32 @@ export async function shelveTheirDocument(
     ],
   });
   return document;
+}
+
+export const THEIR_SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
+
+export async function startTheirSession(
+  bed: TeamBed,
+  taskId = theirTaskId(1),
+): Promise<void> {
+  await bed.module.get(SessionService).create({
+    id: THEIR_SESSION,
+    taskId,
+    prompt: "Read their plan",
+    model: "opus",
+    effort: "high",
+    permissionMode: "own",
+    fastMode: false,
+  });
+}
+
+export async function listedTasks(bed: TeamBed): Promise<TaskResponseDto[]> {
+  const { tasks } = await bed.queries.execute(new ListTasksQuery());
+  return tasks;
+}
+
+export async function listedTaskIds(bed: TeamBed): Promise<string[]> {
+  return (await listedTasks(bed)).map(({ id }) => id);
 }
 
 export function holdBackgroundCopies(app: INestApplicationContext): void {

@@ -29,6 +29,7 @@ import type {
   TaskRename,
   TaskTurn,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
+import type { TaskPickUpService } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
 import type { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export class StoredTaskListService implements TaskListPort {
@@ -44,6 +45,7 @@ export class StoredTaskListService implements TaskListPort {
     private readonly clock: ClockService,
     private readonly events: EventBus,
     private readonly pickedUp: PickedUpTaskRepositoryPort,
+    private readonly pickUps: TaskPickUpService,
   ) {}
 
   public async list(): Promise<TaskResponseDto[]> {
@@ -51,7 +53,10 @@ export class StoredTaskListService implements TaskListPort {
       this.tasks.findAll(),
       this.pickedUp.findAll(),
     ]);
-    return this.responsesOf(tasks, pickedUp);
+    return this.responsesOf(
+      tasks,
+      pickedUp.filter((task) => !task.isPutDown()),
+    );
   }
 
   private async responsesOf(
@@ -222,6 +227,10 @@ export class StoredTaskListService implements TaskListPort {
   }
 
   private async applyTurn(turn: TaskTurn): Promise<boolean> {
+    if (turn.state === "off" && (await this.pickUps.isPickedUp(turn.taskId))) {
+      await this.sessions.turnOffAll(turn.taskId);
+      return false;
+    }
     const turned = await this.change(turn.taskId, (task, at) =>
       task.turn(turn.state, at),
     );

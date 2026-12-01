@@ -9,12 +9,15 @@ import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
+import type { LockedFolders } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import {
   SessionAlreadyRunningException,
   SessionConversationNotFoundException,
   SessionLockNotReadyException,
+  SessionMemberTaskGoneException,
   SessionOffException,
+  SessionTaskPutDownException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import {
   type NewSession,
@@ -368,8 +371,8 @@ describe("SessionService", () => {
       await sessions.create(newSession());
 
       const start = await sessions.startOf(FIRST, {
-        isPickedUp: () => Promise.resolve(true),
-        lockedFolderOf: () => Promise.resolve(LOCKED_FOLDER),
+        lockOf: () =>
+          Promise.resolve({ kind: "folder", folder: LOCKED_FOLDER }),
       });
 
       expect(start.args).toContainEqual(
@@ -379,9 +382,8 @@ describe("SessionService", () => {
 
     it("refuses to start the session of a picked-up task while its task folder is not known, rather than start it unlocked", async () => {
       await sessions.create(newSession());
-      const notReady = {
-        isPickedUp: () => Promise.resolve(true),
-        lockedFolderOf: () => Promise.resolve(null),
+      const notReady: LockedFolders = {
+        lockOf: () => Promise.resolve({ kind: "folder", folder: null }),
       };
       const start = vi.fn(() => Promise.resolve(null));
 
@@ -393,6 +395,41 @@ describe("SessionService", () => {
       ).rejects.toBeInstanceOf(SessionLockNotReadyException);
       expect(start).not.toHaveBeenCalled();
     });
+
+    it("refuses with SESSION.TASK_PUT_DOWN to start the session of a task put down", async () => {
+      await sessions.create(newSession());
+      const putDown: LockedFolders = {
+        lockOf: () => Promise.resolve({ kind: "refused", reason: "put-down" }),
+      };
+      const start = vi.fn(() => Promise.resolve(null));
+
+      await expect(sessions.startOf(FIRST, putDown)).rejects.toBeInstanceOf(
+        SessionTaskPutDownException,
+      );
+      await expect(
+        sessions.start({ sessionId: FIRST, folders: putDown }, start),
+      ).rejects.toBeInstanceOf(SessionTaskPutDownException);
+      expect(start).not.toHaveBeenCalled();
+    });
+
+    it.each(["archived", "gone"] as const)(
+      "refuses with SESSION.MEMBER_TASK_GONE to start the session of a picked-up task whose member task is %s",
+      async (reason) => {
+        await sessions.create(newSession());
+        const ended: LockedFolders = {
+          lockOf: () => Promise.resolve({ kind: "refused", reason }),
+        };
+        const start = vi.fn(() => Promise.resolve(null));
+
+        await expect(sessions.startOf(FIRST, ended)).rejects.toBeInstanceOf(
+          SessionMemberTaskGoneException,
+        );
+        await expect(
+          sessions.start({ sessionId: FIRST, folders: ended }, start),
+        ).rejects.toBeInstanceOf(SessionMemberTaskGoneException);
+        expect(start).not.toHaveBeenCalled();
+      },
+    );
 
     it("refuses to start a session whose claude is still running", async () => {
       await sessions.create(newSession());

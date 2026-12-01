@@ -7,7 +7,6 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   LOCKED_COPIES_DISK_PORT,
   LOCKED_COPIES_ROOT,
-  type LockedCopiesContent,
   type LockedCopiesDiskPort,
   type LockedCopiesFiles,
   type LockedCopiesWritten,
@@ -16,6 +15,7 @@ import {
   WORKTREE_REPOSITORY,
   type WorktreeRepositoryPort,
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
+import { WorktreePathDomainService } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
 
 export const LOCKED_COPIES_WAIT_MS = 10_000;
@@ -27,6 +27,25 @@ export type LockedCopiesProvider = () => Promise<LockedCopiesFiles | null>;
 export interface WriteLockedCopiesInput {
   taskId: string;
   content: LockedCopiesFiles;
+  folder: string | null;
+}
+
+interface WriteAtCreationInput {
+  worktreePath: string;
+  reading: Promise<LockedCopiesFiles | null>;
+  folder: string | null;
+}
+
+export interface LeaveLockedFolderInput {
+  taskId: string;
+  from: string | null;
+  to: string | null;
+}
+
+export interface RewriteLockedCopiesInput {
+  taskId: string;
+  lockedCopies: LockedCopiesProvider;
+  folder: string | null;
 }
 
 @Injectable()
@@ -39,6 +58,7 @@ export class WorktreeLockedCopiesService {
     @Inject(LOCKED_COPIES_DISK_PORT)
     private readonly disk: LockedCopiesDiskPort,
     private readonly line: WorktreeLineService,
+    private readonly paths: WorktreePathDomainService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -57,10 +77,11 @@ export class WorktreeLockedCopiesService {
       });
   }
 
-  public async writeAtCreation(
-    worktreePath: string,
-    reading: Promise<LockedCopiesFiles | null>,
-  ): Promise<void> {
+  public async writeAtCreation({
+    worktreePath,
+    reading,
+    folder,
+  }: WriteAtCreationInput): Promise<void> {
     const stop = new AbortController();
     const content = await Promise.race([
       reading,
@@ -78,7 +99,10 @@ export class WorktreeLockedCopiesService {
       return;
     }
     await this.disk
-      .write({ worktreePath, content: this.inFolder(worktreePath, content) })
+      .write({
+        worktreePath,
+        content: { ...content, folder: this.nameOf(worktreePath, folder) },
+      })
       .catch((error: unknown) => {
         this.logger.warn("the locked copies could not be written", {
           err: error,
@@ -89,6 +113,7 @@ export class WorktreeLockedCopiesService {
   public async write({
     taskId,
     content,
+    folder,
   }: WriteLockedCopiesInput): Promise<LockedCopiesWritten | null> {
     const queued = await this.readyPath(taskId);
     if (queued === null) {
@@ -100,20 +125,47 @@ export class WorktreeLockedCopiesService {
         ? null
         : this.disk.write({
             worktreePath,
-            content: this.inFolder(worktreePath, content),
+            content: {
+              ...content,
+              folder: this.nameOf(worktreePath, folder),
+            },
           });
     });
   }
 
-  public folderOf(worktreePath: string): string {
-    return join(worktreePath, LOCKED_COPIES_ROOT, basename(worktreePath));
+  public async leave({
+    taskId,
+    from,
+    to,
+  }: LeaveLockedFolderInput): Promise<void> {
+    const queued = await this.readyPath(taskId);
+    if (queued === null) {
+      return;
+    }
+    await this.line.run(dirname(queued), async () => {
+      const worktreePath = await this.readyPath(taskId);
+      if (worktreePath === null) {
+        return;
+      }
+      const left = this.nameOf(worktreePath, from);
+      if (left !== this.nameOf(worktreePath, to)) {
+        await this.disk.remove({ worktreePath, folder: left });
+      }
+    });
   }
 
-  private inFolder(
-    worktreePath: string,
-    files: LockedCopiesFiles,
-  ): LockedCopiesContent {
-    return { ...files, folder: basename(worktreePath) };
+  public folderOf(worktreePath: string, folder: string | null): string {
+    return join(
+      worktreePath,
+      LOCKED_COPIES_ROOT,
+      this.nameOf(worktreePath, folder),
+    );
+  }
+
+  private nameOf(worktreePath: string, folder: string | null): string {
+    return folder !== null && this.paths.isSegment(folder)
+      ? folder
+      : basename(worktreePath);
   }
 
   private async readyPath(taskId: string): Promise<string | null> {

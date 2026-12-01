@@ -4,11 +4,13 @@ import { basename, join } from "node:path";
 
 import { EventBus } from "@nestjs/cqrs";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
+import { SessionService } from "@repo/core/modules/session/session.service";
 import {
   type TaskResponseDto,
   TaskService,
 } from "@repo/core/modules/task/task.service";
 import { PickUpMemberTaskCommand } from "@repo/core/modules/team/commands/pick-up-member-task/pick-up-member-task.command";
+import { PutDownMemberTaskCommand } from "@repo/core/modules/team/commands/put-down-member-task/put-down-member-task.command";
 import { LockedCopiesService } from "@repo/core/modules/team/services/locked-copies/locked-copies.service";
 import { MemberDocumentService } from "@repo/core/modules/team/services/member-document/member-document.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -22,6 +24,7 @@ import {
   connectTeam,
   pullTheirs,
   shelveTheirDocument,
+  startTheirSession,
   type TeamBed,
   theirTask,
   theirTaskId,
@@ -189,6 +192,66 @@ describe("LockedCopiesService", () => {
     expect(tasks.map(({ title }) => title)).toEqual([
       "Ship the sync, take two",
     ]);
+  });
+
+  it("moves the copies into their task folder once their documents name it, and locks the sessions to it", async () => {
+    const repoId = await booted();
+    await pulled([]);
+    const created = await started(repoId);
+    const path = created.worktree.path ?? "";
+
+    await pulled([await shelved({ text: "the plan" })]);
+
+    expect(basename(path)).not.toBe("ship-the-sync");
+    expect(writes().at(-1)).toMatchObject({
+      worktreePath: path,
+      content: { folder: "ship-the-sync" },
+    });
+    await expect(
+      bed.module.get(TaskService).lockOf(theirTaskId(1)),
+    ).resolves.toEqual({ kind: "folder", folder: join(path, TASK_FOLDER) });
+  });
+
+  it("removes the copies of the folder a task leaves for its task folder, and turns its sessions off so none runs unlocked", async () => {
+    const repoId = await booted();
+    await pulled([]);
+    const created = await started(repoId);
+    const path = created.worktree.path ?? "";
+    const stale = basename(path);
+    await fakeLockedCopiesDiskOf(bed.module).write({
+      worktreePath: path,
+      content: {
+        folder: stale,
+        files: [{ path: "plan.md", content: new TextEncoder().encode("old") }],
+        kept: [],
+      },
+    });
+    await startTheirSession(bed);
+
+    await pulled([await shelved({ text: "the plan" })]);
+
+    const shown = Object.keys(fakeLockedCopiesDiskOf(bed.module).shown(path));
+    expect(shown.filter((key) => key.startsWith(`${stale}/`))).toEqual([]);
+    expect(shown).toContain("ship-the-sync/plan.md");
+    const sessions = await bed.module
+      .get(SessionService)
+      .forTasks([theirTaskId(1)]);
+    expect(sessions.get(theirTaskId(1))).toMatchObject([{ state: "off" }]);
+  });
+
+  it("leaves the copies of a task I put down as they are", async () => {
+    const repoId = await booted();
+    await pulled([await shelved({ text: "the plan" })]);
+    await started(repoId);
+    await bed.commands.execute(
+      new PutDownMemberTaskCommand({ taskId: theirTaskId(1) }),
+    );
+
+    await pulled([await shelved({ text: "a new plan" })]);
+    await bed.module.get(LockedCopiesService).rewrite(null);
+    await settled();
+
+    expect(writes()).toHaveLength(1);
   });
 
   it("reads nothing for a task I did not pick up", async () => {

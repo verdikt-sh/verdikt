@@ -331,22 +331,88 @@ it("offers Mark as unread on a session row only, never on a task row of the side
   ).toBeUndefined();
 });
 
-it("offers nothing on the row of a picked-up task, and Mark as unread for its session on screen in the command menu", () => {
-  const pickedUp = task({ pickedUp: { memberName: "Léa Moreau" } });
-  expect(
-    rowActions(
-      { kind: "task", task: pickedUp },
-      { ...READY, shownSessionId: SESSION_ID },
-    ),
-  ).toEqual([]);
-  expect(
-    markUnreadOf(
+describe("a picked-up task", () => {
+  const pickedUp = task({
+    pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+  });
+  const TURN_OFF = {
+    id: "turn-off",
+    label: "Turn off",
+    shortcut: null,
+    disabled: false,
+    detail: null,
+  };
+  const PUT_DOWN = {
+    id: "put-down",
+    label: "Put down",
+    shortcut: null,
+    disabled: false,
+    detail: null,
+  };
+
+  it("offers Turn off then Put down on its sidebar row", () => {
+    expect(
       rowActions(
         { kind: "task", task: pickedUp },
-        { ...PALETTE, shownSessionId: SESSION_ID },
+        { ...READY, shownSessionId: SESSION_ID },
       ),
-    ),
-  ).toMatchObject({ disabled: false, detail: "Plan" });
+    ).toEqual([TURN_OFF, PUT_DOWN]);
+  });
+
+  it("offers Turn off disabled when none of its sessions is on", () => {
+    const allOff = task({
+      pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+      sessions: [session({ state: "off" })],
+    });
+    expect(rowActions({ kind: "task", task: allOff }, READY)).toEqual([
+      { ...TURN_OFF, disabled: true },
+      PUT_DOWN,
+    ]);
+    expect(
+      rowActions(
+        { kind: "task", task: task({ ...pickedUp, sessions: [] }) },
+        READY,
+      )[0],
+    ).toMatchObject({ id: "turn-off", disabled: true });
+  });
+
+  it("offers Turn off disabled once its sessions have stopped running", () => {
+    expect(
+      rowActions(
+        { kind: "task", task: pickedUp },
+        { ...READY, runningOf: () => "stopped" },
+      )[0],
+    ).toMatchObject({ id: "turn-off", disabled: true });
+  });
+
+  it("keeps the command menu's actions, Mark as unread for its session on screen, and adds Put down", () => {
+    const actions = rowActions(
+      { kind: "task", task: pickedUp },
+      { ...PALETTE, shownSessionId: SESSION_ID },
+    );
+    expect(labels(actions)).toEqual([
+      "Open in Zed",
+      "Open in Finder",
+      "Mark as unread",
+      "Copy branch name",
+      "Put down",
+    ]);
+    expect(markUnreadOf(actions)).toMatchObject({
+      disabled: false,
+      detail: "Plan",
+    });
+  });
+
+  it("keeps the menu of a session under it", () => {
+    expect(
+      labels(
+        rowActions(
+          { kind: "session", task: pickedUp, session: session() },
+          READY,
+        ),
+      ),
+    ).toEqual(["Turn off", "Rename", "Mark as unread", "Archive session"]);
+  });
 });
 
 describe("the session Mark as unread aims at", () => {

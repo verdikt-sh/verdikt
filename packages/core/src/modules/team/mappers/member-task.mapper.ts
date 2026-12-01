@@ -1,6 +1,9 @@
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
 import { MemberDocumentEntity } from "@repo/core/modules/team/domain/member-task/member-document/member-document.entity";
-import { MemberTaskAggregate } from "@repo/core/modules/team/domain/member-task/member-task.aggregate";
+import {
+  MemberTaskAggregate,
+  type MemberTaskState,
+} from "@repo/core/modules/team/domain/member-task/member-task.aggregate";
 import type { StrayMemberDocument } from "@repo/core/modules/team/domain/member-task/member-task.types";
 import type { MemberDocumentTable } from "@repo/db/sqlite/tables/member-document.table";
 import type { MemberTaskTable } from "@repo/db/sqlite/tables/member-task.table";
@@ -8,6 +11,10 @@ import type { Selectable } from "kysely";
 import { z } from "zod";
 
 const instant = z.iso.datetime().transform((value) => new Date(value));
+
+function stateOf(state: unknown): MemberTaskState {
+  return state === "off" ? "off" : "on";
+}
 
 const REMOTE_ROW = {
   id: z.string().min(1),
@@ -27,6 +34,7 @@ const REMOTE_MEMBER_TASK = z.object({
     .nullish()
     .transform((remote) => remote ?? null),
   branch: z.string().min(1).nullable(),
+  state: z.unknown().optional().transform(stateOf),
   archivedAt: instant.nullable(),
 });
 
@@ -72,6 +80,7 @@ export class MemberTaskMapper implements PersistenceMapper<
         repoName: task.repo_name,
         repoRemote: task.repo_remote,
         branch: task.branch,
+        state: stateOf(task.state),
         archivedAt: task.archived_at,
         documents: documents.map(
           (document) =>
@@ -105,6 +114,7 @@ export class MemberTaskMapper implements PersistenceMapper<
         repo_name: task.repoName,
         repo_remote: task.repoRemote,
         branch: task.branch,
+        state: task.state,
         archived_at: task.archivedAt,
         created_at: task.createdAt,
         updated_at: task.updatedAt,

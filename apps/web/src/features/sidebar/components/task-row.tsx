@@ -2,6 +2,7 @@ import { TASK_TITLE_LENGTH } from "@repo/sdk/task-title";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, GripVertical } from "lucide-react";
 
+import { CreatorAvatar } from "~/components/creator-avatar";
 import { StatusDot } from "~/components/status-glyph";
 import { Input } from "~/components/ui/input";
 import type { DropLine, TreeRow } from "~/features/sidebar/lib/tree-rows";
@@ -11,7 +12,7 @@ import {
   useSessionsNeedYou,
 } from "~/hooks/use-session-statuses";
 import { MESSAGES } from "~/lib/messages";
-import { isPickedUp } from "~/lib/picked-up-task";
+import { isPickedUp, pickedUpEndOf } from "~/lib/picked-up-task";
 import { SESSION_STATUS_LOOK } from "~/lib/session-status";
 
 type TaskRowProps = {
@@ -25,11 +26,13 @@ type TaskRowProps = {
   onRenameEnd: () => void;
 };
 
-type Mark = "off" | "paused";
+type Mark = "off" | "paused" | "archived" | "removed";
 
 const MARK_NAMES = {
   off: "TASK.OFF_NAME",
   paused: "TASK.PAUSED_NAME",
+  archived: "PICKED_UP.ARCHIVED_NAME",
+  removed: "PICKED_UP.GONE_NAME",
 } as const satisfies Record<Mark, keyof typeof MESSAGES>;
 
 function stopPropagation(event: React.SyntheticEvent): void {
@@ -62,6 +65,8 @@ function nameOf(row: TaskRowProps["row"]): string {
 }
 
 function markOf(row: TaskRowProps["row"]): Mark | null {
+  const end = pickedUpEndOf(row.task);
+  if (end !== null) return end === "gone" ? "removed" : "archived";
   if (row.paused) return "paused";
   return row.off ? "off" : null;
 }
@@ -148,6 +153,13 @@ export function TaskRow({
         >
           {row.task.title}
         </Link>
+      )}
+      {row.task.pickedUp !== null && (
+        <CreatorAvatar
+          name={row.task.pickedUp.memberName}
+          size="xs"
+          className="relative z-10 group-data-dim/row:opacity-65"
+        />
       )}
       {mark !== null && (
         <span

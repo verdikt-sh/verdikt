@@ -53,6 +53,9 @@ export class PickedUpTaskRepository implements PickedUpTaskRepositoryPort {
             member_name: update.ref("excluded.member_name"),
             title: update.ref("excluded.title"),
             repo_name: update.ref("excluded.repo_name"),
+            task_folder: update.ref("excluded.task_folder"),
+            member_task_state: update.ref("excluded.member_task_state"),
+            put_down_at: update.ref("excluded.put_down_at"),
           })),
         )
         .execute();

@@ -38,6 +38,9 @@ import * as createConversationUpload from "@repo/db/sqlite/migrations/0036-creat
 import * as createSessionScreen from "@repo/db/sqlite/migrations/0037-create-session-screen";
 import * as addRepoRemote from "@repo/db/sqlite/migrations/0038-add-repo-remote";
 import * as createPickedUpTask from "@repo/db/sqlite/migrations/0039-create-picked-up-task";
+import * as addPickedUpTaskFolder from "@repo/db/sqlite/migrations/0040-add-picked-up-task-folder";
+import * as shareMemberTaskState from "@repo/db/sqlite/migrations/0041-share-member-task-state";
+import * as pullMemberTaskState from "@repo/db/sqlite/migrations/0042-pull-member-task-state";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -79,4 +82,7 @@ export const sqliteMigrations: Migrations = {
   "0037-create-session-screen": createSessionScreen,
   "0038-add-repo-remote": addRepoRemote,
   "0039-create-picked-up-task": createPickedUpTask,
+  "0040-add-picked-up-task-folder": addPickedUpTaskFolder,
+  "0041-share-member-task-state": shareMemberTaskState,
+  "0042-pull-member-task-state": pullMemberTaskState,
 };

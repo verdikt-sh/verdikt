@@ -27,6 +27,12 @@ export interface LockedCopiesWriteInput {
   content: LockedCopiesContent;
 }
 
+export interface LockedCopiesRemoveInput {
+  worktreePath: string;
+  folder: string;
+}
+
 export interface LockedCopiesDiskPort {
   write(input: LockedCopiesWriteInput): Promise<LockedCopiesWritten>;
+  remove(input: LockedCopiesRemoveInput): Promise<void>;
 }

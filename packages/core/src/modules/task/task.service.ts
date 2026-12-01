@@ -7,6 +7,7 @@ import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import type { TaskLock } from "@repo/core/modules/session/session.service";
 import type { CreateTaskProps } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import {
   TASK_REPOSITORY,
@@ -29,6 +30,7 @@ import {
 } from "@repo/core/modules/task/services/task-list/task-list.port";
 import { TaskOutboxService } from "@repo/core/modules/task/services/task-outbox/task-outbox.service";
 import {
+  type MemberTaskState,
   type PickedUpTask,
   type PickUpInput,
   TaskPickUpService,
@@ -37,7 +39,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export type { CreateTaskProps } from "@repo/core/modules/task/commands/create-task/create-task.command";
 
-export type { CreateTaskOptions, PickedUpTask, PickUpInput };
+export type { CreateTaskOptions, MemberTaskState, PickedUpTask, PickUpInput };
 
 export type { TaskArchive, TaskResponseDto, TaskState };
 
@@ -114,6 +116,10 @@ export class TaskService implements OnApplicationBootstrap {
     return this.pickUps.pickUp(input);
   }
 
+  public putDown(taskId: string): Promise<boolean> {
+    return this.pickUps.putDown(taskId);
+  }
+
   public pickedUp(): Promise<PickedUpTask[]> {
     return this.pickUps.all();
   }
@@ -126,8 +132,22 @@ export class TaskService implements OnApplicationBootstrap {
     return this.pickUps.retitle(taskId, title);
   }
 
-  public lockedFolderOf(taskId: string): Promise<string | null> {
-    return this.pickUps.lockedFolderOf(taskId);
+  public followPickedUpFolder(
+    taskId: string,
+    taskFolder: string,
+  ): Promise<void> {
+    return this.pickUps.followFolder(taskId, taskFolder);
+  }
+
+  public followMemberTask(
+    taskId: string,
+    state: MemberTaskState,
+  ): Promise<void> {
+    return this.pickUps.followMemberTask(taskId, state);
+  }
+
+  public lockOf(taskId: string): Promise<TaskLock> {
+    return this.pickUps.lockOf(taskId);
   }
 
   public async stateOf(taskId: string): Promise<TaskState> {

@@ -17,6 +17,7 @@ import {
   LOCKED_COPIES_IGNORE,
   LOCKED_COPIES_ROOT,
   type LockedCopiesDiskPort,
+  type LockedCopiesRemoveInput,
   type LockedCopiesWriteInput,
   type LockedCopiesWritten,
 } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
@@ -85,6 +86,33 @@ export class NodeLockedCopiesDiskAdapter implements LockedCopiesDiskPort {
     ]);
     const removed = await this.clean({ folder, relative: "", staying });
     return { written: content.files.length, removed };
+  }
+
+  public async remove({
+    worktreePath,
+    folder,
+  }: LockedCopiesRemoveInput): Promise<void> {
+    this.paths.refuseOutsideTheFolder({ folder, paths: [] });
+    const target = join(
+      await realpath(worktreePath),
+      LOCKED_COPIES_ROOT,
+      folder,
+    );
+    const real = await realpath(target).catch((error: unknown) => {
+      if (hasCode(error, "ENOENT")) {
+        return null;
+      }
+      throw error;
+    });
+    if (real === null) {
+      return;
+    }
+    if (real !== target) {
+      throw new ArgumentInvalidException(
+        "a locked copies path leaves the locked copies",
+      );
+    }
+    await rm(target, { recursive: true, force: true });
   }
 
   private async directories({

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { documentListQuery, worktreePresenceQuery } from "~/lib/host-queries";
+import { leavePutDownTask } from "~/lib/put-down-task";
 import {
   taskViewSearchMiddlewares,
   validateTaskViewSearch,
@@ -11,6 +12,7 @@ export const Route = createFileRoute("/_app/tasks/$taskId/")({
   search: { middlewares: taskViewSearchMiddlewares },
   staticData: { rightPanel: false },
   shouldReload: false,
+  beforeLoad: ({ context, params }) => leavePutDownTask({ context, params }),
   loader: ({ context, params }) => {
     void context.queryClient
       .query(documentListQuery(params.taskId))

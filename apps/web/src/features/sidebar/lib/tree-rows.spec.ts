@@ -320,7 +320,7 @@ describe("a task that is off", () => {
 });
 
 describe("a picked up task", () => {
-  const LEA = { memberName: "Léa Moreau" };
+  const LEA = { memberName: "Léa Moreau", memberTaskState: "on" } as const;
   const WITH_PICKED_UP: Task[] = [
     task("x", { pickedUp: LEA }),
     ...TASKS,
@@ -348,6 +348,21 @@ describe("a picked up task", () => {
       "c",
       "x",
       "y",
+    ]);
+  });
+
+  it("offers no new session once its member archived or removed it, and keeps its sessions", () => {
+    const ended = task("x", {
+      pickedUp: { ...LEA, memberTaskState: "archived" },
+      state: "off",
+    });
+
+    const rows = toTreeRows([ended], { expanded: new Set(["task:x"]) });
+
+    expect(rows.map((row) => row.kind)).toEqual([
+      "label",
+      "task",
+      ...ended.sessions.map(() => "session"),
     ]);
   });
 

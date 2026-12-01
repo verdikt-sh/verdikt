@@ -98,7 +98,17 @@ const MY_TASK: Task = {
   state: "on",
 };
 
+const PICKED_UP_TASK: Task = {
+  ...MY_TASK,
+  id: MEMBER_TASK_ID,
+  title: "SSO for the console",
+  pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+  branch: "me/sso-for-the-console",
+};
+
 let router: ReturnType<typeof createRouter>;
+let queryClient: QueryClient;
+let closePanel: () => void = () => undefined;
 
 function serverState() {
   return {
@@ -190,10 +200,9 @@ function openPanel(
   path: string,
   shown: NonNullable<MemberTaskView> | null = VIEW,
 ) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: [MY_TASK, PICKED_UP_TASK],
   });
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [MY_TASK] });
   queryClient.setQueryData(serverQuery().queryKey, serverState() as never);
   if (shown !== null) {
     queryClient.setQueryData(memberTaskQuery(MEMBER_TASK_ID).queryKey, shown);
@@ -238,12 +247,11 @@ function openPanel(
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   });
-  render(
+  closePanel = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
-  );
-  return queryClient;
+  ).unmount;
 }
 
 function onMemberTask(query = ""): string {
@@ -261,6 +269,9 @@ beforeAll(async () => {
 }, 60_000);
 
 beforeEach(() => {
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   host.files = {
     "plan.md": "# The plan\n\nShip SSO.\n",
     "research.md": "# Research\n\nSAML or OIDC.\n",
@@ -390,7 +401,7 @@ it("opens a colleague's document in the full page from its button", async () => 
 });
 
 it("reads a colleague's document again when the task says it was written since", async () => {
-  const queryClient = openPanel(onMemberTask(search({ doc: "plan.md" })));
+  openPanel(onMemberTask(search({ doc: "plan.md" })));
   await screen.findByRole("heading", { level: 1, name: "The plan" });
   host.files["plan.md"] = "# The new plan\n";
 
@@ -408,6 +419,41 @@ it("reads a colleague's document again when the task says it was written since",
   expect(
     await screen.findByRole("heading", { level: 1, name: "The new plan" }),
   ).toBeInTheDocument();
+});
+
+it("reads a colleague's document again when it was written while no reader showed it", async () => {
+  openPanel(onMemberTask(search({ doc: "plan.md" })));
+  await screen.findByRole("heading", { level: 1, name: "The plan" });
+  closePanel();
+  host.files["plan.md"] = "# The new plan\n";
+  queryClient.setQueryData(
+    memberTaskQuery(MEMBER_TASK_ID).queryKey,
+    view([
+      memberDocument("task.md"),
+      memberDocument("plan.md", { updatedAt: "2026-11-24T11:00:00.000Z" }),
+      memberDocument("research.md"),
+    ]),
+  );
+
+  openPanel(onMemberTask(search({ doc: "plan.md" })), null);
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "The new plan" }),
+  ).toBeInTheDocument();
+});
+
+it("does not read a colleague's document again when it was not written while no reader showed it", async () => {
+  openPanel(onMemberTask(search({ doc: "plan.md" })));
+  await screen.findByRole("heading", { level: 1, name: "The plan" });
+  closePanel();
+  host.readDocument.mockClear();
+
+  openPanel(onMemberTask(search({ doc: "plan.md" })), null);
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "The plan" }),
+  ).toBeInTheDocument();
+  expect(host.readDocument).not.toHaveBeenCalled();
 });
 
 it("keeps the reader of my own task on my task", async () => {
@@ -465,7 +511,7 @@ it("shows a colleague's document as paused while sharing is paused, with no cont
     version: "0.3.0",
     neededVersion: "0.4.0",
   };
-  const queryClient = openPanel(onMemberTask(search({ doc: "plan.md" })));
+  openPanel(onMemberTask(search({ doc: "plan.md" })));
 
   expect(
     await screen.findByText("Léa's document is paused"),
@@ -490,4 +536,66 @@ it("shows a colleague's document as paused while sharing is paused, with no cont
   expect(
     screen.queryByText("Léa's document is paused"),
   ).not.toBeInTheDocument();
+});
+
+function onPickedUpTask(query = ""): string {
+  return `/tasks/${MEMBER_TASK_ID}/work${query === "" ? "" : `?${query}`}`;
+}
+
+it("reads the tabs of a task I picked up from the team, read only, as its board page does", async () => {
+  openPanel(onPickedUpTask(search({ tabs: ["plan.md"], doc: "plan.md" })));
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "The plan" }),
+  ).toBeInTheDocument();
+  expect(host.readDocument).toHaveBeenCalledWith({
+    taskId: MEMBER_TASK_ID,
+    path: "plan.md",
+  });
+  expect(host.readFile).not.toHaveBeenCalled();
+  expect(screen.getByText("Léa's session")).toBeInTheDocument();
+  expect(screen.getByText("Read only")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /Add to artifacts/u }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+
+  fireEvent.click(within(row()).getByRole("button", { name: "Open a file" }));
+  const popover = await screen.findByRole("dialog", {
+    name: "Files of the task",
+  });
+  expect(
+    within(within(popover).getByRole("list", { name: "Artifacts" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual([
+    expect.stringContaining("plan.md"),
+    expect.stringContaining("research.md"),
+  ]);
+});
+
+it("drops a tab whose file is not among the documents of a task I picked up, instead of saying it is not in this task", async () => {
+  openPanel(
+    onPickedUpTask(
+      search({
+        tabs: [".verdikt/tasks/sso/plan.md", "plan.md"],
+        doc: ".verdikt/tasks/sso/plan.md",
+      }),
+    ),
+  );
+
+  const tabs = await screen.findByRole("tablist", { name: "Open files" });
+  expect(
+    within(tabs)
+      .getAllByRole("tab")
+      .map((tab) => tab.textContent),
+  ).toEqual(["plan.md"]);
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "The plan" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/is not in this task/u)).not.toBeInTheDocument();
+  expect(host.readDocument).not.toHaveBeenCalledWith({
+    taskId: MEMBER_TASK_ID,
+    path: ".verdikt/tasks/sso/plan.md",
+  });
 });

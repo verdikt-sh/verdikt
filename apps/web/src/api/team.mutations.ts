@@ -1,4 +1,4 @@
-import type { TaskList } from "@repo/sdk";
+import type { PutDownInput, TaskList } from "@repo/sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
@@ -8,6 +8,7 @@ import {
   type PickUp,
   pickingUpTask,
   withoutTask,
+  withTaskBack,
   withTaskOnTop,
 } from "~/lib/task-cache";
 
@@ -25,6 +26,20 @@ export function usePickUpTask() {
         before.tasks.some(({ id }) => id === input.taskId)
           ? list
           : withoutTask(list, input.taskId),
+    }),
+  );
+}
+
+export function usePutDownTask() {
+  const queryClient = useQueryClient();
+  return useMutation(
+    optimisticMutation(queryClient, {
+      queryKey: taskListQuery().queryKey,
+      mutationKey: orpc.team.putDown.mutationKey(),
+      call: ({ taskId }: PutDownInput) => orpc.team.putDown.call({ taskId }),
+      apply: (list: TaskList, { taskId }) => withoutTask(list, taskId),
+      revert: (list, { input, before }) =>
+        withTaskBack(list, { taskId: input.taskId, before }),
     }),
   );
 }

@@ -5,6 +5,7 @@ import { useTurnSession } from "~/api/session.mutations";
 import { usePinTask } from "~/api/task.mutations";
 import { useRequestArchive } from "~/hooks/use-archive";
 import { useOpenInDefault } from "~/hooks/use-open-in-task";
+import { usePutDown } from "~/hooks/use-put-down";
 import { useTurnTaskWithNotice } from "~/hooks/use-turn-task";
 import { copyBranch } from "~/lib/copy-branch";
 import { readsOff } from "~/lib/missing-worktree";
@@ -42,6 +43,7 @@ export function useRunRowAction<Renamed>({
   const markSessionUnread = useMarkSessionUnread();
   const openDefault = useOpenInDefault();
   const requestArchive = useRequestArchive();
+  const putDown = usePutDown();
 
   const turn = (target: RowTarget): void => {
     if (target.kind === "task") {
@@ -121,6 +123,9 @@ export function useRunRowAction<Renamed>({
         return;
       case "archive":
         requestArchive(target);
+        return;
+      case "put-down":
+        if (target.kind === "task") putDown(target.task);
         return;
     }
   };

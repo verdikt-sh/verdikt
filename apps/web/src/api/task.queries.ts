@@ -62,3 +62,14 @@ export function useUncommitted(
   }
   return query.isError ? NOT_LISTED : query.data;
 }
+
+export function useIsPickedUpTask(taskId: string | null): boolean | null {
+  return (
+    useQuery({
+      ...taskListQuery(),
+      refetchOnMount: false,
+      select: (list) =>
+        list.tasks.some((task) => task.id === taskId && task.pickedUp !== null),
+    }).data ?? null
+  );
+}

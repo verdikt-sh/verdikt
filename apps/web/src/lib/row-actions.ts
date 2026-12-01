@@ -20,7 +20,8 @@ export type RowActionId =
   | "rename"
   | "mark-unread"
   | "copy-branch"
-  | "archive";
+  | "archive"
+  | "put-down";
 
 export type RowAction = {
   id: RowActionId;
@@ -43,6 +44,14 @@ export type RowPlace = Pick<
   RowContext,
   "surface" | "shownSessionId" | "openIn"
 >;
+
+const PUT_DOWN: RowAction = {
+  id: "put-down",
+  label: "Put down",
+  shortcut: null,
+  disabled: false,
+  detail: null,
+};
 
 export function rowContextOf(
   place: RowPlace,
@@ -196,18 +205,31 @@ function archiveActions(target: RowTarget, context: RowContext): RowAction[] {
   ];
 }
 
+function pickedUpTurnOffAction(task: Task, context: RowContext): RowAction {
+  const running =
+    !readsOff(task, context.runningOf(task.id)) &&
+    task.sessions.some((session) => session.state === "on");
+  return {
+    id: "turn-off",
+    label: "Turn off",
+    shortcut: null,
+    disabled: !running,
+    detail: null,
+  };
+}
+
 function pickedUpTaskActions(
-  target: RowTarget,
+  target: Extract<RowTarget, { kind: "task" }>,
   context: RowContext,
 ): RowAction[] {
-  const marked = markUnreadActions(target, context);
   if (context.surface === "row-menu") {
-    return marked;
+    return [pickedUpTurnOffAction(target.task, context), PUT_DOWN];
   }
   return [
     ...openInActions(context.openIn),
-    ...marked,
+    ...markUnreadActions(target, context),
     copyBranchAction(target),
+    PUT_DOWN,
   ];
 }
 

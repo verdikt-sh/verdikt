@@ -101,6 +101,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           title: `Their task ${String(index)}`,
           repo_name: "verdikt",
           branch: null,
+          state: "on",
           archived_at: archived ? AT : null,
           created_at: AT,
           updated_at: AT,

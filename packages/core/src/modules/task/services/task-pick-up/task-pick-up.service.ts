@@ -1,7 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
+import {
+  SessionService,
+  type TaskLock,
+} from "@repo/core/modules/session/session.service";
 import {
   PICKED_UP_TASK_REPOSITORY,
   type PickedUpTaskRepositoryPort,
@@ -10,7 +15,12 @@ import {
   TASK_REPOSITORY,
   type TaskRepositoryPort,
 } from "@repo/core/modules/task/database/task/task.repository.port";
-import { PickedUpTaskAggregate } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
+import { PickedUpTaskChangedEvent } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task-changed.event";
+import {
+  type MemberTaskState,
+  PickedUpTaskAggregate,
+} from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
+import { PickedUpWorktreeNotReadyException } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.exceptions";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
 import {
@@ -26,13 +36,18 @@ export interface PickUpInput {
   memberName: string;
   title: string;
   taskFolder: string | null;
+  memberTaskState: MemberTaskState;
   lockedCopies: LockedCopiesProvider;
 }
 
 export interface PickedUpTask {
   taskId: string;
+  orgId: string;
   title: string;
+  taskFolder: string | null;
 }
+
+export type { MemberTaskState };
 
 @Injectable()
 export class TaskPickUpService {
@@ -44,7 +59,9 @@ export class TaskPickUpService {
     @Inject(TASK_REPOSITORY) private readonly tasks: TaskRepositoryPort,
     private readonly repos: RepoService,
     private readonly worktrees: WorktreeService,
+    private readonly sessions: SessionService,
     private readonly clock: ClockService,
+    private readonly events: EventBus,
   ) {}
 
   public async pickUp({
@@ -59,12 +76,20 @@ export class TaskPickUpService {
       this.tasks.getById(taskId),
       this.pickedUp.getById(taskId),
     ]);
-    if (own !== null || picked !== null) {
+    if (own !== null || (picked !== null && !picked.isPutDown())) {
       throw new ArgumentInvalidException("a task already has this id");
+    }
+    if (picked !== null) {
+      return this.pickedUpAgain(picked, {
+        ...member,
+        taskFolder,
+        lockedCopies,
+      });
     }
     const task = PickedUpTaskAggregate.pickUp({
       ...member,
       taskId,
+      taskFolder,
       repoName: repo.name,
       at: this.clock.now(),
     });
@@ -77,15 +102,80 @@ export class TaskPickUpService {
         title: taskFolder ?? task.title,
         prompt: task.title,
         lockedCopies,
+        lockedFolder: taskFolder,
       },
       () => this.pickedUp.save(task),
     );
     return this.#mapper.toPickedUpResponse(task, { worktree, sessions: [] });
   }
 
+  private async pickedUpAgain(
+    task: PickedUpTaskAggregate,
+    {
+      title,
+      memberName,
+      taskFolder,
+      memberTaskState,
+      lockedCopies,
+    }: Pick<
+      PickUpInput,
+      "title" | "memberName" | "taskFolder" | "memberTaskState" | "lockedCopies"
+    >,
+  ): Promise<TaskResponseDto> {
+    const { taskId } = task;
+    if ((await this.worktrees.placeOf(taskId)) === null) {
+      throw new PickedUpWorktreeNotReadyException(
+        `the worktree of task ${taskId} is not ready`,
+      );
+    }
+    const from = task.taskFolder;
+    task.pickUpAgain({ title, memberName, taskFolder, memberTaskState });
+    await this.worktrees.rewriteLockedCopies({
+      taskId,
+      lockedCopies,
+      folder: task.taskFolder,
+    });
+    await this.pickedUp.save(task);
+    await this.worktrees.leaveLockedFolder({
+      taskId,
+      from,
+      to: task.taskFolder,
+    });
+    const [worktrees, sessions] = await Promise.all([
+      this.worktrees.forTasks([taskId]),
+      this.sessions.forTasks([taskId]),
+    ]);
+    const worktree = worktrees.get(taskId);
+    if (worktree === undefined) {
+      throw new Error(`no worktree view was given for task ${taskId}`);
+    }
+    return this.#mapper.toPickedUpResponse(task, {
+      worktree,
+      sessions: sessions.get(taskId) ?? [],
+    });
+  }
+
   public async all(): Promise<PickedUpTask[]> {
     const tasks = await this.pickedUp.findAll();
-    return tasks.map(({ taskId, title }) => ({ taskId, title }));
+    return tasks
+      .filter((task) => !task.isPutDown())
+      .map(({ taskId, orgId, title, taskFolder }) => ({
+        taskId,
+        orgId,
+        title,
+        taskFolder,
+      }));
+  }
+
+  public async putDown(taskId: string): Promise<boolean> {
+    const task = await this.pickedUp.getById(taskId);
+    if (task === null || task.isPutDown()) {
+      return false;
+    }
+    await this.sessions.turnOffAll(taskId);
+    task.putDown(this.clock.now());
+    await this.pickedUp.save(task);
+    return true;
   }
 
   public async isPickedUp(taskId: string): Promise<boolean> {
@@ -99,9 +189,52 @@ export class TaskPickUpService {
     }
   }
 
-  public async lockedFolderOf(taskId: string): Promise<string | null> {
-    return (await this.isPickedUp(taskId))
-      ? this.worktrees.lockedFolderOf(taskId)
-      : null;
+  public async followFolder(taskId: string, taskFolder: string): Promise<void> {
+    const task = await this.pickedUp.getById(taskId);
+    if (task === null) {
+      return;
+    }
+    const from = task.taskFolder;
+    if (!task.followFolder(taskFolder)) {
+      return;
+    }
+    await this.sessions.turnOffAll(taskId);
+    await this.pickedUp.save(task);
+    await this.worktrees.leaveLockedFolder({ taskId, from, to: taskFolder });
+  }
+
+  public async followMemberTask(
+    taskId: string,
+    state: MemberTaskState,
+  ): Promise<void> {
+    const task = await this.pickedUp.getById(taskId);
+    if (task === null || !task.followMemberTask(state)) {
+      return;
+    }
+    if (task.hasEnded() && !task.isPutDown()) {
+      await this.sessions.turnOffAll(taskId);
+    }
+    await this.pickedUp.save(task);
+    this.events.publish(new PickedUpTaskChangedEvent(taskId));
+  }
+
+  public async lockOf(taskId: string): Promise<TaskLock> {
+    const task = await this.pickedUp.getById(taskId);
+    if (task === null) {
+      return { kind: "none" };
+    }
+    if (task.isPutDown()) {
+      return { kind: "refused", reason: "put-down" };
+    }
+    if (
+      task.memberTaskState === "archived" ||
+      task.memberTaskState === "gone"
+    ) {
+      return { kind: "refused", reason: task.memberTaskState };
+    }
+    return {
+      kind: "folder",
+      folder: await this.worktrees.lockedFolderOf(taskId, task.taskFolder),
+    };
   }
 }

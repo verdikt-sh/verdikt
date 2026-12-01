@@ -52,6 +52,7 @@ export class PickUpMemberTaskCommandHandler implements ICommandHandler<PickUpMem
       taskFolder: this.files.taskFolderOf(
         detail.documents.map(({ path }) => path),
       ),
+      memberTaskState: detail.task.state,
       lockedCopies: () => this.content.of(taskId),
     });
   }

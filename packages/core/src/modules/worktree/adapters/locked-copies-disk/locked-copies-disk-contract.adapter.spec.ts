@@ -152,6 +152,39 @@ describe.each([
     });
   });
 
+  it("removes a folder with its copies, and leaves the other folders", async () => {
+    await disk.port.write({
+      worktreePath: disk.worktreePath,
+      content: content({ "plan.md": "# Plan", "repo/docs/notes.md": "# N" }),
+    });
+    await disk.port.write({
+      worktreePath: disk.worktreePath,
+      content: {
+        folder: "other",
+        files: [{ path: "keep.md", content: bytesOf("# Keep") }],
+        kept: [],
+      },
+    });
+
+    await disk.port.remove({ worktreePath: disk.worktreePath, folder: FOLDER });
+    await disk.port.remove({ worktreePath: disk.worktreePath, folder: FOLDER });
+
+    await expect(disk.shown()).resolves.toEqual({
+      ".gitignore": "*\n",
+      "other/": "",
+      "other/keep.md": "# Keep",
+    });
+  });
+
+  it.each(["", ".", "..", "../escape", "deep/inside", "/etc"])(
+    "refuses to remove %j, which is not one folder of the locked copies",
+    async (folder) => {
+      await expect(
+        disk.port.remove({ worktreePath: disk.worktreePath, folder }),
+      ).rejects.toThrow(/locked copies/u);
+    },
+  );
+
   it("leaves a kept copy as it is", async () => {
     await disk.port.write({
       worktreePath: disk.worktreePath,

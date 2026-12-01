@@ -164,6 +164,30 @@ it("puts Archive session last on a session row, after a separator, with an archi
   ).toContain('class="lucide lucide-archive"');
 });
 
+it("offers a picked-up task Turn off, then Put down after a separator", async () => {
+  renderMenu({
+    menu: { key: "task:t", x: 40, y: 80 },
+    target: {
+      kind: "task",
+      task: {
+        ...TASK,
+        pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+      },
+    },
+  });
+  const menu = await screen.findByRole("menu");
+
+  expect(itemNames()).toEqual(["Turn off", "Put down"]);
+  expect(screen.getByRole("menuitem", { name: "Turn off" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  expect(within(menu).getAllByRole("separator")).toHaveLength(1);
+  expect(
+    screen.getByRole("menuitem", { name: "Put down" }).innerHTML,
+  ).toContain("lucide-arrow-down-to-line");
+});
+
 it("draws Pin with a pin, and Unpin with a crossed-out pin, as the mockup does", async () => {
   const { aimAt } = renderMenu(AT_TASK);
   await screen.findByRole("menu");

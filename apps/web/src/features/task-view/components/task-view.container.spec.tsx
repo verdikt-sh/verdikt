@@ -1,6 +1,8 @@
 import type {
   Document,
   DocumentList,
+  MemberDocument,
+  MemberTaskView,
   OpenCommentCounts,
   ScriptRun,
   Task,
@@ -47,6 +49,7 @@ const host = vi.hoisted(() => ({
   documents: vi.fn<(input: unknown) => Promise<DocumentList>>(),
   openTask: vi.fn<(input: unknown) => Promise<unknown>>(),
   countOpen: vi.fn<(input: unknown) => Promise<OpenCommentCounts>>(),
+  memberTask: vi.fn<(input: unknown) => Promise<MemberTaskView>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -61,6 +64,20 @@ vi.mock("~/lib/host", async () => {
       restoreRun: () => new Promise(() => undefined),
     },
     claudeCode: { find: () => host.find() },
+    server: {
+      get: () =>
+        Promise.resolve({
+          connection: {
+            organisation: { name: "Northwind" },
+            incompatibility: null,
+          },
+        }),
+    },
+    sync: { mode: () => Promise.resolve({ mode: "organisation" }) },
+    team: {
+      task: (input: unknown) => host.memberTask(input),
+      watchTask: () => new Promise(() => undefined),
+    },
     comment: { countOpen: (input: unknown) => host.countOpen(input) },
     script: { get: () => new Promise(() => undefined) },
     document: {
@@ -183,6 +200,8 @@ beforeEach(() => {
   host.documents.mockReturnValue(new Promise(() => undefined));
   host.countOpen.mockReset();
   host.countOpen.mockResolvedValue({ counts: [] });
+  host.memberTask.mockReset();
+  host.memberTask.mockReturnValue(new Promise(() => undefined));
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(712);
   clipboard.writeText.mockReset();
@@ -772,7 +791,11 @@ it.each([
 
 it("offers neither to rename, archive nor turn a picked up task, which keeps its member's title", async () => {
   openView({
-    tasks: [task(READY, { pickedUp: { memberName: "Léa Moreau" } })],
+    tasks: [
+      task(READY, {
+        pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+      }),
+    ],
   });
 
   const heading = await titleHeading();
@@ -791,9 +814,110 @@ it("offers neither to rename, archive nor turn a picked up task, which keeps its
   ).toEqual(["Copy branch name"]);
 });
 
+function memberDocument(
+  path: string,
+  fields: Partial<MemberDocument> = {},
+): MemberDocument {
+  return {
+    id: `id-${path}`,
+    path,
+    size: 100,
+    updatedAt: "2026-11-24T10:00:00.000Z",
+    openComments: 0,
+    title: null,
+    excerpt: null,
+    ...fields,
+  };
+}
+
+const MEMBER_VIEW: NonNullable<MemberTaskView> = {
+  task: {
+    taskId: TASK_ID,
+    title: "Fix the login",
+    repoName: "platform",
+    repoRemote: null,
+    branch: BRANCH,
+    createdAt: "2026-11-20T10:00:00.000Z",
+    archivedAt: null,
+  },
+  member: { id: "lea", name: "Léa Moreau" },
+  documents: [
+    memberDocument("plan.md", { title: "Plan", openComments: 4 }),
+    memberDocument("task.md", { updatedAt: "2026-11-01T10:00:00.000Z" }),
+    memberDocument("research.md", { openComments: 2 }),
+  ],
+  next: 3,
+};
+
+it("lists the documents and comments of the member's task on a picked up task, as its board page does, never my worktree's", async () => {
+  host.memberTask.mockResolvedValue(MEMBER_VIEW);
+  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN], offers: [] });
+  openView({
+    tasks: [
+      task(READY, {
+        pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+      }),
+    ],
+  });
+
+  const main = await screen.findByRole("main", { name: "Task" });
+  const documents = await within(main).findByRole("list", {
+    name: "Documents",
+  });
+  expect(
+    within(documents)
+      .getAllByRole("listitem")
+      .map((item) => within(item).getByRole("link").textContent),
+  ).toEqual([
+    expect.stringContaining("task.md"),
+    expect.stringContaining("plan.md"),
+    expect.stringContaining("research.md"),
+  ]);
+  expect(
+    within(main).getByRole("img", { name: "6 open comments" }),
+  ).toBeInTheDocument();
+  expect(host.memberTask).toHaveBeenCalledWith({ taskId: TASK_ID });
+  expect(host.documents).not.toHaveBeenCalled();
+  expect(host.countOpen).not.toHaveBeenCalled();
+  expect(
+    within(main).getByRole("heading", { level: 2, name: /^Sessions/u }),
+  ).toBeInTheDocument();
+});
+
+it("heads a picked up task with who created it", async () => {
+  openView({
+    tasks: [
+      task(READY, {
+        pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+      }),
+    ],
+  });
+
+  const main = await screen.findByRole("main", { name: "Task" });
+  expect(within(main).getByText("Léa Moreau")).toBeInTheDocument();
+  expect(
+    within(main).getByRole("img", { name: "Created by Léa Moreau" }),
+  ).toHaveTextContent(/^L$/u);
+});
+
+it("heads a task of mine with no creator", async () => {
+  openView({ tasks: [task(READY)] });
+
+  const main = await screen.findByRole("main", { name: "Task" });
+  expect(
+    within(main).queryByRole("img", { name: /^Created by/u }),
+  ).not.toBeInTheDocument();
+});
+
 it("does not open the title of a picked up task for renaming when the URL asks for it", async () => {
   openView(
-    { tasks: [task(READY, { pickedUp: { memberName: "Léa Moreau" } })] },
+    {
+      tasks: [
+        task(READY, {
+          pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+        }),
+      ],
+    },
     { path: `${VIEW_PATH}?rename=true` },
   );
 

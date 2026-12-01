@@ -48,7 +48,7 @@ const TASK = {
 };
 
 describe("teamContract", () => {
-  it("is mounted on the host contract as team, with its board, its task, their streams, the content of a document, the path of its copy, the repository a member task would be picked up in and the pick up of a member task", () => {
+  it("is mounted on the host contract as team, with its board, its task, their streams, the content of a document, the path of its copy, the repository a member task would be picked up in, the pick up of a member task and its put down", () => {
     expect(Object.keys(hostContract.team)).toEqual([
       "board",
       "watchBoard",
@@ -58,6 +58,7 @@ describe("teamContract", () => {
       "documentPath",
       "pickUpRepo",
       "pickUp",
+      "putDown",
     ]);
   });
 

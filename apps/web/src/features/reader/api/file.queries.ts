@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 import type { ReaderSource } from "~/features/reader/lib/reader-document";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
@@ -31,7 +31,7 @@ type Written = { path: string; at: string };
 type WrittenFiles = {
   taskId: string;
   written: readonly Written[] | null;
-  queryKeyOf: (file: TaskFile) => readonly unknown[];
+  queryKeyOf: KeyOf;
 };
 
 type Follow = { queryClient: QueryClient; taskId: string; signal: AbortSignal };
@@ -41,6 +41,10 @@ export type CheckedPaths = ReadonlyMap<string, FileKind | null>;
 const PATH_LIMIT = 1024;
 
 const BATCH = 500;
+
+type KeyOf = (file: TaskFile) => readonly unknown[];
+
+const WRITTEN_AT = new WeakMap<QueryClient, Map<KeyOf, Map<string, string>>>();
 
 function worktreeFilesQuery(taskId: string) {
   return orpc.document.listFiles.queryOptions({
@@ -107,15 +111,27 @@ export function usePrefetchTabs({
   });
 }
 
+function writtenAtOf(
+  queryClient: QueryClient,
+  queryKeyOf: KeyOf,
+): Map<string, string> {
+  const kinds =
+    WRITTEN_AT.get(queryClient) ?? new Map<KeyOf, Map<string, string>>();
+  WRITTEN_AT.set(queryClient, kinds);
+  const known = kinds.get(queryKeyOf) ?? new Map<string, string>();
+  kinds.set(queryKeyOf, known);
+  return known;
+}
+
 function useRereadWritten({ taskId, written, queryKeyOf }: WrittenFiles): void {
   const queryClient = useQueryClient();
-  const known = useRef(new Map<string, string>());
   useEffect(() => {
     if (written === null) return;
+    const known = writtenAtOf(queryClient, queryKeyOf);
     for (const { path, at } of written) {
       const key = `${taskId}\n${path}`;
-      const before = known.current.get(key);
-      known.current.set(key, at);
+      const before = known.get(key);
+      known.set(key, at);
       if (before !== undefined && before !== at) {
         void queryClient.invalidateQueries({
           queryKey: queryKeyOf({ taskId, path }),

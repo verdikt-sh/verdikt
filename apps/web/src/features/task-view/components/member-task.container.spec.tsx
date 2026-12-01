@@ -529,7 +529,7 @@ it("opens the task instead once I picked it up", async () => {
       id: TASK_ID,
       title: "SSO for the console",
       pinned: false,
-      pickedUp: { memberName: "Léa Moreau" },
+      pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
       sessions: [],
       repoName: "platform",
       branch: null,

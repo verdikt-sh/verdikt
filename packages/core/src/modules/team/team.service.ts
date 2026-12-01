@@ -134,11 +134,7 @@ export class TeamService {
     const placed = this.place(tasks);
     const touched = new Set(
       [...placed.kept.values()]
-        .filter(
-          (task) =>
-            (stored.get(task.id)?.updatedAt.getTime() ?? null) !==
-            task.updatedAt.getTime(),
-        )
+        .filter((task) => this.changed(stored.get(task.id) ?? null, task))
         .map((task) => task.id),
     );
     const left = new Set([...placed.outside, ...placed.gone]);
@@ -273,6 +269,17 @@ export class TeamService {
       }
     }
     return placed;
+  }
+
+  private changed(
+    stored: MemberTaskAggregate | null,
+    pulled: MemberTaskAggregate,
+  ): boolean {
+    return (
+      stored === null ||
+      stored.updatedAt.getTime() !== pulled.updatedAt.getTime() ||
+      stored.state !== pulled.state
+    );
   }
 
   private lands({ holder, remote, stored }: Landing): boolean {

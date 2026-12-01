@@ -193,12 +193,58 @@ it("does not mark a task that is on as off", async () => {
 it("does not let a picked up task drag, nor show its grip", async () => {
   renderRow(
     { status: "ready", path: "/w", failure: null },
-    { pickedUp: { memberName: "Léa Moreau" } },
+    { pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" } },
   );
 
   const row = await screen.findByRole("treeitem", { name: "Fix the login" });
   expect(row).toHaveAttribute("draggable", "false");
   expect(row.innerHTML).not.toContain("lucide-grip-vertical");
+});
+
+it("shows who created a picked up task by their initial", async () => {
+  renderRow(
+    { status: "ready", path: "/w", failure: null },
+    { pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" } },
+  );
+
+  const row = await screen.findByRole("treeitem", { name: "Fix the login" });
+  const creator = within(row).getByRole("img", {
+    name: "Created by Léa Moreau",
+  });
+  expect(creator).toHaveAttribute("title", "Created by Léa Moreau");
+  expect(creator).toHaveTextContent(/^L$/u);
+});
+
+it.each([
+  ["archived", "archived"],
+  ["gone", "removed"],
+] as const)(
+  "marks a picked up task whose member task is %s as %s rather than off",
+  async (memberTaskState, word) => {
+    renderRow(
+      { status: "ready", path: "/w", failure: null },
+      {
+        state: "off",
+        pickedUp: { memberName: "Léa Moreau", memberTaskState },
+      },
+    );
+
+    const row = await screen.findByRole("treeitem", {
+      name: `Fix the login, ${word}`,
+    });
+    expect(row).toHaveAttribute("data-dim", "true");
+    expect(within(row).getByText(word)).toBeInTheDocument();
+    expect(within(row).queryByText("off")).not.toBeInTheDocument();
+  },
+);
+
+it("shows no creator on a task of mine", async () => {
+  renderRow({ status: "ready", path: "/w", failure: null });
+
+  const row = await screen.findByRole("treeitem", { name: "Fix the login" });
+  expect(
+    within(row).queryByRole("img", { name: /^Created by/u }),
+  ).not.toBeInTheDocument();
 });
 
 it("names a task whose worktree failed by its failure, even when it is off", async () => {

@@ -1,4 +1,5 @@
 import { PickUpMemberTaskCommand } from "@repo/core/modules/team/commands/pick-up-member-task/pick-up-member-task.command";
+import { PutDownMemberTaskCommand } from "@repo/core/modules/team/commands/put-down-member-task/put-down-member-task.command";
 import { GetBoardQuery } from "@repo/core/modules/team/queries/get-board/get-board.query";
 import type { GetBoardResponseDto } from "@repo/core/modules/team/queries/get-board/get-board.response.dto";
 import { GetMemberTaskQuery } from "@repo/core/modules/team/queries/get-member-task/get-member-task.query";
@@ -19,13 +20,17 @@ import type {
   MemberTaskInput,
   MemberTaskView,
   PickUpInput,
+  PutDownInput,
   PickUpRepo,
   PickUpRepoInput,
   ReadMemberDocumentInput,
 } from "@repo/sdk";
 
 export { toFileRead as toMemberDocumentRead } from "@repo/host/rpc/mappers/document.mapper";
-export { toTask as toPickedUpTask } from "@repo/host/rpc/mappers/task.mapper";
+export {
+  toTask as toPickedUpTask,
+  toTaskDone as toPutDown,
+} from "@repo/host/rpc/mappers/task.mapper";
 
 function toCard(card: CoreCard): Card {
   return {
@@ -117,4 +122,10 @@ export function toPickUpMemberTaskCommand({
   repoId,
 }: PickUpInput): PickUpMemberTaskCommand {
   return new PickUpMemberTaskCommand({ taskId, repoId });
+}
+
+export function toPutDownMemberTaskCommand({
+  taskId,
+}: PutDownInput): PutDownMemberTaskCommand {
+  return new PutDownMemberTaskCommand({ taskId });
 }

@@ -12,6 +12,7 @@ import type { SyncStatus } from "@repo/core/modules/sync/domain/sync-status/sync
 import type { GetSyncStatusResponseDto } from "@repo/core/modules/sync/queries/get-sync-status/get-sync-status.response.dto";
 import { SyncProgressService } from "@repo/core/modules/sync/services/sync-progress/sync-progress.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
+import { PickedUpTaskChangedEvent } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task-changed.event";
 
 export const PROGRESS_INTERVAL_MS = 250;
 
@@ -44,12 +45,14 @@ function stepOfSameUpload(shown: SyncStatus, status: SyncStatus): boolean {
 type SyncStatusTrigger =
   | ServerStateChangedEvent
   | ServerCheckedEvent
-  | MemberDirectoryChangedEvent;
+  | MemberDirectoryChangedEvent
+  | PickedUpTaskChangedEvent;
 
 @EventsHandler(
   ServerStateChangedEvent,
   ServerCheckedEvent,
   MemberDirectoryChangedEvent,
+  PickedUpTaskChangedEvent,
 )
 @Injectable()
 export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
@@ -72,7 +75,10 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
   }
 
   public handle(event: SyncStatusTrigger): Promise<void> {
-    if (event instanceof MemberDirectoryChangedEvent) {
+    if (
+      event instanceof MemberDirectoryChangedEvent ||
+      event instanceof PickedUpTaskChangedEvent
+    ) {
       this.notePulled();
     }
     return this.refresh().catch((error: unknown) => {

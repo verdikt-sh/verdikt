@@ -23,10 +23,12 @@ function countsByPath(result: OpenCommentCounts): ReadonlyMap<string, number> {
 
 export function useOpenCommentCounts(
   taskId: string,
+  { enabled = true }: { enabled?: boolean } = {},
 ): ReadonlyMap<string, number> {
   const query = useQuery({
     ...openCommentCountsQuery(taskId),
     select: countsByPath,
+    enabled,
   });
   return query.data ?? NO_COUNTS;
 }

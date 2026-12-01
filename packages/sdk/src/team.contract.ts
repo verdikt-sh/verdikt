@@ -2,7 +2,7 @@ import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
 import { fileReadSchema } from "./document.contract.js";
-import { taskSchema } from "./task.contract.js";
+import { taskDoneSchema, taskSchema } from "./task.contract.js";
 
 export const boardMemberSchema = z.strictObject({
   id: z.string().min(1),
@@ -100,6 +100,10 @@ export const pickUpRepoSchema = z.strictObject({
   repo: z.strictObject({ id: z.string().min(1), name: z.string() }).nullable(),
 });
 
+export const putDownInputSchema = z.strictObject({
+  taskId: z.uuid(),
+});
+
 export const teamContract = {
   board: oc.output(boardSchema),
   watchBoard: oc
@@ -115,6 +119,7 @@ export const teamContract = {
     .output(memberDocumentPathSchema),
   pickUpRepo: oc.input(pickUpRepoInputSchema).output(pickUpRepoSchema),
   pickUp: oc.input(pickUpInputSchema).output(taskSchema),
+  putDown: oc.input(putDownInputSchema).output(taskDoneSchema),
 };
 
 export type Board = z.infer<typeof boardSchema>;
@@ -130,6 +135,7 @@ export type MemberTask = z.infer<typeof memberTaskSchema>;
 export type MemberTaskInput = z.infer<typeof memberTaskInputSchema>;
 export type MemberTaskView = z.infer<typeof memberTaskViewSchema>;
 export type PickUpInput = z.infer<typeof pickUpInputSchema>;
+export type PutDownInput = z.infer<typeof putDownInputSchema>;
 export type PickUpRepo = z.infer<typeof pickUpRepoSchema>;
 export type PickUpRepoInput = z.infer<typeof pickUpRepoInputSchema>;
 export type ReadMemberDocumentInput = z.infer<

@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent } from "react";
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useReadTaskList } from "~/api/task-list.queries";
 import { useOpenInDefault } from "~/hooks/use-open-in-task";
-import { useOwnTaskId } from "~/hooks/use-own-task-id";
+import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { onShortcut } from "~/lib/host";
 import { settingsSectionAt } from "~/lib/settings-section";
 import { tasksInSidebarOrder } from "~/lib/sidebar-sections";

@@ -32,9 +32,9 @@ import {
   useSelectedRow,
   useSidebarActions,
 } from "~/features/sidebar/stores/sidebar";
-import { useOwnTaskId } from "~/hooks/use-own-task-id";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { openSessionAgain } from "~/hooks/use-session-statuses";
+import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { useTaskReadings } from "~/hooks/use-task-running";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { MESSAGES } from "~/lib/messages";

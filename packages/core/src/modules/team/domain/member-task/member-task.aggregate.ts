@@ -1,6 +1,8 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import type { MemberDocumentEntity } from "@repo/core/modules/team/domain/member-task/member-document/member-document.entity";
 
+export type MemberTaskState = "on" | "off";
+
 export interface MemberTaskProps {
   orgId: string;
   owner: string;
@@ -8,6 +10,7 @@ export interface MemberTaskProps {
   repoName: string;
   repoRemote: string | null;
   branch: string | null;
+  state: MemberTaskState;
   archivedAt: Date | null;
   documents: MemberDocumentEntity[];
 }
@@ -39,6 +42,10 @@ export class MemberTaskAggregate extends Entity<MemberTaskProps> {
 
   public get branch(): string | null {
     return this.props.branch;
+  }
+
+  public get state(): MemberTaskState {
+    return this.props.state;
   }
 
   public get archivedAt(): Date | null {

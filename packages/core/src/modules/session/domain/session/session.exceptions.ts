@@ -20,3 +20,11 @@ export class SessionLockNotReadyException extends ExceptionBase {
 export class SessionTaskArchivedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SESSION_TASK_ARCHIVED;
 }
+
+export class SessionTaskPutDownException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SESSION_TASK_PUT_DOWN;
+}
+
+export class SessionMemberTaskGoneException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SESSION_MEMBER_TASK_GONE;
+}

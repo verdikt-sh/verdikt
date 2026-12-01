@@ -133,6 +133,22 @@ describe("NodeLockedCopiesDiskAdapter", () => {
     await rm(outside, { recursive: true, force: true });
   });
 
+  it("refuses to remove a folder that a symbolic link sends elsewhere, and leaves what it points to", async () => {
+    const outside = await realpath(
+      await mkdtemp(join(tmpdir(), "verdikt-outside-")),
+    );
+    await writeFile(join(outside, "keep.md"), "# Keep");
+    await mkdir(join(worktreePath, ".verdikt", "tasks"), { recursive: true });
+    await symlink(outside, folder);
+
+    await expect(disk.remove({ worktreePath, folder: FOLDER })).rejects.toThrow(
+      "leaves the locked copies",
+    );
+
+    await expect(readdir(outside)).resolves.toEqual(["keep.md"]);
+    await rm(outside, { recursive: true, force: true });
+  });
+
   it("refuses a folder that a symbolic link sends elsewhere in the worktree", async () => {
     const source = join(worktreePath, "src");
     await mkdir(source);

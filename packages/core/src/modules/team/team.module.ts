@@ -23,6 +23,7 @@ import {
 } from "@repo/core/modules/team/adapters/member-document-copies/member-document-copies.port";
 import { NodeMemberDocumentCopiesAdapter } from "@repo/core/modules/team/adapters/member-document-copies/node-member-document-copies.adapter";
 import { PickUpMemberTaskCommandHandler } from "@repo/core/modules/team/commands/pick-up-member-task/pick-up-member-task.command-handler";
+import { PutDownMemberTaskCommandHandler } from "@repo/core/modules/team/commands/put-down-member-task/put-down-member-task.command-handler";
 import { MemberDocumentCopyRepository } from "@repo/core/modules/team/database/member-document-copy/member-document-copy.repository";
 import { MEMBER_DOCUMENT_COPY_REPOSITORY } from "@repo/core/modules/team/database/member-document-copy/member-document-copy.repository.port";
 import { MemberTaskRepository } from "@repo/core/modules/team/database/member-task/member-task.repository";
@@ -65,6 +66,7 @@ import {
 import { MemberDocumentService } from "@repo/core/modules/team/services/member-document/member-document.service";
 import { ServerMemberDocumentSourceService } from "@repo/core/modules/team/services/member-document/server-member-document-source.service";
 import { MemberTaskService } from "@repo/core/modules/team/services/member-task/member-task.service";
+import { PickedUpStateService } from "@repo/core/modules/team/services/picked-up-state/picked-up-state.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 
@@ -184,8 +186,10 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
     LockedCopiesFilesService,
     LockedCopiesContentService,
     LockedCopiesService,
+    PickedUpStateService,
     LockedCopiesEventsService,
     PickUpMemberTaskCommandHandler,
+    PutDownMemberTaskCommandHandler,
   ],
   exports: [TeamService],
 })

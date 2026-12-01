@@ -7,6 +7,7 @@ const SEPARATOR = "/";
 const NUL = "\0";
 const HERE = ".";
 const PARENT = "..";
+const BACKSLASH = "\\";
 
 export interface TaskFolderName {
   slug: string;
@@ -68,12 +69,23 @@ export class WorktreePathDomainService {
     }
     const [slug, name, ...deeper] = path.slice(prefix.length).split(SEPARATOR);
     return slug === undefined ||
-      slug === "" ||
       name === undefined ||
-      name === "" ||
-      deeper.length > 0
+      deeper.length > 0 ||
+      !this.isSegment(slug) ||
+      !this.isSegment(name)
       ? null
       : { slug, name };
+  }
+
+  public isSegment(name: string): boolean {
+    return (
+      name !== "" &&
+      name !== HERE &&
+      name !== PARENT &&
+      !name.includes(SEPARATOR) &&
+      !name.includes(BACKSLASH) &&
+      !name.includes(NUL)
+    );
   }
 
   public taskFolderNameOf(path: string): string | null {

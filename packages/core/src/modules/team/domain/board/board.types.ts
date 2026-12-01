@@ -37,6 +37,7 @@ export interface MemberTaskFacts {
   repoName: string;
   repoRemote: string | null;
   branch: string | null;
+  state: "on" | "off";
   createdAt: Date;
   archivedAt: Date | null;
 }
@@ -72,7 +73,7 @@ export interface BoardChangeView extends Omit<BoardChange, "cards"> {
 
 export interface MemberTaskFactsView extends Omit<
   MemberTaskFacts,
-  "createdAt" | "archivedAt"
+  "state" | "createdAt" | "archivedAt"
 > {
   createdAt: string;
   archivedAt: string | null;

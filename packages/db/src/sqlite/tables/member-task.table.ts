@@ -9,6 +9,7 @@ export interface MemberTaskTable {
   repo_remote: string | null;
   branch: string | null;
   archived_at: Date | null;
+  state: string;
   created_at: Date;
   updated_at: Date;
 }
@@ -22,6 +23,7 @@ export const MEMBER_TASK_COLUMNS = {
   repo_remote: { kind: "text", nullable: true, optional: true },
   branch: { kind: "text", nullable: true, optional: true },
   archived_at: { kind: "timestamp", nullable: true, optional: true },
+  state: { kind: "text", nullable: false, optional: false },
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
 } as const satisfies TableColumns<MemberTaskTable>;

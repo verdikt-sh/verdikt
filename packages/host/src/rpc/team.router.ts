@@ -12,6 +12,8 @@ import {
   toPickUpMemberTaskCommand,
   toPickUpRepo,
   toPickUpRepoQuery,
+  toPutDown,
+  toPutDownMemberTaskCommand,
   toReadMemberDocumentQuery,
 } from "@repo/host/rpc/mappers/team.mapper";
 import { hostContract } from "@repo/sdk";
@@ -47,6 +49,11 @@ export const teamRouter = {
   pickUp: os.team.pickUp.handler(async ({ context, input }) =>
     toPickedUpTask(
       await context.commandBus.execute(toPickUpMemberTaskCommand(input)),
+    ),
+  ),
+  putDown: os.team.putDown.handler(async ({ context, input }) =>
+    toPutDown(
+      await context.commandBus.execute(toPutDownMemberTaskCommand(input)),
     ),
   ),
 };

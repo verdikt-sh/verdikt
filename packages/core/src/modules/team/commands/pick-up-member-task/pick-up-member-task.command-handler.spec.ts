@@ -9,11 +9,14 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
+import { SessionService } from "@repo/core/modules/session/session.service";
 import {
   type TaskResponseDto,
   TaskService,
 } from "@repo/core/modules/task/task.service";
 import { PickUpMemberTaskCommand } from "@repo/core/modules/team/commands/pick-up-member-task/pick-up-member-task.command";
+import { PutDownMemberTaskCommand } from "@repo/core/modules/team/commands/put-down-member-task/put-down-member-task.command";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   fakeLockedCopiesDiskOf,
   realDisks,
@@ -23,7 +26,9 @@ import {
   connectTeam,
   pullTheirs,
   shelveTheirDocument,
+  startTheirSession,
   type TeamBed,
+  THEIR_SESSION,
   theirDocument,
   theirTask,
   theirTaskId,
@@ -35,6 +40,13 @@ const PLAN = "# Their plan\n\nShip the sync.\n";
 const READ_ONLY = 0o444;
 
 const PERMISSIONS = 0o777;
+
+function inTheirFolder(index: number): Record<string, unknown> {
+  return theirDocument(index, {
+    taskId: theirTaskId(index),
+    path: ".verdikt/tasks/ship-the-sync/plan.md",
+  });
+}
 
 function pickUp(
   bed: TeamBed,
@@ -120,6 +132,31 @@ describe("PickUpMemberTaskCommand", () => {
     const task = await pickUp(bed, { repoId });
 
     expect(basename(task.worktree.path ?? "")).toBe("ship-the-sync");
+  });
+
+  it("copies their documents into their task folder, and locks the sessions to it, when the worktree's own folder takes a suffix", async () => {
+    await booted();
+    const repoId = await repoIdOf();
+    await pullTheirs(bed, {
+      tasks: [theirTask(1), theirTask(2)],
+      documents: [inTheirFolder(1), inTheirFolder(2)],
+    });
+    await pickUp(bed, { repoId });
+
+    const second = await pickUp(bed, { repoId, taskId: theirTaskId(2) });
+
+    const path = second.worktree.path ?? "";
+    expect(basename(path)).toBe("ship-the-sync-2");
+    expect(fakeLockedCopiesDiskOf(bed.module).writes[1]).toMatchObject({
+      worktreePath: path,
+      content: { folder: "ship-the-sync" },
+    });
+    await expect(
+      bed.module.get(TaskService).lockOf(theirTaskId(2)),
+    ).resolves.toEqual({
+      kind: "folder",
+      folder: join(path, ".verdikt", "tasks", "ship-the-sync"),
+    });
   });
 
   it("copies no document outside the task folder", async () => {
@@ -212,6 +249,177 @@ describe("PickUpMemberTaskCommand", () => {
     await expect(pickUp(bed, { repoId })).rejects.toThrow(/already/u);
 
     await expect(listedIds(bed)).resolves.toEqual([theirTaskId(1)]);
+  });
+
+  it("picks up again a task I put down, in the same worktree with its sessions, its copies and title as they are now", async () => {
+    await booted();
+    const repoId = await repoIdOf();
+    const shelve = (text: string) =>
+      shelveTheirDocument(bed, {
+        index: 1,
+        text,
+        path: ".verdikt/tasks/ship-the-sync/plan.md",
+      });
+    await pullTheirs(bed, {
+      tasks: [theirTask(1)],
+      documents: [await shelve(PLAN)],
+    });
+    const first = await pickUp(bed, { repoId });
+    await startTheirSession(bed);
+    await bed.commands.execute(
+      new PutDownMemberTaskCommand({ taskId: theirTaskId(1) }),
+    );
+    const written = fakeLockedCopiesDiskOf(bed.module).writes.length;
+    await pullTheirs(bed, {
+      tasks: [
+        theirTask(1, {
+          title: "Ship the sync, take two",
+          updatedAt: "2026-11-05T09:00:00.000Z",
+        }),
+      ],
+      documents: [
+        {
+          ...(await shelve("# A new plan\n")),
+          updatedAt: "2026-11-05T09:00:00.000Z",
+        },
+      ],
+    });
+
+    const again = await pickUp(bed, { repoId });
+
+    expect(again).toMatchObject({
+      id: theirTaskId(1),
+      title: "Ship the sync, take two",
+      pickedUp: { memberName: "Grace" },
+      worktree: { status: "ready", path: first.worktree.path },
+      sessions: [{ id: THEIR_SESSION, state: "off" }],
+    });
+    await expect(listedIds(bed)).resolves.toEqual([theirTaskId(1)]);
+    const writes = fakeLockedCopiesDiskOf(bed.module).writes.slice(written);
+    expect(
+      writes.map(({ worktreePath, content }) => ({
+        worktreePath,
+        folder: content.folder,
+        texts: content.files.map(({ content: bytes }) =>
+          new TextDecoder().decode(bytes),
+        ),
+      })),
+    ).toEqual([
+      {
+        worktreePath: first.worktree.path,
+        folder: "ship-the-sync",
+        texts: ["# A new plan\n"],
+      },
+    ]);
+  });
+
+  it("removes the copies of the folder a task leaves when I pick it up again into its task folder", async () => {
+    await booted();
+    const repoId = await repoIdOf();
+    await pullTheirs(bed, { tasks: [theirTask(1)] });
+    const first = await pickUp(bed, { repoId });
+    const path = first.worktree.path ?? "";
+    const disk = fakeLockedCopiesDiskOf(bed.module);
+    await disk.write({
+      worktreePath: path,
+      content: {
+        folder: basename(path),
+        files: [{ path: "plan.md", content: new TextEncoder().encode("old") }],
+        kept: [],
+      },
+    });
+    await bed.commands.execute(
+      new PutDownMemberTaskCommand({ taskId: theirTaskId(1) }),
+    );
+    await pullTheirs(bed, {
+      tasks: [theirTask(1)],
+      documents: [
+        await shelveTheirDocument(bed, {
+          index: 1,
+          text: PLAN,
+          path: ".verdikt/tasks/their-own-folder/plan.md",
+        }),
+      ],
+    });
+
+    await pickUp(bed, { repoId });
+
+    expect(Object.keys(disk.shown(path)).toSorted()).toEqual([
+      ".gitignore",
+      "their-own-folder/",
+      "their-own-folder/plan.md",
+    ]);
+  });
+
+  it("leaves a task put down, and lets me pick it up again, when its copies cannot be written as I pick it up again", async () => {
+    await booted();
+    const repoId = await repoIdOf();
+    await pullTheirs(bed, { tasks: [theirTask(1)] });
+    const first = await pickUp(bed, { repoId });
+    await bed.commands.execute(
+      new PutDownMemberTaskCommand({ taskId: theirTaskId(1) }),
+    );
+    vi.spyOn(fakeLockedCopiesDiskOf(bed.module), "write").mockRejectedValueOnce(
+      new Error("the disk is full"),
+    );
+
+    await expect(pickUp(bed, { repoId })).rejects.toThrow(/disk is full/u);
+
+    await expect(listedIds(bed)).resolves.toEqual([]);
+    await expect(pickUp(bed, { repoId })).resolves.toMatchObject({
+      id: theirTaskId(1),
+      worktree: { status: "ready", path: first.worktree.path },
+    });
+    await expect(listedIds(bed)).resolves.toEqual([theirTaskId(1)]);
+  });
+
+  it("refuses with TASK.PICKED_UP_WORKTREE_NOT_READY to pick up again a task whose worktree is not ready, and leaves it put down", async () => {
+    await booted();
+    const repoId = await repoIdOf();
+    await pullTheirs(bed, { tasks: [theirTask(1)] });
+    await pickUp(bed, { repoId });
+    await bed.commands.execute(
+      new PutDownMemberTaskCommand({ taskId: theirTaskId(1) }),
+    );
+    const written = fakeLockedCopiesDiskOf(bed.module).writes.length;
+    vi.spyOn(bed.module.get(WorktreeService), "placeOf").mockResolvedValue(
+      null,
+    );
+
+    await expect(pickUp(bed, { repoId })).rejects.toMatchObject({
+      code: "TASK.PICKED_UP_WORKTREE_NOT_READY",
+    });
+
+    await expect(listedIds(bed)).resolves.toEqual([]);
+    expect(fakeLockedCopiesDiskOf(bed.module).writes).toHaveLength(written);
+  });
+
+  it("turns off every session of a task I picked up when I turn it off, and still refuses to turn it on", async () => {
+    await booted();
+    const repoId = await repoIdOf();
+    await pullTheirs(bed, { tasks: [theirTask(1)] });
+    await pickUp(bed, { repoId });
+    await startTheirSession(bed);
+    const sessionsOf = async () => {
+      const sessions = await bed.module
+        .get(SessionService)
+        .forTasks([theirTaskId(1)]);
+      return sessions
+        .get(theirTaskId(1))
+        ?.map(({ id, state }) => ({ id, state }));
+    };
+    await expect(sessionsOf()).resolves.toEqual([
+      { id: THEIR_SESSION, state: "on" },
+    ]);
+
+    await bed.module.get(TaskService).turnOff(theirTaskId(1));
+
+    await expect(sessionsOf()).resolves.toEqual([
+      { id: THEIR_SESSION, state: "off" },
+    ]);
+    await expect(
+      bed.module.get(TaskService).turnOn(theirTaskId(1)),
+    ).rejects.toThrow(/no task has this id/u);
   });
 
   it("puts the read only copies in the task folder of the worktree before it is ready", async () => {

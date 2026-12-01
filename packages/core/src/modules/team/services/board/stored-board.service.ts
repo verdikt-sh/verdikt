@@ -91,6 +91,7 @@ export class StoredBoardService implements BoardPort {
         repoName: task.repoName,
         repoRemote: task.repoRemote,
         branch: task.branch,
+        state: task.state,
         createdAt: task.createdAt,
         archivedAt: task.archivedAt,
       },

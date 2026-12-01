@@ -73,6 +73,12 @@ async function openAt(path: string) {
           path: "/tasks/$taskId/sessions/$sessionId",
         }),
         createRoute({ getParentRoute: () => app, path: "/new-task" }),
+        createRoute({
+          getParentRoute: () => app,
+          path: "/board/tasks/$taskId",
+          validateSearch: validateTaskViewSearch,
+          search: { middlewares: taskViewSearchMiddlewares },
+        }),
       ]),
       createRoute({ getParentRoute: () => rootRoute, path: "/settings" }),
     ]),
@@ -243,6 +249,33 @@ describe("the tabs of a task", () => {
 
     expect(router.state.location.pathname).toBe("/new-task");
     expect(searchOf(router)).toEqual({ tabs: [PLAN], doc: PLAN });
+  });
+});
+
+describe("the tabs of a task picked up from the board", () => {
+  it("follow the user between its board page and the task they picked up, which are one task", async () => {
+    const router = await openAt(`/board/tasks/${ONE}`);
+    await openTabs(router, { tabs: [PLAN], doc: PLAN });
+
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: ONE } });
+    expect(searchOf(router)).toEqual({ tabs: [PLAN], doc: PLAN });
+
+    await openTabs(router, { tabs: [PLAN, NOTES], doc: NOTES });
+    await router.navigate({
+      to: "/board/tasks/$taskId",
+      params: { taskId: ONE },
+    });
+    expect(searchOf(router)).toEqual({ tabs: [PLAN, NOTES], doc: NOTES });
+  });
+
+  it("close when the user goes from its board page to another task", async () => {
+    const router = await openAt(`/board/tasks/${ONE}`);
+    await openTabs(router, { tabs: [PLAN], doc: PLAN });
+
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: TWO } });
+
+    expect(router.state.location.pathname).toBe(`/tasks/${TWO}`);
+    expect(searchOf(router)).toEqual({});
   });
 });
 

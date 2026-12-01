@@ -1,3 +1,5 @@
+import type { MemberDocument } from "@repo/sdk";
+
 import { useMemberTask } from "~/api/member-task.queries";
 import { useSyncMode } from "~/api/sync.queries";
 import { PanelPortal } from "~/components/app-shell/panel-slot";
@@ -35,6 +37,22 @@ function copyBranchOf(branch: string): void {
   void copyBranch(branch);
 }
 
+function tabsWithin<State extends PanelState>(
+  state: State,
+  documents: readonly MemberDocument[],
+): State {
+  const known = new Set(documents.map(({ path }) => path));
+  const tabs = state.tabs.filter((path) => known.has(path));
+  if (tabs.length === state.tabs.length) {
+    return state;
+  }
+  const doc =
+    state.doc !== null && known.has(state.doc)
+      ? state.doc
+      : (tabs.at(-1) ?? null);
+  return { ...state, tabs, doc };
+}
+
 export function MemberPanel() {
   const state = usePanelState();
   const { taskId } = state;
@@ -49,7 +67,6 @@ function MemberTaskPanel({
   state: PanelState & { taskId: string };
 }) {
   const actions = usePanelActions();
-  const focusOnShow = useTabPanel(state, actions);
   const { taskId } = state;
   const organisation = useSyncMode().data?.mode === "organisation";
   const pause = useSharingPause();
@@ -57,9 +74,11 @@ function MemberTaskPanel({
     follow: organisation && pause === null,
   });
   const view = memberTask.data ?? null;
+  const shown = view === null ? state : tabsWithin(state, view.documents);
+  const focusOnShow = useTabPanel(shown, actions);
   useRereadMemberDocuments({ taskId, documents: view?.documents ?? null });
 
-  if (state.tabs.length === 0) {
+  if (shown.tabs.length === 0) {
     return null;
   }
   if (view === null) {
@@ -69,13 +88,13 @@ function MemberTaskPanel({
       </p>
     ) : null;
   }
-  const { doc, full } = state;
+  const { doc, full } = shown;
   return (
     <>
       <PanelPortal>
         <div className="app-no-drag flex min-w-0 flex-1 items-center">
           <TabBar
-            tabs={state.tabs}
+            tabs={shown.tabs}
             doc={doc}
             onClose={actions.close}
             onMove={actions.move}
@@ -85,7 +104,7 @@ function MemberTaskPanel({
             taskId={taskId}
             branch={view.task.branch}
             documents={view.documents}
-            openTabs={state.tabs}
+            openTabs={shown.tabs}
             onCopyBranch={copyBranchOf}
             onWarm={warmTabReader}
           />
@@ -94,7 +113,7 @@ function MemberTaskPanel({
       </PanelPortal>
       {pause === null ? (
         <TabStack
-          state={state}
+          state={shown}
           source={{ kind: "member", owner: { name: view.member.name } }}
           listings={null}
           focusOnShow={focusOnShow}

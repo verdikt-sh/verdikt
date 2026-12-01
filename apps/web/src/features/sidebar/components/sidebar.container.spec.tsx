@@ -13,6 +13,7 @@ import {
   render,
   renderHook,
   screen,
+  within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -81,6 +82,7 @@ vi.mock("~/lib/host", async () => {
     server: { get: () => host.server() },
     claudeCode: { find: () => host.find() },
     release: { newer: () => host.newer() },
+    team: { putDown: () => new Promise(() => undefined) },
     openIn: {
       list: () => new Promise(() => undefined),
       openTask: () => new Promise(() => undefined),
@@ -845,24 +847,27 @@ it("opens the menu of the row the tree aims at, without selecting it", async () 
   });
 });
 
-it("opens no menu on the row of a picked-up task, which has no action there", async () => {
+it("offers to turn off or put down a picked-up task from its row", async () => {
   host.list.mockResolvedValue({
     tasks: [
-      { ...task(FIRST, "First"), pickedUp: { memberName: "Léa Moreau" } },
+      {
+        ...task(FIRST, "First"),
+        pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+      },
     ],
   });
   renderSidebar();
   fireEvent.click(
     await screen.findByRole("button", { name: "Right-click the first task" }),
   );
-  await import("~/features/sidebar/components/row-menu");
 
-  await settleWithoutAct();
+  const menu = await screen.findByRole("menu");
 
-  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-  expect(screen.getByRole("status", { name: "Menu row" })).toHaveTextContent(
-    "none",
-  );
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Turn off", "Put down"]);
 });
 
 it("turns the task the menu aims at off, where the user is", async () => {

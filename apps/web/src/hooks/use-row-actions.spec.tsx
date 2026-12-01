@@ -31,6 +31,7 @@ const host = vi.hoisted(() => ({
   openTask: vi.fn<(input: unknown) => Promise<unknown>>(),
   copy: vi.fn<(text: string) => Promise<void>>(),
   archiveSession: vi.fn<(input: unknown) => Promise<unknown>>(),
+  putDown: vi.fn<(input: unknown) => Promise<unknown>>(),
   notifyUndoable: vi.fn<(code: string, options: unknown) => () => void>(),
   notify: vi.fn<(code: string, values?: Record<string, string>) => void>(),
   notifySaveRefused: vi.fn<() => void>(),
@@ -61,6 +62,7 @@ vi.mock("~/lib/host", async () => {
       list: () => host.openInList(),
       openTask: (input: unknown) => host.openTask(input),
     },
+    team: { putDown: (input: unknown) => host.putDown(input) },
     script: { get: () => host.list() },
     claudeCode: { models: () => host.list() },
   };
@@ -265,6 +267,52 @@ it("turns off a paused task, whose launch is stopped, so its teardown runs", asy
     });
   });
   expect(host.notify).toHaveBeenCalledWith("TASK.TURNED_OFF");
+});
+
+it("turns off a picked-up task from its row, so the host turns off its sessions", async () => {
+  host.turnTask.mockResolvedValue(null);
+  const { run } = runner();
+  const pickedUp: RowTarget = {
+    kind: "task",
+    task: {
+      ...task("on", "on"),
+      pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+    },
+  };
+
+  let ran: Run = { kind: "refused" };
+  act(() => {
+    ran = run(pickedUp, "turn-off");
+  });
+
+  expect(ran).toEqual({ kind: "ran" });
+  await vi.waitFor(() => {
+    expect(host.turnTask).toHaveBeenCalledWith({
+      taskId: TASK_ID,
+      state: "off",
+    });
+  });
+});
+
+it("puts a picked-up task down on the host and takes it out of the list", async () => {
+  host.putDown.mockReturnValue(new Promise(() => undefined));
+  const { run } = runner();
+  const picked: Task = {
+    ...task("on", "on"),
+    pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+  };
+  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [picked] });
+
+  let ran: Run = { kind: "refused" };
+  act(() => {
+    ran = run({ kind: "task", task: picked }, "put-down");
+  });
+
+  expect(ran).toEqual({ kind: "ran" });
+  await vi.waitFor(() => {
+    expect(host.putDown).toHaveBeenCalledWith({ taskId: TASK_ID });
+  });
+  expect(shown()?.tasks).toEqual([]);
 });
 
 it("says the change was not saved when the host refuses to turn a task", async () => {

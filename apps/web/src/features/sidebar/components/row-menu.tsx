@@ -92,7 +92,9 @@ export function RowMenu({
             const Icon = rowActionIcon(action, null);
             return (
               <Fragment key={action.id}>
-                {action.id === "archive" && <ContextMenuSeparator />}
+                {(action.id === "archive" || action.id === "put-down") && (
+                  <ContextMenuSeparator />
+                )}
                 <ContextMenuItem
                   disabled={action.disabled}
                   onSelect={() => {

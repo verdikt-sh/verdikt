@@ -84,7 +84,7 @@ it("shows the picked up task at once, with its id and its member, and asks the h
   expect(tasks().at(0)).toMatchObject({
     title: "Fix the login",
     repoName: "platform",
-    pickedUp: { memberName: "Léa Moreau" },
+    pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
     worktree: { status: "creating" },
     sessions: [],
   });

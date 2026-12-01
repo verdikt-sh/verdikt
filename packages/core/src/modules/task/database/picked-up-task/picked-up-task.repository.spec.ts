@@ -32,6 +32,8 @@ function pickedUp(index: number, at: string): PickedUpTaskAggregate {
     memberName: "Grace",
     title: `Their task ${String(index)}`,
     repoName: "platform",
+    taskFolder: null,
+    memberTaskState: "on",
     at: new Date(at),
   });
 }
@@ -46,6 +48,9 @@ function shown(task: PickedUpTaskAggregate | null) {
         memberName: task.memberName,
         title: task.title,
         repoName: task.repoName,
+        taskFolder: task.taskFolder,
+        memberTaskState: task.memberTaskState,
+        putDownAt: task.putDownAt,
         createdAt: task.createdAt,
       };
 }
@@ -81,6 +86,34 @@ describe.runIf(testDatabaseKind() === "sqlite")(
 
       expect(shown(await tasks.getById(saved.taskId))).toEqual(shown(saved));
       await expect(tasks.getById("unknown")).resolves.toBeNull();
+    });
+
+    it("keeps the task folder of its member and when it was put down, and clears it when picked up again", async () => {
+      const saved = pickedUp(1, "2026-11-20T10:00:00.000Z");
+      saved.followFolder("ship-the-sync");
+      saved.followMemberTask("archived");
+      saved.putDown(new Date("2026-11-21T10:00:00.456Z"));
+      await tasks.save(saved);
+
+      const put = await tasks.getById(saved.taskId);
+      expect(shown(put)).toMatchObject({
+        taskFolder: "ship-the-sync",
+        memberTaskState: "archived",
+        putDownAt: new Date("2026-11-21T10:00:00.456Z"),
+      });
+
+      put?.pickUpAgain({
+        title: "Their task 1",
+        memberName: "Grace",
+        taskFolder: null,
+        memberTaskState: "off",
+      });
+      await tasks.save(put ?? saved);
+      expect(shown(await tasks.getById(saved.taskId))).toMatchObject({
+        taskFolder: "ship-the-sync",
+        memberTaskState: "off",
+        putDownAt: null,
+      });
     });
 
     it("lists the tasks picked up from the oldest", async () => {

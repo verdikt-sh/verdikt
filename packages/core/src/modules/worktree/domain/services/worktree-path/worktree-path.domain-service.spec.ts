@@ -116,6 +116,12 @@ describe("WorktreePathDomainService", () => {
       [".verdikt/tasks//plan.md", null],
       [".verdikt/tasks/fix-the-login/", null],
       ["docs/plan.md", null],
+      [".verdikt/tasks/../plan.md", null],
+      [".verdikt/tasks/./plan.md", null],
+      [".verdikt/tasks/fix-the-login/..", null],
+      [".verdikt/tasks/fix\\..\\up/plan.md", null],
+      [".verdikt/tasks/fix\0/plan.md", null],
+      [".verdikt/tasks/fix-the-login/plan\0.md", null],
     ])("of %j is %j", (path, file) => {
       expect(paths.taskFolderFileOf(path)).toEqual(file);
     });

@@ -12,6 +12,8 @@ import { useEffect, useState } from "react";
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useOpenCommentCounts } from "~/api/comment.queries";
 import { useDocumentList } from "~/api/document.queries";
+import { useMemberTask } from "~/api/member-task.queries";
+import { useSyncMode } from "~/api/sync.queries";
 import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList } from "~/api/task.queries";
 import { useWorktreePresence } from "~/api/worktree-presence.queries";
@@ -21,6 +23,8 @@ import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { DocumentList } from "~/features/task-view/components/document-list";
+import { MemberDocumentList } from "~/features/task-view/components/member-document-list";
+import { MemberOwner } from "~/features/task-view/components/member-owner";
 import { SessionList } from "~/features/task-view/components/session-list";
 import { TaskBreadcrumb } from "~/features/task-view/components/task-breadcrumb";
 import { TaskMenu } from "~/features/task-view/components/task-menu";
@@ -29,10 +33,13 @@ import { TaskStateSwitch } from "~/features/task-view/components/task-state-swit
 import { TaskViewColumns } from "~/features/task-view/components/task-view-columns";
 import { WorktreeMissing } from "~/features/task-view/components/worktree-missing";
 import { useArchiveRequestActions } from "~/hooks/use-archive-request";
+import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
+import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { useTaskRunning } from "~/hooks/use-task-running";
 import { useTurnTaskWithNotice } from "~/hooks/use-turn-task";
 import { copyBranch } from "~/lib/copy-branch";
+import type { DocumentView } from "~/lib/document-view";
 import { restoreRunQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
 import {
@@ -42,7 +49,7 @@ import {
   showsOff,
 } from "~/lib/missing-worktree";
 import { notifySaveRefused } from "~/lib/notify";
-import { isPickedUp } from "~/lib/picked-up-task";
+import { isPickedUp, pickedUpEndingOf } from "~/lib/picked-up-task";
 import { canArchive } from "~/lib/row-actions";
 import { worktreeFailureMessage } from "~/lib/worktree-failure";
 
@@ -64,16 +71,18 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   const taskList = useTaskList();
   const task =
     taskList.data?.tasks.find((candidate) => candidate.id === taskId) ?? null;
+  const pickedUp = task !== null && isPickedUp(task);
   const documentList = useDocumentList(
     taskId,
-    task?.worktree.status === "ready",
+    task?.worktree.status === "ready" && !pickedUp,
   );
   const presence = useWorktreePresence(
     taskId,
     task?.worktree.status === "ready",
   ).data;
-  const openComments = useOpenCommentCounts(taskId);
-  const renameTask = useRenameTask();
+  const openComments = useOpenCommentCounts(taskId, {
+    enabled: task !== null && !pickedUp,
+  });
   const turnTask = useTurnTaskWithNotice();
   const agentLaunchBlock = useAgentLaunchBlock();
   const archiveRequest = useArchiveRequestActions();
@@ -108,8 +117,6 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   if (task === null) {
     return <NotFound />;
   }
-  const pickedUp = isPickedUp(task);
-
   return (
     <>
       <HeaderPortal slot="title">
@@ -141,27 +148,11 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
         className="min-h-0 flex-1 overflow-y-auto"
       >
         <Page width="wide">
-          {pickedUp ? (
-            <PageHeader title={task.title} scale="view" />
-          ) : (
-            <PageTitle
-              title={task.title}
-              fieldLabel="Task title"
-              maxLength={TASK_TITLE_LENGTH}
-              renaming={renaming}
-              onRenamingChange={setRenaming}
-              onRename={(title) => {
-                renameTask.mutate(
-                  { taskId: task.id, title },
-                  {
-                    onError: () => {
-                      notifySaveRefused();
-                    },
-                  },
-                );
-              }}
-            />
-          )}
+          <TaskTitle
+            task={task}
+            renaming={renaming}
+            onRenamingChange={setRenaming}
+          />
           <TaskMeta repoName={task.repoName} branch={task.branch}>
             {task.worktree.status === "ready" && !pickedUp && (
               <WorktreeState
@@ -191,16 +182,25 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
           {task.worktree.status === "ready" ? (
             <TaskViewColumns
               main={
-                <DocumentList
-                  layoutFrom="/tasks/$taskId/"
-                  documents={documentList.data ?? null}
-                  failed={documentList.isError}
-                  view={view}
-                  scrollParent={scroll}
-                  taskTitle={task.title}
-                  readAt={new Date(documentList.dataUpdatedAt)}
-                  openComments={openComments}
-                />
+                pickedUp ? (
+                  <PickedUpDocuments
+                    taskId={task.id}
+                    view={view}
+                    scrollParent={scroll}
+                    taskTitle={task.title}
+                  />
+                ) : (
+                  <DocumentList
+                    layoutFrom="/tasks/$taskId/"
+                    documents={documentList.data ?? null}
+                    failed={documentList.isError}
+                    view={view}
+                    scrollParent={scroll}
+                    taskTitle={task.title}
+                    readAt={new Date(documentList.dataUpdatedAt)}
+                    openComments={openComments}
+                  />
+                )
               }
               aside={
                 <SessionList
@@ -208,6 +208,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                   sessions={task.sessions}
                   taskOff={showsOff(task, isMissing(presence))}
                   newSessionDisabledReason={agentLaunchBlock}
+                  ended={pickedUpEndingOf(task)}
                   now={new Date(taskList.dataUpdatedAt)}
                 />
               }
@@ -219,6 +220,75 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
         {question}
       </main>
     </>
+  );
+}
+
+function TaskTitle({
+  task,
+  renaming,
+  onRenamingChange,
+}: {
+  task: Task;
+  renaming: boolean;
+  onRenamingChange: (renaming: boolean) => void;
+}) {
+  const renameTask = useRenameTask();
+  if (task.pickedUp !== null) {
+    return (
+      <>
+        <MemberOwner name={task.pickedUp.memberName} readOnly={false} />
+        <PageHeader title={task.title} scale="view" />
+      </>
+    );
+  }
+  return (
+    <PageTitle
+      title={task.title}
+      fieldLabel="Task title"
+      maxLength={TASK_TITLE_LENGTH}
+      renaming={renaming}
+      onRenamingChange={onRenamingChange}
+      onRename={(title) => {
+        renameTask.mutate(
+          { taskId: task.id, title },
+          {
+            onError: () => {
+              notifySaveRefused();
+            },
+          },
+        );
+      }}
+    />
+  );
+}
+
+function PickedUpDocuments({
+  taskId,
+  view,
+  scrollParent,
+  taskTitle,
+}: {
+  taskId: string;
+  view: DocumentView;
+  scrollParent: HTMLElement | null;
+  taskTitle: string;
+}) {
+  const organisation = useSyncMode().data?.mode === "organisation";
+  const pause = useSharingPause();
+  const memberTask = useMemberTask(taskId, {
+    follow: organisation && pause === null,
+  });
+  const now = useNow();
+  return (
+    <MemberDocumentList
+      layoutFrom="/tasks/$taskId/"
+      memberTask={memberTask.data ?? null}
+      failed={memberTask.isError || memberTask.data === null}
+      view={view}
+      scrollParent={scrollParent}
+      taskTitle={taskTitle}
+      readAt={now}
+    />
   );
 }
 

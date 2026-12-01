@@ -42,6 +42,7 @@ export interface CreateWorktreeInput {
   title: string;
   prompt: string;
   lockedCopies?: LockedCopiesProvider;
+  lockedFolder?: string | null;
 }
 
 interface RepositoryFacts {
@@ -117,7 +118,11 @@ export class WorktreeCreationService {
       (await this.add({ input, branch, path, base: facts.base })) ??
       (await this.writeTaskFile({ path, slug, prompt: input.prompt }));
     if (failure === null && shared !== null) {
-      await this.lockedCopies.writeAtCreation(path, shared);
+      await this.lockedCopies.writeAtCreation({
+        worktreePath: path,
+        reading: shared,
+        folder: input.lockedFolder ?? null,
+      });
     }
     if (failure === null) {
       worktree.ready(this.clock.now());

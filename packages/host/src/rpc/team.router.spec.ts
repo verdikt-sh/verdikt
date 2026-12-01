@@ -444,7 +444,10 @@ describe("the team over the host router", () => {
     });
     const { tasks } = await client.task.list();
     expect(tasks.map(({ id, pickedUp }) => ({ id, pickedUp }))).toEqual([
-      { id: THEIR_TASK, pickedUp: { memberName: "Grace" } },
+      {
+        id: THEIR_TASK,
+        pickedUp: { memberName: "Grace", memberTaskState: "on" },
+      },
     ]);
   });
 
@@ -490,5 +493,22 @@ describe("the team over the host router", () => {
       code: CORE_EXCEPTION_CODES.TEAM_MEMBER_TASK_GONE,
     });
     await expect(client.task.list()).resolves.toEqual({ tasks: [] });
+  });
+
+  it("puts down a member task I picked up, taking it out of my tasks, and brings TEAM.NOT_PICKED_UP to the page when it is not picked up", async () => {
+    await boot();
+    await connect();
+    await pull([theirTask("Their task", CREATED)], [THEIR_PLAN]);
+    const repoId = await aRepo();
+    await client.team.pickUp({ taskId: THEIR_TASK, repoId });
+
+    await expect(client.team.putDown({ taskId: THEIR_TASK })).resolves.toBe(
+      null,
+    );
+
+    await expect(client.task.list()).resolves.toEqual({ tasks: [] });
+    await expect(
+      client.team.putDown({ taskId: THEIR_TASK }),
+    ).rejects.toMatchObject({ code: CORE_EXCEPTION_CODES.TEAM_NOT_PICKED_UP });
   });
 });

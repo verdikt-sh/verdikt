@@ -9,7 +9,7 @@ import { NotFound } from "~/components/app-shell/not-found";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { SharingPaused } from "~/components/sharing-paused";
-import { DocumentList } from "~/features/task-view/components/document-list";
+import { MemberDocumentList } from "~/features/task-view/components/member-document-list";
 import { MemberOwner } from "~/features/task-view/components/member-owner";
 import { MemberTaskArchived } from "~/features/task-view/components/member-task-archived";
 import { MemberTaskBreadcrumb } from "~/features/task-view/components/member-task-breadcrumb";
@@ -18,11 +18,7 @@ import { TaskMeta } from "~/features/task-view/components/task-meta";
 import { TaskViewColumns } from "~/features/task-view/components/task-view-columns";
 import { useNow } from "~/hooks/use-now";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
-import {
-  firstNameOf,
-  openCommentsOf,
-  toDocuments,
-} from "~/lib/member-document";
+import { firstNameOf } from "~/lib/member-document";
 import { MESSAGES } from "~/lib/messages";
 
 const ROUTE = "/_app/board/tasks/$taskId";
@@ -102,15 +98,14 @@ function MemberTaskPage({
         <TaskMeta repoName={view.task.repoName} branch={view.task.branch} />
         <TaskViewColumns
           main={
-            <DocumentList
+            <MemberDocumentList
               layoutFrom="/board/tasks/$taskId"
-              documents={toDocuments(view.documents)}
+              memberTask={view}
               failed={false}
               view={layout}
               scrollParent={scroll}
               taskTitle={view.task.title}
               readAt={now}
-              openComments={openCommentsOf(view.documents)}
             />
           }
           aside={

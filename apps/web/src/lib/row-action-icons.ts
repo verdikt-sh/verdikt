@@ -1,5 +1,6 @@
 import {
   Archive,
+  ArrowDownToLine,
   CircleDot,
   Copy,
   type LucideIcon,
@@ -24,6 +25,7 @@ const ICONS: Record<RowActionId, LucideIcon> = {
   "mark-unread": CircleDot,
   "copy-branch": Copy,
   archive: Archive,
+  "put-down": ArrowDownToLine,
 };
 
 export function rowActionIcon(

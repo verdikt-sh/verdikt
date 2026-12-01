@@ -20,6 +20,7 @@ import {
   type LockedFolders,
   NO_LOCKED_FOLDER,
   type SessionStartInput,
+  type TaskLock,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import {
   PROCESS_EXIT_EVENT,
@@ -32,7 +33,6 @@ import {
 import {
   SessionAlreadyRunningException,
   SessionConversationNotFoundException,
-  SessionLockNotReadyException,
   SessionOffException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type {
@@ -76,6 +76,7 @@ export type {
   SessionStatusChange,
   SessionStatusChanges,
   SessionTitleChange,
+  TaskLock,
   WatchStatusesOptions,
   WatchTitlesOptions,
 };
@@ -308,7 +309,10 @@ export class SessionService implements OnApplicationBootstrap {
       effort: session.effort,
       fastMode: session.fastMode,
     });
-    const lockedFolder = await this.lockedFolderOf(session.taskId, folders);
+    const lockedFolder = this.sessionStart.lockedFolderOf(
+      session.taskId,
+      await folders.lockOf(session.taskId),
+    );
     const hooks = await this.hooks.open(sessionId, session.taskId);
     return {
       taskId: session.taskId,
@@ -379,23 +383,6 @@ export class SessionService implements OnApplicationBootstrap {
     options: WatchTitlesOptions,
   ): AsyncGenerator<SessionTitleChange> {
     return this.titles.watch(options);
-  }
-
-  private async lockedFolderOf(
-    taskId: string,
-    folders: LockedFolders,
-  ): Promise<string | null> {
-    const [pickedUp, folder] = await Promise.all([
-      folders.isPickedUp(taskId),
-      folders.lockedFolderOf(taskId),
-    ]);
-    if (pickedUp && folder === null) {
-      throw new SessionLockNotReadyException(
-        "the task folder of a picked-up task is not known yet",
-        { metadata: { taskId } },
-      );
-    }
-    return folder;
   }
 
   private async startedOrOff(

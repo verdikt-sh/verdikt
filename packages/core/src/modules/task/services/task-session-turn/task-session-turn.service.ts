@@ -26,7 +26,12 @@ export class TaskSessionTurnService implements IEventHandler<SessionTurnedOnEven
 
   public async handle({ taskId }: SessionTurnedOnEvent): Promise<void> {
     try {
-      if (await this.pickUps.isPickedUp(taskId)) {
+      const lock = await this.pickUps.lockOf(taskId);
+      if (lock.kind === "refused") {
+        await this.sessions.turnOffAll(taskId);
+        return;
+      }
+      if (lock.kind === "folder") {
         return;
       }
       if (await this.tasks.isArchived(taskId)) {

@@ -1,7 +1,7 @@
 import type { MoveTaskInput, Session, Task, TaskRunning } from "@repo/sdk";
 
 import { readsOff, readsPaused } from "~/lib/missing-worktree";
-import { isPickedUp } from "~/lib/picked-up-task";
+import { isPickedUp, pickedUpEndOf } from "~/lib/picked-up-task";
 import type { RowTarget } from "~/lib/row-actions";
 import {
   SIDEBAR_SECTIONS,
@@ -177,7 +177,8 @@ function taskRows(
     ...position,
   };
   if (!position.expanded) return [row];
-  const setSize = task.sessions.length + 1;
+  const startable = pickedUpEndOf(task) === null;
+  const setSize = task.sessions.length + (startable ? 1 : 0);
   return [
     row,
     ...task.sessions.map((session, index): TreeRow => ({
@@ -189,13 +190,17 @@ function taskRows(
       setSize,
       posInSet: index + 1,
     })),
-    {
-      kind: "new-session",
-      key: newSessionRowKey(task.id),
-      taskId: task.id,
-      setSize,
-      posInSet: setSize,
-    },
+    ...(startable
+      ? [
+          {
+            kind: "new-session",
+            key: newSessionRowKey(task.id),
+            taskId: task.id,
+            setSize,
+            posInSet: setSize,
+          } satisfies TreeRow,
+        ]
+      : []),
   ];
 }
 
