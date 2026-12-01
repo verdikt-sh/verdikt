@@ -12,11 +12,13 @@ Every change starts as an issue, so that nobody spends time on a pull request th
 - **A question or an idea still taking shape**: the Other form too.
 - **A security issue**: never a public issue; see [`SECURITY.md`](SECURITY.md).
 
+The form you pick proposes the issue's type: Bug, Feature or Task for the Other form. An issue opened from the `gh` CLI or the API skips the forms, so propose its type with a line of its own in the body, `/type bug`, `/type feature` or `/type task`; without one, the bot reads the form's headings if the body follows one.
+
 Write the issue yourself, in your own words. An issue a person wrote, with what they saw and what they need, is worth more to us than a long generated one, and the forms ask you to confirm it.
 
 ## Triage
 
-A new issue gets the `needs-triage` label. A maintainer then gives it one of these:
+A new issue gets its proposed type and the `needs-bot` label, whoever opened it and however. A triage bot then confirms or corrects the type: Bug for a fix that changes neither what Verdikt does nor how it looks, Feature for a change to the product, Task for anything else. It removes `needs-bot`, and adds `needs-triage` when it cannot tell. A maintainer settles the type of a `needs-triage` issue, and gives any issue one of these:
 
 | Label         | Means                                                                                                                              |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |

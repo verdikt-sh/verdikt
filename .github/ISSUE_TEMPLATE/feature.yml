@@ -1,7 +1,7 @@
 name: Feature
 description: Propose something Verdikt should do.
 type: Feature
-labels: [needs-triage]
+labels: [needs-bot]
 body:
   - type: textarea
     id: problem

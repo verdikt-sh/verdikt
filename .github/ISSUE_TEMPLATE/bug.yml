@@ -1,7 +1,7 @@
 name: Bug
 description: Something in Verdikt does not work as it should.
 type: Bug
-labels: [needs-triage]
+labels: [needs-bot]
 body:
   - type: textarea
     id: what-happened

@@ -1,12 +1,13 @@
-# Issue triage by label: `needs-repro` asks for steps and closes the issue
-# after 14 days without an answer; `wontfix` and `duplicate` explain and close
-# it as not planned. `/assign` on an `accepted` issue assigns whoever wrote it,
-# unless someone already has it.
+# Issue triage by label: a new issue gets its proposed type and `needs-bot`,
+# for the triage bot to confirm. `needs-repro` asks for steps and closes the
+# issue after 14 days without an answer; `wontfix` and `duplicate` explain and
+# close it as not planned. `/assign` on an `accepted` issue assigns whoever
+# wrote it, unless someone already has it.
 name: Triage
 
 on:
   issues:
-    types: [labeled]
+    types: [opened, labeled]
   issue_comment:
     types: [created]
   schedule:
@@ -16,9 +17,64 @@ on:
 permissions: {}
 
 jobs:
+  # The forms set the type and the label, but GitHub drops both from an issue
+  # opened through the CLI or the API by anyone without push access. This job
+  # writes them with its own token: the type the body proposes, by a
+  # `/type <name>` line or else by the headings of the form it follows.
+  propose:
+    if: >-
+      ${{ github.event_name == 'issues'
+      && github.event.action == 'opened'
+      && !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.issue.number;
+            const { data: issue } = await github.rest.issues.get({
+              owner,
+              repo,
+              issue_number,
+            });
+            if (!issue.labels.some((label) => label.name === "needs-bot")) {
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number,
+                labels: ["needs-bot"],
+              });
+            }
+            if (issue.type) return;
+            const body = issue.body ?? "";
+            const named = /^\/type[ \t]+(bug|feature|task)[ \t]*$/im.exec(body);
+            const headings = {
+              Bug: /^###\s+What happened\s*$/m,
+              Feature: /^###\s+What you are trying to do\s*$/m,
+              Task: /^###\s+What should change\s*$/m,
+            };
+            const type = named
+              ? named[1][0].toUpperCase() + named[1].slice(1).toLowerCase()
+              : Object.keys(headings).find((name) => headings[name].test(body));
+            if (!type) return;
+            const { data: updated } = await github.rest.issues.update({
+              owner,
+              repo,
+              issue_number,
+              type,
+            });
+            if (updated.type?.name !== type) {
+              core.setFailed(`GitHub did not set the type ${type} on #${issue_number}.`);
+            }
+
   label:
     if: >-
       ${{ github.event_name == 'issues'
+      && github.event.action == 'labeled'
       && !github.event.repository.private
       && contains(fromJSON('["needs-repro", "wontfix", "duplicate"]'), github.event.label.name) }}
     runs-on: ubuntu-24.04

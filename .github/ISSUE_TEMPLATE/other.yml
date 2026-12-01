@@ -1,7 +1,7 @@
 name: Other
 description: A change that is neither a bug nor a feature, such as docs or tooling.
 type: Task
-labels: [needs-triage]
+labels: [needs-bot]
 body:
   - type: textarea
     id: what
