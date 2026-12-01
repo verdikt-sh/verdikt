@@ -17,6 +17,7 @@ import { BranchLine } from "~/features/reader/components/files/branch-line";
 import {
   FileGroups,
   GroupTitle,
+  NoDocumentsYet,
 } from "~/features/reader/components/files/file-groups";
 import { FileRow } from "~/features/reader/components/files/file-row";
 import { SearchField } from "~/features/reader/components/files/search-field";
@@ -45,7 +46,7 @@ type MemberFilesProps = Omit<
   MemberFilesPopoverProps,
   "branch" | "onCopyBranch"
 > & {
-  onOpened: () => void;
+  onOpened?: () => void;
 };
 
 const EDITOR_NAME = editorLabel(undefined);
@@ -67,12 +68,12 @@ function filesOf(
   );
 }
 
-function MemberFiles({
+export function MemberFiles({
   taskId,
   documents,
   openTabs,
   onWarm,
-  onOpened,
+  onOpened = () => undefined,
 }: MemberFilesProps) {
   const listId = useId();
   const now = useNow();
@@ -117,17 +118,21 @@ function MemberFiles({
         ) : (
           <>
             <GroupTitle title="Artifacts" count={files.length} />
-            <div role="list" aria-label="Artifacts">
-              {search.artifacts.map((file) => (
-                <div key={file.path} role="listitem">
-                  <FileRow
-                    file={file}
-                    open={openTabs.includes(file.path)}
-                    {...rows}
-                  />
-                </div>
-              ))}
-            </div>
+            {files.length === 0 ? (
+              <NoDocumentsYet />
+            ) : (
+              <div role="list" aria-label="Artifacts">
+                {search.artifacts.map((file) => (
+                  <div key={file.path} role="listitem">
+                    <FileRow
+                      file={file}
+                      open={openTabs.includes(file.path)}
+                      {...rows}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </>
         )}
       </div>

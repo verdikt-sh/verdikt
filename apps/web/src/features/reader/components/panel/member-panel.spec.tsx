@@ -258,6 +258,10 @@ function onMemberTask(query = ""): string {
   return `/board/tasks/${MEMBER_TASK_ID}${query === "" ? "" : `?${query}`}`;
 }
 
+function onPickedUpTask(query = ""): string {
+  return `/tasks/${MEMBER_TASK_ID}/work${query === "" ? "" : `?${query}`}`;
+}
+
 function row(): HTMLElement {
   return screen.getByRole("toolbar", { name: "Panel row" });
 }
@@ -296,21 +300,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-});
-
-it("shows nothing on a colleague's task without a tab", async () => {
-  openPanel(onMemberTask());
-  await act(async () => {
-    await router.load();
-  });
-
-  expect(
-    screen.queryByRole("tablist", { name: "Open files" }),
-  ).not.toBeInTheDocument();
-  expect(
-    within(row()).queryByRole("button", { name: "Open a file" }),
-  ).not.toBeInTheDocument();
-  expect(host.readDocument).not.toHaveBeenCalled();
 });
 
 it("reads the tabs of a colleague's task from the URL, from the team, read only", async () => {
@@ -538,9 +527,62 @@ it("shows a colleague's document as paused while sharing is paused, with no cont
   ).not.toBeInTheDocument();
 });
 
-function onPickedUpTask(query = ""): string {
-  return `/tasks/${MEMBER_TASK_ID}/work${query === "" ? "" : `?${query}`}`;
-}
+it("lists the documents of a task I picked up but the initial prompt, with my branch and a search, while no tab is open, and opens one read only", async () => {
+  openPanel(onPickedUpTask());
+
+  const list = await screen.findByRole("list", { name: "Artifacts" });
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual([
+    expect.stringContaining("plan.md"),
+    expect.stringContaining("research.md"),
+  ]);
+  expect(within(row()).getByText("me/sso-for-the-console")).toBeVisible();
+  expect(
+    within(row()).getByRole("button", { name: "Copy branch name" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("combobox")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("tablist", { name: "Open files" }),
+  ).not.toBeInTheDocument();
+  expect(host.readDocument).not.toHaveBeenCalled();
+
+  fireEvent.click(within(list).getByRole("link", { name: /research\.md/u }));
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Research" }),
+  ).toBeInTheDocument();
+  expect(router.state.location.search).toEqual({
+    tabs: ["research.md"],
+    doc: "research.md",
+  });
+  expect(host.readDocument).toHaveBeenCalledWith({
+    taskId: MEMBER_TASK_ID,
+    path: "research.md",
+  });
+  expect(host.readFile).not.toHaveBeenCalled();
+  expect(screen.getByText("Read only")).toBeInTheDocument();
+});
+
+it("says a task I picked up has no documents yet while no tab is open", async () => {
+  openPanel(onPickedUpTask(), view([memberDocument("task.md")]));
+
+  expect(await screen.findByText(/No documents yet\./u)).toBeInTheDocument();
+  expect(
+    screen.queryByRole("list", { name: "Artifacts" }),
+  ).not.toBeInTheDocument();
+});
+
+it("says the documents of a task I picked up could not be loaded while no tab is open", async () => {
+  host.task.mockRejectedValue(new Error("no"));
+  openPanel(onPickedUpTask(), null);
+
+  expect(
+    await screen.findByText("Documents could not be loaded."),
+  ).toBeInTheDocument();
+});
 
 it("reads the tabs of a task I picked up from the team, read only, as its board page does", async () => {
   openPanel(onPickedUpTask(search({ tabs: ["plan.md"], doc: "plan.md" })));

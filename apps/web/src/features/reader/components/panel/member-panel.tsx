@@ -2,15 +2,20 @@ import type { MemberDocument } from "@repo/sdk";
 
 import { useMemberTask } from "~/api/member-task.queries";
 import { useSyncMode } from "~/api/sync.queries";
+import { useTaskList } from "~/api/task.queries";
 import { PanelPortal } from "~/components/app-shell/panel-slot";
 import { SharingPaused } from "~/components/sharing-paused";
 import { useRereadMemberDocuments } from "~/features/reader/api/file.queries";
+import { BranchLine } from "~/features/reader/components/files/branch-line";
 import {
   TabStack,
   warmTabReader,
 } from "~/features/reader/components/panel/tab-stack";
 import { FullPageButton } from "~/features/reader/components/tabs/full-page-button";
-import { MemberFilesPopover } from "~/features/reader/components/tabs/member-files-popover";
+import {
+  MemberFiles,
+  MemberFilesPopover,
+} from "~/features/reader/components/tabs/member-files-popover";
 import { TabBar } from "~/features/reader/components/tabs/tab-bar";
 import { usePanelActions } from "~/features/reader/hooks/use-panel-actions";
 import {
@@ -21,6 +26,7 @@ import { useTabPanel } from "~/features/reader/hooks/use-tab-panel";
 import { editorLabel } from "~/features/reader/lib/opens-where";
 import type { ReaderLinks } from "~/features/reader/lib/reader-document";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
+import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { copyBranch } from "~/lib/copy-branch";
 import { firstNameOf } from "~/lib/member-document";
 import { MESSAGES } from "~/lib/messages";
@@ -53,6 +59,14 @@ function tabsWithin<State extends PanelState>(
   return { ...state, tabs, doc };
 }
 
+function useShownBranch(memberBranch: string | null): string | null {
+  const ownTaskId = useOwnTaskId();
+  const pickedUp = useTaskList().data?.tasks.find(
+    (candidate) => candidate.id === ownTaskId,
+  );
+  return ownTaskId === null ? memberBranch : (pickedUp?.branch ?? null);
+}
+
 export function MemberPanel() {
   const state = usePanelState();
   const { taskId } = state;
@@ -76,17 +90,35 @@ function MemberTaskPanel({
   const view = memberTask.data ?? null;
   const shown = view === null ? state : tabsWithin(state, view.documents);
   const focusOnShow = useTabPanel(shown, actions);
+  const branch = useShownBranch(view?.task.branch ?? null);
   useRereadMemberDocuments({ taskId, documents: view?.documents ?? null });
 
-  if (shown.tabs.length === 0) {
-    return null;
-  }
   if (view === null) {
     return memberTask.isError ? (
       <p className="px-4 py-3 text-row-muted">
         {MESSAGES["DOCUMENTS.NOT_LOADED"].text}
       </p>
     ) : null;
+  }
+  const files = {
+    taskId,
+    documents: view.documents,
+    openTabs: shown.tabs,
+    onWarm: warmTabReader,
+  };
+  if (shown.tabs.length === 0) {
+    return (
+      <>
+        <PanelPortal>
+          {branch !== null && (
+            <BranchLine branch={branch} onCopy={copyBranchOf} />
+          )}
+        </PanelPortal>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <MemberFiles {...files} />
+        </div>
+      </>
+    );
   }
   const { doc, full } = shown;
   return (
@@ -101,12 +133,9 @@ function MemberTaskPanel({
             onOpenFullPage={actions.showFullPage}
           />
           <MemberFilesPopover
-            taskId={taskId}
-            branch={view.task.branch}
-            documents={view.documents}
-            openTabs={shown.tabs}
+            {...files}
+            branch={branch}
             onCopyBranch={copyBranchOf}
-            onWarm={warmTabReader}
           />
         </div>
         <FullPageButton full={full} onToggle={actions.toggleFullPage} />

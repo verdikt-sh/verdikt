@@ -77,12 +77,25 @@ describe("toDocuments", () => {
     ]);
   });
 
+  it("takes the task.md right in the member task's folder for the initial prompt, as the server names it", () => {
+    expect(
+      toDocuments([
+        memberDocument(".verdikt/tasks/sso/plan.md"),
+        memberDocument(".verdikt/tasks/sso/task.md"),
+      ]).map(({ path, initialPrompt }) => [path, initialPrompt]),
+    ).toEqual([
+      [".verdikt/tasks/sso/task.md", true],
+      [".verdikt/tasks/sso/plan.md", false],
+    ]);
+  });
+
   it("does not take a task.md in a folder for the initial prompt", () => {
     expect(
-      toDocuments([memberDocument("notes/task.md")]).map(
-        ({ initialPrompt }) => initialPrompt,
-      ),
-    ).toEqual([false]);
+      toDocuments([
+        memberDocument("notes/task.md"),
+        memberDocument(".verdikt/tasks/sso/notes/task.md"),
+      ]).map(({ initialPrompt }) => initialPrompt),
+    ).toEqual([false, false]);
   });
 });
 

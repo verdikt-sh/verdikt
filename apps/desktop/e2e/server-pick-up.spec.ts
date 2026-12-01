@@ -43,6 +43,7 @@ import {
   selectionBubble,
   selectPassage,
   tab,
+  taskDocumentList,
   taskDocumentRow,
   taskPanel,
   writeTaskDocument,
@@ -696,6 +697,72 @@ test("on a real server, a member task I picked up lists their documents and none
             name: "plan.md",
             heading: "My plan",
           });
+        },
+        { env: fakeClaude() },
+      );
+    });
+  });
+});
+
+test("on a real server, a session of a task I picked up lists their documents read only in its panel with no tab open, on the branch of my worktree, and opens one read only", async () => {
+  test.setTimeout(TWO_APPS_IN_A_WHILE);
+  await withRealServer(async (server) => {
+    const ownerToken = await server.createOwner(OWNER);
+    await server.accept(await server.createInvitation(ownerToken), MEMBER);
+
+    await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
+      const samPage = await openApp(sam, "light");
+      const shared = await createTask(sam, samPage, TITLE);
+      writeTaskDocument(shared.taskFolder, "plan.md", PLAN);
+      writeTaskDocument(shared.taskFolder, "notes.md", NOTES);
+      await connectAs(sam, samPage, server, MEMBER);
+      await sharedOf(server, shared.taskId, ["notes.md", "plan.md", "task.md"]);
+
+      await withApp(
+        test.info().outputPath("me", "user-data"),
+        async (me) => {
+          const page = await openApp(me, "light");
+          const { repo } = await createTask(me, page, MY_TITLE);
+          await connectAs(me, page, server, OWNER);
+
+          await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
+          await expectNoTabs(page);
+          const worktree = await worktreeIn(repo, shared.taskId);
+          await taskView(page)
+            .getByRole("link", { name: "New session" })
+            .click();
+          await submitSession(page, SESSION_PROMPT);
+
+          await expectNoTabs(page);
+          await expect(
+            taskDocumentList(page).getByRole("listitem"),
+          ).toHaveCount(2);
+          await expect(taskDocumentRow(page, "plan.md")).toHaveCount(1);
+          await expect(taskDocumentRow(page, "notes.md")).toHaveCount(1);
+          await expect(taskDocumentRow(page, "task.md")).toHaveCount(0);
+          await expect(
+            taskPanel(page).getByText(
+              git(worktree, "branch", "--show-current"),
+              {
+                exact: true,
+              },
+            ),
+          ).toBeVisible();
+          await expect(
+            taskPanel(page).getByRole("combobox", { name: "Search files" }),
+          ).toBeVisible();
+
+          await taskDocumentRow(page, "notes.md").getByRole("link").click();
+          await expectShownDocument(page, {
+            name: "notes.md",
+            heading: "Notes",
+          });
+          await expect(
+            taskPanel(page).getByText("Read only", { exact: true }),
+          ).toBeVisible();
+          await expect(
+            taskPanel(page).getByRole("button", { name: "Add to artifacts" }),
+          ).toHaveCount(0);
         },
         { env: fakeClaude() },
       );

@@ -2,6 +2,12 @@ import type { Document, MemberDocument } from "@repo/sdk";
 
 const INITIAL_PROMPT = "task.md";
 
+const IN_TASK_FOLDER = /^\.verdikt\/tasks\/[^/]+\/task\.md$/u;
+
+function isInitialPrompt(path: string): boolean {
+  return path === INITIAL_PROMPT || IN_TASK_FOLDER.test(path);
+}
+
 function nameOf(path: string): string {
   return path.split("/").at(-1) ?? path;
 }
@@ -20,7 +26,7 @@ function toDocument(document: MemberDocument): Document {
     excerpt: document.excerpt ?? "",
     modifiedAt: document.updatedAt,
     addedAt: null,
-    initialPrompt: document.path === INITIAL_PROMPT,
+    initialPrompt: isInitialPrompt(document.path),
   };
 }
 

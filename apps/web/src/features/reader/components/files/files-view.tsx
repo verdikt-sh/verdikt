@@ -13,6 +13,7 @@ import {
 import {
   FileGroups,
   GroupTitle,
+  NoDocumentsYet,
 } from "~/features/reader/components/files/file-groups";
 import { FileRow } from "~/features/reader/components/files/file-row";
 import {
@@ -109,12 +110,7 @@ function TaskDocuments({
   onWarm,
 }: RowsProps) {
   if (files.length === 0) {
-    return (
-      <p className="px-2 py-3 text-row-muted">
-        No documents yet. Claude writes them to{" "}
-        <code className="font-mono">.verdikt/tasks/</code>.
-      </p>
-    );
+    return <NoDocumentsYet />;
   }
   return (
     <VirtualList

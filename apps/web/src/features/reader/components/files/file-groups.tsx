@@ -17,6 +17,15 @@ type FileGroupsProps = {
   onWarm: () => void;
 };
 
+export function NoDocumentsYet() {
+  return (
+    <p className="px-2 py-3 text-row-muted">
+      No documents yet. Claude writes them to{" "}
+      <code className="font-mono">.verdikt/tasks/</code>.
+    </p>
+  );
+}
+
 export function GroupTitle({
   title,
   count,
