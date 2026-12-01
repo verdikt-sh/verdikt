@@ -214,7 +214,7 @@ describe("PickUpMemberTaskCommand", () => {
     await expect(listedIds(bed)).resolves.toEqual([]);
   });
 
-  it("refuses with TEAM.MEMBER_TASK_GONE a task no longer on this Mac", async () => {
+  it("refuses with TEAM.MEMBER_TASK_GONE a task no longer on this device", async () => {
     await booted();
     const repoId = await repoIdOf();
 

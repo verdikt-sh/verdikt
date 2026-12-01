@@ -191,7 +191,7 @@ describe("ShortcutsContainer", () => {
       expect(list?.getObserversCount() ?? 0).toBe(0);
     });
 
-    it("open nothing on a member's task, which is not on this Mac", async () => {
+    it("open nothing on a member's task, which is not on this device", async () => {
       await mount(`/board/tasks/${FIRST}`);
       expect(await screen.findByText("Member task")).toBeInTheDocument();
 

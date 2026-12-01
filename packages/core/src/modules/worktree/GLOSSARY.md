@@ -17,7 +17,7 @@ The name of a task's branch, its first name and its slug joined by a slash, uniq
 _Avoid_: ref, branch label
 
 **First name**:
-The name of the user that starts every branch Verdikt makes, taken from their git name in the repo or else from their name on this Mac.
+The name of the user that starts every branch Verdikt makes, taken from their git name in the repo or else from their name on this device.
 _Avoid_: username, author, prefix
 
 **Slug**:

@@ -34,7 +34,7 @@ it("counts what is sent and says work can go on", () => {
   const card = uploadCard();
 
   expect(card).toHaveTextContent(
-    "25 of 65 tasks · 90 of 236 documents, with their comments. Keep working: everything is written to this Mac first.",
+    "25 of 65 tasks · 90 of 236 documents, with their comments. Keep working: everything is written to this device first.",
   );
 });
 

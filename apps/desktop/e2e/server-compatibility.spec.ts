@@ -45,7 +45,7 @@ const UPDATE_VERDIKT =
 
 const UPDATE_SERVER = "Northwind's server needs an update to 0.1.0 or later.";
 
-const SHARING_IS_PAUSED = "Sharing is paused; you keep working on this Mac.";
+const SHARING_IS_PAUSED = "Sharing is paused; you keep working on this device.";
 
 const CANT_REACH = "Can't reach verdikt.northwind.dev.";
 
@@ -582,7 +582,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(title).toHaveCSS("line-height", "21px");
         const body = frame.getByRole("paragraph");
         await expect(body).toHaveText(
-          "It needs Northwind's server, and that server is too old for this Verdikt. Your own tasks, documents and comments keep working on this Mac. The banner above says which version to get.",
+          "It needs Northwind's server, and that server is too old for this Verdikt. Your own tasks, documents and comments keep working on this device. The banner above says which version to get.",
         );
         await expect(body).toHaveCSS("font-size", "13px");
         await expect(body).toHaveCSS("line-height", "20px");

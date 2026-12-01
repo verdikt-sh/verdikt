@@ -40,7 +40,7 @@ export function FirstLaunchContainer() {
             <PageHeader
               scale="welcome"
               title="Welcome to Verdikt"
-              description="Verdikt runs Claude Code on this Mac, one worktree per task. No account needed to start."
+              description="Verdikt runs Claude Code on this device, one worktree per task. No account needed to start."
             />
             <FirstLaunchCard
               lookup={claudeCode.lookup}

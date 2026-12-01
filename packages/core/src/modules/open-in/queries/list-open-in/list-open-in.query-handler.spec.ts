@@ -28,7 +28,7 @@ describe("ListOpenInQueryHandler", () => {
     await module.close();
   });
 
-  it("lists the apps this Mac has, editors first, while the user changed nothing", async () => {
+  it("lists the apps this device has, editors first, while the user changed nothing", async () => {
     await boot(["com.apple.Terminal", "com.apple.finder", "dev.zed.Zed"]);
 
     await expect(names()).resolves.toEqual(["Zed", "Finder", "Terminal"]);

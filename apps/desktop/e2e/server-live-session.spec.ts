@@ -42,7 +42,7 @@ test(
         await expect(
           page
             .getByRole("region", { name: "Your signed-in devices" })
-            .getByText("This Mac"),
+            .getByText("This device"),
         ).toBeVisible();
       });
 

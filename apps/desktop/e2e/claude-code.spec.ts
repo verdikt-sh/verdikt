@@ -17,7 +17,8 @@ import { heading } from "./new-task-screen.js";
 
 const APP_URL = "verdikt-app://app/";
 const PATH_WITHOUT_CLAUDE = "/usr/bin:/bin:/usr/sbin:/sbin";
-const MISSING_REASON = "Needs Claude Code, which is not installed on this Mac.";
+const MISSING_REASON =
+  "Needs Claude Code, which is not installed on this device.";
 const INSTALL_COMMAND = "curl -fsSL https://claude.ai/install.sh | bash";
 const FIND_DEADLINE_MS = 2000;
 const FIND_MARGIN_MS = 500;
@@ -84,7 +85,7 @@ test("without Claude Code, New task is greyed out with its reason, New task's sc
       await scanBothThemes(page);
 
       await page.goto(`${APP_URL}settings/about`);
-      await expect(page.getByText("Not found on this Mac")).toBeVisible();
+      await expect(page.getByText("Not found on this device")).toBeVisible();
       await expect(
         page.getByRole("link", { name: "Check again" }),
       ).toBeVisible();

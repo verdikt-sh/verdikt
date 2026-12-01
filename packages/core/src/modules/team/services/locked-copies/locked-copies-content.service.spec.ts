@@ -63,7 +63,7 @@ describe("LockedCopiesContentService", () => {
     expect(content?.kept).toEqual([]);
   });
 
-  it("gives nothing for a member task no longer on this Mac", async () => {
+  it("gives nothing for a member task no longer on this device", async () => {
     await expect(contentOf(theirTaskId(9))).resolves.toBeNull();
   });
 

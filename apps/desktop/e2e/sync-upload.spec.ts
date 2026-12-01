@@ -252,7 +252,7 @@ test("the documents of a task go up with it, their content kept by its hash, and
         await openOrganization(app, page);
         await expect(
           page.getByRole("note", {
-            name: "Connecting shares what is already on this Mac",
+            name: "Connecting shares what is already on this device",
           }),
         ).toContainText("3 documents");
         await connectTo(page, server, OWNER);

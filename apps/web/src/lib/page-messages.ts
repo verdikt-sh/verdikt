@@ -181,7 +181,7 @@ export const PAGE_MESSAGES = {
   },
   "SYNC.DISCONNECTED": {
     text: "Disconnected",
-    detail: "Verdikt is in solo mode. Your work is on this Mac.",
+    detail: "Verdikt is in solo mode. Your work is on this device.",
   },
   "EXPORT.DONE": {
     text: "Exported a copy of your work",
@@ -279,7 +279,7 @@ export const PAGE_MESSAGES = {
     detail: "You can read and comment.",
     action: "Install it",
   },
-  "CLAUDE_CODE.NOT_ON_THIS_MAC": { text: "Not found on this Mac" },
+  "CLAUDE_CODE.NOT_ON_THIS_MAC": { text: "Not found on this device" },
   "RELEASE.NEWER": { text: "Verdikt {version} is out", action: "View release" },
   "INSTALL_COMMAND.COPIED": { text: "Install command copied" },
   "CUSTOM_COMMAND.REMOVED": { text: "Custom command removed", action: "Undo" },
@@ -318,36 +318,36 @@ export const PAGE_MESSAGES = {
   "SHARING.APP_TOO_OLD": {
     text: "Update Verdikt to {needed} or later to sync with {organisation}.",
     detail:
-      "This version, {version}, no longer talks to its server. Sharing is paused; you keep working on this Mac.",
+      "This version, {version}, no longer talks to its server. Sharing is paused; you keep working on this device.",
     action: "Get {needed}",
   },
   "SHARING.SERVER_TOO_OLD": {
     text: "{organisation}'s server needs an update to {needed} or later.",
     detail:
-      "It runs {version}, which this Verdikt no longer talks to. Sharing is paused; you keep working on this Mac.",
+      "It runs {version}, which this Verdikt no longer talks to. Sharing is paused; you keep working on this device.",
     action: "Update guide",
   },
   "SHARING.NEEDS_SERVER_APP": {
     text: "It needs {organisation}'s server, and this version of Verdikt can no longer talk to it.",
     detail:
-      "Your own tasks, documents and comments keep working on this Mac. The banner above says which version to get.",
+      "Your own tasks, documents and comments keep working on this device. The banner above says which version to get.",
   },
   "SHARING.NEEDS_SERVER_SERVER": {
     text: "It needs {organisation}'s server, and that server is too old for this Verdikt.",
     detail:
-      "Your own tasks, documents and comments keep working on this Mac. The banner above says which version to get.",
+      "Your own tasks, documents and comments keep working on this device. The banner above says which version to get.",
   },
   "SHARING.NEEDS_SERVER_MEMBER_APP": {
     text: "It needs {organisation}'s server, and this version of Verdikt can no longer talk to it.",
     detail:
-      "Your colleagues' documents come from the server. Your own tasks keep working on this Mac. The banner above says which version to get.",
+      "Your colleagues' documents come from the server. Your own tasks keep working on this device. The banner above says which version to get.",
   },
   "SHARING.NEEDS_SERVER_MEMBER_SERVER": {
     text: "It needs {organisation}'s server, and that server is too old for this Verdikt.",
     detail:
-      "Your colleagues' documents come from the server. Your own tasks keep working on this Mac. The banner above says which version to get.",
+      "Your colleagues' documents come from the server. Your own tasks keep working on this device. The banner above says which version to get.",
   },
-  "DROP.NO_PATH": { text: "That item has no path on this Mac." },
+  "DROP.NO_PATH": { text: "That item has no path on this device." },
   UNEXPECTED: { text: "Something went wrong" },
   "SCRIPT.NOT_LOADED": { text: "The scripts of this task could not be read." },
   "SCRIPT.WAITING": {
@@ -452,7 +452,7 @@ export const PAGE_MESSAGES = {
   "READER.NOT_IN_TASK": { text: "{file} is not in this task" },
   "READER.CANNOT_SHOW": { text: "{file} cannot be shown here" },
   "READER.MEMBER_DOCUMENT_UNAVAILABLE": {
-    text: "{file} is not on this Mac yet",
+    text: "{file} is not on this device yet",
     detail:
       "It comes from your organisation's server, which cannot be reached right now.",
   },

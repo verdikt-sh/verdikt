@@ -86,7 +86,7 @@ function syncedBeforeRenamed(): boolean {
   return watched.syncedBeforeRenamed ?? true;
 }
 
-test("after it connects again, the sidebar's foot says Synced only once this Mac pulled what another Mac pushed meanwhile", async () => {
+test("after it connects again, the sidebar's foot says Synced only once this device pulled what another Mac pushed meanwhile", async () => {
   test.setTimeout(PULLS_A_LOT);
   await withRealServer(async (server) => {
     await server.createOwner(OWNER);

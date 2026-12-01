@@ -10,7 +10,7 @@ const PAUSE = {
 } as const;
 
 const OWN_WORK =
-  "Your own tasks, documents and comments keep working on this Mac. The banner above says which version to get.";
+  "Your own tasks, documents and comments keep working on this device. The banner above says which version to get.";
 
 it("says what is paused and that this version of Verdikt can no longer talk to the server", () => {
   render(
@@ -66,7 +66,7 @@ it("takes the title it is given", () => {
 });
 
 const COLLEAGUES =
-  "Your colleagues' documents come from the server. Your own tasks keep working on this Mac. The banner above says which version to get.";
+  "Your colleagues' documents come from the server. Your own tasks keep working on this device. The banner above says which version to get.";
 
 it("says where a member's documents come from on a member's task", () => {
   render(

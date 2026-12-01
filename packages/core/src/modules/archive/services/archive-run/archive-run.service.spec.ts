@@ -54,7 +54,7 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-describe("ArchiveRunService on this Mac's git and disk", () => {
+describe("ArchiveRunService on this device's git and disk", () => {
   let processes: RealProcessBed;
   let bed: RealArchiveBed;
   let top: string;

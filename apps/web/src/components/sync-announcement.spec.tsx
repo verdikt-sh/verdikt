@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 import { SyncAnnouncement } from "~/components/sync-announcement";
 
-const TITLE = "Connecting shares what is already on this Mac";
+const TITLE = "Connecting shares what is already on this device";
 
 it("announces the counts that go to everyone in the organization", () => {
   render(

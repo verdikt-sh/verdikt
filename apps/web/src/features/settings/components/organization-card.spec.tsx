@@ -158,7 +158,7 @@ it("counts the changes that wait while the versions differ", () => {
 
   expect(
     screen.getByText(
-      "The versions differ: see the banner above. 3 changes wait on this Mac and go up once they match",
+      "The versions differ: see the banner above. 3 changes wait on this device and go up once they match",
     ),
   ).toBeInTheDocument();
 });
@@ -171,7 +171,7 @@ it("says when it last synced and what waits while the server is unreachable", ()
 
   expect(
     screen.getByText(
-      "Last synced 4m ago · 3 changes wait on this Mac and go up when it answers",
+      "Last synced 4m ago · 3 changes wait on this device and go up when it answers",
     ),
   ).toBeInTheDocument();
 });
@@ -179,7 +179,7 @@ it("says when it last synced and what waits while the server is unreachable", ()
 it.each([
   [
     { waiting: 1, lastSyncedAt: null },
-    "1 change waits on this Mac and goes up when it answers",
+    "1 change waits on this device and goes up when it answers",
   ],
   [
     { waiting: 0, lastSyncedAt: "2026-11-23T09:56:00.000Z" },

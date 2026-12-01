@@ -58,12 +58,12 @@ it("names the section and says how long a sign-in lasts", () => {
   ).toBeInTheDocument();
 });
 
-it("marks this Mac, with its version and the day it signed in, and no Sign out", () => {
+it("marks this device, with its version and the day it signed in, and no Sign out", () => {
   renderDevices([THIS_MAC, MAC_MINI]);
 
   const row = rowOf("MacBook Pro 14″");
   expect(row).toHaveTextContent("Verdikt 0.1.0 · signed in 2 Nov");
-  expect(within(row).getByText("This Mac")).toBeInTheDocument();
+  expect(within(row).getByText("This device")).toBeInTheDocument();
   expect(within(row).queryByRole("button")).not.toBeInTheDocument();
 });
 
@@ -74,7 +74,7 @@ it("says when another device was last active, and asks to sign it out on Sign ou
   expect(row).toHaveTextContent(
     "Verdikt 0.1.0 · last active 3d ago · signed in 14 Oct",
   );
-  expect(within(row).queryByText("This Mac")).not.toBeInTheDocument();
+  expect(within(row).queryByText("This device")).not.toBeInTheDocument();
   const signOut = within(row).getByRole("button", { name: /Sign out/ });
   fireEvent.click(signOut);
 

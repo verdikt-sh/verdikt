@@ -27,7 +27,7 @@ const ICON = "mt-0.5 size-3.5 shrink-0";
 const POINTS: { icon: ReactNode; text: string }[] = [
   {
     icon: <Check aria-hidden="true" className={`${ICON} text-success`} />,
-    text: "Your tasks, documents and comments stay on this Mac, and you keep working.",
+    text: "Your tasks, documents and comments stay on this device, and you keep working.",
   },
   {
     icon: (
@@ -84,7 +84,7 @@ export function DisconnectDialog({
             Disconnect from {organisation}?
           </DialogTitle>
           <DialogDescription scale="dialog">
-            Verdikt goes back to solo mode on this Mac.
+            Verdikt goes back to solo mode on this device.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>

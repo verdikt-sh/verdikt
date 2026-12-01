@@ -40,7 +40,7 @@ type Showing = {
 
 const TASK_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 const NOW = new Date("2026-11-16T12:00:00.000Z");
-const MISSING = "Needs Claude Code, which is not installed on this Mac.";
+const MISSING = "Needs Claude Code, which is not installed on this device.";
 
 function session(
   id: string,

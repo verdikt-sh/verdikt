@@ -796,7 +796,7 @@ function git(cwd: string, ...args: string[]): string {
   return String(result.stdout);
 }
 
-describe("ArchiveService.restore on this Mac's git and disk", () => {
+describe("ArchiveService.restore on this device's git and disk", () => {
   let processes: RealProcessBed;
   let bed: RealArchiveBed;
   let top: string;
@@ -906,7 +906,7 @@ describe("ArchiveService.restore on this Mac's git and disk", () => {
   });
 });
 
-describe("ArchiveService.restoreWorktree on this Mac's git and disk", () => {
+describe("ArchiveService.restoreWorktree on this device's git and disk", () => {
   let processes: RealProcessBed;
   let bed: RealArchiveBed;
   let top: string;

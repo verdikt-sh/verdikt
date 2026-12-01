@@ -500,7 +500,7 @@ describe("AccessLinkService", () => {
     await expect(links.current()).resolves.toMatchObject({ state: "used" });
   });
 
-  it("replaces the session of this Mac when a link is accepted while connected", async () => {
+  it("replaces the session of this device when a link is accepted while connected", async () => {
     await server.connect({
       server: SERVER,
       email: "alex@northwind.dev",

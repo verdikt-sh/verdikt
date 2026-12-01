@@ -14,7 +14,7 @@ type ThemeCardsProps = {
 type ThemeOption = { theme: Theme; label: string; detail?: string };
 
 const OPTIONS: ThemeOption[] = [
-  { theme: "system", label: "System", detail: "Follows macOS" },
+  { theme: "system", label: "System", detail: "Follows the system" },
   { theme: "light", label: "Light" },
   { theme: "dark", label: "Dark" },
 ];

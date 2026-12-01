@@ -48,12 +48,12 @@ it("asks to disconnect from the organization and says what stays, what hides and
     screen.getByRole("heading", { name: "Disconnect from Northwind?" }),
   ).toBeInTheDocument();
   expect(dialog).toHaveTextContent(
-    "Verdikt goes back to solo mode on this Mac.",
+    "Verdikt goes back to solo mode on this device.",
   );
   expect(
     screen.getAllByRole("listitem").map((item) => item.textContent),
   ).toEqual([
-    "Your tasks, documents and comments stay on this Mac, and you keep working.",
+    "Your tasks, documents and comments stay on this device, and you keep working.",
     "Board, Copy link and your colleagues' tasks are hidden until you connect again.",
     "Nothing new goes to the server. What is already there stays visible to the organization.",
   ]);

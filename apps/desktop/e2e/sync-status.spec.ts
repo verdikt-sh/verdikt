@@ -70,7 +70,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(card).toContainText("Uploading your work to Northwind");
         await expect(card).toContainText("38%");
         await expect(card).toContainText(
-          "25 of 65 tasks · 90 of 236 documents, with their comments. Keep working: everything is written to this Mac first.",
+          "25 of 65 tasks · 90 of 236 documents, with their comments. Keep working: everything is written to this device first.",
         );
         await expect(card.getByRole("progressbar")).toHaveJSProperty(
           "value",
@@ -166,7 +166,7 @@ test("the sidebar's foot says Offline once the server stops answering, then Sync
       await expect(footerStatus(page)).toHaveText("Offline");
       await openOrganization(app, page);
       await expect(serverRow(page)).toContainText(
-        "Last synced 4m ago · 3 changes wait on this Mac and go up when it answers",
+        "Last synced 4m ago · 3 changes wait on this device and go up when it answers",
       );
 
       sync.write({ ...NOTHING_TO_SEND, waiting: 3 });
@@ -178,7 +178,7 @@ test("the sidebar's foot says Offline once the server stops answering, then Sync
       await comeToTheFront(page);
 
       await expect(serverRow(page)).toContainText(
-        "The versions differ: see the banner above. 3 changes wait on this Mac and go up once they match",
+        "The versions differ: see the banner above. 3 changes wait on this device and go up once they match",
       );
       await leaveSettings(page);
       await expect(footerStatus(page)).toHaveText("Sync paused");

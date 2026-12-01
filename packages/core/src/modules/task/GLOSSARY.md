@@ -43,15 +43,15 @@ A task the user put away at a date, which stays off, with its sessions off, unti
 _Avoid_: deleted, closed, hidden, done
 
 **Outbox entry**:
-A task written while this Mac is attached to an organisation, waiting for its server (ADR-0096).
+A task written while this device is attached to an organisation, waiting for its server (ADR-0096).
 _Avoid_: pending task, queued change, mutation
 
 **Outbox target**:
-The organisation an **Outbox entry** waits for, while this Mac is attached to one (ADR-0096).
+The organisation an **Outbox entry** waits for, while this device is attached to one (ADR-0096).
 _Avoid_: sync flag, online switch
 
 **Picked-up task**:
-A member task this Mac picked up to work on, under the member task's id, kept only on this Mac and never sent to the server (ADR-0133).
+A member task this device picked up to work on, under the member task's id, kept only on this device and never sent to the server (ADR-0133).
 _Avoid_: taken-over task, forked task, borrowed task, colleague task
 
 **Ended picked-up task**:

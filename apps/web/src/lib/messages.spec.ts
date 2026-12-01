@@ -42,7 +42,7 @@ it("says the terminal refused the window's size and how to try again", () => {
 
 it("gives the reason agents are off the way the mockup does", () => {
   expect(MESSAGES["CLAUDE_CODE.MISSING"]).toEqual({
-    text: "Needs Claude Code, which is not installed on this Mac.",
+    text: "Needs Claude Code, which is not installed on this device.",
   });
 });
 
@@ -93,7 +93,7 @@ it("says each state of the search for Claude Code the way the mockup does", () =
     action: "Install it",
   });
   expect(MESSAGES["CLAUDE_CODE.NOT_ON_THIS_MAC"].text).toBe(
-    "Not found on this Mac",
+    "Not found on this device",
   );
 });
 
@@ -132,7 +132,7 @@ it("fills the text and the detail with the values it is given", () => {
     messageOf("SERVER.SESSION_ENDED", { organisation: "Northwind" }),
   ).toEqual({
     text: "You were signed out of Northwind.",
-    detail: "Verdikt is in solo mode. Your work is on this Mac.",
+    detail: "Verdikt is in solo mode. Your work is on this device.",
   });
 });
 
@@ -150,7 +150,7 @@ it("says sharing is paused the way the mockup does, filling the action too", () 
   ).toEqual({
     text: "Update Verdikt to 0.4.0 or later to sync with Northwind.",
     detail:
-      "This version, 0.1.0, no longer talks to its server. Sharing is paused; you keep working on this Mac.",
+      "This version, 0.1.0, no longer talks to its server. Sharing is paused; you keep working on this device.",
     action: "Get 0.4.0",
   });
   expect(
@@ -162,7 +162,7 @@ it("says sharing is paused the way the mockup does, filling the action too", () 
   ).toEqual({
     text: "Northwind's server needs an update to 0.3.0 or later.",
     detail:
-      "It runs 0.2.3, which this Verdikt no longer talks to. Sharing is paused; you keep working on this Mac.",
+      "It runs 0.2.3, which this Verdikt no longer talks to. Sharing is paused; you keep working on this device.",
     action: "Update guide",
   });
 });
@@ -217,7 +217,7 @@ it("says a task turned off or on, and names a task that is off, the way the mock
 it("says an Open in item could not open, or stopped with an error, by its name", () => {
   expect(messageOf("OPEN_IN.APP_MISSING", { name: "Zed" })).toEqual({
     text: "Could not open in Zed",
-    detail: "It was not found on this Mac.",
+    detail: "It was not found on this device.",
   });
   expect(messageOf("OPEN_IN.COMMAND_FAILED", { name: "tmux" })).toEqual({
     text: "tmux stopped with an error",

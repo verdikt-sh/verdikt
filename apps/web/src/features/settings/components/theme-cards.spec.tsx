@@ -22,7 +22,7 @@ it("offers System, Light and Dark as one group of radios, with the theme in use 
   expect(screen.getByRole("radio", { name: "Light" })).toBeChecked();
   expect(screen.getByRole("radio", { name: "System" })).not.toBeChecked();
   expect(
-    within(radios[0] as HTMLElement).getByText("Follows macOS"),
+    within(radios[0] as HTMLElement).getByText("Follows the system"),
   ).toBeVisible();
 });
 

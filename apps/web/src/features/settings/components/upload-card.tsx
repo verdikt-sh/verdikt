@@ -50,7 +50,7 @@ export function UploadCard({
             {formatCount(documents.sent)} of {formatDocuments(documents.total)},
             with their comments.
           </span>{" "}
-          Keep working: everything is written to this Mac first.
+          Keep working: everything is written to this device first.
         </p>
       </div>
     </Card>

@@ -65,7 +65,7 @@ it("says the server cannot be reached in the warning tone, with its detail and R
   const banner = screen.getByRole("status");
   expect(banner).toHaveAttribute("data-tone", "warning");
   expect(banner).toHaveTextContent(
-    "Can't reach verdikt.example.dev. Your work is saved on this Mac and syncs when the server is back.",
+    "Can't reach verdikt.example.dev. Your work is saved on this device and syncs when the server is back.",
   );
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
 });

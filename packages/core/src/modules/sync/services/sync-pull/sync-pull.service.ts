@@ -123,7 +123,7 @@ export class SyncPullService {
     );
     const tasks = rowsOf(mine, "task").filter((row) => {
       if (typeof row.id === "string" && !here.has(row.id)) {
-        this.logger.info("a pulled task is not on this Mac, it is skipped", {
+        this.logger.info("a pulled task is not on this device, it is skipped", {
           taskId: row.id,
         });
         return false;

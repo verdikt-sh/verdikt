@@ -71,7 +71,7 @@ export function DevicesSection({
                       aria-hidden="true"
                       className="size-1.5 rounded-full bg-success"
                     />
-                    This Mac
+                    This device
                   </span>
                 ) : (
                   <Button

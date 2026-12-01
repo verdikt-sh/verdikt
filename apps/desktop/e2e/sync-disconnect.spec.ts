@@ -81,7 +81,7 @@ async function askToDisconnect(page: Page): Promise<Locator> {
 async function disconnected(page: Page): Promise<void> {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(toast(page, "Disconnected")).toContainText(
-    "Verdikt is in solo mode. Your work is on this Mac.",
+    "Verdikt is in solo mode. Your work is on this device.",
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Organization",
@@ -93,7 +93,7 @@ async function disconnected(page: Page): Promise<void> {
   await expect(footer(page).getByText("Northwind")).toHaveCount(0);
 }
 
-test("Disconnect asks first, then goes back to solo on ⌘↵ and keeps the tasks on this Mac, even after a relaunch", async () => {
+test("Disconnect asks first, then goes back to solo on ⌘↵ and keeps the tasks on this device, even after a relaunch", async () => {
   test.setTimeout(CREATES_A_TASK);
   const { server, sync } = scripted();
   const testHome = prepareTestHome();
@@ -115,7 +115,7 @@ test("Disconnect asks first, then goes back to solo on ⌘↵ and keeps the task
 
       const dialog = await askToDisconnect(page);
       await expect(dialog).toContainText(
-        "Verdikt goes back to solo mode on this Mac.",
+        "Verdikt goes back to solo mode on this device.",
       );
       await expect(
         dialog.getByRole("button", { name: "Cancel" }),
@@ -197,7 +197,7 @@ test.describe("against a real server", () => {
         await expect(syncStatus(page)).toHaveText("Offline");
         const waiting = await createTask(app, page, "Written while offline");
         await openOrganization(app, page);
-        await expect(serverRow(page)).toContainText("on this Mac");
+        await expect(serverRow(page)).toContainText("on this device");
 
         await askToDisconnect(page);
         await page.keyboard.press("Meta+Enter");
@@ -236,7 +236,7 @@ test("Disconnect goes back to solo at once while the server cannot be reached", 
       await comeToTheFront(page);
       await expect(
         page.getByLabel("Organization", { exact: true }),
-      ).toContainText("3 changes wait on this Mac");
+      ).toContainText("3 changes wait on this device");
 
       await askToDisconnect(page);
       await page

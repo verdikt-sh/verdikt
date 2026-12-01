@@ -6,7 +6,7 @@ import { OrganizationContainer } from "~/features/settings/organization.containe
 import { syncAnnouncementQuery } from "~/lib/host-queries";
 import { notify, notifyWithAction } from "~/lib/notify";
 
-const ANNOUNCED = "Connecting shares what is already on this Mac";
+const ANNOUNCED = "Connecting shares what is already on this device";
 
 const host = vi.hoisted(() => ({
   announcement: vi.fn<() => Promise<unknown>>(),
@@ -71,11 +71,11 @@ function openOrganization(): QueryClient {
   return queryClient;
 }
 
-it("says this Mac holds the only copy, above the Connect form", async () => {
+it("says this device holds the only copy, above the Connect form", async () => {
   openOrganization();
 
   const notice = await screen.findByRole("note", {
-    name: "The only copy of your work is on this Mac.",
+    name: "The only copy of your work is on this device.",
   });
   expect(
     notice.compareDocumentPosition(

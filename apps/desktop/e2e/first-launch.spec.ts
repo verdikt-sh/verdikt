@@ -23,7 +23,8 @@ import { reopenApp } from "./server-screen.js";
 
 const ASK = { VERDIKT_FIRST_LAUNCH: "ask" };
 const PATH_WITHOUT_CLAUDE = "/usr/bin:/bin:/usr/sbin:/sbin";
-const MISSING_REASON = "Needs Claude Code, which is not installed on this Mac.";
+const MISSING_REASON =
+  "Needs Claude Code, which is not installed on this device.";
 const INSTALL_COMMAND = "curl -fsSL https://claude.ai/install.sh | bash";
 const SHELL_SEEN = "__verdiktShellSeen";
 

@@ -17,7 +17,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const BANNER_GRACE_MS = 2000;
 const CANT_REACH = "Can't reach verdikt.northwind.dev.";
 const WORK_IS_SAVED =
-  "Your work is saved on this Mac and syncs when the server is back.";
+  "Your work is saved on this device and syncs when the server is back.";
 
 function withMacMini(): TestServerScript {
   return {
@@ -61,7 +61,7 @@ function toast(page: Page, text: string): Locator {
 }
 
 for (const theme of ["light", "dark"] as const) {
-  test(`Settings lists the signed-in devices, this Mac first, in the ${theme} theme`, async () => {
+  test(`Settings lists the signed-in devices, this device first, in the ${theme} theme`, async () => {
     const server = new TestServer(test.info().outputPath("test-server"));
     server.write(withMacMini());
     await withApp(
@@ -74,12 +74,12 @@ for (const theme of ["light", "dark"] as const) {
         await expect(title).toHaveCSS("font-size", "13px");
         await expect(title).toHaveCSS("font-weight", "600");
         await expect(devices(page).getByRole("listitem")).toHaveCount(2);
-        const thisMac = deviceRow(page, "This Mac");
+        const thisMac = deviceRow(page, "This device");
         await expect(thisMac).toContainText(
           /Verdikt [\d.]+ · signed in \d{1,2} [A-Z][a-z]{2}/,
         );
         await expect(thisMac).toHaveCSS("height", "52px");
-        await expect(thisMac.getByText("This Mac")).toHaveCSS(
+        await expect(thisMac.getByText("This device")).toHaveCSS(
           "color",
           await tokenColor(page, "var(--success)"),
         );
@@ -130,7 +130,7 @@ test("Sign out asks first, then takes the device off the list and says so", asyn
       });
       await expect(
         dialog.getByText(
-          "That Mac goes back to solo mode the next time it reaches the server. Its work stays on it.",
+          "That device goes back to solo mode the next time it reaches the server. Its work stays on it.",
         ),
       ).toBeVisible();
       await expect(
@@ -221,7 +221,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(
           row.getByText("Last synced now", { exact: true }),
         ).toBeVisible();
-        await expect(page.getByText(/wait on this Mac/)).toHaveCount(0);
+        await expect(page.getByText(/wait on this device/)).toHaveCount(0);
         await expect(
           page.getByRole("group", { name: "Disconnect" }),
         ).toBeVisible();
@@ -287,7 +287,7 @@ test("a session the server revoked brings the app back to solo, with a notice, a
       const notice = toast(page, "You were signed out of Northwind.");
       await expect(notice).toBeVisible();
       await expect(notice).toContainText(
-        "Verdikt is in solo mode. Your work is on this Mac.",
+        "Verdikt is in solo mode. Your work is on this device.",
       );
       await expect(
         sidebar(page).locator("footer").getByText("Only copy is local"),

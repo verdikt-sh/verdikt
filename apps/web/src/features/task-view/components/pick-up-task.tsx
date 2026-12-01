@@ -242,7 +242,7 @@ function CloneCommand({ remote }: { remote: string }) {
   return (
     <div className="mt-3">
       <p className="text-row-muted">
-        Not on this Mac yet? Clone it, then add it:
+        Not on this device yet? Clone it, then add it:
       </p>
       <Card tone="code" size="snippet" className="mt-1">
         <div className="flex items-center gap-1 py-1 pr-1 pl-2.5">

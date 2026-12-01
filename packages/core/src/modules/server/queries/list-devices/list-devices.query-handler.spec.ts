@@ -76,7 +76,7 @@ describe("ListDevicesQueryHandler and SignOutDeviceCommandHandler", () => {
     ).rejects.toThrow(ServerSessionEndedException);
   });
 
-  it("lists this Mac and the account's other devices, then without the one signed out", async () => {
+  it("lists this device and the account's other devices, then without the one signed out", async () => {
     await module.get(CommandBus).execute(
       new ConnectServerCommand({
         server: "https://verdikt.northwind.dev",

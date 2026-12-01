@@ -349,7 +349,7 @@ describe("CommentService", () => {
       await expect(comments.count(BOTH_TASKS)).resolves.toBe(1);
     });
 
-    it("adds a pulled comment to the thread this Mac already has, and leaves out one whose thread it does not have", async () => {
+    it("adds a pulled comment to the thread this device already has, and leaves out one whose thread it does not have", async () => {
       const remote = {
         orgId: "org",
         owner: "someone",
@@ -371,7 +371,7 @@ describe("CommentService", () => {
       await expect(comments.count(BOTH_TASKS)).resolves.toBe(2);
     });
 
-    it("says in the log each pulled row it skips because its task or its thread is not on this Mac", async () => {
+    it("says in the log each pulled row it skips because its task or its thread is not on this device", async () => {
       await comments.applyRemote({
         orgId: "org",
         owner: "someone",
@@ -382,8 +382,8 @@ describe("CommentService", () => {
 
       expect(bed.logger.messages("info")).toEqual(
         expect.arrayContaining([
-          "a pulled comment thread's task is not on this Mac, it is skipped",
-          "a pulled comment's thread is not on this Mac, it is skipped",
+          "a pulled comment thread's task is not on this device, it is skipped",
+          "a pulled comment's thread is not on this device, it is skipped",
         ]),
       );
     });

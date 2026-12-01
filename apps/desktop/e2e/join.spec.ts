@@ -136,7 +136,7 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
       await expect(page.getByRole("link", { name: "Not now" })).toBeVisible();
       await expect(
         screen.getByRole("note", {
-          name: "Connecting shares what is already on this Mac",
+          name: "Connecting shares what is already on this device",
         }),
       ).toContainText("visible to everyone in Northwind.");
 

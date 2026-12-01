@@ -60,7 +60,7 @@ it("shows a detected app with its shortcut, the default editor badge and an eye 
   });
   const row = screen.getByRole("listitem");
 
-  expect(row).toHaveTextContent("Detected on this Mac");
+  expect(row).toHaveTextContent("Detected on this device");
   expect(within(row).getByText("Default editor")).toBeVisible();
   expect(within(row).getByText("⌘")).toBeVisible();
   expect(within(row).getByText("O")).toBeVisible();

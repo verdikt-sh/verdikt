@@ -42,7 +42,7 @@ export function OrganizationConfirmation({
   return (
     <ConfirmDialog
       title={`Sign out of ${deviceName(asked.device)}?`}
-      description="That Mac goes back to solo mode the next time it reaches the server. Its work stays on it."
+      description="That device goes back to solo mode the next time it reaches the server. Its work stays on it."
       confirmLabel="Sign out"
       focus={asked.focus}
       onClose={onClose}

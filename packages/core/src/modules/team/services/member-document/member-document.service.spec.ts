@@ -293,7 +293,7 @@ describe("MemberDocumentService, through the read member document query", () => 
     await expect(keep()).resolves.toBe("skipped");
   });
 
-  it("answers write-failed when this Mac refuses to write the copy, and keeps no row", async () => {
+  it("answers write-failed when this device refuses to write the copy, and keeps no row", async () => {
     await reading.pullShelved(PLAN);
     vi.spyOn(copies, "write").mockRejectedValue(
       Object.assign(new Error("no space left on device"), { code: "ENOSPC" }),
@@ -303,7 +303,7 @@ describe("MemberDocumentService, through the read member document query", () => 
     await expect(copyRows.findAll()).resolves.toEqual([]);
   });
 
-  it("answers skipped when this Mac cannot hold a copy under the document's path, and keeps no row", async () => {
+  it("answers skipped when this device cannot hold a copy under the document's path, and keeps no row", async () => {
     await reading.pullShelved(PLAN);
     vi.spyOn(copies, "write").mockRejectedValue(
       new ArgumentInvalidException("the name is too long"),
@@ -312,7 +312,7 @@ describe("MemberDocumentService, through the read member document query", () => 
     await expect(keep()).resolves.toBe("skipped");
     await expect(copyRows.findAll()).resolves.toEqual([]);
     expect(bed.logger.messages("warn")).toEqual([
-      "a member document could not be copied to this Mac",
+      "a member document could not be copied to this device",
     ]);
   });
 
@@ -486,7 +486,7 @@ describe("MemberDocumentService, through the read member document query", () => 
   });
 });
 
-describe("MemberDocumentService, on the disk of this Mac", () => {
+describe("MemberDocumentService, on the disk of this device", () => {
   let directory: string;
   let root: string;
   let bed: TeamBed;

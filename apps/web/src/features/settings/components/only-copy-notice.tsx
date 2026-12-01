@@ -22,7 +22,7 @@ export function OnlyCopyNotice({ action }: OnlyCopyNoticeProps) {
         />
         <div className="min-w-0 flex-1">
           <div id={titleId} className="font-medium">
-            The only copy of your work is on this Mac.
+            The only copy of your work is on this device.
           </div>
           <div className="mt-0.5 text-row-muted">
             Export it from time to time, or connect to a server.

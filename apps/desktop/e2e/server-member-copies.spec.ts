@@ -131,7 +131,7 @@ async function archive(page: Page, title: string): Promise<void> {
   await expect(taskRow(page, title)).toHaveCount(0);
 }
 
-test("on a real server, a colleague's document I open is kept read-only on this Mac under its own name, its path copies to a readable file, goes with its archived task, and still opens with the server down", async () => {
+test("on a real server, a colleague's document I open is kept read-only on this device under its own name, its path copies to a readable file, goes with its archived task, and still opens with the server down", async () => {
   test.setTimeout(TWO_APPS_IN_A_WHILE);
   await withRealServer(async (server) => {
     const ownerToken = await server.createOwner(OWNER);
@@ -188,7 +188,7 @@ test("on a real server, a colleague's document I open is kept read-only on this 
   });
 });
 
-test("on a real server, a colleague's document is on this Mac before I open it, and its copy follows its owner's edit", async () => {
+test("on a real server, a colleague's document is on this device before I open it, and its copy follows its owner's edit", async () => {
   test.setTimeout(TWO_APPS_IN_A_WHILE);
   await withRealServer(async (server) => {
     const ownerToken = await server.createOwner(OWNER);

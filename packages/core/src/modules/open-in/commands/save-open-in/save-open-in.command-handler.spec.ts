@@ -54,7 +54,7 @@ describe("SaveOpenInCommandHandler", () => {
     ]);
   });
 
-  it("keeps a stored app this Mac no longer shows", async () => {
+  it("keeps a stored app this device no longer shows", async () => {
     await module
       .get(PreferenceService)
       .set("openIn", [{ kind: "app", id: "zed", hidden: false }]);

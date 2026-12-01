@@ -236,7 +236,7 @@ function git(cwd: string, ...args: string[]): string {
   return String(result.stdout);
 }
 
-describe("WorktreeService and the locked copies, on this Mac's git and disk", () => {
+describe("WorktreeService and the locked copies, on this device's git and disk", () => {
   let processes: RealProcessBed;
   let bed: TaskCreationBed;
   let top: string;

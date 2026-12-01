@@ -443,7 +443,7 @@ export class MemberDocumentService {
       await this.copyRows.delete(copy);
       return "skipped";
     } catch (error) {
-      this.logger.warn("a member document could not be copied to this Mac", {
+      this.logger.warn("a member document could not be copied to this device", {
         err: error,
         documentId: document.id,
       });

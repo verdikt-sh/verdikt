@@ -26,10 +26,10 @@ type ScriptTrustDialogProps = {
 
 const DESCRIPTIONS = {
   first:
-    "Verdikt has never run a script of this repository. It runs on this Mac, with your rights, in the task's worktree.",
-  new: "Verdikt has never run this script. It runs on this Mac, with your rights, in the task's worktree.",
+    "Verdikt has never run a script of this repository. It runs on this device, with your rights, in the task's worktree.",
+  new: "Verdikt has never run this script. It runs on this device, with your rights, in the task's worktree.",
   changed:
-    "Read what changed before it runs again. It runs on this Mac, with your rights, in the task's worktree.",
+    "Read what changed before it runs again. It runs on this device, with your rights, in the task's worktree.",
 } as const satisfies Record<TrustQuestion["kind"], string>;
 
 export function ScriptTrustDialog({

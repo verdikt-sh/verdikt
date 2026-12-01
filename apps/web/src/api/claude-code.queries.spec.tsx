@@ -30,7 +30,8 @@ beforeEach(() => {
   host.models.mockReset();
 });
 
-const MISSING_REASON = "Needs Claude Code, which is not installed on this Mac.";
+const MISSING_REASON =
+  "Needs Claude Code, which is not installed on this device.";
 
 const FOUND = {
   installation: { path: "/opt/homebrew/bin/claude", version: "2.4.1" },

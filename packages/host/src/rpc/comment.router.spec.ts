@@ -81,7 +81,7 @@ afterEach(async () => {
 });
 
 describe("comment threads over the host router", () => {
-  it("calls the author who writes on this Mac You in solo", async () => {
+  it("calls the author who writes on this device You in solo", async () => {
     const author = await client.comment.author();
 
     expect(author).toEqual({ id: expect.any(String), name: "You" });

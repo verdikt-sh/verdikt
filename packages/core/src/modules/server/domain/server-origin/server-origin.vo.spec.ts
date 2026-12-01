@@ -23,12 +23,12 @@ describe("ServerOriginVO", () => {
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     "http://[::1]:3000",
-  ])("accepts http on this Mac, at %s", (address) => {
+  ])("accepts http on this device, at %s", (address) => {
     expect(ServerOriginVO.parse(address).origin).toBe(address);
   });
 
   it.each([
-    ["http away from this Mac", "http://verdikt.northwind.dev"],
+    ["http away from this device", "http://verdikt.northwind.dev"],
     ["another scheme", "ftp://verdikt.northwind.dev"],
     ["an empty address", "   "],
     ["an address that is not a URL", "https://exa mple.com"],

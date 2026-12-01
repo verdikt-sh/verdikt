@@ -38,7 +38,7 @@ export class PickUpMemberTaskCommandHandler implements ICommandHandler<PickUpMem
     ]);
     if (detail?.task.archivedAt !== null || membership === null) {
       throw new MemberTaskGoneException(
-        "The member task is archived or no longer on this Mac",
+        "The member task is archived or no longer on this device",
       );
     }
     const repoId = props.repoId ?? (await this.repoOf(detail.task));
@@ -67,7 +67,7 @@ export class PickUpMemberTaskCommandHandler implements ICommandHandler<PickUpMem
     });
     if (repo === null) {
       throw new PickUpRepoUnknownException(
-        "No repository on this Mac matches the member task",
+        "No repository on this device matches the member task",
       );
     }
     return repo.id;

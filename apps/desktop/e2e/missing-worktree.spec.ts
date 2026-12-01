@@ -38,7 +38,7 @@ const KEEPS_A_CONVERSATION = { env: { FAKE_AGENT_CONVERSATION: "keep" } };
 const RESTORES_A_WORKTREE = 180_000;
 const LAUNCH = ["#!/bin/sh", "sleep 2", "echo ready", ""].join("\n");
 const PATH_WITHOUT_CLAUDE = "/usr/bin:/bin:/usr/sbin:/sbin";
-const NO_CLAUDE = "Needs Claude Code, which is not installed on this Mac.";
+const NO_CLAUDE = "Needs Claude Code, which is not installed on this device.";
 
 const scratch: ScriptRepo[] = [];
 

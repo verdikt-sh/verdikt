@@ -34,7 +34,7 @@ describe("BranchNameDomainService", () => {
       ).toBe("elodie-c2");
     });
 
-    it("falls back to the name on this Mac, then to task", () => {
+    it("falls back to the name on this device, then to task", () => {
       expect(branchName.firstName({ userName: null, osUserName: "Jdoe" })).toBe(
         "jdoe",
       );

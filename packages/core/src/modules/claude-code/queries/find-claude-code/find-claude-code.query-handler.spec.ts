@@ -40,7 +40,7 @@ describe("FindClaudeCodeQueryHandler", () => {
     });
   });
 
-  it("answers no installation when Claude Code is not on this Mac", async () => {
+  it("answers no installation when Claude Code is not on this device", async () => {
     await boot(new FakeClaudeCodeAdapter([]));
 
     await expect(
