@@ -14,6 +14,12 @@ export const SYNC_UPLOAD_PHASES = [
 
 export type SyncUploadPhase = (typeof SYNC_UPLOAD_PHASES)[number];
 
+export function nextUploadPhase(
+  phase: SyncUploadPhase,
+): SyncUploadPhase | null {
+  return SYNC_UPLOAD_PHASES[SYNC_UPLOAD_PHASES.indexOf(phase) + 1] ?? null;
+}
+
 export interface SyncUploadAfter {
   updatedAt: Date;
   id: string;

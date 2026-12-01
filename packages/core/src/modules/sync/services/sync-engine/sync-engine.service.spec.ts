@@ -359,6 +359,32 @@ describe("SyncEngineService", () => {
     });
   });
 
+  it("says synced once it pulled another organisation whose server is behind the one it left, and pulls no more on the next wake", async () => {
+    let reached = 96;
+    const pulls = vi.spyOn(server, "pullChanges").mockImplementation(() =>
+      Promise.resolve({
+        changes: [],
+        cursor: reached,
+        reached,
+        more: false,
+        directory: null,
+      }),
+    );
+    await connect();
+    await writeFile(scriptFile, scriptOf(CONTOSO_ID));
+    reached = 33;
+
+    await server.check();
+    await engine.wake();
+
+    const attached = await organisations.findAttached();
+    expect([attached?.orgId, attached?.cursor]).toEqual([CONTOSO_ID, 33]);
+    await expect(shownState()).resolves.toBe("synced");
+    const pulled = pulls.mock.calls.length;
+    await engine.wake();
+    expect(pulls).toHaveBeenCalledTimes(pulled);
+  });
+
   it("logs a run that fails, and runs again at the next trigger", async () => {
     const failing = vi
       .spyOn(organisations, "findAttached")

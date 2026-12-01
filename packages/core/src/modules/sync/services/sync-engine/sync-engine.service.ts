@@ -36,6 +36,7 @@ import {
 } from "@repo/core/modules/sync/domain/services/sync-push-page/sync-push-page.domain-service";
 import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import {
+  nextUploadPhase,
   SYNC_UPLOAD_PHASES,
   type SyncUploadPhase,
   type SyncUploadPosition,
@@ -77,10 +78,6 @@ function sentIn(phase: SyncUploadPhase, counted: number): SyncUploadTotals {
 }
 
 const BUSY_RETRY = { unsaidMs: 5_000, ceilingMs: 120_000 };
-
-function nextPhase(phase: SyncUploadPhase): SyncUploadPhase | null {
-  return SYNC_UPLOAD_PHASES[SYNC_UPLOAD_PHASES.indexOf(phase) + 1] ?? null;
-}
 
 function afterRow({ id, updatedAt }: SyncRow): SyncUploadPosition["after"] {
   return { updatedAt: new Date(updatedAt), id };
@@ -234,7 +231,7 @@ export class SyncEngineService
         limit: PUSH_MUTATIONS_MAX,
       });
       if (page.length === 0) {
-        const next = nextPhase(position.phase);
+        const next = nextUploadPhase(position.phase);
         if (next === null) {
           await this.outboxes.restampAll(identity);
           organisation.uploadFinished(this.clock.now());
@@ -473,6 +470,7 @@ export class SyncEngineService
   ): Promise<SyncOrganisationAggregate> {
     const at = this.clock.now();
     if (attached !== null && !attached.isFor(identity)) {
+      this.pokes.close();
       attached.detach(at);
       await this.organisations.save(attached);
     }
