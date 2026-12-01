@@ -112,16 +112,30 @@ const CELL_PX = 20;
 
 const opened: Xterm[] = [];
 const observedResizes: (() => void)[] = [];
+const ratioListeners = new Map<string, () => void>();
+
+function moveToScreenOfRatio(ratio: number): void {
+  const watched = ratioListeners.get(
+    `(resolution: ${window.devicePixelRatio}dppx)`,
+  );
+  vi.stubGlobal("devicePixelRatio", ratio);
+  watched?.();
+}
 
 beforeEach(() => {
   webgl.fails = false;
   webgl.created.length = 0;
-  vi.stubGlobal("matchMedia", () => ({
+  vi.stubGlobal("devicePixelRatio", 2);
+  vi.stubGlobal("matchMedia", (query: string) => ({
     matches: false,
     addListener: () => undefined,
     removeListener: () => undefined,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
+    addEventListener: (_type: string, listener: () => void) => {
+      ratioListeners.set(query, listener);
+    },
+    removeEventListener: () => {
+      ratioListeners.delete(query);
+    },
   }));
   vi.stubGlobal(
     "ResizeObserver",
@@ -145,6 +159,7 @@ afterEach(() => {
   terminals.linkProviders.length = 0;
   terminals.wheelHandlers.length = 0;
   observedResizes.length = 0;
+  ratioListeners.clear();
   for (const xterm of opened.splice(0)) {
     xterm.dispose();
   }
@@ -579,6 +594,105 @@ it("reports a size the PTY refused, and sends it again on the next fit", async (
     [{ cols: 100, rows: 30 }],
     [{ cols: 100, rows: 30 }],
   ]);
+});
+
+it("fits again when the window moves to a screen of another pixel ratio", async () => {
+  const resize = vi
+    .fn<XtermCallbacks["resize"]>()
+    .mockRejectedValueOnce(new Error("host gone"))
+    .mockResolvedValue(undefined);
+  const onResizeResult = vi.fn();
+  const { term } = open(resize, onResizeResult);
+  term.resize(100, 30);
+  await vi.waitFor(() => {
+    expect(onResizeResult).toHaveBeenLastCalledWith(false);
+  });
+
+  moveToScreenOfRatio(1);
+
+  await vi.waitFor(() => {
+    expect(onResizeResult).toHaveBeenLastCalledWith(true);
+  });
+  expect(resize).toHaveBeenLastCalledWith({ cols: 100, rows: 30 });
+});
+
+it("fits for a new pixel ratio in the step that reports it, so xterm draws the new cell in its next frame only", async () => {
+  const resize = vi
+    .fn<XtermCallbacks["resize"]>()
+    .mockRejectedValueOnce(new Error("host gone"))
+    .mockResolvedValue(undefined);
+  const onResizeResult = vi.fn();
+  const { term } = open(resize, onResizeResult);
+  term.resize(100, 30);
+  await vi.waitFor(() => {
+    expect(onResizeResult).toHaveBeenLastCalledWith(false);
+  });
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+
+  moveToScreenOfRatio(1);
+
+  await vi.waitFor(() => {
+    expect(onResizeResult).toHaveBeenLastCalledWith(true);
+  });
+  expect(resize).toHaveBeenCalledTimes(2);
+});
+
+it("fits a terminal hidden while the window moved to another screen once it shows again", async () => {
+  const resize = vi
+    .fn<XtermCallbacks["resize"]>()
+    .mockRejectedValueOnce(new Error("host gone"))
+    .mockResolvedValue(undefined);
+  const onResizeResult = vi.fn();
+  const xterm = open(resize, onResizeResult);
+  xterm.term.resize(100, 30);
+  await vi.waitFor(() => {
+    expect(onResizeResult).toHaveBeenLastCalledWith(false);
+  });
+  xterm.park();
+
+  moveToScreenOfRatio(1);
+  expect(resize).toHaveBeenCalledOnce();
+  xterm.unpark();
+
+  await vi.waitFor(() => {
+    expect(onResizeResult).toHaveBeenLastCalledWith(true);
+  });
+  expect(resize).toHaveBeenLastCalledWith({ cols: 100, rows: 30 });
+});
+
+it("keeps watching the pixel ratio after the window moved once", async () => {
+  const resize = vi
+    .fn<XtermCallbacks["resize"]>()
+    .mockRejectedValueOnce(new Error("host gone"))
+    .mockRejectedValueOnce(new Error("host gone"))
+    .mockResolvedValue(undefined);
+  const onResizeResult = vi.fn();
+  const { term } = open(resize, onResizeResult);
+  term.resize(100, 30);
+  await vi.waitFor(() => {
+    expect(onResizeResult).toHaveBeenCalledTimes(1);
+  });
+
+  moveToScreenOfRatio(1);
+  await vi.waitFor(() => {
+    expect(onResizeResult).toHaveBeenCalledTimes(2);
+  });
+  moveToScreenOfRatio(2);
+
+  await vi.waitFor(() => {
+    expect(onResizeResult).toHaveBeenLastCalledWith(true);
+  });
+  expect(resize).toHaveBeenCalledTimes(3);
+});
+
+it("stops watching the pixel ratio once disposed", () => {
+  const xterm = open();
+  const watching = ratioListeners.size;
+
+  xterm.dispose();
+
+  expect(watching).toBe(1);
+  expect(ratioListeners.size).toBe(0);
 });
 
 it("ignores the answer to a size the terminal already left", async () => {

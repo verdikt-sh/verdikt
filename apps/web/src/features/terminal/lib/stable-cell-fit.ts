@@ -13,6 +13,7 @@ export type RendererKind = "webgl" | "dom";
 const MINIMUM_COLS = 2;
 const MINIMUM_ROWS = 1;
 const DEFAULT_SCROLLBAR_WIDTH = 14;
+const HALF_DEVICE_PIXEL = 0.5;
 
 const measuringContext = lazyOffscreenContext();
 
@@ -52,6 +53,32 @@ export class StableCellFit extends FitAddon {
     this.renderer = renderer;
   }
 
+  public holdCellSize(): void {
+    const options = this.terminal?.options;
+    const character = options && this.measureCharacterOf(options);
+    if (!options || character === undefined) {
+      return;
+    }
+    const ratio = window.devicePixelRatio || 1;
+    const letterSpacing =
+      this.renderer === "webgl"
+        ? Math.round(Math.max(1, Math.round(character.width)) * ratio) -
+          Math.floor(character.width * ratio)
+        : 0;
+    const characterHeight = Math.ceil(character.height * ratio);
+    const cellHeight = Math.round(Math.ceil(character.height) * ratio);
+    const lineHeight = Math.max(
+      1,
+      (cellHeight + HALF_DEVICE_PIXEL) / characterHeight,
+    );
+    if (options.letterSpacing !== letterSpacing) {
+      options.letterSpacing = letterSpacing;
+    }
+    if (options.lineHeight !== lineHeight) {
+      options.lineHeight = lineHeight;
+    }
+  }
+
   public override proposeDimensions(): ITerminalDimensions | undefined {
     const terminal = this.terminal;
     const parent = terminal?.element?.parentElement;
@@ -59,9 +86,7 @@ export class StableCellFit extends FitAddon {
       return undefined;
     }
     const { options } = terminal;
-    const character = this.measure(
-      `${options.fontSize}px ${options.fontFamily}`,
-    );
+    const character = this.measureCharacterOf(options);
     if (character === undefined) {
       return undefined;
     }
@@ -95,5 +120,11 @@ export class StableCellFit extends FitAddon {
       cols: Math.max(MINIMUM_COLS, Math.floor(width / cellWidth)),
       rows: Math.max(MINIMUM_ROWS, Math.floor(height / cellHeight)),
     };
+  }
+
+  private measureCharacterOf(
+    options: Terminal["options"],
+  ): CharacterSize | undefined {
+    return this.measure(`${options.fontSize}px ${options.fontFamily}`);
   }
 }

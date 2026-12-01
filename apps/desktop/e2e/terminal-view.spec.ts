@@ -205,6 +205,40 @@ async function resizeWindow(
   }, size);
 }
 
+async function emulatePixelRatio(page: Page, ratio: number): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 0,
+    height: 0,
+    deviceScaleFactor: ratio,
+    mobile: false,
+  });
+  await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBe(ratio);
+  await page.evaluate(
+    async () =>
+      new Promise((painted) => {
+        requestAnimationFrame(() => requestAnimationFrame(painted));
+      }),
+  );
+}
+
+async function cellSize(
+  page: Page,
+): Promise<{ width: number; height: number } | null> {
+  const grid = await lastSize(page);
+  if (grid === null) {
+    return null;
+  }
+  return page.evaluate(([cols, rows]) => {
+    const screen = document.querySelector<HTMLElement>(".xterm-screen");
+    const { width, height } = screen?.getBoundingClientRect() ?? {
+      width: 0,
+      height: 0,
+    };
+    return { width: width / cols, height: height / rows };
+  }, grid);
+}
+
 function pageOverflow(page: Page): Promise<number> {
   return page.evaluate(() => {
     const root = document.scrollingElement ?? document.documentElement;
@@ -268,6 +302,30 @@ test.describe("the terminal on the page", () => {
           window: window.innerHeight,
         })),
       ).toEqual({ bottom: NARROW.height, window: NARROW.height });
+    });
+  });
+
+  test("keeps its grid and its cell size when the window moves to a screen of another pixel ratio", async () => {
+    await withFakeShell("echo", async (app, page) => {
+      await resizeWindow(app, WIDE);
+      await openTaskShell(app, page);
+      await typeLine(page, "size");
+      await expect.poll(() => lastSize(page)).not.toBeNull();
+      const before = { grid: await lastSize(page), cell: await cellSize(page) };
+      const native = await page.evaluate(() => devicePixelRatio);
+
+      await emulatePixelRatio(page, native === 1 ? 2 : 1);
+      await typeLine(page, "size");
+      await expect
+        .poll(async () => [...(await screenText(page)).matchAll(SIZE_LINE)])
+        .toHaveLength(2);
+
+      expect(await cellSize(page)).toEqual(before.cell);
+      expect(await lastSize(page)).toEqual(before.grid);
+      expect(before.cell).toEqual({
+        width: Math.round(before.cell?.width ?? 0),
+        height: Math.round(before.cell?.height ?? 0),
+      });
     });
   });
 

@@ -14,6 +14,7 @@ import {
   type PastePart,
   preparePaste,
 } from "~/features/terminal/lib/paste-safety";
+import { watchPixelRatio } from "~/features/terminal/lib/pixel-ratio";
 import { StableCellFit } from "~/features/terminal/lib/stable-cell-fit";
 import { keyHandler } from "~/features/terminal/lib/xterm-keys";
 import {
@@ -103,6 +104,7 @@ function writtenRows(term: Terminal): number {
 }
 
 function fitWhenNeeded(term: Terminal, fit: StableCellFit): boolean {
+  fit.holdCellSize();
   const proposed = fit.proposeDimensions();
   if (
     proposed !== undefined &&
@@ -323,11 +325,16 @@ export function createXterm(
       : "";
     container.style.overflow = writtenOnly ? "hidden" : "";
   };
-  const resizeObserver = new ResizeObserver(() => {
+  const fitNextFrame = (): void => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(fitOrResend);
-  });
+  };
+  const resizeObserver = new ResizeObserver(fitNextFrame);
   resizeObserver.observe(container);
+  const stopWatchingRatio = watchPixelRatio(() => {
+    cancelAnimationFrame(frame);
+    fitOrResend();
+  });
 
   let dark = root.classList.contains("dark");
   const themeObserver = new MutationObserver(() => {
@@ -439,6 +446,7 @@ export function createXterm(
       clearTimeout(shelving);
       stopReading();
       resizeObserver.disconnect();
+      stopWatchingRatio();
       themeObserver.disconnect();
       resizing.dispose();
       links.dispose();
