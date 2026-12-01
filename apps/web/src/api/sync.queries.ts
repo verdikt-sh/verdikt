@@ -65,16 +65,20 @@ async function readPulledAgain(queryClient: QueryClient): Promise<void> {
 async function follow({ queryClient, see, signal }: Follow): Promise<void> {
   const { queryKey } = syncStatusQuery();
   const shown = queryClient.getQueryData<SyncStatusSnapshot>(queryKey);
+  let pulled = 0;
   if (shown !== undefined) {
+    if (shown.pulled !== pulled) {
+      await readPulledAgain(queryClient);
+      pulled = shown.pulled;
+    }
     see(shown.status);
   }
-  let pulled = shown?.pulled ?? null;
   const changes = await orpc.sync.watchStatus.call(
     { after: shown?.next ?? 0 },
     { signal },
   );
   for await (const change of changes) {
-    if (pulled !== null && change.pulled !== pulled) {
+    if (change.pulled !== pulled) {
       await readPulledAgain(queryClient);
     }
     queryClient.setQueryData(queryKey, change);

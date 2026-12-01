@@ -13,7 +13,7 @@ import { hostCalls, watchHostCalls } from "./host-calls.js";
 import { withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import type { ScriptRepo } from "./script-tasks.js";
-import { openOrganization } from "./server-screen.js";
+import { openOrganization, reopenApp } from "./server-screen.js";
 import { sessionRow, sessionTerminal } from "./session-screen.js";
 import {
   comeBackToTheApp,
@@ -284,7 +284,7 @@ test("an Unread session is still Unread after a relaunch of the app", async () =
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
         await expect(taskNeedsYou(page, TITLE)).toBeVisible();
         await taskRow(page, TITLE).click();
 
@@ -488,7 +488,7 @@ test("a session marked Unread is still Unread after a relaunch of the app", asyn
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
         await expect(taskNeedsYou(page, TITLE)).toBeVisible();
       },
       { home: testHome },

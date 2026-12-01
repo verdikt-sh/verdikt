@@ -30,6 +30,7 @@ import {
   submitSession,
 } from "./new-task-screen.js";
 import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
+import { reopenApp } from "./server-screen.js";
 import {
   argumentAfter,
   claudeStarts,
@@ -429,7 +430,7 @@ test("Effort offers only the levels of the model, a kept Max shows High on a mod
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
         await wakeSession(page);
 
         const resumed = await nextClaudeStart(1);
@@ -572,7 +573,7 @@ test("the fast mode turned on passes one --settings at the launch and at Resume,
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
         await wakeSession(page);
 
         const resumed = await nextClaudeStart(1);
@@ -609,7 +610,7 @@ test("a kept model missing from the last list is refused before the launch: a no
   await withApp(
     userData,
     async (app) => {
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
       await openNewTask(app, page);
       await addGitRepository(app, page, platform.root);
       await prompt(page).fill(PROMPT);
@@ -649,7 +650,7 @@ test("Resume of a session whose model is gone shows why, and a Claude Code too o
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
         await expect
           .poll(() => keptValues(userData))
           .not.toContain("claude-opus-4-8");
@@ -664,7 +665,7 @@ test("Resume of a session whose model is gone shows why, and a Claude Code too o
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
         await expect.poll(() => keptValues(userData)).toBeNull();
         expect(probeStarts()).toHaveLength(3);
         await wakeSession(page);

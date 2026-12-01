@@ -19,6 +19,7 @@ import { firstWindowSeenBy } from "./first-document.js";
 import { watchHostCalls } from "./host-calls.js";
 import { withApp } from "./launch-app.js";
 import { heading } from "./new-task-screen.js";
+import { reopenApp } from "./server-screen.js";
 
 const ASK = { VERDIKT_FIRST_LAUNCH: "ask" };
 const PATH_WITHOUT_CLAUDE = "/usr/bin:/bin:/usr/sbin:/sbin";
@@ -128,7 +129,7 @@ test("without Claude Code, the first opening shows First launch before any shell
   await withApp(
     userData,
     async (app) => {
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
       await expectTheAppWithoutFirstLaunch(page, missingReason(page));
     },
     { env },
@@ -164,7 +165,7 @@ test("with Claude Code, the first opening finds it, Open Verdikt goes into the a
   await withApp(
     userData,
     async (app) => {
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
       await expectTheAppWithoutFirstLaunch(page, heading(page));
     },
     { env },

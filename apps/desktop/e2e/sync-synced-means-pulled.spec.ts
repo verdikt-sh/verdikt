@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
+import { firstWindowSeenBy } from "./first-document.js";
 import { withApp } from "./launch-app.js";
 import {
   connectTo,
@@ -24,8 +25,8 @@ const RENAMED = "Throttle the tokens per key";
 const OTHER_MAC = randomUUID();
 const OTHER_TASKS = 1_500;
 const PAGE = 100;
-const SHOWN_WITH_SYNCED = 1_000;
 const PULLS_A_LOT = 240_000;
+const WATCHED = "syncedBeforeRenamed";
 
 useRealPostgres();
 
@@ -68,7 +69,8 @@ function watchSyncedBeforeRenamed(renamed: string): void {
   watched.syncedBeforeRenamed = false;
   const sample = (): void => {
     const synced = document.querySelector('[data-sync="synced"]') !== null;
-    const shown = document.body.innerText.includes(renamed);
+    const shown =
+      document.querySelector("body")?.innerText.includes(renamed) ?? false;
     if (synced && !shown) {
       watched.syncedBeforeRenamed = true;
     }
@@ -101,14 +103,14 @@ test("after it connects again, the sidebar's foot says Synced only once this Mac
     await workElsewhere(server);
 
     await withApp(userData, async (app) => {
-      const page = await app.firstWindow();
-      await page.evaluate(watchSyncedBeforeRenamed, RENAMED);
+      await app.context().addInitScript(watchSyncedBeforeRenamed, RENAMED);
+      const page = await firstWindowSeenBy(app, WATCHED);
       await expect(syncStatus(page)).toHaveText("Synced", {
         timeout: PULLS_A_LOT,
       });
       await expect(
         sidebar(page).getByText(RENAMED, { exact: true }),
-      ).toBeVisible({ timeout: SHOWN_WITH_SYNCED });
+      ).toBeVisible();
       expect(await page.evaluate(syncedBeforeRenamed)).toBe(false);
     });
   });

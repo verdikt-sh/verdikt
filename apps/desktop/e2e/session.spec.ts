@@ -24,6 +24,7 @@ import {
   repoWithoutLaunch,
   type ScriptRepo,
 } from "./script-tasks.js";
+import { reopenApp } from "./server-screen.js";
 import {
   argumentAfter,
   claudeStarts,
@@ -157,7 +158,7 @@ test("the permission mode Ask passes --permission-mode default, and the fast mod
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
         await openNewTask(app, page);
         await menuButton(page, "Permissions").click();
         await page.getByRole("menuitemradio", { name: /^Ask/u }).click();
@@ -333,7 +334,7 @@ test("after a relaunch of the app the session is off, and a click on it resumes 
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
         await sidebarTaskRow(page, TITLE).click();
         await expect(sessionRow(page, TITLE)).toHaveAccessibleName(
           `${TITLE}, off`,
@@ -371,7 +372,7 @@ test("a relaunch opens on the session looked at last, off behind its bar and sel
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
 
         await expect(page).toHaveURL(
           new RegExp(
@@ -399,7 +400,7 @@ test("a relaunch opens on the session looked at last, off behind its bar and sel
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
 
         await expect(page).toHaveURL(
           new RegExp(`/tasks/${place.taskId}$`, "u"),

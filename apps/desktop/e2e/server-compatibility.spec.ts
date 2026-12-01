@@ -21,9 +21,10 @@ import {
   openApp,
   openOrganization,
   publicScheme,
+  reopenApp,
   sidebar,
-  type Theme,
   tokenColor,
+  type Theme,
 } from "./server-screen.js";
 import { NORTHWIND, TestServer, type TestServerScript } from "./test-server.js";
 
@@ -452,7 +453,7 @@ test("the banner comes back after a relaunch while the server does not answer, a
   await withApp(
     userData,
     async (app) => {
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
 
       await expect(compatibilityBanner(page)).toBeVisible();
       await expect(compatibilityBanner(page)).toContainText(UPDATE_VERDIKT);

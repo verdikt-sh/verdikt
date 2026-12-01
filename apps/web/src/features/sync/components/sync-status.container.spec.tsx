@@ -64,7 +64,7 @@ vi.mock("~/lib/host", async () => {
 vi.mock("~/lib/notify", () => ({ notify: host.notify }));
 
 function snapshot(status: unknown, next: number): SyncStatusSnapshot {
-  return { status, next } as SyncStatusSnapshot;
+  return { status, next, pulled: 0 } as SyncStatusSnapshot;
 }
 
 function mount() {

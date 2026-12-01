@@ -353,6 +353,32 @@ it("reads the tasks, the comments, their author and the server again each time t
   });
 });
 
+it("reads the lists again when the stream opens on rows the host pulled, since they may have been read before that pull", async () => {
+  const keys = heldLists();
+  streams({ ...snapshot({ state: "synced" }, 4), pulled: 3 });
+
+  follow();
+
+  await vi.waitFor(() => {
+    expect(invalidated(keys)).toEqual([true, true, true, true, true]);
+  });
+});
+
+it("reads the lists again when the status the page holds already counts a pull, since it may have been read after the lists", async () => {
+  const keys = heldLists();
+  queryClient.setQueryData(syncStatusQuery().queryKey, {
+    ...snapshot({ state: "synced" }, 4),
+    pulled: 3,
+  });
+  streams();
+
+  follow();
+
+  await vi.waitFor(() => {
+    expect(invalidated(keys)).toEqual([true, true, true, true, true]);
+  });
+});
+
 it("writes the status of a pull only once the task list shown was read again", async () => {
   const read = Promise.withResolvers<never[]>();
   let reads = 0;

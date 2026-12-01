@@ -19,6 +19,7 @@ import {
   comeToTheFront,
   createPassword,
   joinScreen,
+  NAME_TYPED_ON_JOIN,
   openApp,
   openOrganization,
 } from "./server-screen.js";
@@ -108,13 +109,15 @@ test("the owner invites by the dialog, the member joins on a second app, and rem
             .getByRole("menuitem", { name: `Remove from ${ORGANIZATION}` })
             .click();
           await ownerPage
-            .getByRole("dialog", { name: `Remove sam from ${ORGANIZATION}?` })
+            .getByRole("dialog", {
+              name: `Remove ${NAME_TYPED_ON_JOIN} from ${ORGANIZATION}?`,
+            })
             .getByRole("button", { name: /^Remove/ })
             .click();
 
-          await expect(toast(ownerPage, "sam removed")).toContainText(
-            "Signed out of their device at once.",
-          );
+          await expect(
+            toast(ownerPage, `${NAME_TYPED_ON_JOIN} removed`),
+          ).toContainText("Signed out of their device at once.");
           await expect(
             membersSection(ownerPage).getByRole("listitem"),
           ).toHaveCount(1);

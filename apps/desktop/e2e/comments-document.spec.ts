@@ -27,6 +27,7 @@ import {
   textEnd,
   writeTaskDocument,
 } from "./reader-screen.js";
+import { reopenApp } from "./server-screen.js";
 
 const WINDOW = { width: 1440, height: 900 };
 const PLAN = [
@@ -327,7 +328,7 @@ test("with no server, a thread made from a selection survives a relaunch", async
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
         await page.setViewportSize(WINDOW);
         await expect(
           page.getByRole("link", { name: "New task" }),

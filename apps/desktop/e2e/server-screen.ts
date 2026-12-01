@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import {
   type ElectronApplication,
   expect,
@@ -5,6 +7,7 @@ import {
   type Page,
 } from "@playwright/test";
 
+import { waitForLine } from "./log-files.js";
 import { heading } from "./new-task-screen.js";
 
 export const APP_URL = "verdikt-app://app/";
@@ -24,6 +27,18 @@ export async function openApp(
   await expect(page.locator("html")).toHaveClass(
     theme === "dark" ? /dark/ : /^(?!.*dark)/,
   );
+  return page;
+}
+
+export async function reopenApp(app: ElectronApplication): Promise<Page> {
+  const page = await app.firstWindow();
+  const userData = await app.evaluate(({ app: electronApp }) =>
+    electronApp.getPath("userData"),
+  );
+  await waitForLine(join(userData, "logs"), {
+    file: "main.log",
+    match: (line) => line.service === "main" && line.msg === "host ready",
+  });
   return page;
 }
 
@@ -150,7 +165,7 @@ export function joinScreen(page: Page): Locator {
   });
 }
 
-const NAME_TYPED_ON_JOIN = "Sam Rivera";
+export const NAME_TYPED_ON_JOIN = "Sam Rivera";
 
 export async function createPassword(
   page: Page,

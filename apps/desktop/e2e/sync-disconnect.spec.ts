@@ -16,6 +16,7 @@ import {
   EMAIL,
   openApp,
   openOrganization,
+  reopenApp,
   sidebar,
 } from "./server-screen.js";
 import { sessionRow } from "./session-screen.js";
@@ -144,7 +145,7 @@ test("Disconnect asks first, then goes back to solo on ⌘↵ and keeps the task
   await withApp(
     userData,
     async (app) => {
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
       const { taskId, sessionId } = task;
       await expect(page).toHaveURL(`${APP_URL}tasks/${taskId}`);
       const view = page.getByRole("main", { name: "Task" });

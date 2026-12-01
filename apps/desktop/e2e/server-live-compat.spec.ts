@@ -23,6 +23,7 @@ import {
   comeToTheFront,
   openApp,
   openOrganization,
+  reopenApp,
   sidebar,
 } from "./server-screen.js";
 import { sidebarTaskRow } from "./sidebar-screen.js";
@@ -110,7 +111,7 @@ async function expectTheBannerUntilCheckAgain(
   { userData, title }: { userData: string; title: string },
 ): Promise<void> {
   await withApp(userData, async (relaunched) => {
-    const page = await relaunched.firstWindow();
+    const page = await reopenApp(relaunched);
     await expect(compatibilityBanner(page)).toContainText(title);
     await expect(sidebar(page)).toBeVisible();
 

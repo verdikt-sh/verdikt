@@ -90,7 +90,7 @@ test("claude starts and resumes with the agent instruction, and Settings shows t
         "Verdikt adds this text to every session. It survives compaction, and your skills and settings stay untouched.",
       ),
     ).toBeVisible();
-    const shown = page.getByRole("main").locator("pre");
+    const shown = page.getByRole("region", { name: "Settings" }).locator("pre");
     await expect(shown).toBeVisible();
     expect(await shown.textContent()).toBe(instruction);
     await expect(page.getByText("Read only.", { exact: true })).toBeVisible();

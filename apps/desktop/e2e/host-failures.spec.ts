@@ -216,21 +216,23 @@ async function expectAtTheTopOfSettings(
   banner: Locator,
 ): Promise<void> {
   const box = await banner.boundingBox();
-  const main = await page.getByRole("main").boundingBox();
+  const pane = await page
+    .getByRole("region", { name: "Settings" })
+    .boundingBox();
   const nav = await page
     .getByRole("navigation", { name: "Settings" })
     .boundingBox();
   const title = await page
     .getByRole("heading", { level: 1, name: "Appearance" })
     .boundingBox();
-  if (box === null || main === null || nav === null || title === null) {
+  if (box === null || pane === null || nav === null || title === null) {
     throw new Error(
       "the banner, Settings' columns or its title is not on screen",
     );
   }
-  expect(box.y).toBeCloseTo(main.y + HEADER_HEIGHT_PX, 0);
+  expect(box.y).toBeCloseTo(pane.y + HEADER_HEIGHT_PX, 0);
   expect(box.height).toBeCloseTo(BANNER_HEIGHT_PX, 0);
-  expect(box.x).toBeCloseTo(main.x, 0);
+  expect(box.x).toBeCloseTo(pane.x, 0);
   expect(box.x).toBeGreaterThanOrEqual(nav.x + nav.width - 1);
   expect(box.y + box.height).toBeLessThanOrEqual(title.y);
 }

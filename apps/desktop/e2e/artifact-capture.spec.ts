@@ -18,6 +18,7 @@ import {
   taskPanel,
   writeWorktreeFile,
 } from "./reader-screen.js";
+import { reopenApp } from "./server-screen.js";
 
 const WINDOW = { width: 1440, height: 900 };
 
@@ -145,7 +146,7 @@ test("a file added to the artifacts is still listed after the app starts again",
   await withApp(
     userData,
     async (app) => {
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
       await page.setViewportSize(WINDOW);
       await page.goto(work);
       await expect(taskDocumentRow(page, "rate-limits.md")).toContainText(
@@ -235,7 +236,7 @@ test("an offer is still there after the app starts again", async () => {
   await withApp(
     userData,
     async (app) => {
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
       await page.setViewportSize(WINDOW);
       await page.goto(work);
       await expect(offer(page, OTHER)).toContainText("other.md");

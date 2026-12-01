@@ -13,6 +13,7 @@ import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import { heading } from "./new-task-screen.js";
+import { reopenApp } from "./server-screen.js";
 
 type Widths = { sidebar: number; main: number; right: number };
 
@@ -262,7 +263,7 @@ test("widths and folds survive a reload and a relaunch", async () => {
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
         await expect(page).toHaveURL(TASK_VIEW);
         await page.goto(work);
         await expect(page.getByRole("main")).toBeVisible();

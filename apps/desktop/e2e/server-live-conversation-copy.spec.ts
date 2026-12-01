@@ -20,7 +20,12 @@ import {
   withRealServer,
 } from "./real-server.js";
 import { homeOf } from "./script-tasks.js";
-import { comeToTheFront, openApp, openOrganization } from "./server-screen.js";
+import {
+  comeToTheFront,
+  openApp,
+  openOrganization,
+  reopenApp,
+} from "./server-screen.js";
 import {
   argumentAfter,
   nextClaudeStart,
@@ -185,7 +190,7 @@ test("the conversation of a session run right after connecting reaches the serve
 
     await withApp(userData, async (app) => {
       const mark = server.mark();
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
       await expect(syncStatus(page)).toHaveText("Synced");
       await checkedAgain(page, { server, mark });
       expect(server.requestsSince(mark, CHUNKS_PATH)).toBe(0);

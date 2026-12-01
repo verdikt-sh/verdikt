@@ -32,6 +32,7 @@ import {
   trustDialog,
   writeTeardown,
 } from "./script-tasks.js";
+import { reopenApp } from "./server-screen.js";
 import { terminalScreen } from "./terminal-screen.js";
 
 const PROMPT = "Fix the login form\n\nIt fails on Safari.";
@@ -203,7 +204,7 @@ test("a task turns off from its view, stays off after a relaunch with its row di
   await withApp(
     userData,
     async (app) => {
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
       await expect(
         page.getByRole("heading", { level: 1, name: OTHER_TITLE }),
       ).toBeVisible();
@@ -367,7 +368,7 @@ test("a task on across a relaunch reads paused, and Turn off from its menu runs 
   await withApp(
     userData,
     async (app) => {
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
       const paused = taskRow(page, `${TASK}, paused`);
       await expect(paused).toHaveAttribute("data-paused", "true");
       await expect(paused).not.toHaveAttribute("data-off");
@@ -417,7 +418,7 @@ test("a task on across a relaunch reads Paused in its view, and Resume runs laun
   await withApp(
     userData,
     async (app) => {
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
       await taskRow(page, `${TASK}, paused`).click();
       await expect(page).toHaveURL(/\/tasks\/[^/]+$/u);
       await expect(view(page)).toContainText("PausedResume");

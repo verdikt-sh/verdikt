@@ -13,6 +13,7 @@ import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import type { ScriptRepo } from "./script-tasks.js";
+import { reopenApp } from "./server-screen.js";
 import { sessionRow, sessionTerminal } from "./session-screen.js";
 import {
   glyphOf,
@@ -296,7 +297,7 @@ test("a pinned task is still pinned after a relaunch of the app", async () => {
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
         await expect(
           tree(page).getByText("Pinned", { exact: true }),
         ).toBeVisible();

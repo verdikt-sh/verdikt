@@ -25,6 +25,7 @@ import {
 import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import { writeTaskDocument } from "./reader-screen.js";
+import { reopenApp } from "./server-screen.js";
 import { sidebarTaskRow } from "./sidebar-screen.js";
 
 const PROMPT = "Review the rate limits";
@@ -162,7 +163,7 @@ test("keeps the comments across a relaunch with no server", async () => {
     await withApp(
       userData,
       async (app) => {
-        const page = await app.firstWindow();
+        const page = await reopenApp(app);
         await expect(
           page.getByRole("link", { name: "New task" }),
         ).toBeVisible();

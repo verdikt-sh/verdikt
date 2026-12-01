@@ -20,6 +20,7 @@ import {
   removeScratch,
   scanBothThemes,
 } from "./new-task-screen.js";
+import { reopenApp } from "./server-screen.js";
 
 const PROMPT = "Fix the login form\n\nIt fails on Safari.";
 const TITLE = "Fix the login form";
@@ -307,7 +308,7 @@ test("a half-typed draft comes back after Settings, after a reload and after a r
   await withApp(
     userData,
     async (app) => {
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
       await openNewTask(app, page);
       await expect(prompt(page)).toHaveValue(DRAFT);
 
@@ -385,7 +386,7 @@ test("the repository, the model and the permission mode chosen are the ones prop
   await withApp(
     userData,
     async (app) => {
-      const page = await app.firstWindow();
+      const page = await reopenApp(app);
       await openNewTask(app, page);
 
       await expect(menuButton(page, "Repository")).toHaveAccessibleName(
