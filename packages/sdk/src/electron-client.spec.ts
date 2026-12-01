@@ -15,6 +15,7 @@ import {
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
+  TYPING_READY_MESSAGE,
 } from "./electron-bridge.js";
 import type { AccessAppLink, DesktopBridge } from "./electron-bridge.js";
 import {
@@ -797,6 +798,18 @@ describe("ElectronHostConnection quit requests", () => {
       { type: HOST_PORT_REQUEST },
       { type: QUIT_ANSWER_MESSAGE, answer: "asking" },
       { type: QUIT_ANSWER_MESSAGE, answer: "keep" },
+    ]);
+  });
+
+  it("tells the desktop app the page is ready for the keys it held", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+
+    connection.typingReady();
+
+    expect(fake.posted).toEqual([
+      { type: HOST_PORT_REQUEST },
+      { type: TYPING_READY_MESSAGE },
     ]);
   });
 });

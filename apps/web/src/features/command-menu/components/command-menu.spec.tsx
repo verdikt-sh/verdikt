@@ -17,10 +17,12 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { settleWithoutAct } from "~/__tests__/settle-without-act";
 import { CommandMenu } from "~/features/command-menu/components/command-menu";
 import { useSessionStatusActions } from "~/hooks/use-session-statuses";
 import {
@@ -93,6 +95,8 @@ vi.mock("~/lib/host", async () => {
   };
 });
 
+type Shown = { open: boolean; show: () => void };
+
 type MenuOptions = {
   tasks?: Task[] | null;
   onScreen?: Place | null;
@@ -100,6 +104,7 @@ type MenuOptions = {
   opener?: HTMLElement | null;
   agentMissing?: boolean;
   prepared?: boolean;
+  open?: boolean;
 };
 
 const scrollIntoView = Object.getOwnPropertyDescriptor(
@@ -203,21 +208,28 @@ function OpenMenu({
       documentOnScreen={null}
       archived={null}
       onSearch={() => undefined}
+      onFieldFocus={() => undefined}
     />
   );
 }
 
-async function renderMenu({
+async function renderMenu(options: MenuOptions = {}) {
+  const mounted = await mountMenu(options);
+  return { ...mounted, field: screen.getByRole("combobox") };
+}
+
+async function mountMenu({
   tasks = [],
   onScreen = null,
   recent = [],
   opener = null,
   agentMissing = false,
   prepared = true,
+  open = true,
 }: MenuOptions = {}) {
-  const shown = { open: true };
-  const onOpenChange = vi.fn((open: boolean) => {
-    shown.open = open;
+  const shown: Shown = { open, show: () => undefined };
+  const onOpenChange = vi.fn((next: boolean) => {
+    shown.open = next;
   });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -291,13 +303,17 @@ async function renderMenu({
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  const field = await screen.findByRole("combobox");
-  await screen.findByRole("group", { name: "Go to" });
+  await act(() => router.load());
+  if (open) {
+    await screen.findByRole("group", { name: "Go to" });
+  }
   if (prepared) {
     prepareAtRest();
   }
   return {
-    field,
+    show: () => {
+      shown.show();
+    },
     onOpenChange,
     pathname: () => router.state.location.pathname,
     href: () => router.state.location.href,
@@ -308,12 +324,19 @@ function ShownMenu({
   shown,
   ...props
 }: {
-  shown: { open: boolean };
+  shown: Shown;
   onOpenChange: (open: boolean) => void;
   onScreen: Place | null;
   opener: HTMLElement | null;
 }) {
   const [open, setOpen] = useState(shown.open);
+  useEffect(() => {
+    shown.show = () => {
+      flushSync(() => {
+        setOpen(true);
+      });
+    };
+  }, [shown]);
   return (
     <OpenMenu
       {...props}
@@ -340,6 +363,31 @@ function expectGroups(names: string[]): void {
 
 function type(field: HTMLElement, value: string): void {
   fireEvent.change(field, { target: { value } });
+}
+
+async function withoutAct(run: () => void): Promise<void> {
+  const previous = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  try {
+    run();
+  } finally {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+  await settleWithoutAct();
+}
+
+function typeNatively(field: HTMLElement, value: string): void {
+  Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )?.set?.call(field, value);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function pressNatively(field: HTMLElement, key: string): void {
+  field.dispatchEvent(
+    new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+  );
 }
 
 function rows(): (string | null)[] {
@@ -550,6 +598,45 @@ it("opens the session chosen on Enter", async () => {
 
   await vi.waitFor(() => {
     expect(pathname()).toBe("/tasks/t1/sessions/s1");
+  });
+});
+
+it("opens the best match of what was typed on an Enter pressed in the tick that opened the menu, before the list shows", async () => {
+  const { show, onOpenChange, pathname } = await mountMenu({
+    tasks: TASKS,
+    open: false,
+  });
+
+  await withoutAct(() => {
+    show();
+    const field = screen.getByRole("combobox");
+    typeNatively(field, "rate limt");
+    pressNatively(field, "Enter");
+  });
+
+  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  await vi.waitFor(() => {
+    expect(pathname()).toBe("/tasks/t1");
+  });
+});
+
+it("opens the best match of what was typed on an Enter pressed while the tasks are not indexed yet", async () => {
+  const { field, onOpenChange, pathname } = await renderMenu({
+    tasks: TASKS.map((listed) => ({ ...listed })),
+    prepared: false,
+  });
+  const clock = { now: performance.now() };
+  const spent = vi
+    .spyOn(performance, "now")
+    .mockImplementation(() => (clock.now += 1000));
+  type(field, "rate limt");
+  spent.mockRestore();
+
+  fireEvent.keyDown(field, { key: "Enter" });
+
+  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  await vi.waitFor(() => {
+    expect(pathname()).toBe("/tasks/t1");
   });
 });
 

@@ -17,3 +17,5 @@ A chord matches its modifiers exactly, then its key. Letters and the comma compa
 We accept two known limits: under Dvorak, ⌥⌘B follows the QWERTY position of B, and on a German keyboard `+` has the code of `]`, which [ADR-0063](0063-a-chord-yields-the-characters-it-names.md) handles.
 
 [ADR-0132](0132-every-command-shortcut-works-while-the-terminal-has-focus.md) replaces the terminal flag of the registry and the page's focus report: every shortcut decided here now works while the terminal has focus.
+
+[ADR-0146](0146-the-main-process-holds-the-keys-typed-after-a-shortcut-that-opens-a-field.md) holds the keys typed after a shortcut that opens a field, such as ⌘K, until the page can take them.

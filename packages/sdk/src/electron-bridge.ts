@@ -5,6 +5,7 @@ export const HOST_RESTART_REQUEST = "verdikt:host-restart-request";
 export const HOST_EXTRA_PORT_REQUEST = "verdikt:host-extra-port-request";
 export const HOST_EXTRA_PORT_MESSAGE = "verdikt:host-extra-port";
 export const SHORTCUT_MESSAGE = "verdikt:shortcut";
+export const TYPING_READY_MESSAGE = "verdikt:typing-ready";
 export const APP_LINK_REQUEST = "verdikt:app-link-request";
 export const APP_LINK_MESSAGE = "verdikt:app-link";
 export const QUIT_REQUEST_MESSAGE = "verdikt:quit-request";
@@ -124,6 +125,7 @@ export type Shortcut = {
   route: "main" | "page" | "local";
   acts: boolean;
   replacesMenuRole: "close" | null;
+  holdsTyping: boolean;
   darwin: readonly ShortcutBinding[];
 };
 
@@ -153,6 +155,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: true,
     darwin: [command("k", "KeyK", "key")],
   },
   {
@@ -161,6 +164,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [command("n", "KeyN", "key")],
   },
   {
@@ -169,6 +173,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [command("b", "KeyB", "key")],
   },
   {
@@ -177,6 +182,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [{ ...command("b", "KeyB", "code"), alt: true }],
   },
   {
@@ -185,6 +191,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [command("o", "KeyO", "key")],
   },
   {
@@ -193,6 +200,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [{ ...command("o", "KeyO", "key"), shift: true }],
   },
   {
@@ -201,6 +209,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [{ ...command("Enter", "Enter", "key"), shift: true }],
   },
   {
@@ -209,6 +218,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [command(",", "Comma", "key")],
   },
   {
@@ -217,6 +227,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: DIGITS.map((digit) => command(digit, `Digit${digit}`, "code")),
   },
   {
@@ -225,6 +236,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [command("[", "BracketLeft", "code")],
   },
   {
@@ -233,6 +245,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [{ ...command("]", "BracketRight", "code"), yieldsTo: ["+"] }],
   },
   {
@@ -241,6 +254,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [command("f", "KeyF", "key")],
   },
   {
@@ -249,6 +263,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [{ ...command("c", "KeyC", "key"), shift: true }],
   },
   {
@@ -257,6 +272,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [{ ...command("c", "KeyC", "code"), alt: true }],
   },
   {
@@ -265,6 +281,7 @@ export const SHORTCUTS = [
     route: "main",
     acts: true,
     replacesMenuRole: "close",
+    holdsTyping: false,
     darwin: [command("w", "KeyW", "key")],
   },
   {
@@ -273,6 +290,7 @@ export const SHORTCUTS = [
     route: "page",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [{ ...command("Escape", "Escape", "key"), meta: false }],
   },
   {
@@ -281,6 +299,7 @@ export const SHORTCUTS = [
     route: "local",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [command("Enter", "Enter", "key")],
   },
   {
@@ -289,6 +308,7 @@ export const SHORTCUTS = [
     route: "local",
     acts: true,
     replacesMenuRole: null,
+    holdsTyping: false,
     darwin: [{ ...command("u", "KeyU", "key"), meta: false }],
   },
 ] as const satisfies readonly Shortcut[];

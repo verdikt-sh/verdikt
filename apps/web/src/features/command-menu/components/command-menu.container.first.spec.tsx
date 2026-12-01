@@ -1,4 +1,7 @@
-import { SHORTCUT_MESSAGE } from "@repo/sdk/electron-bridge";
+import {
+  SHORTCUT_MESSAGE,
+  TYPING_READY_MESSAGE,
+} from "@repo/sdk/electron-bridge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -64,6 +67,15 @@ async function renderOnceIdle(): Promise<void> {
   });
 }
 
+function fieldHasFocus(): boolean {
+  try {
+    expect(screen.getByRole("combobox")).toHaveFocus();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 it("has the focus in its field as soon as the first ⌘K is handled, once the page was idle", async () => {
   await renderOnceIdle();
 
@@ -78,6 +90,41 @@ it("has the focus in its field as soon as the first ⌘K is handled, once the pa
   );
 
   expect(screen.getByRole("combobox")).toHaveFocus();
+});
+
+it("tells the desktop app to replay the keys it held only once its field has the focus", async () => {
+  await renderOnceIdle();
+  const fieldFocusedWhenReady: boolean[] = [];
+  const post = vi
+    .spyOn(window, "postMessage")
+    .mockImplementation((message: unknown) => {
+      if (
+        typeof message === "object" &&
+        message !== null &&
+        "type" in message &&
+        message.type === TYPING_READY_MESSAGE
+      ) {
+        fieldFocusedWhenReady.push(fieldHasFocus());
+      }
+    });
+  onTestFinished(() => {
+    post.mockRestore();
+  });
+
+  window.dispatchEvent(
+    new MessageEvent("message", {
+      source: window,
+      data: {
+        type: SHORTCUT_MESSAGE,
+        shortcut: { id: "command-menu", index: 0 },
+      },
+    }),
+  );
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  expect(fieldFocusedWhenReady).toEqual([true]);
 });
 
 it("lays out the key glyphs the app's font lacks in a real key once the page was idle, and leaves none of them in the page", async () => {

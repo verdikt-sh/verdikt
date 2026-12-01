@@ -56,6 +56,7 @@ type CommandMenuProps = {
   documentOnScreen: DocumentOnScreen | null;
   archived: ArchivedList | null;
   onSearch: () => void;
+  onFieldFocus: () => void;
 };
 
 type CommandMenuBodyProps = {
@@ -64,6 +65,7 @@ type CommandMenuBodyProps = {
   rowContext: RowContext;
   archived: ArchivedList | null;
   onSearch: () => void;
+  onFieldFocus: () => void;
   onChoose: (item: MenuItem) => void;
 };
 
@@ -123,6 +125,7 @@ export function CommandMenu({
   documentOnScreen,
   archived,
   onSearch,
+  onFieldFocus,
 }: CommandMenuProps) {
   const chosen = useRef<Promise<RunOutcome> | null>(null);
   const agentLaunchBlock = useAgentLaunchBlock();
@@ -155,6 +158,7 @@ export function CommandMenu({
     rowContext,
     archived,
     onSearch,
+    onFieldFocus,
     onChoose: (item: MenuItem) => {
       chosen.current = item.run({ go, runRowAction });
       onOpenChange(false);
@@ -211,6 +215,16 @@ function MenuGroups({
   ));
 }
 
+function firstChoice(groups: readonly MenuGroup[]): MenuItem | null {
+  for (const { items } of groups) {
+    const choice = items.find((item) => !item.disabled);
+    if (choice !== undefined) {
+      return choice;
+    }
+  }
+  return null;
+}
+
 function LinkResults({
   link,
   target,
@@ -235,6 +249,7 @@ function CommandMenuBody({
   rowContext,
   archived,
   onSearch,
+  onFieldFocus,
   onChoose,
 }: CommandMenuBodyProps) {
   const [query, setQuery] = useState("");
@@ -253,17 +268,11 @@ function CommandMenuBody({
     query.trim() === "" ||
     prepared?.tasks === tasks ||
     preparedWithin({ tasks, archived: searchable }, KEYSTROKE_INDEXING_MS);
-  const groups =
-    listed && link === null && indexed
-      ? menuGroups(query, {
-          tasks,
-          archived: searchable,
-          onScreen,
-          recent,
-          rowContext,
-          shownDocument,
-        })
-      : NO_GROUPS;
+  const context = { tasks, onScreen, recent, rowContext, shownDocument };
+  const shown = listed && link === null && indexed;
+  const groups = shown
+    ? menuGroups(query, { ...context, archived: searchable })
+    : NO_GROUPS;
 
   useEffect(
     () =>
@@ -281,6 +290,22 @@ function CommandMenuBody({
           setQuery(typed);
           if (typed.trim() !== "") {
             onSearch();
+          }
+        }}
+        onFocus={onFieldFocus}
+        onKeyDown={(event) => {
+          if (
+            event.key !== "Enter" ||
+            event.nativeEvent.isComposing ||
+            shown ||
+            link !== null
+          ) {
+            return;
+          }
+          event.preventDefault();
+          const best = firstChoice(menuGroups(query, { ...context, archived }));
+          if (best !== null) {
+            onChoose(best);
           }
         }}
         placeholder={PLACEHOLDER}

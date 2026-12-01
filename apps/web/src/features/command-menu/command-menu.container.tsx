@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import type { DocumentOnScreen } from "~/features/command-menu/components/command-menu";
 import { useShortcut } from "~/hooks/use-shortcut";
 import { useOnMemberDocuments, useOwnTaskId } from "~/hooks/use-task-on-screen";
+import { typingReady } from "~/lib/host";
 import { archivedQuery } from "~/lib/host-queries";
 import { whenIdle } from "~/lib/when-idle";
 
@@ -61,6 +62,12 @@ export function CommandMenuContainer() {
   });
 
   useEffect(() => {
+    if (!open) {
+      typingReady();
+    }
+  }, [open]);
+
+  useEffect(() => {
     const preparing = { live: true, stop: () => {} };
     const cancel = whenIdle(() => {
       void loadCommandMenu()
@@ -99,6 +106,7 @@ export function CommandMenuContainer() {
       onSearch={() => {
         setSearched(true);
       }}
+      onFieldFocus={typingReady}
     />
   );
 }

@@ -66,6 +66,10 @@ export function answerQuit(answer: QuitAnswer): void {
   connection.answerQuit(answer);
 }
 
+export function typingReady(): void {
+  connection.typingReady();
+}
+
 export function hostFullScreen(): boolean {
   return connection.fullScreen();
 }

@@ -238,7 +238,11 @@ function start(): void {
     isTrustedOrigin: isRendererOrigin,
     extraPorts: underTest,
   });
-  const shortcuts = new ShortcutBroker({ platform: process.platform });
+  const shortcuts = new ShortcutBroker({
+    platform: process.platform,
+    logger,
+    isTrustedOrigin: isRendererOrigin,
+  });
   const deepLinks = new DeepLinkBroker({
     logger,
     isTrustedOrigin: isRendererOrigin,
@@ -403,6 +407,7 @@ function start(): void {
     timing("app-ready");
     broker.listen();
     deepLinks.listen();
+    shortcuts.listen();
     quits.listen();
     supervisor.start();
     powerMonitor.on("resume", () => {

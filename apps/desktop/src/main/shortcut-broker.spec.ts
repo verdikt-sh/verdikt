@@ -1,20 +1,48 @@
 import { EventEmitter } from "node:events";
 
-import { SHORTCUT_MESSAGE } from "@repo/sdk/electron-bridge";
-import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import {
+  SHORTCUT_MESSAGE,
+  TYPING_READY_MESSAGE,
+} from "@repo/sdk/electron-bridge";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  vi,
+} from "vitest";
 
+import type { ReplayedKey } from "./held-typing.js";
 import { ShortcutBroker } from "./shortcut-broker.js";
 import type { KeyInput } from "./shortcut-matcher.js";
 
+const listen = vi.hoisted(() =>
+  vi.fn<(channel: string, handler: (event: unknown) => void) => void>(),
+);
+
+vi.mock("electron", () => ({
+  ipcMain: { on: listen },
+}));
+
+const ORIGIN = "verdikt-app://app";
+
+const HOLD_TYPING_MS = 1000;
+
 type FakeContents = EventEmitter & {
+  mainFrame: { origin: string };
   send: Mock<(channel: string, fired: unknown) => void>;
+  sendInputEvent: Mock<(event: ReplayedKey) => void>;
 };
 
 type Chord = Partial<KeyInput> & { key: string; code: string };
 
 function fakeContents(): FakeContents {
   return Object.assign(new EventEmitter(), {
+    mainFrame: { origin: ORIGIN },
     send: vi.fn<(channel: string, fired: unknown) => void>(),
+    sendInputEvent: vi.fn<(event: ReplayedKey) => void>(),
   });
 }
 
@@ -53,11 +81,40 @@ function press(contents: FakeContents, chord: Chord): boolean {
   return event.preventDefault.mock.calls.length > 0;
 }
 
+function typingReady(
+  contents: FakeContents,
+  frame: { origin: string } = contents.mainFrame,
+): void {
+  const handler = listen.mock.calls.find(
+    ([channel]) => channel === TYPING_READY_MESSAGE,
+  )?.[1];
+  handler?.({ sender: contents, senderFrame: frame });
+}
+
+function typeText(contents: FakeContents, text: string): boolean[] {
+  return [...text].flatMap((key) => [
+    press(contents, { key, code: "" }),
+    press(contents, { key, code: "", type: "keyUp" }),
+  ]);
+}
+
 describe("ShortcutBroker", () => {
   let broker: ShortcutBroker;
+  let warn: Mock<(message: string) => void>;
 
   beforeEach(() => {
-    broker = new ShortcutBroker({ platform: "darwin" });
+    listen.mockReset();
+    warn = vi.fn();
+    broker = new ShortcutBroker({
+      platform: "darwin",
+      logger: { warn },
+      isTrustedOrigin: (origin) => origin === ORIGIN,
+    });
+    broker.listen();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   function attached(): FakeContents {
@@ -126,13 +183,13 @@ describe("ShortcutBroker", () => {
 
     expect(press(contents, CLOSE_TAB)).toBe(true);
     expect(press(contents, FULL_PAGE)).toBe(true);
-    expect(press(contents, COMMAND_MENU)).toBe(true);
     expect(press(contents, { key: "n", code: "KeyN", meta: true })).toBe(true);
+    expect(press(contents, COMMAND_MENU)).toBe(true);
     expect(contents.send.mock.calls).toEqual([
       [SHORTCUT_MESSAGE, { id: "close-tab", index: 0 }],
       [SHORTCUT_MESSAGE, { id: "show-file-full-page", index: 0 }],
-      [SHORTCUT_MESSAGE, { id: "command-menu", index: 0 }],
       [SHORTCUT_MESSAGE, { id: "new-task", index: 0 }],
+      [SHORTCUT_MESSAGE, { id: "command-menu", index: 0 }],
     ]);
   });
 
@@ -175,5 +232,99 @@ describe("ShortcutBroker", () => {
       false,
     );
     expect(contents.send).not.toHaveBeenCalled();
+  });
+
+  it("holds the keys typed after ⌘K until the page says its field is ready, then replays them in order", () => {
+    const contents = attached();
+
+    press(contents, COMMAND_MENU);
+    expect(press(contents, { ...COMMAND_MENU, type: "keyUp" })).toBe(true);
+    expect(typeText(contents, "pg")).toEqual([true, true, true, true]);
+    expect(contents.sendInputEvent).not.toHaveBeenCalled();
+
+    typingReady(contents);
+
+    expect(contents.sendInputEvent.mock.calls.map(([event]) => event)).toEqual([
+      { type: "keyDown", keyCode: "p", modifiers: [] },
+      { type: "char", keyCode: "p", modifiers: [] },
+      { type: "keyUp", keyCode: "p", modifiers: [] },
+      { type: "keyDown", keyCode: "g", modifiers: [] },
+      { type: "char", keyCode: "g", modifiers: [] },
+      { type: "keyUp", keyCode: "g", modifiers: [] },
+    ]);
+    expect(typeText(contents, "s")).toEqual([false, false]);
+  });
+
+  it("lets the keys through at once after a shortcut that opens no field", () => {
+    const contents = attached();
+
+    press(contents, TOGGLE_SIDEBAR);
+
+    expect(typeText(contents, "p")).toEqual([false, false]);
+  });
+
+  it("replays the held keys anyway when the page never says it is ready", () => {
+    vi.useFakeTimers();
+    const contents = attached();
+    press(contents, COMMAND_MENU);
+    typeText(contents, "p");
+
+    vi.advanceTimersByTime(HOLD_TYPING_MS - 1);
+    expect(contents.sendInputEvent).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+
+    expect(contents.sendInputEvent).toHaveBeenCalledTimes(3);
+    typingReady(contents);
+    expect(contents.sendInputEvent).toHaveBeenCalledTimes(3);
+  });
+
+  it("holds the keys behind a shortcut pressed while it holds, so the page sees them in order", () => {
+    const contents = attached();
+    press(contents, COMMAND_MENU);
+
+    expect(press(contents, TOGGLE_SIDEBAR)).toBe(true);
+    typeText(contents, "p");
+
+    expect(contents.send).toHaveBeenCalledOnce();
+    typingReady(contents);
+    expect(contents.sendInputEvent.mock.calls[0]?.[0]).toEqual({
+      type: "keyDown",
+      keyCode: "b",
+      modifiers: ["meta"],
+    });
+  });
+
+  it("refuses a ready from a subframe or an untrusted origin, and keeps holding", () => {
+    const contents = attached();
+    press(contents, COMMAND_MENU);
+    typeText(contents, "p");
+
+    typingReady(contents, { origin: ORIGIN });
+    typingReady(contents, { origin: "https://evil.example" });
+
+    expect(contents.sendInputEvent).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops the held keys when the page navigates or its renderer goes", () => {
+    const contents = attached();
+
+    for (const gone of ["did-navigate", "render-process-gone", "destroyed"]) {
+      press(contents, COMMAND_MENU);
+      typeText(contents, "p");
+      contents.emit(gone);
+      typingReady(contents);
+      expect(typeText(contents, "p")).toEqual([false, false]);
+    }
+    expect(contents.sendInputEvent).not.toHaveBeenCalled();
+  });
+
+  it("ignores a ready while it holds nothing", () => {
+    const contents = attached();
+
+    typingReady(contents);
+
+    expect(contents.sendInputEvent).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   });
 });

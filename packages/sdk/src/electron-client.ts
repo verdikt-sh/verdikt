@@ -17,6 +17,7 @@ import {
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
+  TYPING_READY_MESSAGE,
 } from "./electron-bridge.js";
 import type {
   AppLink,
@@ -79,6 +80,7 @@ export type ElectronHostConnection = {
   onAppLink(listener: (link: AppLink) => void): () => void;
   onQuitRequest(listener: (subject: QuitSubject) => void): () => void;
   answerQuit(answer: QuitAnswer): void;
+  typingReady(): void;
   fullScreen(): boolean;
   onFullScreenChange(listener: () => void): () => void;
   dispose(): void;
@@ -452,6 +454,9 @@ export function connectElectronHost(
     onQuitRequest: (listener) => addListener(state.quitListeners, listener),
     answerQuit(answer) {
       target.postMessage({ type: QUIT_ANSWER_MESSAGE, answer }, "*");
+    },
+    typingReady() {
+      target.postMessage({ type: TYPING_READY_MESSAGE }, "*");
     },
     fullScreen: () => state.fullScreen,
     onFullScreenChange: (listener) =>

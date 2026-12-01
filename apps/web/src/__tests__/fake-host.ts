@@ -77,6 +77,7 @@ export function fakeHost(
     onAppLink: () => unsubscribe,
     onQuitRequest: () => unsubscribe,
     answerQuit: () => undefined,
+    typingReady: () => undefined,
     hostFullScreen: () => false,
     onFullScreenChange: () => unsubscribe,
     openHostTerminal: () => pending(),

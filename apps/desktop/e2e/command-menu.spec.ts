@@ -41,6 +41,8 @@ const ESCAPE: KeyEvent[] = [
 
 const RATE_LIMITING = "Rate limiting on the public API";
 
+const MANY_TASKS = mockupTasks(5000);
+
 const ONLY_THE_ARCHIVED_BENCHMARK = "benchmark against";
 
 const ACT_ON_ME = "Act on me from the menu";
@@ -138,6 +140,49 @@ test("⌘K from the terminal finds a task by a name with one typo, and Enter ope
       await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`, "u"));
     },
     { env: fakeShell() },
+  );
+});
+
+test("⌘K, then a query and Enter sent at once, opens the task the query finds without waiting for the list", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await expect(
+        page.getByRole("heading", { level: 1, name: RATE_LIMITING }),
+      ).toBeVisible();
+
+      await sendKeys(app, COMMAND_K);
+      await expect(page.getByRole("combobox")).toBeFocused();
+      await sendKeys(app, [...typed("postgres 17"), ...ENTER]);
+
+      await expect(
+        page.getByRole("heading", {
+          level: 1,
+          name: /^Postgres 17 upgrade plan/u,
+        }),
+      ).toBeVisible();
+      await expect(commandMenu(page)).toBeHidden();
+    },
+    { seed: MANY_TASKS },
+  );
+});
+
+test("⌘K and a query sent at once put the whole query in the field, in order", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await expect(
+        page.getByRole("heading", { level: 1, name: RATE_LIMITING }),
+      ).toBeVisible();
+
+      await sendKeys(app, [...COMMAND_K, ...typed("postgres 17")]);
+
+      await expect(page.getByRole("combobox")).toHaveValue("postgres 17");
+      await expect(page.getByRole("combobox")).toBeFocused();
+    },
+    { seed: mockupTasks(60) },
   );
 });
 

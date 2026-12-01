@@ -142,6 +142,7 @@ function Menu({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
       documentOnScreen={null}
       archived={null}
       onSearch={() => undefined}
+      onFieldFocus={() => undefined}
     />
   );
 }

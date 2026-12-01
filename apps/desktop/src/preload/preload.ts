@@ -13,6 +13,7 @@ import {
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
+  TYPING_READY_MESSAGE,
 } from "@repo/sdk/electron-bridge";
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 
@@ -47,6 +48,8 @@ window.addEventListener("message", (event: MessageEvent) => {
     ipcRenderer.send(APP_LINK_REQUEST);
   } else if (type === QUIT_ANSWER_MESSAGE) {
     ipcRenderer.send(QUIT_ANSWER_MESSAGE, Reflect.get(data, "answer"));
+  } else if (type === TYPING_READY_MESSAGE) {
+    ipcRenderer.send(TYPING_READY_MESSAGE);
   }
 });
 
