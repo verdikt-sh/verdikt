@@ -4,6 +4,7 @@ import {
   isPickedUp,
   pickedUpEndingOf,
   pickedUpEndOf,
+  takesNewSessions,
 } from "~/lib/picked-up-task";
 
 function pickedUp(memberTaskState: "on" | "off" | "archived" | "gone") {
@@ -38,4 +39,12 @@ it("names who ended a picked-up task", () => {
       pickedUp: { memberName: "Ada Lovelace", memberTaskState: "off" },
     }),
   ).toBeNull();
+});
+
+it("takes new sessions on a task of the user's own or one picked up still going, never on one its member ended", () => {
+  expect(takesNewSessions({ pickedUp: null })).toBe(true);
+  expect(takesNewSessions(pickedUp("on"))).toBe(true);
+  expect(takesNewSessions(pickedUp("off"))).toBe(true);
+  expect(takesNewSessions(pickedUp("archived"))).toBe(false);
+  expect(takesNewSessions(pickedUp("gone"))).toBe(false);
 });

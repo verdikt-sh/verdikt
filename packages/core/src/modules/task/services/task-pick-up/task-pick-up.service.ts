@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
@@ -50,7 +50,7 @@ export interface PickedUpTask {
 export type { MemberTaskState };
 
 @Injectable()
-export class TaskPickUpService {
+export class TaskPickUpService implements OnModuleInit {
   readonly #mapper = new TaskMapper();
 
   public constructor(
@@ -63,6 +63,10 @@ export class TaskPickUpService {
     private readonly clock: ClockService,
     private readonly events: EventBus,
   ) {}
+
+  public onModuleInit(): void {
+    this.sessions.lockWith(this);
+  }
 
   public async pickUp({
     taskId,

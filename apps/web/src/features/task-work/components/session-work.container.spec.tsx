@@ -623,6 +623,60 @@ it("wakes no session whose screen is only looked at", async () => {
   expect(host.turnSession).not.toHaveBeenCalled();
 });
 
+function endedTask(memberTaskState: "archived" | "gone"): Task {
+  return task({
+    state: "off",
+    sessions: [session("off")],
+    pickedUp: { memberName: "Léa Moreau", memberTaskState },
+  });
+}
+
+it("says who archived a picked-up task under its old session, offers no Resume and no new conversation, and wakes nothing", async () => {
+  askWake(SESSION_ID);
+  openSession({ tasks: [endedTask("archived")] });
+
+  expect(
+    await screen.findByText(
+      "Léa Moreau archived this task. Its sessions stay readable, but no new one can start.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByText("The session terminal")).toBeInTheDocument();
+  expect(
+    screen.queryByText("This task is off. Its worktree and branch are kept."),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Resume" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Start new conversation" }),
+  ).not.toBeInTheDocument();
+  await act(() => Promise.resolve());
+  expect(host.turnSession).not.toHaveBeenCalled();
+});
+
+it("says who removed a picked-up task under its old session, even when its conversation is gone", async () => {
+  openSession({
+    tasks: [
+      {
+        ...endedTask("gone"),
+        sessions: [{ ...session("off"), conversationMissing: true }],
+      },
+    ],
+  });
+
+  expect(
+    await screen.findByText(
+      "Léa Moreau removed this task. Its sessions stay readable, but no new one can start.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /Retry|Resume/u }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Start new conversation" }),
+  ).not.toBeInTheDocument();
+});
+
 const OTHER_ID = "0190a4c0-0000-7000-9000-000000000002";
 
 it("wakes a session whose wake was asked while another session was still being turned on, once that turn ends", async () => {

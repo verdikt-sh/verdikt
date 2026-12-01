@@ -22,6 +22,7 @@ import type { CopyChoice } from "~/hooks/use-document-copy";
 import { taskListQuery } from "~/lib/host-queries";
 import { type Candidate, type Hit, prepare, search } from "~/lib/match";
 import type { OpenInMenu } from "~/lib/open-in-menu";
+import { takesNewSessions } from "~/lib/picked-up-task";
 import { rowActionIcon } from "~/lib/row-action-icons";
 import {
   type RowAction,
@@ -77,6 +78,8 @@ const RESTING_ROW_CONTEXT: RowContext = rowContextOf(
   { surface: "command-menu", shownSessionId: null, openIn: null },
   null,
 );
+
+const ONLY_NEW_TASK: readonly CreateRow[] = [NEW_TASK];
 
 const NO_CHOICES: readonly CopyChoice[] = [];
 
@@ -203,8 +206,8 @@ function hitsOf<Row extends object>(
 }
 
 function createRowsOf(task: Task | null): readonly CreateRow[] {
-  if (task === null) {
-    return [NEW_TASK];
+  if (task === null || !takesNewSessions(task)) {
+    return ONLY_NEW_TASK;
   }
   const known = createRowsByTask.get(task);
   if (known !== undefined) {

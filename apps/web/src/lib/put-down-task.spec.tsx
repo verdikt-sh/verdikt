@@ -10,7 +10,10 @@ import {
 import { render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { leavePutDownTask } from "~/lib/put-down-task";
+import {
+  leavePutDownTask,
+  leaveTaskWithoutNewSession,
+} from "~/lib/put-down-task";
 
 const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<TaskList>>(),
@@ -122,4 +125,69 @@ it("stays on the session when the task list cannot be read", async () => {
   await expect(open(`/tasks/${TASK}/sessions/${SESSION}`)).resolves.toBe(
     `/tasks/${TASK}/sessions/${SESSION}`,
   );
+});
+
+async function openNewSession(): Promise<string> {
+  const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({});
+  const router = createRouter({
+    routeTree: root.addChildren([
+      createRoute({
+        getParentRoute: () => root,
+        path: "/tasks/$taskId/new-session",
+        beforeLoad: leaveTaskWithoutNewSession,
+        component: () => <p>New session</p>,
+      }),
+      createRoute({
+        getParentRoute: () => root,
+        path: "/tasks/$taskId",
+        component: () => <p>The task</p>,
+      }),
+      createRoute({
+        getParentRoute: () => root,
+        path: "/board/tasks/$taskId",
+        component: () => <p>The member task</p>,
+      }),
+    ]),
+    history: createMemoryHistory({
+      initialEntries: [`/tasks/${TASK}/new-session`],
+    }),
+    context: {
+      queryClient: new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      }),
+    },
+  });
+  const view = render(<RouterProvider router={router} />);
+  await screen.findByText(/New session|The task|The member task/u);
+  const opened = router.state.location.pathname;
+  view.unmount();
+  return opened;
+}
+
+it("sends the new session page of a picked-up task its member archived or removed back to the task", async () => {
+  for (const memberTaskState of ["archived", "gone"] as const) {
+    host.list.mockResolvedValue({
+      tasks: [
+        {
+          ...PICKED_UP,
+          state: "off",
+          pickedUp: { memberName: "Léa Moreau", memberTaskState },
+        },
+      ],
+    });
+
+    await expect(openNewSession()).resolves.toBe(`/tasks/${TASK}`);
+  }
+});
+
+it("opens the new session page of a task picked up and still going", async () => {
+  host.list.mockResolvedValue({ tasks: [PICKED_UP] });
+
+  await expect(openNewSession()).resolves.toBe(`/tasks/${TASK}/new-session`);
+});
+
+it("sends the new session page of a task put down to the member task", async () => {
+  host.list.mockResolvedValue({ tasks: [] });
+
+  await expect(openNewSession()).resolves.toBe(`/board/tasks/${TASK}`);
 });

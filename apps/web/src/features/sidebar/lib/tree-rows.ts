@@ -1,7 +1,7 @@
 import type { MoveTaskInput, Session, Task, TaskRunning } from "@repo/sdk";
 
 import { readsOff, readsPaused } from "~/lib/missing-worktree";
-import { isPickedUp, pickedUpEndOf } from "~/lib/picked-up-task";
+import { isPickedUp, takesNewSessions } from "~/lib/picked-up-task";
 import type { RowTarget } from "~/lib/row-actions";
 import {
   SIDEBAR_SECTIONS,
@@ -177,7 +177,7 @@ function taskRows(
     ...position,
   };
   if (!position.expanded) return [row];
-  const startable = pickedUpEndOf(task) === null;
+  const startable = takesNewSessions(task);
   const setSize = task.sessions.length + (startable ? 1 : 0);
   return [
     row,

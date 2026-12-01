@@ -2,7 +2,6 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { SessionTurnedOnEvent } from "@repo/core/modules/session/domain/session/session-turned-on.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { PickUpMemberTaskCommand } from "@repo/core/modules/team/commands/pick-up-member-task/pick-up-member-task.command";
@@ -95,21 +94,18 @@ describe("PutDownMemberTaskCommand", () => {
     await expect(listedTaskIds(bed)).resolves.toEqual([]);
   });
 
-  it("refuses with SESSION.TASK_PUT_DOWN to start a session of a task I put down, and turns it off again if it turns on", async () => {
+  it("refuses with SESSION.TASK_PUT_DOWN to resume or start a session of a task I put down, and leaves it off", async () => {
     const sessions = bed.module.get(SessionService);
     await putDown();
 
-    await sessions.turn(THEIR_SESSION, "on");
-    bed.events.publish(new SessionTurnedOnEvent(theirTaskId(1)));
-
-    await vi.waitFor(async () => {
-      const turned = await sessions.forTasks([theirTaskId(1)]);
-      expect(turned.get(theirTaskId(1))).toMatchObject([{ state: "off" }]);
+    await expect(sessions.turn(THEIR_SESSION, "on")).rejects.toMatchObject({
+      code: "SESSION.TASK_PUT_DOWN",
     });
-    await sessions.turn(THEIR_SESSION, "on");
     await expect(
       sessions.startOf(THEIR_SESSION, bed.module.get(TaskService)),
     ).rejects.toMatchObject({ code: "SESSION.TASK_PUT_DOWN" });
+    const turned = await sessions.forTasks([theirTaskId(1)]);
+    expect(turned.get(theirTaskId(1))).toMatchObject([{ state: "off" }]);
   });
 
   it("turns off the sessions of a task I put down when it is turned off, without making it one of my own tasks", async () => {

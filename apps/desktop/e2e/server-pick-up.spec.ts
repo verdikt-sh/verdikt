@@ -27,6 +27,7 @@ import {
 } from "./created-task.js";
 import { fakeClaude } from "./fake-claude.js";
 import { createGitRepo, git } from "./git-repo.js";
+import { chord, sendKeys } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
@@ -52,8 +53,19 @@ import {
   useRealPostgres,
   withRealServer,
 } from "./real-server.js";
-import { comeToTheFront, openApp, openOrganization } from "./server-screen.js";
-import { openSessionView, sessionRow } from "./session-screen.js";
+import {
+  APP_URL,
+  comeToTheFront,
+  commandMenu,
+  openApp,
+  openOrganization,
+} from "./server-screen.js";
+import {
+  openSessionView,
+  resumeButton,
+  sessionOffBar,
+  sessionRow,
+} from "./session-screen.js";
 import { markUnreadItem } from "./session-status-screen.js";
 import { sidebarTaskRow } from "./sidebar-screen.js";
 import {
@@ -177,6 +189,21 @@ function modesIn(worktree: string, taskFolder: string): number[] {
   return filesUnder(root)
     .filter((path) => path !== ".gitignore")
     .map((path) => statSync(join(root, path)).mode & 0o777);
+}
+
+async function expectNoNewSessionIn(
+  app: ElectronApplication,
+  page: Page,
+): Promise<void> {
+  await sendKeys(app, chord("k", ["meta"]));
+  const menu = commandMenu(page);
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("option", { name: /New task/u })).toHaveCount(1);
+  await expect(menu.getByRole("option", { name: /New session/u })).toHaveCount(
+    0,
+  );
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
 }
 
 function taskRow(page: Page, title: string): Locator {
@@ -828,6 +855,26 @@ test("on a real server, a picked-up task its member archives shows archived, kee
             taskView(page).getByRole("button", { name: "New session" }),
           ).toHaveCount(0);
           await expect(sessionRow(page, /^Read their plan/u)).toHaveCount(1);
+
+          await expectNoNewSessionIn(me, page);
+
+          await sessionRow(page, /^Read their plan/u).click();
+          await expect(page).toHaveURL(
+            new RegExp(`/tasks/${shared.taskId}/sessions/[^/]+$`, "u"),
+          );
+          await expect(
+            sessionOffBar(page, /archived this task\./u),
+          ).toBeVisible();
+          await expect(resumeButton(page)).toHaveCount(0);
+          await expectNoNewSessionIn(me, page);
+
+          await page.goto(`${APP_URL}tasks/${shared.taskId}/new-session`);
+          await expect(page).toHaveURL(
+            new RegExp(`app/tasks/${shared.taskId}$`, "u"),
+          );
+          await expect(
+            taskView(page).getByText(/archived this task\./u),
+          ).toBeVisible();
         },
         { env: fakeClaude() },
       );

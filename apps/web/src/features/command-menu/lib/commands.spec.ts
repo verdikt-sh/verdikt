@@ -403,6 +403,36 @@ it("greys the create rows with Needs Claude Code when the agent cannot start", (
   ]);
 });
 
+it("offers no new session in a picked-up task its member archived or removed, nor in a session of it", () => {
+  for (const memberTaskState of ["archived", "gone"] as const) {
+    const ended: Task = {
+      ...task(
+        ["t9", "Shard the token store"],
+        [session(["s9", "Read their plan"], "off")],
+      ),
+      state: "off",
+      pickedUp: { memberName: "Léa Moreau", memberTaskState },
+    };
+    for (const sessionId of [null, "s9"]) {
+      const context: MenuContext = {
+        ...TASKS_ONLY,
+        tasks: [...TASKS, ended],
+        onScreen: { taskId: "t9", sessionId },
+      };
+      const create = menuGroups("", context).find(
+        ({ heading }) => heading === "Create",
+      );
+
+      expect(create?.items.map(({ name }) => name.text)).toEqual(["New task"]);
+      expect(
+        menuGroups("new session", context).flatMap(({ items }) =>
+          items.map(({ id }) => id),
+        ),
+      ).not.toContain("create:session");
+    }
+  }
+});
+
 it("runs a task action through the menu's row actions, and takes a rename's outcome from it", async () => {
   const ran: string[] = [];
   const effects: MenuEffects = {

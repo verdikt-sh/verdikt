@@ -230,6 +230,20 @@ it("greys Resume out when the session's conversation is missing", () => {
   ).toBe(true);
 });
 
+it("greys Resume out for a session of a picked-up task its member archived or removed", () => {
+  const off = session({ state: "off" });
+  for (const memberTaskState of ["archived", "gone"] as const) {
+    const ended = task({
+      state: "off",
+      pickedUp: { memberName: "Léa Moreau", memberTaskState },
+    });
+
+    expect(
+      rowActions({ kind: "session", task: ended, session: off }, READY)[0],
+    ).toMatchObject({ id: "turn", label: "Resume", disabled: true });
+  }
+});
+
 it("greys Turn on out when the agent cannot start, as the task header does", () => {
   const actions = rowActions(
     { kind: "task", task: task({ state: "off" }) },

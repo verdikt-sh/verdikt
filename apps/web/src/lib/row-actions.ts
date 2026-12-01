@@ -5,7 +5,7 @@ import { readSessionStatus } from "~/hooks/use-session-statuses";
 import { readTaskRunning } from "~/hooks/use-task-running";
 import { readsOff, readsPaused } from "~/lib/missing-worktree";
 import type { OpenInMenu } from "~/lib/open-in-menu";
-import { isPickedUp } from "~/lib/picked-up-task";
+import { isPickedUp, takesNewSessions } from "~/lib/picked-up-task";
 
 export type RowTarget =
   | { kind: "task"; task: Task }
@@ -120,7 +120,11 @@ function turnAction(target: RowTarget, context: RowContext): RowAction {
     id: "turn",
     label: off ? "Resume" : "Turn off",
     shortcut: null,
-    disabled: off && (blocked || target.session.conversationMissing),
+    disabled:
+      off &&
+      (blocked ||
+        target.session.conversationMissing ||
+        !takesNewSessions(target.task)),
     detail: null,
   };
 }

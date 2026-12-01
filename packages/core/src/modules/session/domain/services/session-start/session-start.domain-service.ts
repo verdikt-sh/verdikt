@@ -37,19 +37,9 @@ const HOOK_TIMEOUT_SECONDS = 2;
 @Injectable()
 export class SessionStartDomainService {
   public lockedFolderOf(taskId: string, lock: TaskLock): string | null {
-    if (lock.kind === "none") {
+    this.refuseIfRefused(taskId, lock);
+    if (lock.kind !== "folder") {
       return null;
-    }
-    if (lock.kind === "refused" && lock.reason === "put-down") {
-      throw new SessionTaskPutDownException("the task is put down", {
-        metadata: { taskId },
-      });
-    }
-    if (lock.kind === "refused") {
-      throw new SessionMemberTaskGoneException(
-        `its member's task is ${lock.reason}`,
-        { metadata: { taskId } },
-      );
     }
     if (lock.folder === null) {
       throw new SessionLockNotReadyException(
@@ -58,6 +48,21 @@ export class SessionStartDomainService {
       );
     }
     return lock.folder;
+  }
+
+  public refuseIfRefused(taskId: string, lock: TaskLock): void {
+    if (lock.kind !== "refused") {
+      return;
+    }
+    if (lock.reason === "put-down") {
+      throw new SessionTaskPutDownException("the task is put down", {
+        metadata: { taskId },
+      });
+    }
+    throw new SessionMemberTaskGoneException(
+      `its member's task is ${lock.reason}`,
+      { metadata: { taskId } },
+    );
   }
 
   public argumentsOf(

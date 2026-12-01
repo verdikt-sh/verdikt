@@ -14,8 +14,8 @@ import {
 import { useSessionStatus } from "~/hooks/use-session-statuses";
 import { formatAge } from "~/lib/age";
 import { formatCount } from "~/lib/format";
-import { MESSAGES, messageOf } from "~/lib/messages";
-import type { PickedUpEnd } from "~/lib/picked-up-task";
+import { MESSAGES } from "~/lib/messages";
+import { endedNoteOf, type PickedUpEnding } from "~/lib/picked-up-task";
 import { askWake } from "~/lib/session-wake";
 
 type SessionListProps = {
@@ -23,14 +23,9 @@ type SessionListProps = {
   sessions: readonly Session[];
   taskOff: boolean;
   newSessionDisabledReason: string | null;
-  ended: { state: PickedUpEnd; memberName: string } | null;
+  ended: PickedUpEnding | null;
   now: Date;
 };
-
-const ENDED_NOTES = {
-  archived: "PICKED_UP.ARCHIVED",
-  gone: "PICKED_UP.GONE",
-} as const satisfies Record<PickedUpEnd, keyof typeof MESSAGES>;
 
 const NEW_SESSION = "New session";
 
@@ -83,13 +78,7 @@ export function SessionList({
           )}
         </>
       ) : (
-        <p className="mt-2 text-note-muted">
-          {
-            messageOf(ENDED_NOTES[ended.state], {
-              memberName: ended.memberName,
-            }).text
-          }
-        </p>
+        <p className="mt-2 text-note-muted">{endedNoteOf(ended)}</p>
       )}
     </PageSection>
   );

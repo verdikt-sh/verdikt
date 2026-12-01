@@ -16,6 +16,7 @@ import { NewConversationLink } from "~/components/new-conversation-link";
 import { SessionFailedBar } from "~/components/session-failed-bar";
 import { WakingBar } from "~/components/waking-bar";
 import { ConversationNotFound } from "~/features/task-work/components/conversation-not-found";
+import { SessionEndedBar } from "~/features/task-work/components/session-ended-bar";
 import { SessionOffBar } from "~/features/task-work/components/session-off-bar";
 import { SessionTitle } from "~/features/task-work/components/session-title";
 import {
@@ -29,6 +30,7 @@ import {
 import { useSessionsFailed } from "~/hooks/use-session-statuses";
 import { useSessionWaking } from "~/hooks/use-session-waking";
 import { MESSAGES } from "~/lib/messages";
+import { pickedUpEndingOf, type PickedUpEnding } from "~/lib/picked-up-task";
 
 type SessionSlots = {
   terminal: React.ReactNode;
@@ -46,6 +48,24 @@ type WakeFacts = {
   turning: boolean | null;
 };
 
+type OffCode = "SESSION.OFF" | "TASK.OFF";
+
+type OffBarFacts = {
+  failure: { text: string } | null;
+  taskId: string;
+  disabledReason: string | null;
+  resuming: boolean;
+  resume: () => void;
+};
+
+type FailureFacts = {
+  off: boolean;
+  sessionId: string;
+  taskOn: boolean;
+  sessionFailed: boolean;
+  turn: ReturnType<typeof useTurnSession>;
+};
+
 function SessionArea({ terminal, bar }: SessionAreaProps) {
   return (
     <section aria-label="Session" className="flex min-h-0 flex-1 flex-col">
@@ -60,6 +80,56 @@ function wakeAnswerOf({ resumable, blocked, turning }: WakeFacts): WakeAnswer {
     return "forget";
   }
   return blocked || turning === false ? "wait" : "wake";
+}
+
+function failureOf({
+  off,
+  sessionId,
+  taskOn,
+  sessionFailed,
+  turn,
+}: FailureFacts): { text: string } | null {
+  if (off && turn.isError && turn.variables.sessionId === sessionId) {
+    return MESSAGES[exceptionCodeOf(turn.error) ?? "SESSION.NOT_RESUMED"];
+  }
+  return taskOn && sessionFailed ? MESSAGES["SESSION.FAILED"] : null;
+}
+
+function offBarOf(
+  code: OffCode,
+  { failure, taskId, disabledReason, resuming, resume }: OffBarFacts,
+): React.ReactNode {
+  const hint = code === "TASK.OFF" ? "Turn on and resume" : "Resume session";
+  return failure === null ? (
+    <SessionOffBar
+      code={code}
+      resume={hint}
+      disabledReason={disabledReason}
+      resuming={resuming}
+      onResume={resume}
+    />
+  ) : (
+    <SessionFailedBar
+      cause={failure.text}
+      taskId={taskId}
+      retry={hint}
+      disabledReason={disabledReason}
+      retrying={resuming}
+      onRetry={resume}
+    />
+  );
+}
+
+function endedAreaOf(
+  ending: PickedUpEnding | null,
+  terminal: React.ReactNode,
+): React.ReactNode {
+  return ending === null ? null : (
+    <SessionArea
+      terminal={terminal}
+      bar={<SessionEndedBar ending={ending} />}
+    />
+  );
 }
 
 export function SessionWorkContainer(slots: SessionSlots) {
@@ -101,45 +171,34 @@ function SessionWork({
     ? turnSession.variables.sessionId
     : null;
   const off = session.state === "off";
-  const refusal =
-    off && turnSession.isError && turnSession.variables.sessionId === sessionId
-      ? MESSAGES[exceptionCodeOf(turnSession.error) ?? "SESSION.NOT_RESUMED"]
-      : null;
+  const ending = pickedUpEndingOf(task);
   const resume = (): void => {
     turnSession.mutate({ taskId, sessionId, state: "on" });
   };
   useWakeAsked(sessionId, {
     answer: wakeAnswerOf({
-      resumable: off && !session.conversationMissing,
+      resumable: off && !session.conversationMissing && ending === null,
       blocked: agentLaunchBlock !== null,
       turning: turning === null ? null : turning === sessionId,
     }),
     wake: resume,
   });
-  const failure =
-    refusal ??
-    (task.state === "on" && sessionFailed ? MESSAGES["SESSION.FAILED"] : null);
-  const barOf = (code: "SESSION.OFF" | "TASK.OFF") => {
-    const hint = code === "TASK.OFF" ? "Turn on and resume" : "Resume session";
-    return failure === null ? (
-      <SessionOffBar
-        code={code}
-        resume={hint}
-        disabledReason={agentLaunchBlock}
-        resuming={turnSession.isPending}
-        onResume={resume}
-      />
-    ) : (
-      <SessionFailedBar
-        cause={failure.text}
-        taskId={task.id}
-        retry={hint}
-        disabledReason={agentLaunchBlock}
-        retrying={turnSession.isPending}
-        onRetry={resume}
-      />
-    );
-  };
+  const failure = failureOf({
+    off,
+    sessionId,
+    taskOn: task.state === "on",
+    sessionFailed,
+    turn: turnSession,
+  });
+  const barOf = (code: OffCode) =>
+    offBarOf(code, {
+      failure,
+      taskId,
+      disabledReason: agentLaunchBlock,
+      resuming: turnSession.isPending,
+      resume,
+    });
+  const ended = endedAreaOf(ending, terminal);
   const conversationNotFound =
     session.state === "off" && session.conversationMissing ? (
       <ConversationNotFound
@@ -170,19 +229,22 @@ function SessionWork({
             waking && !off ? (
               <SessionArea terminal={kept} bar={<WakingBar />} />
             ) : null,
-          newConversation: (
-            <NewConversationLink
-              taskId={task.id}
-              disabledReason={agentLaunchBlock}
-            />
-          ),
+          newConversation:
+            ending === null ? (
+              <NewConversationLink
+                taskId={task.id}
+                disabledReason={agentLaunchBlock}
+              />
+            ) : null,
         }}
         off={
+          ended ??
           conversationNotFound ?? (
             <SessionArea terminal={terminal} bar={barOf("TASK.OFF")} />
           )
         }
         ready={
+          ended ??
           conversationNotFound ?? (
             <SessionArea
               terminal={terminal}

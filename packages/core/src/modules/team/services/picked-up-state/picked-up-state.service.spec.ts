@@ -21,6 +21,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const LATER = "2026-11-04T09:00:00.000Z";
+const ANOTHER_SESSION = "0190a3c2-7b1e-7c00-9000-000000000002";
 
 describe("PickedUpStateService", () => {
   let directory: string;
@@ -59,6 +60,22 @@ describe("PickedUpStateService", () => {
       .get(SessionService)
       .forTasks([theirTaskId(1)]);
     return sessions.get(theirTaskId(1))?.map(({ state }) => state);
+  }
+
+  async function archiveTheirs(): Promise<void> {
+    await pullTheirs(bed, {
+      tasks: [
+        theirTask(1, {
+          archivedAt: new Date().toISOString(),
+          updatedAt: LATER,
+        }),
+      ],
+    });
+    await vi.waitFor(() =>
+      expect(listed()).resolves.toMatchObject([
+        { pickedUp: { memberTaskState: "archived" } },
+      ]),
+    );
   }
 
   it("lists a picked-up task on, with its member's task on", async () => {
@@ -112,12 +129,37 @@ describe("PickedUpStateService", () => {
       ]),
     );
     await expect(sessionStates()).resolves.toEqual(["off"]);
-    await bed.module.get(SessionService).turn(THEIR_SESSION, "on");
     await expect(
       bed.module
         .get(SessionService)
         .startOf(THEIR_SESSION, bed.module.get(TaskService)),
     ).rejects.toMatchObject({ code: "SESSION.MEMBER_TASK_GONE" });
+  });
+
+  it("refuses a new session on a task its member archived with SESSION.MEMBER_TASK_GONE, and keeps no row of it", async () => {
+    await archiveTheirs();
+
+    await expect(
+      bed.module.get(SessionService).create({
+        id: ANOTHER_SESSION,
+        taskId: theirTaskId(1),
+        prompt: "Read it again",
+        model: "opus",
+        effort: "high",
+        permissionMode: "own",
+        fastMode: false,
+      }),
+    ).rejects.toMatchObject({ code: "SESSION.MEMBER_TASK_GONE" });
+    await expect(sessionStates()).resolves.toEqual(["off"]);
+  });
+
+  it("refuses to resume a session of a task its member archived with SESSION.MEMBER_TASK_GONE, and leaves it off", async () => {
+    await archiveTheirs();
+
+    await expect(
+      bed.module.get(SessionService).turn(THEIR_SESSION, "on"),
+    ).rejects.toMatchObject({ code: "SESSION.MEMBER_TASK_GONE" });
+    await expect(sessionStates()).resolves.toEqual(["off"]);
   });
 
   it("announces the picked-up task once its member archives it, so the page reads the tasks again", async () => {
