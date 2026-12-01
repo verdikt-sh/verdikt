@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/verdikt-sh/verdikt/compare/v0.2.0...v0.2.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **team:** make a picked-up task its member task, and let it be put down ([#42](https://github.com/verdikt-sh/verdikt/issues/42)) ([68a2b35](https://github.com/verdikt-sh/verdikt/commit/68a2b35ef04992e471d50985d3e00f2b04267a80))
+
 ## [0.2.0](https://github.com/verdikt-sh/verdikt/compare/v0.1.1...v0.2.0) (2026-11-30)
 
 
