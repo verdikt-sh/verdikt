@@ -52,6 +52,10 @@ describe("CoreConfigService", () => {
     ).toBe("skip");
   });
 
+  it("reads the platform the host runs on", () => {
+    expect(new CoreConfigService({}).getHostPlatform()).toBe(process.platform);
+  });
+
   it("reads the program that opens an app, /usr/bin/open by default", () => {
     expect(new CoreConfigService({}).getOpenBin()).toBe("/usr/bin/open");
     expect(

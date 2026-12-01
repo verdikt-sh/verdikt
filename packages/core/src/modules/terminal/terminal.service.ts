@@ -77,8 +77,6 @@ export type TerminalTimings = typeof DEFAULT_TERMINAL_TIMINGS;
 
 export const TERMINAL_TIMINGS = Symbol("TERMINAL_TIMINGS");
 
-const FALLBACK_SHELL = "/bin/zsh";
-
 const PLACE_REFUSALS: ReadonlySet<string> = new Set([
   EXCEPTION_CODES.TASK_OFF,
   EXCEPTION_CODES.SCRIPT_LAUNCH_NOT_PASSED,
@@ -248,16 +246,13 @@ export class TerminalService {
     const { cwd, env } = await this.scripts.shellPlace(taskId);
     return {
       owner: { kind: "worktree", id: taskId },
-      command: program === "shell" ? this.shellCommand() : program,
+      command:
+        program === "shell" ? this.shellEnvironment.loginShell() : program,
       args,
       cwd,
       env,
       taskId,
     };
-  }
-
-  private shellCommand(): string {
-    return this.shellEnvironment.agentEnvironment({}).SHELL ?? FALLBACK_SHELL;
   }
 
   public attach({ terminalId }: AttachTerminalProps): void {

@@ -12,7 +12,7 @@ import { SystemService } from "@repo/core/modules/system/system.service";
 export function createSystemAdapter(config: CoreConfigService): SystemPort {
   return config.getAdapterMode() === "fake"
     ? new FakeSystemAdapter()
-    : new NodeSystemAdapter();
+    : new NodeSystemAdapter(config.getHostPlatform());
 }
 
 @Global()

@@ -1,9 +1,23 @@
 import {
+  hostPlatformOf,
   validateCoreEnvironment,
   validateHostEnvironment,
   validateServerEnvironment,
 } from "@repo/core/modules/config/config.config";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+describe("hostPlatformOf", () => {
+  it("names macOS and Linux as Node does", () => {
+    expect(hostPlatformOf("darwin")).toBe("darwin");
+    expect(hostPlatformOf("linux")).toBe("linux");
+  });
+
+  it("refuses a platform the host does not run on, naming it", () => {
+    expect(() => hostPlatformOf("win32")).toThrow(
+      "The host runs on darwin and linux only, not on win32.",
+    );
+  });
+});
 
 describe("validateCoreEnvironment", () => {
   it("fills every default from an empty environment", () => {

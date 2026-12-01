@@ -39,6 +39,43 @@ describe("ProcessScanService, through the processes it keeps on record", () => {
     await module.close();
   });
 
+  describe("a root gone before the table could date it", () => {
+    const CHILD = 7200;
+    const WALL_CLOCK_MS = 1_800_000_000_500;
+    const WALL_CLOCK_SECONDS = Math.floor(WALL_CLOCK_MS / 1000);
+
+    it("reaps the child it left, which a table trailing the wall clock dates a second earlier", async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: WALL_CLOCK_MS });
+      await boot();
+      const spawn = port.spawn.bind(port);
+      vi.spyOn(port, "spawn").mockImplementationOnce(async (input) => {
+        const spawned = await spawn(input);
+        port.rows.splice(
+          port.rows.findIndex((row) => row.pid === spawned.pid),
+          1,
+        );
+        port.addRow({
+          pid: CHILD,
+          ppid: 1,
+          pgid: spawned.pid,
+          startedAtSeconds: WALL_CLOCK_SECONDS - 1,
+        });
+        return spawned;
+      });
+
+      const { pid, exited } = await service.start(INPUT);
+      port.exit(pid, { code: 0, signal: null, error: null });
+      await exited;
+      vi.useRealTimers();
+
+      expect(port.signals).toContainEqual({
+        target: { pgid: pid },
+        signal: "SIGTERM",
+      });
+      expect(port.rows.some((row) => row.pid === CHILD)).toBe(false);
+    });
+  });
+
   describe("a table read that overlaps an exit", () => {
     const CHILD = 7100;
     const EXIT = { code: 0, signal: null, error: null };

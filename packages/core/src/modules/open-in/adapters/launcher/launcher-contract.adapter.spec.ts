@@ -70,7 +70,7 @@ async function real({
   return {
     launcher: new ProcessLauncherAdapter(
       bed.service,
-      { agentEnvironment: () => ({ SHELL: "/bin/sh" }) },
+      { loginShell: () => "/bin/sh" },
       { openBin, settleMs },
     ),
     close: bed.close,

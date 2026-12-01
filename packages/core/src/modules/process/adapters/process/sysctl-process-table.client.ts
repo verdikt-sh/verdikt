@@ -43,9 +43,6 @@ export class SysctlProcessTableClient {
   private readonly vnodeInfo = Buffer.allocUnsafeSlow(VNODE_PATH_INFO_SIZE);
 
   public async load(): Promise<void> {
-    if (process.platform !== "darwin") {
-      throw new Error(`no sysctl process table on ${process.platform}`);
-    }
     const koffi = await import("koffi");
     const library = koffi.load(SYSTEM_LIBRARY);
     this.bindings = {

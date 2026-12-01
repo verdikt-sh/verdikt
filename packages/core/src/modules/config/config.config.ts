@@ -11,6 +11,8 @@ const LOG_LEVEL_VALUES = [
 
 const RELEASE_CHANNELS = ["stable", "beta", "test", "dev"] as const;
 
+const HOST_PLATFORMS = ["darwin", "linux"] as const;
+
 function blankToAbsent(value: unknown): unknown {
   if (typeof value !== "string") {
     return value;
@@ -99,6 +101,8 @@ export type LogLevel = (typeof LOG_LEVEL_VALUES)[number];
 
 export type ReleaseChannel = (typeof RELEASE_CHANNELS)[number];
 
+export type HostPlatform = (typeof HOST_PLATFORMS)[number];
+
 export interface CompatibilityOverride {
   protocol: number | null;
   minAppProtocol: number | null;
@@ -109,6 +113,16 @@ function describeIssues(error: z.ZodError): string {
   return error.issues
     .map((issue) => `  ${issue.path.join(".") || "(root)"}: ${issue.message}`)
     .join("\n");
+}
+
+export function hostPlatformOf(platform: string): HostPlatform {
+  const known = HOST_PLATFORMS.find((candidate) => candidate === platform);
+  if (known === undefined) {
+    throw new Error(
+      `The host runs on ${HOST_PLATFORMS.join(" and ")} only, not on ${platform}.`,
+    );
+  }
+  return known;
 }
 
 export function isLogLevel(value: unknown): value is LogLevel {

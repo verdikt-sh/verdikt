@@ -6,14 +6,20 @@ import {
   SHELL_ENVIRONMENT_PORT,
   type ShellEnvironmentPort,
 } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
-import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+import {
+  LAST_RESORT_SHELLS,
+  ShellEnvironmentService,
+} from "@repo/core/modules/shell-environment/shell-environment.service";
 
 function createShellEnvironmentAdapter(
   config: CoreConfigService,
 ): ShellEnvironmentPort {
   return config.getAdapterMode() === "fake"
     ? new FakeShellEnvironmentAdapter()
-    : new NodeShellEnvironmentAdapter({ launchEnv: process.env });
+    : new NodeShellEnvironmentAdapter({
+        launchEnv: process.env,
+        lastResortShell: LAST_RESORT_SHELLS[config.getHostPlatform()],
+      });
 }
 
 @Global()

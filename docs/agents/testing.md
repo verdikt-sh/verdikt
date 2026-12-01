@@ -55,13 +55,13 @@ A behaviour test that fails because the machine is loaded is repaired, by waitin
 
 ## The CI
 
-`.github/workflows/ci.yml` runs on each push to a pull request and to `main`, the same commands as on your machine (ADR-0115, ADR-0116):
+`.github/workflows/ci.yml` runs on each push to a pull request and to `main`, the same commands as on your machine (ADR-0115, ADR-0116, ADR-0151):
 
 | Job                | Runner | What runs                                                                                                                                                     |
 | ------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| lint and typecheck | macOS  | `pnpm lint`, `pnpm typecheck`                                                                                                                                 |
+| lint and typecheck | Linux  | `pnpm lint`, `pnpm typecheck`                                                                                                                                 |
 | ADR numbers        | Linux  | `pnpm lint:adr`'s script alone; when it fails on a pull request of this repository, `adr-fix.yml` renumbers the colliding ADRs (ADR-0140)                     |
-| unit tests         | macOS  | `pnpm test`, with `VERDIKT_TEST_MAX_WORKERS=100%`                                                                                                             |
+| unit tests         | Linux  | `pnpm test`, with `VERDIKT_TEST_MAX_WORKERS=100%`                                                                                                             |
 | integration tests  | Linux  | `pnpm test:integration`, `pnpm test:compose`, then measures the built server's boot, which never blocks and keeps its figure as an artifact                   |
 | end-to-end core    | macOS  | `pnpm test:e2e` against a Homebrew Postgres; a failed test is retried twice, and the results of a failed run are kept as an artifact for 14 days              |
 | performance        | macOS  | `pnpm perf` without the server; ci-ok does not need it; never red, a failed spec shows in the report (ADR-0143); keeps the figures as artifacts               |

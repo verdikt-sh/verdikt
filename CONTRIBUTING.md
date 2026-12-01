@@ -46,7 +46,7 @@ You may write code with a coding agent. What you submit is yours: you read it, y
 
 ### What you need
 
-- macOS. The app and its end-to-end tests run on macOS today.
+- macOS or Linux (a glibc distribution such as Ubuntu or Debian). The end-to-end tests run on macOS today.
 - [pnpm](https://pnpm.io/installation) 12. pnpm downloads the Node.js version the repo pins on its own. Use pnpm for every package command, even to look a package up with `view`: the repo refuses npm.
 - Docker, for the server in development and the integration tests. Any runtime with a Docker socket works.
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview), to try what starts an agent. The tests use a fake agent and do not need it.

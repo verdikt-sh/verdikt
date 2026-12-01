@@ -26,6 +26,7 @@ export interface ScanResult {
 }
 
 const START_READ_ATTEMPTS = 3;
+const TABLE_CLOCK_LAG_SECONDS = 1;
 
 const NOTHING_CHANGED: ScanResult = { gone: [], changed: false };
 
@@ -96,7 +97,8 @@ export class ProcessScanService {
       try {
         const rows = await this.port.readTable();
         return (
-          rows.find((row) => row.pid === pid)?.startedAtSeconds ?? spawnedAt
+          rows.find((row) => row.pid === pid)?.startedAtSeconds ??
+          spawnedAt - TABLE_CLOCK_LAG_SECONDS
         );
       } catch {
         await new Promise((resolve) => {

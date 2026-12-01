@@ -5,6 +5,7 @@ import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { SessionTurnedOnEvent } from "@repo/core/modules/session/domain/session/session-turned-on.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { LAST_RESORT_SHELLS } from "@repo/core/modules/shell-environment/shell-environment.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { OpenTerminalCommand } from "@repo/core/modules/terminal/commands/open-terminal/open-terminal.command";
 import { TerminalGoneException } from "@repo/core/modules/terminal/domain/terminal/terminal.exceptions";
@@ -12,6 +13,7 @@ import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
 } from "@repo/core/test-utils/fake-adapters";
+import { hostPlatform } from "@repo/core/test-utils/platform-testing";
 import {
   SCRIPT_TEST_WORKTREES,
   scriptTaskId,
@@ -122,7 +124,7 @@ describe("OpenTerminalCommandHandler", () => {
 
     expect(bed.ptys.spawned.map((pty) => pty.input)).toEqual([
       expect.objectContaining({
-        command: "/bin/zsh",
+        command: LAST_RESORT_SHELLS[hostPlatform()],
         args: ["-l"],
         cwd: WORKTREE,
         env: expect.objectContaining({ VERDIKT_PORT: "4300" }),

@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import type { HostPlatform } from "@repo/core/modules/config/config.config";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CliGitAdapter } from "@repo/core/modules/git/adapters/git/cli-git.adapter";
 import { FakeGitAdapter } from "@repo/core/modules/git/adapters/git/fake-git.adapter";
@@ -10,6 +11,11 @@ import { GitService } from "@repo/core/modules/git/git.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+
+const NEEDS_DEVELOPER_TOOLS: Record<HostPlatform, boolean> = {
+  darwin: true,
+  linux: false,
+};
 
 @Module({
   providers: [
@@ -27,6 +33,8 @@ import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/sh
               processes,
               shell,
               logger: logging.child({ context: "git" }),
+              needsDeveloperTools:
+                NEEDS_DEVELOPER_TOOLS[config.getHostPlatform()],
             }),
       inject: [
         CoreConfigService,

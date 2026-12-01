@@ -2,7 +2,7 @@
 
 Capability: gives the settings the host or the server was started with.
 
-`CoreConfigService` reads and validates the environment once at boot; `config.config.ts` lists the keys each side reads.
+`CoreConfigService` reads and validates the environment once at boot; `config.config.ts` lists the keys each side reads. It is also the one reader of the host platform, which no other file of the core reads (ADR-0152).
 
 ## Language
 
@@ -13,3 +13,7 @@ _Avoid_: option, flag, parameter
 **Adapter mode**:
 Whether the host runs its real adapters or the fake ones used by tests and demos.
 _Avoid_: test mode, mock mode
+
+**Host platform**:
+The operating system the host runs on, `darwin` or `linux` as Node names them; the host refuses to start on any other, and a module picks what differs from a table with one entry per host platform (ADR-0152).
+_Avoid_: OS, system, platform check

@@ -18,7 +18,7 @@ import type {
 } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TIMED_OUT: ShellReadResult = {
   ok: false,
@@ -69,6 +69,30 @@ describe("ShellEnvironmentService", () => {
     expect(path).toContain("/opt/homebrew/bin");
     expect(path).toContain("/home/fake/.local/bin");
   });
+
+  it("gives the agent environment's SHELL as the login shell", () => {
+    port.launchEnv = { PATH: "/usr/bin", SHELL: "/usr/bin/fish" };
+
+    expect(service({ mode: "skip" }).loginShell()).toBe("/usr/bin/fish");
+  });
+
+  it.each([
+    ["darwin", "/bin/zsh"],
+    ["linux", "/bin/sh"],
+  ] as const)(
+    "falls back to the last-resort shell of %s, %s, with no SHELL",
+    (platform, shell) => {
+      const config = new CoreConfigService({ VERDIKT_SHELL_ENV: "skip" });
+      vi.spyOn(config, "getHostPlatform").mockReturnValue(platform);
+      const target = new ShellEnvironmentService(
+        port,
+        config,
+        new LoggingService(logger),
+      );
+
+      expect(target.loginShell()).toBe(shell);
+    },
+  );
 
   it("makes agents wait for the first read", async () => {
     const answer = deferred();
@@ -281,6 +305,7 @@ eval "$last"
       const real = new NodeShellEnvironmentAdapter({
         launchEnv: { HOME: directory, SHELL: shell, PATH: "/usr/bin:/bin" },
         fallbackShells: [],
+        lastResortShell: "/bin/sh",
       });
 
       const first = service({ target: real });
@@ -325,6 +350,7 @@ eval "$last"
             PATH: "/usr/bin:/bin",
           },
           fallbackShells: [],
+          lastResortShell: "/bin/sh",
         });
       }
 

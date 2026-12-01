@@ -78,9 +78,7 @@ function keepsDocuments(name: string): boolean {
 }
 
 describe.each([
-  ...(process.platform === "darwin"
-    ? [["ParcelFileWatcherAdapter", realWatcher] as const]
-    : []),
+  ["ParcelFileWatcherAdapter", realWatcher] as const,
   ["FakeFileWatcherAdapter", fakeWatcher] as const,
 ])("%s", (_name, create) => {
   let watcher: WatcherUnderTest;

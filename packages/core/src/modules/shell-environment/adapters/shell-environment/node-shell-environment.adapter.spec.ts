@@ -106,6 +106,7 @@ describe("NodeShellEnvironmentAdapter, with a fake shell", () => {
         ...launch,
       },
       fallbackShells: [],
+      lastResortShell: "/bin/sh",
       killGraceMs: 200,
       drainMs: 50,
       ...options,

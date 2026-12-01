@@ -1,7 +1,8 @@
 # The CI is the truth (ADR-0115): it runs the commands a contributor runs, and
 # blocks a pull request through the `ci-ok` job. Every job runs only once the
-# repository is public, or when started by hand (ADR-0116); docs/agents/testing.md
-# says how to turn it on and what it needs.
+# repository is public, or when started by hand (ADR-0116); what needs no macOS
+# runs on Linux (ADR-0151); docs/agents/testing.md says how to turn it on and
+# what it needs.
 name: CI
 
 on:
@@ -21,7 +22,7 @@ jobs:
   lint:
     name: lint and typecheck
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       VERDIKT_PERSONAL_INFO: ${{ secrets.VERDIKT_PERSONAL_INFO }}
@@ -72,7 +73,7 @@ jobs:
   unit:
     name: unit tests
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       VERDIKT_TEST_MAX_WORKERS: "100%"
@@ -128,6 +129,10 @@ jobs:
         with:
           turbo-cache: e2e
       - uses: ./.github/actions/postgres
+      # The unit tests of macOS's own adapters, and the licenses of the
+      # packages pnpm installs only on macOS (ADR-0151).
+      - run: pnpm lint:licenses
+      - run: pnpm test
       - name: Restore Playwright's browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

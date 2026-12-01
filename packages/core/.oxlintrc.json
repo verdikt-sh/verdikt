@@ -35,6 +35,7 @@
   },
   "rules": {
     "verdikt-core/imports-only-public-api": "error",
+    "verdikt-core/reads-the-platform-only-in-config": "error",
     "verdikt-ddd/building-block-is-a-glossary-term": "error",
     "verdikt-ddd/building-block-naming": "error",
     "verdikt-ddd/domain-never-reads-the-clock": "error",

@@ -22,6 +22,7 @@ import type {
 
 export interface NodeShellEnvironmentOptions {
   launchEnv: NodeJS.ProcessEnv;
+  lastResortShell: string;
   fallbackShells?: string[];
   killGraceMs?: number;
   lingerMs?: number;
@@ -36,7 +37,6 @@ const DEFAULT_LINGER_MS = 5000;
 const DEFAULT_DRAIN_MS = 300;
 const DEFAULT_MAX_OUTPUT_CHARS = 8 * 1024 * 1024;
 const STDERR_TAIL_CHARS = 2048;
-const LAST_RESORT_SHELL = "/bin/zsh";
 
 export class NodeShellEnvironmentAdapter implements ShellEnvironmentPort {
   private readonly launchEnv: Record<string, string>;
@@ -200,7 +200,10 @@ export class NodeShellEnvironmentAdapter implements ShellEnvironmentPort {
   private pickShell(): string {
     const candidates = [
       this.launchEnv.SHELL,
-      ...(this.options.fallbackShells ?? [userShell(), LAST_RESORT_SHELL]),
+      ...(this.options.fallbackShells ?? [
+        userShell(),
+        this.options.lastResortShell,
+      ]),
     ].filter(
       (entry): entry is string =>
         entry !== undefined && entry !== null && entry !== "",
@@ -208,7 +211,7 @@ export class NodeShellEnvironmentAdapter implements ShellEnvironmentPort {
     return (
       candidates.find((entry) => isExecutable(entry)) ??
       candidates.at(-1) ??
-      LAST_RESORT_SHELL
+      this.options.lastResortShell
     );
   }
 }
