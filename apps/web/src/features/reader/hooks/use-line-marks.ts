@@ -1,13 +1,14 @@
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
 
 import type { MeasuredVirtualListHandle } from "~/components/virtual-list";
-import { threadAt } from "~/features/reader/lib/anchor/hit";
+import { threadsAt } from "~/features/reader/lib/anchor/hit";
 import {
   lineNumberOf,
   MARKED_LINES,
   rangeOfColumns,
   type SourceComments,
   type SourceMark,
+  toggledOf,
 } from "~/features/reader/lib/anchor/line-marks";
 import {
   ACTIVE_COMMENT_HIGHLIGHT,
@@ -226,8 +227,8 @@ export function useLineMarks({ handle, comments }: LineMarks): void {
     };
   });
 
-  const ownerAt = useEffectEvent((event: MouseEvent) =>
-    threadAt({
+  const ownersAt = useEffectEvent((event: MouseEvent) =>
+    threadsAt({
       point: { x: event.clientX, y: event.clientY },
       owners: owners.current,
     }),
@@ -236,8 +237,8 @@ export function useLineMarks({ handle, comments }: LineMarks): void {
   const pick = useEffectEvent((event: MouseEvent) => {
     if (comments === null) return;
     if (document.getSelection()?.isCollapsed === false) return;
-    const owner = ownerAt(event);
-    if (owner !== null) comments.onSelect(owner);
+    const ids = ownersAt(event);
+    if (ids.length > 0) comments.onSelect(toggledOf({ ids, selected }));
   });
 
   const close = useEffectEvent((event: KeyboardEvent) => {
@@ -254,7 +255,7 @@ export function useLineMarks({ handle, comments }: LineMarks): void {
       if (frame !== 0) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        list.toggleAttribute("data-comment-hover", ownerAt(event) !== null);
+        list.toggleAttribute("data-comment-hover", ownersAt(event).length > 0);
       });
     };
     const click = (event: MouseEvent) => {

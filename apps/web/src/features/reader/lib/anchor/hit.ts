@@ -24,16 +24,17 @@ function rangesAtPoint(point: {
     .flatMap((hit) => hit.ranges);
 }
 
-export function threadAt({
+export function threadsAt({
   point,
   owners,
 }: {
   point: { x: number; y: number };
   owners: ReadonlyMap<AbstractRange, string>;
-}): string | null {
+}): readonly string[] {
+  const found = new Set<string>();
   for (const range of rangesAtPoint(point)) {
     const owner = owners.get(range);
-    if (owner !== undefined) return owner;
+    if (owner !== undefined) found.add(owner);
   }
-  return null;
+  return [...found];
 }

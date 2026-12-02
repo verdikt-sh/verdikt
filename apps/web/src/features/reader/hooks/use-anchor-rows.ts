@@ -2,7 +2,8 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 
 import type { MeasuredVirtualListHandle } from "~/components/virtual-list";
 import { captureAnchor } from "~/features/reader/lib/anchor/capture";
-import { threadAt } from "~/features/reader/lib/anchor/hit";
+import { threadsAt } from "~/features/reader/lib/anchor/hit";
+import { toggledOf } from "~/features/reader/lib/anchor/line-marks";
 import {
   ACTIVE_COMMENT_HIGHLIGHT,
   type AnchorMark,
@@ -161,8 +162,8 @@ export function useAnchorRows({
     };
   }, [marks, selected, draft, root]);
 
-  const ownerAt = useEffectEvent((event: MouseEvent) =>
-    threadAt({
+  const ownersAt = useEffectEvent((event: MouseEvent) =>
+    threadsAt({
       point: { x: event.clientX, y: event.clientY },
       owners: owners.current,
     }),
@@ -172,8 +173,8 @@ export function useAnchorRows({
     if (onSelect === null) return;
     if (document.getSelection()?.isCollapsed === false) return;
     if (inCommentHost(event.target)) return;
-    const owner = ownerAt(event);
-    if (owner !== null) onSelect(owner);
+    const ids = ownersAt(event);
+    if (ids.length > 0) onSelect(toggledOf({ ids, selected }));
   });
 
   const selectable = onSelect !== null;
@@ -186,7 +187,7 @@ export function useAnchorRows({
       if (frame !== 0) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        list.toggleAttribute("data-comment-hover", ownerAt(event) !== null);
+        list.toggleAttribute("data-comment-hover", ownersAt(event).length > 0);
       });
     };
     const click = (event: MouseEvent) => {

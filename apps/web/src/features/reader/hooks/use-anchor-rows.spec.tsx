@@ -48,12 +48,14 @@ function Rows({
   mounted,
   onSelect,
   marks = [MARK],
+  selected = null,
   draft = null,
   onCapture = null,
 }: {
   mounted: boolean;
   onSelect: (threadId: string | null) => void;
   marks?: readonly AnchorMark[];
+  selected?: string | null;
   draft?: AnchorCapture | null;
   onCapture?: ((capture: AnchorCapture | null) => void) | null;
 }) {
@@ -70,7 +72,7 @@ function Rows({
     root,
     handle,
     marks,
-    selected: null,
+    selected,
     draft,
     blocks: BLOCKS,
     onCapture,
@@ -143,6 +145,36 @@ it("selects a painted thread on click once the view mounts after the first rende
   fireEvent.click(screen.getByTestId("list"));
 
   expect(onSelect).toHaveBeenCalledWith("thread-1");
+});
+
+it("closes the selected thread when its passage is clicked again", () => {
+  const onSelect = vi.fn<(threadId: string | null) => void>();
+  render(<Rows mounted selected="thread-1" onSelect={onSelect} />);
+
+  fireEvent.click(screen.getByTestId("list"));
+
+  expect(onSelect).toHaveBeenCalledWith(null);
+});
+
+it("closes the selected thread when a passage it overlaps is clicked", () => {
+  const onSelect = vi.fn<(threadId: string | null) => void>();
+  const over: AnchorMark = {
+    id: "thread-2",
+    placement: { block: 0, unit: 0, start: 3, end: 15 },
+    exact: "limit tokens",
+  };
+  render(
+    <Rows
+      mounted
+      marks={[MARK, over]}
+      selected="thread-2"
+      onSelect={onSelect}
+    />,
+  );
+
+  fireEvent.click(screen.getByTestId("list"));
+
+  expect(onSelect).toHaveBeenCalledWith(null);
 });
 
 it("reports no empty capture before it reported one, and a selection in a comment host as empty", async () => {

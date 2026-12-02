@@ -204,6 +204,23 @@ it("selects the thread of a clicked quote, but not while text is selected", () =
   expect(onSelect).toHaveBeenCalledWith("t1");
 });
 
+it("closes the selected thread when its quote is clicked again", () => {
+  const onSelect = vi.fn<(threadId: string | null) => void>();
+  render(
+    <Lines
+      mounted={[1]}
+      comments={commentsOf({
+        onSelect,
+        marks: MARKS.slice(0, 1),
+        selected: "t1",
+      })}
+    />,
+  );
+
+  fireEvent.click(screen.getByTestId("list"));
+  expect(onSelect).toHaveBeenCalledWith(null);
+});
+
 it("closes the selected thread on Escape, and lets Escape through when none is open", () => {
   const onSelect = vi.fn<(threadId: string | null) => void>();
   const view = render(

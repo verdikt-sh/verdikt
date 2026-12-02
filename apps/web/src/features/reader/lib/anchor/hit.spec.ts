@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { threadAt } from "~/features/reader/lib/anchor/hit";
+import { threadsAt } from "~/features/reader/lib/anchor/hit";
 
 const POINT = { x: 10, y: 20 };
 
@@ -14,36 +14,44 @@ function rangeOver(text: string): Range {
   return range;
 }
 
-it("gives the thread that owns a range under the point", () => {
+it("gives each thread that owns a range under the point, once", () => {
   const stranger = rangeOver("a search match");
   const quote = rangeOver("the plan");
-  const fromPoint = vi.fn(() => [{ ranges: [stranger] }, { ranges: [quote] }]);
+  const wider = rangeOver("the plan holds");
+  const again = rangeOver("plan");
+  const fromPoint = vi.fn(() => [
+    { ranges: [stranger, quote] },
+    { ranges: [wider, again] },
+  ]);
   vi.stubGlobal("CSS", { highlights: { highlightsFromPoint: fromPoint } });
 
-  expect(threadAt({ point: POINT, owners: new Map([[quote, "t1"]]) })).toBe(
-    "t1",
-  );
+  const owners = new Map([
+    [quote, "t1"],
+    [wider, "t2"],
+    [again, "t1"],
+  ]);
+  expect(threadsAt({ point: POINT, owners })).toEqual(["t1", "t2"]);
   expect(fromPoint).toHaveBeenCalledWith(10, 20);
 });
 
-it("gives no thread when no owned range is under the point", () => {
+it("gives no threads when no owned range is under the point", () => {
   const quote = rangeOver("the plan");
   vi.stubGlobal("CSS", {
     highlights: { highlightsFromPoint: () => [{ ranges: [rangeOver("x")] }] },
   });
 
-  expect(threadAt({ point: POINT, owners: new Map([[quote, "t1"]]) })).toBe(
-    null,
+  expect(threadsAt({ point: POINT, owners: new Map([[quote, "t1"]]) })).toEqual(
+    [],
   );
 });
 
-it("gives no thread where the page cannot tell highlights at a point", () => {
+it("gives no threads where the page cannot tell highlights at a point", () => {
   const quote = rangeOver("the plan");
   const owners = new Map([[quote, "t1"]]);
 
   vi.stubGlobal("CSS", { highlights: new Map() });
-  expect(threadAt({ point: POINT, owners })).toBeNull();
+  expect(threadsAt({ point: POINT, owners })).toEqual([]);
 
   vi.stubGlobal("CSS", {});
-  expect(threadAt({ point: POINT, owners })).toBeNull();
+  expect(threadsAt({ point: POINT, owners })).toEqual([]);
 });
