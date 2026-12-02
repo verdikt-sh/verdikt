@@ -29,7 +29,6 @@ describe("validateCoreEnvironment", () => {
       VERDIKT_HOST_ADAPTERS: "native",
       VERDIKT_SHELL_ENV: "skip",
       VERDIKT_FIRST_LAUNCH: "ask",
-      VERDIKT_OPEN_BIN: "/usr/bin/open",
       VERDIKT_BLOB_DIR: "/var/lib/verdikt/blobs",
       VERDIKT_CONVERSATIONS_MAX_GB: 20,
     });

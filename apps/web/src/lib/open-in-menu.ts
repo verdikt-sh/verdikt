@@ -5,6 +5,7 @@ export type OpenInMenu = {
   editorShortcutName: string | null;
   editorShortcutKind: OpenInItem["kind"] | null;
   finderShortcutId: string | null;
+  fileManagerName: string | null;
   defaultEditorId: string | null;
   defaultEditorName: string;
 };
@@ -25,12 +26,15 @@ export function describeMenu(items: readonly OpenInItem[]): OpenInMenu {
   const defaultEditor =
     shown.find((item) => item.kind === "editor" || item.kind === "command") ??
     null;
+  const fileManager =
+    items.find((item) => item.kind === "finder")?.name ?? null;
   return {
     editorShortcutId: first?.id ?? null,
     editorShortcutName: first?.name ?? null,
     editorShortcutKind: first?.kind ?? null,
     finderShortcutId: finder?.id ?? null,
+    fileManagerName: fileManager,
     defaultEditorId: defaultEditor?.id ?? null,
-    defaultEditorName: defaultEditor?.name ?? "Finder",
+    defaultEditorName: defaultEditor?.name ?? fileManager ?? "Finder",
   };
 }

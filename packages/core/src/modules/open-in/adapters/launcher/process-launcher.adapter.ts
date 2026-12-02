@@ -1,3 +1,5 @@
+import { isAbsolute } from "node:path";
+
 import type { LauncherPort } from "@repo/core/modules/open-in/adapters/launcher/launcher.port";
 import type {
   LaunchOutcome,
@@ -18,7 +20,10 @@ function isMissingProgram(error: unknown): boolean {
 export class ProcessLauncherAdapter implements LauncherPort {
   public constructor(
     private readonly processes: Pick<ProcessService, "start" | "release">,
-    private readonly shell: Pick<ShellEnvironmentService, "loginShell">,
+    private readonly shell: Pick<
+      ShellEnvironmentService,
+      "agentEnvironment" | "loginShell"
+    >,
     private readonly options: ProcessLauncherOptions,
   ) {}
 
@@ -27,9 +32,9 @@ export class ProcessLauncherAdapter implements LauncherPort {
       .start({
         owner: { kind: "open-in", id: plan.itemId },
         command: this.commandOf(plan),
-        args: plan.program === "open" ? plan.args : ["-c", ...plan.args],
+        args: this.argsOf(plan),
         cwd: plan.cwd,
-        env: plan.env,
+        env: this.envOf(plan),
         afterExit: "keep",
       })
       .catch((error: unknown) => {
@@ -57,8 +62,33 @@ export class ProcessLauncherAdapter implements LauncherPort {
   }
 
   private commandOf(plan: LaunchPlan): string {
-    return plan.program === "open"
-      ? this.options.openBin
-      : this.shell.loginShell();
+    if (plan.program === "open") {
+      return this.options.openBin;
+    }
+    if (plan.program === "app") {
+      return plan.args[0] ?? "";
+    }
+    return this.shell.loginShell();
+  }
+
+  private envOf(plan: LaunchPlan): Record<string, string> {
+    if (plan.program !== "app") {
+      return plan.env;
+    }
+    const folders = (this.shell.agentEnvironment({}).PATH ?? "").split(":");
+    return {
+      ...plan.env,
+      PATH: folders.filter((folder) => isAbsolute(folder)).join(":"),
+    };
+  }
+
+  private argsOf(plan: LaunchPlan): string[] {
+    if (plan.program === "open") {
+      return plan.args;
+    }
+    if (plan.program === "app") {
+      return plan.args.slice(1);
+    }
+    return ["-c", ...plan.args];
   }
 }

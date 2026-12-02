@@ -1,3 +1,5 @@
+import { getDesktopBridge } from "@repo/sdk/electron-client";
+
 import { ARCHIVE_MESSAGES, type ArchiveCode } from "~/lib/archive-messages";
 import { DOC_LINK_MESSAGES, type DocLinkCode } from "~/lib/doc-link-messages";
 
@@ -186,7 +188,10 @@ export const PAGE_MESSAGES = {
   "EXPORT.DONE": {
     text: "Exported a copy of your work",
     detail: "{file}",
-    action: "Show in Finder",
+    action:
+      getDesktopBridge()?.platform === "darwin"
+        ? "Show in Finder"
+        : "Show in folder",
   },
   "MEMBERS.LOADING": { text: "Loading members…" },
   "MEMBERS.NOT_LOADED": {

@@ -10,7 +10,13 @@ import {
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
-import { installArgumentProbe, installFakeOpen } from "./fake-open.js";
+import {
+  FILE_MANAGER,
+  installArgumentProbe,
+  installFakeOpen,
+  terminalPathOf,
+} from "./fake-open.js";
+import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import { fakeClaude, heading } from "./new-task-screen.js";
@@ -27,19 +33,7 @@ async function openDefaultEditor(app: ElectronApplication): Promise<Page> {
   const page = await app.firstWindow();
   await expect(heading(page)).toBeVisible();
   await expect(async () => {
-    await app.evaluate(({ BrowserWindow }) => {
-      const contents = BrowserWindow.getAllWindows()[0]?.webContents;
-      contents?.sendInputEvent({
-        type: "keyDown",
-        keyCode: ",",
-        modifiers: ["meta"],
-      });
-      contents?.sendInputEvent({
-        type: "keyUp",
-        keyCode: ",",
-        modifiers: ["meta"],
-      });
-    });
+    await sendKeys(app, shortcut("settings"));
     await expect(page).toHaveURL(/settings\//, { timeout: 1000 });
   }).toPass();
   await page
@@ -164,7 +158,9 @@ test("a custom command added, renamed, dragged first then removed keeps that ord
     expect(order[0]).toBe("Lazygit tab");
     expect(order).toContain("tmux window");
     await expect(row(page, "Lazygit tab")).toContainText("lazygit -p {path}");
-    expect(await keysOf(row(page, "Lazygit tab"))).toEqual(["⌘", "O"]);
+    expect(await keysOf(row(page, "Lazygit tab"))).toEqual(
+      process.platform === "darwin" ? ["⌘", "O"] : ["Ctrl", "Shift", "O"],
+    );
     await expect(page.getByText(/list below: Lazygit tab\./)).toBeVisible();
 
     const neighbour = besideOf(await names(page), "tmux window");
@@ -291,23 +287,25 @@ test("hiding Finder greys it out and takes ⇧ ⌘ O from it, across a relaunch"
     const page = await openDefaultEditor(app);
     await addCommand(page, { name: "Lazygit", line: "lazygit -p {path}" });
     await moveFirstWithKeys(page, "Lazygit");
-    expect(await keysOf(row(page, "Finder"))).toEqual(["⇧", "⌘", "O"]);
+    expect(await keysOf(row(page, FILE_MANAGER))).toEqual(
+      process.platform === "darwin" ? ["⇧", "⌘", "O"] : ["Ctrl", "Alt", "O"],
+    );
 
-    const eye = row(page, "Finder").getByRole("button", {
-      name: "Show Finder in the menu",
+    const eye = row(page, FILE_MANAGER).getByRole("button", {
+      name: `Show ${FILE_MANAGER} in the menu`,
     });
     await eye.click();
 
     await expect(eye).toHaveAttribute("aria-pressed", "false");
-    await expect(row(page, "Finder")).toContainText(/not in the menu/i);
-    await expect.poll(() => keysOf(row(page, "Finder"))).toEqual([]);
+    await expect(row(page, FILE_MANAGER)).toContainText(/not in the menu/i);
+    await expect.poll(() => keysOf(row(page, FILE_MANAGER))).toEqual([]);
   });
 
   await withApp(userData, async (app) => {
     const page = await openDefaultEditor(app);
 
-    await expect(row(page, "Finder")).toContainText(/not in the menu/i);
-    expect(await keysOf(row(page, "Finder"))).toEqual([]);
+    await expect(row(page, FILE_MANAGER)).toContainText(/not in the menu/i);
+    expect(await keysOf(row(page, FILE_MANAGER))).toEqual([]);
   });
 });
 
@@ -432,20 +430,21 @@ test("the header's Open in menu follows Settings, opens the task's worktree in a
       const menu = await openHeaderMenu(page);
       const items = menu.getByRole("menuitem");
       await expect(items.last()).toHaveText("Edit this list…");
-      await expect(items.first()).toContainText("⌘O");
+      await expect(items.first()).toContainText(
+        process.platform === "darwin" ? "⌘O" : "Ctrl+Shift+O",
+      );
       const shown = (await items.allTextContents())
         .slice(0, -1)
-        .map((text) => text.replace(/[⇧⌘]+O$/u, ""));
-      expect(shown).toEqual(expect.arrayContaining(["Finder", "Terminal"]));
+        .map((text) => text.replace(/([⇧⌘]+|Ctrl\+(Shift|Alt)\+)O$/u, ""));
+      expect(shown).toEqual(expect.arrayContaining([FILE_MANAGER, "Terminal"]));
       await page.keyboard.press("Escape");
 
       await chooseInHeader(page, "Terminal");
       await expect.poll(() => fake.calls().length).toBe(1);
       const [terminal] = fake.calls();
-      expect(terminal?.slice(0, 2)).toEqual(["-b", "com.apple.Terminal"]);
-      expect(realpathOf(terminal?.[2])).toBe(realpathSync(worktree));
+      expect(realpathOf(terminalPathOf(terminal))).toBe(realpathSync(worktree));
 
-      await chooseInHeader(page, "Finder");
+      await chooseInHeader(page, FILE_MANAGER);
       await expect.poll(() => fake.calls().length).toBe(2);
       const finder = fake.calls()[1] ?? [];
       expect(finder).toHaveLength(1);
@@ -521,7 +520,7 @@ test("the header's Open in menu says the worktree is not ready for a task whose 
       const page = await app.firstWindow();
       await expect(page).toHaveURL(PINNED_FIRST_VIEW);
 
-      await chooseInHeader(page, "Finder");
+      await chooseInHeader(page, FILE_MANAGER);
 
       await expect(
         toast(page, "The worktree of this task is not ready yet."),

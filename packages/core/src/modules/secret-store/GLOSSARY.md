@@ -15,5 +15,5 @@ What encrypts and decrypts a secret for the store; in the host, it asks the main
 _Avoid_: encryptor, sealer
 
 **Keychain**:
-The macOS service that encrypts this device's secrets for its user alone. When it does not answer, a secret reads as absent.
-_Avoid_: safe storage, vault
+The system service that encrypts this device's secrets for its user alone: the macOS keychain, or a keyring such as GNOME Keyring or KWallet on Linux. When it does not answer, or keeps secrets in plain text, a secret reads as absent.
+_Avoid_: safe storage, vault, keyring as a separate term

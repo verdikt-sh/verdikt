@@ -77,9 +77,7 @@ const coreEnvironmentSchema = z.object({
   VERDIKT_SHELL_ENV: variable(z.enum(["read", "skip"]).default("skip")),
   VERDIKT_FAKE_TEAM: variable(z.coerce.number().int().min(0).optional()),
   VERDIKT_FIRST_LAUNCH: variable(z.enum(["ask", "skip"]).default("ask")),
-  VERDIKT_OPEN_BIN: variable(
-    z.string().startsWith("/").default("/usr/bin/open"),
-  ),
+  VERDIKT_OPEN_BIN: variable(z.string().startsWith("/").optional()),
   VERDIKT_PUBLIC_URL: variable(publicUrlSchema.optional()),
   VERDIKT_ORGANIZATION_NAME: variable(z.string().optional()),
   VERDIKT_BLOB_DIR: variable(
@@ -102,6 +100,11 @@ export type LogLevel = (typeof LOG_LEVEL_VALUES)[number];
 export type ReleaseChannel = (typeof RELEASE_CHANNELS)[number];
 
 export type HostPlatform = (typeof HOST_PLATFORMS)[number];
+
+export const DEFAULT_OPEN_BINS: Record<HostPlatform, string> = {
+  darwin: "/usr/bin/open",
+  linux: "/usr/bin/xdg-open",
+};
 
 export interface CompatibilityOverride {
   protocol: number | null;

@@ -1,4 +1,8 @@
 import {
+  LINUX_CATALOG,
+  MACOS_CATALOG,
+} from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
+import {
   OpenInAppMissingException,
   OpenInCommandFailedException,
 } from "@repo/core/modules/open-in/domain/open-in/open-in.exceptions";
@@ -17,12 +21,14 @@ const ZED: OpenInApp = {
   name: "Zed",
   kind: "editor",
   bundleId: "dev.zed.Zed",
+  command: null,
 };
 const FINDER: OpenInApp = {
   id: "finder",
   name: "Finder",
   kind: "finder",
   bundleId: "com.apple.finder",
+  command: null,
 };
 
 function command(text: string): CustomCommandItem {
@@ -30,7 +36,7 @@ function command(text: string): CustomCommandItem {
 }
 
 describe("OpenInLaunchDomainService", () => {
-  const launch = new OpenInLaunchDomainService();
+  const launch = new OpenInLaunchDomainService(MACOS_CATALOG);
 
   describe("plan", () => {
     it("opens an app of the catalog by its bundle identifier, from the root folder", () => {
@@ -197,6 +203,67 @@ describe("OpenInLaunchDomainService", () => {
       expect(() => {
         launch.settle(SHELL, outcome);
       }).toThrow(OpenInCommandFailedException);
+    });
+  });
+
+  describe("on Linux", () => {
+    const linux = new OpenInLaunchDomainService(LINUX_CATALOG);
+    const code = LINUX_CATALOG.apps.find((app) => app.id === "vscode");
+
+    it("runs an app's program itself, with the path as one argument whatever it holds", () => {
+      if (code === undefined) throw new Error("no vscode in the catalog");
+      const odd = `${WORKTREE}/it's "odd" $(here)`;
+
+      expect(
+        linux.plan({ target: code, path: odd, worktree: WORKTREE }),
+      ).toEqual({
+        itemId: "vscode",
+        program: "app",
+        args: ["code", odd],
+        cwd: WORKTREE,
+        env: {},
+      });
+    });
+
+    it("puts the path inside the argument that names it", () => {
+      const terminal = LINUX_CATALOG.apps.find((app) => app.id === "terminal");
+      if (terminal === undefined) throw new Error("no terminal in the catalog");
+
+      expect(
+        linux.plan({ target: terminal, path: WORKTREE, worktree: WORKTREE })
+          .args,
+      ).toEqual(["ptyxis", "--new-window", `--working-directory=${WORKTREE}`]);
+    });
+
+    it("keeps a path's dollar signs as they are, never as replacement patterns", () => {
+      const terminal = LINUX_CATALOG.apps.find((app) => app.id === "terminal");
+      if (terminal === undefined) throw new Error("no terminal in the catalog");
+      const dollars = `${WORKTREE}/a$&b$$c$\`d`;
+
+      expect(
+        linux.plan({ target: terminal, path: dollars, worktree: WORKTREE })
+          .args,
+      ).toEqual(["ptyxis", "--new-window", `--working-directory=${dollars}`]);
+    });
+
+    it("opens Files on the folder through the opener", () => {
+      expect(
+        linux.plan({
+          target: LINUX_CATALOG.fileManager,
+          path: WORKTREE,
+          worktree: WORKTREE,
+        }),
+      ).toMatchObject({ program: "open", args: [WORKTREE] });
+    });
+
+    it("reveals a file by opening the folder that holds it", () => {
+      expect(linux.revealPlan(`${WORKTREE}/notes/plan.md`)).toEqual({
+        itemId: "finder",
+        program: "open",
+        args: [`${WORKTREE}/notes`],
+        cwd: "/",
+        env: {},
+      });
     });
   });
 });

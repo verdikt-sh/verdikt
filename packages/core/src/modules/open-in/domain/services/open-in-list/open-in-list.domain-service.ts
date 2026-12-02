@@ -1,14 +1,11 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
-import {
-  FINDER_APP,
-  FINDER_ID,
-  OPEN_IN_APPS,
-} from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
+import { OPEN_IN_CATALOG } from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
 import type {
   LaunchTarget,
   OpenInApp,
   OpenInAppKind,
+  OpenInCatalog,
   OpenInEntry,
   OpenInItem,
 } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
@@ -17,6 +14,10 @@ const KIND_ORDER: readonly OpenInAppKind[] = ["editor", "finder", "terminal"];
 
 @Injectable()
 export class OpenInListDomainService {
+  public constructor(
+    @Inject(OPEN_IN_CATALOG) private readonly catalog: OpenInCatalog,
+  ) {}
+
   public merge(
     stored: readonly OpenInEntry[],
     detected: readonly string[] | null,
@@ -25,7 +26,9 @@ export class OpenInListDomainService {
     const rows = stored.flatMap((entry) => this.toItem(entry, shown));
     const listed = new Set(stored.map((entry) => entry.id));
     const added = this.inDefaultOrder(
-      OPEN_IN_APPS.filter((app) => shown.has(app.id) && !listed.has(app.id)),
+      this.catalog.apps.filter(
+        (app) => shown.has(app.id) && !listed.has(app.id),
+      ),
     ).map((app) => ({
       id: app.id,
       kind: app.kind,
@@ -78,11 +81,14 @@ export class OpenInListDomainService {
     if (first?.kind === "command") {
       return first;
     }
-    return (first === undefined ? null : this.findApp(first.id)) ?? FINDER_APP;
+    return (
+      (first === undefined ? null : this.findApp(first.id)) ??
+      this.catalog.fileManager
+    );
   }
 
   private findApp(id: string): OpenInApp | null {
-    return OPEN_IN_APPS.find((app) => app.id === id) ?? null;
+    return this.catalog.apps.find((app) => app.id === id) ?? null;
   }
 
   private inDefaultOrder(apps: readonly OpenInApp[]): OpenInApp[] {
@@ -97,16 +103,11 @@ export class OpenInListDomainService {
   ): Set<string> {
     if (detected === null) {
       return new Set([
-        FINDER_ID,
+        this.catalog.fileManager.id,
         ...stored.filter((entry) => entry.kind === "app").map(({ id }) => id),
       ]);
     }
-    const bundles = new Set(detected);
-    return new Set(
-      OPEN_IN_APPS.filter((app) => bundles.has(app.bundleId)).map(
-        ({ id }) => id,
-      ),
-    );
+    return new Set(detected);
   }
 
   private toItem(entry: OpenInEntry, shown: Set<string>): OpenInItem[] {

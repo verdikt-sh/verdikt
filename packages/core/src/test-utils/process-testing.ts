@@ -169,8 +169,16 @@ export async function bootProcessService({
   };
 }
 
-export async function bootRealProcessService(): Promise<RealProcessBed> {
+export async function bootRealProcessService({
+  launchEnv = null,
+}: {
+  launchEnv?: Record<string, string> | null;
+} = {}): Promise<RealProcessBed> {
   const port = new NodeProcessAdapter(new FakeLoggerAdapter(), hostPlatform());
+  const shell = new FakeShellEnvironmentAdapter();
+  if (launchEnv !== null) {
+    shell.launchEnv = launchEnv;
+  }
   await port.onModuleInit();
   const { module, logger } = await createCoreTestingModule({
     dialect: new InMemoryDatabaseDialectAdapter(),
@@ -183,10 +191,7 @@ export async function bootRealProcessService(): Promise<RealProcessBed> {
         useValue: new InMemoryProcessRegistryAdapter(),
       },
       { provide: WATCHDOG_PORT, useValue: new FakeWatchdogAdapter() },
-      {
-        provide: SHELL_ENVIRONMENT_PORT,
-        useValue: new FakeShellEnvironmentAdapter(),
-      },
+      { provide: SHELL_ENVIRONMENT_PORT, useValue: shell },
     ],
   });
   const service = module.get(ProcessService);

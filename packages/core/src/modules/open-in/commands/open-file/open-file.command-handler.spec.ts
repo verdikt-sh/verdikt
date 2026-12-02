@@ -46,7 +46,7 @@ describe("OpenFileCommandHandler", () => {
   });
 
   it("opens a file given relative to the worktree in the first visible editor", async () => {
-    await boot(["com.apple.finder", "dev.zed.Zed"]);
+    await boot(["finder", "zed"]);
 
     await expect(open("docs/notes.md")).resolves.toEqual({
       outcome: "opened",
@@ -65,7 +65,7 @@ describe("OpenFileCommandHandler", () => {
   });
 
   it("opens a file given by its absolute path in a custom command first in the list", async () => {
-    await boot(["com.apple.finder", "dev.zed.Zed"]);
+    await boot(["finder", "zed"]);
     await bed.module
       .get(CommandBus)
       .execute(new SaveOpenInCommand({ items: [TMUX] }));
@@ -83,7 +83,7 @@ describe("OpenFileCommandHandler", () => {
   });
 
   it("opens the file with Finder when the list has no visible editor", async () => {
-    await boot(["com.apple.finder", "com.apple.Terminal"]);
+    await boot(["finder", "terminal"]);
 
     await expect(open("docs/notes.md")).resolves.toMatchObject({
       name: "Finder",
@@ -92,7 +92,7 @@ describe("OpenFileCommandHandler", () => {
   });
 
   it("opens where a link inside the worktree leads, when it stays inside", async () => {
-    await boot(["com.apple.finder"]);
+    await boot(["finder"]);
     bed.folders.addLink(`${WORKTREE}/latest.md`, NOTES);
 
     await open("latest.md");
@@ -107,7 +107,7 @@ describe("OpenFileCommandHandler", () => {
     ["a relative path that climbs out", "../other/notes.md"],
     ["a link that leads out of the worktree", "escape.md"],
   ])("answers not found for %s, and opens nothing", async (_case, path) => {
-    await boot(["com.apple.finder"]);
+    await boot(["finder"]);
     bed.folders.addFolder(`${WORKTREE}/docs`);
     bed.folders.addFile("/etc/hosts");
     bed.folders.addFile("/fake/home/Verdikt/worktrees/platform/other/notes.md");
@@ -118,7 +118,7 @@ describe("OpenFileCommandHandler", () => {
   });
 
   it("says the worktree is not ready for a task without one", async () => {
-    await boot(["com.apple.finder"]);
+    await boot(["finder"]);
 
     await expect(open("docs/notes.md", openInTaskId(9))).rejects.toThrow(
       OpenInWorktreeNotReadyException,
@@ -126,7 +126,7 @@ describe("OpenFileCommandHandler", () => {
   });
 
   it("says the folder is missing when the worktree left the disk", async () => {
-    await boot(["com.apple.finder"]);
+    await boot(["finder"]);
     bed.folders.remove(WORKTREE);
 
     await expect(open("docs/notes.md")).rejects.toThrow(
@@ -135,7 +135,7 @@ describe("OpenFileCommandHandler", () => {
   });
 
   it("says the app is missing when its launch fails", async () => {
-    await boot(["com.apple.finder", "dev.zed.Zed"]);
+    await boot(["finder", "zed"]);
     bed.launcher.answer(
       { program: "open", args: ["-b", "dev.zed.Zed", NOTES] },
       { state: "missing" },

@@ -10,14 +10,9 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { cleanCreatedTasks, goBackTo, openTaskShell } from "./created-task.js";
 import { fakeShellEnv, installFakeClaude } from "./fake-claude.js";
+import { type KeyEvent, sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
-
-type KeyEvent = {
-  type: "keyDown" | "char" | "keyUp";
-  keyCode: string;
-  modifiers: "meta"[];
-};
 
 const APP_URL = "verdikt-app://app/";
 const NEW_TASK = "What are we working on?";
@@ -37,15 +32,6 @@ const SECTIONS = [
   { name: "About", path: "about" },
 ] as const;
 
-function sendKeys(app: ElectronApplication, events: KeyEvent[]) {
-  return app.evaluate(({ BrowserWindow }, sent) => {
-    const contents = BrowserWindow.getAllWindows()[0]?.webContents;
-    for (const event of sent) {
-      contents?.sendInputEvent(event);
-    }
-  }, events);
-}
-
 function typed(text: string): KeyEvent[] {
   return [...text].flatMap((keyCode) => [
     { type: "keyDown" as const, keyCode, modifiers: [] },
@@ -61,10 +47,7 @@ const ENTER: KeyEvent[] = [
 ];
 
 function openSettingsKeys(app: ElectronApplication) {
-  return sendKeys(app, [
-    { type: "keyDown", keyCode: ",", modifiers: ["meta"] },
-    { type: "keyUp", keyCode: ",", modifiers: ["meta"] },
-  ]);
+  return sendKeys(app, shortcut("settings"));
 }
 
 async function openApp(app: ElectronApplication): Promise<Page> {

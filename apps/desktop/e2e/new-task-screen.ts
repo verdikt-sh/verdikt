@@ -10,6 +10,8 @@ import {
 } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
+import { sendKeys, shortcut } from "./key-events.js";
+
 export { fakeClaude } from "./fake-claude.js";
 
 const SESSION_URL =
@@ -34,12 +36,7 @@ export function pressWithCommand(
   app: ElectronApplication,
   keyCode: "n" | ",",
 ): Promise<void> {
-  return app.evaluate(({ BrowserWindow }, key) => {
-    const contents = BrowserWindow.getAllWindows()[0]?.webContents;
-    for (const type of ["keyDown", "keyUp"] as const) {
-      contents?.sendInputEvent({ type, keyCode: key, modifiers: ["meta"] });
-    }
-  }, keyCode);
+  return sendKeys(app, shortcut(keyCode === "n" ? "new-task" : "settings"));
 }
 
 export function pressNewTask(app: ElectronApplication): Promise<void> {

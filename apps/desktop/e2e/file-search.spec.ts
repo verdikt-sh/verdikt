@@ -8,6 +8,7 @@ import {
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { installArgumentProbe } from "./fake-open.js";
 import { boxOf } from "./file-drop.js";
+import { sendKeys, shortcut } from "./key-events.js";
 import { PACKAGED_TAG, withApp } from "./launch-app.js";
 import { fakeClaude, heading, scanBothThemes } from "./new-task-screen.js";
 import {
@@ -55,19 +56,7 @@ function search(page: Page): Record<string, string> {
 }
 
 async function pressSettings(app: ElectronApplication): Promise<void> {
-  await app.evaluate(({ BrowserWindow }) => {
-    const contents = BrowserWindow.getAllWindows()[0]?.webContents;
-    contents?.sendInputEvent({
-      type: "keyDown",
-      keyCode: ",",
-      modifiers: ["meta"],
-    });
-    contents?.sendInputEvent({
-      type: "keyUp",
-      keyCode: ",",
-      modifiers: ["meta"],
-    });
-  });
+  await sendKeys(app, shortcut("settings"));
 }
 
 async function makeHarmlessEditorTheDefault(

@@ -8,6 +8,11 @@ import { FakeLauncherAdapter } from "@repo/core/modules/open-in/adapters/launche
 import { LAUNCHER_PORT } from "@repo/core/modules/open-in/adapters/launcher/launcher.port";
 import { InMemoryOpenInDiskAdapter } from "@repo/core/modules/open-in/adapters/open-in-disk/in-memory-open-in-disk.adapter";
 import { OPEN_IN_DISK_PORT } from "@repo/core/modules/open-in/adapters/open-in-disk/open-in-disk.port";
+import {
+  MACOS_CATALOG,
+  OPEN_IN_CATALOG,
+} from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
+import type { OpenInCatalog } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -51,7 +56,11 @@ export function fakeOpenInOf(app: INestApplicationContext): FakeOpenIn {
 
 export async function bootOpenIn({
   detected = FAKE_DETECTED_APPS,
-}: { detected?: readonly string[] | null } = {}): Promise<OpenInBed> {
+  catalog = MACOS_CATALOG,
+}: {
+  detected?: readonly string[] | null;
+  catalog?: OpenInCatalog;
+} = {}): Promise<OpenInBed> {
   const bed = await bootTaskCreation({
     imports: [CoreOpenInModule],
     overrides: [
@@ -59,6 +68,7 @@ export async function bootOpenIn({
         provide: DETECTED_APPS_PORT,
         useValue: new FakeDetectedAppsAdapter(detected),
       },
+      { provide: OPEN_IN_CATALOG, useValue: catalog },
     ],
   });
   const repo = await bed.addRepo({

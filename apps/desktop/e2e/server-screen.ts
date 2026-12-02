@@ -7,6 +7,7 @@ import {
   type Page,
 } from "@playwright/test";
 
+import { sendKeys, shortcut } from "./key-events.js";
 import { waitForLine } from "./log-files.js";
 import { heading } from "./new-task-screen.js";
 
@@ -57,13 +58,7 @@ export async function openOrganization(
 ): Promise<void> {
   await expect(async () => {
     await leaveTheTerminal(page);
-    await app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()[0]?.webContents.sendInputEvent({
-        type: "keyDown",
-        keyCode: ",",
-        modifiers: ["meta"],
-      });
-    });
+    await sendKeys(app, shortcut("settings").slice(0, 1));
     await expect(page).toHaveURL(`${APP_URL}settings/organization`, {
       timeout: 1000,
     });
@@ -211,19 +206,7 @@ export async function pasteInCommandMenu(
   page: Page,
   text: string,
 ): Promise<Locator> {
-  await app.evaluate(({ BrowserWindow }) => {
-    const contents = BrowserWindow.getAllWindows()[0]?.webContents;
-    contents?.sendInputEvent({
-      type: "keyDown",
-      keyCode: "k",
-      modifiers: ["meta"],
-    });
-    contents?.sendInputEvent({
-      type: "keyUp",
-      keyCode: "k",
-      modifiers: ["meta"],
-    });
-  });
+  await sendKeys(app, shortcut("command-menu"));
   await expect(commandMenu(page)).toBeVisible();
   await expect(page.getByRole("combobox")).toBeFocused();
   await app.evaluate(async ({ BrowserWindow, clipboard }, pasted) => {

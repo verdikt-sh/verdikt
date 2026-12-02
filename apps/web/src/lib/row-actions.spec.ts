@@ -37,6 +37,7 @@ const OPEN_IN: OpenInMenu = {
   editorShortcutName: "Zed",
   editorShortcutKind: "editor",
   finderShortcutId: "finder",
+  fileManagerName: "Finder",
   defaultEditorId: "zed",
   defaultEditorName: "Zed",
 };

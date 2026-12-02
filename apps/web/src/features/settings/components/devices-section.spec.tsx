@@ -54,7 +54,9 @@ it("names the section and says how long a sign-in lasts", () => {
     screen.getByRole("region", { name: "Your signed-in devices" }),
   ).toBeInTheDocument();
   expect(
-    screen.getByText("A sign-in lasts 90 days and is kept in the keychain."),
+    screen.getByText(
+      "A sign-in lasts 90 days and is kept in the system keychain or keyring.",
+    ),
   ).toBeInTheDocument();
 });
 

@@ -1,5 +1,7 @@
-import { Injectable } from "@nestjs/common";
-import { FINDER_ID } from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
+import { dirname } from "node:path";
+
+import { Inject, Injectable } from "@nestjs/common";
+import { OPEN_IN_CATALOG } from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
 import {
   OpenInAppMissingException,
   OpenInCommandFailedException,
@@ -8,6 +10,7 @@ import type {
   LaunchOutcome,
   LaunchPlan,
   LaunchTarget,
+  OpenInCatalog,
 } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
 
 const PLACEHOLDER = "{path}";
@@ -24,6 +27,10 @@ const PATH_READ: Readonly<Record<Quoting, string>> = {
 
 @Injectable()
 export class OpenInLaunchDomainService {
+  public constructor(
+    @Inject(OPEN_IN_CATALOG) private readonly catalog: OpenInCatalog,
+  ) {}
+
   public plan({
     target,
     path,
@@ -34,28 +41,61 @@ export class OpenInLaunchDomainService {
     worktree: string;
   }): LaunchPlan {
     if (target.kind === "command") {
+      return this.shellPlan({
+        target,
+        command: target.command,
+        path,
+        worktree,
+      });
+    }
+    if (target.command !== null) {
       return {
         itemId: target.id,
-        program: "shell",
-        args: [this.shellText(target.command)],
+        program: "app",
+        args: target.command
+          .split(" ")
+          .map((part) => part.replaceAll(PLACEHOLDER, () => path)),
         cwd: worktree,
-        env: { [PATH_VARIABLE]: path },
+        env: {},
       };
     }
     return {
       itemId: target.id,
       program: "open",
-      args: target.kind === "finder" ? [path] : ["-b", target.bundleId, path],
+      args:
+        target.kind === "finder" || target.bundleId === null
+          ? [path]
+          : ["-b", target.bundleId, path],
       cwd: "/",
       env: {},
     };
   }
 
+  private shellPlan({
+    target,
+    command,
+    path,
+    worktree,
+  }: {
+    target: LaunchTarget;
+    command: string;
+    path: string;
+    worktree: string;
+  }): LaunchPlan {
+    return {
+      itemId: target.id,
+      program: "shell",
+      args: [this.shellText(command)],
+      cwd: worktree,
+      env: { [PATH_VARIABLE]: path },
+    };
+  }
+
   public revealPlan(path: string): LaunchPlan {
     return {
-      itemId: FINDER_ID,
+      itemId: this.catalog.fileManager.id,
       program: "open",
-      args: ["-R", path],
+      args: this.catalog.reveal === "select" ? ["-R", path] : [dirname(path)],
       cwd: "/",
       env: {},
     };

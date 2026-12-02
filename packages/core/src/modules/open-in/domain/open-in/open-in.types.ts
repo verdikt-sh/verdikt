@@ -20,7 +20,14 @@ export interface OpenInApp {
   id: string;
   name: string;
   kind: OpenInAppKind;
-  bundleId: string;
+  bundleId: string | null;
+  command: string | null;
+}
+
+export interface OpenInCatalog {
+  apps: readonly OpenInApp[];
+  fileManager: OpenInApp;
+  reveal: "select" | "folder";
 }
 
 export type OpenInEntry =
@@ -31,7 +38,7 @@ export type LaunchTarget = OpenInApp | CustomCommandItem;
 
 export interface LaunchPlan {
   itemId: string;
-  program: "open" | "shell";
+  program: "open" | "shell" | "app";
   args: string[];
   cwd: string;
   env: Record<string, string>;

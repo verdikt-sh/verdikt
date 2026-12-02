@@ -24,7 +24,7 @@ describe("OpenInReaderService", () => {
   });
 
   async function boot(): Promise<OpenInReaderService> {
-    bed = await bootOpenIn({ detected: ["com.apple.finder", "dev.zed.Zed"] });
+    bed = await bootOpenIn({ detected: ["finder", "zed"] });
     await bed.module
       .get(CommandBus)
       .execute(new SaveOpenInCommand({ items: [TMUX] }));

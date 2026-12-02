@@ -314,7 +314,7 @@ it("says a notice filled with its values and an action that runs what its caller
   expect(
     screen.getByText("~/Downloads/verdikt-export-2026-11-13.zip"),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Show in Finder" }));
+  fireEvent.click(screen.getByRole("button", { name: "Show in folder" }));
   expect(reveal).toHaveBeenCalledOnce();
 });
 

@@ -67,6 +67,8 @@ const EXCEPTION_MESSAGES = {
   },
   "SERVER.KEYCHAIN_UNAVAILABLE": {
     text: "Verdikt can't keep your sign-in in the keychain, so it did not connect.",
+    detail:
+      "Unlock your keychain, or on Linux start a keyring such as GNOME Keyring or KWallet, then try again.",
   },
   "SERVER.TOO_MANY_ATTEMPTS": {
     text: "Too many attempts. Wait a moment, then try again.",
