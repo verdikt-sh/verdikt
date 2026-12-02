@@ -59,7 +59,7 @@ pnpm dev          # the desktop app, with hot reload
 pnpm dev:server   # the server and its Postgres, through Docker compose
 ```
 
-Each git worktree gets ports and app data of its own, so two worktrees can run `pnpm dev` side by side; `pnpm worktree:down` stops the containers of the current one. In the main checkout, such as a fresh clone, stop them with `docker compose down`, and add `--volumes` to drop the dev database too. To open an invitation or a reset link in the app of `pnpm dev`, run `pnpm dev:link <link>` with the `verdikt-dev://` link or the server's https link: the first admin's is in the logs of `pnpm dev:server`.
+Each git worktree gets ports and app data of its own, so two worktrees can run `pnpm dev` side by side; `pnpm worktree:down` stops the containers of the current one. A worktree manager that reads `orca.yaml` runs `pnpm install` when it creates a worktree and `pnpm worktree:down` before it removes one, and copies the gitignored files listed in `.worktreeinclude` from the main checkout. In the main checkout, such as a fresh clone, stop them with `docker compose down`, and add `--volumes` to drop the dev database too. To open an invitation or a reset link in the app of `pnpm dev`, run `pnpm dev:link <link>` with the `verdikt-dev://` link or the server's https link: the first admin's is in the logs of `pnpm dev:server`.
 
 ### Checks
 

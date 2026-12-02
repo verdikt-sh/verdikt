@@ -1,0 +1,3 @@
+# Gitignored files Orca copies from the main checkout into a new worktree.
+# One literal path per line, from the repo root.
+.personal-info.local
