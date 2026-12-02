@@ -32,14 +32,12 @@ vi.mock("~/lib/host", async () => {
 
 const PLATFORM = "0190a4c0-0000-7000-8000-0000000000a1";
 const WIDGET = "0190a4c0-0000-7000-8000-0000000000a2";
-const DOCS = "0190a4c0-0000-7000-8000-0000000000a3";
 
 const LAUNCH = { script: "launch", file: ".verdikt/launch.sh" } as const;
 const TEARDOWN = { script: "teardown", file: ".verdikt/teardown.sh" } as const;
 
 const TRUSTED: TrustedRepos = {
   repos: [
-    { repoId: DOCS, name: "docs", scripts: [] },
     { repoId: PLATFORM, name: "platform", scripts: [LAUNCH, TEARDOWN] },
     { repoId: WIDGET, name: "widget", scripts: [LAUNCH] },
   ],
@@ -92,18 +90,18 @@ it("explains both scripts and the ports, the way the mockup does", async () => {
   ).toBeInTheDocument();
 });
 
-it("lists every repo with the scripts it trusts, and offers Revoke only where something is trusted", async () => {
+it("lists each trusted repo with the scripts it trusts, and a Revoke", async () => {
   openScripts();
 
   await screen.findByText("platform");
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
   expect(rowOf("platform")).toHaveTextContent(
     "Trusted · launch.sh, teardown.sh",
   );
   expect(rowOf("widget")).toHaveTextContent("Trusted · launch.sh");
-  expect(rowOf("docs")).toHaveTextContent("Not run yet");
   expect(
-    within(rowOf("docs")).queryByRole("button", { name: /Revoke/u }),
-  ).not.toBeInTheDocument();
+    within(rowOf("widget")).getByRole("button", { name: "Revoke widget" }),
+  ).toBeInTheDocument();
 });
 
 it("shows that the trusted repositories are loading, while it explains the scripts", () => {
@@ -114,7 +112,7 @@ it("shows that the trusted repositories are loading, while it explains the scrip
   expect(screen.getByText(".verdikt/launch.sh")).toBeInTheDocument();
 });
 
-it("revokes a repo at once, reads the list and the questions of its scripts again, and keeps the focus on its row", async () => {
+it("revokes a repo at once, reads the list and the questions of its scripts again, and moves the focus to the next row", async () => {
   host.revoke.mockResolvedValue(null);
   const queryClient = openScripts();
   const asked = scriptRunQuery(
@@ -125,11 +123,7 @@ it("revokes a repo at once, reads the list and the questions of its scripts agai
   await screen.findByText("platform");
   host.trusted.mockResolvedValue({
     ...TRUSTED,
-    repos: [
-      TRUSTED.repos[0],
-      { repoId: PLATFORM, name: "platform", scripts: [] },
-      TRUSTED.repos[2],
-    ],
+    repos: [TRUSTED.repos[1]],
   });
 
   const revoke = screen.getByRole("button", { name: "Revoke platform" });
@@ -137,11 +131,29 @@ it("revokes a repo at once, reads the list and the questions of its scripts agai
   fireEvent.click(revoke);
 
   await vi.waitFor(() => {
-    expect(rowOf("platform")).toHaveTextContent("Not run yet");
+    expect(screen.queryByText("platform")).not.toBeInTheDocument();
   });
   expect(host.revoke).toHaveBeenCalledWith({ repoId: PLATFORM });
   expect(queryClient.getQueryState(asked)?.isInvalidated).toBe(true);
-  expect(rowOf("platform")).toHaveFocus();
+  expect(rowOf("widget")).toHaveFocus();
+});
+
+it("keeps the focus in the section once the last trusted repo is revoked", async () => {
+  host.revoke.mockResolvedValue(null);
+  host.trusted.mockResolvedValue({
+    ...TRUSTED,
+    repos: [TRUSTED.repos[1]],
+  });
+  openScripts();
+  await screen.findByText("widget");
+  host.trusted.mockResolvedValue({ ...TRUSTED, repos: [] });
+
+  fireEvent.click(screen.getByRole("button", { name: "Revoke widget" }));
+
+  expect(
+    await screen.findByText("No repository trusted yet."),
+  ).toBeInTheDocument();
+  expect(document.body).not.toHaveFocus();
 });
 
 it("tells why the host refused to revoke", async () => {
@@ -166,11 +178,11 @@ it("says the trusted repositories could not be read, and still explains the scri
   expect(screen.getByText(".verdikt/launch.sh")).toBeInTheDocument();
 });
 
-it("says when no repository is known yet", async () => {
+it("says when no repository is trusted yet", async () => {
   host.trusted.mockResolvedValue({ repos: [], portRangeSize: 10 });
   openScripts();
 
   expect(
-    await screen.findByText("No repository yet. Add one from New task."),
+    await screen.findByText("No repository trusted yet."),
   ).toBeInTheDocument();
 });

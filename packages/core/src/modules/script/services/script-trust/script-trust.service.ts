@@ -9,10 +9,6 @@ import type {
 import { isScriptName } from "@repo/core/modules/script/script.config";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 
-function hasTrustedScript(repo: TrustedRepoResponseDto): boolean {
-  return repo.scripts.length > 0;
-}
-
 @Injectable()
 export class ScriptTrustService {
   public constructor(
@@ -41,10 +37,7 @@ export class ScriptTrustService {
         })),
     }));
     return {
-      repos: [
-        ...listed.filter((repo) => hasTrustedScript(repo)),
-        ...listed.filter((repo) => !hasTrustedScript(repo)),
-      ],
+      repos: listed.filter((repo) => repo.scripts.length > 0),
       portRangeSize: this.ports.rangeSize(),
     };
   }

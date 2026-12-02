@@ -256,7 +256,7 @@ describe("the scripts of a task over the host router", () => {
     });
   });
 
-  it("lists the repos with the scripts they trust, and revokes a repo", async () => {
+  it("lists the repos with the scripts they trust, and drops a repo once revoked", async () => {
     await passedOnce();
 
     const trusted = await client.script.trusted();
@@ -276,7 +276,7 @@ describe("the scripts of a task over the host router", () => {
       portRangeSize: 10,
     });
     expect(revoked).toBeNull();
-    expect(after.repos[0]?.scripts).toEqual([]);
+    expect(after.repos).toEqual([]);
   });
 
   it("refuses to revoke a repo it does not know, with a code the sdk knows", async () => {

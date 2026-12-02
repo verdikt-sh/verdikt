@@ -544,7 +544,7 @@ describe("ScriptService", () => {
     expect(absent.state.status).toBe("absent");
   });
 
-  it("lists every known repo with the scripts it trusts, and asks as the first time once a repo is revoked", async () => {
+  it("lists only the repos with a trusted script, and asks as the first time once a repo is revoked", async () => {
     bed = await bootScripts();
     await bed.addRepo({ root: "/code/widget", userName: "Ada Lovelace" });
     await trustedRun();
@@ -569,27 +569,9 @@ describe("ScriptService", () => {
         name: "platform",
         scripts: [{ script: "launch", file: ".verdikt/launch.sh" }],
       },
-      { repoId: expect.any(String), name: "widget", scripts: [] },
     ]);
     expect(asked.state.question).toMatchObject({ kind: "first", diff: null });
-    expect((await trust.trusted()).repos[0]?.scripts).toEqual([]);
-  });
-
-  it("lists the repos with a trusted script first, then the others, each by name", async () => {
-    bed = await bootScripts();
-    await bed.addRepo({ root: "/code/widget", userName: "Ada Lovelace" });
-    await bed.addRepo({ root: "/code/docs", userName: "Ada Lovelace" });
-    await trustedRun();
-    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
-    await settled(1, ["passed"]);
-
-    const trusted = await bed.module.get(ScriptTrustService).trusted();
-
-    expect(trusted.repos.map((repo) => repo.name)).toEqual([
-      "platform",
-      "docs",
-      "widget",
-    ]);
+    expect((await trust.trusted()).repos).toEqual([]);
   });
 
   it("asks about a changed script with its diff from the version last trusted", async () => {

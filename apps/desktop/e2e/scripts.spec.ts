@@ -425,7 +425,7 @@ test("a launch cut short by the host dying shows as failed with Run again once t
   }
 });
 
-test("Settings › Scripts lists the repo it trusts, Revoke makes the next task ask again, and How scripts work leads there", async () => {
+test("Settings › Scripts lists the repo once trusted, Revoke drops it and makes the next task ask again, and How scripts work leads there", async () => {
   const platform = repo(PASSES);
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
@@ -437,9 +437,7 @@ test("Settings › Scripts lists the repo it trusts, Revoke makes the next task 
     await page.getByRole("link", { name: "How scripts work" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Scripts");
     const trusted = page.getByRole("list", { name: "Repositories you trust" });
-    await expect(trusted.getByRole("listitem")).toHaveText(
-      /platform\s*Not run yet/u,
-    );
+    await expect(page.getByText("No repository trusted yet.")).toBeVisible();
     await page.goBack();
     await page.getByRole("button", { name: "Review the script" }).click();
     await expect(trustDialog(page)).toBeVisible();
@@ -453,9 +451,8 @@ test("Settings › Scripts lists the repo it trusts, Revoke makes the next task 
     );
     await scanBothThemes(page);
     await page.getByRole("button", { name: "Revoke platform" }).click();
-    await expect(trusted.getByRole("listitem")).toHaveText(
-      /platform\s*Not run yet/u,
-    );
+    await expect(trusted).toBeHidden();
+    await expect(page.getByText("No repository trusted yet.")).toBeVisible();
 
     await page.keyboard.press("Escape");
     await openNewTask(app, page);
