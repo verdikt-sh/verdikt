@@ -42,6 +42,8 @@ type XtermPlace = {
   surface: TerminalSurface;
 };
 
+type XtermInput = { paths: OpenPath; shiftEnter?: string | null };
+
 function heldXterm(
   {
     container,
@@ -74,7 +76,13 @@ function heldXterm(
 
 export function useXterm(
   handle: TerminalHandle | undefined,
-  { container, keep, surface, paths }: XtermPlace & { paths: OpenPath },
+  {
+    container,
+    keep,
+    surface,
+    paths,
+    shiftEnter = null,
+  }: XtermPlace & XtermInput,
 ): XtermView {
   const [resizeRefused, setResizeRefused] = useState(false);
   const [hoveredLink, setHoveredLink] = useState<HoveredLink | undefined>();
@@ -106,6 +114,7 @@ export function useXterm(
           setPendingPaste({ shown, paste });
         },
         pathLinks: () => latestPaths.current,
+        shiftEnter: () => shiftEnter,
       },
     );
     const acknowledger = new Acknowledger(handle);
@@ -139,7 +148,7 @@ export function useXterm(
       setPendingPaste(undefined);
       setFindResults(NO_RESULTS);
     };
-  }, [handle, container, keep, surface]);
+  }, [handle, container, keep, surface, shiftEnter]);
   useEffect(() => {
     if (handle !== undefined && container !== null) {
       handle.setVisible(visible);

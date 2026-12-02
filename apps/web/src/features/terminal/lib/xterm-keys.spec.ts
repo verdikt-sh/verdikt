@@ -30,7 +30,12 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function openTerminal(): { input: ReturnType<typeof vi.fn>; box: HTMLElement } {
+const CLAUDE_CODE_NEW_LINE = "\u001B\r";
+
+function openTerminal(shiftEnter: string | null = null): {
+  input: ReturnType<typeof vi.fn>;
+  box: HTMLElement;
+} {
   const input = vi.fn();
   const container = document.createElement("div");
   document.body.append(container);
@@ -42,6 +47,7 @@ function openTerminal(): { input: ReturnType<typeof vi.fn>; box: HTMLElement } {
       onLinkHover: vi.fn(),
       onPasteUnsafe: vi.fn(),
       pathLinks: () => null,
+      shiftEnter: () => shiftEnter,
       platform: "darwin",
     }),
   );
@@ -49,6 +55,10 @@ function openTerminal(): { input: ReturnType<typeof vi.fn>; box: HTMLElement } {
     input,
     box: screen.getByRole("textbox", { name: "Terminal input" }),
   };
+}
+
+function handler(platform: string | null = "darwin") {
+  return keyHandler(platform, { sequence: () => null, send: vi.fn() });
 }
 
 function press(init: KeyboardEventInit): KeyboardEvent {
@@ -69,6 +79,48 @@ it.each([
     expect(left).toBe(false);
   },
 );
+
+const ENTER = { key: "Enter", code: "Enter", keyCode: 13 };
+
+function pressEnter(box: HTMLElement, shiftKey: boolean): boolean {
+  const left = fireEvent.keyDown(box, { ...ENTER, shiftKey });
+  fireEvent.keyPress(box, { ...ENTER, charCode: 13, shiftKey });
+  return left;
+}
+
+it.each([
+  { name: "↵", shiftKey: false, sent: "\r" },
+  { name: "⇧↵", shiftKey: true, sent: CLAUDE_CODE_NEW_LINE },
+])(
+  "sends $name to a session's program alone, as the terminal was told",
+  ({ shiftKey, sent }) => {
+    const { input, box } = openTerminal(CLAUDE_CODE_NEW_LINE);
+
+    const left = pressEnter(box, shiftKey);
+
+    expect(input).toHaveBeenCalledExactlyOnceWith(sent);
+    expect(left).toBe(false);
+  },
+);
+
+it("sends ⇧↵ as a return to a terminal told no sequence for it", () => {
+  const { input, box } = openTerminal();
+
+  pressEnter(box, true);
+
+  expect(input).toHaveBeenCalledExactlyOnceWith("\r");
+});
+
+it("leaves ⇧↵ to an input method that is composing", () => {
+  const send = vi.fn();
+  const event = press({ ...ENTER, shiftKey: true, isComposing: true });
+
+  expect(
+    keyHandler("darwin", { sequence: () => CLAUDE_CODE_NEW_LINE, send })(event),
+  ).toBe(true);
+  expect(event.defaultPrevented).toBe(false);
+  expect(send).not.toHaveBeenCalled();
+});
 
 it("sends ⌘↵ to the program as a return", () => {
   const { input, box } = openTerminal();
@@ -112,20 +164,20 @@ it.each([
   { name: "⌘W", key: "w", code: "KeyW" },
   { name: "⇧⌘↵", key: "Enter", code: "Enter", shiftKey: true },
 ])("keeps $name, which the app takes, away from the terminal", (chord) => {
-  expect(keyHandler("darwin")(press({ metaKey: true, ...chord }))).toBe(false);
+  expect(handler()(press({ metaKey: true, ...chord }))).toBe(false);
 });
 
 it.each([
   { name: "⌘↵", key: "Enter", code: "Enter" },
   { name: "⌘C", key: "c", code: "KeyC" },
 ])("leaves $name to the terminal", (chord) => {
-  expect(keyHandler("darwin")(press({ metaKey: true, ...chord }))).toBe(true);
+  expect(handler()(press({ metaKey: true, ...chord }))).toBe(true);
 });
 
 it("leaves every key to the terminal outside the desktop app", () => {
-  expect(
-    keyHandler(null)(press({ key: "k", code: "KeyK", metaKey: true })),
-  ).toBe(true);
+  expect(handler(null)(press({ key: "k", code: "KeyK", metaKey: true }))).toBe(
+    true,
+  );
 });
 
 it("cancels a Tab key down only", () => {
@@ -136,8 +188,8 @@ it("cancels a Tab key down only", () => {
     cancelable: true,
   });
 
-  expect(keyHandler("darwin")(down)).toBe(true);
-  expect(keyHandler("darwin")(up)).toBe(true);
+  expect(handler()(down)).toBe(true);
+  expect(handler()(up)).toBe(true);
   expect(down.defaultPrevented).toBe(true);
   expect(up.defaultPrevented).toBe(false);
 });

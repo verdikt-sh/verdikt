@@ -69,6 +69,7 @@ function relayTo(target: { current: XtermCallbacks | null }): XtermCallbacks {
       target.current?.onFindResults?.(results);
     },
     pathLinks: () => target.current?.pathLinks() ?? null,
+    shiftEnter: () => target.current?.shiftEnter?.() ?? null,
   };
 }
 

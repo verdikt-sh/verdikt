@@ -44,15 +44,18 @@ vi.mock("~/features/terminal/components/terminal-view", () => ({
     label,
     surface,
     paths,
+    shiftEnter,
   }: {
     terminalId: string;
     label?: string;
     surface?: string;
     paths: { root: string | null };
+    shiftEnter?: string;
   }) => (
     <main
       aria-label={label}
       data-surface={surface}
+      data-shift-enter={shiftEnter}
       data-root={paths.root ?? "none"}
     >
       terminal
@@ -162,6 +165,9 @@ it("opens the task's login shell when it mounts, and shows it", async () => {
   ).toHaveTextContent("terminal");
   expect(screen.getByRole("main", { name: "Task shell" })).not.toHaveAttribute(
     "data-surface",
+  );
+  expect(screen.getByRole("main", { name: "Task shell" })).not.toHaveAttribute(
+    "data-shift-enter",
   );
   expect(host.open).toHaveBeenCalledExactlyOnceWith({
     program: "shell",

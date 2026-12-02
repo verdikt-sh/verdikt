@@ -18,6 +18,7 @@ const platforms = vi.hoisted(() => [] as unknown[]);
 const hovers = vi.hoisted(
   () => [] as ((link: HoveredLink | undefined) => void)[],
 );
+const shiftEntersOf = vi.hoisted(() => [] as (() => string | null)[]);
 const pathLinksOf = vi.hoisted(
   () => [] as (() => Pick<OpenPath, "root" | "open"> | null)[],
 );
@@ -40,9 +41,11 @@ vi.mock("~/features/terminal/lib/xterm-factory", () => ({
       platform: unknown;
       onLinkHover: (link: HoveredLink | undefined) => void;
       pathLinks: () => Pick<OpenPath, "root" | "open"> | null;
+      shiftEnter: () => string | null;
     },
   ) => {
     pathLinksOf.push(options.pathLinks);
+    shiftEntersOf.push(options.shiftEnter);
     if (options.theme !== undefined) themes.push(options.theme);
     hovers.push(options.onLinkHover);
     platforms.push(options.platform);
@@ -67,6 +70,7 @@ beforeEach(async () => {
   platforms.length = 0;
   hovers.length = 0;
   pathLinksOf.length = 0;
+  shiftEntersOf.length = 0;
   ({ useXterm } = await import("~/features/terminal/hooks/use-xterm"));
 });
 
@@ -226,4 +230,27 @@ it("gives the terminal the paths of its latest render, without making it again",
     line: null,
     column: null,
   });
+});
+
+it.each([
+  {
+    name: "the sequence it is given",
+    shiftEnter: "\u001B\r",
+    sent: "\u001B\r",
+  },
+  { name: "none when it is given none", shiftEnter: null, sent: null },
+])("tells the xterm $name for ⇧↵", ({ shiftEnter, sent }) => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  renderHook(() =>
+    useXterm(handle(), {
+      container,
+      keep: null,
+      surface: "code",
+      paths: NO_PATHS,
+      shiftEnter,
+    }),
+  );
+
+  expect(shiftEntersOf[0]?.()).toBe(sent);
 });

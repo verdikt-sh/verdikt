@@ -80,17 +80,20 @@ vi.mock("~/features/terminal/components/terminal-view", () => ({
     keep,
     surface,
     paths,
+    shiftEnter,
   }: {
     terminalId: string;
     label?: string;
     keep?: string;
     surface?: string;
     paths: { root: string | null };
+    shiftEnter?: string;
   }) => (
     <main
       aria-label={label}
       data-keep={keep}
       data-surface={surface}
+      data-shift-enter={shiftEnter}
       data-root={paths.root ?? "none"}
     >
       terminal
@@ -251,6 +254,17 @@ it("opens the session's claude by its id alone when the session is on, and shows
   expect(screen.getByRole("main", { name: "Session" })).toHaveAttribute(
     "data-surface",
     "page",
+  );
+});
+
+it("tells the terminal to send ⇧↵ as the new line claude reads", async () => {
+  host.open.mockResolvedValue(fakeHandle("t1"));
+
+  await openSessionRoute("on");
+
+  expect(await screen.findByRole("main", { name: "Session" })).toHaveAttribute(
+    "data-shift-enter",
+    "\u001B\r",
   );
 });
 

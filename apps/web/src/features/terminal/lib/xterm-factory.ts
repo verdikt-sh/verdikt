@@ -34,6 +34,7 @@ export type XtermCallbacks = {
   input(data: string): void;
   onPasteUnsafe(shown: readonly PastePart[], paste: () => void): void;
   onFindResults?(results: FindResults): void;
+  shiftEnter?(): string | null;
 } & LinkCallbacks;
 
 export type FindResults = { current: number; total: number };
@@ -217,7 +218,14 @@ export function createXterm(
   });
   term.open(container);
   const output = guardOutput(term, callbacks);
-  term.attachCustomKeyEventHandler(keyHandler(platform));
+  term.attachCustomKeyEventHandler(
+    keyHandler(platform, {
+      sequence: () => callbacks.shiftEnter?.() ?? null,
+      send: (data) => {
+        term.input(data);
+      },
+    }),
+  );
   const links = attachLinks(term, { callbacks, platform });
   const wheel = attachSgrWheel(term);
   const search = new SearchAddon({ highlightLimit: FIND_HIGHLIGHT_LIMIT });
