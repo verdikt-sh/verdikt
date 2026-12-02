@@ -18,7 +18,7 @@ Write the issue yourself, in your own words. An issue a person wrote, with what 
 
 ## Triage
 
-A new issue gets its proposed type and the `needs-bot` label, whoever opened it and however. A triage bot then confirms or corrects the type: Bug for a fix that changes neither what Verdikt does nor how it looks, Feature for a change to the product, Task for anything else. It removes `needs-bot`, and adds `needs-triage` when it cannot tell. A maintainer settles the type of a `needs-triage` issue, and gives any issue one of these:
+A new issue gets its proposed type and the `needs-bot` label, whoever opened it and however. A triage bot then confirms or corrects the type: Bug for a fix that changes neither what Verdikt does nor how it looks, Feature for a change to the product, Task for anything else. It also gives the issue a level, the label `low`, `medium` or `high`, which says how much thought the change needs and so who takes it. It removes `needs-bot`, and adds `needs-triage` when it cannot tell the type or the level. A maintainer settles the type of a `needs-triage` issue, and gives any issue one of these:
 
 | Label         | Means                                                                                                                              |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,6 +26,14 @@ A new issue gets its proposed type and the `needs-bot` label, whoever opened it 
 | `needs-repro` | We could not reproduce it yet. A bot asks for the steps, and closes the issue after 14 days without an answer; it can be reopened. |
 | `wontfix`     | Not a change Verdikt will make. A bot explains and closes the issue as not planned.                                                |
 | `duplicate`   | Already tracked in another issue. A bot closes it as not planned.                                                                  |
+
+The level of an issue, set by the triage bot, needs no maintainer to confirm it:
+
+| Level    | Means                                                                                                                       |
+| -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `low`    | Straightforward, with no complex logic: an agent implements it.                                                             |
+| `medium` | One clear solution, but it reaches the domain or many places: an agent implements it, checking every consequence with care. |
+| `high`   | Several possible designs, a decision only a person can make, or not scoped enough: never taken by an agent.                 |
 
 ## Pull requests
 
@@ -41,6 +49,8 @@ The CI runs on each push to a pull request. For a first-time contributor, a main
 ### Coding agents
 
 You may write code with a coding agent. What you submit is yours: you read it, you can explain it, and you answer the review. [`AGENTS.md`](AGENTS.md) is what an agent working on this repo must know; point yours at it.
+
+The project's own agents take issues on their own, by type and level, in this order: Bug `low`, Bug `medium`, Feature `low`, Feature `medium`, Task `low`, Task `medium`. An agent implements a `low` or a `medium` issue the same way, test first and then a code review, and looks harder at what a `medium` one reaches. A `high` issue is left to a person.
 
 ## Working on the code
 
