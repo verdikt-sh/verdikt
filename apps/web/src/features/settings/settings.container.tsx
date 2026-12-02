@@ -34,9 +34,9 @@ export function SettingsContainer() {
         role="region"
         aria-label="Settings"
         tabIndex={0}
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
       >
-        <div className="app-drag h-4 sm:h-11" />
+        <div className="app-drag h-4 shrink-0 sm:h-11" />
         <div className={paused ? "-my-2 mb-6" : undefined}>
           <BannerSlot />
         </div>

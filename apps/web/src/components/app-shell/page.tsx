@@ -4,7 +4,11 @@ import { Input } from "~/components/ui/input";
 import { useRenameField } from "~/hooks/use-rename-field";
 import { cn } from "~/lib/cn";
 
-type PageProps = { children: React.ReactNode; width?: "default" | "wide" };
+type PageProps = {
+  children: React.ReactNode;
+  width?: "default" | "wide";
+  height?: "content" | "fill";
+};
 
 type PageTitleProps = {
   title: string;
@@ -41,6 +45,11 @@ const PAGE_CLASSES = {
   wide: "max-w-270 pt-7",
 } as const;
 
+const PAGE_HEIGHT_CLASSES = {
+  content: "",
+  fill: "flex min-h-0 flex-1 flex-col",
+} as const;
+
 const HEADER_TITLE_CLASSES = {
   muted: "text-intro-muted",
   current: "text-item-title",
@@ -74,9 +83,19 @@ const HEADER_CLASSES = {
   },
 } as const;
 
-export function Page({ children, width = "default" }: PageProps) {
+export function Page({
+  children,
+  width = "default",
+  height = "content",
+}: PageProps) {
   return (
-    <div className={`mx-auto w-full px-8 pb-16 ${PAGE_CLASSES[width]}`}>
+    <div
+      className={cn(
+        "mx-auto w-full px-8 pb-16",
+        PAGE_CLASSES[width],
+        PAGE_HEIGHT_CLASSES[height],
+      )}
+    >
       {children}
     </div>
   );

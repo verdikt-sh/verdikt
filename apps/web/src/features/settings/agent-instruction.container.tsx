@@ -6,12 +6,14 @@ import { Card } from "~/components/ui/card";
 import { agentInstructionQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
 
+const TITLE = "Text given to agents";
+
 export function AgentInstructionContainer() {
   const instruction = useQuery(agentInstructionQuery());
   return (
-    <Page>
+    <Page height="fill">
       <PageHeader
-        title="Text given to agents"
+        title={TITLE}
         description="Verdikt adds this text to every session. It survives compaction, and your skills and settings stay untouched."
       />
       {instruction.isPending && <LoadingIndicator />}
@@ -22,8 +24,13 @@ export function AgentInstructionContainer() {
       )}
       {instruction.isSuccess && (
         <>
-          <Card tone="code" size="snippet">
-            <pre className="overflow-x-auto px-3 py-2.5 font-mono text-command text-code-foreground">
+          <Card tone="code" size="snippet" className="min-h-32">
+            <pre
+              role="region"
+              aria-label={TITLE}
+              tabIndex={0}
+              className="min-h-0 overflow-auto px-3 py-2.5 font-mono text-command text-code-foreground"
+            >
               {instruction.data.text}
             </pre>
           </Card>
