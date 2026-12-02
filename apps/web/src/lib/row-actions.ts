@@ -5,7 +5,11 @@ import { readSessionStatus } from "~/hooks/use-session-statuses";
 import { readTaskRunning } from "~/hooks/use-task-running";
 import { readsOff, readsPaused } from "~/lib/missing-worktree";
 import type { OpenInMenu } from "~/lib/open-in-menu";
-import { isPickedUp, takesNewSessions } from "~/lib/picked-up-task";
+import {
+  isPickedUp,
+  pickedUpRunsOn,
+  takesNewSessions,
+} from "~/lib/picked-up-task";
 
 export type RowTarget =
   | { kind: "task"; task: Task }
@@ -210,14 +214,11 @@ function archiveActions(target: RowTarget, context: RowContext): RowAction[] {
 }
 
 function pickedUpTurnOffAction(task: Task, context: RowContext): RowAction {
-  const running =
-    !readsOff(task, context.runningOf(task.id)) &&
-    task.sessions.some((session) => session.state === "on");
   return {
     id: "turn-off",
     label: "Turn off",
     shortcut: null,
-    disabled: !running,
+    disabled: !pickedUpRunsOn(task, context.runningOf(task.id)),
     detail: null,
   };
 }

@@ -1,9 +1,13 @@
+import type { TaskRunning, TaskState } from "@repo/sdk";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
-import { TaskStateSwitch } from "~/features/task-view/components/task-state-switch";
+import {
+  readingOf,
+  TaskStateSwitch,
+} from "~/features/task-view/components/task-state-switch";
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
@@ -16,13 +20,27 @@ const MISSING = "Needs Claude Code, which is not installed on this Mac.";
 
 type SwitchProps = React.ComponentProps<typeof TaskStateSwitch>;
 
-function renderSwitch(
-  props: Omit<SwitchProps, "running" | "sessionOn"> &
-    Partial<Pick<SwitchProps, "running" | "sessionOn">>,
-) {
+type SwitchInput = Omit<SwitchProps, "reading" | "turns"> &
+  Partial<Pick<SwitchProps, "turns">> & {
+    state: TaskState;
+    running?: TaskRunning | undefined;
+    sessionOn?: boolean;
+  };
+
+function renderSwitch({
+  state,
+  running = "running",
+  sessionOn = false,
+  turns = "on-and-off",
+  ...props
+}: SwitchInput) {
   return render(
     <TooltipProvider>
-      <TaskStateSwitch running="running" sessionOn={false} {...props} />
+      <TaskStateSwitch
+        reading={readingOf({ state, running, sessionOn })}
+        turns={turns}
+        {...props}
+      />
     </TooltipProvider>,
   );
 }
@@ -156,4 +174,36 @@ it("says a task is on while one of its sessions runs, whatever launch left", () 
   });
 
   expect(container).toHaveTextContent(/^OnTurn off$/);
+});
+
+it("says an off task is off and offers no Turn on when the task cannot be turned on", () => {
+  const { container } = renderSwitch({
+    state: "off",
+    disabledReason: null,
+    turns: "off-only",
+    onTurn: vi.fn(),
+  });
+
+  expect(container).toHaveTextContent(/^Off$/);
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+it("still offers Turn off on a task that cannot be turned on, which stops only its sessions", async () => {
+  const onTurn = vi.fn();
+  renderSwitch({
+    state: "on",
+    disabledReason: null,
+    turns: "off-only",
+    onTurn,
+  });
+
+  const button = screen.getByRole("button", { name: "Turn off" });
+  act(() => {
+    button.focus();
+  });
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(
+    /^Stop its sessions$/,
+  );
+  fireEvent.click(button);
+  expect(onTurn).toHaveBeenCalledExactlyOnceWith("off");
 });

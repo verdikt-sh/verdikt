@@ -10,24 +10,23 @@ import {
 } from "~/components/ui/tooltip";
 import { cn } from "~/lib/cn";
 
+export type TaskReading = "on" | "ready" | "paused" | "off";
+
 type TaskStateSwitchProps = {
-  state: TaskState;
-  running: TaskRunning | undefined;
-  sessionOn: boolean;
+  reading: TaskReading;
   disabledReason: string | null;
+  turns: "on-and-off" | "off-only";
   onTurn: (state: TaskState) => void;
 };
 
-type Reading = "on" | "ready" | "paused" | "off";
-
-const LABELS: Record<Reading, string> = {
+const LABELS: Record<TaskReading, string> = {
   on: "On",
   ready: "Ready",
   paused: "Paused",
   off: "Off",
 };
 
-const TURNS_ON: Record<Exclude<Reading, "on" | "ready">, string> = {
+const TURNS_ON: Record<Exclude<TaskReading, "on" | "ready">, string> = {
   paused: "Resume",
   off: "Turn on",
 };
@@ -37,11 +36,20 @@ const TURNS_ON_HINTS: Record<keyof typeof TURNS_ON, string> = {
   off: "Run launch, then resume",
 };
 
-function readingOf({
+const TURNS_OFF_HINTS: Record<TaskStateSwitchProps["turns"], string> = {
+  "on-and-off": "Stop its sessions and run teardown",
+  "off-only": "Stop its sessions",
+};
+
+export function readingOf({
   state,
   running,
   sessionOn,
-}: Pick<TaskStateSwitchProps, "state" | "running" | "sessionOn">): Reading {
+}: {
+  state: TaskState;
+  running: TaskRunning | undefined;
+  sessionOn: boolean;
+}): TaskReading {
   if (state === "off") {
     return "off";
   }
@@ -52,13 +60,11 @@ function readingOf({
 }
 
 export function TaskStateSwitch({
-  state,
-  running,
-  sessionOn,
+  reading,
   disabledReason,
+  turns,
   onTurn,
 }: TaskStateSwitchProps) {
-  const reading = readingOf({ state, running, sessionOn });
   const on = reading === "on" || reading === "ready";
   const blocked = on ? null : disabledReason;
   return (
@@ -72,29 +78,28 @@ export function TaskStateSwitch({
         <TaskStateDot state={reading === "on" ? "on" : "off"} />
         {LABELS[reading]}
       </span>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            size="xs"
-            variant="outline"
-            aria-disabled={blocked === null ? undefined : true}
-            onClick={() => {
-              if (blocked === null) {
-                onTurn(on ? "off" : "on");
-              }
-            }}
-          >
-            {on ? <Power aria-hidden="true" /> : <Play aria-hidden="true" />}
-            {on ? "Turn off" : TURNS_ON[reading]}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          {blocked ??
-            (on
-              ? "Stop its sessions and run teardown"
-              : TURNS_ON_HINTS[reading])}
-        </TooltipContent>
-      </Tooltip>
+      {(on || turns === "on-and-off") && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="xs"
+              variant="outline"
+              aria-disabled={blocked === null ? undefined : true}
+              onClick={() => {
+                if (blocked === null) {
+                  onTurn(on ? "off" : "on");
+                }
+              }}
+            >
+              {on ? <Power aria-hidden="true" /> : <Play aria-hidden="true" />}
+              {on ? "Turn off" : TURNS_ON[reading]}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {blocked ?? (on ? TURNS_OFF_HINTS[turns] : TURNS_ON_HINTS[reading])}
+          </TooltipContent>
+        </Tooltip>
+      )}
     </span>
   );
 }

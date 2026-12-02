@@ -789,7 +789,7 @@ it.each([
   },
 );
 
-it("offers neither to rename, archive nor turn a picked up task, which keeps its member's title", async () => {
+it("offers neither to rename, archive nor turn on a picked up task, which keeps its member's title", async () => {
   openView({
     tasks: [
       task(READY, {
@@ -882,6 +882,62 @@ it("lists the documents and comments of the member's task on a picked up task, a
   expect(
     within(main).getByRole("heading", { level: 2, name: /^Sessions/u }),
   ).toBeInTheDocument();
+});
+
+const PICKED_UP_SESSION: Task["sessions"][number] = {
+  id: "0190a4c0-0000-7000-9000-000000000003",
+  title: "Review the fix",
+  status: "idle",
+  markedUnread: false,
+  state: "on",
+  lastActiveAt: "2026-11-16T10:00:00.000Z",
+  conversationMissing: false,
+};
+
+it("says a picked up task with a session on is on, as a task of mine does, and turns it off as its row menu does", async () => {
+  host.turn.mockReturnValue(new Promise(() => undefined));
+  openView({
+    tasks: [
+      task(READY, {
+        pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+        sessions: [PICKED_UP_SESSION],
+      }),
+    ],
+  });
+
+  const main = await screen.findByRole("main", { name: "Task" });
+  expect(main).toHaveTextContent(`Branch ${BRANCH}OnTurn off`);
+
+  fireEvent.click(await turnButton("Turn off"));
+
+  expect(
+    await screen.findByText("Task turned off. Worktree and branch are kept."),
+  ).toBeInTheDocument();
+  expect(host.turn).toHaveBeenCalledExactlyOnceWith({
+    taskId: TASK_ID,
+    state: "off",
+  });
+  expect(main).toHaveTextContent(`Branch ${BRANCH}Off`);
+  expect(
+    screen.queryByRole("button", { name: /^Turn/ }),
+  ).not.toBeInTheDocument();
+});
+
+it("says a picked up task with no session on is off, and offers no Turn on, which its member owns", async () => {
+  openView({
+    tasks: [
+      task(READY, {
+        pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+        sessions: [{ ...PICKED_UP_SESSION, state: "off" }],
+      }),
+    ],
+  });
+
+  const main = await screen.findByRole("main", { name: "Task" });
+  expect(main).toHaveTextContent(`Branch ${BRANCH}Off`);
+  expect(
+    screen.queryByRole("button", { name: /^Turn/ }),
+  ).not.toBeInTheDocument();
 });
 
 it("heads a picked up task with who created it", async () => {

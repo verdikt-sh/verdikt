@@ -29,7 +29,10 @@ import { SessionList } from "~/features/task-view/components/session-list";
 import { TaskBreadcrumb } from "~/features/task-view/components/task-breadcrumb";
 import { TaskMenu } from "~/features/task-view/components/task-menu";
 import { TaskMeta } from "~/features/task-view/components/task-meta";
-import { TaskStateSwitch } from "~/features/task-view/components/task-state-switch";
+import {
+  readingOf,
+  TaskStateSwitch,
+} from "~/features/task-view/components/task-state-switch";
 import { TaskViewColumns } from "~/features/task-view/components/task-view-columns";
 import { WorktreeMissing } from "~/features/task-view/components/worktree-missing";
 import { useArchiveRequestActions } from "~/hooks/use-archive-request";
@@ -49,7 +52,11 @@ import {
   showsOff,
 } from "~/lib/missing-worktree";
 import { notifySaveRefused } from "~/lib/notify";
-import { isPickedUp, pickedUpEndingOf } from "~/lib/picked-up-task";
+import {
+  isPickedUp,
+  pickedUpEndingOf,
+  pickedUpRunsOn,
+} from "~/lib/picked-up-task";
 import { canArchive } from "~/lib/row-actions";
 import { worktreeFailureMessage } from "~/lib/worktree-failure";
 
@@ -154,30 +161,38 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
             onRenamingChange={setRenaming}
           />
           <TaskMeta repoName={task.repoName} branch={task.branch}>
-            {task.worktree.status === "ready" && !pickedUp && (
-              <WorktreeState
-                task={task}
-                presence={presence}
-                blockReason={agentLaunchBlock}
-                onTurn={(state: TaskState) => {
-                  turnTask({ taskId: task.id, state }, () => {
-                    if (
-                      state === "on" &&
-                      router.latestLocation.pathname ===
-                        router.buildLocation({
-                          to: "/tasks/$taskId",
+            {task.worktree.status === "ready" &&
+              (pickedUp ? (
+                <PickedUpState
+                  task={task}
+                  onTurn={(state: TaskState) => {
+                    turnTask({ taskId: task.id, state });
+                  }}
+                />
+              ) : (
+                <WorktreeState
+                  task={task}
+                  presence={presence}
+                  blockReason={agentLaunchBlock}
+                  onTurn={(state: TaskState) => {
+                    turnTask({ taskId: task.id, state }, () => {
+                      if (
+                        state === "on" &&
+                        router.latestLocation.pathname ===
+                          router.buildLocation({
+                            to: "/tasks/$taskId",
+                            params: { taskId: task.id },
+                          }).pathname
+                      ) {
+                        void navigate({
+                          to: "/tasks/$taskId/work",
                           params: { taskId: task.id },
-                        }).pathname
-                    ) {
-                      void navigate({
-                        to: "/tasks/$taskId/work",
-                        params: { taskId: task.id },
-                      });
-                    }
-                  });
-                }}
-              />
-            )}
+                        });
+                      }
+                    });
+                  }}
+                />
+              ))}
           </TaskMeta>
           {task.worktree.status === "ready" ? (
             <TaskViewColumns
@@ -322,10 +337,31 @@ function WorktreeState({
   }
   return (
     <TaskStateSwitch
-      state={task.state}
-      running={running}
-      sessionOn={task.sessions.some((session) => session.state === "on")}
+      reading={readingOf({
+        state: task.state,
+        running,
+        sessionOn: task.sessions.some((session) => session.state === "on"),
+      })}
       disabledReason={blockReason}
+      turns="on-and-off"
+      onTurn={onTurn}
+    />
+  );
+}
+
+function PickedUpState({
+  task,
+  onTurn,
+}: {
+  task: Task;
+  onTurn: (state: TaskState) => void;
+}) {
+  const running = useTaskRunning(task.id);
+  return (
+    <TaskStateSwitch
+      reading={pickedUpRunsOn(task, running) ? "on" : "off"}
+      disabledReason={null}
+      turns="off-only"
       onTurn={onTurn}
     />
   );
