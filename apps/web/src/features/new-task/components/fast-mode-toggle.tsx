@@ -27,7 +27,7 @@ export function FastModeToggle({ pressed, onPress }: FastModeToggleProps) {
           }}
         >
           <Zap aria-hidden="true" />
-          {pressed ? FAST_MODE.on : FAST_MODE.off}
+          {FAST_MODE.label}
         </Button>
       </TooltipTrigger>
       <TooltipContent side="bottom">{FAST_MODE.hint}</TooltipContent>

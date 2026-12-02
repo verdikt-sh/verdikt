@@ -477,7 +477,11 @@ test("New session offers the levels and the fast mode of the model it picks, and
       ]);
       await page.keyboard.press("Escape");
       await fastModeToggle(page).click();
-      await expect(fastModeToggle(page)).toHaveText("Fast · usage credits");
+      await expect(fastModeToggle(page)).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(fastModeToggle(page)).toHaveText("Fast");
       await choose(page, "Model", /^Haiku/u);
       await expect(menuButton(page, "Effort")).toHaveCount(0);
       await expect(fastModeToggle(page)).toHaveCount(0);
@@ -557,7 +561,7 @@ test("the fast mode turned on passes one --settings at the launch and at Resume,
           "aria-pressed",
           "true",
         );
-        await expect(fastModeToggle(page)).toHaveText("Fast · usage credits");
+        await expect(fastModeToggle(page)).toHaveText("Fast");
         await addGitRepository(app, page, platform.root);
         await submitSession(page, PROMPT);
 

@@ -284,14 +284,14 @@ it("shows the fast mode off, and turns it on with a click", () => {
   expect(onChoose).toHaveBeenCalledWith({ name: "fastMode", value: true });
 });
 
-it("shows the fast mode on, billed in usage credits, and turns it off with a click", () => {
+it("keeps the short label Fast when the fast mode is on, and turns it off with a click", () => {
   const onChoose = showMenus(MODELS, { model: "opus[1m]", fastMode: true });
   const toggle = screen.getByRole("button", {
     name: "Fast mode, billed in usage credits",
   });
 
   expect(toggle).toHaveAttribute("aria-pressed", "true");
-  expect(toggle).toHaveTextContent("Fast · usage credits");
+  expect(toggle).toHaveTextContent(/^Fast$/u);
   fireEvent.click(toggle);
 
   expect(onChoose).toHaveBeenCalledWith({ name: "fastMode", value: false });

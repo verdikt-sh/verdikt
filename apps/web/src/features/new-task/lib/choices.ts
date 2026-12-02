@@ -53,8 +53,7 @@ type StartChoice = StartPreferences & { offered: boolean };
 const DEFAULT_IN_CLAUDE_CODE = "Default in Claude Code";
 
 export const FAST_MODE = {
-  off: "Fast",
-  on: "Fast · usage credits",
+  label: "Fast",
   name: "Fast mode, billed in usage credits",
   hint: "Faster output, billed in usage credits",
 } as const;
