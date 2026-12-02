@@ -56,13 +56,25 @@ function PromptFieldToken({
 function PromptFieldTextarea({
   mirror,
   className,
+  onScroll,
   ...props
 }: Omit<React.ComponentProps<typeof InputGroupTextarea>, "size"> & {
   mirror: React.ReactNode;
 }) {
+  const mirrorRef = React.useRef<HTMLDivElement>(null);
+
+  React.useLayoutEffect(() => {
+    const shown = mirrorRef.current;
+    const field = shown?.nextElementSibling;
+    if (shown && field instanceof HTMLTextAreaElement) {
+      shown.scrollTop = field.scrollTop;
+    }
+  });
+
   return (
     <>
       <div
+        ref={mirrorRef}
         aria-hidden="true"
         data-slot="prompt-field-mirror"
         className={withTextRole(
@@ -76,7 +88,16 @@ function PromptFieldTextarea({
       </div>
       <InputGroupTextarea
         size="prompt"
-        className={cn("relative text-transparent caret-foreground", className)}
+        className={cn(
+          "relative max-h-[40vh] overflow-y-auto text-transparent caret-foreground",
+          className,
+        )}
+        onScroll={(event) => {
+          if (mirrorRef.current !== null) {
+            mirrorRef.current.scrollTop = event.currentTarget.scrollTop;
+          }
+          onScroll?.(event);
+        }}
         {...props}
       />
     </>
@@ -93,7 +114,7 @@ function PromptFieldList({
       role="listbox"
       data-slot="prompt-field-list"
       className={cn(
-        "absolute top-9.5 left-3 z-20 [position-anchor:--prompt-token] supports-[top:anchor(bottom)]:top-[calc(anchor(bottom,--spacing(8.25))+(--spacing(1.25)))] max-h-74 w-[440px] max-w-[calc(100%-1.5rem)] animate-in overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg duration-100 fade-in-0 zoom-in-95",
+        "absolute top-9.5 left-3 z-20 [position-anchor:--prompt-token] [position-visibility:anchors-visible] supports-[top:anchor(bottom)]:top-[calc(anchor(bottom,--spacing(8.25))+(--spacing(1.25)))] max-h-74 w-[440px] max-w-[calc(100%-1.5rem)] animate-in overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg duration-100 fade-in-0 zoom-in-95",
         className,
       )}
       {...props}

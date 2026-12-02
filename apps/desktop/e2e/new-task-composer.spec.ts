@@ -331,7 +331,7 @@ test("the text behind the prompt has the prompt's metrics and breaks its lines a
           });
           mirror.style.bottom = "auto";
           const lines = {
-            field: field.offsetHeight,
+            field: field.scrollHeight,
             mirror: mirror.offsetHeight,
             width: { field: field.clientWidth, mirror: mirror.clientWidth },
           };

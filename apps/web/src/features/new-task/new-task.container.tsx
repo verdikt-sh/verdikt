@@ -5,6 +5,7 @@ import { useCreateTask } from "~/api/task.mutations";
 import { PageHeader } from "~/components/app-shell/page";
 import { NewTaskUnavailable } from "~/features/new-task/components/new-task-unavailable";
 import { PromptBlock } from "~/features/new-task/components/prompt-block";
+import { PromptStage } from "~/features/new-task/components/prompt-stage";
 import { useComposer } from "~/features/new-task/hooks/use-composer";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
@@ -50,26 +51,23 @@ function NewTaskForm() {
   });
 
   return (
-    <div className="flex flex-1 items-start justify-center overflow-y-auto px-8 pt-welcome">
-      <div className="w-full max-w-170 pb-16">
-        <div className="text-center">
-          <PageHeader scale="prompt" title="What are we working on?" />
-        </div>
-        <PromptBlock
-          prompt={prompt}
-          onPromptChange={draft.change}
-          skills={composer.skills.skills}
-          onSkillListOpen={composer.skills.reread}
-          pathOfFile={pathOfFile}
-          onNoPath={() => {
-            notify("DROP.NO_PATH");
-          }}
-          canLaunch={composer.canLaunch}
-          onLaunch={composer.launch}
-          menus={composer.menus}
-        />
-        {composer.note}
-      </div>
-    </div>
+    <PromptStage
+      header={<PageHeader scale="prompt" title="What are we working on?" />}
+    >
+      <PromptBlock
+        prompt={prompt}
+        onPromptChange={draft.change}
+        skills={composer.skills.skills}
+        onSkillListOpen={composer.skills.reread}
+        pathOfFile={pathOfFile}
+        onNoPath={() => {
+          notify("DROP.NO_PATH");
+        }}
+        canLaunch={composer.canLaunch}
+        onLaunch={composer.launch}
+        menus={composer.menus}
+      />
+      {composer.note}
+    </PromptStage>
   );
 }

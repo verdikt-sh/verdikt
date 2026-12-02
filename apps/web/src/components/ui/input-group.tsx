@@ -156,7 +156,7 @@ function InputGroupInput({
 }
 
 const INPUT_GROUP_PROMPT_TEXT_BOX =
-  "px-4 pt-3.5 pb-2 wrap-break-word whitespace-pre-wrap";
+  "px-4 pt-3.5 pb-2 wrap-break-word whitespace-pre-wrap [scrollbar-gutter:stable]";
 
 const inputGroupTextareaVariants = cva(
   "flex-1 resize-none rounded-none border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 disabled:bg-transparent aria-invalid:ring-0 dark:bg-transparent dark:disabled:bg-transparent",

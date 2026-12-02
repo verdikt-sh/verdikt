@@ -183,7 +183,6 @@
   --color-document-markdown: var(--document-markdown);
   --color-document-html: var(--document-html);
 
-  --spacing-welcome: 12vh;
   --spacing-notice: 14vh;
   --spacing-reader-column: 680px;
   --spacing-toc-column: 212px;
