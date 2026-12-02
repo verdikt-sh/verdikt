@@ -1,0 +1,10 @@
+# Orca reads this file when it creates or archives a worktree of this repo.
+# Reference: https://github.com/stablyai/orca/blob/main/docs/site/content/docs/model/orca-yaml.mdx
+scripts:
+  # Runs in the new worktree; the agent waits for it, so it starts with dependencies installed.
+  setup: |
+    pnpm install
+  # Runs in the worktree before Orca removes it: stops its Docker stack and drops its volumes.
+  archive: |
+    pnpm worktree:down
+setupAgentStartupPolicy: wait-for-setup
