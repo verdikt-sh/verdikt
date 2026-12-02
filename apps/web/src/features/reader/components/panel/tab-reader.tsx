@@ -1,6 +1,6 @@
 import type { FileContent } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useCommentThreads } from "~/api/comment.queries";
 import {
@@ -46,6 +46,7 @@ import type {
   ReaderLinks,
   ReaderSource,
 } from "~/features/reader/lib/reader-document";
+import { useCloseWithin } from "~/hooks/use-close";
 import {
   useCommentDraft,
   useCommentViewActions,
@@ -56,9 +57,8 @@ import { useShortcut } from "~/hooks/use-shortcut";
 import { formatAge } from "~/lib/age";
 import type { AnchoredThread } from "~/lib/comment-anchor";
 import { outdatedThreads } from "~/lib/comment-threads";
-import { documentFrameUrl, hostPlatform } from "~/lib/host";
+import { documentFrameUrl } from "~/lib/host";
 import { MESSAGES } from "~/lib/messages";
-import { pressesShortcut } from "~/lib/shortcut-keys";
 import { terminalHasFocus } from "~/lib/terminal-focus";
 
 type TabReaderProps = {
@@ -265,15 +265,6 @@ function NotLoaded({
   );
 }
 
-function closesFind(event: KeyboardEvent): boolean {
-  return (
-    hostPlatform !== null &&
-    !event.defaultPrevented &&
-    !event.isComposing &&
-    pressesShortcut(event, { id: "close", platform: hostPlatform })
-  );
-}
-
 export function TabReader({
   taskId,
   path,
@@ -286,14 +277,14 @@ export function TabReader({
   links,
   actions,
 }: TabReaderProps) {
-  const root = useRef<HTMLDivElement>(null);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const file = useFileContent({ taskId, path }, source);
   useEffect(() => {
     if (!focusOnShow) return;
-    root.current
+    root
       ?.querySelector<HTMLElement>('[role="document"]')
       ?.focus({ preventScroll: true });
-  }, [focusOnShow]);
+  }, [focusOnShow, root]);
   const openFile = useOpenFile(taskId);
   const copy = useReaderCopy({
     taskId,
@@ -309,10 +300,15 @@ export function TabReader({
   });
   const closeFind = () => {
     bar.close();
-    root.current
+    root
       ?.querySelector<HTMLElement>('[role="document"]')
       ?.focus({ preventScroll: true });
   };
+  useCloseWithin(root, (event) => {
+    if (!bar.open) return;
+    event.preventDefault();
+    closeFind();
+  });
   const slot = useCommentsSlot();
   const [menuHost, setMenuHost] = useState<HTMLElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -375,16 +371,7 @@ export function TabReader({
   };
   return (
     <FindProvider value={bar.state}>
-      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape bubbles here from the tab's own controls, all keyboard-reachable, to close the find bar */}
-      <div
-        ref={root}
-        className="flex min-h-0 flex-1 flex-col"
-        onKeyDown={(event) => {
-          if (!bar.open || !closesFind(event.nativeEvent)) return;
-          event.preventDefault();
-          closeFind();
-        }}
-      >
+      <div ref={setRoot} className="flex min-h-0 flex-1 flex-col">
         <ReaderHeader
           path={path}
           kind={read.kind}

@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
-import { useClose } from "~/hooks/use-close";
+import { useClose, useCloseWithin } from "~/hooks/use-close";
 
 vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
 
@@ -120,4 +120,73 @@ it("leaves a layer's Esc that a menu or a drag handled before it", () => {
   });
 
   expect(onLayerClose).not.toHaveBeenCalled();
+});
+
+function escapeFrom(target: EventTarget): void {
+  act(() => {
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        code: "Escape",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+}
+
+function areaInPage(): { area: HTMLElement; inside: HTMLElement } {
+  const area = document.createElement("div");
+  const inside = document.createElement("button");
+  area.append(inside);
+  document.body.append(area);
+  onTestFinished(() => {
+    area.remove();
+  });
+  return { area, inside };
+}
+
+it("closes an area on Esc pressed inside it, and leaves an Esc pressed outside", () => {
+  const { area, inside } = areaInPage();
+  const onClose = vi.fn();
+  renderHook(() => {
+    useCloseWithin(area, onClose);
+  });
+
+  escapeFrom(document.body);
+  expect(onClose).not.toHaveBeenCalled();
+
+  escapeFrom(inside);
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("lets an area take Esc before the layer it sits in, and a handler inside it before the area", () => {
+  const { area, inside } = areaInPage();
+  const onLayerClose = vi.fn();
+  const onAreaClose = vi.fn((event: KeyboardEvent) => {
+    event.preventDefault();
+  });
+  renderHook(() => {
+    useClose(onLayerClose, { layer: true });
+    useCloseWithin(area, onAreaClose);
+  });
+
+  escapeFrom(inside);
+  expect(onAreaClose).toHaveBeenCalledOnce();
+  expect(onLayerClose).not.toHaveBeenCalled();
+
+  area.addEventListener("keydown", handledFirst);
+  escapeFrom(inside);
+  expect(onAreaClose).toHaveBeenCalledOnce();
+});
+
+it("listens nowhere while the area is not mounted", () => {
+  const onClose = vi.fn();
+  renderHook(() => {
+    useCloseWithin(null, onClose);
+  });
+
+  escapeFrom(document.body);
+
+  expect(onClose).not.toHaveBeenCalled();
 });
