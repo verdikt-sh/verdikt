@@ -80,7 +80,7 @@ function highlighted(scope: Page | FrameLocator, name: string) {
     .evaluate((_, highlight) => CSS.highlights.get(highlight)?.size ?? 0, name);
 }
 
-test("⌘F finds in the rendered .md, counts what is off screen, steps, wraps, and closes on Esc without leaving the full page", async () => {
+test("⌘F finds in the rendered .md, counts what is off screen, steps, wraps, and closes on Esc from the field or the text without leaving the full page", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -109,6 +109,16 @@ test("⌘F finds in the rendered .md, counts what is off screen, steps, wraps, a
       await expect(bar(page)).toContainText("No results");
 
       await field(page).press("Escape");
+      await expect(bar(page)).toBeHidden();
+      await expect(fullPageButton(page)).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+
+      await openFind(app, page);
+      await reader(page, "research.md").click();
+      await expect(field(page)).not.toBeFocused();
+      await page.keyboard.press("Escape");
       await expect(bar(page)).toBeHidden();
       await expect(fullPageButton(page)).toHaveAttribute(
         "aria-pressed",

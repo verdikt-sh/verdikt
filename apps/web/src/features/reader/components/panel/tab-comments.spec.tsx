@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useCommentThreads } from "~/api/comment.queries";
 import { useCommentSurface } from "~/components/app-shell/comment-surface";
 import { TooltipProvider } from "~/components/ui/tooltip";
+import { CommentField } from "~/features/comments/components/thread/comment-field";
 import { CommentsSlotProvider } from "~/features/reader/components/panel/comments-slot";
 import { TabReader } from "~/features/reader/components/panel/tab-reader";
 import { createEngineHandler } from "~/features/reader/lib/engine/engine-handler";
@@ -245,6 +246,34 @@ it("reads no thread when the route gives no comments", async () => {
   await screen.findByRole("heading", { name: "Plan" });
   expect(host.listThreads).not.toHaveBeenCalled();
   expect(painted.has("reader-comment")).toBe(false);
+});
+
+it("leaves Escape to a comment being written while the find bar is open", async () => {
+  const onCancel = vi.fn();
+  render(
+    tabOf("plan.md", {
+      slot: (
+        <CommentField
+          docKey="plan.md"
+          field="reply"
+          label="Reply"
+          placeholder="Reply"
+          submit="Send"
+          onSubmit={() => undefined}
+          onCancel={onCancel}
+        />
+      ),
+    }),
+  );
+  await screen.findByRole("heading", { name: "Plan" });
+  fireEvent.click(screen.getByRole("button", { name: "Find in document" }));
+  const reply = screen.getByRole("textbox", { name: "Reply" });
+  reply.focus();
+
+  fireEvent.keyDown(reply, { key: "Escape" });
+
+  expect(onCancel).toHaveBeenCalledOnce();
+  expect(screen.getByRole("search")).toBeInTheDocument();
 });
 
 function DraftProbe() {

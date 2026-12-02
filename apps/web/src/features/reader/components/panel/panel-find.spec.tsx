@@ -281,6 +281,42 @@ describe("Find in the reader", () => {
     ).toBeInTheDocument();
   });
 
+  it("closes on Escape from the document and the header too, and gives the focus back to the document", async () => {
+    openPanel(PLAN_PATH);
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+    const reader = screen.getByRole("document");
+    const button = screen.getByRole("button", { name: "Find in document" });
+
+    press("find");
+    reader.focus();
+    const notPrevented = fireEvent.keyDown(reader, { key: "Escape" });
+
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+    expect(notPrevented).toBe(false);
+    expect(reader).toHaveFocus();
+
+    press("find");
+    button.focus();
+    fireEvent.keyDown(button, { key: "Escape" });
+
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+    expect(reader).toHaveFocus();
+  });
+
+  it("leaves Escape to whatever took it first while the bar is open", async () => {
+    openPanel(PLAN_PATH);
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+    const reader = screen.getByRole("document");
+    press("find");
+    reader.addEventListener("keydown", (event) => {
+      event.preventDefault();
+    });
+
+    fireEvent.keyDown(reader, { key: "Escape" });
+
+    expect(screen.getByRole("search")).toBeInTheDocument();
+  });
+
   it("opens and closes from the header button, and selects the field again on a second shortcut", async () => {
     openPanel(PLAN_PATH);
     await screen.findByRole("heading", { level: 1, name: "The plan" });
