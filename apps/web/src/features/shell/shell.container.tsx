@@ -70,6 +70,7 @@ export function ShellContainer({
   const mode = rightPanelMode({ taskId, tabs: panel.tabs, list });
   const layout = usePanelLayout({ mode, width: panel.width });
   const reading = mode === "reading";
+  const rightHidden = mode !== "none" && layout.folded.right;
   const { fullPage } = panel;
 
   const sidePanel = (
@@ -184,7 +185,7 @@ export function ShellContainer({
                   title={title}
                   folded={{
                     sidebar: isFolded(layout.sidebarWidth),
-                    right: list && layout.folded.right,
+                    right: rightHidden,
                   }}
                   onShow={show}
                 />
@@ -215,7 +216,7 @@ export function ShellContainer({
             }}
           />
         )}
-        {list && layout.folded.right && (
+        {rightHidden && (
           <ReopenHandle
             side="right"
             onOpen={() => {
