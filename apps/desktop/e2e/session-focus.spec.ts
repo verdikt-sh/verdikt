@@ -8,7 +8,7 @@ import {
 import { alive, hardKill, reportedArgv } from "@repo/host/test/process-probe";
 
 import { fakeClaudeState } from "./fake-claude.js";
-import { withApp } from "./launch-app.js";
+import { LINUX_TAG, withApp } from "./launch-app.js";
 import {
   addGitRepository,
   openNewTask,
@@ -121,22 +121,26 @@ test("Tab and Shift+Tab typed in the terminal go to claude alone, and the focus 
   );
 });
 
-test("Shift+Enter typed in the terminal reaches claude as a new line, and Enter as a return", async () => {
-  await withApp(
-    test.info().outputPath("user-data"),
-    async (app) => {
-      const page = await app.firstWindow();
-      await startSession(app, page);
+test(
+  "Shift+Enter typed in the terminal reaches claude as a new line, and Enter as a return",
+  { tag: LINUX_TAG },
+  async () => {
+    await withApp(
+      test.info().outputPath("user-data"),
+      async (app) => {
+        const page = await app.firstWindow();
+        await startSession(app, page);
 
-      await page.keyboard.press("Shift+Enter");
-      await expectTerminalText(page, "bytes:1b0d");
+        await page.keyboard.press("Shift+Enter");
+        await expectTerminalText(page, "bytes:1b0d");
 
-      await page.keyboard.press("Enter");
-      await expectTerminalText(page, "bytes:0d");
-    },
-    { env: { FAKE_AGENT_MODE: "bytes" } },
-  );
-});
+        await page.keyboard.press("Enter");
+        await expectTerminalText(page, "bytes:0d");
+      },
+      { env: { FAKE_AGENT_MODE: "bytes" } },
+    );
+  },
+);
 
 test("Esc and U typed in the terminal go to claude, never to the page, and the focus stays in the terminal", async () => {
   await withApp(
