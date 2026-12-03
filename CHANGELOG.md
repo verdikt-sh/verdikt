@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.2](https://github.com/verdikt-sh/verdikt/compare/v0.2.1...v0.2.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **command-menu:** run the best match on an early Enter and keep the keys typed right after ⌘K ([#74](https://github.com/verdikt-sh/verdikt/issues/74)) ([789b2ed](https://github.com/verdikt-sh/verdikt/commit/789b2ed77b170f14b0c429b745e69d4f078886da))
+* **new-task:** center the prompt and cap its height on both screens ([#77](https://github.com/verdikt-sh/verdikt/issues/77)) ([bf48b4d](https://github.com/verdikt-sh/verdikt/commit/bf48b4dd45cc29701f66a8af5cfbd4715968c9a6))
+* **new-task:** keep the Fast toggle's label short when it is on ([#78](https://github.com/verdikt-sh/verdikt/issues/78)) ([7b495b9](https://github.com/verdikt-sh/verdikt/commit/7b495b9b9bed9ee78f761d192432c5088a0ac760))
+* **reader:** close the find bar on Escape from anywhere in the document's tab ([#83](https://github.com/verdikt-sh/verdikt/issues/83)) ([4b10170](https://github.com/verdikt-sh/verdikt/commit/4b1017037082404b68b23b356ae8d873569badf1))
+* **reader:** list a picked-up task's documents in its panel while no tab is open ([#72](https://github.com/verdikt-sh/verdikt/issues/72)) ([6f1a2cb](https://github.com/verdikt-sh/verdikt/commit/6f1a2cb792d325ca44d69489c58671dfa2f528e2))
+* **reader:** toggle a comment thread from a click on its highlighted passage ([#84](https://github.com/verdikt-sh/verdikt/issues/84)) ([866791c](https://github.com/verdikt-sh/verdikt/commit/866791c43cb8d245b11f69ddfda65b551235885d))
+* **settings:** list only the repositories with a trusted script under Repositories you trust ([#80](https://github.com/verdikt-sh/verdikt/issues/80)) ([ea4216a](https://github.com/verdikt-sh/verdikt/commit/ea4216adda3c1011fbb5cfff369c8bf6af81873a))
+* **settings:** scroll the text given to agents inside its box, not the page ([#79](https://github.com/verdikt-sh/verdikt/issues/79)) ([56f1676](https://github.com/verdikt-sh/verdikt/commit/56f1676121144764162e1d4d2e3d370726f07a18))
+* **shell:** keep Show right panel on a task page whose hidden panel reads a document ([#81](https://github.com/verdikt-sh/verdikt/issues/81)) ([22d0bae](https://github.com/verdikt-sh/verdikt/commit/22d0bae14c3ef65f788af998f938a1d724a95964))
+* **sync:** forget the left organisation's pokes when another one is attached ([#71](https://github.com/verdikt-sh/verdikt/issues/71)) ([4f29350](https://github.com/verdikt-sh/verdikt/commit/4f293506dcfc4288430136c593955c9511825a2a))
+* **task-view:** show a picked-up task's On or Off state and its Turn off ([#82](https://github.com/verdikt-sh/verdikt/issues/82)) ([f2a3ad5](https://github.com/verdikt-sh/verdikt/commit/f2a3ad59ff43b945281f0e297e54d45779fc1788))
+* **terminal:** keep the same grid and cell size on every screen ([#73](https://github.com/verdikt-sh/verdikt/issues/73)) ([0e7098f](https://github.com/verdikt-sh/verdikt/commit/0e7098fe275690f4b5c29ef102d4c5c4db171a46))
+
 ## [0.2.1](https://github.com/verdikt-sh/verdikt/compare/v0.2.0...v0.2.1) (2026-12-01)
 
 
