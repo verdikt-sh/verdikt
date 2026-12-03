@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import { CommentBody } from "~/features/comments/components/comment-body";
 import { CommentField } from "~/features/comments/components/thread/comment-field";
 import { useCommentViewActions } from "~/hooks/use-comment-view";
 import { formatAge } from "~/lib/age";
@@ -143,7 +144,7 @@ export function CommentRow({
         <p
           className={`mt-0.5 pl-7 text-body whitespace-pre-wrap ${expanded ? "" : "line-clamp-3"}`}
         >
-          {comment.body}
+          <CommentBody body={comment.body} links={expanded} />
         </p>
       )}
     </div>

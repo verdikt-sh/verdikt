@@ -563,3 +563,44 @@ it.each<{
     screen.getByRole("article", { name: 'Comment thread on "the plan"' }),
   ).toHaveAttribute("data-lift", lift);
 });
+
+const FORMATTED = threadOf([
+  {
+    ...commentOf({
+      id: "c1",
+      name: "Ada",
+      body: "Rename `ad_legal_notice_not_accepted`, **now**, _see_ [the spec](https://example.com/spec)",
+    }),
+    author: { id: ADA_ID, name: "Ada" },
+  },
+]);
+
+it("renders a comment's inline Markdown as a document does, and edits its source", () => {
+  render(
+    cardOf({ docKey: "task\nformatted.md", expanded: true, thread: FORMATTED }),
+  );
+
+  const card = screen.getByRole("article");
+  expect(within(card).getByText("ad_legal_notice_not_accepted").tagName).toBe(
+    "CODE",
+  );
+  expect(within(card).getByText("now").tagName).toBe("STRONG");
+  expect(within(card).getByText("see").tagName).toBe("EM");
+  const link = within(card).getByRole("link", { name: "the spec" });
+  expect(link).toHaveAttribute("href", "https://example.com/spec");
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(card).not.toHaveTextContent("`");
+
+  openMenu();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+  expect(screen.getByRole("textbox", { name: "Edit comment" })).toHaveValue(
+    "Rename `ad_legal_notice_not_accepted`, **now**, _see_ [the spec](https://example.com/spec)",
+  );
+});
+
+it("keeps a collapsed card's links as text, so Tab never lands under its cover", () => {
+  render(cardOf({ expanded: false, thread: FORMATTED }));
+
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  expect(screen.getByText("the spec").tagName).toBe("SPAN");
+});

@@ -1,5 +1,5 @@
 import { frontmatterOf } from "~/features/reader/lib/markdown/frontmatter";
-import { markdownParser } from "~/features/reader/lib/markdown/markdown-parser";
+import { markdownParser } from "~/lib/markdown-parser";
 
 const parser = markdownParser();
 

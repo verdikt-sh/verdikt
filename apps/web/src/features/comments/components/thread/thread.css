@@ -1,10 +1,13 @@
 @reference "../../../../index.css";
 @source "./";
 @source "../menu";
+@source "../comment-body.tsx";
 @source "../../../../components/ui/badge.tsx";
 @source "../../../../components/ui/button.tsx";
 @source "../../../../components/ui/card.tsx";
 @source "../../../../components/ui/dropdown-menu.tsx";
+@source "../../../../components/ui/external-link.tsx";
+@source "../../../../components/ui/inline-code.tsx";
 @source "../../../../components/ui/input-group.tsx";
 @source "../../../../components/ui/textarea.tsx";
 @source "../../../../components/member-avatar.tsx";

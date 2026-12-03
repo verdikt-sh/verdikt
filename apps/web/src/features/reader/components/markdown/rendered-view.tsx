@@ -63,6 +63,7 @@ import {
   reportedAnchor,
 } from "~/features/reader/lib/reading/current-anchor";
 import type { AnchorCapture } from "~/lib/comment-anchor";
+import { isOutsideLink } from "~/lib/open-outside";
 
 type RenderedViewProps = {
   name: string;
@@ -108,8 +109,6 @@ const TOP = 44;
 const BOTTOM = 96;
 const OUTLINED_WIDTH = 868;
 const ANCHOR_DELAY = 160;
-const OUTSIDE = /^(?:https?:|mailto:)/i;
-
 const OUTLINED_LIST =
   "relative min-h-0 flex-1 overflow-y-auto pr-8 pl-6 outline-none [overflow-anchor:none]";
 const RAIL_LIST =
@@ -290,7 +289,7 @@ export function RenderedView({
     if (href.startsWith("#")) {
       const anchor = decodeURIComponent(href.slice(1));
       if (blockOf(parsed, anchor) !== null) pick(anchor);
-    } else if (OUTSIDE.test(href)) {
+    } else if (isOutsideLink(href)) {
       links.onOpenLink(href);
     }
   });
