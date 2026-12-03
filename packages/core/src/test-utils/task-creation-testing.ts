@@ -118,6 +118,7 @@ export function realGitAndDisk({
       agentEnvironment: (extra) => ({ PATH: path, ...env, ...extra }),
     },
     logger: new FakeLoggerAdapter(),
+    needsDeveloperTools: false,
   });
   return [
     { provide: GIT_PORT, useValue: git },

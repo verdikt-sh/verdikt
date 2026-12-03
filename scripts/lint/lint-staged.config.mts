@@ -27,7 +27,7 @@ const KNIP_INPUT = /(?:^|\/)package\.json$|\.[cm]?[jt]sx?$/u;
 
 function knipCommands(files: readonly string[]): string[] {
   return files.some((file) => KNIP_INPUT.test(file))
-    ? ["pnpm -s lint:knip"]
+    ? ["pnpm --loglevel silent lint:knip"]
     : [];
 }
 

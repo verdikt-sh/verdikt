@@ -69,6 +69,7 @@ async function onDisk(): Promise<World> {
       }),
     },
     logger: new FakeLoggerAdapter(),
+    needsDeveloperTools: false,
   });
   const executable = (await port.locate(SETUP_ENV.PATH)) ?? "git";
   return {

@@ -8,6 +8,7 @@ import {
   mergePaths,
   withoutAgentSession,
 } from "@repo/core/libs/process/shell-environment";
+import type { HostPlatform } from "@repo/core/modules/config/config.config";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -29,6 +30,11 @@ export interface ShellEnvironmentState {
   source: "launch" | "shell";
   attempts: ShellReadAttempt[];
 }
+
+export const LAST_RESORT_SHELLS: Record<HostPlatform, string> = {
+  darwin: "/bin/zsh",
+  linux: "/bin/sh",
+};
 
 const READ_MODES: ShellReadMode[] = ["interactive", "login"];
 const READ_TIMEOUT_MS = 30_000;
@@ -97,6 +103,13 @@ export class ShellEnvironmentService implements OnApplicationBootstrap {
       PATH: mergePaths(shell.PATH, launchEnv.PATH, knownPaths(home)),
       ...extra,
     };
+  }
+
+  public loginShell(): string {
+    return (
+      this.agentEnvironment({}).SHELL ??
+      LAST_RESORT_SHELLS[this.config.getHostPlatform()]
+    );
   }
 
   private begin(): void {

@@ -285,6 +285,15 @@ function moduleLayout(home: string, modules: string): Sample[] {
       silent: [],
     },
     {
+      guards: "a service reads the platform itself",
+      path: `${home}/services/lint-fixture-platform/lint-fixture-platform.service.ts`,
+      source: lines(
+        `export const lintFixtureShell = process.platform === "darwin" ? "/bin/zsh" : "/bin/sh";`,
+      ),
+      fires: ["verdikt-core/reads-the-platform-only-in-config"],
+      silent: [],
+    },
+    {
       guards: "a module reads the types of another module's port",
       path: `${home}/services/lint-fixture-port-type/lint-fixture-port-type.service.ts`,
       source: lines(

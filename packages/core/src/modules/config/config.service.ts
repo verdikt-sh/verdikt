@@ -5,6 +5,8 @@ import {
   type ReleaseChannel,
   type CoreEnvironmentKey,
   type CoreEnvironmentVariables,
+  type HostPlatform,
+  hostPlatformOf,
   isLogLevel,
   type LogLevel,
 } from "@repo/core/modules/config/config.config";
@@ -55,6 +57,10 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
 
   public getSqlitePath(): string {
     return this.readRequired("VERDIKT_DB_PATH");
+  }
+
+  public getHostPlatform(): HostPlatform {
+    return hostPlatformOf(process.platform);
   }
 
   public getAdapterMode(): "native" | "fake" {

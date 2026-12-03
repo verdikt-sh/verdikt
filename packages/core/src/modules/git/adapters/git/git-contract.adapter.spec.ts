@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import {
   chmod,
   mkdir,
@@ -93,6 +94,35 @@ const HOOK_EVENTS = [
   "post-index-change",
 ];
 
+function foldsCase(): boolean {
+  const folder = mkdtempSync(join(tmpdir(), "verdikt-case-"));
+  try {
+    writeFileSync(join(folder, "a"), "");
+    return existsSync(join(folder, "A"));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+const DISK_FOLDS_CASE = foldsCase();
+
+const USAGE_ERROR = 129;
+
+function runsConfigHooks(): boolean {
+  const folder = mkdtempSync(join(tmpdir(), "verdikt-hooks-"));
+  try {
+    spawnSync("git", ["init", "--quiet"], { cwd: folder });
+    const listed = spawnSync("git", ["hook", "list", "pre-commit"], {
+      cwd: folder,
+    });
+    return listed.status !== USAGE_ERROR;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+const CONFIG_HOOKS = runsConfigHooks();
+
 async function script(path: string, body: string): Promise<void> {
   await writeFile(path, `#!/bin/sh\n${body}\n`);
   await chmod(path, 0o755);
@@ -150,6 +180,7 @@ async function onDisk(): Promise<World> {
     processes: bed.service,
     shell,
     logger: new FakeLoggerAdapter(),
+    needsDeveloperTools: false,
   });
   return {
     port,
@@ -506,16 +537,32 @@ describe.each([
     ).resolves.toBe("path-taken");
   });
 
+  it.skipIf(create === onDisk && !DISK_FOLDS_CASE)(
+    "says the branch is unavailable when the branch exists in another case",
+    async () => {
+      const root = await repository();
+      await world.branch(root, "Ada/Shout");
+
+      await expect(
+        world.port.addWorktree({
+          git: world.git,
+          root,
+          path: world.place("unavailable-ada-shout"),
+          branch: "ada/shout",
+          base: "main",
+          lockReason: "verdikt:1",
+          create: true,
+          force: false,
+        }),
+      ).resolves.toBe("branch-unavailable");
+    },
+  );
+
   it.each([
     {
       why: "the branch exists",
       existing: "ada/taken-branch",
       wanted: "ada/taken-branch",
-    },
-    {
-      why: "the branch exists in another case",
-      existing: "Ada/Shout",
-      wanted: "ada/shout",
     },
     {
       why: "a branch named after its first part exists",
@@ -571,7 +618,7 @@ describe("CliGitAdapter on this Mac's git", () => {
     git(root, "diff");
     expect(await marked(markers)).toEqual(
       expect.arrayContaining([
-        "config-hook",
+        ...(CONFIG_HOOKS ? ["config-hook"] : []),
         "filter",
         "fsmonitor",
         "post-commit",

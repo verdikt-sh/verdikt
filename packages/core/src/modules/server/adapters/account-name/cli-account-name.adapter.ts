@@ -1,17 +1,23 @@
 import { userInfo } from "node:os";
 
+import type { HostPlatform } from "@repo/core/modules/config/config.config";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type { ProcessService } from "@repo/core/modules/process/process.service";
 import type { AccountNamePort } from "@repo/core/modules/server/adapters/account-name/account-name.port";
 
 const ID = "/usr/bin/id";
 const READ_TIMEOUT_MS = 1000;
+const ID_READS_FULL_NAME: Record<HostPlatform, boolean> = {
+  darwin: true,
+  linux: false,
+};
 
 export interface CliAccountNameOptions {
   processes: Pick<ProcessService, "readOutput">;
   logger: Pick<LoggerPort, "warn">;
   userName?: () => string;
   timeoutMs?: number;
+  platform: HostPlatform;
 }
 
 export class CliAccountNameAdapter implements AccountNamePort {
@@ -22,6 +28,9 @@ export class CliAccountNameAdapter implements AccountNamePort {
   }
 
   private async readFullName(): Promise<string | null> {
+    if (!ID_READS_FULL_NAME[this.options.platform]) {
+      return null;
+    }
     try {
       const { exit, output } = await this.options.processes.readOutput({
         owner: { kind: "account-name", id: "full-name" },

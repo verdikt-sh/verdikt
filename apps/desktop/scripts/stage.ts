@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -7,7 +8,6 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -23,10 +23,18 @@ import {
 } from "./lib/source-maps.js";
 
 const NATIVE_MODULES = ["better-sqlite3", "node-pty"];
-const EXECUTABLE_HELPERS = [
-  "node-pty/prebuilds/{target}/spawn-helper",
-  "@vscode/ripgrep-{target}/bin/rg",
-];
+const EXECUTABLE_HELPERS: Readonly<Partial<Record<string, readonly string[]>>> =
+  {
+    darwin: [
+      "node-pty/prebuilds/{target}/spawn-helper",
+      "@vscode/ripgrep-{target}/bin/rg",
+    ],
+    linux: ["@vscode/ripgrep-{target}/bin/rg"],
+  };
+const LIBC: Readonly<Partial<Record<string, string>>> = {
+  darwin: "/usr/lib/libSystem.B.dylib",
+  linux: "libc.so.6",
+};
 const EXECUTABLE_MODE = 0o755;
 const RUNTIME_ENTRIES = ["package.json", "lib", "build/Release", "LICENSE"];
 const KOFFI_ENTRIES = [
@@ -52,7 +60,7 @@ const PLAIN_MODULES: readonly PlainModule[] = [
   { name: "@vscode/ripgrep", requiredBy: null },
 ];
 const PLATFORM_MODULES: readonly PlainModule[] = [
-  { name: "@parcel/watcher-{target}", requiredBy: "@parcel/watcher" },
+  { name: "@parcel/watcher-{target}{libc}", requiredBy: "@parcel/watcher" },
   { name: "@vscode/ripgrep-{target}", requiredBy: "@vscode/ripgrep" },
 ];
 
@@ -63,6 +71,12 @@ const webOut = join(distDir, "web");
 const webDist = join(appDir, "..", "web", "dist");
 const platform = process.env.VERDIKT_TARGET_PLATFORM ?? process.platform;
 const arch = process.env.VERDIKT_TARGET_ARCH ?? process.arch;
+const libcSuffix = platform === "linux" ? "-glibc" : "";
+const executableHelpers = EXECUTABLE_HELPERS[platform] ?? [];
+const libc = LIBC[platform] ?? null;
+if (libc === null) {
+  throw new Error(`staging for ${platform} is not supported`);
+}
 
 const requireFromApp = createRequire(join(appDir, "package.json"));
 const hostDir = dirname(requireFromApp.resolve("@repo/host/package.json"));
@@ -110,8 +124,8 @@ function stageNativeModule(name: string): string {
   return `${name}@${version}`;
 }
 
-function checkExecutableHelpers(): void {
-  for (const helper of EXECUTABLE_HELPERS) {
+function makeHelpersExecutable(): void {
+  for (const helper of executableHelpers) {
     const path = join(
       hostOut,
       "node_modules",
@@ -120,12 +134,7 @@ function checkExecutableHelpers(): void {
     if (!existsSync(path)) {
       throw new Error(`missing ${path} after staging`);
     }
-    const mode = statSync(path).mode % 0o1000;
-    if (mode !== EXECUTABLE_MODE) {
-      throw new Error(
-        `${path} has mode ${mode.toString(8)}, expected ${EXECUTABLE_MODE.toString(8)}`,
-      );
-    }
+    chmodSync(path, EXECUTABLE_MODE);
   }
 }
 
@@ -161,7 +170,9 @@ function stagePlainModules(): string[] {
   const modules = [
     ...PLAIN_MODULES,
     ...PLATFORM_MODULES.map(({ name, requiredBy }) => ({
-      name: name.replace("{target}", `${platform}-${arch}`),
+      name: name
+        .replace("{target}", `${platform}-${arch}`)
+        .replace("{libc}", libcSuffix),
       requiredBy,
     })),
   ];
@@ -214,7 +225,7 @@ function verifyNativeModules(): void {
       "db.prepare('select 1').get();",
       "db.close();",
       "const koffi = require('koffi');",
-      "koffi.load('/usr/lib/libSystem.B.dylib').func('int getpid()')();",
+      `koffi.load(${JSON.stringify(libc)}).func('int getpid()')();`,
       "const pty = require('node-pty');",
       "const term = pty.spawn('/bin/echo', ['pty round trip'], { cols: 80, rows: 24, cwd: '/', env: {} });",
       "let printed = '';",
@@ -293,7 +304,7 @@ const staged = [
   stageKoffi(),
   ...stagePlainModules(),
 ];
-checkExecutableHelpers();
+makeHelpersExecutable();
 console.log(
   `staged host bundle and ${staged.join(", ")} for ${platform}-${arch}`,
 );

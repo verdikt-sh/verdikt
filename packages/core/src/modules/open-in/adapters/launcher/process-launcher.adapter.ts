@@ -6,8 +6,6 @@ import type {
 import type { ProcessService } from "@repo/core/modules/process/process.service";
 import type { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
-const FALLBACK_SHELL = "/bin/zsh";
-
 export interface ProcessLauncherOptions {
   openBin: string;
   settleMs: number;
@@ -20,7 +18,7 @@ function isMissingProgram(error: unknown): boolean {
 export class ProcessLauncherAdapter implements LauncherPort {
   public constructor(
     private readonly processes: Pick<ProcessService, "start" | "release">,
-    private readonly shell: Pick<ShellEnvironmentService, "agentEnvironment">,
+    private readonly shell: Pick<ShellEnvironmentService, "loginShell">,
     private readonly options: ProcessLauncherOptions,
   ) {}
 
@@ -61,6 +59,6 @@ export class ProcessLauncherAdapter implements LauncherPort {
   private commandOf(plan: LaunchPlan): string {
     return plan.program === "open"
       ? this.options.openBin
-      : (this.shell.agentEnvironment({}).SHELL ?? FALLBACK_SHELL);
+      : this.shell.loginShell();
   }
 }

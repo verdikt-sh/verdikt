@@ -5,6 +5,7 @@ import {
 } from "@repo/core/modules/server/adapters/account-name/cli-account-name.adapter";
 import { FakeAccountNameAdapter } from "@repo/core/modules/server/adapters/account-name/fake-account-name.adapter";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
+import { hostPlatform } from "@repo/core/test-utils/platform-testing";
 import {
   bootProcessService,
   bootRealProcessService,
@@ -35,6 +36,7 @@ async function overId(
       processes: bed.service,
       logger,
       userName: () => "alex",
+      platform: "darwin",
       ...options,
     }),
     logger,
@@ -86,6 +88,15 @@ describe("FakeAccountNameAdapter", () => {
 });
 
 describe("CliAccountNameAdapter", () => {
+  it("answers the user name off macOS without asking id, and warns of nothing", async () => {
+    const created = await create(
+      overId((fake) => fake.answer(ID, "Alex Doe\n"), { platform: "linux" }),
+    );
+
+    await expect(created.names.read()).resolves.toBe("alex");
+    expect(created.logger.messages("warn")).toEqual([]);
+  });
+
   it("falls back on the user name when the account has no full name", async () => {
     const created = await create(overId((fake) => fake.answer(ID, "  \n")));
 
@@ -139,6 +150,7 @@ describe("CliAccountNameAdapter", () => {
         processes: bed.service,
         logger: new FakeLoggerAdapter(),
         timeoutMs: 10,
+        platform: hostPlatform(),
       }).read();
 
       expect(name?.length).toBeGreaterThan(0);
@@ -154,6 +166,7 @@ describe("CliAccountNameAdapter", () => {
       const name = await new CliAccountNameAdapter({
         processes: bed.service,
         logger: new FakeLoggerAdapter(),
+        platform: hostPlatform(),
       }).read();
 
       expect(name?.length).toBeGreaterThan(0);

@@ -85,6 +85,7 @@ export class CoreServerModule {
               : new ScutilDeviceNameAdapter({
                   processes,
                   logger: logging.child({ context: "server" }),
+                  platform: config.getHostPlatform(),
                 }),
           inject: [CoreConfigService, ProcessService, LoggingService],
         },
@@ -100,6 +101,7 @@ export class CoreServerModule {
               : new CliAccountNameAdapter({
                   processes,
                   logger: logging.child({ context: "server" }),
+                  platform: config.getHostPlatform(),
                 }),
           inject: [CoreConfigService, ProcessService, LoggingService],
         },

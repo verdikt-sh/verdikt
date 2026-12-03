@@ -48,7 +48,10 @@ class RecordingProcesses {
   }
 }
 
-function adapterOn(processes: RecordingProcesses): CliGitAdapter {
+function adapterOn(
+  processes: RecordingProcesses,
+  needsDeveloperTools = true,
+): CliGitAdapter {
   return new CliGitAdapter({
     processes,
     shell: {
@@ -56,6 +59,7 @@ function adapterOn(processes: RecordingProcesses): CliGitAdapter {
       agentEnvironment: (extra) => ({ ...INHERITED, ...extra }),
     },
     logger: new FakeLoggerAdapter(),
+    needsDeveloperTools,
   });
 }
 
@@ -772,6 +776,14 @@ describe("CliGitAdapter's developer tools", () => {
     ]);
   });
 
+  it("says yes without asking anything where the platform needs no developer tools, as Linux, where no shim stands at /usr/bin/git", async () => {
+    const processes = new RecordingProcesses();
+    const adapter = adapterOn(processes, false);
+
+    await expect(adapter.developerToolsInstalled()).resolves.toBe(true);
+    expect(processes.runs).toEqual([]);
+  });
+
   it("says no when the command cannot run at all", async () => {
     const adapter = new CliGitAdapter({
       processes: { run: () => Promise.reject(new Error("ENOENT")) },
@@ -780,6 +792,7 @@ describe("CliGitAdapter's developer tools", () => {
         agentEnvironment: (extra) => extra,
       },
       logger: new FakeLoggerAdapter(),
+      needsDeveloperTools: true,
     });
 
     await expect(adapter.developerToolsInstalled()).resolves.toBe(false);
@@ -801,6 +814,7 @@ function unlaunchable(): { adapter: CliGitAdapter; runs: RunInput[] } {
       agentEnvironment: (extra) => extra,
     },
     logger: new FakeLoggerAdapter(),
+    needsDeveloperTools: false,
   });
   return { adapter, runs };
 }
@@ -893,6 +907,7 @@ describe("CliGitAdapter against an inherited GIT_DIR", () => {
         }),
       },
       logger: new FakeLoggerAdapter(),
+      needsDeveloperTools: false,
     });
     const git = (await adapter.locate(process.env.PATH ?? "")) ?? "git";
 
