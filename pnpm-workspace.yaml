@@ -21,6 +21,15 @@ allowBuilds:
   ssh2: false
   "@parcel/watcher": false
 
+# Security fixes for transitive dependencies (Dependabot). Drop an entry once
+# its parent depends on a fixed version.
+overrides:
+  # GHSA-ghv9-86vm-4v8m: command injection on Windows batch files.
+  cross-spawn@^7.0.0: ^7.1.0
+  # GHSA-3g3m-2fjr-6pw4: archiver-utils (via testcontainers) pins glob 10 and
+  # only calls glob.sync(), which glob 13 keeps.
+  archiver-utils>glob: ^13.0.7
+
 peerDependencyRules:
   allowedVersions:
     "@typescript-eslint/project-service>typescript": "7"
