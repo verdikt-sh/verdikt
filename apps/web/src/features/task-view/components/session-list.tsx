@@ -51,35 +51,40 @@ export function SessionList({
         <span className="text-count-muted">{formatCount(sessions.length)}</span>
       }
     >
-      {sessions.length > 0 && (
-        <ul className="overflow-hidden rounded-lg border">
-          {byLatestActivity(sessions).map((session) => (
-            <li key={session.id} className="border-b last:border-b-0">
-              <SessionLine
-                taskId={taskId}
-                session={session}
-                off={taskOff || session.state === "off"}
-                now={now}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-      {ended === null ? (
-        <>
-          <NewSessionButton
-            taskId={taskId}
-            disabledReason={newSessionDisabledReason}
-          />
-          {taskOff && (
-            <p className="mt-2 text-note-muted">
-              {MESSAGES["SESSIONS.TASK_OFF"].text}
-            </p>
-          )}
-        </>
-      ) : (
-        <p className="mt-2 text-note-muted">{endedNoteOf(ended)}</p>
-      )}
+      <div className="@container/sessions">
+        {sessions.length > 0 && (
+          <ul className="divide-y overflow-hidden rounded-lg border @min-[560px]/sessions:grid @min-[560px]/sessions:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] @min-[560px]/sessions:gap-2 @min-[560px]/sessions:divide-y-0 @min-[560px]/sessions:overflow-visible @min-[560px]/sessions:rounded-none @min-[560px]/sessions:border-0">
+            {byLatestActivity(sessions).map((session) => (
+              <li
+                key={session.id}
+                className="@min-[560px]/sessions:overflow-hidden @min-[560px]/sessions:rounded-lg @min-[560px]/sessions:border"
+              >
+                <SessionLine
+                  taskId={taskId}
+                  session={session}
+                  off={taskOff || session.state === "off"}
+                  now={now}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        {ended === null ? (
+          <>
+            <NewSessionButton
+              taskId={taskId}
+              disabledReason={newSessionDisabledReason}
+            />
+            {taskOff && (
+              <p className="mt-2 text-note-muted">
+                {MESSAGES["SESSIONS.TASK_OFF"].text}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="mt-2 text-note-muted">{endedNoteOf(ended)}</p>
+        )}
+      </div>
     </PageSection>
   );
 }
@@ -138,7 +143,12 @@ function NewSessionButton({
     <Tooltip>
       <TooltipTrigger asChild>
         {disabledReason === null ? (
-          <Button asChild variant="outline" size="sm" className="mt-2 w-full">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="mt-2 w-full @min-[560px]/sessions:w-auto"
+          >
             <Link to="/tasks/$taskId/new-session" params={{ taskId }}>
               <Plus aria-hidden="true" />
               {NEW_SESSION}
@@ -148,7 +158,7 @@ function NewSessionButton({
           <Button
             variant="outline"
             size="sm"
-            className="mt-2 w-full"
+            className="mt-2 w-full @min-[560px]/sessions:w-auto"
             aria-disabled={true}
           >
             <Plus aria-hidden="true" />

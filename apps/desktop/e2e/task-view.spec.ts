@@ -235,3 +235,91 @@ test("the view lists the task's sessions beside its documents, a session opens i
     ).toBeVisible();
   });
 });
+
+type Step = "beside" | "above, two columns" | "above, one column";
+
+const CARD_GAP = 12;
+
+type Box = { x: number; y: number; width: number; height: number };
+
+type Layout = { sessions: Box; documents: Box; card: Box };
+
+function layoutOf(page: Page): Promise<Layout> {
+  return page.evaluate(() => {
+    const box = (element: Element | null | undefined): Box => {
+      if (element === null || element === undefined) {
+        throw new Error("the task view is not laid out");
+      }
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    const region = (name: string): Element | null =>
+      [...document.querySelectorAll("section")].find(
+        (section) => section.querySelector("h2")?.textContent === name,
+      ) ?? null;
+    return {
+      sessions: box(region("Sessions")),
+      documents: box(region("Documents")),
+      card: box(
+        document.querySelector(
+          '[role="list"][aria-label="Documents"] [role="listitem"]',
+        ),
+      ),
+    };
+  });
+}
+
+async function settledLayout(page: Page, width: number): Promise<Layout> {
+  await page.setViewportSize({ width, height: 820 });
+  let last = "";
+  let layout: Layout | null = null;
+  await expect
+    .poll(async () => {
+      layout = await layoutOf(page);
+      const now = JSON.stringify(layout);
+      const settled = now === last;
+      last = now;
+      return settled && (await page.evaluate(() => window.innerWidth));
+    })
+    .toBe(width);
+  if (layout === null) throw new Error(`no layout at ${width} px`);
+  return layout;
+}
+
+async function stepAt(page: Page, width: number): Promise<Step> {
+  const { sessions, documents, card } = await settledLayout(page, width);
+  const columns = Math.round(
+    (documents.width + CARD_GAP) / (card.width + CARD_GAP),
+  );
+  if (sessions.x >= documents.x + documents.width) {
+    expect(
+      columns,
+      `documents beside the sessions at ${width} px`,
+    ).toBeGreaterThanOrEqual(2);
+    return "beside";
+  }
+  expect(
+    sessions.y + sessions.height,
+    `sessions above the documents at ${width} px`,
+  ).toBeLessThanOrEqual(documents.y);
+  expect(Math.round(sessions.width), `sessions width at ${width} px`).toBe(
+    Math.round(documents.width),
+  );
+  return columns >= 2 ? "above, two columns" : "above, one column";
+}
+
+test("as the window narrows, the sessions move above the documents before the documents lose their second column", async () => {
+  await withCreatedTask(async (_app, page) => {
+    const seen: Step[] = [];
+    for (let width = 1440; width >= 560; width -= 40) {
+      seen.push(await stepAt(page, width));
+    }
+    expect(seen[0]).toBe("beside");
+    expect(seen.indexOf("beside")).toBeLessThan(
+      seen.indexOf("above, two columns"),
+    );
+    expect(seen.indexOf("above, two columns")).toBeLessThan(
+      seen.indexOf("above, one column"),
+    );
+  });
+});
