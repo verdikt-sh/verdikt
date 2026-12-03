@@ -21,6 +21,7 @@ type TerminalViewProps = {
   keep?: string;
   surface?: TerminalSurface;
   paths: OpenPath;
+  shiftEnter?: string;
 };
 
 const TERMINAL_TEXT_CLASSES = "font-mono text-body";
@@ -34,6 +35,7 @@ export function TerminalView({
   keep,
   surface = "code",
   paths,
+  shiftEnter,
 }: TerminalViewProps) {
   use(terminalFontLoaded);
   const handle = useTerminalHandle(terminalId);
@@ -48,7 +50,13 @@ export function TerminalView({
     findResults,
     find,
     stopFind,
-  } = useXterm(handle, { container, keep: keep ?? null, surface, paths });
+  } = useXterm(handle, {
+    container,
+    keep: keep ?? null,
+    surface,
+    paths,
+    shiftEnter: shiftEnter ?? null,
+  });
   return (
     <main
       ref={setRoot}

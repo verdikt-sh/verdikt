@@ -34,6 +34,7 @@ export type XtermCallbacks = {
   input(data: string): void;
   onPasteUnsafe(shown: readonly PastePart[], paste: () => void): void;
   onFindResults?(results: FindResults): void;
+  shiftEnter?(): string | null;
 } & LinkCallbacks;
 
 export type FindResults = { current: number; total: number };
@@ -226,6 +227,10 @@ export function createXterm(
         if (term.hasSelection()) {
           output.copy(term.getSelection());
         }
+      },
+      shiftEnter: () => callbacks.shiftEnter?.() ?? null,
+      send: (data) => {
+        term.input(data);
       },
     }),
   );

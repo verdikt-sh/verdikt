@@ -33,6 +33,8 @@ const FIRST_GRID: TerminalSize = { cols: 80, rows: 24 };
 
 const LABEL = "Session";
 
+const CLAUDE_CODE_NEW_LINE = "\u001B\r";
+
 function claudeOf(sessionId: string): () => Promise<TerminalHandle> {
   return async () => {
     try {
@@ -122,6 +124,7 @@ export function SessionTerminalContainer() {
         keep={sessionId}
         surface="page"
         paths={paths}
+        shiftEnter={CLAUDE_CODE_NEW_LINE}
       />
     );
   }

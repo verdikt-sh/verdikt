@@ -87,7 +87,7 @@ function create(element: HTMLElement, callbacks: XtermCallbacks): Xterm {
   return xterm;
 }
 
-function listeners() {
+function listeners(shiftEnter: string | null = null) {
   const pathLinks = { root: "/w/fix-login", open: vi.fn() };
   return {
     resize: vi.fn(async () => undefined),
@@ -96,6 +96,7 @@ function listeners() {
     onLinkHover: vi.fn(),
     onPasteUnsafe: vi.fn(),
     pathLinks: () => pathLinks,
+    shiftEnter: () => shiftEnter,
   };
 }
 
@@ -219,12 +220,13 @@ it("passes the xterm's calls to whoever shows it, and to nobody while it is kept
     () => undefined,
   );
   expect(made[0]?.callbacks.pathLinks()).toBeNull();
+  expect(made[0]?.callbacks.shiftEnter?.()).toBeNull();
   await expect(
     made[0]?.callbacks.resize({ cols: 80, rows: 24 }),
   ).resolves.toBeUndefined();
   expect(first.input).not.toHaveBeenCalled();
 
-  const second = listeners();
+  const second = listeners("\u001B\r");
   keep.takeXterm(
     { terminalId: "t1", place: "a", into: container(), callbacks: second },
     create,
@@ -239,6 +241,7 @@ it("passes the xterm's calls to whoever shows it, and to nobody while it is kept
   );
   await made[0]?.callbacks.resize({ cols: 100, rows: 30 });
   expect(made[0]?.callbacks.pathLinks()).toBe(second.pathLinks());
+  expect(made[0]?.callbacks.shiftEnter?.()).toBe("\u001B\r");
   expect(second.input).toHaveBeenCalledWith("ls");
   expect(second.onLinkHover).toHaveBeenCalledWith(HOVERED);
   expect(second.onResizeResult).toHaveBeenCalledWith(false);

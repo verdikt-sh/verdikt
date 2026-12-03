@@ -6,7 +6,11 @@ import type { Xterm } from "~/features/terminal/lib/xterm-factory";
 import { keyHandler } from "~/features/terminal/lib/xterm-keys";
 
 const opened: Xterm[] = [];
-const NO_SELECTION = { copy: () => undefined };
+const NO_KEYS = {
+  copy: () => undefined,
+  shiftEnter: () => null,
+  send: () => undefined,
+};
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({
@@ -31,7 +35,12 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function openTerminal(): { input: ReturnType<typeof vi.fn>; box: HTMLElement } {
+const CLAUDE_CODE_NEW_LINE = "\u001B\r";
+
+function openTerminal(shiftEnter: string | null = null): {
+  input: ReturnType<typeof vi.fn>;
+  box: HTMLElement;
+} {
   const input = vi.fn();
   const container = document.createElement("div");
   document.body.append(container);
@@ -43,6 +52,7 @@ function openTerminal(): { input: ReturnType<typeof vi.fn>; box: HTMLElement } {
       onLinkHover: vi.fn(),
       onPasteUnsafe: vi.fn(),
       pathLinks: () => null,
+      shiftEnter: () => shiftEnter,
       platform: "darwin",
     }),
   );
@@ -50,6 +60,10 @@ function openTerminal(): { input: ReturnType<typeof vi.fn>; box: HTMLElement } {
     input,
     box: screen.getByRole("textbox", { name: "Terminal input" }),
   };
+}
+
+function handler(platform: string | null = "darwin") {
+  return keyHandler(platform, NO_KEYS);
 }
 
 function press(init: KeyboardEventInit): KeyboardEvent {
@@ -70,6 +84,67 @@ it.each([
     expect(left).toBe(false);
   },
 );
+
+const ENTER = { key: "Enter", code: "Enter", keyCode: 13 };
+
+function pressEnter(box: HTMLElement, shiftKey: boolean): boolean {
+  const left = fireEvent.keyDown(box, { ...ENTER, shiftKey });
+  fireEvent.keyPress(box, { ...ENTER, charCode: 13, shiftKey });
+  return left;
+}
+
+it.each([
+  { name: "↵", shiftKey: false, sent: "\r" },
+  { name: "⇧↵", shiftKey: true, sent: CLAUDE_CODE_NEW_LINE },
+])(
+  "sends $name to a session's program alone, as the terminal was told",
+  ({ shiftKey, sent }) => {
+    const { input, box } = openTerminal(CLAUDE_CODE_NEW_LINE);
+
+    const left = pressEnter(box, shiftKey);
+
+    expect(input).toHaveBeenCalledExactlyOnceWith(sent);
+    expect(left).toBe(false);
+  },
+);
+
+it("sends ⇧↵ as a return to a terminal told no sequence for it", () => {
+  const { input, box } = openTerminal();
+
+  pressEnter(box, true);
+
+  expect(input).toHaveBeenCalledExactlyOnceWith("\r");
+});
+
+it("leaves ⇧↵ to an input method that is composing", () => {
+  const send = vi.fn();
+  const event = press({ ...ENTER, shiftKey: true, isComposing: true });
+
+  expect(
+    keyHandler("darwin", {
+      ...NO_KEYS,
+      shiftEnter: () => CLAUDE_CODE_NEW_LINE,
+      send,
+    })(event),
+  ).toBe(true);
+  expect(event.defaultPrevented).toBe(false);
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("sends ⇧↵ to a session's program alone on Linux too", () => {
+  const send = vi.fn();
+  const event = press({ ...ENTER, shiftKey: true });
+
+  expect(
+    keyHandler("linux", {
+      ...NO_KEYS,
+      shiftEnter: () => CLAUDE_CODE_NEW_LINE,
+      send,
+    })(event),
+  ).toBe(false);
+  expect(event.defaultPrevented).toBe(true);
+  expect(send).toHaveBeenCalledExactlyOnceWith(CLAUDE_CODE_NEW_LINE);
+});
 
 it("sends ⌘↵ to the program as a return", () => {
   const { input, box } = openTerminal();
@@ -113,27 +188,20 @@ it.each([
   { name: "⌘W", key: "w", code: "KeyW" },
   { name: "⇧⌘↵", key: "Enter", code: "Enter", shiftKey: true },
 ])("keeps $name, which the app takes, away from the terminal", (chord) => {
-  expect(
-    keyHandler("darwin", NO_SELECTION)(press({ metaKey: true, ...chord })),
-  ).toBe(false);
+  expect(handler()(press({ metaKey: true, ...chord }))).toBe(false);
 });
 
 it.each([
   { name: "⌘↵", key: "Enter", code: "Enter" },
   { name: "⌘C", key: "c", code: "KeyC" },
 ])("leaves $name to the terminal", (chord) => {
-  expect(
-    keyHandler("darwin", NO_SELECTION)(press({ metaKey: true, ...chord })),
-  ).toBe(true);
+  expect(handler()(press({ metaKey: true, ...chord }))).toBe(true);
 });
 
 it("leaves every key to the terminal outside the desktop app", () => {
-  expect(
-    keyHandler(
-      null,
-      NO_SELECTION,
-    )(press({ key: "k", code: "KeyK", metaKey: true })),
-  ).toBe(true);
+  expect(handler(null)(press({ key: "k", code: "KeyK", metaKey: true }))).toBe(
+    true,
+  );
 });
 
 it("cancels a Tab key down only", () => {
@@ -144,8 +212,8 @@ it("cancels a Tab key down only", () => {
     cancelable: true,
   });
 
-  expect(keyHandler("darwin", NO_SELECTION)(down)).toBe(true);
-  expect(keyHandler("darwin", NO_SELECTION)(up)).toBe(true);
+  expect(handler()(down)).toBe(true);
+  expect(handler()(up)).toBe(true);
   expect(down.defaultPrevented).toBe(true);
   expect(up.defaultPrevented).toBe(false);
 });
@@ -166,7 +234,7 @@ it.each([
   "keeps $name, which the app takes on Linux, away from the terminal",
   (chord) => {
     expect(
-      keyHandler("linux", NO_SELECTION)(press({ ctrlKey: true, ...chord })),
+      keyHandler("linux", NO_KEYS)(press({ ctrlKey: true, ...chord })),
     ).toBe(false);
   },
 );
@@ -179,16 +247,16 @@ it.each([
   { name: "Ctrl+R", key: "r", code: "KeyR" },
   { name: "Ctrl+Shift+V", key: "V", code: "KeyV", shiftKey: true },
 ])("leaves $name to the terminal on Linux", (chord) => {
-  expect(
-    keyHandler("linux", NO_SELECTION)(press({ ctrlKey: true, ...chord })),
-  ).toBe(true);
+  expect(keyHandler("linux", NO_KEYS)(press({ ctrlKey: true, ...chord }))).toBe(
+    true,
+  );
 });
 
 it("copies the selection on Ctrl+Shift+C on Linux, and sends nothing to the program", () => {
   const copy = vi.fn();
   const down = press({ key: "C", code: "KeyC", ctrlKey: true, shiftKey: true });
 
-  expect(keyHandler("linux", { copy })(down)).toBe(false);
+  expect(keyHandler("linux", { ...NO_KEYS, copy })(down)).toBe(false);
   expect(copy).toHaveBeenCalledOnce();
   expect(down.defaultPrevented).toBe(true);
 });
@@ -197,7 +265,7 @@ it("leaves ⌘C to the menu's copy on macOS", () => {
   const copy = vi.fn();
 
   expect(
-    keyHandler("darwin", { copy })(
+    keyHandler("darwin", { ...NO_KEYS, copy })(
       press({ key: "c", code: "KeyC", metaKey: true }),
     ),
   ).toBe(true);
