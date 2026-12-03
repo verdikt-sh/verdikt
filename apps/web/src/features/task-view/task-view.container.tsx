@@ -58,6 +58,7 @@ import {
   pickedUpRunsOn,
 } from "~/lib/picked-up-task";
 import { canArchive } from "~/lib/row-actions";
+import { documentViewOf } from "~/lib/task-view-search";
 import { worktreeFailureMessage } from "~/lib/worktree-failure";
 
 export function TaskViewContainer({ question }: { question: React.ReactNode }) {
@@ -67,7 +68,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   });
   const view = useSearch({
     from: "/_app/tasks/$taskId/",
-    select: (search) => search.view,
+    select: (search) => documentViewOf(search),
   });
   const renameAsked = useSearch({
     from: "/_app/tasks/$taskId/",

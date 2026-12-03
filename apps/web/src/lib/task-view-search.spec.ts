@@ -4,9 +4,11 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { writeDocumentView } from "~/lib/document-view-storage";
 import {
+  documentViewOf,
   taskViewSearchMiddlewares,
   validateTaskViewSearch,
 } from "~/lib/task-view-search";
@@ -35,8 +37,18 @@ async function openAt(path: string) {
 }
 
 function viewOf(router: Awaited<ReturnType<typeof openAt>>): unknown {
-  return router.state.matches.at(-1)?.search;
+  const search = router.state.matches.at(-1)?.search;
+  if (search === undefined || !("rename" in search)) return search;
+  return { view: documentViewOf(search), rename: search.rename };
 }
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("the task view's search in the URL", () => {
   it("is the grid by default, and for a value it does not know", async () => {
@@ -106,5 +118,39 @@ describe("the task view's search in the URL", () => {
     await router.navigate({ to: "/tasks/$taskId", params: { taskId: TWO } });
 
     expect(router.state.location.search).toEqual({ view: "list" });
+  });
+
+  it("opens a task in the view last picked, after a screen that has no documents", async () => {
+    const router = await openAt("/new-task");
+    writeDocumentView("list");
+
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: TWO } });
+
+    expect(router.state.location.search).toEqual({ view: "list" });
+    expect(viewOf(router)).toEqual({ view: "list", rename: false });
+  });
+
+  it("keeps the view the URL already holds over the one last picked", async () => {
+    const router = await openAt(`/tasks/${ONE}?view=list`);
+    writeDocumentView("grid");
+
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: TWO } });
+
+    expect(router.state.location.search).toEqual({ view: "list" });
+  });
+
+  it("goes back to the grid once the grid is picked again", async () => {
+    const router = await openAt(`/tasks/${ONE}?view=list`);
+    writeDocumentView("grid");
+
+    await router.navigate({
+      to: "/tasks/$taskId",
+      params: { taskId: ONE },
+      search: { view: "grid" },
+    });
+    await router.navigate({ to: "/new-task" });
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: TWO } });
+
+    expect(router.state.location.href).toBe(`/tasks/${TWO}`);
   });
 });

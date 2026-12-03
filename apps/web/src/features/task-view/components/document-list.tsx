@@ -33,6 +33,7 @@ import {
 import { formatAge } from "~/lib/age";
 import { formatCount } from "~/lib/count";
 import type { DocumentView } from "~/lib/document-view";
+import { writeDocumentView } from "~/lib/document-view-storage";
 import { MESSAGES } from "~/lib/messages";
 
 type LayoutFrom = "/tasks/$taskId/" | "/board/tasks/$taskId";
@@ -70,6 +71,9 @@ function LayoutLinks({ from }: { from: LayoutFrom }) {
                 search={{ view }}
                 replace
                 preload={false}
+                onClick={() => {
+                  writeDocumentView(view);
+                }}
                 activeOptions={{ exact: true }}
                 aria-label={label}
               >
