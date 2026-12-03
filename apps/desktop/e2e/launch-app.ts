@@ -19,6 +19,7 @@ import {
 } from "../../../scripts/test-env/isolated-env.mts";
 import { attachAppEvidence } from "./failure-evidence.js";
 import { fakeClaudeEnv, installFakeClaude } from "./fake-claude.js";
+import { shadowLinuxApps } from "./fake-open.js";
 import { killProcessGroup, recordLaunch } from "./launched-processes.js";
 import { annotateMachineLoad } from "./machine-load.js";
 import { SEED_DATABASE, type SeedTaskInput, seedTasks } from "./seed-tasks.js";
@@ -78,6 +79,7 @@ function appEnv(
     );
   }
   Object.assign(env, options.env);
+  shadowLinuxApps(dirname(userData), env);
   return env;
 }
 

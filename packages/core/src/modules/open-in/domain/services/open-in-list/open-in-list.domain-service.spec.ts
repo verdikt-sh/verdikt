@@ -1,4 +1,8 @@
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import {
+  LINUX_CATALOG,
+  MACOS_CATALOG,
+} from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
 import type {
   OpenInAppItem,
   OpenInAppKind,
@@ -8,10 +12,10 @@ import type {
 import { OpenInListDomainService } from "@repo/core/modules/open-in/domain/services/open-in-list/open-in-list.domain-service";
 import { describe, expect, it } from "vitest";
 
-const ZED = "dev.zed.Zed";
-const CURSOR = "com.todesktop.230313mzl4w4u92";
-const FINDER = "com.apple.finder";
-const TERMINAL = "com.apple.Terminal";
+const ZED = "zed";
+const CURSOR = "cursor";
+const FINDER = "finder";
+const TERMINAL = "terminal";
 
 const TMUX: OpenInEntry = {
   kind: "command",
@@ -32,7 +36,7 @@ const TMUX_ITEM: OpenInItem = {
 };
 
 describe("OpenInListDomainService", () => {
-  const list = new OpenInListDomainService();
+  const list = new OpenInListDomainService(MACOS_CATALOG);
 
   describe("merge", () => {
     it("lists the detected apps in the default order while nothing is stored: editors, Finder, terminals", () => {
@@ -136,9 +140,15 @@ describe("OpenInListDomainService", () => {
     it("finds an app of the catalog by its id, hidden or not, without asking what this device has", () => {
       expect(
         list.targetOf([{ kind: "app", id: "zed", hidden: true }], "zed"),
-      ).toEqual({ id: "zed", name: "Zed", kind: "editor", bundleId: ZED });
+      ).toEqual({
+        id: "zed",
+        name: "Zed",
+        kind: "editor",
+        bundleId: "dev.zed.Zed",
+        command: null,
+      });
       expect(list.targetOf([], "terminal")).toMatchObject({
-        bundleId: TERMINAL,
+        bundleId: "com.apple.Terminal",
       });
     });
 
@@ -164,7 +174,10 @@ describe("OpenInListDomainService", () => {
       ).toEqual(TMUX_ITEM);
       expect(
         list.defaultEditor([app(["cursor", "Cursor", "editor"]), TMUX_ITEM]),
-      ).toMatchObject({ id: "cursor", bundleId: CURSOR });
+      ).toMatchObject({
+        id: "cursor",
+        bundleId: "com.todesktop.230313mzl4w4u92",
+      });
     });
 
     it("is Finder when the list has no visible editor", () => {
@@ -173,7 +186,27 @@ describe("OpenInListDomainService", () => {
           app(["terminal", "Terminal", "terminal"]),
           { ...app(["zed", "Zed", "editor"]), hidden: true },
         ]),
-      ).toMatchObject({ id: "finder", bundleId: FINDER });
+      ).toMatchObject({ id: "finder", bundleId: "com.apple.finder" });
+    });
+  });
+});
+
+describe("OpenInListDomainService on Linux", () => {
+  const list = new OpenInListDomainService(LINUX_CATALOG);
+
+  it("lists the detected apps of the Linux catalog, with Files for the file manager", () => {
+    expect(list.merge([], ["terminal", "finder", "vscode"])).toEqual([
+      app(["vscode", "Visual Studio Code", "editor"]),
+      app(["finder", "Files", "finder"]),
+      app(["terminal", "Terminal", "terminal"]),
+    ]);
+  });
+
+  it("falls back on Files when the list has no visible editor", () => {
+    expect(list.defaultEditor([])).toMatchObject({
+      id: "finder",
+      name: "Files",
+      command: null,
     });
   });
 });

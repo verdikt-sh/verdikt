@@ -31,11 +31,34 @@ function lines(file: string): string[] {
     : [];
 }
 
-export function installFakeOpen(directory: string): FakeOpen {
-  mkdirSync(directory, { recursive: true });
-  const script = join(directory, "open");
-  const calls = join(directory, "open-calls.ndjson");
-  const failure = join(directory, "open-fails-next");
+export const FILE_MANAGER = process.platform === "linux" ? "Files" : "Finder";
+
+const FAKE_OPEN_FOLDER = "fake-open";
+const LINUX_APP_PROGRAMS = [
+  "zed",
+  "cursor",
+  "code",
+  "idea",
+  "webstorm",
+  "ptyxis",
+  "gnome-terminal",
+  "konsole",
+  "ghostty",
+  "kitty",
+  "alacritty",
+  "wezterm",
+];
+
+type Recorded = { calls: string; failure: string };
+
+function recordedIn(directory: string): Recorded {
+  return {
+    calls: join(directory, "open-calls.ndjson"),
+    failure: join(directory, "open-fails-next"),
+  };
+}
+
+function writeRecorder(script: string, { calls, failure }: Recorded): void {
   writeFileSync(
     script,
     [
@@ -48,17 +71,51 @@ export function installFakeOpen(directory: string): FakeOpen {
     ].join("\n"),
   );
   chmodSync(script, EXECUTABLE);
+}
+
+export function shadowLinuxApps(
+  outputFolder: string,
+  env: Record<string, string>,
+): void {
+  if (process.platform !== "linux") {
+    return;
+  }
+  const directory = join(outputFolder, FAKE_OPEN_FOLDER);
+  const programs = join(directory, "bin");
+  mkdirSync(programs, { recursive: true });
+  const recorded = recordedIn(directory);
+  for (const program of [...LINUX_APP_PROGRAMS, "xdg-open"]) {
+    writeRecorder(join(programs, program), recorded);
+  }
+  env.PATH = `${programs}:${env.PATH ?? ""}`;
+  env.VERDIKT_OPEN_BIN ??= join(programs, "xdg-open");
+}
+
+export function terminalPathOf(call: readonly string[] | undefined): string {
+  if (process.platform === "linux") {
+    expect(call?.[0]).toBe("--new-window");
+    return call?.[1]?.replace(/^--working-directory=/u, "") ?? "";
+  }
+  expect(call?.slice(0, 2)).toEqual(["-b", "com.apple.Terminal"]);
+  return call?.[2] ?? "";
+}
+
+export function installFakeOpen(directory: string): FakeOpen {
+  mkdirSync(directory, { recursive: true });
+  const script = join(directory, "open");
+  const recorded = recordedIn(directory);
+  writeRecorder(script, recorded);
   execFileSync(script, ["--warm-up"], { stdio: "ignore" });
   return {
     env: { VERDIKT_OPEN_BIN: script, SHELL: "/bin/sh" },
     folder: directory,
     calls: () =>
-      lines(calls).map((line) => {
+      lines(recorded.calls).map((line) => {
         const parsed: unknown = JSON.parse(line);
         return Array.isArray(parsed) ? parsed.map(String) : [];
       }),
     failNext: () => {
-      writeFileSync(failure, "");
+      writeFileSync(recorded.failure, "");
     },
   };
 }

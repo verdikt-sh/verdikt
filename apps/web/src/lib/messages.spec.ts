@@ -239,6 +239,6 @@ it("says an export failed, or is no longer in Downloads, the way the mockup does
   ).toEqual({
     text: "Exported a copy of your work",
     detail: "~/Downloads/verdikt-export-2026-11-13.zip",
-    action: "Show in Finder",
+    action: "Show in folder",
   });
 });

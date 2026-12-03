@@ -15,24 +15,14 @@ import {
   openTaskShell,
 } from "./created-task.js";
 import { fakeShellEnv, installFakeClaude } from "./fake-claude.js";
-import { installFakeOpen, putFirst } from "./fake-open.js";
+import { installFakeOpen, putFirst, terminalPathOf } from "./fake-open.js";
+import { type KeyEvent, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import { heading } from "./new-task-screen.js";
 import { writeTaskDocument } from "./reader-screen.js";
 
-type Modifier = "meta" | "shift";
-
-type KeyEvent = {
-  type: "keyDown" | "char" | "keyUp";
-  keyCode: string;
-  modifiers: Modifier[];
-};
-
-const COMMAND_K: KeyEvent[] = [
-  { type: "keyDown", keyCode: "k", modifiers: ["meta"] },
-  { type: "keyUp", keyCode: "k", modifiers: ["meta"] },
-];
+const COMMAND_K: KeyEvent[] = shortcut("command-menu");
 
 const ESCAPE: KeyEvent[] = [
   { type: "keyDown", keyCode: "Escape", modifiers: [] },
@@ -204,10 +194,7 @@ test("⌘K on a session runs the actions of its task: Open in, Copy branch name,
       await sendKeys(app, ENTER);
       await expect(commandMenu(page)).toBeHidden();
       await expect.poll(() => fake.calls().length).toBe(1);
-      expect(fake.calls()[0]?.slice(0, 2)).toEqual([
-        "-b",
-        "com.apple.Terminal",
-      ]);
+      expect(terminalPathOf(fake.calls()[0])).not.toBe("");
       await expect(terminalField(page)).toBeFocused();
 
       const copy = await choose(app, page, "copy brnch");

@@ -10,6 +10,7 @@ import {
 
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
+import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import type { ScriptRepo } from "./script-tasks.js";
@@ -95,12 +96,7 @@ function pressCommandDigit(
   app: ElectronApplication,
   digit: string,
 ): Promise<void> {
-  return app.evaluate(({ BrowserWindow }, keyCode) => {
-    const contents = BrowserWindow.getAllWindows()[0]?.webContents;
-    for (const type of ["keyDown", "keyUp"] as const) {
-      contents?.sendInputEvent({ type, keyCode, modifiers: ["meta"] });
-    }
-  }, digit);
+  return sendKeys(app, shortcut("go-to-task", Number(digit) - 1));
 }
 
 async function activeRow(page: Page): Promise<string | null> {

@@ -34,7 +34,7 @@ describe("OpenTaskCommandHandler", () => {
   }
 
   beforeEach(async () => {
-    bed = await bootOpenIn({ detected: ["com.apple.finder"] });
+    bed = await bootOpenIn({ detected: ["finder"] });
     taskId = await bed.createTask({ index: 1, title: "Fix the login" });
     await vi.waitFor(() => bed.worktreeOf(taskId));
     bed.folders.addFolder(WORKTREE);

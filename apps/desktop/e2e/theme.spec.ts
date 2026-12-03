@@ -12,6 +12,7 @@ import {
 import { cleanCreatedTasks, goBackTo, openTaskShell } from "./created-task.js";
 import { fakeShellEnv, installFakeClaude } from "./fake-claude.js";
 import { firstWindowSeenBy } from "./first-document.js";
+import { sendKeys, shortcut } from "./key-events.js";
 import { type LaunchOptions, withApp } from "./launch-app.js";
 import { heading } from "./new-task-screen.js";
 import { expectTerminalText } from "./terminal-screen.js";
@@ -43,19 +44,7 @@ async function openAppearance(page: Page): Promise<void> {
 }
 
 function openSettingsKeys(app: ElectronApplication) {
-  return app.evaluate(({ BrowserWindow }) => {
-    const contents = BrowserWindow.getAllWindows()[0]?.webContents;
-    contents?.sendInputEvent({
-      type: "keyDown",
-      keyCode: ",",
-      modifiers: ["meta"],
-    });
-    contents?.sendInputEvent({
-      type: "keyUp",
-      keyCode: ",",
-      modifiers: ["meta"],
-    });
-  });
+  return sendKeys(app, shortcut("settings"));
 }
 
 function card(page: Page, name: ThemeName) {

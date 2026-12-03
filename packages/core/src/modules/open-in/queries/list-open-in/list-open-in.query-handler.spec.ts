@@ -29,13 +29,13 @@ describe("ListOpenInQueryHandler", () => {
   });
 
   it("lists the apps this device has, editors first, while the user changed nothing", async () => {
-    await boot(["com.apple.Terminal", "com.apple.finder", "dev.zed.Zed"]);
+    await boot(["terminal", "finder", "zed"]);
 
     await expect(names()).resolves.toEqual(["Zed", "Finder", "Terminal"]);
   });
 
   it("lists what was saved, in its order", async () => {
-    await boot(["com.apple.finder", "dev.zed.Zed"]);
+    await boot(["finder", "zed"]);
     const { items } = await module.get(QueryBus).execute(new ListOpenInQuery());
 
     await module
@@ -46,7 +46,7 @@ describe("ListOpenInQueryHandler", () => {
   });
 
   it("says the apps were detected when the detection answers", async () => {
-    await boot(["com.apple.finder"]);
+    await boot(["finder"]);
 
     await expect(
       module.get(QueryBus).execute(new ListOpenInQuery()),

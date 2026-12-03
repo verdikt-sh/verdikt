@@ -177,6 +177,6 @@ it("says an export was written, where, and offers to show it in Finder", () => {
   expect(PAGE_MESSAGES["EXPORT.DONE"]).toEqual({
     text: "Exported a copy of your work",
     detail: "{file}",
-    action: "Show in Finder",
+    action: "Show in folder",
   });
 });

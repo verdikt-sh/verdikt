@@ -56,8 +56,20 @@ describe("CoreConfigService", () => {
     expect(new CoreConfigService({}).getHostPlatform()).toBe(process.platform);
   });
 
-  it("reads the program that opens an app, /usr/bin/open by default", () => {
-    expect(new CoreConfigService({}).getOpenBin()).toBe("/usr/bin/open");
+  it.each([
+    ["darwin", "/usr/bin/open"],
+    ["linux", "/usr/bin/xdg-open"],
+  ] as const)(
+    "reads the program that opens an app, on %s %s by default",
+    (platform, opener) => {
+      const config = new CoreConfigService({});
+      vi.spyOn(config, "getHostPlatform").mockReturnValue(platform);
+
+      expect(config.getOpenBin()).toBe(opener);
+    },
+  );
+
+  it("reads the program that opens an app from the environment first", () => {
     expect(
       new CoreConfigService({
         VERDIKT_OPEN_BIN: "/tmp/fake-open",

@@ -54,9 +54,9 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Database → Health**: the health report checks that the database answers.
 - **Database → Preference**: preferences are rows of a table only the host's database has, which the preference module claims, so it runs in the host alone (ADR-0025).
 - **Preference → Open in**: the Open in list is kept as a preference, read and written through `PreferenceService`.
-- **Process → Open in**: the detected apps come from a short command started, recorded and reaped through `ProcessService`, which reads what it wrote; a launch is started through `ProcessService`, waited on a second at most, then released to the user (ADR-0061).
+- **Process → Open in**: on macOS the detected apps come from a short command started, recorded and reaped through `ProcessService`, which reads what it wrote, while on Linux detection starts nothing; a launch is started through `ProcessService`, waited on a second at most, then released to the user (ADR-0061).
 - **Worktree → Open in**: a task or a file opens in the folder `WorktreeService.placeOf` gives, and nothing opens while the worktree is not ready.
-- **Shell environment → Open in**: a custom command runs in the `SHELL` of the agent environment, the shell a task's terminal opens (ADR-0062).
+- **Shell environment → Open in**: a custom command runs in the `SHELL` of the agent environment, the shell a task's terminal opens (ADR-0062); on Linux an app is detected, then started, by its program on that environment's `PATH` (ADR-0149).
 - **Process → Claude Code**: `claude --version` is a short command, and the probe and a print are dialogues, all started, recorded and reaped through `ProcessService`.
 - **Shell environment → Claude Code**: the installation is looked for in the PATH of the agent environment, and the search waits, within its 2 s, for a shell read still under way.
 - **Secret store → Server**: the session is kept as a secret, encrypted by the keychain, and read back through `SecretStoreService` the first time the page asks for the server.

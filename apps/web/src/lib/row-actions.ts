@@ -158,7 +158,7 @@ function openInActions(openIn: OpenInMenu | null): RowAction[] {
     },
     {
       id: "open-in-finder",
-      label: "Open in Finder",
+      label: `Open in ${openIn?.fileManagerName ?? "Finder"}`,
       shortcut: "open-in-finder",
       disabled: (openIn?.finderShortcutId ?? null) === null,
       detail: null,

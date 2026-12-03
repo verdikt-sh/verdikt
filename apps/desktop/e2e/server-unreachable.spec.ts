@@ -101,7 +101,7 @@ for (const theme of ["light", "dark"] as const) {
           macMini.getByRole("button", { name: /Sign out/ }),
         ).toBeVisible();
         const note = page.getByText(
-          "A sign-in lasts 90 days and is kept in the keychain.",
+          "A sign-in lasts 90 days and is kept in the system keychain or keyring.",
         );
         await expect(note).toHaveCSS("font-size", "12px");
         await expect(

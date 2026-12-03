@@ -5,6 +5,7 @@ import {
   type ReleaseChannel,
   type CoreEnvironmentKey,
   type CoreEnvironmentVariables,
+  DEFAULT_OPEN_BINS,
   type HostPlatform,
   hostPlatformOf,
   isLogLevel,
@@ -76,7 +77,10 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
   }
 
   public getOpenBin(): string {
-    return this.get("VERDIKT_OPEN_BIN", { infer: true }) ?? "/usr/bin/open";
+    return (
+      this.get("VERDIKT_OPEN_BIN", { infer: true }) ??
+      DEFAULT_OPEN_BINS[this.getHostPlatform()]
+    );
   }
 
   public getFakeTeamCount(): number | null {

@@ -14,7 +14,12 @@ import {
   openTaskShell,
 } from "./created-task.js";
 import { fakeShellEnv, installFakeClaude } from "./fake-claude.js";
-import { type FakeOpen, installFakeOpen, putFirst } from "./fake-open.js";
+import {
+  type FakeOpen,
+  installFakeOpen,
+  putFirst,
+  terminalPathOf,
+} from "./fake-open.js";
 import {
   chord,
   countPageKeys,
@@ -222,8 +227,7 @@ test("⌘O opens the shown task in the first item of Open in and ⇧⌘O in Find
       await sendKeys(app, shortcut("open-in-editor"));
       await expect.poll(() => fake.calls().length).toBe(1);
       const [terminal] = fake.calls();
-      expect(terminal?.slice(0, 2)).toEqual(["-b", "com.apple.Terminal"]);
-      expect(realpathOf(terminal?.[2])).toBe(realpathSync(worktree));
+      expect(realpathOf(terminalPathOf(terminal))).toBe(realpathSync(worktree));
 
       await sendKeys(app, shortcut("open-in-finder"));
       await expect.poll(() => fake.calls().length).toBe(2);

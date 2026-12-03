@@ -102,7 +102,7 @@ export function DevicesSection({
           </ul>
         </Card>
         <p className="mt-2 text-note-muted">
-          A sign-in lasts 90 days and is kept in the keychain.
+          A sign-in lasts 90 days and is kept in the system keychain or keyring.
         </p>
       </PageSection>
     </div>

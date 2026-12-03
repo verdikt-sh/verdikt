@@ -43,6 +43,7 @@ describe("describeMenu", () => {
       editorShortcutName: "Zed",
       editorShortcutKind: "editor",
       finderShortcutId: "finder",
+      fileManagerName: "Finder",
       defaultEditorId: "zed",
       defaultEditorName: "Zed",
     });
@@ -56,6 +57,7 @@ describe("describeMenu", () => {
       editorShortcutName: "Terminal",
       editorShortcutKind: "terminal",
       finderShortcutId: "finder",
+      fileManagerName: "Finder",
       defaultEditorId: "c1",
       defaultEditorName: "tmux window",
     });
@@ -67,6 +69,7 @@ describe("describeMenu", () => {
       editorShortcutName: "Finder",
       editorShortcutKind: "finder",
       finderShortcutId: null,
+      fileManagerName: "Finder",
       defaultEditorId: null,
       defaultEditorName: "Finder",
     });
@@ -83,6 +86,15 @@ describe("describeMenu", () => {
   it("gives Finder no shortcut once it is hidden", () => {
     expect(describeMenu([ZED, { ...FINDER, hidden: true }])).toMatchObject({
       finderShortcutId: null,
+    });
+  });
+
+  it("names the file manager after the host's item, Files on Linux", () => {
+    const files = { ...FINDER, name: "Files" };
+
+    expect(describeMenu([TERMINAL, files])).toMatchObject({
+      fileManagerName: "Files",
+      defaultEditorName: "Files",
     });
   });
 });

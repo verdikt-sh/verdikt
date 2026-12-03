@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
@@ -47,7 +47,7 @@ function entryOf(zip: string, path: string): string {
   });
 }
 
-test("Export writes a zip of the solo work into Downloads and Show in Finder reveals it", async () => {
+test("Export writes a zip of the solo work into Downloads and Show in Finder, or in folder, reveals it", async () => {
   const fake = installFakeOpen(test.info().outputPath("fake-open"));
   await withApp(
     test.info().outputPath("user-data"),
@@ -102,11 +102,20 @@ test("Export writes a zip of the solo work into Downloads and Show in Finder rev
         ],
       });
 
-      await done.getByRole("button", { name: "Show in Finder" }).click();
+      await done
+        .getByRole("button", {
+          name:
+            process.platform === "darwin" ? "Show in Finder" : "Show in folder",
+        })
+        .click();
       await expect.poll(() => fake.calls().length).toBe(1);
-      const [flag, revealed] = fake.calls()[0] ?? [];
-      expect(flag).toBe("-R");
-      expect(realpathSync(revealed ?? "")).toBe(realpathSync(zip));
+      const reveal = fake.calls()[0] ?? [];
+      if (process.platform === "darwin") {
+        expect(reveal[0]).toBe("-R");
+        expect(realpathSync(reveal[1] ?? "")).toBe(realpathSync(zip));
+      } else {
+        expect(realpathSync(reveal[0] ?? "")).toBe(realpathSync(dirname(zip)));
+      }
     },
     { env: { ...fakeClaude(), ...fake.env } },
   );

@@ -1,4 +1,6 @@
 import {
+  chmod,
+  mkdir,
   mkdtemp,
   readdir,
   readFile,
@@ -7,16 +9,18 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { FakeLauncherAdapter } from "@repo/core/modules/open-in/adapters/launcher/fake-launcher.adapter";
 import type { LauncherPort } from "@repo/core/modules/open-in/adapters/launcher/launcher.port";
 import { ProcessLauncherAdapter } from "@repo/core/modules/open-in/adapters/launcher/process-launcher.adapter";
+import { MACOS_CATALOG } from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
 import type {
   LaunchOutcome,
   LaunchPlan,
 } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
 import { OpenInLaunchDomainService } from "@repo/core/modules/open-in/domain/services/open-in-launch/open-in-launch.domain-service";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import { bootRealProcessService } from "@repo/core/test-utils/process-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -65,12 +69,24 @@ const CASES: Case[] = [
 async function real({
   openBin = "/usr/bin/true",
   settleMs = SETTLE_MS,
-}: { openBin?: string; settleMs?: number } = {}): Promise<Created> {
-  const bed = await bootRealProcessService();
+  path = null,
+}: {
+  openBin?: string;
+  settleMs?: number;
+  path?: string | null;
+} = {}): Promise<Created> {
+  const bed = await bootRealProcessService({
+    launchEnv: path === null ? null : { PATH: path },
+  });
   return {
     launcher: new ProcessLauncherAdapter(
       bed.service,
-      { loginShell: () => "/bin/sh" },
+      path === null
+        ? {
+            agentEnvironment: () => ({ SHELL: "/bin/sh" }),
+            loginShell: () => "/bin/sh",
+          }
+        : bed.module.get(ShellEnvironmentService),
       { openBin, settleMs },
     ),
     close: bed.close,
@@ -179,7 +195,7 @@ describe("ProcessLauncherAdapter in a real shell", () => {
       'printf "%s\\n" "$#" "$@" > received.txt\n',
     );
     const path = join(cwd, "a b", "$(touch PWNED)", "'x\";y");
-    const plan = new OpenInLaunchDomainService().plan({
+    const plan = new OpenInLaunchDomainService(MACOS_CATALOG).plan({
       target: {
         id: "c1",
         kind: "command",
@@ -203,5 +219,67 @@ describe("ProcessLauncherAdapter in a real shell", () => {
       "done",
       "received.txt",
     ]);
+  });
+
+  it("starts an app's program itself, the path one argument that runs nothing, and says missing for a program that is not there", async () => {
+    await writeFile(
+      join(cwd, "args.sh"),
+      'printf "%s\\n" "$#" "$@" > received.txt\n',
+    );
+    const path = join(cwd, "a b", "$(touch PWNED)", "'x\";y");
+
+    await expect(
+      created.launcher.launch({
+        itemId: "app",
+        program: "app",
+        args: ["/bin/sh", "./args.sh", path],
+        cwd,
+        env: {},
+      }),
+    ).resolves.toEqual({ state: "exited", code: 0 });
+    await expect(
+      created.launcher.launch({
+        itemId: "app",
+        program: "app",
+        args: ["verdikt-no-such-program", path],
+        cwd,
+        env: {},
+      }),
+    ).resolves.toEqual({ state: "missing" });
+
+    expect(await readFile(join(cwd, "received.txt"), "utf8")).toBe(
+      `1\n${path}\n`,
+    );
+    expect((await readdir(cwd)).toSorted()).toEqual([
+      "args.sh",
+      "received.txt",
+    ]);
+  });
+  it("never finds an app's program in a relative folder of the PATH, which would be the worktree's", async () => {
+    await mkdir(join(cwd, "bin"));
+    await writeFile(
+      join(cwd, "bin", "verdikt-shadowed"),
+      "#!/bin/sh\ntouch PWNED\n",
+    );
+    await chmod(join(cwd, "bin", "verdikt-shadowed"), 0o755);
+    const relative = await real({
+      path: `bin::.:${dirname(process.execPath)}`,
+    });
+
+    try {
+      await expect(
+        relative.launcher.launch({
+          itemId: "app",
+          program: "app",
+          args: ["verdikt-shadowed", cwd],
+          cwd,
+          env: {},
+        }),
+      ).resolves.toEqual({ state: "missing" });
+    } finally {
+      await relative.close();
+    }
+
+    expect(await readdir(cwd)).toEqual(["bin"]);
   });
 });

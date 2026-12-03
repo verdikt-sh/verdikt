@@ -9,6 +9,7 @@ import {
 import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import { withCoresAwake } from "./awake-cores.js";
 import { answeredAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
+import { type KeyEvent, shortcut } from "./key-events.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
 import {
   longTasksSeen,
@@ -16,12 +17,6 @@ import {
   watchLongTasks,
 } from "./long-tasks.js";
 import { mockupTasks } from "./mockup-tasks.js";
-
-type KeyEvent = {
-  type: "keyDown" | "char" | "keyUp";
-  keyCode: string;
-  modifiers: "meta"[];
-};
 
 type Keystroke = {
   key: string;
@@ -61,10 +56,7 @@ const BACKSPACE: KeyEvent[] = [
   { type: "keyUp", keyCode: "Backspace", modifiers: [] },
 ];
 
-const COMMAND_K: KeyEvent[] = [
-  { type: "keyDown", keyCode: "k", modifiers: ["meta"] },
-  { type: "keyUp", keyCode: "k", modifiers: ["meta"] },
-];
+const COMMAND_K: KeyEvent[] = shortcut("command-menu");
 
 function sendKeys(app: ElectronApplication, events: KeyEvent[]) {
   return app.evaluate(({ BrowserWindow }, sent) => {
