@@ -37,6 +37,11 @@ describe("columnsFor", () => {
     expect(columnsFor(804)).toBe(3);
   });
 
+  it("keeps two columns beside the 272 px sessions column and its 32 px gap from 836 px, where the task view puts the sessions beside the documents", () => {
+    expect(columnsFor(835 - 272 - 32)).toBe(1);
+    expect(columnsFor(836 - 272 - 32)).toBe(2);
+  });
+
   it("never goes past three columns", () => {
     expect(columnsFor(1076)).toBe(3);
     expect(columnsFor(4000)).toBe(3);
