@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/verdikt-sh/verdikt/compare/v0.2.2...v0.3.0) (2026-12-03)
+
+
+### Features
+
+* **desktop:** build and run from source on Linux, and lint and unit-test on Linux runners ([#91](https://github.com/verdikt-sh/verdikt/issues/91)) ([aed0b54](https://github.com/verdikt-sh/verdikt/commit/aed0b54feb8b10365717271059717420471264aa))
+* **desktop:** Linux shortcuts and window ([#89](https://github.com/verdikt-sh/verdikt/issues/89)) ([558d2b8](https://github.com/verdikt-sh/verdikt/commit/558d2b82d3a2147856229c189693c739b2813896))
+* **open-in:** find and open Linux apps, and say how to get a keyring ([#90](https://github.com/verdikt-sh/verdikt/issues/90)) ([bd74ea3](https://github.com/verdikt-sh/verdikt/commit/bd74ea3f72fb3092cad14a4b8343cfd3c02f9678))
+* **process:** read the process table from /proc on Linux, and find orphans under any ancestor ([#87](https://github.com/verdikt-sh/verdikt/issues/87)) ([54afe62](https://github.com/verdikt-sh/verdikt/commit/54afe62f3e5ddb7b513c8ba91ed4952b7111679c))
+* **release:** ship a Linux deb, and run the end-to-end core on Linux ([#92](https://github.com/verdikt-sh/verdikt/issues/92)) ([fe4878a](https://github.com/verdikt-sh/verdikt/commit/fe4878ae355aede26a7ad0c13333cdeca6b5c3ff))
+* **web:** speak of this device, not this Mac ([#88](https://github.com/verdikt-sh/verdikt/issues/88)) ([72ba5a5](https://github.com/verdikt-sh/verdikt/commit/72ba5a541830c9d172ec042c4909771081e680d1))
+
 ## [0.2.2](https://github.com/verdikt-sh/verdikt/compare/v0.2.1...v0.2.2) (2026-12-02)
 
 
