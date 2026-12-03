@@ -18,9 +18,9 @@
 
 ## What is Verdikt
 
-Verdikt is a desktop app that runs coding agents, starting with Claude Code, on your own Mac. Each task gets its own git worktree, its terminals and its documents: you write the prompt, the agent works, and you read and comment on what it produced before anything ships. A team shares its tasks, documents and comments through a server it hosts itself.
+Verdikt is a desktop app that runs coding agents, starting with Claude Code, on your own Mac or Linux machine. Each task gets its own git worktree, its terminals and its documents: you write the prompt, the agent works, and you read and comment on what it produced before anything ships. A team shares its tasks, documents and comments through a server it hosts itself.
 
-Verdikt is young and moves fast. It runs on macOS today; Linux support is planned.
+Verdikt is young and moves fast. It runs on macOS, and on Linux distributions built on Debian, such as Ubuntu.
 
 ## Features
 
@@ -34,6 +34,8 @@ Verdikt is young and moves fast. It runs on macOS today; Linux support is planne
 
 ## Download
 
+### macOS
+
 1. Download `Verdikt-<version>-arm64.dmg` for an Apple Silicon Mac, or `Verdikt-<version>-x64.dmg` for an Intel Mac, from the [Releases](https://github.com/verdikt-sh/verdikt/releases) page, open it and drag Verdikt into Applications.
 2. Verdikt is not notarized by Apple yet, so macOS refuses to open it the first time. Open **System Settings → Privacy & Security** and click **Open Anyway**, or run:
 
@@ -41,18 +43,28 @@ Verdikt is young and moves fast. It runs on macOS today; Linux support is planne
    xattr -dr com.apple.quarantine /Applications/Verdikt.app
    ```
 
+### Linux
+
+Download `Verdikt-<version>-amd64.deb` for an Intel or AMD machine, or `Verdikt-<version>-arm64.deb` for an ARM one, then install it:
+
+```sh
+sudo apt install ./Verdikt-<version>-amd64.deb
+```
+
+Verdikt keeps your sign-in to an organisation in the system keyring, such as GNOME Keyring or KWallet, which most desktops start for you.
+
 `SHA256SUMS.txt` lists the SHA-256 sum of each download. Verdikt does not update itself yet: install a newer release the same way.
 
 To build it from source, see [Development](#development).
 
 ## Quick start
 
-1. Open Verdikt and add a git repository of your Mac.
+1. Open Verdikt and add a git repository of your machine.
 2. Create a task: write what you want done.
 3. Turn the task on: Claude Code starts in the task's worktree with your prompt.
 4. Read what it wrote, comment, and iterate until you are happy with it.
 
-Verdikt starts the `claude` command installed on your Mac; install and sign in to [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview) first.
+Verdikt starts the `claude` command installed on your machine; install and sign in to [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview) first.
 
 ## Self-hosting
 
@@ -74,7 +86,7 @@ docker compose up --detach --build --wait
 
 ## Development
 
-Verdikt is TypeScript in one pnpm and turbo monorepo: an Electron app (`apps/desktop`), its interface (`apps/web`), the host that runs agents on your Mac (`packages/host`), a core shared with the server (`packages/core`) and the server (`apps/server`).
+Verdikt is TypeScript in one pnpm and turbo monorepo: an Electron app (`apps/desktop`), its interface (`apps/web`), the host that runs agents on your machine (`packages/host`), a core shared with the server (`packages/core`) and the server (`apps/server`).
 
 ```bash
 pnpm install   # also installs the git hooks

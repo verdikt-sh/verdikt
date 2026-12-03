@@ -186,6 +186,7 @@ export function prepareTestHome(): TestHome {
   mkdirSync(bin);
   symlinkSync(FALSE_BINARY, join(bin, "claude"));
   writeFileSync(join(home, ".gitconfig"), GIT_IDENTITY);
+  writeFileSync(join(home, ".zshrc"), "");
   writeFileSync(
     join(home, ".claude.json"),
     JSON.stringify(CLAUDE_PAST_ONBOARDING),

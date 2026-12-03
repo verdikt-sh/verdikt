@@ -32,6 +32,8 @@ import {
   hoverLink,
   linkCard,
   openedExternally,
+  OPENING_MODIFIER,
+  OTHER_MODIFIER,
   stubOpenExternal,
 } from "./terminal-links.js";
 import {
@@ -213,7 +215,9 @@ async function emulatePixelRatio(page: Page, ratio: number): Promise<void> {
     deviceScaleFactor: ratio,
     mobile: false,
   });
-  await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBe(ratio);
+  await expect
+    .poll(() => page.evaluate(() => devicePixelRatio))
+    .toBeCloseTo(ratio, 5);
   await page.evaluate(
     async () =>
       new Promise((painted) => {
@@ -312,7 +316,7 @@ test.describe("the terminal on the page", () => {
       await typeLine(page, "size");
       await expect.poll(() => lastSize(page)).not.toBeNull();
       const before = { grid: await lastSize(page), cell: await cellSize(page) };
-      const native = await page.evaluate(() => devicePixelRatio);
+      const native = Math.round(await page.evaluate(() => devicePixelRatio));
 
       await emulatePixelRatio(page, native === 1 ? 2 : 1);
       await typeLine(page, "size");
@@ -591,13 +595,13 @@ test.describe("the terminal on the page", () => {
       await page.waitForTimeout(NOTHING_OPENED_MS);
       expect(await openedExternally(app)).toEqual([]);
 
-      await clickHoveredLink(page, "Meta");
+      await clickHoveredLink(page, OPENING_MODIFIER);
 
       await expect.poll(() => openedExternally(app)).toEqual([LINK_URL]);
       await page.waitForTimeout(NOTHING_OPENED_MS);
       expect(await openedExternally(app)).toEqual([LINK_URL]);
 
-      await clickHoveredLink(page, "Control");
+      await clickHoveredLink(page, OTHER_MODIFIER);
 
       await page.waitForTimeout(NOTHING_OPENED_MS);
       expect(await openedExternally(app)).toEqual([LINK_URL]);
@@ -617,7 +621,7 @@ test.describe("the terminal on the page", () => {
         `https://${LOOKALIKE_HOST}/verdikt-idn`,
       );
       await expect(linkCard(page)).toContainText(LOOKALIKE_WARNING);
-      await clickHoveredLink(page, "Meta");
+      await clickHoveredLink(page, OPENING_MODIFIER);
 
       await expect
         .poll(() => openedExternally(app))

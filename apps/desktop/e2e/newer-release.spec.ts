@@ -33,6 +33,8 @@ async function serveLatestRelease(version: string): Promise<ReleasesApi> {
         assets: [
           { name: `Verdikt-${version}-arm64.dmg` },
           { name: `Verdikt-${version}-x64.dmg` },
+          { name: `Verdikt-${version}-arm64.deb` },
+          { name: `Verdikt-${version}-amd64.deb` },
         ],
       }),
     );

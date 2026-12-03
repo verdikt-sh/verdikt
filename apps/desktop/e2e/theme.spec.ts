@@ -66,8 +66,11 @@ function html(page: Page) {
 }
 
 async function openWatchedApp(app: ElectronApplication): Promise<Page> {
-  await app.context().addInitScript(watchTheFirstDocument, DARK_AT_START);
-  const page = await firstWindowSeenBy(app, DARK_AT_START);
+  const page = await firstWindowSeenBy(app, {
+    mark: DARK_AT_START,
+    install: (opened) =>
+      opened.addInitScript(watchTheFirstDocument, DARK_AT_START),
+  });
   await expect(heading(page)).toBeVisible();
   return page;
 }

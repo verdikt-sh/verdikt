@@ -11,7 +11,7 @@ import {
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { sendKeys, shortcut } from "./key-events.js";
-import { withApp } from "./launch-app.js";
+import { MACOS_TAG, withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import type { ScriptRepo } from "./script-tasks.js";
 import { reopenApp } from "./server-screen.js";
@@ -147,18 +147,26 @@ test("a row's menu writes its entries at the size of the rows, not larger", asyn
   });
 });
 
-test("a Control click opens the menu too, without selecting the row", async () => {
-  await withMockupTasks(async (app) => {
-    const page = await openApp(app);
-    const row = item(page, TASKS_FIRST);
+test(
+  "a Control click opens the menu too, without selecting the row",
+  { tag: MACOS_TAG },
+  async () => {
+    test.skip(
+      process.platform !== "darwin",
+      "a Control click is the secondary click on macOS alone",
+    );
+    await withMockupTasks(async (app) => {
+      const page = await openApp(app);
+      const row = item(page, TASKS_FIRST);
 
-    await row.click({ modifiers: ["Control"] });
+      await row.click({ modifiers: ["Control"] });
 
-    await expect(rowMenu(page)).toBeVisible();
-    await expect(row).toHaveAttribute("aria-selected", "false");
-    await expectSelectionKept(page);
-  });
-});
+      await expect(rowMenu(page)).toBeVisible();
+      await expect(row).toHaveAttribute("aria-selected", "false");
+      await expectSelectionKept(page);
+    });
+  },
+);
 
 test("a right click on another row moves the menu there, and Escape closes it with nothing changed", async () => {
   await withMockupTasks(async (app) => {

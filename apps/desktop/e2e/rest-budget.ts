@@ -40,8 +40,10 @@ export function countCallbacks(): void {
 export async function windowCountingCallbacks(
   app: ElectronApplication,
 ): Promise<Page> {
-  await app.context().addInitScript(countCallbacks);
-  return firstWindowSeenBy(app, CALLBACK_RUNS);
+  return firstWindowSeenBy(app, {
+    mark: CALLBACK_RUNS,
+    install: (opened) => opened.addInitScript(countCallbacks),
+  });
 }
 
 async function restartCount(page: Page): Promise<void> {

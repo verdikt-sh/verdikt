@@ -34,8 +34,10 @@ function countWorkerMessages(record: string): void {
 export async function watchWorkerMessages(
   app: ElectronApplication,
 ): Promise<Page> {
-  await app.context().addInitScript(countWorkerMessages, RECORD);
-  return firstWindowSeenBy(app, RECORD);
+  return firstWindowSeenBy(app, {
+    mark: RECORD,
+    install: (opened) => opened.addInitScript(countWorkerMessages, RECORD),
+  });
 }
 
 export function workerMessages(page: Page): Promise<WorkerMessages> {

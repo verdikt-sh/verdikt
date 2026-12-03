@@ -89,7 +89,7 @@ jobs:
             const issue_number = context.payload.issue.number;
             const notes = {
               "needs-repro":
-                "Thank you for the report. We could not reproduce it yet: could you add the exact steps, what you expected and what happened, with your Verdikt and macOS versions? Without an answer within 14 days, this issue will be closed; it can be reopened at any time.",
+                "Thank you for the report. We could not reproduce it yet: could you add the exact steps, what you expected and what happened, with your Verdikt version and your system with its version? Without an answer within 14 days, this issue will be closed; it can be reopened at any time.",
               wontfix:
                 "Thank you for taking the time to open this. After looking at it, this is not a change Verdikt will make, so the issue is closed as not planned.",
               duplicate:

@@ -120,8 +120,10 @@ export function recordRenders(): void {
 export async function windowRecordingRenders(
   app: ElectronApplication,
 ): Promise<Page> {
-  await app.context().addInitScript(recordRenders);
-  return firstWindowSeenBy(app, "__renders");
+  return firstWindowSeenBy(app, {
+    mark: "__renders",
+    install: (opened) => opened.addInitScript(recordRenders),
+  });
 }
 
 export async function startRecordingRenders(page: Page): Promise<void> {

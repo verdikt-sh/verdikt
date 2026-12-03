@@ -99,12 +99,15 @@ export async function watchHostCalls(
   app: ElectronApplication,
   { hold = [], slow = {} }: WatchHostCallsOptions = {},
 ): Promise<Page> {
-  await app.context().addInitScript(recordHostCalls, {
-    record: RECORD,
-    held: hold,
-    slowed: slow,
+  return firstWindowSeenBy(app, {
+    mark: RECORD,
+    install: (opened) =>
+      opened.addInitScript(recordHostCalls, {
+        record: RECORD,
+        held: hold,
+        slowed: slow,
+      }),
   });
-  return firstWindowSeenBy(app, RECORD);
 }
 
 export function hostCalls(page: Page): Promise<HostCall[]> {

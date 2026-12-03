@@ -1,3 +1,4 @@
+import type { HostPlatform } from "@repo/core/modules/config/config.config";
 import type {
   PublishedRelease,
   ReleasePort,
@@ -5,7 +6,10 @@ import type {
 import { z } from "zod";
 
 const NOT_FOUND = 404;
-const DOWNLOAD_SUFFIXES = ["-arm64.dmg", "-x64.dmg"];
+const DOWNLOAD_SUFFIXES: Readonly<Record<HostPlatform, readonly string[]>> = {
+  darwin: ["-arm64.dmg", "-x64.dmg"],
+  linux: ["-arm64.deb", "-amd64.deb"],
+};
 const TAG_PREFIX = /^v/;
 
 const latestReleaseSchema = z.object({
@@ -18,6 +22,7 @@ export interface GithubReleaseAdapterOptions {
   url: string;
   timeoutMs: number;
   fetch?: typeof fetch;
+  platform: HostPlatform;
 }
 
 export class GithubReleaseAdapter implements ReleasePort {
@@ -39,7 +44,8 @@ export class GithubReleaseAdapter implements ReleasePort {
       throw new Error(`the releases API answered ${String(response.status)}`);
     }
     const release = latestReleaseSchema.parse(await response.json());
-    const uploaded = DOWNLOAD_SUFFIXES.every((suffix) =>
+    const downloads = DOWNLOAD_SUFFIXES[this.options.platform];
+    const uploaded = downloads.every((suffix) =>
       release.assets.some(({ name }) => name.endsWith(suffix)),
     );
     if (!uploaded) {

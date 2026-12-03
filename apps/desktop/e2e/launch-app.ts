@@ -30,6 +30,10 @@ export const PACKAGED_TAG = "@packaged";
 
 export const TIMING_TAG = "@timing";
 
+export const MACOS_TAG = "@macos";
+
+export const LINUX_TAG = "@linux";
+
 export function packagedResources(): string {
   const executable = process.env.VERDIKT_E2E_EXECUTABLE;
   if (executable === undefined) {
@@ -39,7 +43,10 @@ export function packagedResources(): string {
 }
 
 const CLOSE_TIMEOUT_MS = 10_000;
-const NO_KEYCHAIN = "--use-mock-keychain";
+const NO_KEYCHAIN =
+  process.platform === "linux"
+    ? "--password-store=basic"
+    : "--use-mock-keychain";
 
 const SECOND_INSTANCE_TIMEOUT_MS = 30_000;
 

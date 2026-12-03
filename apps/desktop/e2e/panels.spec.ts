@@ -11,14 +11,14 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
-import { withApp } from "./launch-app.js";
+import { MACOS_TAG, withApp } from "./launch-app.js";
 import { heading } from "./new-task-screen.js";
 import { reopenApp } from "./server-screen.js";
 
 type Widths = { sidebar: number; main: number; right: number };
 
 const WINDOW = { width: 1280, height: 820 };
-const LIGHTS = 84;
+const LIGHTS = process.platform === "darwin" ? 84 : 12;
 const FULL_SCREEN_MESSAGE = "verdikt:full-screen";
 const TASK_VIEW = /\/tasks\/[0-9a-f-]{36}$/u;
 
@@ -222,23 +222,31 @@ function tellFullScreen(
   );
 }
 
-test("the header keeps clear of the window controls while the sidebar is folded, and takes their room back in full screen", async () => {
-  await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await openApp(app);
-    const header = page.getByRole("banner");
-    await expect(header).toHaveCSS("padding-left", "12px");
+test(
+  "the header keeps clear of the window controls while the sidebar is folded, and takes their room back in full screen",
+  { tag: MACOS_TAG },
+  async () => {
+    test.skip(
+      process.platform !== "darwin",
+      "only macOS draws its window controls over the page",
+    );
+    await withApp(test.info().outputPath("user-data"), async (app) => {
+      const page = await openApp(app);
+      const header = page.getByRole("banner");
+      await expect(header).toHaveCSS("padding-left", "12px");
 
-    await page.getByRole("button", { name: "Hide sidebar" }).click();
-    await expectWidths(page, { sidebar: 0 });
-    await expect(header).toHaveCSS("padding-left", `${LIGHTS}px`);
+      await page.getByRole("button", { name: "Hide sidebar" }).click();
+      await expectWidths(page, { sidebar: 0 });
+      await expect(header).toHaveCSS("padding-left", `${LIGHTS}px`);
 
-    await tellFullScreen(app, true);
-    await expect(header).toHaveCSS("padding-left", "12px");
+      await tellFullScreen(app, true);
+      await expect(header).toHaveCSS("padding-left", "12px");
 
-    await tellFullScreen(app, false);
-    await expect(header).toHaveCSS("padding-left", `${LIGHTS}px`);
-  });
-});
+      await tellFullScreen(app, false);
+      await expect(header).toHaveCSS("padding-left", `${LIGHTS}px`);
+    });
+  },
+);
 
 test("widths and folds survive a reload and a relaunch", async () => {
   const userData = test.info().outputPath("user-data");

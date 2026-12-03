@@ -46,6 +46,7 @@ export class CoreReleaseModule {
               : new GithubReleaseAdapter({
                   url: honoredTestUrl(config, testUrl) ?? LATEST_RELEASE_URL,
                   timeoutMs: LATEST_RELEASE_TIMEOUT_MS,
+                  platform: config.getHostPlatform(),
                 }),
           inject: [CoreConfigService],
         },

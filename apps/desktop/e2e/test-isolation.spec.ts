@@ -104,7 +104,13 @@ test.describe("a test run of the app", () => {
 
   test("refuses the data of a shipped channel, and leaves it untouched", async () => {
     const home = test.info().outputPath("fake-home");
-    const shipped = join(home, "Library", "Application Support", "Verdikt");
+    const shipped = join(
+      home,
+      ...(process.platform === "darwin"
+        ? ["Library", "Application Support"]
+        : [".config"]),
+      "Verdikt",
+    );
     mkdirSync(shipped, { recursive: true });
     await expect(
       withApp(

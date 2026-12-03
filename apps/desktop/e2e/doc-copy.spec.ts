@@ -106,9 +106,11 @@ async function copiedByShortcut(
   return await clipboardText(app);
 }
 
-test.describe("copying a document", () => {
-  test.skip(process.platform !== "darwin", "macOS only for now");
+const COPY_CONTENTS_KEYS =
+  process.platform === "darwin" ? "⇧⌘C" : "Ctrl+Alt+Shift+C";
+const COPY_PATH_KEYS = process.platform === "darwin" ? "⌥⌘C" : "Ctrl+Alt+C";
 
+test.describe("copying a document", () => {
   test("of mine while connected offers its contents, its path and its link in one menu, each copied without a toast", async () => {
     await withServer(async (app, shown) => {
       await leaveSettings(shown);
@@ -120,8 +122,8 @@ test.describe("copying a document", () => {
       await copyButton(shown).click();
       const menu = shown.getByRole("menu");
       await expect(menu.getByRole("menuitem")).toHaveText([
-        "Copy contents⇧⌘C",
-        "Copy path⌥⌘C",
+        `Copy contents${COPY_CONTENTS_KEYS}`,
+        `Copy path${COPY_PATH_KEYS}`,
         "Copy link",
       ]);
       await expect(menu.getByRole("separator")).toHaveCount(1);
@@ -168,8 +170,8 @@ test.describe("copying a document", () => {
         await expect(toasts(shown)).toHaveCount(0);
         await copyButton(shown).click();
         await expect(shown.getByRole("menu").getByRole("menuitem")).toHaveText([
-          "Copy contents⇧⌘C",
-          "Copy path⌥⌘C",
+          `Copy contents${COPY_CONTENTS_KEYS}`,
+          `Copy path${COPY_PATH_KEYS}`,
         ]);
         await expect(
           shown.getByRole("menu").getByRole("separator"),

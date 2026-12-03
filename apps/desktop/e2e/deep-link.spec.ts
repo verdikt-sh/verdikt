@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import { type ElectronApplication, expect, test } from "@playwright/test";
 
-import { runSecondInstance, withApp } from "./launch-app.js";
+import { MACOS_TAG, runSecondInstance, withApp } from "./launch-app.js";
 import { readLog, waitForLine } from "./log-files.js";
 import {
   APP_URL,
@@ -41,9 +41,11 @@ function windowCount(app: ElectronApplication): Promise<number> {
 }
 
 test.describe("a deep link", () => {
-  test.skip(process.platform !== "darwin", "macOS only for now");
-
-  test("brings back a closed window", async () => {
+  test("brings back a closed window", { tag: MACOS_TAG }, async () => {
+    test.skip(
+      process.platform !== "darwin",
+      "only macOS keeps the app with no window",
+    );
     const userData = test.info().outputPath("user-data");
     await withApp(userData, async (app) => {
       await app.firstWindow();
@@ -86,17 +88,46 @@ test.describe("a deep link", () => {
       }
       await expect.poll(ignored).toBe(links.length);
       expect(page.url()).toBe(url);
-
-      await app.evaluate(({ BrowserWindow }) => {
-        BrowserWindow.getAllWindows()[0]?.close();
-      });
-      await expect.poll(() => windowCount(app)).toBe(0);
-      expect(await followLink(app, links[0] ?? "")).toBe(true);
-      await expect.poll(ignored).toBe(links.length + 1);
-      expect(await windowCount(app)).toBe(0);
       expect(JSON.stringify(readLog(logs, "main.log"))).not.toContain(secret);
     });
   });
+
+  test(
+    "that is not ours opens no window when none is open",
+    { tag: MACOS_TAG },
+    async () => {
+      test.skip(
+        process.platform !== "darwin",
+        "only macOS keeps the app with no window",
+      );
+      const userData = test.info().outputPath("user-data");
+      const logs = join(userData, "logs");
+      const secret = "do-not-log-this";
+      await withApp(userData, async (app) => {
+        await app.firstWindow();
+        const scheme = await publicScheme(app);
+        await app.evaluate(({ BrowserWindow }) => {
+          BrowserWindow.getAllWindows()[0]?.close();
+        });
+        await expect.poll(() => windowCount(app)).toBe(0);
+
+        expect(
+          await followLink(app, `${scheme}://elsewhere?token=${secret}`),
+        ).toBe(true);
+
+        await expect
+          .poll(
+            () =>
+              readLog(logs, "main.log").filter(
+                (line) => line.msg === "ignored a deep link",
+              ).length,
+          )
+          .toBe(1);
+        expect(await windowCount(app)).toBe(0);
+        expect(JSON.stringify(readLog(logs, "main.log"))).not.toContain(secret);
+      });
+    },
+  );
 
   test("opens the app on the join screen when it starts with a link", async () => {
     const userData = test.info().outputPath("user-data");

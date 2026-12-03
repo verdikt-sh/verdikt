@@ -17,6 +17,15 @@ export async function crashRenderer(app: ElectronApplication): Promise<void> {
   });
 }
 
+async function killRenderer(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ BrowserWindow }) => {
+    const pid = BrowserWindow.getAllWindows()[0]?.webContents.getOSProcessId();
+    if (pid !== undefined && pid > 0) {
+      process.kill(pid, "SIGKILL");
+    }
+  });
+}
+
 export async function withPageAfterCrash<T>(
   app: ElectronApplication,
   use: (page: Page) => Promise<T>,
@@ -25,7 +34,7 @@ export async function withPageAfterCrash<T>(
     userData: electronApp.getPath("userData"),
     logs: electronApp.getPath("logs"),
   }));
-  await crashRenderer(app);
+  await killRenderer(app);
   await waitForLine(logs, {
     file: "main.log",
     match: (line) => line.msg === "reloading the crashed renderer",

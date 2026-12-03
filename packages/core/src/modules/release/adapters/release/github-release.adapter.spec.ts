@@ -29,10 +29,39 @@ const published = {
 };
 
 describe("GithubReleaseAdapter", () => {
+  it("waits on Linux for both debs, and finds a release once they are up", async () => {
+    const dmgsOnly = new GithubReleaseAdapter({
+      url: LATEST_URL,
+      timeoutMs: 1000,
+      fetch: answering(200, published),
+      platform: "linux",
+    });
+    const withDebs = new GithubReleaseAdapter({
+      url: LATEST_URL,
+      timeoutMs: 1000,
+      fetch: answering(200, {
+        ...published,
+        assets: [
+          ...published.assets,
+          { name: "Verdikt-0.3.0-arm64.deb" },
+          { name: "Verdikt-0.3.0-amd64.deb" },
+        ],
+      }),
+      platform: "linux",
+    });
+
+    await expect(dmgsOnly.latest()).resolves.toBeNull();
+    await expect(withDebs.latest()).resolves.toEqual({
+      version: "0.3.0",
+      url: PAGE_URL,
+    });
+  });
+
   it("reads the latest release's version and page", async () => {
     const adapter = new GithubReleaseAdapter({
       url: LATEST_URL,
       timeoutMs: 1000,
+      platform: "darwin",
       fetch: answering(200, published),
     });
 
@@ -47,6 +76,7 @@ describe("GithubReleaseAdapter", () => {
     const adapter = new GithubReleaseAdapter({
       url: LATEST_URL,
       timeoutMs: 1000,
+      platform: "darwin",
       fetch: (input, init) => {
         asked.push(new Request(input, init));
         return answering(200, published)(input, init);
@@ -69,6 +99,7 @@ describe("GithubReleaseAdapter", () => {
       const adapter = new GithubReleaseAdapter({
         url: LATEST_URL,
         timeoutMs: 1000,
+        platform: "darwin",
         fetch: answering(200, { ...published, assets: [{ name: uploaded }] }),
       });
 
@@ -80,6 +111,7 @@ describe("GithubReleaseAdapter", () => {
     const adapter = new GithubReleaseAdapter({
       url: LATEST_URL,
       timeoutMs: 1000,
+      platform: "darwin",
       fetch: answering(200, { ...published, assets: [] }),
     });
 
@@ -90,6 +122,7 @@ describe("GithubReleaseAdapter", () => {
     const adapter = new GithubReleaseAdapter({
       url: LATEST_URL,
       timeoutMs: 1000,
+      platform: "darwin",
       fetch: answering(404, { message: "Not Found" }),
     });
 
@@ -100,6 +133,7 @@ describe("GithubReleaseAdapter", () => {
     const adapter = new GithubReleaseAdapter({
       url: LATEST_URL,
       timeoutMs: 1000,
+      platform: "darwin",
       fetch: answering(403, { message: "API rate limit exceeded" }),
     });
 
@@ -110,6 +144,7 @@ describe("GithubReleaseAdapter", () => {
     const adapter = new GithubReleaseAdapter({
       url: LATEST_URL,
       timeoutMs: 1000,
+      platform: "darwin",
       fetch: answering(200, { tag_name: 3 }),
     });
 

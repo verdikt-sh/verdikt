@@ -73,8 +73,6 @@ async function expectGone(pids: readonly number[]): Promise<void> {
 }
 
 test.describe("the process module in the real app", () => {
-  test.skip(process.platform !== "darwin", "macOS only for now");
-
   test("quitting the app stops agents, even those that ignore SIGTERM, and the watchdog", async () => {
     const userData = test.info().outputPath("user-data");
     const stateFile = test.info().outputPath("agents.jsonl");
@@ -251,7 +249,7 @@ test.describe("the process module in the real app", () => {
       await page.reload();
       await expect(heading(page)).toBeVisible();
       const sockets = spawnSync(
-        "/usr/sbin/lsof",
+        process.platform === "darwin" ? "/usr/sbin/lsof" : "/usr/bin/lsof",
         ["-nP", "-a", "-p", String(hostPid), "-i"],
         { encoding: "utf8" },
       );

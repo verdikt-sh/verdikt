@@ -206,8 +206,10 @@ export async function pasteInCommandMenu(
   page: Page,
   text: string,
 ): Promise<Locator> {
-  await sendKeys(app, shortcut("command-menu"));
-  await expect(commandMenu(page)).toBeVisible();
+  await expect(async () => {
+    await sendKeys(app, shortcut("command-menu"));
+    await expect(commandMenu(page)).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await expect(page.getByRole("combobox")).toBeFocused();
   await app.evaluate(async ({ BrowserWindow, clipboard }, pasted) => {
     await clipboard.writeText(pasted);

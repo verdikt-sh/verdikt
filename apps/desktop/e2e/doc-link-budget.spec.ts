@@ -33,7 +33,6 @@ test(
   "a colleague's task opens from a document link without waiting for the document",
   { tag: TIMING_TAG },
   async () => {
-    test.skip(process.platform !== "darwin", "macOS only for now");
     const server = new TestServer(test.info().outputPath("test-server"));
     server.write(NORTHWIND);
     await withApp(
