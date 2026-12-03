@@ -2,6 +2,7 @@ import type { CommentThread } from "@repo/sdk";
 
 import { MemberAvatar } from "~/components/member-avatar";
 import { Button } from "~/components/ui/button";
+import { CommentBody } from "~/features/comments/components/comment-body";
 import { formatAge } from "~/lib/age";
 
 type ThreadRowProps = {
@@ -59,7 +60,7 @@ export function ThreadRow({
               {thread.anchor.exact}
             </span>
             <span className="mt-0.5 line-clamp-2 block text-row">
-              {first?.body}
+              {first === undefined ? null : <CommentBody body={first.body} />}
             </span>
           </span>
         </span>

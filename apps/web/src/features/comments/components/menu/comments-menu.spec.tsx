@@ -165,3 +165,28 @@ it("says how to comment when the document has no thread", () => {
   ).toBeInTheDocument();
   expect(screen.queryByRole("list")).not.toBeInTheDocument();
 });
+
+it("renders the inline Markdown of a thread's first comment, its links as plain text inside the row", () => {
+  const settled = {
+    ...threadOf("t6", { quote: "the cache", bodies: ["**Done** in `v2`"] }),
+    resolvedAt: "x",
+  };
+  menu({
+    open: [
+      threadOf("t5", {
+        quote: "the flag",
+        bodies: ["Drop `legacy_mode`, see [the issue](https://example.com/1)"],
+      }),
+    ],
+    outdated: [],
+    resolved: [settled],
+  });
+
+  const row = screen.getByRole("button", { name: /the flag/ });
+  expect(within(row).getByText("legacy_mode").tagName).toBe("CODE");
+  expect(row).toHaveTextContent("Drop legacy_mode, see the issue");
+  expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+  const resolved = screen.getByRole("list", { name: "Resolved comments" });
+  expect(within(resolved).getByText("Done").tagName).toBe("STRONG");
+  expect(within(resolved).getByText("v2").tagName).toBe("CODE");
+});

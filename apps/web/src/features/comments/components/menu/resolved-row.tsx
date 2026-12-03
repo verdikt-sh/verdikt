@@ -3,6 +3,7 @@ import { RotateCcw } from "lucide-react";
 
 import { MemberAvatar } from "~/components/member-avatar";
 import { Button } from "~/components/ui/button";
+import { CommentBody } from "~/features/comments/components/comment-body";
 import { formatAge } from "~/lib/age";
 
 type ResolvedRowProps = {
@@ -31,7 +32,7 @@ export function ResolvedRow({ thread, now, onReopen }: ResolvedRowProps) {
           {thread.anchor.exact}
         </span>
         <span className="mt-0.5 line-clamp-1 block text-row-muted">
-          {first?.body}
+          {first === undefined ? null : <CommentBody body={first.body} />}
         </span>
       </span>
       <Button

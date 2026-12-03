@@ -32,12 +32,13 @@ import {
   linkedPath,
 } from "~/features/reader/lib/markdown/file-reference";
 import { frontmatterOf } from "~/features/reader/lib/markdown/frontmatter";
-import { markdownParser } from "~/features/reader/lib/markdown/markdown-parser";
 import {
   createSlugger,
   type Slugger,
 } from "~/features/reader/lib/markdown/slugger";
 import { diffUnit, unitsOf } from "~/features/reader/lib/markdown/units";
+import { markdownParser } from "~/lib/markdown-parser";
+import { isOutsideLink } from "~/lib/open-outside";
 
 type Heading = { level: number; text: string };
 
@@ -66,8 +67,6 @@ type References = {
   folder: string;
   anchors: ReadonlySet<string>;
 };
-
-const OUTSIDE = /^(?:https?:|mailto:)/i;
 
 const TONES: readonly CalloutTone[] = [
   "note",
@@ -115,7 +114,7 @@ function withoutHref(token: Token): void {
 
 function markLink(token: Token, references: References): void {
   const href = attributeOf(token, "href") ?? "";
-  if (OUTSIDE.test(href)) return;
+  if (isOutsideLink(href)) return;
   if (href.startsWith("#")) {
     let anchor: string;
     try {
