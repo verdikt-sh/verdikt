@@ -115,6 +115,7 @@ export const documentContract = {
   add: oc.input(documentPathInputSchema).output(documentDoneSchema),
   removeAdded: oc.input(documentPathInputSchema).output(documentDoneSchema),
   dismissOffer: oc.input(documentPathInputSchema).output(documentDoneSchema),
+  delete: oc.input(documentPathInputSchema).output(documentDoneSchema),
 };
 
 export type DocumentKind = z.infer<typeof documentKindSchema>;

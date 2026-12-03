@@ -15,6 +15,7 @@ import { FindButton } from "~/features/reader/components/find/find-button";
 import { FindProvider } from "~/features/reader/components/find/find-context";
 import { AddToDocumentsButton } from "~/features/reader/components/header/add-to-documents-button";
 import { CopyButton } from "~/features/reader/components/header/copy-button";
+import { DocumentMenu } from "~/features/reader/components/header/document-menu";
 import { MemberOrigin } from "~/features/reader/components/header/member-origin";
 import {
   type DocumentListing,
@@ -67,6 +68,7 @@ type TabReaderProps = {
   source: ReaderSource;
   listing: DocumentListing | null;
   onAddDocument?: ((path: string) => void) | undefined;
+  onDelete?: ((opener: HTMLElement | null) => void) | undefined;
   shown: boolean;
   focusOnShow: boolean;
   place: ShownPlace;
@@ -271,6 +273,7 @@ export function TabReader({
   source,
   listing,
   onAddDocument,
+  onDelete,
   shown,
   focusOnShow,
   place,
@@ -386,6 +389,9 @@ export function TabReader({
                 }}
               />
             )
+          }
+          more={
+            onDelete === undefined ? null : <DocumentMenu onDelete={onDelete} />
           }
           copy={
             <CopyButton

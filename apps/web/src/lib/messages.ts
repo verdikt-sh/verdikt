@@ -165,6 +165,7 @@ const EXCEPTION_MESSAGES = {
     text: "Only .md and .html files can be artifacts",
   },
   "DOCUMENT.NOT_IN_TASK": { text: "{file} is not in this task" },
+  "DOCUMENT.NOT_DELETABLE": { text: "{file} can't be deleted" },
   "COMMENT.THREAD_NOT_FOUND": {
     text: "This comment thread is no longer here.",
   },

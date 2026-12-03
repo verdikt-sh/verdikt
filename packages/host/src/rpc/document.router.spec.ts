@@ -229,6 +229,28 @@ describe("the documents and files of a task over the host router", () => {
     expect(codeOf(absolute.error)).toBe("DOCUMENT.NOT_IN_TASK");
   });
 
+  it("deletes a document of the task folder, never the initial prompt", async () => {
+    fakes.disk.writeFile({ path: `${FOLDER}/plan.md`, content: "# Plan" });
+
+    await expect(
+      client.document.delete({
+        taskId: TASK_ID,
+        path: ".verdikt/tasks/fix-the-login/plan.md",
+      }),
+    ).resolves.toBeNull();
+    const prompt = await safe(
+      client.document.delete({
+        taskId: TASK_ID,
+        path: ".verdikt/tasks/fix-the-login/task.md",
+      }),
+    );
+
+    expect(codeOf(prompt.error)).toBe("DOCUMENT.NOT_DELETABLE");
+    await expect(
+      client.document.list({ taskId: TASK_ID }),
+    ).resolves.toMatchObject({ documents: [{ name: "task.md" }] });
+  });
+
   it("refuses an empty name, and more than 500 paths at once", async () => {
     const empty = await safe(
       client.document.read({ taskId: TASK_ID, name: "" }),

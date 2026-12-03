@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { AddDocumentCommandHandler } from "@repo/core/modules/document/commands/add-document/add-document.command-handler";
+import { DeleteDocumentCommandHandler } from "@repo/core/modules/document/commands/delete-document/delete-document.command-handler";
 import { DismissDocumentOfferCommandHandler } from "@repo/core/modules/document/commands/dismiss-document-offer/dismiss-document-offer.command-handler";
 import { RemoveAddedDocumentCommandHandler } from "@repo/core/modules/document/commands/remove-added-document/remove-added-document.command-handler";
 import { DOCUMENT_DB } from "@repo/core/modules/document/database/document.tables";
@@ -52,6 +53,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     AddDocumentCommandHandler,
     RemoveAddedDocumentCommandHandler,
     DismissDocumentOfferCommandHandler,
+    DeleteDocumentCommandHandler,
   ],
   exports: [DocumentService],
 })

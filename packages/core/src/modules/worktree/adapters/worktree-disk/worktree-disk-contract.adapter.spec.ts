@@ -379,6 +379,46 @@ describe.each([
     });
   });
 
+  describe("deleting a file of a task folder", () => {
+    const AT = new Date("2026-11-10T08:00:00.000Z");
+
+    it("deletes the file and leaves the others", async () => {
+      const worktree = join(disk.root, "fix");
+      const folder = folderOf(worktree);
+      for (const name of ["task.md", "draft.md"]) {
+        await disk.write({ path: join(folder, name), content: name, at: AT });
+      }
+
+      const deleted = await disk.port.deleteTaskFile({
+        worktree,
+        slug: "fix",
+        name: "draft.md",
+      });
+
+      expect(deleted).toBe(true);
+      await expect(disk.read(join(folder, "draft.md"))).resolves.toBeNull();
+      await expect(disk.read(join(folder, "task.md"))).resolves.toBe("task.md");
+    });
+
+    it("deletes nothing that is missing or a folder", async () => {
+      const worktree = join(disk.root, "fix");
+      const folder = folderOf(worktree);
+      await disk.write({ path: join(folder, "task.md"), content: "", at: AT });
+      await disk.makeFolder(join(folder, "folder.md"));
+
+      const deleted = await Promise.all(
+        ["gone.md", "folder.md"].map((name) =>
+          disk.port.deleteTaskFile({ worktree, slug: "fix", name }),
+        ),
+      );
+
+      expect(deleted).toEqual([false, false]);
+      await expect(
+        disk.port.taskFolderNames({ worktree, slug: "fix" }),
+      ).resolves.toEqual(["task.md"]);
+    });
+  });
+
   describe("a file of the worktree", () => {
     const AT = new Date("2026-11-10T08:00:00.000Z");
     const BYTES = new Uint8Array([0x23, 0x20, 0xc3, 0xa9, 0x00, 0xff]);
@@ -638,6 +678,26 @@ describe("NodeWorktreeDiskAdapter, on the heads of a task folder's files", () =>
     });
 
     expect(files.map((file) => file.name)).toEqual(["task.md"]);
+  });
+
+  it("deletes a symbolic link to a file, never the file it leads to", async () => {
+    const folder = join(root, "fix", ".verdikt", "tasks", "fix");
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(root, "secret.md"), "secret");
+    await symlink(join(root, "secret.md"), join(folder, "linked.md"));
+
+    const deleted = await new NodeWorktreeDiskAdapter(
+      KEPT_DOCUMENTS,
+    ).deleteTaskFile({
+      worktree: join(root, "fix"),
+      slug: "fix",
+      name: "linked.md",
+    });
+
+    expect(deleted).toBe(false);
+    await expect(readFile(join(root, "secret.md"), "utf8")).resolves.toBe(
+      "secret",
+    );
   });
 });
 

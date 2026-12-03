@@ -22,6 +22,7 @@ type ReaderHeaderProps = {
   addToDocuments?: React.ReactNode;
   copy?: React.ReactNode;
   comments?: React.ReactNode;
+  more?: React.ReactNode;
   origin?: React.ReactNode;
 };
 
@@ -70,6 +71,7 @@ export function ReaderHeader({
   addToDocuments,
   copy,
   comments,
+  more,
   origin,
 }: ReaderHeaderProps) {
   const folder = folderOf(path);
@@ -118,6 +120,7 @@ export function ReaderHeader({
         {addToDocuments}
         {copy}
         {comments}
+        {more}
       </div>
     </div>
   );
