@@ -20,6 +20,7 @@ import { useNow } from "~/hooks/use-now";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { firstNameOf } from "~/lib/member-document";
 import { MESSAGES } from "~/lib/messages";
+import { documentViewOf } from "~/lib/task-view-search";
 
 const ROUTE = "/_app/board/tasks/$taskId";
 
@@ -85,7 +86,10 @@ function MemberTaskPage({
   view: MemberTask;
   firstName: string;
 }) {
-  const layout = useSearch({ from: ROUTE, select: (search) => search.view });
+  const layout = useSearch({
+    from: ROUTE,
+    select: (search) => documentViewOf(search),
+  });
   const now = useNow();
   const agentLaunchBlock = useAgentLaunchBlock();
   const [scroll, setScroll] = useState<HTMLElement | null>(null);

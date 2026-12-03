@@ -35,6 +35,7 @@ import {
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TaskViewContainer } from "~/features/task-view/task-view.container";
+import { readDocumentView } from "~/lib/document-view-storage";
 import { scriptRunQuery, taskListQuery } from "~/lib/host-queries";
 import {
   taskViewSearchMiddlewares,
@@ -187,6 +188,7 @@ afterAll(() => {
 });
 
 beforeEach(() => {
+  localStorage.clear();
   host.openTask.mockReset();
   host.list.mockReset();
   host.list.mockReturnValue(new Promise(() => undefined));
@@ -675,6 +677,26 @@ it("shows the layout the URL names, and switches it by a link without asking the
     expect(cards[1]).toHaveTextContent("The planReproduce it first.plan.md");
   });
   expect(host.documents).toHaveBeenCalledTimes(1);
+});
+
+it("remembers the layout last picked, for the next task opened", async () => {
+  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN], offers: [] });
+  openView({ tasks: [task(READY)] });
+  const layout = await screen.findByRole("group", { name: "Layout" });
+
+  fireEvent.click(within(layout).getByRole("link", { name: "List" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.search).toEqual({ view: "list" });
+  });
+  expect(readDocumentView()).toBe("list");
+
+  fireEvent.click(within(layout).getByRole("link", { name: "Grid" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.search).toEqual({});
+  });
+  expect(readDocumentView()).toBe("grid");
 });
 
 it.each(["grid", "list"])(
