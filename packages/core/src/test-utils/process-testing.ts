@@ -36,6 +36,7 @@ import {
   type ShellReadResult,
 } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
+import { hostPlatform } from "@repo/core/test-utils/platform-testing";
 
 export const PROCESS_TEST_CWD = "/work/tree";
 
@@ -169,7 +170,7 @@ export async function bootProcessService({
 }
 
 export async function bootRealProcessService(): Promise<RealProcessBed> {
-  const port = new NodeProcessAdapter(new FakeLoggerAdapter());
+  const port = new NodeProcessAdapter(new FakeLoggerAdapter(), hostPlatform());
   await port.onModuleInit();
   const { module, logger } = await createCoreTestingModule({
     dialect: new InMemoryDatabaseDialectAdapter(),

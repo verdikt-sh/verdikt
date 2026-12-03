@@ -15,6 +15,7 @@ import type {
   SignalOutcome,
   SignalTarget,
 } from "@repo/core/libs/process/process-tree";
+import type { HostPlatform } from "@repo/core/modules/config/config.config";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type {
   CapturingProcess,
@@ -31,10 +32,22 @@ import type {
   SpawnInput,
   SpawnReadingInput,
 } from "@repo/core/modules/process/adapters/process/process.port";
+import { ProcfsProcessTableClient } from "@repo/core/modules/process/adapters/process/procfs-process-table.client";
 import { PsProcessTableClient } from "@repo/core/modules/process/adapters/process/ps-process-table.client";
 import { SysctlProcessTableClient } from "@repo/core/modules/process/adapters/process/sysctl-process-table.client";
 
 const NO_DETAILS: ProcessDetails = { command: null, cwd: null, marker: null };
+
+interface NativeProcessTable {
+  load(): Promise<void>;
+  read(): ProcessRow[] | Promise<ProcessRow[]>;
+  inspect(pid: number, markerName: string): ProcessDetails;
+}
+
+const NATIVE_TABLES: Record<HostPlatform, () => NativeProcessTable> = {
+  darwin: () => new SysctlProcessTableClient(),
+  linux: () => new ProcfsProcessTableClient(),
+};
 const DRAIN_MS = 100;
 
 const CLOSED_INPUT_CODES: ReadonlySet<string> = new Set([
@@ -48,15 +61,18 @@ function isClosedInput(error: NodeJS.ErrnoException): boolean {
 
 export class NodeProcessAdapter implements ProcessPort, OnModuleInit {
   private readonly ps = new PsProcessTableClient();
-  private sysctl: SysctlProcessTableClient | null = null;
+  private native: NativeProcessTable | null = null;
 
-  public constructor(private readonly logger: Pick<LoggerPort, "warn">) {}
+  public constructor(
+    private readonly logger: Pick<LoggerPort, "warn">,
+    private readonly platform: HostPlatform,
+  ) {}
 
   public async onModuleInit(): Promise<void> {
-    const client = new SysctlProcessTableClient();
+    const client = NATIVE_TABLES[this.platform]();
     try {
       await client.load();
-      this.sysctl = client;
+      this.native = client;
     } catch (error) {
       this.logger.warn("process table falls back to ps", {
         reason: error instanceof Error ? error.message : String(error),
@@ -128,7 +144,7 @@ export class NodeProcessAdapter implements ProcessPort, OnModuleInit {
 
   public async readTable(): Promise<ProcessRow[]> {
     try {
-      return this.sysctl?.read() ?? (await this.ps.read());
+      return await (this.native?.read() ?? this.ps.read());
     } catch {
       return this.ps.read();
     }
@@ -139,7 +155,7 @@ export class NodeProcessAdapter implements ProcessPort, OnModuleInit {
   }
 
   public inspect(pid: number, markerName: string): ProcessDetails {
-    return this.sysctl?.inspect(pid, markerName) ?? NO_DETAILS;
+    return this.native?.inspect(pid, markerName) ?? NO_DETAILS;
   }
 
   public async isDirectory(path: string): Promise<boolean> {

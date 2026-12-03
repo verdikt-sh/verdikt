@@ -103,6 +103,19 @@
     },
     {
       "files": [
+        "src/modules/process/adapters/process/procfs-process-table.client.ts"
+      ],
+      "rules": {
+        "node/no-sync": [
+          "error",
+          {
+            "ignores": ["readdirSync", "readFileSync", "readlinkSync"]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "src/modules/process/adapters/watchdog/node-watchdog.adapter.ts"
       ],
       "rules": {

@@ -1,4 +1,9 @@
 import type { ProcessRow } from "@repo/core/libs/process/process-tree";
+import {
+  commandLine,
+  markerIn,
+  testOwnRow,
+} from "@repo/core/modules/process/adapters/process/process-table.mapper";
 import type { ProcessDetails } from "@repo/core/modules/process/adapters/process/process.port";
 
 type Native = (...args: unknown[]) => number;
@@ -33,7 +38,6 @@ const INITIAL_ROWS = 2048;
 const ARGS_BUFFER_BYTES = 1024 * 1024;
 const NUL = 0;
 const INT_BYTES = 4;
-const COMMAND_MAX_CHARS = 200;
 
 export class SysctlProcessTableClient {
   private bindings: Bindings | null = null;
@@ -81,16 +85,10 @@ export class SysctlProcessTableClient {
   }
 
   private selfTest(): void {
-    const rows = this.read();
-    const self = rows.find((row) => row.pid === process.pid);
-    if (self?.ppid !== process.ppid) {
-      throw new Error("sysctl self-test failed: own pid or parent not found");
-    }
-    const startedAt = self.startedAtSeconds * 1000;
-    const earliest = performance.timeOrigin - 60_000;
-    if (startedAt < earliest || startedAt > Date.now()) {
-      throw new Error("sysctl self-test failed: own start time is wrong");
-    }
+    testOwnRow(
+      "sysctl",
+      this.read().find((row) => row.pid === process.pid) ?? null,
+    );
   }
 
   private parseTable(byteLength: number): ProcessRow[] {
@@ -190,10 +188,8 @@ function readProcArgs(
     environment.push(raw.toString("utf8", at, end));
     at = end + 1;
   }
-  const prefix = `${markerName}=`;
-  const entry = environment.find((value) => value.startsWith(prefix));
   return {
-    command: args.join(" ").slice(0, COMMAND_MAX_CHARS),
-    marker: entry === undefined ? null : entry.slice(prefix.length),
+    command: commandLine(args),
+    marker: markerIn(environment, markerName),
   };
 }

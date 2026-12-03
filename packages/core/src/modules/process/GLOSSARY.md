@@ -2,7 +2,7 @@
 
 Capability: starts a process that is never left orphaned.
 
-`ProcessService` starts, tracks and reaps every process the host runs, keeps them on record in the process registry, and hands their trees to a watchdog that outlives the host (ADR-0006). The watchdog runs from `watchdog/watchdog.runner.ts`, in a process of its own without Nest.
+`ProcessService` starts, tracks and reaps every process the host runs, keeps them on record in the process registry, and hands their trees to a watchdog that outlives the host (ADR-0006, ADR-0147). A parent, in `libs/process`, is the system's parent of a process, never its **Owner**: `orphanParents` names the processes that take in an orphan. The watchdog runs from `watchdog/watchdog.runner.ts`, in a process of its own without Nest.
 
 ## Language
 

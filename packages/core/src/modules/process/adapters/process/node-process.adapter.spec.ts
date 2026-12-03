@@ -3,13 +3,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { NodeProcessAdapter } from "@repo/core/modules/process/adapters/process/node-process.adapter";
+import { ProcfsProcessTableClient } from "@repo/core/modules/process/adapters/process/procfs-process-table.client";
 import { SysctlProcessTableClient } from "@repo/core/modules/process/adapters/process/sysctl-process-table.client";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
+import { hostPlatform } from "@repo/core/test-utils/platform-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 describe("NodeProcessAdapter", () => {
   let directory: string;
-  const adapter = new NodeProcessAdapter(new FakeLoggerAdapter());
+  const adapter = new NodeProcessAdapter(
+    new FakeLoggerAdapter(),
+    hostPlatform(),
+  );
 
   beforeEach(() => {
     directory = mkdtempSync(join(tmpdir(), "verdikt-node-process-"));
@@ -69,25 +74,33 @@ describe("NodeProcessAdapter", () => {
     expect(kill).toHaveBeenCalledWith(2, "SIGTERM");
   });
 
-  it("falls back to ps and says so when sysctl cannot load", async () => {
-    vi.spyOn(SysctlProcessTableClient.prototype, "load").mockRejectedValue(
-      new Error("koffi missing"),
-    );
-    const logger = new FakeLoggerAdapter();
-    const degraded = new NodeProcessAdapter(logger);
+  it.each([
+    { platform: "darwin", table: SysctlProcessTableClient },
+    { platform: "linux", table: ProcfsProcessTableClient },
+  ] as const)(
+    "falls back to ps and says so when the native table of $platform cannot load",
+    async ({ platform, table }) => {
+      const load = vi
+        .spyOn(table.prototype, "load")
+        .mockRejectedValue(new Error("not here"));
+      const logger = new FakeLoggerAdapter();
+      const degraded = new NodeProcessAdapter(logger, platform);
 
-    await degraded.onModuleInit();
-    const rows = await degraded.readTable();
+      await degraded.onModuleInit();
+      const rows = await degraded.readTable();
 
-    expect(logger.entries).toMatchObject([
-      {
-        level: "warn",
-        message: "process table falls back to ps",
-        fields: { reason: "koffi missing" },
-      },
-    ]);
-    expect(rows.some((row) => row.pid === process.pid)).toBe(true);
-  });
+      expect(load).toHaveBeenCalledOnce();
+      expect(logger.entries).toMatchObject([
+        {
+          level: "warn",
+          message: "process table falls back to ps",
+          fields: { reason: "not here" },
+        },
+      ]);
+      expect(rows.some((row) => row.pid === process.pid)).toBe(true);
+    },
+  );
+
   it("keeps reading after a followed process ends, so a child it left can still write", async () => {
     const marker = join(directory, "child-done");
     const child = [
