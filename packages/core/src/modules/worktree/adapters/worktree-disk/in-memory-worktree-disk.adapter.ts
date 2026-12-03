@@ -15,6 +15,7 @@ import {
   type RemovalFactsInput,
   type TaskFileInput,
   type TaskFolderHead,
+  type TaskFolderFileInput,
   type TaskFolderInput,
   type TaskFolderNamesInput,
   type WorktreeDiskPort,
@@ -210,6 +211,25 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
         )
         .map((path) => path.slice(folder.length + 1)),
     );
+  }
+
+  public deleteTaskFile({
+    worktree,
+    slug,
+    name,
+  }: TaskFolderFileInput): Promise<boolean> {
+    const path = join(worktree, TASKS_FOLDER, slug, name);
+    if (
+      !this.files.has(path) ||
+      this.madeFolders.has(path) ||
+      this.links.has(path)
+    ) {
+      return Promise.resolve(false);
+    }
+    this.files.delete(path);
+    this.rawBytes.delete(path);
+    this.modifiedAt.delete(path);
+    return Promise.resolve(true);
   }
 
   public readFile({

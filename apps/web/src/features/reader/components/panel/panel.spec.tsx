@@ -47,6 +47,7 @@ const host = vi.hoisted(() => ({
   documents: vi.fn<(input: unknown) => Promise<DocumentList>>(),
   add: vi.fn<(input: PathInput) => Promise<null>>(),
   removeAdded: vi.fn<(input: PathInput) => Promise<null>>(),
+  delete: vi.fn<(input: PathInput) => Promise<null>>(),
   readFile: vi.fn<(input: PathInput) => Promise<FileRead>>(),
   shortcuts: new Set<(fired: Fired) => void>(),
 }));
@@ -66,6 +67,7 @@ vi.mock("~/lib/host", async () => {
       readFile: (input: PathInput) => host.readFile(input),
       add: (input: PathInput) => host.add(input),
       removeAdded: (input: PathInput) => host.removeAdded(input),
+      delete: (input: PathInput) => host.delete(input),
       listFiles: () =>
         Promise.resolve({
           files: ["README.md", "src/api/router.ts"],
@@ -204,11 +206,11 @@ function search(values: Record<string, unknown>): string {
     .join("&");
 }
 
-function openPanel(query = "") {
+function openPanel(query = "", task: Task = TASK) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [TASK] });
+  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [task] });
   queryClient.setQueryDefaults(["document"], { staleTime: Infinity });
   const rootRoute = createRootRoute({
     component: () => (
@@ -341,6 +343,8 @@ beforeEach(() => {
   host.add.mockResolvedValue(null);
   host.removeAdded.mockReset();
   host.removeAdded.mockResolvedValue(null);
+  host.delete.mockReset();
+  host.delete.mockResolvedValue(null);
   host.readFile.mockReset();
   host.readFile.mockImplementation(({ path }) =>
     Promise.resolve(fileRead(path)),
@@ -1003,5 +1007,153 @@ describe("the keys and the full page", () => {
         full: true,
       });
     });
+  });
+});
+
+function openMoreActions(): void {
+  fireEvent.pointerDown(screen.getByRole("button", { name: "More actions" }), {
+    button: 0,
+    ctrlKey: false,
+  });
+}
+
+function confirmDelete(): void {
+  const dialog = screen.getByRole("dialog", { name: "Delete plan.md?" });
+  fireEvent.click(within(dialog).getByRole("button", { name: /^Delete/ }));
+}
+
+describe("deleting a document", () => {
+  it("deletes a document from its header menu after a confirmation, closes its tab and drops it from the list at once", async () => {
+    const queryClient = openPanel(search({ doc: PLAN_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+    host.documents.mockReturnValue(new Promise(() => undefined));
+
+    openMoreActions();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+
+    expect(
+      await screen.findByText(
+        "It is deleted from the task's folder. This can't be undone.",
+      ),
+    ).toBeInTheDocument();
+    expect(host.delete).not.toHaveBeenCalled();
+
+    confirmDelete();
+
+    await vi.waitFor(() => {
+      expect(host.delete).toHaveBeenCalledWith({
+        taskId: TASK_ID,
+        path: PLAN_PATH,
+      });
+    });
+    expect(locationSearch()).toEqual({});
+    expect(listedPaths(queryClient)).toEqual([`${FOLDER}/task.md`]);
+  });
+
+  it("deletes nothing when the confirmation is cancelled", async () => {
+    openPanel(search({ doc: PLAN_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+
+    openMoreActions();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(host.delete).not.toHaveBeenCalled();
+    expect(locationSearch()).toEqual({ tabs: [PLAN_PATH], doc: PLAN_PATH });
+  });
+
+  it("offers no Delete for the initial prompt, a file of the worktree, nor before the list is known", async () => {
+    const list = Promise.withResolvers<DocumentList>();
+    host.documents.mockReturnValue(list.promise);
+    openPanel(search({ doc: PLAN_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+    expect(
+      screen.queryByRole("button", { name: "More actions" }),
+    ).not.toBeInTheDocument();
+    list.resolve({ documents: DOCUMENTS, offers: [] });
+    expect(
+      await screen.findByRole("button", { name: "More actions" }),
+    ).toBeInTheDocument();
+
+    for (const path of [`${FOLDER}/task.md`, "src/api/router.ts"]) {
+      await act(() => router.navigate({ to: ".", search: { doc: path } }));
+      await vi.waitFor(() => {
+        expect(
+          screen.queryByRole("button", { name: "More actions" }),
+        ).not.toBeInTheDocument();
+      });
+    }
+  });
+
+  it("deletes a document from its row's menu in the list", async () => {
+    const queryClient = openPanel();
+    const list = await screen.findByRole("list", { name: "Artifacts" });
+    host.documents.mockReturnValue(new Promise(() => undefined));
+
+    fireEvent.contextMenu(within(list).getByRole("link", { name: /plan\.md/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    confirmDelete();
+
+    await vi.waitFor(() => {
+      expect(host.delete).toHaveBeenCalledWith({
+        taskId: TASK_ID,
+        path: PLAN_PATH,
+      });
+    });
+    expect(listedPaths(queryClient)).toEqual([`${FOLDER}/task.md`]);
+  });
+
+  it("offers no Delete on the row of a document added from the worktree", async () => {
+    const added: Document = {
+      ...document("rate-limits.md", ago(3)),
+      path: "docs/rate-limits.md",
+      addedAt: ago(3),
+    };
+    host.documents.mockResolvedValue({
+      documents: [...DOCUMENTS, added],
+      offers: [],
+    });
+    openPanel();
+    const list = await screen.findByRole("list", { name: "Artifacts" });
+
+    fireEvent.contextMenu(
+      await within(list).findByRole("link", { name: /rate-limits\.md/ }),
+    );
+
+    expect(
+      screen.queryByRole("menuitem", { name: "Delete" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers no Delete in a picked up task, whose folder holds read-only copies", async () => {
+    openPanel(search({ doc: PLAN_PATH }), {
+      ...TASK,
+      pickedUp: { memberName: "Grace", memberTaskState: "on" },
+    });
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+
+    expect(
+      screen.queryByRole("button", { name: "More actions" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("gives the document back in the list when the host refuses, and says so", async () => {
+    host.delete.mockRejectedValue(
+      new ORPCError("DOCUMENT.NOT_DELETABLE", { message: "refused" }),
+    );
+    const queryClient = openPanel();
+    const list = await screen.findByRole("list", { name: "Artifacts" });
+
+    fireEvent.contextMenu(within(list).getByRole("link", { name: /plan\.md/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    confirmDelete();
+
+    expect(
+      await screen.findByText("plan.md can't be deleted"),
+    ).toBeInTheDocument();
+    expect(listedPaths(queryClient)).toEqual([`${FOLDER}/task.md`, PLAN_PATH]);
   });
 });

@@ -1,4 +1,5 @@
-import { basename } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
@@ -112,6 +113,36 @@ test("a .md the agent writes shows up at the top of the panel, which leaves task
       await expectRightPanelWidth(page, 300);
       expect(await recordedPanelWidths(page)).toEqual([620, 300]);
       expect(search(page)).toEqual({});
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("a document deleted from its header menu, once confirmed, leaves the task's folder, its tab and the list", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sized(page);
+      const created = await createTask(app, page, "Write a plan");
+      const { taskFolder } = created;
+      await backToClaude(page, created);
+      await agentWrites(page, `${folderOf(taskFolder)}/plan.md`);
+      await taskDocumentRow(page, "plan.md").getByRole("link").click();
+      await expect(reader(page, "plan.md")).toBeVisible();
+
+      await taskPanel(page)
+        .getByRole("button", { name: "More actions" })
+        .click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      const dialog = page.getByRole("dialog", { name: "Delete plan.md?" });
+      await dialog.getByRole("button", { name: "Delete" }).click();
+
+      await expect(dialog).toBeHidden();
+      await expect(tab(page, "plan.md")).toHaveCount(0);
+      await expect(taskPanel(page).getByText(/No documents yet/)).toBeVisible();
+      expect(existsSync(join(taskFolder, "plan.md"))).toBe(false);
+      expect(existsSync(join(taskFolder, "task.md"))).toBe(true);
     },
     { env: fakeClaude() },
   );

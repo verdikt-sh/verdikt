@@ -8,6 +8,7 @@ import {
   useRereadChangedDocuments,
 } from "~/features/reader/api/file.queries";
 import { BranchLine } from "~/features/reader/components/files/branch-line";
+import { DeleteDocumentDialog } from "~/features/reader/components/files/delete-document-dialog";
 import { FilesView } from "~/features/reader/components/files/files-view";
 import type { DocumentListing } from "~/features/reader/components/header/reader-header";
 import {
@@ -17,6 +18,7 @@ import {
 import { AddFilePopover } from "~/features/reader/components/tabs/add-file-popover";
 import { FullPageButton } from "~/features/reader/components/tabs/full-page-button";
 import { TabBar } from "~/features/reader/components/tabs/tab-bar";
+import { useDocumentDeletion } from "~/features/reader/hooks/use-document-deletion";
 import { useOutsideDocuments } from "~/features/reader/hooks/use-outside-documents";
 import { usePanelActions } from "~/features/reader/hooks/use-panel-actions";
 import {
@@ -30,6 +32,7 @@ import { isAdded } from "~/features/reader/lib/outside-documents";
 import type { ReaderSource } from "~/features/reader/lib/reader-document";
 import { copyBranch } from "~/lib/copy-branch";
 import { recalledTab } from "~/lib/panel-search";
+import { isPickedUp } from "~/lib/picked-up-task";
 
 const NO_PATHS: readonly string[] = [];
 
@@ -111,6 +114,12 @@ export function Panel() {
     worktreePath: files.worktreePath,
     documents: files.documents,
   });
+  const deleting = useDocumentDeletion({
+    taskId: state.taskId ?? "",
+    documents: files.documents,
+    enabled: files.task !== null && !isPickedUp(files.task),
+    onDeleted: actions.close,
+  });
   const { taskId, doc, full } = state;
   const focusOnShow = useTabPanel(state, actions);
   const links = useReaderLinks({
@@ -165,12 +174,20 @@ export function Panel() {
           source={TASK_SOURCE}
           listings={listingsOf(files.documents)}
           onAddDocument={outside.add}
+          deletion={deleting.deletion}
           focusOnShow={focusOnShow}
           links={links}
           actions={actions}
         />
       ) : (
-        <FilesView {...shownFiles} />
+        <FilesView {...shownFiles} deletion={deleting.deletion} />
+      )}
+      {deleting.pending !== null && (
+        <DeleteDocumentDialog
+          pending={deleting.pending}
+          onClose={deleting.close}
+          onConfirm={deleting.confirm}
+        />
       )}
     </>
   );

@@ -1,4 +1,5 @@
 import { AddDocumentCommand } from "@repo/core/modules/document/commands/add-document/add-document.command";
+import { DeleteDocumentCommand } from "@repo/core/modules/document/commands/delete-document/delete-document.command";
 import { DismissDocumentOfferCommand } from "@repo/core/modules/document/commands/dismiss-document-offer/dismiss-document-offer.command";
 import { RemoveAddedDocumentCommand } from "@repo/core/modules/document/commands/remove-added-document/remove-added-document.command";
 import { CheckPathsQuery } from "@repo/core/modules/document/queries/check-paths/check-paths.query";
@@ -13,6 +14,7 @@ import {
   toAddDocumentCommand,
   toCheckedPaths,
   toCheckPathsQuery,
+  toDeleteDocumentCommand,
   toDocumentDone,
   toDocumentList,
   toFileRead,
@@ -113,6 +115,19 @@ it("asks to dismiss an offer", () => {
 
   expect(dismiss).toBeInstanceOf(DismissDocumentOfferCommand);
   expect(dismiss.props).toEqual({ taskId: TASK_ID, path: "docs/a.md" });
+});
+
+it("asks to delete a document of the task folder", () => {
+  const command = toDeleteDocumentCommand({
+    taskId: TASK_ID,
+    path: ".verdikt/tasks/fix-the-login/plan.md",
+  });
+
+  expect(command).toBeInstanceOf(DeleteDocumentCommand);
+  expect(command.props).toEqual({
+    taskId: TASK_ID,
+    path: ".verdikt/tasks/fix-the-login/plan.md",
+  });
 });
 
 it("asks to add a file or to undo it, and answers nothing", () => {

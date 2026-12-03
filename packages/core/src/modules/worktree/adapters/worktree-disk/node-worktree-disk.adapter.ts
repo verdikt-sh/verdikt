@@ -7,6 +7,7 @@ import {
   readdir,
   realpath,
   stat,
+  unlink,
   writeFile,
 } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
@@ -17,6 +18,12 @@ import {
   FILE_READS_AT_ONCE,
   inBatches,
 } from "@repo/core/libs/async/in-batches";
+import {
+  isGone,
+  isMissing,
+  isOutOfReach,
+  isTaken,
+} from "@repo/core/libs/fs/fs-errors";
 import { KeptDocumentsClient } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.client";
 import { IGNORE_EVERYTHING } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.schema";
 import {
@@ -31,6 +38,7 @@ import {
   type RemovalFactsInput,
   type TaskFileInput,
   type TaskFolderHead,
+  type TaskFolderFileInput,
   type TaskFolderInput,
   type TaskFolderNamesInput,
   type WorktreeDiskPort,
@@ -44,15 +52,6 @@ import {
   TASKS_FOLDER,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 
-const GONE_CODES: ReadonlySet<unknown> = new Set(["ENOENT", "ELOOP"]);
-const OUT_OF_REACH_CODES: ReadonlySet<unknown> = new Set([
-  "ENOENT",
-  "ELOOP",
-  "ENOTDIR",
-  "ENAMETOOLONG",
-  "EACCES",
-  "EPERM",
-]);
 const OPEN_INSIDE =
   constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
@@ -61,20 +60,6 @@ interface OpenedFile {
   handle: FileHandle;
   size: number;
   modifiedAt: Date;
-}
-
-function isMissing(error: unknown): boolean {
-  return error instanceof Error && Reflect.get(error, "code") === "ENOENT";
-}
-
-function isGone(error: unknown): boolean {
-  return error instanceof Error && GONE_CODES.has(Reflect.get(error, "code"));
-}
-
-function isOutOfReach(error: unknown): boolean {
-  return (
-    error instanceof Error && OUT_OF_REACH_CODES.has(Reflect.get(error, "code"))
-  );
 }
 
 async function realOf(path: string): Promise<string | null> {
@@ -104,10 +89,6 @@ async function folderAt(path: string): Promise<Stats | null> {
   } catch {
     return null;
   }
-}
-
-function isTaken(error: unknown): boolean {
-  return error instanceof Error && Reflect.get(error, "code") === "EEXIST";
 }
 
 export interface NodeWorktreeDiskOptions {
@@ -202,6 +183,27 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
     slug,
   }: TaskFolderNamesInput): Promise<string[]> {
     return this.fileNames(join(worktree, TASKS_FOLDER, slug));
+  }
+
+  public async deleteTaskFile({
+    worktree,
+    slug,
+    name,
+  }: TaskFolderFileInput): Promise<boolean> {
+    const path = join(worktree, TASKS_FOLDER, slug, name);
+    const entry = await entryAt(path);
+    if (entry === "missing" || entry === null || !entry.isFile()) {
+      return false;
+    }
+    try {
+      await unlink(path);
+      return true;
+    } catch (error) {
+      if (isMissing(error)) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   private async fileNames(folder: string): Promise<string[]> {

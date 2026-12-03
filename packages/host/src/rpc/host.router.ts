@@ -6,6 +6,7 @@ import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
+import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
 import {
   toClaudeCode,
@@ -29,21 +30,6 @@ import {
   toReplyToCommentThreadCommand,
   toResolveCommentThreadCommand,
 } from "@repo/host/rpc/mappers/comment.mapper";
-import {
-  toAddDocumentCommand,
-  toCheckedPaths,
-  toCheckPathsQuery,
-  toDismissDocumentOfferCommand,
-  toDocumentDone,
-  toDocumentList,
-  toFileRead,
-  toListDocumentsQuery,
-  toListWorktreeFilesQuery,
-  toReadDocumentQuery,
-  toReadWorktreeFileQuery,
-  toRemoveAddedDocumentCommand,
-  toWorktreeFileList,
-} from "@repo/host/rpc/mappers/document.mapper";
 import {
   toListOpenInQuery,
   toOpenFileCommand,
@@ -396,50 +382,7 @@ export const hostRouter = os.router({
       ),
     ),
   },
-  document: {
-    list: os.document.list.handler(async ({ context, input }) =>
-      toDocumentList(
-        await context.queryBus.execute(toListDocumentsQuery(input)),
-      ),
-    ),
-    watchList: os.document.watchList.handler(({ context, input, signal }) =>
-      context.documents.watchList(input, { signal }),
-    ),
-    read: os.document.read.handler(async ({ context, input }) =>
-      toFileRead(await context.queryBus.execute(toReadDocumentQuery(input))),
-    ),
-    readFile: os.document.readFile.handler(async ({ context, input }) =>
-      toFileRead(
-        await context.queryBus.execute(toReadWorktreeFileQuery(input)),
-      ),
-    ),
-    checkPaths: os.document.checkPaths.handler(async ({ context, input }) =>
-      toCheckedPaths(await context.queryBus.execute(toCheckPathsQuery(input))),
-    ),
-    listFiles: os.document.listFiles.handler(async ({ context, input }) =>
-      toWorktreeFileList(
-        await context.queryBus.execute(toListWorktreeFilesQuery(input)),
-      ),
-    ),
-    watchFiles: os.document.watchFiles.handler(({ context, input, signal }) =>
-      context.documents.watchFiles(input, { signal }),
-    ),
-    add: os.document.add.handler(async ({ context, input }) =>
-      toDocumentDone(
-        await context.commandBus.execute(toAddDocumentCommand(input)),
-      ),
-    ),
-    removeAdded: os.document.removeAdded.handler(async ({ context, input }) =>
-      toDocumentDone(
-        await context.commandBus.execute(toRemoveAddedDocumentCommand(input)),
-      ),
-    ),
-    dismissOffer: os.document.dismissOffer.handler(async ({ context, input }) =>
-      toDocumentDone(
-        await context.commandBus.execute(toDismissDocumentOfferCommand(input)),
-      ),
-    ),
-  },
+  document: documentRouter,
   skill: {
     list: os.skill.list.handler(async ({ context, input }) =>
       toSkillList(await context.queryBus.execute(toListSkillsQuery(input))),

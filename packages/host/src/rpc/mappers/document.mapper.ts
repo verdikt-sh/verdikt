@@ -1,4 +1,5 @@
 import { AddDocumentCommand } from "@repo/core/modules/document/commands/add-document/add-document.command";
+import { DeleteDocumentCommand } from "@repo/core/modules/document/commands/delete-document/delete-document.command";
 import { DismissDocumentOfferCommand } from "@repo/core/modules/document/commands/dismiss-document-offer/dismiss-document-offer.command";
 import { RemoveAddedDocumentCommand } from "@repo/core/modules/document/commands/remove-added-document/remove-added-document.command";
 import { CheckPathsQuery } from "@repo/core/modules/document/queries/check-paths/check-paths.query";
@@ -53,6 +54,12 @@ export function toAddDocumentCommand(
   input: DocumentPathInput,
 ): AddDocumentCommand {
   return new AddDocumentCommand({ taskId: input.taskId, path: input.path });
+}
+
+export function toDeleteDocumentCommand(
+  input: DocumentPathInput,
+): DeleteDocumentCommand {
+  return new DeleteDocumentCommand({ taskId: input.taskId, path: input.path });
 }
 
 export function toRemoveAddedDocumentCommand(

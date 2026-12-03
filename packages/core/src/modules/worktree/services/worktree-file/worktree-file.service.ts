@@ -44,6 +44,8 @@ export interface TaskFolderEntry extends TaskFolderHead {
   path: string;
 }
 
+export type TaskFileDeletion = "deleted" | "missing" | "refused";
+
 export type WorktreeFileTarget = { document: string } | { path: string };
 
 export type WorktreeLocateTarget = { path: string } | { absolutePath: string };
@@ -118,6 +120,26 @@ export class WorktreeFileService {
       slug: basename(worktree),
     });
     return names.filter(this.paths.withExtensions(extensions));
+  }
+
+  public async deleteTaskFile(
+    taskId: string,
+    name: string,
+  ): Promise<TaskFileDeletion> {
+    const worktree = await this.readyPath(taskId);
+    if (
+      worktree === null ||
+      !this.paths.isSegment(name) ||
+      name === INITIAL_PROMPT_FILE
+    ) {
+      return "refused";
+    }
+    const deleted = await this.disk.deleteTaskFile({
+      worktree,
+      slug: basename(worktree),
+      name,
+    });
+    return deleted ? "deleted" : "missing";
   }
 
   public async listFiles(taskId: string): Promise<WorktreeFileListing | null> {

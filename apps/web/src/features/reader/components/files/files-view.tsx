@@ -16,11 +16,13 @@ import {
   NoDocumentsYet,
 } from "~/features/reader/components/files/file-groups";
 import { FileRow } from "~/features/reader/components/files/file-row";
+import { FileRowMenu } from "~/features/reader/components/files/file-row-menu";
 import {
   type OfferActions,
   OfferGroup,
 } from "~/features/reader/components/files/offer-group";
 import { SearchField } from "~/features/reader/components/files/search-field";
+import type { DocumentDeletion } from "~/features/reader/hooks/use-document-deletion";
 import { useFileDrop } from "~/features/reader/hooks/use-file-drop";
 import {
   type FileOption,
@@ -47,6 +49,7 @@ type FilesViewProps = {
   header?: React.ReactNode;
   below?: React.ReactNode;
   offers?: OfferActions;
+  deletion?: DocumentDeletion | undefined;
   onDropFiles?: (files: readonly File[]) => void;
 };
 
@@ -58,6 +61,7 @@ type RowsProps = {
   onOpen: (file: FileOption) => void;
   onOpened: () => void;
   onWarm: () => void;
+  deletion?: DocumentDeletion | undefined;
 };
 
 const ROW_HEIGHT = 32;
@@ -108,6 +112,7 @@ function TaskDocuments({
   onOpen,
   onOpened,
   onWarm,
+  deletion,
 }: RowsProps) {
   if (files.length === 0) {
     return <NoDocumentsYet />;
@@ -122,8 +127,8 @@ function TaskDocuments({
       scrollParent={scrollParent}
       role="list"
       aria-label="Artifacts"
-      renderRow={(file) => (
-        <div role="listitem" className="h-full">
+      renderRow={(file) => {
+        const row = (
           <FileRow
             file={file}
             open={openTabs.includes(file.path)}
@@ -132,8 +137,24 @@ function TaskDocuments({
             onOpened={onOpened}
             onWarm={onWarm}
           />
-        </div>
-      )}
+        );
+        const item = (
+          <div role="listitem" className="h-full">
+            {row}
+          </div>
+        );
+        return deletion?.deletable(file.path) === true ? (
+          <FileRowMenu
+            onDelete={() => {
+              deletion.ask(file.path, null);
+            }}
+          >
+            {item}
+          </FileRowMenu>
+        ) : (
+          item
+        );
+      }}
     />
   );
 }
@@ -161,6 +182,7 @@ export function FilesView({
   header,
   below,
   offers,
+  deletion,
   onDropFiles,
 }: FilesViewProps) {
   const [scroll, setScroll] = useState<HTMLElement | null>(null);
@@ -241,6 +263,7 @@ export function FilesView({
               <TaskDocuments
                 files={search.artifacts}
                 scrollParent={scroll}
+                deletion={deletion}
                 {...rows}
               />
             )}

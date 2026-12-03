@@ -22,6 +22,12 @@ export interface TaskFolderNamesInput {
   slug: string;
 }
 
+export interface TaskFolderFileInput {
+  worktree: string;
+  slug: string;
+  name: string;
+}
+
 export interface TaskFolderHead {
   name: string;
   head: string;
@@ -112,6 +118,7 @@ export interface WorktreeDiskPort {
   restoreTaskFile(input: TaskFileInput): Promise<boolean>;
   readTaskFolder(input: TaskFolderInput): Promise<TaskFolderHead[]>;
   taskFolderNames(input: TaskFolderNamesInput): Promise<string[]>;
+  deleteTaskFile(input: TaskFolderFileInput): Promise<boolean>;
   readFile(input: WorktreeFileInput): Promise<WorktreeFileBytes | null>;
   probeFiles(input: WorktreeProbeInput): Promise<(Uint8Array | null)[]>;
   resolveFolder(input: WorktreeResolveInput): Promise<string | null>;

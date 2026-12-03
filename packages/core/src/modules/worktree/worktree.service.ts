@@ -51,6 +51,7 @@ import {
 } from "@repo/core/modules/worktree/services/worktree-documents/worktree-documents.service";
 import {
   type LocatedWorktreeFile,
+  type TaskFileDeletion,
   type TaskFolderEntry,
   type TaskFolderNamesRequest,
   type TaskFolderRequest,
@@ -336,6 +337,13 @@ export class WorktreeService implements OnApplicationBootstrap {
 
   public taskFolderNames(input: TaskFolderNamesRequest): Promise<string[]> {
     return this.files.taskFolderNames(input);
+  }
+
+  public deleteTaskFile(
+    taskId: string,
+    name: string,
+  ): Promise<TaskFileDeletion> {
+    return this.files.deleteTaskFile(taskId, name);
   }
 
   public taskFolderOf(taskId: string): Promise<string | null> {
