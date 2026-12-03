@@ -147,7 +147,7 @@ it("leaves the branch row out when the host knows no branch", () => {
 });
 
 it("greys the button out without Claude Code, keeps it focusable, and gives only the reason as its hint", async () => {
-  const reason = "Needs Claude Code, which is not installed on this Mac.";
+  const reason = "Needs Claude Code, which is not installed on this device.";
   const { alert, onRestore } = show(GONE, { blockReason: reason });
 
   const button = within(alert).getByRole("button", {

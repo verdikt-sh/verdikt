@@ -47,7 +47,8 @@ const EXCEPTION_MESSAGES = {
   "TERMINAL.LIMIT_REACHED": { text: "Too many terminals are open." },
   "SERVER.UNREACHABLE": {
     text: "Can't reach {server}.",
-    detail: "Your work is saved on this Mac and syncs when the server is back.",
+    detail:
+      "Your work is saved on this device and syncs when the server is back.",
     action: "Retry",
   },
   "SERVER.APP_TOO_OLD": {
@@ -58,7 +59,7 @@ const EXCEPTION_MESSAGES = {
   },
   "SERVER.SESSION_ENDED": {
     text: "You were signed out of {organisation}.",
-    detail: "Verdikt is in solo mode. Your work is on this Mac.",
+    detail: "Verdikt is in solo mode. Your work is on this device.",
   },
   "SERVER.SIGN_IN_REFUSED": { text: "Wrong email or password for {server}." },
   "SERVER.ADDRESS_INVALID": {
@@ -82,11 +83,12 @@ const EXCEPTION_MESSAGES = {
     text: "{name} is no longer a member of {organisation}.",
   },
   "GIT.MISSING": {
-    text: "Git is not installed on this Mac.",
-    detail: "Install the Xcode Command Line Tools, then try again.",
+    text: "Git is not installed on this device.",
+    detail:
+      "Install git with your package manager, or the Xcode Command Line Tools on macOS, then try again.",
   },
   "GIT.TOO_OLD": {
-    text: "The git on this Mac is too old.",
+    text: "The git on this device is too old.",
     detail: "Verdikt needs git 2.38 or later.",
   },
   "DATABASE.DISK_FULL": {
@@ -102,7 +104,7 @@ const EXCEPTION_MESSAGES = {
     detail: "Add it again from the Repository menu.",
   },
   "CLAUDE_CODE.MISSING": {
-    text: "Needs Claude Code, which is not installed on this Mac.",
+    text: "Needs Claude Code, which is not installed on this device.",
   },
   "CLAUDE_CODE.MODEL_NOT_LISTED": {
     text: "Claude Code no longer offers this session's model.",
@@ -151,7 +153,7 @@ const EXCEPTION_MESSAGES = {
   },
   "OPEN_IN.APP_MISSING": {
     text: "Could not open in {name}",
-    detail: "It was not found on this Mac.",
+    detail: "It was not found on this device.",
   },
   "OPEN_IN.COMMAND_FAILED": {
     text: "{name} stopped with an error",
@@ -176,14 +178,14 @@ const EXCEPTION_MESSAGES = {
   "EXPORT.NOT_FOUND": { text: "That export is no longer in Downloads" },
   "TEAM.DOCUMENT_UNAVAILABLE": {
     text: "This document can't be read right now.",
-    detail: "It is not on this Mac yet. It opens once the server is back.",
+    detail: "It is not on this device yet. It opens once the server is back.",
   },
   "TEAM.MEMBER_TASK_GONE": {
     text: "This task is no longer shared with you.",
     detail: "It was archived or removed before you could pick it up.",
   },
   "TEAM.PICK_UP_REPO_UNKNOWN": {
-    text: "Verdikt found no repository on this Mac that matches it.",
+    text: "Verdikt found no repository on this device that matches it.",
     detail: "Choose the repository to pick the task up in.",
   },
   "TEAM.NOT_PICKED_UP": { text: "This task is not picked up anymore." },

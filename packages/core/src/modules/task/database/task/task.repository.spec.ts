@@ -396,7 +396,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         expect(seen).toEqual([]);
       });
 
-      it("leaves out a task this Mac does not have", async () => {
+      it("leaves out a task this device does not have", async () => {
         await tasks.applyRemote([remote(1, "From the other Mac")]);
 
         await expect(tasks.getById(task(1, 0).id)).resolves.toBeNull();

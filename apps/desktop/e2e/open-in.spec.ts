@@ -454,7 +454,7 @@ test("the header's Open in menu follows Settings, opens the task's worktree in a
       fake.failNext();
       await chooseInHeader(page, "Terminal");
       await expect(toast(page, "Could not open in Terminal")).toContainText(
-        "It was not found on this Mac.",
+        "It was not found on this device.",
       );
 
       const listed = await openHeaderMenu(page);

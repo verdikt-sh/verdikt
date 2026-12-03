@@ -16,7 +16,7 @@ beforeEach(() => {
   };
 });
 
-const MISSING = "Needs Claude Code, which is not installed on this Mac.";
+const MISSING = "Needs Claude Code, which is not installed on this device.";
 
 type SwitchProps = React.ComponentProps<typeof TaskStateSwitch>;
 
@@ -110,7 +110,7 @@ it("greys Turn on out, still focusable, with only the reason in its tooltip, and
   expect(button).toHaveAttribute("aria-disabled", "true");
   expect(button).toHaveFocus();
   expect(await screen.findByRole("tooltip")).toHaveTextContent(
-    /^Needs Claude Code, which is not installed on this Mac\.$/,
+    /^Needs Claude Code, which is not installed on this device\.$/,
   );
   fireEvent.click(button);
   expect(onTurn).not.toHaveBeenCalled();

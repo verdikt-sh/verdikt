@@ -59,7 +59,7 @@ it("asks to update the app when the server needs a newer one, as a warning that 
   expect(banner).toHaveAttribute("data-tone", "warning");
   expect(banner).toHaveAttribute("data-fit", "wrap");
   expect(banner).toHaveTextContent(
-    "Update Verdikt to 0.4.0 or later to sync with Northwind. This version, 0.1.0, no longer talks to its server. Sharing is paused; you keep working on this Mac.",
+    "Update Verdikt to 0.4.0 or later to sync with Northwind. This version, 0.1.0, no longer talks to its server. Sharing is paused; you keep working on this device.",
   );
   expect(buttonNames()).toEqual(["Get 0.4.0", "Docs", "Check again"]);
 });
@@ -68,7 +68,7 @@ it("asks for the server to be updated when it is older than the app needs", () =
   renderBanner("server");
 
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "Northwind's server needs an update to 0.3.0 or later. It runs 0.2.3, which this Verdikt no longer talks to. Sharing is paused; you keep working on this Mac.",
+    "Northwind's server needs an update to 0.3.0 or later. It runs 0.2.3, which this Verdikt no longer talks to. Sharing is paused; you keep working on this device.",
   );
   expect(buttonNames()).toEqual(["Update guide", "Docs", "Check again"]);
 });

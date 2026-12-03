@@ -21,7 +21,7 @@ const TITLE = "Throttle the tokens";
 const SERVER_TASK = [
   "# Throttle the tokens",
   "",
-  "Edited on this Mac.",
+  "Edited on this device.",
   "",
 ].join("\n");
 const PLAN = ["# The plan", "", "We throttle every token by key.", ""].join(

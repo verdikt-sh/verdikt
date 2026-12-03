@@ -1,11 +1,11 @@
 # Server conversations
 
-The copy of each member's conversations with their agents, as the organization's server keeps it: one way, from each Mac, read by no one for now, under a cap the operator sets (ADR-0112), in the same **Blob store** as the documents, under keys of its own (ADR-0101). `AppendConversationChunkCommand` carries it, and `ChunkDomainService` holds its rules.
+The copy of each member's conversations with their agents, as the organization's server keeps it: one way, from each device, read by no one for now, under a cap the operator sets (ADR-0112), in the same **Blob store** as the documents, under keys of its own (ADR-0101). `AppendConversationChunkCommand` carries it, and `ChunkDomainService` holds its rules.
 
 ## Language
 
 **Conversation copy**:
-What the server keeps of one member's conversation file: its chunks from the first byte, which put end to end give the file back, a rewritten file starting a new copy. Not the **Conversation copy** of the session module, which the host keeps on the Mac to resume a session.
+What the server keeps of one member's conversation file: its chunks from the first byte, which put end to end give the file back, a rewritten file starting a new copy. Not the **Conversation copy** of the session module, which the host keeps on the device to resume a session.
 _Avoid_: transcript, backup, upload
 
 **Chunk**:

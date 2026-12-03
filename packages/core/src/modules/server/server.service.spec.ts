@@ -89,7 +89,7 @@ describe("ServerService", () => {
     await expect(service.hasSession()).resolves.toBe(false);
   });
 
-  it("checks the server, signs in with this Mac's name, asks who signed in, then keeps the session", async () => {
+  it("checks the server, signs in with this device's name, asks who signed in, then keeps the session", async () => {
     const { service, server } = await boot();
 
     await service.connect(CONNECT_INPUT);

@@ -32,7 +32,7 @@ export function SyncAnnouncement({
         />
         <div className="min-w-0">
           <div id={titleId} className="font-medium">
-            Connecting shares what is already on this Mac
+            Connecting shares what is already on this device
           </div>
           <div className="mt-0.5 text-row-muted">
             {formatSyncAnnouncement(counts, organisation ?? SOME_ORGANISATION)}

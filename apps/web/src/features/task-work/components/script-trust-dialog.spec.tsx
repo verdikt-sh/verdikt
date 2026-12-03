@@ -74,7 +74,7 @@ it("asks to run the first script of a repo, with its path, its length and the wh
   const dialog = screen.getByRole("dialog");
   expect(dialog).toHaveTextContent("Run launch.sh from platform?");
   expect(dialog).toHaveTextContent(
-    "Verdikt has never run a script of this repository. It runs on this Mac, with your rights, in the task's worktree.",
+    "Verdikt has never run a script of this repository. It runs on this device, with your rights, in the task's worktree.",
   );
   expect(dialog).toHaveTextContent("platform/.verdikt/launch.sh");
   expect(dialog).toHaveTextContent("3 lines");
@@ -121,7 +121,7 @@ it("says Verdikt never ran this script for a new script of a known repo", async 
   await open(question({ kind: "new", lineCount: 1, content: "echo\n" }));
 
   expect(screen.getByRole("dialog")).toHaveTextContent(
-    "Verdikt has never run this script. It runs on this Mac",
+    "Verdikt has never run this script. It runs on this device",
   );
   expect(screen.getByRole("dialog")).toHaveTextContent("1 line");
 });

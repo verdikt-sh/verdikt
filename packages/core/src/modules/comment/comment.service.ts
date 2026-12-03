@@ -129,7 +129,7 @@ export class CommentService {
         );
       } else {
         this.logger.info(
-          "a pulled comment thread's task is not on this Mac, it is skipped",
+          "a pulled comment thread's task is not on this device, it is skipped",
           { threadId: thread.id, taskId: thread.taskId },
         );
         if (thread.owner !== rows.owner) {
@@ -202,7 +202,7 @@ export class CommentService {
     const all = replies.get(id) ?? [];
     if (all.some((comment) => comment.owner === owner)) {
       this.logger.info(
-        "a pulled comment's thread is not on this Mac, it is skipped",
+        "a pulled comment's thread is not on this device, it is skipped",
         { threadId: id },
       );
     }

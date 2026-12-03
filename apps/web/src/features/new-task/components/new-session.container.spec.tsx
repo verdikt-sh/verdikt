@@ -593,7 +593,7 @@ it("says it needs Claude Code in place of its form when Claude Code is missing, 
 
   expect(
     await screen.findByText(
-      "Needs Claude Code, which is not installed on this Mac.",
+      "Needs Claude Code, which is not installed on this device.",
     ),
   ).toBeInTheDocument();
   expect(prompt).not.toBeInTheDocument();

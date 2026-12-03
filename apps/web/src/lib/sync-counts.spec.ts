@@ -24,15 +24,15 @@ it.each([
 });
 
 it.each([
-  [1, "1 change waits on this Mac and goes up when it answers"],
-  [3, "3 changes wait on this Mac and go up when it answers"],
-  [1200, "1,200 changes wait on this Mac and go up when it answers"],
+  [1, "1 change waits on this device and goes up when it answers"],
+  [3, "3 changes wait on this device and go up when it answers"],
+  [1200, "1,200 changes wait on this device and go up when it answers"],
 ])("says %i waiting changes as %s", (count, expected) => {
   expect(formatChangesWaiting(count, "when it answers")).toBe(expected);
 });
 
 const LEAVE =
-  "Your conversations are copied to the server unless its administrator turned that off. Verdikt shows them to no other member; they hold what your agents read and ran. No other code or terminal output leaves this Mac.";
+  "Your conversations are copied to the server unless its administrator turned that off. Verdikt shows them to no other member; they hold what your agents read and ran. No other code or terminal output leaves this device.";
 
 it.each([
   {

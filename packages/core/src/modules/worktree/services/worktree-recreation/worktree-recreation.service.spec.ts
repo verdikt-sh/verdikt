@@ -557,7 +557,7 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-describe("WorktreeService.recreate on this Mac's git and disk", () => {
+describe("WorktreeService.recreate on this device's git and disk", () => {
   let processes: RealProcessBed;
   let bed: TaskCreationBed;
   let top: string;

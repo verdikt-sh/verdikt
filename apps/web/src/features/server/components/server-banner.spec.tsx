@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 
 import { ServerBanner } from "~/features/server/components/server-banner";
 
-it("says the server cannot be reached, and that the work stays on this Mac", () => {
+it("says the server cannot be reached, and that the work stays on this device", () => {
   render(
     <ServerBanner
       server="verdikt.northwind.dev"
@@ -15,7 +15,7 @@ it("says the server cannot be reached, and that the work stays on this Mac", () 
   const banner = screen.getByRole("status");
   expect(banner).toHaveAttribute("data-tone", "warning");
   expect(banner).toHaveTextContent(
-    "Can't reach verdikt.northwind.dev. Your work is saved on this Mac and syncs when the server is back.",
+    "Can't reach verdikt.northwind.dev. Your work is saved on this device and syncs when the server is back.",
   );
 });
 

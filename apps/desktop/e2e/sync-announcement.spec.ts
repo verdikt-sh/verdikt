@@ -33,10 +33,10 @@ import {
 import { taskRow } from "./session-status-screen.js";
 import { NORTHWIND, TestServer, type TestServerScript } from "./test-server.js";
 
-const ANNOUNCED = "Connecting shares what is already on this Mac";
-const ONLY_COPY = "The only copy of your work is on this Mac.";
+const ANNOUNCED = "Connecting shares what is already on this device";
+const ONLY_COPY = "The only copy of your work is on this device.";
 const STAYS =
-  "Your conversations are copied to the server unless its administrator turned that off. Verdikt shows them to no other member; they hold what your agents read and ran. No other code or terminal output leaves this Mac.";
+  "Your conversations are copied to the server unless its administrator turned that off. Verdikt shows them to no other member; they hold what your agents read and ran. No other code or terminal output leaves this device.";
 const LIVE = "Fix the login";
 const ARCHIVED = "Ship the export";
 const QUOTES = ["We throttle every token by key.", "Then we ship it."];
@@ -114,7 +114,7 @@ function withNorthwind(
   });
 }
 
-test("Connect and Join announce the tasks, documents and comments already on this Mac", async () => {
+test("Connect and Join announce the tasks, documents and comments already on this device", async () => {
   await withNorthwind(async (app) => {
     const page = await app.firstWindow();
     const live = await createTask(app, page, LIVE);

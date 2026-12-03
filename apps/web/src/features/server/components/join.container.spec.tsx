@@ -156,7 +156,7 @@ it("announces what joining shares with the organization, before and once the cou
   openJoin();
 
   const before = await screen.findByRole("note", {
-    name: "Connecting shares what is already on this Mac",
+    name: "Connecting shares what is already on this device",
   });
   expect(before).toHaveTextContent(
     "Your tasks, their documents and comments go to the server and become visible to everyone in Northwind.",
@@ -171,7 +171,7 @@ it("announces what joining shares with the organization, before and once the cou
   ).toBeInTheDocument();
   expect(
     screen.getByRole("note", {
-      name: "Connecting shares what is already on this Mac",
+      name: "Connecting shares what is already on this device",
     }),
   ).toBe(before);
 });
@@ -187,7 +187,7 @@ it("keeps the announcement without numbers once the host fails to count", async 
   });
   expect(
     screen.getByRole("note", {
-      name: "Connecting shares what is already on this Mac",
+      name: "Connecting shares what is already on this device",
     }),
   ).toHaveTextContent(
     "Your tasks, their documents and comments go to the server and become visible to everyone in Northwind.",

@@ -60,7 +60,7 @@ describe("OpenInListDomainService", () => {
       ]);
     });
 
-    it("leaves out a stored app this Mac no longer has, and an app outside the catalog", () => {
+    it("leaves out a stored app this device no longer has, and an app outside the catalog", () => {
       const stored: OpenInEntry[] = [
         { kind: "app", id: "zed", hidden: false },
         { kind: "app", id: "sublime", hidden: false },
@@ -105,7 +105,7 @@ describe("OpenInListDomainService", () => {
       ]);
     });
 
-    it("keeps the stored apps this Mac no longer has, where they were", () => {
+    it("keeps the stored apps this device no longer has, where they were", () => {
       const stored: OpenInEntry[] = [
         { kind: "app", id: "vscode", hidden: false },
         { kind: "app", id: "finder", hidden: false },
@@ -133,7 +133,7 @@ describe("OpenInListDomainService", () => {
   });
 
   describe("targetOf", () => {
-    it("finds an app of the catalog by its id, hidden or not, without asking what this Mac has", () => {
+    it("finds an app of the catalog by its id, hidden or not, without asking what this device has", () => {
       expect(
         list.targetOf([{ kind: "app", id: "zed", hidden: true }], "zed"),
       ).toEqual({ id: "zed", name: "Zed", kind: "editor", bundleId: ZED });

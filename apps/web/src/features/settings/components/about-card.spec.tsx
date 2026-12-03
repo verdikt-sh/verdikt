@@ -97,11 +97,11 @@ it("says it is looking, with Check again unavailable", async () => {
   expect(screen.getByRole("button", { name: "Check again" })).toBeDisabled();
 });
 
-it("says Claude Code is not on this Mac, and Check again leads to First launch", async () => {
+it("says Claude Code is not on this device, and Check again leads to First launch", async () => {
   const onCheckAgain = vi.fn();
   await renderCard({ status: "missing" }, onCheckAgain);
 
-  expect(screen.getByText("Not found on this Mac")).toBeInTheDocument();
+  expect(screen.getByText("Not found on this device")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("link", { name: "Check again" }));
   expect(await screen.findByText("First launch")).toBeInTheDocument();
   expect(onCheckAgain).not.toHaveBeenCalled();

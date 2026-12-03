@@ -13,12 +13,12 @@ const DOCUMENT: Noun = { one: "document", other: "documents" };
 const COMMENT: Noun = { one: "comment", other: "comments" };
 
 const CHANGE_WAITS: Noun = {
-  one: "change waits on this Mac and goes up",
-  other: "changes wait on this Mac and go up",
+  one: "change waits on this device and goes up",
+  other: "changes wait on this device and go up",
 };
 
 const STAYS =
-  "Your conversations are copied to the server unless its administrator turned that off. Verdikt shows them to no other member; they hold what your agents read and ran. No other code or terminal output leaves this Mac.";
+  "Your conversations are copied to the server unless its administrator turned that off. Verdikt shows them to no other member; they hold what your agents read and ran. No other code or terminal output leaves this device.";
 
 function counted(count: number, noun: Noun): string {
   return `${formatCount(count)} ${PLURAL.select(count) === "one" ? noun.one : noun.other}`;

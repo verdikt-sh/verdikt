@@ -150,7 +150,7 @@ describe.each([
     );
   });
 
-  it("knows the name of the user on this Mac", () => {
+  it("knows the name of the user on this device", () => {
     expect(disk.port.osUserName()).toEqual(expect.any(String));
   });
 

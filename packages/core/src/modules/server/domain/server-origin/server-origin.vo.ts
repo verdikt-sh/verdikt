@@ -34,7 +34,7 @@ export class ServerOriginVO extends ValueObject<ServerOriginProps> {
     const local = url.protocol === "http:" && LOCAL_HOSTNAMES.has(url.hostname);
     if (!secure && !local) {
       throw new ServerAddressInvalidException(
-        "A server is reached over https, or over http on this Mac only",
+        "A server is reached over https, or over http on this device only",
       );
     }
     return new ServerOriginVO({ origin: url.origin, host: url.host });

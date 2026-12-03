@@ -13,7 +13,7 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { ConversationNotFound } from "~/features/task-work/components/conversation-not-found";
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
-const MISSING = "Needs Claude Code, which is not installed on this Mac.";
+const MISSING = "Needs Claude Code, which is not installed on this device.";
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);

@@ -24,7 +24,7 @@ function memberDocument(
 }
 
 describe("toDocuments", () => {
-  it("makes a document of a member's document, read on this Mac", () => {
+  it("makes a document of a member's document, read on this device", () => {
     expect(
       toDocuments([
         memberDocument("docs/plan.md", {
@@ -47,7 +47,7 @@ describe("toDocuments", () => {
     ]);
   });
 
-  it("names a document not on this Mac yet by its file, with no excerpt", () => {
+  it("names a document not on this device yet by its file, with no excerpt", () => {
     expect(toDocuments([memberDocument("research.md")])).toEqual([
       expect.objectContaining({ title: "research.md", excerpt: "" }),
     ]);

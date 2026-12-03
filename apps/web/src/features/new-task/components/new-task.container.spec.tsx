@@ -292,7 +292,7 @@ it("says it needs Claude Code in place of its form when Claude Code is missing, 
 
   expect(
     await screen.findByText(
-      "Needs Claude Code, which is not installed on this Mac.",
+      "Needs Claude Code, which is not installed on this device.",
     ),
   ).toBeInTheDocument();
   expect(prompt).not.toBeInTheDocument();
@@ -958,14 +958,14 @@ it("keeps the path of a dropped file in the draft", async () => {
   );
 });
 
-it("says a dropped item has no path on this Mac, and keeps the draft", async () => {
+it("says a dropped item has no path on this device, and keeps the draft", async () => {
   const { prompt } = await openNewTask();
   fireEvent.change(prompt, { target: { value: "Read" } });
 
   dropFiles(prompt, { "image.png": null });
 
   expect(
-    await screen.findByText("That item has no path on this Mac."),
+    await screen.findByText("That item has no path on this device."),
   ).toBeInTheDocument();
   expect(prompt).toHaveValue("Read");
 });
@@ -980,7 +980,7 @@ it("inserts the dropped files that have a path, and says one item had none", asy
   });
 
   expect(
-    await screen.findByText("That item has no path on this Mac."),
+    await screen.findByText("That item has no path on this device."),
   ).toBeInTheDocument();
   expect(prompt).toHaveValue("Read /Users/me/dropped.md ");
 });

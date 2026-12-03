@@ -166,10 +166,10 @@ it("says the first upload is over, with what it shared and with whom", () => {
   });
 });
 
-it("says Disconnect brought the app back to solo, with the work still on this Mac", () => {
+it("says Disconnect brought the app back to solo, with the work still on this device", () => {
   expect(PAGE_MESSAGES["SYNC.DISCONNECTED"]).toEqual({
     text: "Disconnected",
-    detail: "Verdikt is in solo mode. Your work is on this Mac.",
+    detail: "Verdikt is in solo mode. Your work is on this device.",
   });
 });
 

@@ -516,7 +516,7 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
     expect(listings).toHaveBeenCalledTimes(1);
   });
 
-  it("stops copying when this Mac cannot write a copy, logs it once per refused write, and resumes on the next wake", async () => {
+  it("stops copying when this device cannot write a copy, logs it once per refused write, and resumes on the next wake", async () => {
     const documents = await shelve(4);
     const copies = bed.module.get<symbol, MemberDocumentCopiesPort>(
       MEMBER_DOCUMENT_COPIES,
@@ -540,7 +540,7 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
         .messages("warn")
         .filter(
           (message) =>
-            message === "a member document could not be copied to this Mac",
+            message === "a member document could not be copied to this device",
         ),
     ).toHaveLength(writes.mock.calls.length);
     await expect(copiedPaths()).resolves.toEqual([]);
@@ -567,7 +567,7 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
     await expect(copiedPaths()).resolves.toEqual(pathsOf(2));
   });
 
-  it("skips a document this Mac cannot hold under its path, logs it once per pass, and copies the others", async () => {
+  it("skips a document this device cannot hold under its path, logs it once per pass, and copies the others", async () => {
     const documents = await shelve(4);
     const copies = bed.module.get<symbol, MemberDocumentCopiesPort>(
       MEMBER_DOCUMENT_COPIES,
@@ -594,7 +594,7 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
         .messages("warn")
         .filter(
           (message) =>
-            message === "a member document could not be copied to this Mac",
+            message === "a member document could not be copied to this device",
         ),
     ).toHaveLength(refused.length);
   });
@@ -654,7 +654,7 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
     expect(wakes).toHaveBeenCalledTimes(1);
   });
 
-  it("is not woken by a task, a document or a comment saved on this Mac", async () => {
+  it("is not woken by a task, a document or a comment saved on this device", async () => {
     await pull(await shelve(1));
     await service.wake();
     const wakes = vi.spyOn(service, "wake");
@@ -688,7 +688,7 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
 
 const MANY_DOCUMENTS = 500;
 
-describe("MemberDocumentCopyService, copying many documents to the disk of this Mac", () => {
+describe("MemberDocumentCopyService, copying many documents to the disk of this device", () => {
   let directory: string;
   let root: string;
   let bed: TeamBed;

@@ -15,7 +15,7 @@ describe("GetCommentAuthorQueryHandler", () => {
     await bed.module.close();
   });
 
-  it("answers who writes on this Mac, minting the local identity on first ask", async () => {
+  it("answers who writes on this device, minting the local identity on first ask", async () => {
     const author = await bed.queries.execute(new GetCommentAuthorQuery());
 
     const identity = await bed.module

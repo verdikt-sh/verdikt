@@ -56,7 +56,7 @@ function shown(task: PickedUpTaskAggregate | null) {
 }
 
 describe.runIf(testDatabaseKind() === "sqlite")(
-  "PickedUpTaskRepository, on SQLite only: the tasks picked up stay on this Mac",
+  "PickedUpTaskRepository, on SQLite only: the tasks picked up stay on this device",
   () => {
     let module: TestingModule;
     let tasks: PickedUpTaskRepositoryPort;

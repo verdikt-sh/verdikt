@@ -105,7 +105,7 @@ it("marks New task as the current page on its screen", async () => {
 
 it("greys New task out, still focusable, does not lead anywhere, and gives only the reason in its tooltip", async () => {
   const { pathname } = await renderNav(
-    "Needs Claude Code, which is not installed on this Mac.",
+    "Needs Claude Code, which is not installed on this device.",
   );
   const newTask = screen.getByRole("button", { name: "New task" });
 
@@ -116,7 +116,7 @@ it("greys New task out, still focusable, does not lead anywhere, and gives only 
   expect(newTask).toHaveAttribute("aria-disabled", "true");
   expect(newTask).toHaveFocus();
   expect(await screen.findByRole("tooltip")).toHaveTextContent(
-    /^Needs Claude Code, which is not installed on this Mac\.$/,
+    /^Needs Claude Code, which is not installed on this device\.$/,
   );
   fireEvent.click(newTask);
   expect(pathname()).toBe("/");

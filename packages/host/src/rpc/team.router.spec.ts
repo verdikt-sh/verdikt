@@ -451,7 +451,7 @@ describe("the team over the host router", () => {
     ]);
   });
 
-  it("tells the page the repository a member task would be picked up in, or none when no repository of this Mac matches it", async () => {
+  it("tells the page the repository a member task would be picked up in, or none when no repository of this device matches it", async () => {
     await boot();
     await connect();
     await pull([theirTask("Their task", CREATED)], [THEIR_PLAN]);
@@ -468,7 +468,7 @@ describe("the team over the host router", () => {
     ).resolves.toEqual({ repo: { id: repoId, name: "verdikt" } });
   });
 
-  it("brings TEAM.PICK_UP_REPO_UNKNOWN to the page when no repository of this Mac matches the member task", async () => {
+  it("brings TEAM.PICK_UP_REPO_UNKNOWN to the page when no repository of this device matches the member task", async () => {
     await boot();
     await connect();
     await pull([theirTask("Their task", CREATED)], [THEIR_PLAN]);

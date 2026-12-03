@@ -1,6 +1,6 @@
 # Server
 
-The organisation's server, as this Mac sees it: the session that connects the app to it, and whether the app and the server can still work together. `ServerService` connects and disconnects the app, keeps the session in the secret store through `SessionSecretService`, which reads it and writes it one change at a time, and learns the link at each call; `AccessLinkService` holds the access link the page opened and exchanges it for a session; `MemberService` lists, removes and resets the members, and issues and revokes their access links; `MemberDirectoryService` keeps the **Member directory** of the organisation, which `ServerService.memberNames()`, `members()` and `learnMembers()` serve to the other modules; `GetServerQuery`, `ListDevicesQuery`, `ConnectServerCommand`, `CheckServerCommand`, `SignOutDeviceCommand`, `GetAccessLinkQuery`, `OpenAccessLinkCommand`, `AcceptAccessLinkCommand`, `RenameAccountCommand`, `DismissAccessLinkCommand`, `ListMembersQuery`, `RemoveMemberCommand`, `ResetMemberPasswordCommand`, `CreateInvitationLinkCommand`, `CreateResetLinkCommand` and `RevokeAccessLinkCommand` serve the page; `CompatibilityDomainService` compares the two sides' floors, `ServerAnswerDomainService` turns a refused or unreachable answer into the value or the exception each call names for it, and `ServerApiPort` is how the app calls the server. `ServerService.putDocument`, `listDocuments` and `readDocument` carry the content of documents for the `sync` module, under the same session (ADR-0100). `ServerFeaturesService` keeps the features a compatible server named when the app connected to it, then at each check, forgotten with the session, which `ServerService.offers` reads; `ServerService.putConversationChunk` sends a chunk of a conversation copy for the `conversation-upload` module under the same session. `ServerService` publishes `ServerStateChangedEvent` when the session or the link changes, and `ServerCheckedEvent` after each check of the server. `MemberDirectoryChangedEvent` announces that a refresh of the **Member directory** changed who is listed or how they are named. `ServerService.pullChanges` hands the **Directory number** of each pull to `MemberDirectoryService.follow`, which reads the directory again when it moved. `AccountNamePort` reads the full name of the macOS account, which `GetAccessLinkQuery` serves as the name Join suggests (ADR-0134).
+The organisation's server, as this device sees it: the session that connects the app to it, and whether the app and the server can still work together. `ServerService` connects and disconnects the app, keeps the session in the secret store through `SessionSecretService`, which reads it and writes it one change at a time, and learns the link at each call; `AccessLinkService` holds the access link the page opened and exchanges it for a session; `MemberService` lists, removes and resets the members, and issues and revokes their access links; `MemberDirectoryService` keeps the **Member directory** of the organisation, which `ServerService.memberNames()`, `members()` and `learnMembers()` serve to the other modules; `GetServerQuery`, `ListDevicesQuery`, `ConnectServerCommand`, `CheckServerCommand`, `SignOutDeviceCommand`, `GetAccessLinkQuery`, `OpenAccessLinkCommand`, `AcceptAccessLinkCommand`, `RenameAccountCommand`, `DismissAccessLinkCommand`, `ListMembersQuery`, `RemoveMemberCommand`, `ResetMemberPasswordCommand`, `CreateInvitationLinkCommand`, `CreateResetLinkCommand` and `RevokeAccessLinkCommand` serve the page; `CompatibilityDomainService` compares the two sides' floors, `ServerAnswerDomainService` turns a refused or unreachable answer into the value or the exception each call names for it, and `ServerApiPort` is how the app calls the server. `ServerService.putDocument`, `listDocuments` and `readDocument` carry the content of documents for the `sync` module, under the same session (ADR-0100). `ServerFeaturesService` keeps the features a compatible server named when the app connected to it, then at each check, forgotten with the session, which `ServerService.offers` reads; `ServerService.putConversationChunk` sends a chunk of a conversation copy for the `conversation-upload` module under the same session. `ServerService` publishes `ServerStateChangedEvent` when the session or the link changes, and `ServerCheckedEvent` after each check of the server. `MemberDirectoryChangedEvent` announces that a refresh of the **Member directory** changed who is listed or how they are named. `ServerService.pullChanges` hands the **Directory number** of each pull to `MemberDirectoryService.follow`, which reads the directory again when it moved. `DeviceNamePort` reads the name macOS shows for this device, or its host name elsewhere. `AccountNamePort` reads the full name of the account on macOS, and its user name elsewhere, which `GetAccessLinkQuery` serves as the name Join suggests (ADR-0134).
 
 ## Language
 
@@ -9,15 +9,15 @@ The organisation's self-hosted Verdikt server, which the app connects to by its 
 _Avoid_: backend, cloud, instance
 
 **Server address**:
-The https origin the user types to reach the server, with http accepted on this Mac only.
+The https origin the user types to reach the server, with http accepted on this device only.
 _Avoid_: server URL, endpoint
 
 **Session**:
-The sign-in of one account on this Mac, which the server granted as a token. The host keeps it in `secrets.json`, encrypted by the keychain, until it ends.
+The sign-in of one account on this device, which the server granted as a token. The host keeps it in `secrets.json`, encrypted by the keychain, until it ends.
 _Avoid_: login, auth state
 
 **Disconnect**:
-Leaving the organisation on this Mac: the app drops its session and goes back to solo mode, and the work stays on the Mac.
+Leaving the organisation on this device: the app drops its session and goes back to solo mode, and the work stays on the device.
 _Avoid_: leave, log out, unlink
 
 **Connection**:
@@ -41,11 +41,11 @@ A person of the organisation that an owner or an admin sees in Settings, with th
 _Avoid_: teammate, seat, colleague
 
 **Member directory**:
-The id and name of every member of the organisation, as this Mac last learned them from the server. A member the server no longer lists stays in it, so their comments still show their name.
+The id and name of every member of the organisation, as this device last learned them from the server. A member the server no longer lists stays in it, so their comments still show their name.
 _Avoid_: colleague list, roster, address book
 
 **Directory number**:
-A number that moves each time a member renames themself, so this Mac knows to read the **Member directory** again.
+A number that moves each time a member renames themself, so this device knows to read the **Member directory** again.
 _Avoid_: directory version, rename counter
 
 **Access link**:
@@ -65,11 +65,11 @@ The call to the server that learns whether the versions go together, the link, a
 _Avoid_: ping, heartbeat, poll
 
 **Device**:
-A Mac signed in to the account, each with its own session.
+One install of the desktop app, solo or signed in to the account; once signed in, each has its own session.
 _Avoid_: machine, client, computer
 
 **Device name**:
-The name the user gave this Mac, which the server shows beside the session. The server may know no name for a device, which the app then shows as "Unnamed device".
+The name this device goes by on its system, which the server shows beside the session. The server may know no name for a device, which the app then shows as "Unnamed device".
 _Avoid_: hostname, machine name
 
 **Protocol**:

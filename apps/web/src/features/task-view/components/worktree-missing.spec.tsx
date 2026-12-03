@@ -13,7 +13,7 @@ beforeEach(() => {
   };
 });
 
-const BLOCKED = "Needs Claude Code, which is not installed on this Mac.";
+const BLOCKED = "Needs Claude Code, which is not installed on this device.";
 
 const RESTORE: RestoreChoice = {
   branch: "kept",
@@ -76,7 +76,7 @@ it("greys the button out, still focusable, with only the reason in its tooltip, 
   expect(button).toHaveAttribute("aria-disabled", "true");
   expect(button).toHaveFocus();
   expect(await screen.findByRole("tooltip")).toHaveTextContent(
-    /^Needs Claude Code, which is not installed on this Mac\.$/,
+    /^Needs Claude Code, which is not installed on this device\.$/,
   );
   fireEvent.click(button);
   expect(onRestore).not.toHaveBeenCalled();

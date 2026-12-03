@@ -34,7 +34,7 @@ describe("PickUpRepoQuery", () => {
     return bed.queries.execute(new PickUpRepoQuery({ taskId }));
   }
 
-  it("gives the repository on this Mac that matches the task's remote, before one that only shares its name", async () => {
+  it("gives the repository on this device that matches the task's remote, before one that only shares its name", async () => {
     await bed.addRepo({ root: "/code/verdikt", originUrl: null });
     const byRemote = await bed.addRepo({
       root: "/code/platform",
@@ -58,14 +58,14 @@ describe("PickUpRepoQuery", () => {
     });
   });
 
-  it("gives no repository when none on this Mac matches the task", async () => {
+  it("gives no repository when none on this device matches the task", async () => {
     await bed.addRepo({ root: "/code/platform", originUrl: null });
     await pullTheirs(bed, { tasks: [theirTask(1)] });
 
     await expect(repoOf()).resolves.toEqual({ repo: null });
   });
 
-  it("gives no repository for a task no longer on this Mac", async () => {
+  it("gives no repository for a task no longer on this device", async () => {
     await bed.addRepo({ root: "/code/verdikt", originUrl: null });
 
     await expect(repoOf(theirTaskId(9))).resolves.toEqual({ repo: null });

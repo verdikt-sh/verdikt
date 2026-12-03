@@ -424,7 +424,7 @@ describe("connected", () => {
     renderOrganization();
 
     expect(await screen.findByText("Mac mini (office)")).toBeInTheDocument();
-    expect(screen.getByText("This Mac")).toBeInTheDocument();
+    expect(screen.getByText("This device")).toBeInTheDocument();
   });
 
   it("neither warns of an only copy nor announces what connecting shares", async () => {
@@ -473,7 +473,7 @@ describe("connected", () => {
 
     expect(
       await screen.findByText(
-        "2 changes wait on this Mac and go up when it answers",
+        "2 changes wait on this device and go up when it answers",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Upload slot")).toBeInTheDocument();
@@ -485,7 +485,7 @@ describe("connected", () => {
     expect(
       screen.getByRole("dialog", { name: "Sign out of Mac mini (office)?" }),
     ).toHaveTextContent(
-      "That Mac goes back to solo mode the next time it reaches the server. Its work stays on it.",
+      "That device goes back to solo mode the next time it reaches the server. Its work stays on it.",
     );
     expect(host.signOutDevice).not.toHaveBeenCalled();
     expect(screen.getByText("Mac mini (office)")).toBeInTheDocument();

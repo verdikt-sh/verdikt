@@ -397,7 +397,7 @@ describe("LockedCopiesService", () => {
     expect(texts(2)).toEqual({ "plan.md": "a new plan" });
   });
 
-  it("stops waiting for the copy of a task that left this Mac", async () => {
+  it("stops waiting for the copy of a task that left this device", async () => {
     const repoId = await booted();
     await pulled([await shelved({ text: "the plan" })]);
     await started(repoId);
@@ -434,7 +434,7 @@ describe("LockedCopiesService", () => {
     expect(writes()).toHaveLength(1);
   });
 
-  it("leaves the folder as it is when their task leaves this Mac", async () => {
+  it("leaves the folder as it is when their task leaves this device", async () => {
     const repoId = await booted();
     await pulled([await shelved({ text: "the plan" })]);
     await started(repoId);
@@ -464,7 +464,7 @@ describe("LockedCopiesService", () => {
     expect(texts(1)).toEqual({ "plan.md": "a new plan" });
   });
 
-  it("puts the new state of the folder on this Mac's disk after a pull removes one document and changes another", async () => {
+  it("puts the new state of the folder on this device's disk after a pull removes one document and changes another", async () => {
     const repoId = await booted(
       realDisks(join(tmpdir(), "verdikt-unused-kept-documents")),
     );

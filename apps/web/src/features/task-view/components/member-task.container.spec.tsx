@@ -301,7 +301,7 @@ it("offers no rename, no menu and no Open in: its only control picks the task up
   expect(within(header()).queryByRole("button")).not.toBeInTheDocument();
 });
 
-it("picks the task up in the repository of this Mac that matches it, named on the card's button, then opens it among my tasks", async () => {
+it("picks the task up in the repository of this device that matches it, named on the card's button, then opens it among my tasks", async () => {
   host.pickUp.mockResolvedValue({});
   openTask();
 
@@ -338,7 +338,7 @@ it("waits for the repository before it offers to pick the task up", async () => 
   ).toBeDisabled();
 });
 
-it("asks for the repository straight away when its own is not on this Mac, then picks the task up there", async () => {
+it("asks for the repository straight away when its own is not on this device, then picks the task up there", async () => {
   host.pickUpRepo.mockResolvedValue({ repo: null });
   host.pickUp.mockResolvedValue({});
   openTask();
@@ -348,7 +348,7 @@ it("asks for the repository straight away when its own is not on this Mac, then 
   });
   expect(
     await within(card).findByText(
-      "Verdikt found no repository on this Mac that matches it.",
+      "Verdikt found no repository on this device that matches it.",
     ),
   ).toBeInTheDocument();
   expect(
@@ -479,7 +479,7 @@ it("keeps asking when the repository I add does not match the task, and lists it
   expect(host.pickUp).not.toHaveBeenCalled();
 });
 
-it("gives the command to clone the task's repository when it is not on this Mac", async () => {
+it("gives the command to clone the task's repository when it is not on this device", async () => {
   host.pickUpRepo.mockResolvedValue({ repo: null });
   host.task.mockResolvedValue({
     ...VIEW,
@@ -564,7 +564,7 @@ it("keeps the button without Claude Code, disabled, and says why on hover", asyn
   fireEvent.focus(start);
   expect(
     await screen.findByRole("tooltip", {
-      name: "Needs Claude Code, which is not installed on this Mac.",
+      name: "Needs Claude Code, which is not installed on this device.",
     }),
   ).toBeInTheDocument();
   expect(host.pickUp).not.toHaveBeenCalled();

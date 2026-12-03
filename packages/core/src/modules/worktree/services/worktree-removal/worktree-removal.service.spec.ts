@@ -562,7 +562,7 @@ async function exists(path: string): Promise<boolean> {
 
 const RUNS_AS_ROOT = process.getuid?.() === 0;
 
-describe("WorktreeService.remove on this Mac's git and disk", () => {
+describe("WorktreeService.remove on this device's git and disk", () => {
   let processes: RealProcessBed;
   let bed: TaskCreationBed;
   let top: string;

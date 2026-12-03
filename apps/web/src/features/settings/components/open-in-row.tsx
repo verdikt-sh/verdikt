@@ -69,7 +69,7 @@ function appDetail(item: OpenInAppItem, detected: boolean): string {
   if (!detected) {
     return item.hidden ? "Not in the menu" : "";
   }
-  return item.hidden ? "Detected, not in the menu" : "Detected on this Mac";
+  return item.hidden ? "Detected, not in the menu" : "Detected on this device";
 }
 
 function Detail({ item, detected }: { item: OpenInItem; detected: boolean }) {

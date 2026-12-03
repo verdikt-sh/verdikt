@@ -159,14 +159,14 @@ it("reads a colleague's document from the team, says whose it is, and offers not
   ).not.toBeInTheDocument();
 });
 
-it("says a colleague's document is not on this Mac yet when the server cannot give it", async () => {
+it("says a colleague's document is not on this device yet when the server cannot give it", async () => {
   host.readDocument.mockRejectedValue(
     new ORPCError("TEAM.DOCUMENT_UNAVAILABLE"),
   );
   render(memberTab());
 
   expect(
-    await screen.findByText("plan.md is not on this Mac yet"),
+    await screen.findByText("plan.md is not on this device yet"),
   ).toBeInTheDocument();
   expect(
     screen.getByText(

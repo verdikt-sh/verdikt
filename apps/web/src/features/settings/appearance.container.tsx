@@ -21,7 +21,7 @@ export function AppearanceContainer() {
     <Page>
       <PageHeader
         title="Appearance"
-        description="Verdikt follows macOS by default. The terminal follows the same theme."
+        description="Verdikt follows the system by default. The terminal follows the same theme."
       />
       <ThemeCards theme={preferences.data.theme} onChange={save} />
     </Page>

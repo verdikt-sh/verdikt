@@ -31,7 +31,7 @@ describe("OpenInReaderService", () => {
     return bed.module.get(OpenInReaderService);
   }
 
-  it("reads the stored list merged with the apps this Mac has", async () => {
+  it("reads the stored list merged with the apps this device has", async () => {
     const reader = await boot();
 
     await expect(reader.read()).resolves.toEqual({

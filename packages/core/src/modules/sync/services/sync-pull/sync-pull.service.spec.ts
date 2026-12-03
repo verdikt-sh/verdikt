@@ -494,7 +494,7 @@ describe("SyncPullService, run by the sync engine", () => {
     expect(await title()).toBe("Fix the login");
   });
 
-  it("skips a task of its member that is not on this Mac, and says so in the log", async () => {
+  it("skips a task of its member that is not on this device, and says so in the log", async () => {
     await connectWithTask();
     const before = await cursor();
     const { changes } = await pullAll({ after: 0, limit: 500 });
@@ -517,7 +517,7 @@ describe("SyncPullService, run by the sync engine", () => {
 
     await until(async () => (await cursor()) === before + 1);
     expect(bed.logger.messages("info")).toContain(
-      "a pulled task is not on this Mac, it is skipped",
+      "a pulled task is not on this device, it is skipped",
     );
   });
 

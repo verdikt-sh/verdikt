@@ -65,7 +65,7 @@ function shown(copy: MemberDocumentCopyAggregate) {
 }
 
 describe.runIf(testDatabaseKind() === "sqlite")(
-  "MemberDocumentCopyRepository, on SQLite only: the copies stay on this Mac",
+  "MemberDocumentCopyRepository, on SQLite only: the copies stay on this device",
   () => {
     let module: TestingModule;
     let copies: MemberDocumentCopyRepositoryPort;

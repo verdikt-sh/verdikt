@@ -591,7 +591,7 @@ describe("WorktreeService", () => {
       ).resolves.toBe("grace");
     });
 
-    it("comes from the name on this Mac when git has none, or fails", async () => {
+    it("comes from the name on this device when git has none, or fails", async () => {
       bed = await bootTaskCreation();
       bed.git.addRepository({ root: ROOT, userName: null });
       bed.disk.userName = "jdoe";

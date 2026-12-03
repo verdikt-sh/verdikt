@@ -1,23 +1,23 @@
 # Preference
 
-A preference is a value the app keeps for the whole app on this Mac, such as the theme, the first launch, the choices New task keeps (the last repo, the model, the permission mode and the fast mode), the default effort set in Settings, the Open in list, which the `open-in` module writes through this one, the local identity, which this module mints on first need, or the organisation's identity the sync module sets while attached; tasks and comments are written under the **Write identity** these two give. The host keeps it; the page may remember a passed first launch to skip a read. `PreferenceService` reads one, or its default when the user never changed it, and writes one; `GetPreferencesQuery` and `SetPreferenceCommand` serve the page, and `PreferenceChangedEvent` announces each write. Each preference is one row of a table only the host has (ADR-0025).
+A preference is a value the app keeps for the whole app on this device, such as the theme, the first launch, the choices New task keeps (the last repo, the model, the permission mode and the fast mode), the default effort set in Settings, the Open in list, which the `open-in` module writes through this one, the local identity, which this module mints on first need, or the organisation's identity the sync module sets while attached; tasks and comments are written under the **Write identity** these two give. The host keeps it; the page may remember a passed first launch to skip a read. `PreferenceService` reads one, or its default when the user never changed it, and writes one; `GetPreferencesQuery` and `SetPreferenceCommand` serve the page, and `PreferenceChangedEvent` announces each write. Each preference is one row of a table only the host has (ADR-0025).
 
 ## Language
 
 **Preference**:
-A value the app keeps for the whole app on this Mac, a choice of the user or a step they passed, with a default until it changes.
+A value the app keeps for the whole app on this device, a choice of the user or a step they passed, with a default until it changes.
 _Avoid_: option, user setting
 
 **Theme**:
-The preference that picks the app's colours: System, which follows macOS, Light or Dark.
+The preference that picks the app's colours: System, which follows the operating system, Light or Dark.
 _Avoid_: color scheme, dark mode
 
 **First launch**:
-The preference that records whether the user has passed the First launch screen on this Mac.
+The preference that records whether the user has passed the First launch screen on this device.
 _Avoid_: onboarding, setup wizard
 
 **Local identity**:
-The organisation and the owner this Mac minted once for itself, which it writes its tasks and comments under while solo; it is never overwritten.
+The organisation and the owner this device minted once for itself, which it writes its tasks and comments under while solo; it is never overwritten.
 _Avoid_: account, user id, tenant
 
 **Write identity**:

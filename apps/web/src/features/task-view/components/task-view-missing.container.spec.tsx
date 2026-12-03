@@ -71,7 +71,7 @@ vi.mock("~/lib/host", async () => {
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const PATH = "/Users/me/Verdikt/worktrees/platform/fix-the-login";
 const SHOWN = "~/Verdikt/worktrees/platform/fix-the-login";
-const BLOCKED = "Needs Claude Code, which is not installed on this Mac.";
+const BLOCKED = "Needs Claude Code, which is not installed on this device.";
 
 const TASK: Task = {
   id: TASK_ID,

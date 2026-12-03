@@ -31,7 +31,7 @@ const SESSION: ArchivedSession = {
 
 const RESTORE: RowRestore = { blockReason: null, onRestore: () => undefined };
 
-const NO_CLAUDE = "Needs Claude Code, which is not installed on this Mac.";
+const NO_CLAUDE = "Needs Claude Code, which is not installed on this device.";
 
 function show(row: React.ReactElement) {
   return render(<TooltipProvider>{row}</TooltipProvider>);
@@ -169,7 +169,7 @@ describe("ArchivedRow", () => {
 
     expect(button).toHaveAttribute("aria-disabled", "true");
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      /^Needs Claude Code, which is not installed on this Mac\.$/,
+      /^Needs Claude Code, which is not installed on this device\.$/,
     );
     fireEvent.click(button);
     expect(onRestore).not.toHaveBeenCalled();
@@ -218,7 +218,7 @@ describe("ArchivedRow", () => {
 
     expect(button).toHaveAttribute("aria-disabled", "true");
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      /^Needs Claude Code, which is not installed on this Mac\.$/,
+      /^Needs Claude Code, which is not installed on this device\.$/,
     );
     fireEvent.click(button);
     expect(onRestore).not.toHaveBeenCalled();
