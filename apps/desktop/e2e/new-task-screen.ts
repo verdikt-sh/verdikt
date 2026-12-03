@@ -110,7 +110,7 @@ export async function submitSession(
   text: string,
 ): Promise<SubmittedTask> {
   await prompt(page).fill(text);
-  await page.keyboard.press("Meta+Enter");
+  await page.keyboard.press("ControlOrMeta+Enter");
   await expect(page).toHaveURL(SESSION_URL);
   await expectComposerGone(page);
   const [, taskId = "", sessionId = ""] = SESSION_URL.exec(page.url()) ?? [];

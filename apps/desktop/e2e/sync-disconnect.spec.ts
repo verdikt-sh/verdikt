@@ -129,7 +129,7 @@ test("Disconnect asks first, then goes back to solo on ⌘↵ and keeps the task
       ).toBeVisible();
 
       await askToDisconnect(page);
-      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("ControlOrMeta+Enter");
 
       await disconnected(page);
       await expect(sessionRow(page, title)).toBeVisible();
@@ -200,7 +200,7 @@ test.describe("against a real server", () => {
         await expect(serverRow(page)).toContainText("on this device");
 
         await askToDisconnect(page);
-        await page.keyboard.press("Meta+Enter");
+        await page.keyboard.press("ControlOrMeta+Enter");
         await disconnected(page);
 
         await server.restart();

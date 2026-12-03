@@ -18,7 +18,7 @@ import {
 } from "~/components/ui/tooltip";
 import type { CopyChoice } from "~/hooks/use-document-copy";
 import { hostPlatform } from "~/lib/host";
-import { shortcutKeys } from "~/lib/shortcut-keys";
+import { shortcutText } from "~/lib/shortcut-keys";
 
 type CopyButtonProps = {
   choices: readonly CopyChoice[];
@@ -70,7 +70,7 @@ function ChoiceItem({
       </span>
       {shortcut === null || platform === null ? null : (
         <DropdownMenuShortcut className="mt-px ml-6">
-          {shortcutKeys(shortcut, platform).join("")}
+          {shortcutText(shortcut, platform)}
         </DropdownMenuShortcut>
       )}
     </DropdownMenuItem>

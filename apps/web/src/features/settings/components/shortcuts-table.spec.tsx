@@ -43,6 +43,19 @@ it("shows each chord one key per key cap, and a run of digits as a range", () =>
 it("shows no keys where the platform is not known", () => {
   render(<ShortcutsTable shortcuts={SHORTCUTS} platform={null} />);
 
-  expect(rows()).toHaveLength(18);
+  expect(rows()).toHaveLength(SHORTCUTS.length);
   expect(screen.queryByText("⌘")).not.toBeInTheDocument();
+});
+
+it("lists on Linux the terminal's copy and paste, which macOS leaves to its Edit menu", () => {
+  render(<ShortcutsTable shortcuts={SHORTCUTS} platform="linux" />);
+
+  expect(rows()).toHaveLength(SHORTCUTS.length);
+  expect(keysOn("Command menu")).toEqual(["Ctrl", "Shift", "K"]);
+  expect(keysOn("Copy the selection in the terminal")).toEqual([
+    "Ctrl",
+    "Shift",
+    "C",
+  ]);
+  expect(keysOn("Paste in the terminal")).toEqual(["Ctrl", "Shift", "V"]);
 });

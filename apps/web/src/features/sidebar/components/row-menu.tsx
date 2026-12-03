@@ -14,7 +14,7 @@ import type { RunRowAction } from "~/hooks/use-row-actions";
 import { hostPlatform } from "~/lib/host";
 import { rowActionIcon } from "~/lib/row-action-icons";
 import type { RowAction, RowTarget } from "~/lib/row-actions";
-import { shortcutKeys } from "~/lib/shortcut-keys";
+import { shortcutText } from "~/lib/shortcut-keys";
 
 type RowMenuProps = {
   menu: RowMenuPoint | null;
@@ -105,7 +105,7 @@ export function RowMenu({
                   {action.label}
                   {action.shortcut === null || hostPlatform === null ? null : (
                     <ContextMenuShortcut>
-                      {shortcutKeys(action.shortcut, hostPlatform).join("")}
+                      {shortcutText(action.shortcut, hostPlatform)}
                     </ContextMenuShortcut>
                   )}
                 </ContextMenuItem>

@@ -45,7 +45,7 @@ async function choose(page: Page, label: string, item: RegExp): Promise<void> {
 
 async function launch(page: Page, text: string): Promise<string> {
   await prompt(page).fill(text);
-  await page.keyboard.press("Meta+Enter");
+  await page.keyboard.press("ControlOrMeta+Enter");
   await expect(page).toHaveURL(TASK_URL);
   return TASK_URL.exec(page.url())?.[1] ?? "";
 }
@@ -316,7 +316,7 @@ test("a half-typed draft comes back after Settings, after a reload and after a r
       await expect(menuButton(page, "Repository")).toHaveAccessibleName(
         "Repository: platform",
       );
-      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("ControlOrMeta+Enter");
       await expect(page).toHaveURL(TASK_URL);
       await expect(
         tree(page).getByRole("treeitem", {

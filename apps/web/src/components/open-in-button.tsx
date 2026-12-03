@@ -22,7 +22,7 @@ import {
 import { hostPlatform } from "~/lib/host";
 import { openInIcon } from "~/lib/open-in-icon";
 import type { OpenInMenu } from "~/lib/open-in-menu";
-import { shortcutKeys } from "~/lib/shortcut-keys";
+import { shortcutText } from "~/lib/shortcut-keys";
 
 type OpenInButtonProps = {
   items: readonly OpenInItem[];
@@ -94,7 +94,7 @@ export function OpenInButton({
               {item.name}
               {shortcut === null || platform === null ? null : (
                 <DropdownMenuShortcut>
-                  {shortcutKeys(shortcut, platform).join("")}
+                  {shortcutText(shortcut, platform)}
                 </DropdownMenuShortcut>
               )}
             </DropdownMenuItem>

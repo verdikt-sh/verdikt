@@ -623,7 +623,7 @@ test("a kept model missing from the last list is refused before the launch: a no
       await expect(menuButton(page, "Model")).toHaveAccessibleName(
         "Model: claude-opus-4-8",
       );
-      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("ControlOrMeta+Enter");
       await page.getByRole("button", { name: /^Launch/u }).click();
 
       await expect(prompt(page)).toHaveValue(PROMPT);

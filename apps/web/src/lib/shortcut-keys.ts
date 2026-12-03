@@ -13,6 +13,11 @@ const KEY_NAMES: Record<string, string> = {
   Escape: "Esc",
 };
 
+const KEY_WORDS: Record<string, string> = {
+  Enter: "Enter",
+  Escape: "Esc",
+};
+
 function bindingsOf({
   id,
   platform,
@@ -21,11 +26,20 @@ function bindingsOf({
   return shortcut === undefined ? [] : bindingsOn(shortcut, platform);
 }
 
-function keyName(binding: ShortcutBinding): string {
-  return KEY_NAMES[binding.key] ?? binding.key.toUpperCase();
+function keyName(binding: ShortcutBinding, platform: string): string {
+  const names = platform === "darwin" ? KEY_NAMES : KEY_WORDS;
+  return names[binding.key] ?? binding.key.toUpperCase();
 }
 
-function modifierKeys(binding: ShortcutBinding): string[] {
+function modifierKeys(binding: ShortcutBinding, platform: string): string[] {
+  if (platform !== "darwin") {
+    return [
+      ...(binding.ctrl ? ["Ctrl"] : []),
+      ...(binding.alt ? ["Alt"] : []),
+      ...(binding.shift ? ["Shift"] : []),
+      ...(binding.meta ? ["Super"] : []),
+    ];
+  }
   const keys: string[] = [];
   if (binding.ctrl) keys.push("⌃");
   if (binding.alt) keys.push("⌥");
@@ -46,8 +60,14 @@ export function shortcutKeys(id: ShortcutId, platform: string): string[] {
     return [];
   }
   const key =
-    first === last ? keyName(first) : `${keyName(first)}–${keyName(last)}`;
-  return [...modifierKeys(first), key];
+    first === last
+      ? keyName(first, platform)
+      : `${keyName(first, platform)}–${keyName(last, platform)}`;
+  return [...modifierKeys(first, platform), key];
+}
+
+export function shortcutText(id: ShortcutId, platform: string): string {
+  return shortcutKeys(id, platform).join(platform === "darwin" ? "" : "+");
 }
 
 export function pressesShortcut(

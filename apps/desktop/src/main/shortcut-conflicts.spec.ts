@@ -21,7 +21,18 @@ type Layout = {
   yields: Partial<Record<ShortcutId, readonly Press[]>>;
 };
 
-const PLATFORMS: readonly NodeJS.Platform[] = ["darwin"];
+type MenuRoleAccelerator = { role: string; press: Press };
+
+type PlatformCase = {
+  platform: NodeJS.Platform;
+  system: string;
+  layouts: readonly Layout[];
+  menuRoles: readonly MenuRoleAccelerator[];
+  closeWindow: readonly Press[];
+  systemChords: readonly Press[];
+  terminalChords: readonly Press[];
+  mainBinding: { meta: boolean; ctrl: boolean };
+};
 
 const DIGIT_CODES = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => `Digit${digit}`);
 
@@ -56,6 +67,8 @@ const US: Layout = {
     "close-tab": [command("w", "KeyW")],
     close: [{ key: "Escape", code: "Escape", with: [] }],
     confirm: [command("Enter", "Enter")],
+    "copy-in-terminal": [],
+    "paste-in-terminal": [],
     "mark-unread": [{ key: "u", code: "KeyU", with: [] }],
   },
 };
@@ -101,6 +114,8 @@ const RUSSIAN: Layout = {
     "close-tab": [command("ц", "KeyW")],
     close: US.presses.close,
     confirm: US.presses.confirm,
+    "copy-in-terminal": [],
+    "paste-in-terminal": [],
     "mark-unread": [{ key: "г", code: "KeyU", with: [] }],
   },
 };
@@ -132,7 +147,7 @@ const LAYOUTS: readonly Layout[] = [
 
 const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
 
-const MENU_ROLE_ACCELERATORS: readonly { role: string; press: Press }[] = [
+const MENU_ROLE_ACCELERATORS: readonly MenuRoleAccelerator[] = [
   { role: "undo", press: command("z", "KeyZ") },
   { role: "redo", press: { key: "Z", code: "KeyZ", with: ["meta", "shift"] } },
   { role: "cut", press: command("x", "KeyX") },
@@ -238,98 +253,278 @@ function shortcutsMatching(
   ).map((shortcut) => shortcut.id);
 }
 
-function allPresses(): Press[] {
+function control(key: string, code: string): Press {
+  return { key, code, with: ["control"] };
+}
+
+function controlShift(key: string, code: string): Press {
+  return { key, code, with: ["control", "shift"] };
+}
+
+function linuxDigits(keys: readonly string[]): Press[] {
+  return DIGIT_CODES.map((code, index) => control(keys[index] ?? "", code));
+}
+
+const LINUX_US: Layout = {
+  name: "US",
+  yields: {},
+  presses: {
+    "command-menu": [controlShift("K", "KeyK")],
+    "new-task": [controlShift("N", "KeyN")],
+    "toggle-sidebar": [controlShift("B", "KeyB")],
+    "toggle-right-panel": [
+      { key: "b", code: "KeyB", with: ["control", "alt"] },
+    ],
+    "open-in-editor": [controlShift("O", "KeyO")],
+    "open-in-finder": [{ key: "o", code: "KeyO", with: ["control", "alt"] }],
+    "show-file-full-page": [controlShift("Enter", "Enter")],
+    settings: [control(",", "Comma")],
+    "go-to-task": linuxDigits(["1", "2", "3", "4", "5", "6", "7", "8", "9"]),
+    back: [controlShift("{", "BracketLeft")],
+    forward: [controlShift("}", "BracketRight")],
+    find: [controlShift("F", "KeyF")],
+    "copy-contents": [
+      { key: "C", code: "KeyC", with: ["control", "alt", "shift"] },
+    ],
+    "copy-path": [{ key: "c", code: "KeyC", with: ["control", "alt"] }],
+    "close-tab": [controlShift("W", "KeyW")],
+    close: [{ key: "Escape", code: "Escape", with: [] }],
+    confirm: [control("Enter", "Enter")],
+    "copy-in-terminal": [controlShift("C", "KeyC")],
+    "paste-in-terminal": [controlShift("V", "KeyV")],
+    "mark-unread": [{ key: "u", code: "KeyU", with: [] }],
+  },
+};
+
+const LINUX_AZERTY: Layout = {
+  name: "French AZERTY",
+  yields: {},
+  presses: {
+    ...LINUX_US.presses,
+    settings: [control(",", "KeyM")],
+    "go-to-task": linuxDigits(["&", "é", '"', "'", "(", "-", "è", "_", "ç"]),
+    back: [controlShift("¨", "BracketLeft")],
+    forward: [controlShift("£", "BracketRight")],
+    "close-tab": [controlShift("W", "KeyZ")],
+  },
+};
+
+const LINUX_RUSSIAN: Layout = {
+  name: "Russian, Cyrillic",
+  yields: {},
+  presses: {
+    ...LINUX_US.presses,
+    "command-menu": [controlShift("Л", "KeyK")],
+    "new-task": [controlShift("Т", "KeyN")],
+    "toggle-sidebar": [controlShift("И", "KeyB")],
+    "toggle-right-panel": [
+      { key: "и", code: "KeyB", with: ["control", "alt"] },
+    ],
+    "open-in-editor": [controlShift("Щ", "KeyO")],
+    "open-in-finder": [{ key: "щ", code: "KeyO", with: ["control", "alt"] }],
+    settings: [control("б", "Comma")],
+    back: [controlShift("Х", "BracketLeft")],
+    forward: [controlShift("Ъ", "BracketRight")],
+    find: [controlShift("А", "KeyF")],
+    "copy-contents": [
+      { key: "С", code: "KeyC", with: ["control", "alt", "shift"] },
+    ],
+    "copy-path": [{ key: "с", code: "KeyC", with: ["control", "alt"] }],
+    "close-tab": [controlShift("Ц", "KeyW")],
+    "copy-in-terminal": [controlShift("С", "KeyC")],
+    "paste-in-terminal": [controlShift("М", "KeyV")],
+    "mark-unread": [{ key: "г", code: "KeyU", with: [] }],
+  },
+};
+
+const LINUX_LAYOUTS: readonly Layout[] = [
+  LINUX_US,
+  LINUX_AZERTY,
+  LINUX_RUSSIAN,
+];
+
+const LINUX_MENU_ROLE_ACCELERATORS: readonly MenuRoleAccelerator[] = [
+  { role: "undo", press: control("z", "KeyZ") },
+  { role: "redo", press: controlShift("Z", "KeyZ") },
+  { role: "redo", press: control("y", "KeyY") },
+  { role: "cut", press: control("x", "KeyX") },
+  { role: "copy", press: control("c", "KeyC") },
+  { role: "paste", press: control("v", "KeyV") },
+  { role: "selectAll", press: control("a", "KeyA") },
+  { role: "reload", press: control("r", "KeyR") },
+  { role: "forceReload", press: controlShift("R", "KeyR") },
+  { role: "toggleDevTools", press: controlShift("I", "KeyI") },
+  { role: "resetZoom", press: control("0", "Digit0") },
+  { role: "zoomIn", press: control("=", "Equal") },
+  { role: "zoomIn", press: controlShift("+", "Equal") },
+  { role: "zoomOut", press: control("-", "Minus") },
+  { role: "togglefullscreen", press: { key: "F11", code: "F11", with: [] } },
+  { role: "close", press: controlShift("Q", "KeyQ") },
+  { role: "minimize", press: control("m", "KeyM") },
+  { role: "quit", press: control("q", "KeyQ") },
+];
+
+const GNOME_SYSTEM_CHORDS: readonly Press[] = [
+  { key: "t", code: "KeyT", with: ["control", "alt"] },
+  { key: "Delete", code: "Delete", with: ["control", "alt"] },
+  { key: "l", code: "KeyL", with: ["control", "alt"] },
+  { key: "ArrowLeft", code: "ArrowLeft", with: ["control", "alt"] },
+  { key: "ArrowRight", code: "ArrowRight", with: ["control", "alt"] },
+  { key: "ArrowUp", code: "ArrowUp", with: ["control", "alt"] },
+  { key: "ArrowDown", code: "ArrowDown", with: ["control", "alt"] },
+  { key: "Tab", code: "Tab", with: ["alt"] },
+  { key: "Tab", code: "Tab", with: ["alt", "shift"] },
+  { key: "F4", code: "F4", with: ["alt"] },
+  { key: "F2", code: "F2", with: ["alt"] },
+  { key: "a", code: "KeyA", with: ["meta"] },
+  { key: "l", code: "KeyL", with: ["meta"] },
+  { key: "v", code: "KeyV", with: ["meta"] },
+  { key: " ", code: "Space", with: ["meta"] },
+];
+
+const LINUX_TERMINAL_CHORDS: readonly Press[] = [
+  ...TERMINAL_CHORDS,
+  control("[", "BracketLeft"),
+  control("]", "BracketRight"),
+  control("\\", "Backslash"),
+  control(" ", "Space"),
+  control("ArrowLeft", "ArrowLeft"),
+  control("ArrowRight", "ArrowRight"),
+  control("Backspace", "Backspace"),
+  control("Delete", "Delete"),
+];
+
+const PLATFORM_CASES: readonly PlatformCase[] = [
+  {
+    platform: "darwin",
+    system: "macOS",
+    layouts: LAYOUTS,
+    menuRoles: MENU_ROLE_ACCELERATORS,
+    closeWindow: CLOSE_WINDOW,
+    systemChords: MACOS_SYSTEM_CHORDS,
+    terminalChords: TERMINAL_CHORDS,
+    mainBinding: { meta: true, ctrl: false },
+  },
+  {
+    platform: "linux",
+    system: "GNOME",
+    layouts: LINUX_LAYOUTS,
+    menuRoles: LINUX_MENU_ROLE_ACCELERATORS,
+    closeWindow: [controlShift("Q", "KeyQ")],
+    systemChords: GNOME_SYSTEM_CHORDS,
+    terminalChords: LINUX_TERMINAL_CHORDS,
+    mainBinding: { meta: false, ctrl: true },
+  },
+];
+
+function allPresses(platformCase: PlatformCase): Press[] {
   return [
-    ...LAYOUTS.flatMap((layout) => Object.values(layout.presses).flat()),
-    ...MENU_ROLE_ACCELERATORS.map(({ press }) => press),
-    ...MACOS_SYSTEM_CHORDS,
-    ...TERMINAL_CHORDS,
+    ...platformCase.layouts.flatMap((layout) =>
+      Object.values(layout.presses).flat(),
+    ),
+    ...platformCase.menuRoles.map(({ press }) => press),
+    ...platformCase.systemChords,
+    ...platformCase.terminalChords,
   ];
 }
 
-describe.each(PLATFORMS)("the fixed shortcuts on %s", (platform) => {
-  describe.each(LAYOUTS)("with the $name layout", ({ presses, yields }) => {
-    it("reach every shortcut, each of its chords by its own binding", () => {
-      for (const shortcut of SHORTCUTS) {
-        const chords = presses[shortcut.id];
-        const yielded = yields[shortcut.id] ?? [];
-        expect(chords.length + yielded.length).toBe(
-          bindingsOn(shortcut, platform).length,
-        );
-        chords.forEach((press, index) => {
-          expect(matchShortcut(toInput(press), platform)).toEqual({
-            shortcut,
-            index,
-          });
+describe.each(PLATFORM_CASES)(
+  "the fixed shortcuts on $platform",
+  (platformCase) => {
+    const { platform } = platformCase;
+
+    describe.each(platformCase.layouts)(
+      "with the $name layout",
+      ({ presses, yields }) => {
+        it("reach every shortcut, each of its chords by its own binding", () => {
+          for (const shortcut of SHORTCUTS) {
+            const chords = presses[shortcut.id];
+            const yielded = yields[shortcut.id] ?? [];
+            expect(chords.length + yielded.length).toBe(
+              bindingsOn(shortcut, platform).length,
+            );
+            chords.forEach((press, index) => {
+              expect(matchShortcut(toInput(press), platform)).toEqual({
+                shortcut,
+                index,
+              });
+            });
+          }
         });
-      }
-    });
 
-    it("leave the menu the keys a shortcut yields on this layout", () => {
-      for (const press of Object.values(yields).flat()) {
-        expect(matchShortcut(toInput(press), platform)).toBeNull();
-      }
-    });
-  });
-
-  it("never give two shortcuts for one key press", () => {
-    for (const press of allPresses()) {
-      expect(shortcutsMatching(press, platform).length).toBeLessThanOrEqual(1);
-    }
-  });
-
-  it("never take a menu role's accelerator, unless the shortcut says it replaces that role", () => {
-    for (const { role, press } of MENU_ROLE_ACCELERATORS) {
-      const taken = SHORTCUTS.filter((shortcut) =>
-        shortcutsMatching(press, platform).includes(shortcut.id),
-      );
-      for (const shortcut of taken) {
-        expect(shortcut.replacesMenuRole).toBe(role);
-      }
-    }
-  });
-
-  it("leave ⇧⌘W to Close Window, which it moved to when ⌘W closes the tab", () => {
-    for (const press of CLOSE_WINDOW) {
-      expect(shortcutsMatching(press, platform)).toEqual([]);
-    }
-  });
-
-  it("never take a chord macOS keeps for itself", () => {
-    for (const press of MACOS_SYSTEM_CHORDS) {
-      expect(shortcutsMatching(press, platform)).toEqual([]);
-    }
-  });
-
-  it("never take a chord the terminal needs for a shortcut of the main process", () => {
-    const decidedInMain = new Set<string>(
-      SHORTCUTS.filter((shortcut) => shortcut.route === "main").map(
-        (shortcut) => shortcut.id,
-      ),
+        it("leave the menu the keys a shortcut yields on this layout", () => {
+          for (const press of Object.values(yields).flat()) {
+            expect(matchShortcut(toInput(press), platform)).toBeNull();
+          }
+        });
+      },
     );
-    for (const press of TERMINAL_CHORDS) {
-      const taken = shortcutsMatching(press, platform).filter((id) =>
-        decidedInMain.has(id),
+
+    it("never give two shortcuts for one key press", () => {
+      for (const press of allPresses(platformCase)) {
+        expect(shortcutsMatching(press, platform).length).toBeLessThanOrEqual(
+          1,
+        );
+      }
+    });
+
+    it("never take a menu role's accelerator, unless the shortcut says it replaces that role", () => {
+      for (const { role, press } of platformCase.menuRoles) {
+        const taken = SHORTCUTS.filter((shortcut) =>
+          shortcutsMatching(press, platform).includes(shortcut.id),
+        );
+        for (const shortcut of taken) {
+          expect(shortcut.replacesMenuRole).toBe(role);
+        }
+      }
+    });
+
+    it("leave Close Window the chord it moved to when the tab took its own", () => {
+      for (const press of platformCase.closeWindow) {
+        expect(shortcutsMatching(press, platform)).toEqual([]);
+      }
+    });
+
+    it(`never take a chord ${platformCase.system} keeps for itself`, () => {
+      for (const press of platformCase.systemChords) {
+        expect(shortcutsMatching(press, platform)).toEqual([]);
+      }
+    });
+
+    it("never take a chord the terminal needs for a shortcut of the main process", () => {
+      const decidedInMain = new Set<string>(
+        SHORTCUTS.filter((shortcut) => shortcut.route === "main").map(
+          (shortcut) => shortcut.id,
+        ),
       );
-      expect(taken).toEqual([]);
-    }
-  });
-});
+      for (const press of platformCase.terminalChords) {
+        const taken = shortcutsMatching(press, platform).filter((id) =>
+          decidedInMain.has(id),
+        );
+        expect(taken).toEqual([]);
+      }
+    });
+
+    it("give every shortcut the main process decides the platform's own modifier, so it never takes a key the terminal needs", () => {
+      const { meta, ctrl } = platformCase.mainBinding;
+      for (const shortcut of SHORTCUTS.filter(
+        (entry) => entry.route === "main",
+      )) {
+        for (const binding of bindingsOn(shortcut, platform)) {
+          expect({ meta: binding.meta, ctrl: binding.ctrl }).toEqual({
+            meta,
+            ctrl,
+          });
+        }
+      }
+    });
+  },
+);
 
 describe("the registry", () => {
   it("leaves Esc to the page", () => {
     const esc = SHORTCUTS.find((shortcut) => shortcut.id === "close");
 
     expect(esc).toMatchObject({ route: "page" });
-  });
-
-  it("gives every shortcut the main process decides a ⌘, so it never takes a key the terminal needs", () => {
-    for (const shortcut of SHORTCUTS.filter(
-      (entry) => entry.route === "main",
-    )) {
-      for (const binding of shortcut.darwin) {
-        expect(binding.meta).toBe(true);
-      }
-    }
   });
 });

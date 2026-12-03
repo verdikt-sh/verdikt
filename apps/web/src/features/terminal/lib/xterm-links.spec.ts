@@ -202,9 +202,14 @@ it.each([
     platform: "linux",
     opensOn: [CONTROL],
     refused: [PLAIN, COMMAND],
-    key: "⌃",
+    key: "Ctrl",
   },
-  { platform: null, opensOn: [CONTROL], refused: [PLAIN, COMMAND], key: "⌃" },
+  {
+    platform: null,
+    opensOn: [CONTROL],
+    refused: [PLAIN, COMMAND],
+    key: "Ctrl",
+  },
 ])(
   "on $platform, opens a link only on a click with its key held, and names $key",
   async ({ platform, opensOn, refused, key }) => {

@@ -105,6 +105,14 @@ describe("applyLaunchOverrides", () => {
     );
   });
 
+  it("moves appData to the test home's .config on Linux", () => {
+    homes.home = "/tmp/h";
+
+    apply({ VERDIKT_TEST_HOME: "/tmp/h" }, { platform: "linux" });
+
+    expect(app.paths.get("appData")).toBe(join("/tmp/h", ".config"));
+  });
+
   it("marks a launch on a test home as running under test", () => {
     homes.home = "/tmp/h";
 

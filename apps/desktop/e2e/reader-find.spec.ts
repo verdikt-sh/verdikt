@@ -9,7 +9,7 @@ import {
 } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
-import { chord, sendKeys } from "./key-events.js";
+import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import {
@@ -29,7 +29,7 @@ import {
 } from "./reader-screen.js";
 
 const WINDOW = { width: 1440, height: 900 };
-const FIND = chord("f", ["meta"]);
+const FIND = shortcut("find");
 
 test.afterEach(() => {
   cleanCreatedTasks();

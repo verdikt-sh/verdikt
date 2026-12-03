@@ -252,7 +252,7 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
       ).toHaveCSS("height", "28px");
       await expectNoAccessibilityViolations(page, { electron: true });
 
-      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("ControlOrMeta+Enter");
 
       await expect(dialog).toHaveCount(0);
       await expect(toast(page, "Invitation link copied")).toContainText(
@@ -417,7 +417,7 @@ test("focus goes back to Invite, to the row's menu, or to the next row after a c
     await expect(
       removing.getByRole("button", { name: "Cancel" }),
     ).toBeFocused();
-    await page.keyboard.press("Meta+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(removing).toHaveCount(0);
     await expect(row(page, "Thomas Petit")).toHaveCount(0);
     await expect(page.locator(":focus")).toHaveAttribute(

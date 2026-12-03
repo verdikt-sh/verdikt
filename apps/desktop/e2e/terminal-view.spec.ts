@@ -496,7 +496,7 @@ test.describe("the terminal on the page", () => {
       ).toBeVisible();
       await page.waitForTimeout(NOTHING_OPENED_MS);
       expect(await screenText(page)).not.toContain("echo:first");
-      await page.keyboard.press("Meta+Enter");
+      await page.keyboard.press("ControlOrMeta+Enter");
 
       await expect(dialog).toBeHidden();
       await expectTerminalText(page, "echo:first");

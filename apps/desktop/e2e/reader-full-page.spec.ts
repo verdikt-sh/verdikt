@@ -13,7 +13,7 @@ import {
 } from "@repo/sdk/electron-bridge";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
-import { chord, countPageKeys, pageKeys, sendKeys } from "./key-events.js";
+import { countPageKeys, pageKeys, sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude, scanBothThemes } from "./new-task-screen.js";
 import {
@@ -138,9 +138,9 @@ function sentShortcuts(app: ElectronApplication): Promise<ShortcutFired[]> {
   );
 }
 
-const FULL_PAGE_KEYS = chord("Enter", ["meta", "shift"]);
+const FULL_PAGE_KEYS = shortcut("show-file-full-page");
 
-const CLOSE_TAB_KEYS = chord("w", ["meta"]);
+const CLOSE_TAB_KEYS = shortcut("close-tab");
 
 test("the full page covers everything right of the sidebar from its button, ⇧⌘↵ and Esc, and a session brings the panel back", async () => {
   await withApp(
@@ -268,7 +268,7 @@ test("without the sidebar, the full page starts at the window's edge and its tab
       const page = await app.firstWindow();
       await openTask(app, page, "Read without the sidebar");
       await openTab(page, "plan.md");
-      await sendKeys(app, chord("b", ["meta"]));
+      await sendKeys(app, shortcut("toggle-sidebar"));
       await expect(
         page.getByRole("button", { name: "Show sidebar" }).first(),
       ).toBeVisible();

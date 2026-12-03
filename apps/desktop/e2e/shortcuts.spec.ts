@@ -18,10 +18,11 @@ import { type FakeOpen, installFakeOpen, putFirst } from "./fake-open.js";
 import {
   chord,
   countPageKeys,
+  heldShortcut,
   type KeyEvent,
-  type Modifier,
   pageKeys,
   sendKeys,
+  shortcut,
 } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import { mockupTaskId, mockupTasks } from "./mockup-tasks.js";
@@ -37,8 +38,6 @@ import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
 
 type Side = "sidebar" | "right-panel";
 
-const TOGGLE_SIDEBAR: Modifier[] = ["meta"];
-const TOGGLE_RIGHT_PANEL: Modifier[] = ["meta", "alt"];
 const REPEATS = 5;
 
 const scratch: ScriptRepo[] = [];
@@ -97,15 +96,15 @@ test("⌘B and ⌥⌘B hide each panel and show it back at its width", async () 
     await createTask(app, page, "Toggle the panels");
     await expectWidth(page, "sidebar", 260);
 
-    await sendKeys(app, chord("b", TOGGLE_SIDEBAR));
+    await sendKeys(app, shortcut("toggle-sidebar"));
     await expectWidth(page, "sidebar", 0);
-    await sendKeys(app, chord("b", TOGGLE_SIDEBAR));
+    await sendKeys(app, shortcut("toggle-sidebar"));
     await expectWidth(page, "sidebar", 260);
 
-    await sendKeys(app, chord("b", TOGGLE_RIGHT_PANEL));
+    await sendKeys(app, shortcut("toggle-right-panel"));
     await expectWidth(page, "right-panel", 0);
     await expectWidth(page, "sidebar", 260);
-    await sendKeys(app, chord("b", TOGGLE_RIGHT_PANEL));
+    await sendKeys(app, shortcut("toggle-right-panel"));
     await expectWidth(page, "right-panel", 300);
   });
 });
@@ -115,16 +114,7 @@ test("a held ⌘B hides the sidebar once, however long it repeats", async () => 
     const page = await openApp(app);
     await countPageKeys(page);
 
-    const repeats: KeyEvent[] = Array.from({ length: REPEATS }, () => ({
-      type: "keyDown",
-      keyCode: "b",
-      modifiers: [...TOGGLE_SIDEBAR, "isautorepeat"],
-    }));
-    await sendKeys(app, [
-      { type: "keyDown", keyCode: "b", modifiers: TOGGLE_SIDEBAR },
-      ...repeats,
-      { type: "keyUp", keyCode: "b", modifiers: TOGGLE_SIDEBAR },
-    ]);
+    await sendKeys(app, heldShortcut("toggle-sidebar", REPEATS));
 
     await expectWidth(page, "sidebar", 0);
     await page.waitForTimeout(300);
@@ -144,7 +134,7 @@ test("⌘B still works while the terminal has focus, and the terminal never sees
       await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
       await countPageKeys(page);
 
-      await sendKeys(app, chord("b", TOGGLE_SIDEBAR));
+      await sendKeys(app, shortcut("toggle-sidebar"));
       await expectWidth(page, "sidebar", 0);
       await sendKeys(app, [...typed("plain"), ...ENTER]);
 
@@ -167,7 +157,7 @@ test("⌘N opens New task while the terminal has focus, and the terminal never s
       await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
       await countPageKeys(page);
 
-      await sendKeys(app, chord("n", ["meta"]));
+      await sendKeys(app, shortcut("new-task"));
 
       await expect(
         page.getByRole("heading", { name: "What are we working on?" }),
@@ -186,17 +176,17 @@ test("the tooltip of a panel button shows its shortcut", async () => {
 
     await page.getByRole("button", { name: "Hide sidebar" }).hover();
 
+    const keys =
+      process.platform === "darwin" ? ["⌘", "B"] : ["Ctrl", "Shift", "B"];
     const tooltip = page.getByRole("tooltip");
-    await expect(tooltip).toHaveText("Hide sidebar⌘B");
+    await expect(tooltip).toHaveText(`Hide sidebar${keys.join("")}`);
     await expect(
       page.locator("[data-slot=tooltip-content] kbd[data-slot=kbd]"),
-    ).toHaveText(["⌘", "B"]);
+    ).toHaveText(keys);
   });
 });
 
 const APP_URL = "verdikt-app://app/";
-const OPEN_IN_EDITOR: Modifier[] = ["meta"];
-const OPEN_IN_FINDER: Modifier[] = ["meta", "shift"];
 const MOCKUP_TASKS = mockupTasks(5);
 
 function mockupTask(index: number): string {
@@ -229,28 +219,19 @@ test("⌘O opens the shown task in the first item of Open in and ⇧⌘O in Find
       await openTaskView(page, taskId);
       await countPageKeys(page);
 
-      await sendKeys(app, chord("o", OPEN_IN_EDITOR));
+      await sendKeys(app, shortcut("open-in-editor"));
       await expect.poll(() => fake.calls().length).toBe(1);
       const [terminal] = fake.calls();
       expect(terminal?.slice(0, 2)).toEqual(["-b", "com.apple.Terminal"]);
       expect(realpathOf(terminal?.[2])).toBe(realpathSync(worktree));
 
-      await sendKeys(app, chord("O", OPEN_IN_FINDER));
+      await sendKeys(app, shortcut("open-in-finder"));
       await expect.poll(() => fake.calls().length).toBe(2);
       const finder = fake.calls()[1] ?? [];
       expect(finder).toHaveLength(1);
       expect(realpathOf(finder[0])).toBe(realpathSync(worktree));
 
-      const repeats: KeyEvent[] = Array.from({ length: REPEATS }, () => ({
-        type: "keyDown",
-        keyCode: "o",
-        modifiers: [...OPEN_IN_EDITOR, "isautorepeat"],
-      }));
-      await sendKeys(app, [
-        { type: "keyDown", keyCode: "o", modifiers: OPEN_IN_EDITOR },
-        ...repeats,
-        { type: "keyUp", keyCode: "o", modifiers: OPEN_IN_EDITOR },
-      ]);
+      await sendKeys(app, heldShortcut("open-in-editor", REPEATS));
       await expect.poll(() => fake.calls().length).toBe(3);
       await page.waitForTimeout(300);
       expect(fake.calls()).toHaveLength(3);
@@ -258,12 +239,12 @@ test("⌘O opens the shown task in the first item of Open in and ⇧⌘O in Find
         expect.stringContaining("KeyO"),
       );
 
-      await sendKeys(app, chord("n", ["meta"]));
+      await sendKeys(app, shortcut("new-task"));
       await expect(
         page.getByRole("heading", { name: "What are we working on?" }),
       ).toBeVisible();
-      await sendKeys(app, chord("o", OPEN_IN_EDITOR));
-      await sendKeys(app, chord("O", OPEN_IN_FINDER));
+      await sendKeys(app, shortcut("open-in-editor"));
+      await sendKeys(app, shortcut("open-in-finder"));
       await page.waitForTimeout(300);
       expect(fake.calls()).toHaveLength(3);
     },
@@ -283,16 +264,16 @@ test("with the terminal focused, ⌘O, ⌘, and ⌘[ act as anywhere else, and t
       await expect(terminal).toBeFocused();
       await countPageKeys(page);
 
-      await sendKeys(app, chord("o", OPEN_IN_EDITOR));
+      await sendKeys(app, shortcut("open-in-editor"));
       await expect.poll(() => fake.calls().length).toBe(1);
       await sendKeys(app, [...typed("plain"), ...ENTER]);
       await expectTerminalText(page, "echo:plain");
       await expect(terminalScreen(page)).not.toContainText("echo:oplain");
       await expect(terminal).toBeFocused();
 
-      await sendKeys(app, chord(",", ["meta"]));
+      await sendKeys(app, shortcut("settings"));
       await expect(page).toHaveURL(/\/settings\//u);
-      await sendKeys(app, chord("[", ["meta"]));
+      await sendKeys(app, shortcut("back"));
       await expect(page).toHaveURL(work);
       expect(await pageKeys(page)).not.toEqual(
         expect.arrayContaining([
@@ -311,24 +292,24 @@ test("⌘1 to ⌘9 go to the task at that place in the sidebar, pinned ones firs
       const page = await app.firstWindow();
       await expect(page).toHaveURL(mockupTask(0));
 
-      await sendKeys(app, chord("2", ["meta"]));
+      await sendKeys(app, shortcut("go-to-task", 1));
       await expect(page).toHaveURL(mockupTask(2));
 
-      await sendKeys(app, chord("9", ["meta"]));
+      await sendKeys(app, shortcut("go-to-task", 8));
       await page.waitForTimeout(300);
       await expect(page).toHaveURL(mockupTask(2));
 
-      await sendKeys(app, chord("3", ["meta"]));
+      await sendKeys(app, shortcut("go-to-task", 2));
       await expect(page).toHaveURL(mockupTask(1));
 
-      await sendKeys(app, chord("[", ["meta"]));
+      await sendKeys(app, shortcut("back"));
       await expect(page).toHaveURL(mockupTask(2));
-      await sendKeys(app, chord("]", ["meta"]));
+      await sendKeys(app, shortcut("forward"));
       await expect(page).toHaveURL(mockupTask(1));
 
-      await sendKeys(app, chord(",", ["meta"]));
+      await sendKeys(app, shortcut("settings"));
       await expect(page).toHaveURL(/settings\//u);
-      await sendKeys(app, chord("1", ["meta"]));
+      await sendKeys(app, shortcut("go-to-task", 0));
       await expect(page).toHaveURL(mockupTask(0));
     },
     { seed: MOCKUP_TASKS },
@@ -343,7 +324,16 @@ const ACTED_ON_IN_THE_READER = [
   "show-file-full-page",
 ] as const satisfies readonly ShortcutId[];
 
-type WithTarget = Exclude<ShortcutId, (typeof ACTED_ON_IN_THE_READER)[number]>;
+const ACTED_ON_IN_THE_TERMINAL = [
+  "copy-in-terminal",
+  "paste-in-terminal",
+] as const satisfies readonly ShortcutId[];
+
+type WithTarget = Exclude<
+  ShortcutId,
+  | (typeof ACTED_ON_IN_THE_READER)[number]
+  | (typeof ACTED_ON_IN_THE_TERMINAL)[number]
+>;
 
 type Scene = {
   app: ElectronApplication;
@@ -355,10 +345,12 @@ type Scene = {
 const HOOKED_TITLE = "Every shortcut acts";
 const SETTINGS_PAGE = /\/settings\/[a-z-]+$/u;
 const ESCAPE: KeyEvent[] = chord("Escape", []);
-const CONFIRM: KeyEvent[] = chord("Enter", ["meta"]);
+const CONFIRM: KeyEvent[] = shortcut("confirm");
 
 function hasTarget(id: ShortcutId): id is WithTarget {
-  return !ACTED_ON_IN_THE_READER.some((without) => without === id);
+  return ![...ACTED_ON_IN_THE_READER, ...ACTED_ON_IN_THE_TERMINAL].some(
+    (without) => without === id,
+  );
 }
 
 function taskViewOf({ taskId }: Scene): string {
@@ -372,9 +364,9 @@ async function onTaskView(scene: Scene): Promise<void> {
 async function backAndForthFromSettings(scene: Scene): Promise<void> {
   const { app, page } = scene;
   await onTaskView(scene);
-  await sendKeys(app, chord(",", ["meta"]));
+  await sendKeys(app, shortcut("settings"));
   await expect(page).toHaveURL(SETTINGS_PAGE);
-  await sendKeys(app, chord("[", ["meta"]));
+  await sendKeys(app, shortcut("back"));
   await expect(page).toHaveURL(taskViewOf(scene));
 }
 
@@ -383,62 +375,62 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
     const { app, page } = scene;
     await onTaskView(scene);
     const menu = page.getByRole("dialog", { name: "Command menu" });
-    await sendKeys(app, chord("k", ["meta"]));
+    await sendKeys(app, shortcut("command-menu"));
     await expect(menu).toBeVisible();
-    await sendKeys(app, chord("k", ["meta"]));
+    await sendKeys(app, shortcut("command-menu"));
     await expect(menu).toBeHidden();
   },
   "new-task": async (scene) => {
     await onTaskView(scene);
-    await sendKeys(scene.app, chord("n", ["meta"]));
+    await sendKeys(scene.app, shortcut("new-task"));
     await expect(heading(scene.page)).toBeVisible();
   },
   "toggle-sidebar": async (scene) => {
     const { app, page } = scene;
     await onTaskView(scene);
-    await sendKeys(app, chord("b", TOGGLE_SIDEBAR));
+    await sendKeys(app, shortcut("toggle-sidebar"));
     await expectWidth(page, "sidebar", 0);
-    await sendKeys(app, chord("b", TOGGLE_SIDEBAR));
+    await sendKeys(app, shortcut("toggle-sidebar"));
     await expectWidth(page, "sidebar", 260);
   },
   "toggle-right-panel": async ({ app, page, taskId }) => {
     await page.goto(`${APP_URL}tasks/${taskId}/work`);
     await expectWidth(page, "right-panel", 300);
-    await sendKeys(app, chord("b", TOGGLE_RIGHT_PANEL));
+    await sendKeys(app, shortcut("toggle-right-panel"));
     await expectWidth(page, "right-panel", 0);
-    await sendKeys(app, chord("b", TOGGLE_RIGHT_PANEL));
+    await sendKeys(app, shortcut("toggle-right-panel"));
     await expectWidth(page, "right-panel", 300);
   },
   "open-in-editor": async (scene) => {
     const { app, fake } = scene;
     await onTaskView(scene);
     const before = fake.calls().length;
-    await sendKeys(app, chord("o", OPEN_IN_EDITOR));
+    await sendKeys(app, shortcut("open-in-editor"));
     await expect.poll(() => fake.calls().length).toBe(before + 1);
   },
   "open-in-finder": async (scene) => {
     const { app, fake } = scene;
     await onTaskView(scene);
     const before = fake.calls().length;
-    await sendKeys(app, chord("O", OPEN_IN_FINDER));
+    await sendKeys(app, shortcut("open-in-finder"));
     await expect.poll(() => fake.calls().length).toBe(before + 1);
     expect(fake.calls().at(-1)).toHaveLength(1);
   },
   settings: async (scene) => {
     await onTaskView(scene);
-    await sendKeys(scene.app, chord(",", ["meta"]));
+    await sendKeys(scene.app, shortcut("settings"));
     await expect(scene.page).toHaveURL(SETTINGS_PAGE);
   },
   "go-to-task": async (scene) => {
     const { app, page } = scene;
     await page.goto(`${APP_URL}settings/about`);
-    await sendKeys(app, chord("1", ["meta"]));
+    await sendKeys(app, shortcut("go-to-task", 0));
     await expect(page).toHaveURL(taskViewOf(scene));
   },
   back: backAndForthFromSettings,
   forward: async (scene) => {
     await backAndForthFromSettings(scene);
-    await sendKeys(scene.app, chord("]", ["meta"]));
+    await sendKeys(scene.app, shortcut("forward"));
     await expect(scene.page).toHaveURL(SETTINGS_PAGE);
   },
   close: async ({ app, page }) => {
@@ -483,6 +475,8 @@ test("every fixed shortcut outside the reader does its action", async () => {
     "copy-contents",
     "copy-path",
     "close-tab",
+    "copy-in-terminal",
+    "paste-in-terminal",
   ]);
   const fake = fakeOpen();
   await withApp(
@@ -519,7 +513,11 @@ test("⌘↵ with the terminal focused reaches the shell as Enter and confirms n
       await sendKeys(app, [...typed("plain"), ...CONFIRM]);
 
       await expectTerminalText(page, "echo:plain");
-      expect(await pageKeys(page)).toContainEqual("keydown:meta+Enter");
+      expect(await pageKeys(page)).toContainEqual(
+        process.platform === "darwin"
+          ? "keydown:meta+Enter"
+          : "keydown:ctrl+Enter",
+      );
       await page.waitForTimeout(300);
       await expect(page).toHaveURL(work);
       await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -541,9 +539,9 @@ test("with the terminal focused, ⌘W and ⇧⌘↵ do nothing and send the shel
       await countPageKeys(page);
 
       await sendKeys(app, [
-        ...chord("w", ["meta"]),
+        ...shortcut("close-tab"),
         ...typed("full"),
-        ...chord("Enter", ["meta", "shift"]),
+        ...shortcut("show-file-full-page"),
       ]);
       await page.waitForTimeout(300);
       await expect(terminalScreen(page)).not.toContainText("echo:");
@@ -551,13 +549,15 @@ test("with the terminal focused, ⌘W and ⇧⌘↵ do nothing and send the shel
       await expectTerminalText(page, "echo:full");
       await expect(terminalScreen(page)).not.toContainText("echo:wfull");
       expect(await pageKeys(page)).not.toEqual(
-        expect.arrayContaining([expect.stringMatching(/meta\+(KeyW|Enter)/u)]),
+        expect.arrayContaining([
+          expect.stringMatching(/(meta|ctrl)\+(KeyW|Enter)/u),
+        ]),
       );
       expect(app.windows()).toHaveLength(1);
       await expect(page).toHaveURL(work);
       await expect(terminal).toBeFocused();
 
-      await sendKeys(app, chord("f", ["meta"]));
+      await sendKeys(app, shortcut("find"));
       const find = page.getByRole("textbox", { name: "Find in terminal" });
       await expect(find).toBeFocused();
       await page.keyboard.type("echo:full");
@@ -566,6 +566,50 @@ test("with the terminal focused, ⌘W and ⇧⌘↵ do nothing and send the shel
       await expect(find).toHaveCount(0);
       await expect(terminal).toBeFocused();
       await expect(page).toHaveURL(work);
+    },
+    { env: fakeShell() },
+  );
+});
+
+test("on Linux, Ctrl+Shift+V pastes into the terminal and Ctrl+Shift+C copies its selection, sending the shell neither key", async () => {
+  test.skip(
+    process.platform !== "linux",
+    "macOS copies and pastes through its Edit menu",
+  );
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await openApp(app);
+      await openTaskShell(app, page);
+      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+      await app.evaluate(({ clipboard }) => clipboard.writeText("pasted"));
+
+      await sendKeys(app, [...shortcut("paste-in-terminal"), ...ENTER]);
+      await expectTerminalText(page, "echo:pasted");
+
+      const screen = page.locator(".xterm-screen");
+      const box = await screen.boundingBox();
+      const rows = await terminalScreen(page).locator("> div").all();
+      const texts = await Promise.all(rows.map((row) => row.textContent()));
+      const line = texts.findIndex((text) => text?.startsWith("echo:pasted"));
+      expect(box).not.toBeNull();
+      expect(line).toBeGreaterThanOrEqual(0);
+      const rowHeight = (box?.height ?? 0) / rows.length;
+      await page.mouse.dblclick(
+        (box?.x ?? 0) + 4,
+        (box?.y ?? 0) + rowHeight * (line + 0.5),
+      );
+      await app.evaluate(({ clipboard }) => {
+        clipboard.clear();
+      });
+      await sendKeys(app, shortcut("copy-in-terminal"));
+
+      await expect
+        .poll(() => app.evaluate(({ clipboard }) => clipboard.readText()))
+        .toBe("echo:pasted");
+      await page.keyboard.type("alive");
+      await sendKeys(app, ENTER);
+      await expectTerminalText(page, "echo:alive");
     },
     { env: fakeShell() },
   );

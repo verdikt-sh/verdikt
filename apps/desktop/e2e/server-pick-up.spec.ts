@@ -27,7 +27,7 @@ import {
 } from "./created-task.js";
 import { fakeClaude } from "./fake-claude.js";
 import { createGitRepo, git } from "./git-repo.js";
-import { chord, sendKeys } from "./key-events.js";
+import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
@@ -196,7 +196,7 @@ async function expectNoNewSessionIn(
   app: ElectronApplication,
   page: Page,
 ): Promise<void> {
-  await sendKeys(app, chord("k", ["meta"]));
+  await sendKeys(app, shortcut("command-menu"));
   const menu = commandMenu(page);
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("option", { name: /New task/u })).toHaveCount(1);
@@ -311,7 +311,7 @@ async function commentOnPassage(
     composer.getByRole("textbox", { name: "Comment" }),
   ).toBeFocused();
   await page.keyboard.type(body);
-  await page.keyboard.press("Meta+Enter");
+  await page.keyboard.press("ControlOrMeta+Enter");
   await expect(composer).toBeHidden();
 }
 

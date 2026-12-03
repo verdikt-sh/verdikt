@@ -123,7 +123,7 @@ test("quitting while a session works asks first: Keep working keeps the app and 
     const exited = closed(app);
     await askToQuit(app);
     await expect(dialog).toBeVisible();
-    await page.keyboard.press("Meta+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
 
     await exited;
     await expect.poll(() => alive(claude)).toEqual([]);
