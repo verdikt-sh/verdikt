@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796266101930,
+  "lastUpdate": 1796267384905,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -11302,6 +11302,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 774.7780890000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b0b54562976acc26afdd256daee25ffbf0be8a4d",
+          "message": "chore: release 0.2.2 (#76)\n\n:robot: I have created a release *beep* *boop*\n---\n\n\n##\n[0.2.2](https://github.com/verdikt-sh/verdikt/compare/v0.2.1...v0.2.2)\n(2026-12-02)\n\n\n### Bug Fixes\n\n* **command-menu:** run the best match on an early Enter and keep the\nkeys typed right after ⌘K\n([#74](https://github.com/verdikt-sh/verdikt/issues/74))\n([789b2ed](https://github.com/verdikt-sh/verdikt/commit/789b2ed77b170f14b0c429b745e69d4f078886da))\n* **new-task:** center the prompt and cap its height on both screens\n([#77](https://github.com/verdikt-sh/verdikt/issues/77))\n([bf48b4d](https://github.com/verdikt-sh/verdikt/commit/bf48b4dd45cc29701f66a8af5cfbd4715968c9a6))\n* **new-task:** keep the Fast toggle's label short when it is on\n([#78](https://github.com/verdikt-sh/verdikt/issues/78))\n([7b495b9](https://github.com/verdikt-sh/verdikt/commit/7b495b9b9bed9ee78f761d192432c5088a0ac760))\n* **reader:** close the find bar on Escape from anywhere in the\ndocument's tab ([#83](https://github.com/verdikt-sh/verdikt/issues/83))\n([4b10170](https://github.com/verdikt-sh/verdikt/commit/4b1017037082404b68b23b356ae8d873569badf1))\n* **reader:** list a picked-up task's documents in its panel while no\ntab is open ([#72](https://github.com/verdikt-sh/verdikt/issues/72))\n([6f1a2cb](https://github.com/verdikt-sh/verdikt/commit/6f1a2cb792d325ca44d69489c58671dfa2f528e2))\n* **reader:** toggle a comment thread from a click on its highlighted\npassage ([#84](https://github.com/verdikt-sh/verdikt/issues/84))\n([866791c](https://github.com/verdikt-sh/verdikt/commit/866791c43cb8d245b11f69ddfda65b551235885d))\n* **settings:** list only the repositories with a trusted script under\nRepositories you trust\n([#80](https://github.com/verdikt-sh/verdikt/issues/80))\n([ea4216a](https://github.com/verdikt-sh/verdikt/commit/ea4216adda3c1011fbb5cfff369c8bf6af81873a))\n* **settings:** scroll the text given to agents inside its box, not the\npage ([#79](https://github.com/verdikt-sh/verdikt/issues/79))\n([56f1676](https://github.com/verdikt-sh/verdikt/commit/56f1676121144764162e1d4d2e3d370726f07a18))\n* **shell:** keep Show right panel on a task page whose hidden panel\nreads a document\n([#81](https://github.com/verdikt-sh/verdikt/issues/81))\n([22d0bae](https://github.com/verdikt-sh/verdikt/commit/22d0bae14c3ef65f788af998f938a1d724a95964))\n* **sync:** forget the left organisation's pokes when another one is\nattached ([#71](https://github.com/verdikt-sh/verdikt/issues/71))\n([4f29350](https://github.com/verdikt-sh/verdikt/commit/4f293506dcfc4288430136c593955c9511825a2a))\n* **task-view:** show a picked-up task's On or Off state and its Turn\noff ([#82](https://github.com/verdikt-sh/verdikt/issues/82))\n([f2a3ad5](https://github.com/verdikt-sh/verdikt/commit/f2a3ad59ff43b945281f0e297e54d45779fc1788))\n* **terminal:** keep the same grid and cell size on every screen\n([#73](https://github.com/verdikt-sh/verdikt/issues/73))\n([0e7098f](https://github.com/verdikt-sh/verdikt/commit/0e7098fe275690f4b5c29ef102d4c5c4db171a46))\n\n---\nThis PR was generated with [Release\nPlease](https://github.com/googleapis/release-please). See\n[documentation](https://github.com/googleapis/release-please#release-please).",
+          "timestamp": "2026-12-03T01:41:19+01:00",
+          "tree_id": "255a9a080ee0f1ce1258f4141c2b5efc0e9f3cf6",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/b0b54562976acc26afdd256daee25ffbf0be8a4d"
+        },
+        "date": 1796267384437,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 19752,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 227591,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 6.800000000017462,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 287.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 335,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 185,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 8.789041000000012,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1057.481917,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 204.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 153.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 155.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 21.722665999999663,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.20804200000000606,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.579291999999981,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.1332500000000039,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3598750000000024,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 8.588832999999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.261958000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.6595419999999876,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.17799999999999727,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.912249999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 3.18612499999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.8553339999999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.4147909999999797,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.254667000000012,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.7739580000000075,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.4479160000000206,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.47133300000001555,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.27745899999999324,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 40.46825000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 109.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 73,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 229.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 198.60000000003492,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 40.29999999993015,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 40.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 40.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 122.90000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 0.3773899999999983,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 273.658203125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 1.8000000000465661,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 2.900000000023283,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 1.3000000000465661,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 47.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 184,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 260,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 435.29722300000003,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
