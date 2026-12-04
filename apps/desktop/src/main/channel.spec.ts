@@ -22,6 +22,15 @@ describe("resolveChannel", () => {
     ).toBe("test");
   });
 
+  it("knows the bundle id macOS files a packaged app's notifications under", () => {
+    expect(
+      resolveChannel({ packaged: true, productName: "Verdikt" }).appId,
+    ).toBe("sh.verdikt.desktop");
+    expect(
+      resolveChannel({ packaged: false, productName: "Verdikt" }).appId,
+    ).toBeNull();
+  });
+
   it("refuses a packaged app no channel names", () => {
     expect(() =>
       resolveChannel({ packaged: true, productName: "Other" }),

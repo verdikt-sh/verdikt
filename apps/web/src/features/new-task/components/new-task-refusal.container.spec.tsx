@@ -55,6 +55,10 @@ const PREFERENCES: Preferences = {
   effort: "high",
   permissionMode: "own",
   fastMode: false,
+  notifyReplyFinished: true,
+  notifyNeedsYou: true,
+  notifyComments: true,
+  notificationSound: true,
 };
 const OPUS: ClaudeModel = {
   value: "opus",

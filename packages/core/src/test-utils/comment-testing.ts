@@ -125,7 +125,12 @@ export async function deleteComment(
 export function sharedTasks(
   taskIds: readonly string[],
 ): RemoteCommentRows["places"] {
-  return () => Promise.resolve({ shared: new Set(taskIds), away: new Set() });
+  return () =>
+    Promise.resolve({
+      shared: new Set(taskIds),
+      away: new Set(),
+      mine: new Set(taskIds),
+    });
 }
 
 export interface TheirThreadPulling {
@@ -143,6 +148,7 @@ export async function pullTheirThread(
   await app.get(CommentService).applyRemote({
     orgId,
     owner,
+    reached: 0,
     threads: [
       {
         id: threadId,

@@ -1,0 +1,37 @@
+import { join } from "node:path";
+
+import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
+import type { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
+import { NOTIFIER_PORT } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
+import { CoreNotificationModule } from "@repo/core/modules/notification/notification.module";
+import { bootTeam, type TeamBed } from "@repo/core/test-utils/team-testing";
+
+const SILENT_DELEGATES = {
+  notify: () => Promise.resolve(),
+  test: () => Promise.resolve("unknown" as const),
+  openSystemSettings: () => Promise.resolve(),
+  permission: () => "unknown" as const,
+};
+
+export interface NotificationBed extends TeamBed {
+  notifier: FakeNotifierAdapter;
+}
+
+export async function bootNotifications(
+  directory: string,
+  { onDisk = false }: { onDisk?: boolean } = {},
+): Promise<NotificationBed> {
+  const bed = await bootTeam({
+    directory,
+    dialect: onDisk
+      ? new SqliteDatabaseDialectAdapter({
+          filename: join(directory, "verdikt.db"),
+        })
+      : undefined,
+    imports: [CoreNotificationModule.forRoot({ notifier: SILENT_DELEGATES })],
+  });
+  return {
+    ...bed,
+    notifier: bed.module.get<symbol, FakeNotifierAdapter>(NOTIFIER_PORT),
+  };
+}

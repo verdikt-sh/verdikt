@@ -26,6 +26,8 @@ import {
   HOST_FATAL_REASON,
   HOST_FOLDER_PICKED,
   HOST_MIGRATING,
+  HOST_NOTIFICATION_PERMISSION,
+  HOST_NOTIFICATION_TESTED,
   HOST_PAGE_GONE,
   HOST_READY,
   HOST_PTY_CHANNEL,
@@ -48,6 +50,7 @@ import { type HostContext, hostRouter } from "@repo/host/rpc/host.router";
 import { toWakeSyncCommand } from "@repo/host/rpc/mappers/sync.mapper";
 import { HostRpcServer, type ServerPort } from "@repo/host/rpc/rpc.server";
 import { FolderPickChannel } from "@repo/host/transport/folder-pick-channel";
+import { NotificationChannel } from "@repo/host/transport/notification-channel";
 import {
   createParentChannel,
   type ParentChannel,
@@ -143,9 +146,15 @@ async function main({
       channel.send(message);
     },
   });
+  const notifications = new NotificationChannel({
+    send: (message) => {
+      channel.send(message);
+    },
+  });
   channel.onParentLost(() => {
     secrets.parentLost();
     folders.parentLost();
+    notifications.parentLost();
     requestShutdown();
   });
 
@@ -161,6 +170,14 @@ async function main({
     }
     if (message.type === HOST_FOLDER_PICKED) {
       folders.answer(message.requestId, message.path);
+      return;
+    }
+    if (message.type === HOST_NOTIFICATION_TESTED) {
+      notifications.tested(message.requestId, message.permission);
+      return;
+    }
+    if (message.type === HOST_NOTIFICATION_PERMISSION) {
+      notifications.permissionChanged(message.permission);
       return;
     }
     if (message.type === HOST_PAGE_GONE) {
@@ -205,6 +222,12 @@ async function main({
         testReleasesUrl: readTestSeam(process.env, HOST_ENV.testReleases),
         onMigrating: () => channel.send({ type: HOST_MIGRATING }),
         pickFolder: () => folders.pick(),
+        notifier: {
+          notify: (notification) => notifications.notify(notification),
+          test: () => notifications.test(),
+          openSystemSettings: () => notifications.openSystemSettings(),
+          permission: () => notifications.permission(),
+        },
       }),
       { logger: ["error", "warn"], bufferLogs: true, abortOnError: false },
     ),

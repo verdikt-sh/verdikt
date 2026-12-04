@@ -20,6 +20,10 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       effort,
       permissionMode,
       fastMode,
+      notifyReplyFinished,
+      notifyNeedsYou,
+      notifyComments,
+      notificationSound,
     ] = await Promise.all([
       this.preferences.get("theme"),
       this.preferences.get("firstLaunch"),
@@ -28,6 +32,10 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       this.preferences.get("effort"),
       this.preferences.get("permissionMode"),
       this.preferences.get("fastMode"),
+      this.preferences.get("notifyReplyFinished"),
+      this.preferences.get("notifyNeedsYou"),
+      this.preferences.get("notifyComments"),
+      this.preferences.get("notificationSound"),
     ]);
     return {
       theme,
@@ -37,6 +45,10 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       effort,
       permissionMode,
       fastMode,
+      notifyReplyFinished,
+      notifyNeedsYou,
+      notifyComments,
+      notificationSound,
     };
   }
 }

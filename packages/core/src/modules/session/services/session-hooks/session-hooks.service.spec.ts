@@ -15,7 +15,11 @@ import {
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
+import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
+import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
+import { REPLY_FINISH_TIMINGS } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.config";
+import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import {
   type SessionStart,
   SessionService,
@@ -328,6 +332,143 @@ describe("SessionHooksService, with the real receiver", () => {
       await applied(event, body);
 
       expect(written).toEqual([]);
+    });
+  });
+
+  async function settled(event: string, body: object): Promise<void> {
+    await post(event, body);
+    await bed.module
+      .get(SessionWriteService)
+      .run(SESSION, () => Promise.resolve());
+  }
+
+  describe("what a session says to the person", () => {
+    const QUIET_MS = 30;
+    let finished: SessionReplyFinishedEvent[];
+    let needed: SessionInputNeededEvent[];
+
+    beforeEach(async () => {
+      await boot(new NodeHttpHookReceiverAdapter(), [
+        { provide: REPLY_FINISH_TIMINGS, useValue: { quietMs: QUIET_MS } },
+      ]);
+      finished = [];
+      needed = [];
+      bed.events.pipe(ofType(SessionReplyFinishedEvent)).subscribe((event) => {
+        finished.push(event);
+      });
+      bed.events.pipe(ofType(SessionInputNeededEvent)).subscribe((event) => {
+        needed.push(event);
+      });
+      await sessions.start({ sessionId: SESSION }, (given) => {
+        start = given;
+        return Promise.resolve(null);
+      });
+    });
+
+    it("says a reply finished, with its last message, once the session went quiet after its Stop", async () => {
+      await settled("UserPromptSubmit", {});
+      await settled("Stop", { last_assistant_message: "Fixed the login." });
+
+      await vi.waitFor(() => {
+        expect(finished).toEqual([
+          new SessionReplyFinishedEvent(TASK, SESSION, "Fixed the login."),
+        ]);
+      });
+    });
+
+    it("says nothing for a Stop a later hook follows at once", async () => {
+      await settled("UserPromptSubmit", {});
+      await post("Stop", { last_assistant_message: "Done." });
+      await settled("UserPromptSubmit", {});
+      await sleep(QUIET_MS * 3);
+
+      expect(finished).toEqual([]);
+    });
+
+    it("says nothing when the person stops the reply with Escape, nor for the idle notification after it (claude-code#71652, cmux#1027)", async () => {
+      await settled("UserPromptSubmit", {});
+      await settled("PostToolUseFailure", {
+        tool_name: "Bash",
+        is_interrupt: true,
+      });
+      await settled("Notification", { notification_type: "idle_prompt" });
+      await sleep(QUIET_MS * 3);
+
+      expect(finished).toEqual([]);
+    });
+
+    it("waits for the later Stop when background tasks still run (claude-code#104047)", async () => {
+      await settled("UserPromptSubmit", {});
+      await settled("Stop", {
+        last_assistant_message: "Started the build.",
+        background_tasks: [{ status: "running" }],
+      });
+      await sleep(QUIET_MS * 3);
+      expect(finished).toEqual([]);
+
+      await settled("Stop", { last_assistant_message: "The build passed." });
+
+      await vi.waitFor(() => {
+        expect(finished).toEqual([
+          new SessionReplyFinishedEvent(TASK, SESSION, "The build passed."),
+        ]);
+      });
+    });
+
+    it("says a session needs the person once, with what it asks, when it enters needs-input", async () => {
+      await settled("UserPromptSubmit", {});
+      await settled("PermissionRequest", {
+        tool_name: "Bash",
+        tool_input: { command: "pnpm test" },
+      });
+      await settled("Notification", {
+        notification_type: "permission_prompt",
+        message: "Claude needs your permission to use Bash",
+      });
+
+      expect(needed).toEqual([
+        new SessionInputNeededEvent(
+          TASK,
+          SESSION,
+          "permission",
+          "Bash: pnpm test",
+        ),
+      ]);
+    });
+
+    it("says nothing again for the statuses it restores when the app starts and the session resumes", async () => {
+      await settled("UserPromptSubmit", {});
+      await settled("Stop", { last_assistant_message: "Done." });
+      await vi.waitFor(() => {
+        expect(finished).toHaveLength(1);
+      });
+      await settled("PermissionRequest", { tool_name: "Bash" });
+      expect(needed).toHaveLength(1);
+
+      await sessions.onApplicationBootstrap();
+      await sessions.turn(SESSION, "on");
+      await sessions.start({ sessionId: SESSION }, (given) => {
+        start = given;
+        return Promise.resolve(null);
+      });
+      await settled("Notification", { notification_type: "idle_prompt" });
+      await sleep(QUIET_MS * 3);
+
+      expect(finished).toHaveLength(1);
+      expect(needed).toHaveLength(1);
+    });
+
+    it("says a session asks a question with the question itself", async () => {
+      await settled("UserPromptSubmit", {});
+      await settled("PreToolUse", {
+        tool_name: "AskUserQuestion",
+        tool_use_id: "q1",
+        tool_input: { questions: [{ question: "Which database?" }] },
+      });
+
+      expect(needed).toEqual([
+        new SessionInputNeededEvent(TASK, SESSION, "answer", "Which database?"),
+      ]);
     });
   });
 

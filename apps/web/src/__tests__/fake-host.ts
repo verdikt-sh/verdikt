@@ -75,6 +75,7 @@ export function fakeHost(
     restartHost: () => undefined,
     onShortcut: () => unsubscribe,
     onAppLink: () => unsubscribe,
+    onNotification: () => unsubscribe,
     onQuitRequest: () => unsubscribe,
     answerQuit: () => undefined,
     typingReady: () => undefined,
