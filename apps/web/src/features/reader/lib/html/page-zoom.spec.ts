@@ -2,66 +2,98 @@ import { describe, expect, it } from "vitest";
 
 import {
   ACTUAL_SIZE,
-  fitWidth,
+  clamped,
+  framePoint,
   MAX_ZOOM,
-  MIN_ZOOM,
-  scaled,
-  zoomedIn,
-  zoomedOut,
+  panned,
+  zoomedAt,
 } from "~/features/reader/lib/html/page-zoom";
 
-describe("zoomedIn and zoomedOut", () => {
-  it("step through the browser's zoom levels", () => {
-    expect(zoomedIn(ACTUAL_SIZE)).toBe(1.1);
-    expect(zoomedIn(1.1)).toBe(1.25);
-    expect(zoomedOut(ACTUAL_SIZE)).toBe(0.9);
-    expect(zoomedOut(0.9)).toBe(0.8);
+const BOX = { width: 400, height: 300 };
+
+describe("zoomedAt", () => {
+  it("keeps the point under the fingers where it was", () => {
+    const at = { x: 100, y: 200 };
+    const view = zoomedAt(ACTUAL_SIZE, { factor: 2, at, box: BOX });
+
+    expect(view.zoom).toBe(2);
+    expect(view.x + 100 * view.zoom).toBeCloseTo(at.x);
+    expect(view.y + 200 * view.zoom).toBeCloseTo(at.y);
   });
 
-  it("snap a level between two steps to the next step", () => {
-    expect(zoomedIn(1.13)).toBe(1.25);
-    expect(zoomedOut(1.13)).toBe(1.1);
+  it("goes back to the whole page when pinched out, never smaller", () => {
+    const zoomed = zoomedAt(ACTUAL_SIZE, {
+      factor: 3,
+      at: { x: 300, y: 250 },
+      box: BOX,
+    });
+
+    expect(
+      zoomedAt(zoomed, { factor: 0.1, at: { x: 0, y: 0 }, box: BOX }),
+    ).toEqual(ACTUAL_SIZE);
   });
 
-  it("stop at the bounds", () => {
-    expect(zoomedIn(MAX_ZOOM)).toBe(MAX_ZOOM);
-    expect(zoomedOut(MIN_ZOOM)).toBe(MIN_ZOOM);
+  it("stops at the largest zoom", () => {
+    const view = zoomedAt(ACTUAL_SIZE, {
+      factor: 50,
+      at: { x: 0, y: 0 },
+      box: BOX,
+    });
+
+    expect(view.zoom).toBe(MAX_ZOOM);
+  });
+
+  it("ignores a factor that is not a number above zero", () => {
+    for (const factor of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(
+        zoomedAt(ACTUAL_SIZE, { factor, at: { x: 0, y: 0 }, box: BOX }),
+      ).toBe(ACTUAL_SIZE);
+    }
   });
 });
 
-describe("scaled", () => {
-  it("multiplies the level and keeps it within the bounds", () => {
-    expect(scaled(1, 1.5)).toBe(1.5);
-    expect(scaled(4, 4)).toBe(MAX_ZOOM);
-    expect(scaled(0.5, 0.1)).toBe(MIN_ZOOM);
+describe("panned", () => {
+  const twice = { zoom: 2, x: -100, y: -100 };
+
+  it("moves the zoomed page under the panel", () => {
+    expect(panned(twice, { by: { x: 50, y: 20 }, box: BOX })).toEqual({
+      view: { zoom: 2, x: -150, y: -120 },
+      rest: { x: 0, y: 0 },
+    });
   });
 
-  it("ignores a factor that is not a positive number", () => {
-    expect(scaled(1.5, Number.NaN)).toBe(1.5);
-    expect(scaled(1.5, 0)).toBe(1.5);
-    expect(scaled(1.5, -2)).toBe(1.5);
+  it("hands back what goes past an edge, for the page to scroll", () => {
+    expect(panned(twice, { by: { x: 0, y: 500 }, box: BOX })).toEqual({
+      view: { zoom: 2, x: -100, y: -300 },
+      rest: { x: 0, y: 300 },
+    });
+    expect(panned(twice, { by: { x: -500, y: 0 }, box: BOX })).toEqual({
+      view: { zoom: 2, x: 0, y: -100 },
+      rest: { x: -400, y: 0 },
+    });
   });
 });
 
-describe("fitWidth", () => {
-  it("keeps the actual size for a page that fits the panel", () => {
-    expect(fitWidth(1, { width: 600, viewport: 600 })).toBe(1);
+describe("clamped", () => {
+  it("keeps the panel covered when the panel grows", () => {
+    expect(
+      clamped({ zoom: 2, x: -380, y: -280 }, { width: 600, height: 300 }),
+    ).toEqual({ zoom: 2, x: -380, y: -280 });
+    expect(
+      clamped({ zoom: 2, x: -380, y: -280 }, { width: 300, height: 100 }),
+    ).toEqual({ zoom: 2, x: -300, y: -100 });
   });
 
-  it("zooms out just enough to show a page wider than the panel", () => {
-    expect(fitWidth(1, { width: 1200, viewport: 600 })).toBe(0.5);
+  it("snaps a zoom just above the page's size back to it", () => {
+    expect(clamped({ zoom: 1.01, x: -3, y: -2 }, BOX)).toBe(ACTUAL_SIZE);
   });
+});
 
-  it("measures the panel at the current level", () => {
-    expect(fitWidth(2, { width: 1200, viewport: 300 })).toBe(0.5);
-  });
-
-  it("never zooms in past the actual size", () => {
-    expect(fitWidth(0.5, { width: 1000, viewport: 1000 })).toBe(0.5);
-    expect(fitWidth(2, { width: 300, viewport: 300 })).toBe(1);
-  });
-
-  it("stops at the smallest level", () => {
-    expect(fitWidth(1, { width: 10_000, viewport: 500 })).toBe(MIN_ZOOM);
+describe("framePoint", () => {
+  it("places a point of the page in the panel", () => {
+    expect(framePoint({ zoom: 2, x: -100, y: -40 }, { x: 60, y: 30 })).toEqual({
+      x: 20,
+      y: 20,
+    });
   });
 });

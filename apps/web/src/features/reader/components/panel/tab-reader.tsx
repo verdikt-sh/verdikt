@@ -22,7 +22,6 @@ import {
   ReaderHeader,
   type ShownKind,
 } from "~/features/reader/components/header/reader-header";
-import { ZoomControls } from "~/features/reader/components/header/zoom-controls";
 import { HtmlReader } from "~/features/reader/components/html-reader";
 import { MarkdownReader } from "~/features/reader/components/markdown-reader";
 import { useCommentsSlot } from "~/features/reader/components/panel/comments-slot";
@@ -118,10 +117,6 @@ function isReadable(file: FileContent): file is Readable {
   );
 }
 
-function showsFrame(kind: ShownKind, view: ShownPlace["view"]): boolean {
-  return kind === "html" && view === "rendered" && documentFrameUrl !== null;
-}
-
 function ReaderBody({
   document,
   kind,
@@ -146,7 +141,7 @@ function ReaderBody({
       );
     }
     case "html": {
-      return showsFrame(kind, place.view) ? (
+      return place.view === "rendered" && documentFrameUrl !== null ? (
         <HtmlReader
           title={document.name}
           tabKey={document.id}
@@ -419,11 +414,6 @@ export function TabReader({
           onViewChange={actions.setView}
           onClearLines={actions.clearLines}
           find={<FindButton pressed={bar.open} onToggle={bar.toggle} />}
-          zoom={
-            showsFrame(read.kind, place.view) ? (
-              <ZoomControls zoomKey={document.id} />
-            ) : null
-          }
           comments={
             commented ? (
               <HeaderComments

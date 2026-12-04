@@ -1,15 +1,15 @@
-import type { ZoomStep } from "~/features/reader/lib/html/page-zoom";
-
-export type ToFrame = { type: "find"; query: string; move: 0 | 1 | -1 };
+export type ToFrame =
+  | { type: "find"; query: string; move: 0 | 1 | -1 }
+  | { type: "zoomed"; zoomed: boolean }
+  | { type: "scroll"; x: number; y: number };
 
 export type FromFrame =
   | { type: "loaded" }
   | { type: "scrolled"; x: number; y: number }
   | { type: "found"; total: number; current: number }
   | { type: "key"; key: "Escape" }
-  | { type: "zoom"; to: ZoomStep }
-  | { type: "zoom-wheel"; deltaY: number; pinch: boolean }
-  | { type: "measured"; width: number; viewport: number };
+  | { type: "pinch"; x: number; y: number; deltaY: number; pinch: boolean }
+  | { type: "pan"; x: number; y: number };
 
 export type RestorePoint = { x: number; y: number };
 
@@ -146,18 +146,32 @@ export function frameAgent(restore: RestorePoint | null = null): void {
     report();
   };
 
+  let zoomed = false;
+
   addEventListener("message", (event: MessageEvent) => {
     const data: unknown = event.data;
     if (
       event.source !== target ||
       typeof data !== "object" ||
       data === null ||
-      !("type" in data) ||
-      data.type !== "find"
+      !("type" in data)
     ) {
       return;
     }
+    if (data.type === "zoomed" && "zoomed" in data) {
+      zoomed = data.zoomed === true;
+      return;
+    }
+    if (data.type === "scroll" && "x" in data && "y" in data) {
+      const { x, y } = data;
+      if (typeof x !== "number" || typeof y !== "number") return;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      const area = document.scrollingElement ?? document.documentElement;
+      area.scrollBy({ left: x, top: y, behavior: "instant" });
+      return;
+    }
     if (
+      data.type !== "find" ||
       !("query" in data) ||
       typeof data.query !== "string" ||
       !("move" in data) ||
@@ -172,123 +186,52 @@ export function frameAgent(restore: RestorePoint | null = null): void {
     if (event.key === "Escape") tell({ type: "key", key: "Escape" });
   });
 
-  const ZOOM_KEYS: Record<string, ZoomStep> = {
-    "=": "in",
-    "+": "in",
-    "-": "out",
-    "0": "actual",
+  const LINE = 16;
+
+  const pansPage = (event: WheelEvent) => {
+    if (!zoomed) return false;
+    const root = document.scrollingElement ?? document.documentElement;
+    for (
+      let element = event.target instanceof Element ? event.target : null;
+      element !== null && element !== root && element !== document.body;
+      element = element.parentElement
+    ) {
+      const { overflowX, overflowY } = getComputedStyle(element);
+      const down =
+        /auto|scroll/.test(overflowY) &&
+        (event.deltaY > 0
+          ? element.scrollTop + element.clientHeight < element.scrollHeight - 1
+          : event.deltaY < 0 && element.scrollTop > 0);
+      const across =
+        /auto|scroll/.test(overflowX) &&
+        (event.deltaX > 0
+          ? element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+          : event.deltaX < 0 && element.scrollLeft > 0);
+      if (down || across) return false;
+    }
+    return true;
   };
-  addEventListener("keydown", (event) => {
-    if (!event.metaKey && !event.ctrlKey) return;
-    const to = ZOOM_KEYS[event.key];
-    if (to === undefined) return;
-    event.preventDefault();
-    tell({ type: "zoom", to });
-  });
 
   addEventListener(
     "wheel",
     (event) => {
-      if (!event.ctrlKey && !event.metaKey) return;
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : 1;
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault();
+        tell({
+          type: "pinch",
+          x: event.clientX,
+          y: event.clientY,
+          deltaY: event.deltaY * unit,
+          pinch: event.ctrlKey,
+        });
+        return;
+      }
+      if (!pansPage(event)) return;
       event.preventDefault();
-      tell({ type: "zoom-wheel", deltaY: event.deltaY, pinch: event.ctrlKey });
+      tell({ type: "pan", x: event.deltaX * unit, y: event.deltaY * unit });
     },
     { passive: false },
-  );
-
-  const TYPING =
-    "input,textarea,select,button,summary,a[href],[contenteditable]:not([contenteditable='false'])";
-  let held: { up: boolean; dragged: boolean } | null = null;
-  let dragFrom: { x: number; y: number } | null = null;
-  let swallowClick = false;
-
-  addEventListener("keydown", (event) => {
-    if (event.key !== " " || event.metaKey || event.ctrlKey || event.altKey) {
-      return;
-    }
-    const focused = event.target instanceof Element ? event.target : null;
-    if (focused !== null && focused.closest(TYPING) !== null) return;
-    event.preventDefault();
-    if (held !== null) return;
-    held = { up: event.shiftKey, dragged: false };
-    document.documentElement.style.cursor = "grab";
-  });
-
-  const letGo = () => {
-    held = null;
-    dragFrom = null;
-    swallowClick = false;
-    document.documentElement.style.cursor = "";
-  };
-
-  addEventListener("keyup", (event) => {
-    if (event.key !== " " || held === null) return;
-    if (!held.dragged) {
-      const area = document.scrollingElement ?? document.documentElement;
-      const page = area.clientHeight * 0.875;
-      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      area.scrollBy({
-        top: held.up ? -page : page,
-        behavior: still ? "instant" : "smooth",
-      });
-    }
-    letGo();
-  });
-
-  addEventListener("blur", letGo);
-
-  addEventListener(
-    "pointerdown",
-    (event) => {
-      if (held === null || event.button !== 0) return;
-      event.preventDefault();
-      event.stopPropagation();
-      dragFrom = { x: event.clientX, y: event.clientY };
-      swallowClick = false;
-      if (event.target instanceof Element) {
-        event.target.setPointerCapture(event.pointerId);
-      }
-      document.documentElement.style.cursor = "grabbing";
-    },
-    true,
-  );
-
-  addEventListener(
-    "pointermove",
-    (event) => {
-      if (held === null || dragFrom === null) return;
-      event.preventDefault();
-      const area = document.scrollingElement ?? document.documentElement;
-      area.scrollBy({
-        left: dragFrom.x - event.clientX,
-        top: dragFrom.y - event.clientY,
-        behavior: "instant",
-      });
-      dragFrom = { x: event.clientX, y: event.clientY };
-      held.dragged = true;
-      swallowClick = true;
-    },
-    true,
-  );
-
-  addEventListener(
-    "pointerup",
-    () => {
-      if (held === null) return;
-      dragFrom = null;
-      document.documentElement.style.cursor = "grab";
-    },
-    true,
-  );
-
-  addEventListener(
-    "click",
-    (event) => {
-      if (!swallowClick) return;
-      event.preventDefault();
-      event.stopPropagation();
-    },
-    true,
   );
 
   addEventListener(
@@ -361,32 +304,9 @@ export function frameAgent(restore: RestorePoint | null = null): void {
     { passive: true },
   );
 
-  let measuring = false;
-  const measure = () => {
-    const area = document.scrollingElement ?? document.documentElement;
-    tell({
-      type: "measured",
-      width: area.scrollWidth,
-      viewport: area.clientWidth,
-    });
-  };
-  const remeasure = () => {
-    if (measuring) return;
-    measuring = true;
-    requestAnimationFrame(() => {
-      measuring = false;
-      measure();
-    });
-  };
-  addEventListener("resize", remeasure);
-
   const loaded = () => {
     tell({ type: "loaded" });
-    measure();
     restoreWhenLaidOut();
-    new ResizeObserver(remeasure).observe(
-      document.body ?? document.documentElement,
-    );
   };
   if (document.readyState === "complete") loaded();
   else addEventListener("load", loaded);

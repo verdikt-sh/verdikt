@@ -1,42 +1,62 @@
-export type ZoomStep = "in" | "out" | "actual";
+export type PageView = { zoom: number; x: number; y: number };
 
-export type PageWidth = { width: number; viewport: number };
+export type Box = { width: number; height: number };
 
-export const ACTUAL_SIZE = 1;
+export type Point = { x: number; y: number };
 
-export const MIN_ZOOM = 0.25;
+export const ACTUAL_SIZE: PageView = { zoom: 1, x: 0, y: 0 };
 
 export const MAX_ZOOM = 5;
 
-const STEPS = [
-  0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4,
-  5,
-] as const;
+const SNAP = 1.02;
 
-const SAME = 0.005;
-
-function bounded(zoom: number): number {
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+function within(value: number, [low, high]: readonly [number, number]): number {
+  return Math.min(high, Math.max(low, value));
 }
 
-export function zoomedIn(zoom: number): number {
-  return STEPS.find((step) => step > zoom + SAME) ?? MAX_ZOOM;
+export function clamped(view: PageView, box: Box): PageView {
+  const zoom = view.zoom < SNAP ? 1 : Math.min(view.zoom, MAX_ZOOM);
+  if (zoom === 1) return ACTUAL_SIZE;
+  return {
+    zoom,
+    x: within(view.x, [box.width * (1 - zoom), 0]),
+    y: within(view.y, [box.height * (1 - zoom), 0]),
+  };
 }
 
-export function zoomedOut(zoom: number): number {
-  return STEPS.findLast((step) => step < zoom - SAME) ?? MIN_ZOOM;
+export function zoomedAt(
+  view: PageView,
+  change: { factor: number; at: Point; box: Box },
+): PageView {
+  const { factor, at, box } = change;
+  if (!Number.isFinite(factor) || factor <= 0) return view;
+  const zoom = within(view.zoom * factor, [1, MAX_ZOOM]);
+  const ratio = zoom / view.zoom;
+  return clamped(
+    {
+      zoom,
+      x: at.x - (at.x - view.x) * ratio,
+      y: at.y - (at.y - view.y) * ratio,
+    },
+    box,
+  );
 }
 
-export function scaled(zoom: number, factor: number): number {
-  if (!Number.isFinite(factor) || factor <= 0) return zoom;
-  return bounded(zoom * factor);
+export function panned(
+  view: PageView,
+  change: { by: Point; box: Box },
+): { view: PageView; rest: Point } {
+  const wanted = { x: view.x - change.by.x, y: view.y - change.by.y };
+  const next = clamped({ zoom: view.zoom, ...wanted }, change.box);
+  return {
+    view: next,
+    rest: { x: next.x - wanted.x, y: next.y - wanted.y },
+  };
 }
 
-export function fitWidth(zoom: number, page: PageWidth): number {
-  if (page.width <= 0 || page.viewport <= 0) return zoom;
-  return bounded(Math.min(ACTUAL_SIZE, (zoom * page.viewport) / page.width));
-}
-
-export function overflows(page: PageWidth): boolean {
-  return page.width > page.viewport + 1;
+export function framePoint(view: PageView, inFrame: Point): Point {
+  return {
+    x: view.x + inFrame.x * view.zoom,
+    y: view.y + inFrame.y * view.zoom,
+  };
 }

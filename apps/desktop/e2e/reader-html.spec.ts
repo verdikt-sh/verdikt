@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
@@ -281,27 +281,24 @@ test("puts a report back where it was when its script builds the page after load
 
 const WIDE_REPORT = [
   "<!doctype html><html><body style='margin:0'>",
-  "<h1>Wide report</h1><button id='press'>Press</button><p id='said'>idle</p>",
+  "<h1>Wide report</h1><button id='press' style='width:400px;height:300px'>Press</button><p id='said'>idle</p>",
   "<div style='width:2400px;height:1500px;background:#eee'></div>",
   "<script>document.getElementById('press').onclick = function () {",
   "document.getElementById('said').textContent = 'pressed'; };</script>",
   "</body></html>",
 ].join("");
 
-function zoomLevel(page: Page): Locator {
-  return taskPanel(page)
-    .getByRole("group", { name: "Zoom" })
-    .getByRole("button", { name: /back to 100%/ });
+function frameZoom(page: Page, name: string): Promise<number[]> {
+  return page
+    .locator(`iframe[title="${name}"]`)
+    .evaluate((frame: HTMLElement) =>
+      ["--page-zoom", "--page-x", "--page-y"].map((property) =>
+        Number.parseFloat(frame.style.getPropertyValue(property)),
+      ),
+    );
 }
 
-function pageOverflow(frame: ReturnType<typeof htmlFrame>): Promise<number> {
-  return frame.locator("body").evaluate(() => {
-    const scroller = document.scrollingElement ?? document.documentElement;
-    return scroller.scrollWidth - scroller.clientWidth;
-  });
-}
-
-test("zooms an .html page, not the app, and fits a wide page to the panel and the full page", async () => {
+test("pinches an .html page around the fingers, not the app, and scrolls the zoomed page", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -311,43 +308,60 @@ test("zooms an .html page, not the app, and fits a wide page to the panel and th
       writeTaskDocument(taskFolder, "wide.html", WIDE_REPORT);
       await taskDocumentRow(page, "wide.html").getByRole("link").click();
       const frame = htmlFrame(page, "wide.html");
-      await expect(
-        frame.getByRole("heading", { name: "Wide report" }),
-      ).toBeVisible();
-      await expect(zoomLevel(page)).toHaveText("100%");
+      const heading = frame.getByRole("heading", { name: "Wide report" });
+      await expect(heading).toBeVisible();
+      expect(await frameZoom(page, "wide.html")).toEqual([1, 0, 0]);
 
-      await frame.locator("h1").click();
-      await page.keyboard.press("Meta+=");
-      await expect(zoomLevel(page)).toHaveText("110%");
+      const box = await page.locator('iframe[title="wide.html"]').boundingBox();
+      if (box === null) throw new Error("the page is not drawn");
+      const fingers = { x: box.x + 120, y: box.y + 160 };
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.synthesizePinchGesture", {
+        ...fingers,
+        scaleFactor: 1.4,
+        gestureSourceType: "mouse",
+      });
+      await expect
+        .poll(async () => (await frameZoom(page, "wide.html"))[0])
+        .toBeGreaterThan(1.5);
+      const [zoom = 1, x = 0, y = 0] = await frameZoom(page, "wide.html");
+      expect(box.x + x + 120 * zoom).toBeCloseTo(fingers.x, -1);
+      expect(box.y + y + 160 * zoom).toBeCloseTo(fingers.y, -1);
       expect(
         await app.evaluate(({ BrowserWindow }) =>
           BrowserWindow.getAllWindows()[0]?.webContents.getZoomFactor(),
         ),
       ).toBe(1);
 
-      await frame.locator("#press").click();
+      await page.mouse.click(fingers.x, fingers.y);
       await expect(frame.locator("#said")).toHaveText("pressed");
 
-      await taskPanel(page)
-        .getByRole("button", { name: "Fit to width" })
-        .click();
-      await expect.poll(() => pageOverflow(frame)).toBeLessThanOrEqual(1);
-      await expect(zoomLevel(page)).not.toHaveText("110%");
-      const fitted = await zoomLevel(page).textContent();
+      await page.mouse.move(fingers.x, fingers.y);
+      await page.mouse.wheel(0, 2000);
+      await expect
+        .poll(async () =>
+          frame
+            .locator("body")
+            .evaluate(() => document.documentElement.scrollTop),
+        )
+        .toBeGreaterThan(0);
+      const panned = await frameZoom(page, "wide.html");
+      expect(panned[2]).toBeLessThan(y);
+
+      await page.keyboard.down("Meta");
+      await page.mouse.wheel(0, 2000);
+      await page.keyboard.up("Meta");
+      await expect.poll(() => frameZoom(page, "wide.html")).toEqual([1, 0, 0]);
 
       await fullPageButton(page).click();
-      await expect(
-        frame.getByRole("heading", { name: "Wide report" }),
-      ).toBeVisible();
-      await expect(zoomLevel(page)).toHaveText(fitted ?? "");
-      await taskPanel(page)
-        .getByRole("button", { name: "Fit to width" })
-        .click();
-      await expect.poll(() => pageOverflow(frame)).toBeLessThanOrEqual(1);
-
-      await zoomLevel(page).click();
-      await expect(zoomLevel(page)).toHaveText("100%");
-      await expect.poll(() => pageOverflow(frame)).toBeGreaterThan(100);
+      await expect(heading).toBeVisible();
+      await page.keyboard.down("Control");
+      await page.mouse.move(400, 400);
+      await page.mouse.wheel(0, -300);
+      await page.keyboard.up("Control");
+      await expect
+        .poll(async () => (await frameZoom(page, "wide.html"))[0])
+        .toBeGreaterThan(1);
     },
     { env: fakeClaude() },
   );
