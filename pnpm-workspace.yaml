@@ -26,9 +26,10 @@ allowBuilds:
 overrides:
   # GHSA-ghv9-86vm-4v8m: command injection on Windows batch files.
   cross-spawn@^7.0.0: ^7.1.0
-  # GHSA-3g3m-2fjr-6pw4: archiver-utils (via testcontainers) pins glob 10 and
-  # only calls glob.sync(), which glob 13 keeps.
-  archiver-utils>glob: ^13.0.7
+  # GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c: archiver-utils (via
+  # testcontainers) pins glob 10 and only calls glob.sync(), which glob 14
+  # keeps.
+  archiver-utils>glob: ^14.0.6
 
 peerDependencyRules:
   allowedVersions:
