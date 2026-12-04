@@ -534,13 +534,15 @@ describe("the tabs", () => {
     const notes = notesOnlyThisTest("# Notes\n\nRead before it was parsed.\n");
     const parses = watchParses(notes);
     openPanel(search({ tabs: [PLAN_PATH, NOTES_PATH], doc: NOTES_PATH }));
-    await screen.findByTitle(NOTES_PATH);
+    await screen.findByRole("button", { name: "Copy path notes.md" });
     await vi.waitFor(() => {
       expect(parses.texts).toContain(notes);
     });
     fireEvent.click(screen.getByRole("tab", { name: "plan.md" }));
     await screen.findByRole("heading", { level: 1, name: "The plan" });
-    expect(screen.getByTitle(NOTES_PATH)).not.toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Copy path notes.md", hidden: true }),
+    ).not.toBeVisible();
     parses.release();
     await vi.waitFor(() => {
       expect(parses.answered).toContain(notes);
@@ -661,7 +663,6 @@ describe("adding a file of the worktree", () => {
   it("adds a .md of the worktree from its header, lists it at once, and says so in a toast that undoes it", async () => {
     hostKeepsWhatIsAdded();
     const queryClient = await openTheFile();
-    expect(await screen.findByText("In the worktree")).toBeInTheDocument();
 
     await addIt();
 
@@ -677,7 +678,6 @@ describe("adding a file of the worktree", () => {
     expect(
       screen.queryByRole("button", { name: "Add to artifacts" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText("In the worktree")).not.toBeInTheDocument();
 
     undo();
 
@@ -708,7 +708,7 @@ describe("adding a file of the worktree", () => {
     expect(listedPaths(queryClient)).not.toContain(ADDED_PATH);
   });
 
-  it("offers no add, nor says where a file is, until the list is known; then none for a task document, nor for code", async () => {
+  it("offers no add until the list is known; then none for a task document, nor for code", async () => {
     const list = Promise.withResolvers<DocumentList>();
     host.documents.mockReturnValue(list.promise);
     openPanel(
@@ -719,13 +719,12 @@ describe("adding a file of the worktree", () => {
     expect(
       screen.queryByRole("button", { name: "Add to artifacts" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText("In the worktree")).not.toBeInTheDocument();
 
     list.resolve({ documents: DOCUMENTS, offers: [] });
     fireEvent.click(screen.getByRole("tab", { name: /router\.ts/ }));
 
     expect(
-      await screen.findByText("In the worktree · Read only"),
+      await screen.findByRole("document", { name: "router.ts, source" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Add to artifacts" }),
@@ -787,7 +786,9 @@ describe("a tab", () => {
     expect(
       await screen.findByRole("document", { name: "router.ts, source" }),
     ).toHaveTextContent("export const router = 1;");
-    expect(screen.getByText("In the worktree · Read only")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Copy path src/api/router.ts" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Line 1")).toBeInTheDocument();
   });
 

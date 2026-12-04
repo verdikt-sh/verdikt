@@ -318,8 +318,9 @@ it("reads the tabs of a colleague's task from the URL, from the team, read only"
     path: "plan.md",
   });
   expect(host.readFile).not.toHaveBeenCalled();
-  expect(screen.getByText("Léa's session")).toBeInTheDocument();
-  expect(screen.getByText("Read only")).toBeInTheDocument();
+  expect(
+    screen.getByRole("img", { name: "From Léa's session · Read only" }),
+  ).toBeInTheDocument();
 });
 
 it("follows the colleague's task on its own, so it stays current without its page", async () => {
@@ -511,7 +512,9 @@ it("shows a colleague's document as paused while sharing is paused, with no cont
   expect(
     screen.queryByRole("heading", { level: 1, name: "The plan" }),
   ).not.toBeInTheDocument();
-  expect(screen.queryByText("Léa's session")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("img", { name: "From Léa's session · Read only" }),
+  ).not.toBeInTheDocument();
   expect(host.readDocument).not.toHaveBeenCalled();
 
   host.incompatibility = null;
@@ -563,7 +566,9 @@ it("lists the documents of a task I picked up but the initial prompt, with my br
     path: "research.md",
   });
   expect(host.readFile).not.toHaveBeenCalled();
-  expect(screen.getByText("Read only")).toBeInTheDocument();
+  expect(
+    screen.getByRole("img", { name: "From Léa's session · Read only" }),
+  ).toBeInTheDocument();
 });
 
 it("says a task I picked up has no documents yet while no tab is open", async () => {
@@ -595,8 +600,9 @@ it("reads the tabs of a task I picked up from the team, read only, as its board 
     path: "plan.md",
   });
   expect(host.readFile).not.toHaveBeenCalled();
-  expect(screen.getByText("Léa's session")).toBeInTheDocument();
-  expect(screen.getByText("Read only")).toBeInTheDocument();
+  expect(
+    screen.getByRole("img", { name: "From Léa's session · Read only" }),
+  ).toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: /Add to artifacts/u }),
   ).not.toBeInTheDocument();

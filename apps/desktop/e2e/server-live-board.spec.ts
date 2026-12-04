@@ -156,7 +156,9 @@ test("on a real server, the Board lists me first then the colleague by last chan
           shown.getByRole("heading", { level: 1, name: "The plan" }),
         ).toBeVisible();
         await expect(
-          taskPanel(page).getByText("Read only", { exact: true }),
+          taskPanel(page).getByRole("img", {
+            name: /^From .+'s session · Read only$/u,
+          }),
         ).toBeVisible();
 
         await selectPassage(page, { scope: shown, from: "shard", to: "store" });

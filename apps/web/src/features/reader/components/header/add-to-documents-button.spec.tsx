@@ -17,6 +17,6 @@ it("adds the file to the artifacts, named even when its label is hidden", () => 
   expect(onAdd).toHaveBeenCalledOnce();
   expect(screen.getByText("Add to artifacts")).toHaveClass(
     "hidden",
-    "@min-[560px]:inline",
+    "@min-[480px]:inline",
   );
 });

@@ -15,7 +15,7 @@ import {
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import {
-  copiedFromMenu,
+  copiedFromHeader,
   reader,
   tab,
   taskDocumentRow,
@@ -90,7 +90,7 @@ test("on a real server, the link a member copies on their plan opens its server 
         "aria-selected",
         "true",
       );
-      const link = await copiedFromMenu(sam, samPage, "Copy link");
+      const link = await copiedFromHeader(sam, samPage, "Copy link");
       expect(link).toMatch(
         new RegExp(`^${server.origin}/d/${shared.taskId}/.+/plan\\.md$`, "u"),
       );

@@ -12,6 +12,7 @@ import { sendKeys, shortcut } from "./key-events.js";
 import { PACKAGED_TAG, withApp } from "./launch-app.js";
 import { fakeClaude, heading, scanBothThemes } from "./new-task-screen.js";
 import {
+  copyControl,
   foundFiles,
   openAddFile,
   reader,
@@ -134,9 +135,9 @@ test("the + finds a file of the worktree by a fuzzy name with the arrows and Ent
       await expect(reader(page, "rate-limit.ts, source")).toContainText(
         "export const line1 = 1;",
       );
-      await expect(
-        taskPanel(page).getByText("In the worktree · Read only"),
-      ).toBeVisible();
+      await expect(copyControl(page, "Copy path")).toHaveAccessibleName(
+        "Copy path src/api/rate-limit.ts",
+      );
       expect(search(page)).toMatchObject({ doc: "src/api/rate-limit.ts" });
     },
     { env: fakeClaude() },
@@ -246,9 +247,9 @@ test(
         await expect(
           reader(page, "guide.md").getByRole("heading", { name: "Guide" }),
         ).toBeVisible();
-        await expect(
-          taskPanel(page).getByText("In the worktree", { exact: true }),
-        ).toBeVisible();
+        await expect(copyControl(page, "Copy path")).toHaveAccessibleName(
+          /guide\.md$/u,
+        );
         await openAddFile(page);
         await scanBothThemes(page);
       },
