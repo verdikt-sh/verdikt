@@ -48,7 +48,7 @@ const host = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { fakeHost } = await import("~/__tests__/fake-host");
   const client = {
     task: { list: () => host.listTasks(), create: () => host.listTasks() },
     session: { create: (input: unknown) => host.createSession(input) },
@@ -64,10 +64,7 @@ vi.mock("~/lib/host", async () => {
     },
     script: { get: () => host.getScript() },
   };
-  return {
-    hostPlatform: "darwin",
-    orpc: createTanstackQueryUtils(client as never),
-  };
+  return fakeHost(client as never);
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";

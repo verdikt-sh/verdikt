@@ -7,13 +7,13 @@ import {
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import type { FileWatch } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
 import {
   type GitUncommitted,
   GitService,
 } from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import type { FileWatch } from "@repo/core/modules/worktree/adapters/file-watcher/file-watcher.port";
 import type { LockedCopiesWritten } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
 import {
   type FolderPresence,
@@ -136,7 +136,7 @@ export {
 export type {
   FileWatch,
   FileWatchSignal,
-} from "@repo/core/modules/worktree/adapters/file-watcher/file-watcher.port";
+} from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
 
 export type { TaskFolderName } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 export type { WorktreeFileListing } from "@repo/core/modules/worktree/adapters/worktree-files/worktree-files.port";

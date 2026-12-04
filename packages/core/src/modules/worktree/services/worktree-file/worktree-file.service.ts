@@ -1,12 +1,11 @@
 import { basename, join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
-import {
-  FILE_WATCHER_PORT,
-  type FileWatch,
-  type FileWatcherPort,
-  type FileWatchSignal,
-} from "@repo/core/modules/worktree/adapters/file-watcher/file-watcher.port";
+import type {
+  FileWatch,
+  FileWatchSignal,
+} from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
+import { FileWatcherService } from "@repo/core/modules/file-watcher/file-watcher.service";
 import {
   type FolderPresence,
   INITIAL_PROMPT_FILE,
@@ -81,7 +80,7 @@ export class WorktreeFileService {
     private readonly worktrees: WorktreeRepositoryPort,
     @Inject(WORKTREE_DISK_PORT) private readonly disk: WorktreeDiskPort,
     private readonly paths: WorktreePathDomainService,
-    @Inject(FILE_WATCHER_PORT) private readonly watcher: FileWatcherPort,
+    private readonly watcher: FileWatcherService,
     @Inject(WORKTREE_FILES_PORT) private readonly listing: WorktreeFilesPort,
   ) {}
 

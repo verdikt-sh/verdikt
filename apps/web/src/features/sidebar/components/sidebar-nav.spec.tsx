@@ -48,6 +48,11 @@ async function renderNav(
         path: "/board/tasks/$taskId",
       }),
       createRoute({ getParentRoute: () => rootRoute, path: "/archived" }),
+      createRoute({ getParentRoute: () => rootRoute, path: "/flows" }),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/flows/$flowId",
+      }),
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   });
@@ -126,7 +131,7 @@ it("shows Board between New task and Archived when asked to", async () => {
   await renderNav(null, { showBoard: true });
 
   expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(
-    /^New taskBoardArchived$/u,
+    /^New taskBoardArchivedFlows$/u,
   );
 });
 
@@ -158,6 +163,29 @@ it("leaves Board out of the page when not asked to", async () => {
   expect(screen.queryByRole("link", { name: "Board" })).not.toBeInTheDocument();
   expect(screen.queryByText("Board")).not.toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(
-    /^New taskArchived$/u,
+    /^New taskArchivedFlows$/u,
+  );
+});
+
+it("leads to Flows, marked as the current page there", async () => {
+  const { pathname } = await renderNav(null);
+
+  fireEvent.click(screen.getByRole("link", { name: "Flows" }));
+
+  await vi.waitFor(() => {
+    expect(pathname()).toBe("/flows");
+  });
+  expect(screen.getByRole("link", { name: "Flows" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+it("keeps Flows marked as the current page on one flow", async () => {
+  await renderNav(null, { path: "/flows/personal%3A%3Aship" });
+
+  expect(screen.getByRole("link", { name: "Flows" })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
 });

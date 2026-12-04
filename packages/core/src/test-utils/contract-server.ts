@@ -98,10 +98,15 @@ function routerOf(api: ServerApiPort) {
             email: identity.email,
             role: identity.role,
           },
-          organization:
-            identity.organisationId === null
-              ? { name: identity.organisation }
-              : { id: identity.organisationId, name: identity.organisation },
+          organization: {
+            ...(identity.organisationId === null
+              ? {}
+              : { id: identity.organisationId }),
+            name: identity.organisation,
+            ...(identity.pluginRepository === null
+              ? {}
+              : { pluginRepository: identity.pluginRepository }),
+          },
           server: { url: context.origin },
           deviceId: CONTRACT_SERVER_DEVICE_ID,
         };

@@ -6,6 +6,7 @@ import { CommandBus, EventBus, ofType, QueryBus } from "@nestjs/cqrs";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { DocumentService } from "@repo/core/modules/document/document.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/preference/preference-changed.event";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -228,6 +229,7 @@ async function main({
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),
     team: app.get(TeamService),
+    flows: app.get(FlowService),
   };
   const rpc = new HostRpcServer(hostRouter, (error) =>
     logger.error("rpc call failed", { err: error }),

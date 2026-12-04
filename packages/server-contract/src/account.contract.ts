@@ -19,7 +19,11 @@ export const memberSchema = z.object({
 
 export const accountSchema = z.object({
   member: memberSchema,
-  organization: z.object({ id: z.string().optional(), name: z.string() }),
+  organization: z.object({
+    id: z.string().optional(),
+    name: z.string(),
+    pluginRepository: z.string().optional(),
+  }),
   server: z.object({ url: z.string() }),
   deviceId: z.string(),
 });

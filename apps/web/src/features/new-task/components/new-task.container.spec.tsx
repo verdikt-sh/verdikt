@@ -41,10 +41,11 @@ const host = vi.hoisted(() => ({
   listSkills: vi.fn<(input: unknown) => Promise<unknown>>(),
   findClaudeCode: vi.fn<() => Promise<unknown>>(),
   listModels: vi.fn<() => Promise<unknown>>(),
+  refreshPlugin: vi.fn<() => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { fakeHost } = await import("~/__tests__/fake-host");
   const client = {
     task: {
       list: () => host.listTasks(),
@@ -61,11 +62,9 @@ vi.mock("~/lib/host", async () => {
       find: () => host.findClaudeCode(),
       models: () => host.listModels(),
     },
+    organisationPlugin: { refresh: () => host.refreshPlugin() },
   };
-  return {
-    hostPlatform: "darwin",
-    orpc: createTanstackQueryUtils(client as never),
-  };
+  return fakeHost(client as never);
 });
 
 const PLATFORM = {
@@ -142,6 +141,7 @@ beforeEach(() => {
   host.listRepos.mockReturnValue(new Promise(() => undefined));
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
+  host.refreshPlugin.mockResolvedValue(null);
   host.listSkills.mockReturnValue(new Promise(() => undefined));
   host.findClaudeCode.mockReturnValue(new Promise(() => undefined));
   host.listModels.mockReturnValue(new Promise(() => undefined));
@@ -284,6 +284,13 @@ it("asks what we are working on, with the prompt focused and the first repo chos
     screen.getByRole("button", { name: "Repository: platform" }),
   ).toBeInTheDocument();
   expect(screen.getByText("ada/…")).toBeInTheDocument();
+});
+
+it("leaves the fetch of the organisation plugin to the host as it opens", async () => {
+  const { prompt } = await openNewTask();
+
+  expect(prompt).toHaveFocus();
+  expect(host.refreshPlugin).not.toHaveBeenCalled();
 });
 
 it("says it needs Claude Code in place of its form when Claude Code is missing, and launches nothing", async () => {

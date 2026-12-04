@@ -10,9 +10,9 @@ import type {
   SessionStatusChanges as CoreSessionStatusChanges,
 } from "@repo/core/modules/session/session.service";
 import {
+  toAddSessionCommand,
   toAgentInstruction,
   toArchiveSessionCommand,
-  toCreateSessionCommand,
   toGetAgentInstructionQuery,
   toGetSessionScreenQuery,
   toRenameSessionCommand,
@@ -84,7 +84,7 @@ it("copies into the commands only the fields core declares", () => {
   Reflect.set(create, "smuggled", true);
   Reflect.set(turn, "smuggled", true);
 
-  expect(toCreateSessionCommand(create).props).toStrictEqual({
+  expect(toAddSessionCommand(create).props).toStrictEqual({
     id: "0190a3c2-7b1e-7c00-9000-000000000001",
     taskId: "0190a3c2-7b1e-7c00-8000-000000000001",
     prompt: "Write the tests",

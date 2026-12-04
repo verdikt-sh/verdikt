@@ -6,7 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { FAST_MODE } from "~/features/new-task/lib/choices";
+import { FAST_MODE } from "~/lib/choices";
 
 type FastModeToggleProps = {
   pressed: boolean;

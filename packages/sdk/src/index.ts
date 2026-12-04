@@ -2,7 +2,9 @@ import { claudeCodeContract } from "./claude-code.contract.js";
 import { commentContract } from "./comment.contract.js";
 import { documentContract } from "./document.contract.js";
 import { exportContract } from "./export.contract.js";
+import { flowContract } from "./flow.contract.js";
 import { openInContract } from "./open-in.contract.js";
+import { organisationPluginContract } from "./organisation-plugin.contract.js";
 import { preferenceContract } from "./preference.contract.js";
 import { releaseContract } from "./release.contract.js";
 import { repoContract } from "./repo.contract.js";
@@ -39,6 +41,8 @@ export const hostContract = {
   script: scriptContract,
   document: documentContract,
   skill: skillContract,
+  flow: flowContract,
+  organisationPlugin: organisationPluginContract,
   comment: commentContract,
   export: exportContract,
   team: teamContract,
@@ -449,15 +453,9 @@ export {
   type ReplyToCommentThreadInput,
 } from "./comment.contract.js";
 
-export {
-  listSkillsInputSchema,
-  skillContract,
-  skillListSchema,
-  skillSchema,
-  type ListSkillsInput,
-  type Skill,
-  type SkillList,
-} from "./skill.contract.js";
+export type * from "./flow.contract.js";
+export type * from "./organisation-plugin.contract.js";
+export type * from "./skill.contract.js";
 
 export {
   boardChangeSchema,

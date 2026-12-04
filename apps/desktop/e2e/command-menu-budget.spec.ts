@@ -197,7 +197,9 @@ test("⌘K over 5000 tasks opens with no host call, searches with one call for t
       const page = await watchHostCalls(app);
       await expect(page).toHaveURL(TASK_VIEW);
       await expect
-        .poll(() => answeredAtLoad(page, ["task.list", "skill.list"]))
+        .poll(() =>
+          answeredAtLoad(page, ["task.list", "skill.list", "flow.list"]),
+        )
         .toBe(true);
       expect(
         await page.evaluate(() =>

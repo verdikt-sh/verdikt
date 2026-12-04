@@ -29,6 +29,7 @@ describe("validateCoreEnvironment", () => {
       VERDIKT_HOST_ADAPTERS: "native",
       VERDIKT_SHELL_ENV: "skip",
       VERDIKT_FIRST_LAUNCH: "ask",
+      VERDIKT_ORGANIZATION_PLUGIN_ORIGIN: "https://github.com",
       VERDIKT_BLOB_DIR: "/var/lib/verdikt/blobs",
       VERDIKT_CONVERSATIONS_MAX_GB: 20,
     });
@@ -287,6 +288,41 @@ describe("validateServerEnvironment", () => {
       /DATABASE_URL, VERDIKT_PUBLIC_URL, VERDIKT_ORGANIZATION_NAME/,
     );
   });
+
+  it("accepts an organisation plugin repository named owner/name", () => {
+    expect(
+      validateServerEnvironment({
+        ...server,
+        VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY: "northwind/agent-skills",
+      }).VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY,
+    ).toBe("northwind/agent-skills");
+  });
+
+  it.each([
+    "agent-skills",
+    "https://github.com/northwind/agent-skills",
+    "northwind/agent skills",
+    "northwind/agent-skills/extra",
+  ])("refuses the organisation plugin repository %s", (repository) => {
+    expect(() =>
+      validateServerEnvironment({
+        ...server,
+        VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY: repository,
+      }),
+    ).toThrow(/VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY/);
+  });
+
+  it.each(["ftp://example.com", "https://github.com/", "github.com"])(
+    "refuses the organisation plugin origin %s",
+    (origin) => {
+      expect(() =>
+        validateServerEnvironment({
+          ...server,
+          VERDIKT_ORGANIZATION_PLUGIN_ORIGIN: origin,
+        }),
+      ).toThrow(/VERDIKT_ORGANIZATION_PLUGIN_ORIGIN/);
+    },
+  );
 
   it("keeps only the origin of the public URL", () => {
     expect(

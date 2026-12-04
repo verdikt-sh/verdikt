@@ -1,5 +1,7 @@
+import { ofType } from "@nestjs/cqrs";
 import { GitMissingException } from "@repo/core/libs/exceptions/exception";
 import { AddRepoCommand } from "@repo/core/modules/repo/commands/add-repo/add-repo.command";
+import { RepoAddedEvent } from "@repo/core/modules/repo/domain/repo/repo-added.event";
 import { RepoNotARepositoryException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { ListReposQuery } from "@repo/core/modules/repo/queries/list-repos/list-repos.query";
 import {
@@ -74,6 +76,20 @@ describe("AddRepoCommandHandler", () => {
     expect(
       (await bed.queries.execute(new ListReposQuery())).repos,
     ).toHaveLength(1);
+  });
+
+  it("announces a repo it did not have, and not one it already knows", async () => {
+    const announced: string[] = [];
+    bed.events.pipe(ofType(RepoAddedEvent)).subscribe((event) => {
+      announced.push(event.repoId);
+    });
+    bed.picker.answer(ROOT);
+    bed.picker.answer(`${ROOT}/src`);
+
+    const added = await bed.commands.execute(new AddRepoCommand());
+    await bed.commands.execute(new AddRepoCommand());
+
+    expect(announced).toEqual([added?.id]);
   });
 
   it("lets a missing git be known", async () => {

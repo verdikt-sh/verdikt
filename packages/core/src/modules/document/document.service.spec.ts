@@ -821,7 +821,7 @@ describe("DocumentService and what a session of the task writes", () => {
     writeFile(`${bed.taskFolderOf(SLUG)}/plan.md`);
 
     bed.events.publish(
-      new SessionReplyEndedEvent(TASK_ID, SESSION_ID, null, null),
+      new SessionReplyEndedEvent(TASK_ID, SESSION_ID, null, null, null, null),
     );
 
     expect(namesOf(await take(changes))).toEqual(["task.md", "plan.md"]);
@@ -835,7 +835,7 @@ describe("DocumentService and what a session of the task writes", () => {
     const stateRead = vi.spyOn(bed.module.get(TaskService), "stateOf");
 
     bed.events.publish(
-      new SessionReplyEndedEvent(TASK_ID, SESSION_ID, null, null),
+      new SessionReplyEndedEvent(TASK_ID, SESSION_ID, null, null, null, null),
     );
 
     await vi.waitFor(() => {

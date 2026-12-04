@@ -49,6 +49,7 @@
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
     "ws": "catalog:",
+    "yaml": "catalog:",
     "yazl": "catalog:",
     "zod": "catalog:"
   },

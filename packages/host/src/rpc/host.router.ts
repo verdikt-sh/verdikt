@@ -2,12 +2,14 @@ import type { CommandBus, QueryBus } from "@nestjs/cqrs";
 import { implement } from "@orpc/server";
 import type { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import type { DocumentService } from "@repo/core/modules/document/document.service";
+import type { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
+import { flowRouter } from "@repo/host/rpc/flow.router";
 import {
   toClaudeCode,
   toClaudeModels,
@@ -94,10 +96,6 @@ import {
   toSignOutDeviceCommand,
 } from "@repo/host/rpc/mappers/server.mapper";
 import {
-  toListSkillsQuery,
-  toSkillList,
-} from "@repo/host/rpc/mappers/skill.mapper";
-import {
   toGetHostInfoQuery,
   toHostInfo,
 } from "@repo/host/rpc/mappers/system.mapper";
@@ -127,7 +125,9 @@ import {
   toResizeTerminalCommand,
   toTerminalDone,
 } from "@repo/host/rpc/mappers/terminal.mapper";
+import { organisationPluginRouter } from "@repo/host/rpc/organisation-plugin.router";
 import { sessionRouter } from "@repo/host/rpc/session.router";
+import { skillRouter } from "@repo/host/rpc/skill.router";
 import { syncRouter } from "@repo/host/rpc/sync.router";
 import { taskRestoreRouter } from "@repo/host/rpc/task-restore.router";
 import { teamRouter } from "@repo/host/rpc/team.router";
@@ -142,6 +142,7 @@ export type HostContext = {
   archives: ArchiveService;
   sync: SyncService;
   team: TeamService;
+  flows: FlowService;
 };
 
 const os = implement(hostContract).$context<HostContext>();
@@ -383,11 +384,7 @@ export const hostRouter = os.router({
     ),
   },
   document: documentRouter,
-  skill: {
-    list: os.skill.list.handler(async ({ context, input }) =>
-      toSkillList(await context.queryBus.execute(toListSkillsQuery(input))),
-    ),
-  },
+  skill: skillRouter,
   comment: {
     author: os.comment.author.handler(async ({ context }) =>
       toCommentAuthor(
@@ -436,6 +433,8 @@ export const hostRouter = os.router({
     ),
   },
   export: exportRouter,
+  flow: flowRouter,
+  organisationPlugin: organisationPluginRouter,
   team: teamRouter,
 });
 

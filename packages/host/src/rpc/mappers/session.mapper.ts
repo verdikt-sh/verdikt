@@ -1,6 +1,5 @@
 import { RestoreSessionCommand } from "@repo/core/modules/archive/commands/restore-session/restore-session.command";
 import { ArchiveSessionCommand } from "@repo/core/modules/session/commands/archive-session/archive-session.command";
-import { CreateSessionCommand } from "@repo/core/modules/session/commands/create-session/create-session.command";
 import type { CreateSessionResponseDto } from "@repo/core/modules/session/commands/create-session/create-session.response.dto";
 import { MarkSessionUnreadCommand } from "@repo/core/modules/session/commands/mark-session-unread/mark-session-unread.command";
 import { RenameSessionCommand } from "@repo/core/modules/session/commands/rename-session/rename-session.command";
@@ -10,6 +9,7 @@ import { GetAgentInstructionQuery } from "@repo/core/modules/session/queries/get
 import type { GetAgentInstructionResponseDto } from "@repo/core/modules/session/queries/get-agent-instruction/get-agent-instruction.response.dto";
 import { GetSessionScreenQuery } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.query";
 import type { GetSessionScreenResponseDto } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.response.dto";
+import { AddSessionCommand } from "@repo/core/modules/task/commands/add-session/add-session.command";
 import type {
   ArchiveSessionInput,
   AgentInstruction,
@@ -25,10 +25,10 @@ import type {
   ViewSessionInput,
 } from "@repo/sdk";
 
-export function toCreateSessionCommand(
+export function toAddSessionCommand(
   input: CreateSessionInput,
-): CreateSessionCommand {
-  return new CreateSessionCommand({
+): AddSessionCommand {
+  return new AddSessionCommand({
     id: input.id,
     taskId: input.taskId,
     prompt: input.prompt,

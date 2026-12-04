@@ -25,7 +25,22 @@ const PICKED_UP_MESSAGES = {
   },
 } as const;
 
-export type MessageCode = ExceptionCode | PageCode | PickedUpCode;
+type FlowCode =
+  | "FLOW.NOT_CREATED"
+  | "FLOW.NOT_SAVED"
+  | "FLOW.NOT_FOUND"
+  | "FLOWS.NOT_LOADED"
+  | "FLOWS.EMPTY";
+
+const FLOW_MESSAGES = {
+  "FLOW.NOT_CREATED": { text: "The flow could not be created." },
+  "FLOW.NOT_SAVED": { text: "The flow could not be saved." },
+  "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
+  "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
+  "FLOWS.EMPTY": { text: "No flow yet. New flow writes one you can edit." },
+} as const;
+
+export type MessageCode = ExceptionCode | PageCode | PickedUpCode | FlowCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
 
@@ -200,11 +215,13 @@ const EXCEPTION_MESSAGES = {
     text: "The worktree of this task is not ready.",
     detail: "Pick it up again once it is.",
   },
+  "FLOW.NAME_TAKEN": { text: "Another flow already has this name." },
 } as const satisfies Record<ExceptionCode, Message>;
 
 export const MESSAGES = {
   ...PAGE_MESSAGES,
   ...PICKED_UP_MESSAGES,
+  ...FLOW_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;
 

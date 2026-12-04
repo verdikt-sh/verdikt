@@ -267,3 +267,30 @@ export function skillListQuery(repoId: string | null) {
     staleTime: Infinity,
   });
 }
+
+export function flowListQuery(repoId: string | null) {
+  return queryOptions({
+    queryKey: orpc.flow.list.queryKey({
+      input: repoId === null ? skipToken : { repoId },
+    }),
+    queryFn:
+      repoId === null ? skipToken : () => orpc.flow.list.call({ repoId }),
+    staleTime: Infinity,
+  });
+}
+
+export function flowRunQuery(sessionId: string) {
+  return queryOptions({
+    queryKey: orpc.flow.run.queryKey({ input: { sessionId } }),
+    queryFn: () => orpc.flow.run.call({ sessionId }),
+    staleTime: Infinity,
+  });
+}
+
+export function flowGroupsQuery() {
+  return orpc.flow.groups.queryOptions({ staleTime: Infinity });
+}
+
+export function flowQuery(id: string) {
+  return orpc.flow.get.queryOptions({ input: { id }, staleTime: Infinity });
+}

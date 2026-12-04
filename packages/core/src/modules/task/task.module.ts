@@ -2,9 +2,11 @@ import { Module } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { AddSessionCommandHandler } from "@repo/core/modules/task/commands/add-session/add-session.command-handler";
 import { CreateTaskCommandHandler } from "@repo/core/modules/task/commands/create-task/create-task.command-handler";
 import { MoveTaskCommandHandler } from "@repo/core/modules/task/commands/move-task/move-task.command-handler";
 import { PinTaskCommandHandler } from "@repo/core/modules/task/commands/pin-task/pin-task.command-handler";
@@ -40,7 +42,12 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 @Module({
-  imports: [CoreWorktreeModule, CorePreferenceModule, CoreSessionModule],
+  imports: [
+    CoreWorktreeModule,
+    CorePreferenceModule,
+    CoreSessionModule,
+    CoreFlowModule,
+  ],
   providers: [
     CoreDatabaseModule.provideTables(TASK_DB),
     { provide: TASK_REPOSITORY, useClass: TaskRepository },
@@ -87,6 +94,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     ListArchivedQueryHandler,
     MoveTaskCommandHandler,
     CreateTaskCommandHandler,
+    AddSessionCommandHandler,
     RenameTaskCommandHandler,
     TurnTaskCommandHandler,
     PinTaskCommandHandler,

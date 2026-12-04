@@ -12,6 +12,7 @@ import { CoreConversationUploadModule } from "@repo/core/modules/conversation-up
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreDocumentModule } from "@repo/core/modules/document/document.module";
 import { CoreExportModule } from "@repo/core/modules/export/export.module";
+import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
 import { CoreLoggingModule } from "@repo/core/modules/logging/logging.module";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
@@ -126,6 +127,7 @@ export class HostModule {
         CoreDocumentModule,
         CoreShareableDocumentModule,
         CoreSkillModule,
+        CoreFlowModule,
         CoreCommentModule,
         CoreArchiveModule,
         CoreExportModule,

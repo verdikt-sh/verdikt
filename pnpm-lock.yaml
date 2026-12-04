@@ -305,6 +305,9 @@ catalogs:
     ws:
       specifier: ^8.23.0
       version: 8.23.0
+    yaml:
+      specifier: ^2.9.1
+      version: 2.9.1
     yauzl:
       specifier: ^3.3.0
       version: 3.4.0
@@ -780,6 +783,9 @@ importers:
       ws:
         specifier: 'catalog:'
         version: 8.23.0
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
       yazl:
         specifier: 'catalog:'
         version: 3.3.1
