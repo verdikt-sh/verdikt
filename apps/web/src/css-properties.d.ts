@@ -22,5 +22,7 @@ declare module "react" {
     "--card-top"?: StandardProperties["top"];
     "--cards-end"?: StandardProperties["minHeight"];
     "--footer-room"?: StandardProperties["paddingBottom"];
+    "--page-zoom"?: number;
+    "--page-box"?: StandardProperties["width"];
   }
 }

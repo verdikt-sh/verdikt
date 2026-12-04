@@ -9,7 +9,9 @@ import type {
   ToFrame,
 } from "~/features/reader/lib/html/frame-agent";
 import { withFrameAgent } from "~/features/reader/lib/html/frame-document";
+import { wheelFactor } from "~/features/reader/lib/mermaid/zoom";
 import { htmlScroll } from "~/features/reader/stores/html-scroll";
+import { htmlZoom, useHtmlZoom } from "~/features/reader/stores/html-zoom";
 import { documentFrameUrl } from "~/lib/host";
 
 type HtmlReaderProps = {
@@ -22,36 +24,74 @@ type HtmlReaderProps = {
 
 const FAR = 10_000_000;
 
+const WHEEL_DELTA = 1000;
+
+type Parsed = (data: object) => FromFrame | null;
+
+const PARSERS: Readonly<Record<string, Parsed>> = {
+  loaded: () => ({ type: "loaded" }),
+  scrolled: (data) => {
+    const x = "x" in data ? offset(data.x) : null;
+    const y = "y" in data ? offset(data.y) : null;
+    return x === null || y === null ? null : { type: "scrolled", x, y };
+  },
+  measured: (data) => {
+    const width = "width" in data ? offset(data.width) : null;
+    const viewport = "viewport" in data ? offset(data.viewport) : null;
+    return width === null || viewport === null
+      ? null
+      : { type: "measured", width, viewport };
+  },
+  zoom: (data) =>
+    "to" in data &&
+    (data.to === "in" || data.to === "out" || data.to === "actual")
+      ? { type: "zoom", to: data.to }
+      : null,
+  "zoom-wheel": (data) => {
+    if (
+      !("deltaY" in data) ||
+      typeof data.deltaY !== "number" ||
+      !Number.isFinite(data.deltaY) ||
+      !("pinch" in data) ||
+      typeof data.pinch !== "boolean"
+    ) {
+      return null;
+    }
+    return {
+      type: "zoom-wheel",
+      deltaY: Math.min(Math.max(data.deltaY, -WHEEL_DELTA), WHEEL_DELTA),
+      pinch: data.pinch,
+    };
+  },
+  key: (data) =>
+    "key" in data && data.key === "Escape"
+      ? { type: "key", key: "Escape" }
+      : null,
+  found: (data) =>
+    "total" in data &&
+    typeof data.total === "number" &&
+    "current" in data &&
+    typeof data.current === "number"
+      ? { type: "found", total: data.total, current: data.current }
+      : null,
+};
+
 function offset(value: unknown): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   return Math.round(Math.min(Math.max(value, 0), FAR));
 }
 
 function fromFrame(data: unknown): FromFrame | null {
-  if (typeof data !== "object" || data === null || !("type" in data)) {
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    !("type" in data) ||
+    typeof data.type !== "string" ||
+    !Object.hasOwn(PARSERS, data.type)
+  ) {
     return null;
   }
-  if (data.type === "loaded") {
-    return { type: "loaded" };
-  }
-  if (data.type === "scrolled" && "x" in data && "y" in data) {
-    const x = offset(data.x);
-    const y = offset(data.y);
-    return x === null || y === null ? null : { type: "scrolled", x, y };
-  }
-  if (data.type === "key" && "key" in data && data.key === "Escape") {
-    return { type: "key", key: "Escape" };
-  }
-  if (
-    data.type === "found" &&
-    "total" in data &&
-    typeof data.total === "number" &&
-    "current" in data &&
-    typeof data.current === "number"
-  ) {
-    return { type: "found", total: data.total, current: data.current };
-  }
-  return null;
+  return PARSERS[data.type]?.(data) ?? null;
 }
 
 function isReady(data: unknown): boolean {
@@ -74,6 +114,7 @@ export function HtmlReader({
   const loaded = useRef(false);
   const { active, query, move, report, close } = useFind();
   const handled = useRef(move.count);
+  const level = useHtmlZoom(tabKey);
 
   const tell = useEffectEvent((asked: string, step: ToFrame["move"]) => {
     frame.current?.contentWindow?.postMessage(
@@ -125,6 +166,24 @@ export function HtmlReader({
         leave();
         break;
       }
+      case "zoom": {
+        htmlZoom.zoom(tabKey, message.to);
+        break;
+      }
+      case "zoom-wheel": {
+        htmlZoom.scale(
+          tabKey,
+          wheelFactor({ deltaY: message.deltaY, ctrlKey: message.pinch }),
+        );
+        break;
+      }
+      case "measured": {
+        htmlZoom.measured(tabKey, {
+          width: message.width,
+          viewport: message.viewport,
+        });
+        break;
+      }
     }
   });
 
@@ -168,7 +227,7 @@ export function HtmlReader({
   }, [active, query, move.count]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-muted/40">
+    <div className="relative min-h-0 flex-1 overflow-hidden bg-muted/40">
       {shown && (
         <iframe
           key={fingerprint}
@@ -177,7 +236,11 @@ export function HtmlReader({
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           src={documentFrameUrl ?? undefined}
-          className="min-h-0 w-full flex-1 border-0 bg-report-canvas"
+          style={{
+            "--page-zoom": level,
+            "--page-box": `${100 / level}%`,
+          }}
+          className="absolute top-0 left-0 size-(--page-box) origin-top-left scale-(--page-zoom) border-0 bg-report-canvas"
         />
       )}
     </div>

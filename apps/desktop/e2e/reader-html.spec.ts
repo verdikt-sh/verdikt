@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
@@ -274,6 +274,80 @@ test("puts a report back where it was when its script builds the page after load
       await tab(page, "report.html").click();
 
       await expectBackAt(frame, 3000);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+const WIDE_REPORT = [
+  "<!doctype html><html><body style='margin:0'>",
+  "<h1>Wide report</h1><button id='press'>Press</button><p id='said'>idle</p>",
+  "<div style='width:2400px;height:1500px;background:#eee'></div>",
+  "<script>document.getElementById('press').onclick = function () {",
+  "document.getElementById('said').textContent = 'pressed'; };</script>",
+  "</body></html>",
+].join("");
+
+function zoomLevel(page: Page): Locator {
+  return taskPanel(page)
+    .getByRole("group", { name: "Zoom" })
+    .getByRole("button", { name: /back to 100%/ });
+}
+
+function pageOverflow(frame: ReturnType<typeof htmlFrame>): Promise<number> {
+  return frame.locator("body").evaluate(() => {
+    const scroller = document.scrollingElement ?? document.documentElement;
+    return scroller.scrollWidth - scroller.clientWidth;
+  });
+}
+
+test("zooms an .html page, not the app, and fits a wide page to the panel and the full page", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await page.setViewportSize(WINDOW);
+      const { taskFolder } = await createTask(app, page, "Read a report");
+      writeTaskDocument(taskFolder, "wide.html", WIDE_REPORT);
+      await taskDocumentRow(page, "wide.html").getByRole("link").click();
+      const frame = htmlFrame(page, "wide.html");
+      await expect(
+        frame.getByRole("heading", { name: "Wide report" }),
+      ).toBeVisible();
+      await expect(zoomLevel(page)).toHaveText("100%");
+
+      await frame.locator("h1").click();
+      await page.keyboard.press("Meta+=");
+      await expect(zoomLevel(page)).toHaveText("110%");
+      expect(
+        await app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0]?.webContents.getZoomFactor(),
+        ),
+      ).toBe(1);
+
+      await frame.locator("#press").click();
+      await expect(frame.locator("#said")).toHaveText("pressed");
+
+      await taskPanel(page)
+        .getByRole("button", { name: "Fit to width" })
+        .click();
+      await expect.poll(() => pageOverflow(frame)).toBeLessThanOrEqual(1);
+      await expect(zoomLevel(page)).not.toHaveText("110%");
+      const fitted = await zoomLevel(page).textContent();
+
+      await fullPageButton(page).click();
+      await expect(
+        frame.getByRole("heading", { name: "Wide report" }),
+      ).toBeVisible();
+      await expect(zoomLevel(page)).toHaveText(fitted ?? "");
+      await taskPanel(page)
+        .getByRole("button", { name: "Fit to width" })
+        .click();
+      await expect.poll(() => pageOverflow(frame)).toBeLessThanOrEqual(1);
+
+      await zoomLevel(page).click();
+      await expect(zoomLevel(page)).toHaveText("100%");
+      await expect.poll(() => pageOverflow(frame)).toBeGreaterThan(100);
     },
     { env: fakeClaude() },
   );

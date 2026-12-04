@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
   type FromFrame,
   frameAgent,
@@ -7,7 +8,11 @@ import {
 } from "~/features/reader/lib/html/frame-agent";
 
 let told: FromFrame[] = [];
-let listening: [string, EventListenerOrEventListenerObject][] = [];
+let listening: [
+  string,
+  EventListenerOrEventListenerObject,
+  boolean | AddEventListenerOptions | undefined,
+][] = [];
 
 function search(query: string, move: ToFrame["move"] = 0): void {
   window.dispatchEvent(
@@ -39,19 +44,25 @@ beforeEach(() => {
     configurable: true,
     value: () => ({ bottom: 10 }),
   });
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  reduceMotion(false);
   const add = window.addEventListener.bind(window);
   vi.spyOn(window, "addEventListener").mockImplementation(
-    (type: string, listener: EventListenerOrEventListenerObject) => {
-      listening.push([type, listener]);
-      add(type, listener);
+    (
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions,
+    ) => {
+      listening.push([type, listener, options]);
+      add(type, listener, options);
     },
   );
   frameAgent();
 });
 
 afterEach(() => {
-  for (const [type, listener] of listening) {
-    window.removeEventListener(type, listener);
+  for (const [type, listener, options] of listening) {
+    window.removeEventListener(type, listener, options);
   }
   listening = [];
   vi.restoreAllMocks();
@@ -120,8 +131,8 @@ describe("frameAgent", () => {
 });
 
 function agentFrom(point: { x: number; y: number } | null): void {
-  for (const [type, listener] of listening) {
-    window.removeEventListener(type, listener);
+  for (const [type, listener, options] of listening) {
+    window.removeEventListener(type, listener, options);
   }
   listening = [];
   told = [];
@@ -244,5 +255,226 @@ describe("frameAgent scroll", () => {
     vi.advanceTimersByTime(3001);
 
     expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+});
+
+function press(key: string, init: KeyboardEventInit = {}): boolean {
+  return (document.activeElement ?? document.body).dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    }),
+  );
+}
+
+function release(key: string): void {
+  document.body.dispatchEvent(
+    new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true }),
+  );
+}
+
+function pointer({
+  type,
+  x,
+  y,
+}: {
+  type: string;
+  x: number;
+  y: number;
+}): boolean {
+  return document.body.dispatchEvent(
+    new MouseEvent(type, {
+      clientX: x,
+      clientY: y,
+      button: 0,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+}
+
+function zoomMessages(): FromFrame[] {
+  return told.filter(
+    (message) => message.type === "zoom" || message.type === "zoom-wheel",
+  );
+}
+
+function measuredMessages(): FromFrame[] {
+  return told.filter((message) => message.type === "measured");
+}
+
+function reduceMotion(reduce: boolean): void {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: reduce && query === "(prefers-reduced-motion: reduce)",
+  }));
+}
+
+describe("frameAgent zoom", () => {
+  const page = document.documentElement;
+  let frames: (() => void)[] = [];
+  let scrollBy = vi.fn();
+
+  function size(width: number, viewport: number): void {
+    for (const [name, value] of [
+      ["scrollWidth", width],
+      ["clientWidth", viewport],
+      ["clientHeight", 800],
+    ] as const) {
+      Object.defineProperty(page, name, { configurable: true, value });
+    }
+  }
+
+  beforeEach(() => {
+    frames = [];
+    scrollBy = vi.fn();
+    size(1200, 600);
+    Object.defineProperty(page, "scrollBy", {
+      configurable: true,
+      value: scrollBy,
+    });
+    Object.defineProperty(Element.prototype, "setPointerCapture", {
+      configurable: true,
+      value: () => null,
+    });
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) => {
+      frames.push(run);
+      return frames.length;
+    });
+    agentFrom(null);
+  });
+
+  afterEach(() => {
+    for (const name of [
+      "scrollWidth",
+      "clientWidth",
+      "clientHeight",
+      "scrollBy",
+    ]) {
+      Reflect.deleteProperty(page, name);
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it("reports the page's width once it is loaded and each time it changes", () => {
+    expect(told).toContainEqual({
+      type: "measured",
+      width: 1200,
+      viewport: 600,
+    });
+    told = [];
+    size(600, 600);
+    window.dispatchEvent(new Event("resize"));
+    window.dispatchEvent(new Event("resize"));
+    for (const frame of frames) frame();
+
+    expect(measuredMessages()).toEqual([
+      { type: "measured", width: 600, viewport: 600 },
+    ]);
+  });
+
+  it("turns a pinch and a Cmd + scroll into a zoom, and leaves a plain scroll to the page", () => {
+    const pinch = new WheelEvent("wheel", {
+      deltaY: -10,
+      ctrlKey: true,
+      cancelable: true,
+    });
+    const commandScroll = new WheelEvent("wheel", {
+      deltaY: 40,
+      metaKey: true,
+      cancelable: true,
+    });
+    const scroll = new WheelEvent("wheel", { deltaY: 40, cancelable: true });
+    window.dispatchEvent(pinch);
+    window.dispatchEvent(commandScroll);
+    window.dispatchEvent(scroll);
+
+    expect(pinch.defaultPrevented).toBe(true);
+    expect(commandScroll.defaultPrevented).toBe(true);
+    expect(scroll.defaultPrevented).toBe(false);
+    expect(zoomMessages()).toEqual([
+      { type: "zoom-wheel", deltaY: -10, pinch: true },
+      { type: "zoom-wheel", deltaY: 40, pinch: false },
+    ]);
+  });
+
+  it("turns Cmd + plus, Cmd + minus and Cmd + 0 into a zoom, and leaves a plain key to the page", () => {
+    expect(press("=", { metaKey: true })).toBe(false);
+    expect(press("+", { ctrlKey: true, shiftKey: true })).toBe(false);
+    expect(press("-", { metaKey: true })).toBe(false);
+    expect(press("0", { metaKey: true })).toBe(false);
+    expect(press("-")).toBe(true);
+
+    expect(zoomMessages()).toEqual([
+      { type: "zoom", to: "in" },
+      { type: "zoom", to: "in" },
+      { type: "zoom", to: "out" },
+      { type: "zoom", to: "actual" },
+    ]);
+  });
+
+  it("moves the page while Space is held and the pointer drags", () => {
+    expect(press(" ")).toBe(false);
+    pointer({ type: "pointerdown", x: 100, y: 100 });
+    pointer({ type: "pointermove", x: 80, y: 70 });
+    pointer({ type: "pointerup", x: 80, y: 70 });
+    release(" ");
+
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(scrollBy).toHaveBeenCalledWith({
+      left: 20,
+      top: 30,
+      behavior: "instant",
+    });
+  });
+
+  it("keeps the click that ends a drag from reaching the page", () => {
+    press(" ");
+    pointer({ type: "pointerdown", x: 100, y: 100 });
+    pointer({ type: "pointermove", x: 80, y: 70 });
+    pointer({ type: "pointerup", x: 80, y: 70 });
+
+    expect(pointer({ type: "click", x: 80, y: 70 })).toBe(false);
+    release(" ");
+    expect(pointer({ type: "click", x: 80, y: 70 })).toBe(true);
+  });
+
+  it("still pages down on Space when nothing was dragged, and up with Shift", () => {
+    press(" ");
+    release(" ");
+    press(" ", { shiftKey: true });
+    release(" ");
+
+    expect(scrollBy).toHaveBeenNthCalledWith(1, {
+      top: 700,
+      behavior: "smooth",
+    });
+    expect(scrollBy).toHaveBeenNthCalledWith(2, {
+      top: -700,
+      behavior: "smooth",
+    });
+  });
+
+  it("pages down on Space without motion when the reader reduces motion", () => {
+    reduceMotion(true);
+
+    press(" ");
+    release(" ");
+
+    expect(scrollBy).toHaveBeenCalledWith({ top: 700, behavior: "instant" });
+  });
+
+  it("leaves Space to a field, a button and a drag without it", () => {
+    document.body.innerHTML = '<input id="field"><button id="go">Go</button>';
+    document.getElementById("field")?.focus();
+    expect(press(" ")).toBe(true);
+    document.getElementById("go")?.focus();
+    expect(press(" ")).toBe(true);
+    document.body.focus();
+    pointer({ type: "pointerdown", x: 100, y: 100 });
+    pointer({ type: "pointermove", x: 80, y: 70 });
+
+    expect(scrollBy).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { Activity } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -9,6 +9,7 @@ import {
 import { HtmlReader } from "~/features/reader/components/html-reader";
 import { withFrameAgent } from "~/features/reader/lib/html/frame-document";
 import { htmlScroll } from "~/features/reader/stores/html-scroll";
+import { htmlZoom } from "~/features/reader/stores/html-zoom";
 
 vi.mock("~/lib/host", () => ({
   documentFrameUrl: "verdikt-document://frame/",
@@ -356,4 +357,91 @@ it("draws a changed file from the top", () => {
     { type: "document", html: withFrameAgent("<p>New</p>") },
     "*",
   );
+});
+
+function zoomOf(frame: HTMLElement): string {
+  return frame.style.getPropertyValue("--page-zoom");
+}
+
+it("draws the page at its own zoom level, and keeps that level when it is shown again", () => {
+  const { rerender } = render(
+    <HtmlReader
+      title="page.html"
+      tabKey="task:zoomed.html"
+      html={HTML}
+      fingerprint="a"
+      shown
+    />,
+  );
+  expect(zoomOf(screen.getByTitle("page.html"))).toBe("1");
+
+  act(() => {
+    say(frameWindow(), { type: "zoom", to: "in" });
+  });
+  expect(zoomOf(screen.getByTitle("page.html"))).toBe("1.1");
+
+  rerender(
+    <HtmlReader
+      title="page.html"
+      tabKey="task:zoomed.html"
+      html={HTML}
+      fingerprint="a"
+      shown={false}
+    />,
+  );
+  rerender(
+    <HtmlReader
+      title="page.html"
+      tabKey="task:zoomed.html"
+      html={HTML}
+      fingerprint="a"
+      shown
+    />,
+  );
+  expect(zoomOf(screen.getByTitle("page.html"))).toBe("1.1");
+});
+
+it("zooms by the frame's pinch and keys, and fits the width the frame measured", () => {
+  render(
+    <HtmlReader
+      title="page.html"
+      tabKey="task:pinched.html"
+      html={HTML}
+      fingerprint="a"
+      shown
+    />,
+  );
+
+  act(() => {
+    say(frameWindow(), { type: "zoom-wheel", deltaY: -100, pinch: true });
+  });
+  expect(htmlZoom.levelOf("task:pinched.html")).toBeGreaterThan(1);
+
+  act(() => {
+    say(frameWindow(), { type: "zoom", to: "actual" });
+    say(frameWindow(), { type: "measured", width: 1600, viewport: 800 });
+    htmlZoom.fit("task:pinched.html");
+  });
+  expect(htmlZoom.levelOf("task:pinched.html")).toBe(0.5);
+});
+
+it("ignores a zoom it cannot trust, and one from another window", () => {
+  render(
+    <HtmlReader
+      title="page.html"
+      tabKey="task:untrusted.html"
+      html={HTML}
+      fingerprint="a"
+      shown
+    />,
+  );
+
+  act(() => {
+    say(frameWindow(), { type: "zoom", to: "max" });
+    say(frameWindow(), { type: "zoom-wheel", deltaY: "big", pinch: true });
+    say(frameWindow(), { type: "zoom-wheel", deltaY: Number.NaN, pinch: true });
+    say(window, { type: "zoom", to: "in" });
+  });
+
+  expect(htmlZoom.levelOf("task:untrusted.html")).toBe(1);
 });

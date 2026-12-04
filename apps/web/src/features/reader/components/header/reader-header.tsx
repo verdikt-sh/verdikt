@@ -19,6 +19,7 @@ type ReaderHeaderProps = {
   onViewChange: (view: ReaderView) => void;
   onClearLines: () => void;
   find?: React.ReactNode;
+  zoom?: React.ReactNode;
   addToDocuments?: React.ReactNode;
   copy?: React.ReactNode;
   comments?: React.ReactNode;
@@ -68,6 +69,7 @@ export function ReaderHeader({
   onViewChange,
   onClearLines,
   find,
+  zoom,
   addToDocuments,
   copy,
   comments,
@@ -101,6 +103,7 @@ export function ReaderHeader({
         <Where kind={kind} listing={listing} origin={origin} />
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
+        {zoom}
         {(kind === "markdown" ||
           (kind === "html" && documentFrameUrl !== null)) && (
           <>

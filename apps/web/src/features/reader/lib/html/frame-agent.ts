@@ -1,10 +1,15 @@
+import type { ZoomStep } from "~/features/reader/lib/html/page-zoom";
+
 export type ToFrame = { type: "find"; query: string; move: 0 | 1 | -1 };
 
 export type FromFrame =
   | { type: "loaded" }
   | { type: "scrolled"; x: number; y: number }
   | { type: "found"; total: number; current: number }
-  | { type: "key"; key: "Escape" };
+  | { type: "key"; key: "Escape" }
+  | { type: "zoom"; to: ZoomStep }
+  | { type: "zoom-wheel"; deltaY: number; pinch: boolean }
+  | { type: "measured"; width: number; viewport: number };
 
 export type RestorePoint = { x: number; y: number };
 
@@ -167,6 +172,125 @@ export function frameAgent(restore: RestorePoint | null = null): void {
     if (event.key === "Escape") tell({ type: "key", key: "Escape" });
   });
 
+  const ZOOM_KEYS: Record<string, ZoomStep> = {
+    "=": "in",
+    "+": "in",
+    "-": "out",
+    "0": "actual",
+  };
+  addEventListener("keydown", (event) => {
+    if (!event.metaKey && !event.ctrlKey) return;
+    const to = ZOOM_KEYS[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    tell({ type: "zoom", to });
+  });
+
+  addEventListener(
+    "wheel",
+    (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      tell({ type: "zoom-wheel", deltaY: event.deltaY, pinch: event.ctrlKey });
+    },
+    { passive: false },
+  );
+
+  const TYPING =
+    "input,textarea,select,button,summary,a[href],[contenteditable]:not([contenteditable='false'])";
+  let held: { up: boolean; dragged: boolean } | null = null;
+  let dragFrom: { x: number; y: number } | null = null;
+  let swallowClick = false;
+
+  addEventListener("keydown", (event) => {
+    if (event.key !== " " || event.metaKey || event.ctrlKey || event.altKey) {
+      return;
+    }
+    const focused = event.target instanceof Element ? event.target : null;
+    if (focused !== null && focused.closest(TYPING) !== null) return;
+    event.preventDefault();
+    if (held !== null) return;
+    held = { up: event.shiftKey, dragged: false };
+    document.documentElement.style.cursor = "grab";
+  });
+
+  const letGo = () => {
+    held = null;
+    dragFrom = null;
+    swallowClick = false;
+    document.documentElement.style.cursor = "";
+  };
+
+  addEventListener("keyup", (event) => {
+    if (event.key !== " " || held === null) return;
+    if (!held.dragged) {
+      const area = document.scrollingElement ?? document.documentElement;
+      const page = area.clientHeight * 0.875;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      area.scrollBy({
+        top: held.up ? -page : page,
+        behavior: still ? "instant" : "smooth",
+      });
+    }
+    letGo();
+  });
+
+  addEventListener("blur", letGo);
+
+  addEventListener(
+    "pointerdown",
+    (event) => {
+      if (held === null || event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dragFrom = { x: event.clientX, y: event.clientY };
+      swallowClick = false;
+      if (event.target instanceof Element) {
+        event.target.setPointerCapture(event.pointerId);
+      }
+      document.documentElement.style.cursor = "grabbing";
+    },
+    true,
+  );
+
+  addEventListener(
+    "pointermove",
+    (event) => {
+      if (held === null || dragFrom === null) return;
+      event.preventDefault();
+      const area = document.scrollingElement ?? document.documentElement;
+      area.scrollBy({
+        left: dragFrom.x - event.clientX,
+        top: dragFrom.y - event.clientY,
+        behavior: "instant",
+      });
+      dragFrom = { x: event.clientX, y: event.clientY };
+      held.dragged = true;
+      swallowClick = true;
+    },
+    true,
+  );
+
+  addEventListener(
+    "pointerup",
+    () => {
+      if (held === null) return;
+      dragFrom = null;
+      document.documentElement.style.cursor = "grab";
+    },
+    true,
+  );
+
+  addEventListener(
+    "click",
+    (event) => {
+      if (!swallowClick) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    true,
+  );
+
   addEventListener(
     "click",
     (event) => {
@@ -237,9 +361,32 @@ export function frameAgent(restore: RestorePoint | null = null): void {
     { passive: true },
   );
 
+  let measuring = false;
+  const measure = () => {
+    const area = document.scrollingElement ?? document.documentElement;
+    tell({
+      type: "measured",
+      width: area.scrollWidth,
+      viewport: area.clientWidth,
+    });
+  };
+  const remeasure = () => {
+    if (measuring) return;
+    measuring = true;
+    requestAnimationFrame(() => {
+      measuring = false;
+      measure();
+    });
+  };
+  addEventListener("resize", remeasure);
+
   const loaded = () => {
     tell({ type: "loaded" });
+    measure();
     restoreWhenLaidOut();
+    new ResizeObserver(remeasure).observe(
+      document.body ?? document.documentElement,
+    );
   };
   if (document.readyState === "complete") loaded();
   else addEventListener("load", loaded);
