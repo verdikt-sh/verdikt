@@ -2,6 +2,9 @@ import { Module } from "@nestjs/common";
 import { CreateCommentThreadCommandHandler } from "@repo/core/modules/comment/commands/create-comment-thread/create-comment-thread.command-handler";
 import { DeleteCommentCommandHandler } from "@repo/core/modules/comment/commands/delete-comment/delete-comment.command-handler";
 import { EditCommentCommandHandler } from "@repo/core/modules/comment/commands/edit-comment/edit-comment.command-handler";
+import { MarkCommentThreadReadCommandHandler } from "@repo/core/modules/comment/commands/mark-comment-thread-read/mark-comment-thread-read.command-handler";
+import { MarkCommentUnreadCommandHandler } from "@repo/core/modules/comment/commands/mark-comment-unread/mark-comment-unread.command-handler";
+import { MarkCommentsReadCommandHandler } from "@repo/core/modules/comment/commands/mark-comments-read/mark-comments-read.command-handler";
 import { ReopenCommentThreadCommandHandler } from "@repo/core/modules/comment/commands/reopen-comment-thread/reopen-comment-thread.command-handler";
 import { ReplyToCommentThreadCommandHandler } from "@repo/core/modules/comment/commands/reply-to-comment-thread/reply-to-comment-thread.command-handler";
 import { ResolveCommentThreadCommandHandler } from "@repo/core/modules/comment/commands/resolve-comment-thread/resolve-comment-thread.command-handler";
@@ -12,17 +15,20 @@ import { COMMENT_DB } from "@repo/core/modules/comment/database/comment.tables";
 import { CountOpenCommentThreadsQueryHandler } from "@repo/core/modules/comment/queries/count-open-comment-threads/count-open-comment-threads.query-handler";
 import { GetCommentAuthorQueryHandler } from "@repo/core/modules/comment/queries/get-comment-author/get-comment-author.query-handler";
 import { ListCommentThreadsQueryHandler } from "@repo/core/modules/comment/queries/list-comment-threads/list-comment-threads.query-handler";
+import { ListUnreadCommentsQueryHandler } from "@repo/core/modules/comment/queries/list-unread-comments/list-unread-comments.query-handler";
 import { CommentAuthorService } from "@repo/core/modules/comment/services/comment-author/comment-author.service";
 import { CommentCountService } from "@repo/core/modules/comment/services/comment-count/comment-count.service";
 import { CommentOutboxQueueService } from "@repo/core/modules/comment/services/comment-outbox-queue/comment-outbox-queue.service";
 import { CommentOutboxService } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.service";
+import { CommentReadService } from "@repo/core/modules/comment/services/comment-read/comment-read.service";
 import { CommentResolutionOutboxService } from "@repo/core/modules/comment/services/comment-resolution-outbox/comment-resolution-outbox.service";
 import { CommentThreadOutboxService } from "@repo/core/modules/comment/services/comment-thread-outbox/comment-thread-outbox.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
+import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 
 @Module({
-  imports: [CorePreferenceModule],
+  imports: [CorePreferenceModule, CoreTaskModule],
   providers: [
     CoreDatabaseModule.provideTables(COMMENT_DB),
     { provide: COMMENT_THREAD_REPOSITORY, useClass: CommentThreadRepository },
@@ -32,6 +38,7 @@ import { CorePreferenceModule } from "@repo/core/modules/preference/preference.m
     CommentOutboxService,
     CommentResolutionOutboxService,
     CommentCountService,
+    CommentReadService,
     ListCommentThreadsQueryHandler,
     GetCommentAuthorQueryHandler,
     CreateCommentThreadCommandHandler,
@@ -40,7 +47,11 @@ import { CorePreferenceModule } from "@repo/core/modules/preference/preference.m
     DeleteCommentCommandHandler,
     ResolveCommentThreadCommandHandler,
     ReopenCommentThreadCommandHandler,
+    MarkCommentThreadReadCommandHandler,
+    MarkCommentUnreadCommandHandler,
+    MarkCommentsReadCommandHandler,
     CountOpenCommentThreadsQueryHandler,
+    ListUnreadCommentsQueryHandler,
     CommentService,
   ],
   exports: [CommentService],

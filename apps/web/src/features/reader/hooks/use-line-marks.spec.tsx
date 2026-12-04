@@ -93,6 +93,7 @@ function commentsOf(overrides: Partial<SourceComments> = {}): SourceComments {
   return {
     marks: MARKS,
     selected: null,
+    unread: new Set(),
     outdated: false,
     onSelect: () => undefined,
     onHost: () => undefined,

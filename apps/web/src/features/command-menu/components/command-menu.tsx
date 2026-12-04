@@ -38,7 +38,11 @@ import { useRunRowAction } from "~/hooks/use-row-actions";
 import { type DocLink, type DocLinkTarget, parseDocUrl } from "~/lib/doc-link";
 import { describeMenu } from "~/lib/open-in-menu";
 import { type Place, recentPlaces } from "~/lib/recent-places";
-import { type RowContext, rowContextOf } from "~/lib/row-actions";
+import {
+  NO_UNREAD_COMMENTS,
+  type RowContext,
+  rowContextOf,
+} from "~/lib/row-actions";
 import { whenIdle } from "~/lib/when-idle";
 
 export type DocumentOnScreen = {
@@ -135,6 +139,7 @@ export function CommandMenu({
       surface: "command-menu",
       shownSessionId: onScreen?.sessionId ?? null,
       openIn: openIn === undefined ? null : describeMenu(openIn.items),
+      unreadCommentsOf: NO_UNREAD_COMMENTS,
     },
     agentLaunchBlock,
   );

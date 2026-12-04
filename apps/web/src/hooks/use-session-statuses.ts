@@ -136,11 +136,13 @@ export function readSessionWorking(session: ListedSession): boolean {
   );
 }
 
-export function useSessionsNeedYou(sessions: readonly Session[]): boolean {
-  return useSessionStatusStore((state) =>
-    sessions.some(
-      (session) => SESSION_STATUS_LOOK[statusIn(state, session)].needsYou,
-    ),
+export function useSessionsWaitingOnYou(sessions: readonly Session[]): number {
+  return useSessionStatusStore(
+    (state) =>
+      sessions.filter((session) => {
+        const status = statusIn(state, session);
+        return status !== "failed" && SESSION_STATUS_LOOK[status].needsYou;
+      }).length,
   );
 }
 

@@ -7,6 +7,7 @@ import {
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useUnreadCommentsByTask } from "~/api/comment.queries";
 import { useNewerRelease } from "~/api/release.queries";
 import { useRenameSession } from "~/api/session-title.mutations";
 import { useSyncMode } from "~/api/sync.queries";
@@ -105,8 +106,14 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     select: (params) => params.sessionId ?? null,
   });
   const router = useRouter();
+  const unreadByTask = useUnreadCommentsByTask();
   const rowContext = rowContextOf(
-    { surface: "row-menu", shownSessionId: openSessionId, openIn: null },
+    {
+      surface: "row-menu",
+      shownSessionId: openSessionId,
+      openIn: null,
+      unreadCommentsOf: (taskId) => unreadByTask.get(taskId) ?? 0,
+    },
     agentLaunchBlock,
   );
   const runRowAction = useRunRowAction({

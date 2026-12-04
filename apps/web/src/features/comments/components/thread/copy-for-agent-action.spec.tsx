@@ -29,7 +29,12 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const { pending } = never;
   const client = {
-    comment: { listThreads: pending, author: pending, countOpen: pending },
+    comment: {
+      listThreads: pending,
+      author: pending,
+      countOpen: pending,
+      listUnread: pending,
+    },
     sync: { mode: pending },
   };
   return { orpc: createTanstackQueryUtils(client as never) };

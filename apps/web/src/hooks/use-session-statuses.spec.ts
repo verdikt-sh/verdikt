@@ -8,6 +8,8 @@ let hooks: typeof SessionStatuses;
 
 const ONE = "0190a4c0-0000-7000-9000-000000000001";
 const TWO = "0190a4c0-0000-7000-9000-000000000002";
+const THREE = "0190a4c0-0000-7000-9000-000000000003";
+const FOUR = "0190a4c0-0000-7000-9000-000000000004";
 
 beforeEach(async () => {
   vi.resetModules();
@@ -327,10 +329,10 @@ describe("a session marked unread", () => {
 
   it("makes its task need the user", () => {
     const { result } = renderHook(() =>
-      hooks.useSessionsNeedYou([markedSession(ONE, "working")]),
+      hooks.useSessionsWaitingOnYou([markedSession(ONE, "working")]),
     );
 
-    expect(result.current).toBe(true);
+    expect(result.current).toBe(1);
   });
 });
 
@@ -349,33 +351,37 @@ describe("readSessionWorking", () => {
   });
 });
 
-describe("useSessionsNeedYou", () => {
-  it.each(["unread", "needs-input", "failed"] as const)(
-    "is true when a session is %s",
-    (status) => {
-      const { result } = renderHook(() =>
-        hooks.useSessionsNeedYou([session(ONE, "idle"), session(TWO, status)]),
-      );
+describe("useSessionsWaitingOnYou", () => {
+  it("counts the sessions that are unread or need input, and leaves a failed one out", () => {
+    const { result } = renderHook(() =>
+      hooks.useSessionsWaitingOnYou([
+        session(ONE, "unread"),
+        session(TWO, "needs-input"),
+        session(THREE, "failed"),
+        session(FOUR, "working"),
+      ]),
+    );
 
-      expect(result.current).toBe(true);
-    },
-  );
+    expect(result.current).toBe(2);
+  });
 
-  it("is false for sessions that are idle or working, or for none", () => {
+  it("counts none for sessions that are idle or working, or for none", () => {
     const { result } = renderHook(() => ({
-      some: hooks.useSessionsNeedYou([
+      some: hooks.useSessionsWaitingOnYou([
         session(ONE, "idle"),
         session(TWO, "working"),
       ]),
-      none: hooks.useSessionsNeedYou([]),
+      none: hooks.useSessionsWaitingOnYou([]),
     }));
 
-    expect(result.current).toEqual({ some: false, none: false });
+    expect(result.current).toEqual({ some: 0, none: 0 });
   });
 
   it("follows the stream over the list, and an unread session the page views", () => {
     const sessions = [session(ONE, "idle")];
-    const { result } = renderHook(() => hooks.useSessionsNeedYou(sessions));
+    const { result } = renderHook(() =>
+      hooks.useSessionsWaitingOnYou(sessions),
+    );
     const store = storeActions();
 
     act(() => {
@@ -383,13 +389,13 @@ describe("useSessionsNeedYou", () => {
         { sessionId: ONE, status: "needs-input", markedUnread: false },
       ]);
     });
-    expect(result.current).toBe(true);
+    expect(result.current).toBe(1);
 
     act(() => {
       store.apply([{ sessionId: ONE, status: "unread", markedUnread: false }]);
       store.view(ONE);
     });
-    expect(result.current).toBe(false);
+    expect(result.current).toBe(0);
   });
 });
 

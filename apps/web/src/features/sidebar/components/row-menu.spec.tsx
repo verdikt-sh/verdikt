@@ -88,6 +88,7 @@ function Harness({ aim, spies }: { aim: Aim; spies: Spies }) {
                 shownSessionId: null,
                 statusOf: (session) => aim.status ?? session.status,
                 runningOf: () => undefined,
+                unreadCommentsOf: () => 0,
                 surface: "row-menu",
                 openIn: null,
               })
@@ -141,7 +142,16 @@ it("stays closed until a row is aimed at, then opens with its actions", async ()
   aimAt(AT_TASK);
 
   expect(await screen.findByRole("menu")).toBeInTheDocument();
-  expect(itemNames()).toEqual(["Turn off", "Pin", "Rename", "Archive"]);
+  expect(itemNames()).toEqual([
+    "Turn off",
+    "Pin",
+    "Rename",
+    "Mark comments as read",
+    "Archive",
+  ]);
+  expect(
+    screen.getByRole("menuitem", { name: "Mark comments as read" }),
+  ).toHaveAttribute("aria-disabled", "true");
 });
 
 it("puts Archive last, after a separator, with an archive box", async () => {
@@ -177,7 +187,11 @@ it("offers a picked-up task Turn off, then Put down after a separator", async ()
   });
   const menu = await screen.findByRole("menu");
 
-  expect(itemNames()).toEqual(["Turn off", "Put down"]);
+  expect(itemNames()).toEqual([
+    "Turn off",
+    "Mark comments as read",
+    "Put down",
+  ]);
   expect(screen.getByRole("menuitem", { name: "Turn off" })).toHaveAttribute(
     "aria-disabled",
     "true",

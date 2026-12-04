@@ -527,6 +527,7 @@ function commentsOn(
       anchor: { unit: "block", exact, prefix: null, suffix: null },
     })),
     selected: null,
+    unread: new Set(),
     draft: null,
     sent: null,
     onSelect: () => undefined,

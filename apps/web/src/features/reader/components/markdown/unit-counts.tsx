@@ -38,8 +38,9 @@ function targetOf({
   };
 }
 
-function labelOf(count: number): string {
-  return `${count} ${count === 1 ? "comment" : "comments"} on this passage`;
+function labelOf({ count, unread }: UnitCount): string {
+  const label = `${count} ${count === 1 ? "comment" : "comments"} on this passage`;
+  return unread ? `${label}, unread` : label;
 }
 
 function UnitCounter({
@@ -70,12 +71,14 @@ function UnitCounter({
     };
   }, [element, holder, unit, kind]);
 
+  const variant = count.unread ? "unread" : "ghost-muted";
   return createPortal(
     <Button
-      variant="ghost-muted"
+      variant={variant}
       size="xs"
       className="ml-1 h-5 align-text-bottom"
-      aria-label={labelOf(count.count)}
+      data-unread={count.unread || undefined}
+      aria-label={labelOf(count)}
       aria-expanded={count.open}
       onClick={() => {
         onToggle(count.unit);

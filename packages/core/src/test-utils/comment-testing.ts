@@ -13,6 +13,7 @@ import {
   COMMENT_DB,
   type CommentDb,
 } from "@repo/core/modules/comment/database/comment.tables";
+import { CommentOutboxQueueService } from "@repo/core/modules/comment/services/comment-outbox-queue/comment-outbox-queue.service";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import {
   TASK_DB,
@@ -177,4 +178,52 @@ export async function resolveTheirThread(
   await app
     .get(CommandBus)
     .execute(new ResolveCommentThreadCommand({ threadId }));
+}
+
+export interface TheirCommentsInput {
+  orgId: string;
+  owner: string;
+  threads: readonly { threadId: string; taskId: string; path?: string }[];
+  comments: readonly {
+    id: string;
+    threadId: string;
+    deletedAt?: string | null;
+  }[];
+}
+
+export async function pullTheirComments(
+  app: INestApplicationContext,
+  { orgId, owner, threads, comments }: TheirCommentsInput,
+): Promise<void> {
+  const at = new Date().toISOString();
+  await app.get(CommentOutboxQueueService).open(orgId);
+  await app.get(CommentService).applyRemote({
+    orgId,
+    owner,
+    threads: threads.map(({ threadId, taskId, path = "plan.md" }) => ({
+      id: threadId,
+      owner: `${owner}-colleague`,
+      visibility: "organization",
+      createdAt: at,
+      updatedAt: at,
+      deletedAt: null,
+      taskId,
+      path,
+      anchor: { unit: "block", exact: "the plan", prefix: null, suffix: null },
+      resolvedAt: null,
+      resolvedBy: null,
+    })),
+    comments: comments.map(({ id, threadId, deletedAt = null }) => ({
+      id,
+      owner: `${owner}-colleague`,
+      visibility: "organization",
+      createdAt: at,
+      updatedAt: at,
+      deletedAt,
+      threadId,
+      body: "Have a look.",
+      editedAt: null,
+    })),
+    places: sharedTasks(threads.map(({ taskId }) => taskId)),
+  });
 }

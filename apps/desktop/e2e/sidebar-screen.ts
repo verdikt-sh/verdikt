@@ -1,11 +1,20 @@
 import type { Locator, Page } from "@playwright/test";
 
+const WAITING = String.raw`, \d.*`;
+
 function escaped(text: string): string {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 }
 
 export function onOrOff(title: string): RegExp {
-  return new RegExp(`^${escaped(title)}(?:, (?:off|paused))?$`, "u");
+  return new RegExp(
+    `^${escaped(title)}(?:, (?:off|paused))?(?:${WAITING})?$`,
+    "u",
+  );
+}
+
+export function withoutWaiting(name: string): string {
+  return name.replace(new RegExp(`${WAITING}$`, "u"), "");
 }
 
 export function sidebarTaskRow(page: Page, title: string): Locator {

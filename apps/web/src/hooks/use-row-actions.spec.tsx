@@ -32,6 +32,7 @@ const host = vi.hoisted(() => ({
   copy: vi.fn<(text: string) => Promise<void>>(),
   archiveSession: vi.fn<(input: unknown) => Promise<unknown>>(),
   putDown: vi.fn<(input: unknown) => Promise<unknown>>(),
+  markAllRead: vi.fn<(input: unknown) => Promise<unknown>>(),
   notifyUndoable: vi.fn<(code: string, options: unknown) => () => void>(),
   notify: vi.fn<(code: string, values?: Record<string, string>) => void>(),
   notifySaveRefused: vi.fn<() => void>(),
@@ -63,6 +64,10 @@ vi.mock("~/lib/host", async () => {
       openTask: (input: unknown) => host.openTask(input),
     },
     team: { putDown: (input: unknown) => host.putDown(input) },
+    comment: {
+      listUnread: () => new Promise(() => undefined),
+      markAllRead: (input: unknown) => host.markAllRead(input),
+    },
     script: { get: () => host.list() },
     claudeCode: { models: () => host.list() },
   };
@@ -157,6 +162,7 @@ function runner(context: Partial<RowContext> = {}) {
           shownSessionId: null,
           statusOf: (listed) => listed.status,
           runningOf: () => undefined,
+          unreadCommentsOf: () => 0,
           surface: "row-menu",
           openIn: null,
           ...context,
@@ -234,6 +240,33 @@ it("turns a task that is off back on and says it is turning on", async () => {
     });
   });
   expect(host.notify).toHaveBeenCalledWith("TASK.TURNING_ON");
+});
+
+it("marks every comment of a task read on the host, from its row", async () => {
+  host.markAllRead.mockResolvedValue(null);
+  const { run } = runner({ unreadCommentsOf: () => 2 });
+
+  let ran: Run | undefined;
+  act(() => {
+    ran = run(taskTarget("on"), "mark-comments-read");
+  });
+
+  expect(ran).toEqual({ kind: "ran" });
+  await vi.waitFor(() => {
+    expect(host.markAllRead).toHaveBeenCalledWith({
+      taskId: TASK_ID,
+      path: null,
+    });
+  });
+});
+
+it("marks nothing read on a task with no unread comment", () => {
+  const { run } = runner();
+
+  expect(run(taskTarget("on"), "mark-comments-read")).toEqual({
+    kind: "refused",
+  });
+  expect(host.markAllRead).not.toHaveBeenCalled();
 });
 
 it("resumes a paused task, whose launch is stopped, by turning it on so launch runs again", async () => {

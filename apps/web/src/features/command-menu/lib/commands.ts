@@ -28,6 +28,7 @@ import {
   type RowAction,
   type RowContext,
   rowActions,
+  NO_UNREAD_COMMENTS,
   rowContextOf,
   type RowTarget,
 } from "~/lib/row-actions";
@@ -75,7 +76,12 @@ const NEW_TASK: CreateRow = {
 };
 
 const RESTING_ROW_CONTEXT: RowContext = rowContextOf(
-  { surface: "command-menu", shownSessionId: null, openIn: null },
+  {
+    surface: "command-menu",
+    shownSessionId: null,
+    openIn: null,
+    unreadCommentsOf: NO_UNREAD_COMMENTS,
+  },
   null,
 );
 

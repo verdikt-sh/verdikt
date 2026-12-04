@@ -14,6 +14,7 @@ import { fileName } from "~/features/reader/lib/file-path";
 type TabBarProps = TabGestures & {
   tabs: readonly string[];
   doc: string | null;
+  unreadComments: ReadonlyMap<string, number>;
   onMove: (path: string, index: number) => void;
 };
 
@@ -63,6 +64,7 @@ function LiftedTab({ drag }: { drag: TabDrag }) {
 export function TabBar({
   tabs,
   doc,
+  unreadComments,
   onClose,
   onMove,
   onOpenFullPage,
@@ -94,6 +96,7 @@ export function TabBar({
             path={path}
             shown={path === doc}
             lifted={path === drag.dragging}
+            unread={(unreadComments.get(path) ?? 0) > 0}
             onPointerDown={drag.tabProps(path).onPointerDown}
             onClose={onClose}
             onOpenFullPage={onOpenFullPage}

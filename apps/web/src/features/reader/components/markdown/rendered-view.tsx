@@ -76,6 +76,7 @@ type RenderedViewProps = {
   targets: ResolvedPaths;
   marks: readonly AnchorMark[];
   selected: string | null;
+  unread: ReadonlySet<string>;
   draft: AnchorCapture | null;
   onSelect: ((threadId: string | null) => void) | null;
   onCapture: ((capture: AnchorCapture | null) => void) | null;
@@ -195,6 +196,7 @@ export function RenderedView({
   targets,
   marks,
   selected,
+  unread,
   draft,
   onSelect,
   onCapture,
@@ -375,6 +377,7 @@ export function RenderedView({
       threads,
       chosen,
       selected,
+      unread,
     });
     return (
       <BlockRow

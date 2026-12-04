@@ -5,15 +5,32 @@ import { Button } from "~/components/ui/button";
 type LineLeadProps = {
   line: number;
   count: number;
+  unread: boolean;
   open: boolean;
   onToggle: () => void;
 };
 
-function labelOf({ line, count }: { line: number; count: number }): string {
-  return `${count} ${count === 1 ? "comment" : "comments"} on line ${line}`;
+function labelOf({
+  line,
+  count,
+  unread,
+}: {
+  line: number;
+  count: number;
+  unread: boolean;
+}): string {
+  const label = `${count} ${count === 1 ? "comment" : "comments"} on line ${line}`;
+  return unread ? `${label}, unread` : label;
 }
 
-export function LineLead({ line, count, open, onToggle }: LineLeadProps) {
+export function LineLead({
+  line,
+  count,
+  unread,
+  open,
+  onToggle,
+}: LineLeadProps) {
+  const variant = unread ? "unread" : "ghost-muted";
   return (
     <>
       <span
@@ -28,10 +45,11 @@ export function LineLead({ line, count, open, onToggle }: LineLeadProps) {
           className="absolute top-px left-2 select-none"
         >
           <Button
-            variant="ghost-muted"
+            variant={variant}
             size="xs"
             className="h-[18px] min-w-[18px]"
-            aria-label={labelOf({ line, count })}
+            data-unread={unread || undefined}
+            aria-label={labelOf({ line, count, unread })}
             aria-expanded={open}
             onClick={onToggle}
           >
