@@ -8,7 +8,6 @@ import {
   type DocumentOwner,
 } from "~/components/app-shell/comment-surface";
 import { FindBar } from "~/components/find-bar";
-import { SelectionBubble } from "~/components/ui/selection-bubble";
 import { useFileContent } from "~/features/reader/api/file.queries";
 import { CodeReader } from "~/features/reader/components/code-reader";
 import { FindButton } from "~/features/reader/components/find/find-button";
@@ -24,6 +23,7 @@ import {
 } from "~/features/reader/components/header/reader-header";
 import { HtmlReader } from "~/features/reader/components/html-reader";
 import { MarkdownReader } from "~/features/reader/components/markdown-reader";
+import { CommentBubble } from "~/features/reader/components/panel/comment-bubble";
 import { useCommentsSlot } from "~/features/reader/components/panel/comments-slot";
 import { FileNotShown } from "~/features/reader/components/panel/file-not-shown";
 import { HeaderComments } from "~/features/reader/components/panel/header-comments";
@@ -178,7 +178,7 @@ function CommentedBody({
   const selected = useSelectedThread(key);
   const draft = useCommentDraft(key);
   const sent = useSentThread(key);
-  const { select, compose, placed: confirmPlaced } = useCommentViewActions();
+  const { select, placed: confirmPlaced } = useCommentViewActions();
   const bubble = useSelectionBubble();
   const [placed, setPlaced] = useState<ReadonlyMap<
     string,
@@ -211,17 +211,13 @@ function CommentedBody({
           selectedOutdated: selected !== null && placed?.get(selected) === null,
         }}
       />
-      <SelectionBubble
-        anchor={body.shown && draft === null ? bubble.anchor : null}
-        onPress={() => {
-          if (bubble.capture === null) return;
-          compose(key, bubble.capture);
-          bubble.onCapture(null);
-          document.getSelection()?.removeAllRanges();
-        }}
-      >
-        Comment
-      </SelectionBubble>
+      <CommentBubble
+        taskId={taskId}
+        path={path}
+        docKey={key}
+        bubble={bubble}
+        hidden={!body.shown || draft !== null}
+      />
       <CommentSurfaceProvider
         value={{
           taskId,

@@ -411,12 +411,12 @@ it("only says a thread was refused when another thread was opened since", async 
   expect(within(under).getByRole("article")).toBeInTheDocument();
 });
 
-it("drops the draft on Cancel", () => {
+it("drops the draft on Close", () => {
   composeDraft();
   render(surfaceOf());
   const { result } = renderHook(() => useCommentDraft(KEY));
 
-  fireEvent.click(within(under).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(within(under).getByRole("button", { name: "Close" }));
 
   expect(result.current).toBeNull();
   expect(within(under).queryByRole("group")).not.toBeInTheDocument();

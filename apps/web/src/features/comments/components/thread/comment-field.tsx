@@ -19,6 +19,7 @@ type CommentFieldProps = {
   placeholder: string;
   submit: string;
   focusOnMount?: boolean;
+  cancelButton?: boolean;
   onSubmit: (body: string) => void;
   onCancel?: () => void;
   ref?: React.Ref<HTMLTextAreaElement | null>;
@@ -35,6 +36,7 @@ export function CommentField({
   placeholder,
   submit,
   focusOnMount = false,
+  cancelButton = true,
   onSubmit,
   onCancel,
   ref,
@@ -101,14 +103,16 @@ export function CommentField({
       {open ? (
         <InputGroupAddon align="block-end" className="justify-end">
           <div className="flex items-center gap-1">
-            <Button
-              variant="ghost-muted"
-              size="xs"
-              onMouseDown={keepFocus}
-              onClick={cancel}
-            >
-              Cancel
-            </Button>
+            {cancelButton ? (
+              <Button
+                variant="ghost-muted"
+                size="xs"
+                onMouseDown={keepFocus}
+                onClick={cancel}
+              >
+                Cancel
+              </Button>
+            ) : null}
             <Button
               size="xs"
               aria-label={submit}

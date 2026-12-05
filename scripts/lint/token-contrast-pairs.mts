@@ -108,7 +108,7 @@ export const HOVER_PAIRS: readonly HoverPair[] = [
   ["sidebar-foreground", "sidebar-accent", "sidebar", null, TEXT],
   ["sidebar-foreground", "sidebar-accent/60", "sidebar", null, TEXT],
   ["foreground", "foreground/10", null, null, NON_TEXT],
-  ["background", "foreground/90", null, null, TEXT],
+  ["background", "background/15", "foreground", null, TEXT],
 ];
 export const CROSS_PAIRS: readonly Pair[] = [
   ...INKS.flatMap((foreground) =>

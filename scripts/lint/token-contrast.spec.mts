@@ -130,7 +130,7 @@ describe("token-contrast pairs", () => {
         `${foreground}/${background}/${target}`,
     );
     assert.deepEqual(pairs.toSorted(), [
-      `background/foreground/90/${TEXT}`,
+      `background/background/15/${TEXT}`,
       `card-foreground/card/${TEXT}`,
       `foreground/background/${TEXT}`,
       `foreground/foreground/10/${NON_TEXT}`,

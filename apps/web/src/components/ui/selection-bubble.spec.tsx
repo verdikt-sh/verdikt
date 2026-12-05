@@ -1,7 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Check, MessageSquarePlus } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { SelectionBubble } from "~/components/ui/selection-bubble";
+import {
+  SelectionBubble,
+  SelectionBubbleAction,
+  SelectionBubbleSeparator,
+} from "~/components/ui/selection-bubble";
 
 const outside: HTMLElement[] = [];
 
@@ -17,8 +22,13 @@ afterEach(() => {
 describe("SelectionBubble", () => {
   it("shows nothing without an anchor", () => {
     render(
-      <SelectionBubble anchor={null} onPress={() => undefined}>
-        Comment
+      <SelectionBubble anchor={null}>
+        <SelectionBubbleAction
+          icon={MessageSquarePlus}
+          onPress={() => undefined}
+        >
+          Comment
+        </SelectionBubbleAction>
       </SelectionBubble>,
     );
     expect(
@@ -26,7 +36,7 @@ describe("SelectionBubble", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("offers its action over the selection and keeps the selection on press", () => {
+  it("offers its actions over the selection and keeps the selection on press", () => {
     const paragraph = document.createElement("p");
     paragraph.textContent = "We limit every token.";
     outside.push(paragraph);
@@ -38,18 +48,31 @@ describe("SelectionBubble", () => {
     act(() => {
       document.getSelection()?.setBaseAndExtent(text, 3, text, 8);
     });
-    const onPress = vi.fn<() => void>();
+    const comment = vi.fn<() => void>();
+    const approve = vi.fn<() => void>();
 
     render(
-      <SelectionBubble anchor={{ rect, context: paragraph }} onPress={onPress}>
-        Comment
+      <SelectionBubble anchor={{ rect, context: paragraph }}>
+        <SelectionBubbleAction icon={MessageSquarePlus} onPress={comment}>
+          Comment
+        </SelectionBubbleAction>
+        <SelectionBubbleSeparator />
+        <SelectionBubbleAction icon={Check} onPress={approve}>
+          Approve
+        </SelectionBubbleAction>
       </SelectionBubble>,
     );
-    const button = screen.getByRole("button", { name: "Comment" });
+    const commentButton = screen.getByRole("button", { name: "Comment" });
+    const approveButton = screen.getByRole("button", { name: "Approve" });
 
-    expect(fireEvent.mouseDown(button)).toBe(false);
-    fireEvent.click(button);
-    expect(onPress).toHaveBeenCalledOnce();
+    expect(fireEvent.mouseDown(commentButton)).toBe(false);
+    expect(fireEvent.mouseDown(approveButton)).toBe(false);
+    fireEvent.click(commentButton);
+    expect(comment).toHaveBeenCalledOnce();
+    expect(approve).not.toHaveBeenCalled();
+    fireEvent.click(approveButton);
+    expect(approve).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole("button")).toHaveLength(2);
     expect(document.getSelection()?.toString()).toBe("limit");
   });
 });

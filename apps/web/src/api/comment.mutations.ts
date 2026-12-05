@@ -59,6 +59,12 @@ type Created = {
   refused: CreateRefused;
 };
 
+type Approved = {
+  thread: CommentThread;
+  comment: Comment;
+  refused: Refused;
+};
+
 type EditedBody = RemovedComment & { body: string };
 
 type ThreadRef = { threadId: string };
@@ -67,6 +73,7 @@ type Carried<TInput> = TInput & { refused: Refused };
 
 type CommentWrites = {
   create: (thread: NewThread, refused: CreateRefused) => string;
+  createResolved: (thread: NewThread, refused: Refused) => void;
   reply: (reply: NewReply, refused: Refused) => void;
   edit: (edit: EditedBody, refused: Refused) => void;
   remove: (comment: RemovedComment, refused: Refused) => void;
@@ -125,6 +132,25 @@ function stamp(): string {
   return new Date().toISOString();
 }
 
+function threadOf({
+  document,
+  anchor,
+  comment,
+}: {
+  document: CommentDocument;
+  anchor: CommentAnchor;
+  comment: Comment;
+}): CommentThread {
+  return {
+    id: createUuidV7(),
+    ...document,
+    anchor,
+    createdAt: comment.createdAt,
+    resolvedAt: null,
+    comments: [],
+  };
+}
+
 function commentOf({
   body,
   author,
@@ -162,6 +188,28 @@ export function useCommentWrites(taskId: string, path: string): CommentWrites {
     onError: (error, { thread, refused }) => {
       refused.onError(error, thread.id);
     },
+  });
+  const { mutate: createResolved } = useMutation({
+    ...threadWrite<Approved>(write)({
+      call: async ({ thread, comment }) => {
+        await orpc.comment.createThread.call({
+          id: thread.id,
+          taskId,
+          path,
+          anchor: thread.anchor,
+          comment: { id: comment.id, body: comment.body },
+        });
+        await orpc.comment.resolve.call({ threadId: thread.id });
+      },
+      apply: (list, { thread, comment }) =>
+        withThread(list, {
+          ...thread,
+          resolvedAt: thread.createdAt,
+          comments: [comment],
+        }),
+      revert: (list, { input }) => withoutThread(list, input.thread.id),
+    }),
+    onError: refuse,
   });
   const { mutate: reply } = useMutation(
     threadWrite<Reply>(write)({
@@ -234,17 +282,14 @@ export function useCommentWrites(taskId: string, path: string): CommentWrites {
     },
     create: ({ anchor, body, author }, refused) => {
       const comment = commentOf({ body, author });
-      const thread = {
-        id: createUuidV7(),
-        taskId,
-        path,
-        anchor,
-        createdAt: comment.createdAt,
-        resolvedAt: null,
-        comments: [],
-      };
+      const thread = threadOf({ document: write.document, anchor, comment });
       create({ thread, comment, refused });
       return thread.id;
+    },
+    createResolved: ({ anchor, body, author }, refused) => {
+      const comment = commentOf({ body, author });
+      const thread = threadOf({ document: write.document, anchor, comment });
+      createResolved({ thread, comment, refused });
     },
     reply: ({ threadId, body, author }, refused) => {
       reply({ threadId, comment: commentOf({ body, author }) }, refused);
