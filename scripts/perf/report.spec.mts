@@ -190,7 +190,7 @@ test("marks a size past 1 % of growth and a time past 20 % as worse", () => {
   );
 });
 
-test("writes a comment with one table per group, no budget column, the worse figures named above, and the jobs' results", () => {
+test("writes the report of a run on main with one table per group, no budget column, the worse figures named above, and the jobs' results", () => {
   const comparisons = compare(
     benchmarkOf([
       {
@@ -222,21 +222,22 @@ test("writes a comment with one table per group, no budget column, the worse fig
     runUrl: "https://example.test/run",
   });
 
-  assert.ok(markdown.startsWith("<!-- verdikt-perf -->\n"));
+  assert.ok(markdown.startsWith("### Performance and size\n"));
+  assert.doesNotMatch(markdown, /<!--/u);
   assert.match(
     markdown,
-    /compared with `main`: a size with its last run, any other figure with the median of its last 5 runs\. Nothing here blocks\./u,
+    /Measured on `main` at abc123, after the merge, and compared with the runs of `main` before it: a size with its last run, any other figure with the median of its last 5 runs\. Nothing here blocks\./u,
   );
   assert.doesNotMatch(markdown, /budget/iu);
   assert.doesNotMatch(markdown, /not measured/u);
   assert.match(
     markdown,
-    /\*\*Worse than `main` beyond noise:\*\* JS \(\+20 %\)\./u,
+    /\*\*Worse than before beyond noise:\*\* JS \(\+20 %\)\./u,
   );
   assert.match(markdown, /#### Sizes[\s\S]*#### Desktop times/u);
   assert.match(
     markdown,
-    /#### Sizes\n\n\| Measure \| This change \| `main` \| Change \| \|\n/u,
+    /#### Sizes\n\n\| Measure \| This run \| Before \| Change \| \|\n/u,
   );
   assert.match(
     markdown,
@@ -244,7 +245,7 @@ test("writes a comment with one table per group, no budget column, the worse fig
   );
   assert.match(
     markdown,
-    /#### Desktop times\n\n\| Measure \| This change \| `main` \| Change \| Last 5 runs of `main` \| \|\n/u,
+    /#### Desktop times\n\n\| Measure \| This run \| Before \| Change \| Last 5 runs before \| \|\n/u,
   );
   assert.match(
     markdown,
@@ -311,7 +312,7 @@ test("marks a count that rose from zero on main as worse, and keeps zero to zero
 
   assert.match(
     markdown,
-    /\*\*Worse than `main` beyond noise:\*\* Long tasks \(from 0\)\./u,
+    /\*\*Worse than before beyond noise:\*\* Long tasks \(from 0\)\./u,
   );
   assert.match(
     markdown,
