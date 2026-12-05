@@ -28,6 +28,10 @@ import {
   TASK_LIST,
   type TaskListPort,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
+import {
+  type TaskOrigin,
+  TaskOriginService,
+} from "@repo/core/modules/task/services/task-origin/task-origin.service";
 import { TaskOutboxService } from "@repo/core/modules/task/services/task-outbox/task-outbox.service";
 import {
   type MemberTaskState,
@@ -39,7 +43,13 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export type { CreateTaskProps } from "@repo/core/modules/task/commands/create-task/create-task.command";
 
-export type { CreateTaskOptions, MemberTaskState, PickedUpTask, PickUpInput };
+export type {
+  CreateTaskOptions,
+  MemberTaskState,
+  PickedUpTask,
+  PickUpInput,
+  TaskOrigin,
+};
 
 export type { TaskArchive, TaskResponseDto, TaskState };
 
@@ -90,6 +100,7 @@ export class TaskService implements OnApplicationBootstrap {
     private readonly outbox: TaskOutboxService,
     private readonly creation: TaskCreationService,
     private readonly pickUps: TaskPickUpService,
+    private readonly origins: TaskOriginService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "task" });
@@ -110,6 +121,10 @@ export class TaskService implements OnApplicationBootstrap {
     options: CreateTaskOptions,
   ): Promise<TaskResponseDto> {
     return this.creation.create(props, options);
+  }
+
+  public originOf(taskId: string): Promise<TaskOrigin | null> {
+    return this.origins.originOf(taskId);
   }
 
   public pickUp(input: PickUpInput): Promise<TaskResponseDto> {

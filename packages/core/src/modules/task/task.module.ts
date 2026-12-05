@@ -33,6 +33,7 @@ import {
   TASK_LIST,
   type TaskListPort,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
+import { TaskOriginService } from "@repo/core/modules/task/services/task-origin/task-origin.service";
 import { TaskOutboxService } from "@repo/core/modules/task/services/task-outbox/task-outbox.service";
 import { TaskPickUpService } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
 import { TaskSessionTitleService } from "@repo/core/modules/task/services/task-session-title/task-session-title.service";
@@ -88,6 +89,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     TaskOrderDomainService,
     TaskOutboxService,
     TaskCreationService,
+    TaskOriginService,
     TaskPickUpService,
     TaskService,
     ListTasksQueryHandler,

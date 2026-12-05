@@ -31,6 +31,7 @@ export default defineConfig({
         "test/**/*.e2e.spec.ts",
         "src/conversations/commands/append-conversation-chunk/append-conversation-chunk.command-handler.spec.ts",
         "src/conversations/database/conversation-copy.repository.spec.ts",
+        "src/frictions/commands/report-frictions/report-frictions.command-handler.spec.ts",
         "src/sync/adapters/change-feed/change-feed-contract.adapter.spec.ts",
       ],
       perf: ["test/boot-budget.spec.ts"],

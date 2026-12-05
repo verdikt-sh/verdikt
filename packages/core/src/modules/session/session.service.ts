@@ -10,7 +10,6 @@ import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.se
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import {
   SESSION_REPOSITORY,
@@ -48,6 +47,7 @@ import type {
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
@@ -138,7 +138,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly reports: SessionStatusReportService,
     private readonly screens: SessionScreenService,
     private readonly views: SessionViewService,
-    private readonly plugins: OrganisationPluginService,
+    private readonly plugins: SessionPluginsService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session" });
@@ -330,12 +330,14 @@ export class SessionService implements OnApplicationBootstrap {
       fastMode: session.fastMode,
     });
     const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
-    const [hooks, plugin] = await Promise.all([
+    const [hooks, pluginDirs] = await Promise.all([
       this.hooks.open(sessionId, {
         taskId: session.taskId,
         stepIndex: session.stepIndex,
+        model: session.model,
+        claudeCodeVersion: accepted.version,
       }),
-      this.plugins.folder(),
+      this.plugins.folders(),
     ]);
     return {
       taskId: session.taskId,
@@ -346,7 +348,7 @@ export class SessionService implements OnApplicationBootstrap {
         hooksUrl: hooks?.url ?? null,
         theme: accepted.theme,
         lockedFolder,
-        pluginDir: plugin?.path ?? null,
+        pluginDirs,
       }),
       env: hooks?.env ?? {},
     };

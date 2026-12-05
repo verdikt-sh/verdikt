@@ -559,6 +559,24 @@ describe("DatabaseMigrator", () => {
       await expect(insert("u-2")).rejects.toThrow(/UNIQUE/u);
     });
 
+    it("creates the friction uploads as a STRICT table, one per member of an organisation", async () => {
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+      const insert = (id: string) =>
+        sql`insert into friction_upload (id, org_id, owner, "offset", created_at, updated_at) values (${id}, 'org-1', 'me', 0, 'a', 'b')`.execute(
+          db,
+        );
+
+      const { rows } = await sql<{
+        strict: number;
+      }>`select strict from pragma_table_list where name = 'friction_upload'`.execute(
+        db,
+      );
+      await insert("u-1");
+
+      expect(rows).toEqual([{ strict: 1 }]);
+      await expect(insert("u-2")).rejects.toThrow(/UNIQUE/u);
+    });
+
     it("creates the last screens of sessions as a STRICT table, one per session, indexed by task", async () => {
       await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
       const insert = (taskId: string) =>

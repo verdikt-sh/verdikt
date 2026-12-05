@@ -177,6 +177,23 @@ export type PutConversationChunkRefusal =
 
 export type SentConversationChunk = "stored" | PutConversationChunkRefusal;
 
+export type FrictionUpload = {
+  id: string;
+  reportedAt: string;
+  sentence: string;
+  taskId: string;
+  sessionId: string;
+  repo: { name: string; remote: string | null };
+  model: string;
+  claudeCodeVersion: string | null;
+};
+
+export type FrictionsStored = { stored: number };
+
+export type PutFrictionsRefusal = "invalid";
+
+export type SentFrictions = FrictionsStored | PutFrictionsRefusal;
+
 export type PokeClosure = "signed-out" | "refused" | "lost" | "unreachable";
 
 export interface PokeListener {
@@ -260,4 +277,9 @@ export interface ServerApiPort {
     session: SessionKey,
     chunk: ConversationChunkUpload,
   ): Promise<ServerAnswer<null, PutConversationChunkRefusal>>;
+
+  putFrictions(
+    session: SessionKey,
+    frictions: readonly FrictionUpload[],
+  ): Promise<ServerAnswer<FrictionsStored, PutFrictionsRefusal>>;
 }

@@ -1,6 +1,7 @@
 import { ofType } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ProcessService } from "@repo/core/modules/process/process.service";
+import { AGENT_PLUGIN_PORT } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.port";
 import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
@@ -327,7 +328,12 @@ describe("SessionService", () => {
           "--",
           "Fix the login\nIt fails on Safari.",
         ],
-        env: { VERDIKT_HOOK_TOKEN: expect.stringMatching(/^[\w-]{43}$/u) },
+        env: {
+          VERDIKT_HOOK_TOKEN: expect.stringMatching(/^[\w-]{43}$/u),
+          VERDIKT_HOOK_URL: expect.stringMatching(
+            /^http:\/\/127\.0\.0\.1:\d+$/u,
+          ),
+        },
       });
       expect(start.args[1]).not.toBe(FIRST);
     });
@@ -733,6 +739,46 @@ describe("SessionService", () => {
           args.indexOf("--plugin-dir") + 2,
         ),
       ).toEqual(["--plugin-dir", PLUGIN_CLONE]);
+    });
+  });
+
+  describe("with the app's executable known", () => {
+    const EXECUTABLE = "/Applications/Verdikt.app/Contents/MacOS/Verdikt";
+
+    it("hands Claude Code the agent plugin after the organisation plugin, so the agent can run verdikt", async () => {
+      bed = await bootTaskCreation({
+        plugin: { namespace: "northwind" },
+        env: { VERDIKT_AGENT_COMMAND_EXECUTABLE: EXECUTABLE },
+      });
+      sessions = bed.module.get(SessionService);
+      await sessions.create(newSession());
+
+      const { args } = await sessions.startOf(FIRST);
+
+      const dirs = args.flatMap((arg, index) =>
+        arg === "--plugin-dir" ? [args[index + 1]] : [],
+      );
+      expect(dirs).toEqual([
+        PLUGIN_CLONE,
+        expect.stringMatching(/agent-plugin$/),
+      ]);
+    });
+
+    it("starts the session without the agent plugin when it cannot be written, and logs it", async () => {
+      await boot([
+        {
+          provide: AGENT_PLUGIN_PORT,
+          useValue: { ensure: () => Promise.reject(new Error("disk full")) },
+        },
+      ]);
+      await sessions.create(newSession());
+
+      const { args } = await sessions.startOf(FIRST);
+
+      expect(args).not.toContain("--plugin-dir");
+      expect(bed.logger.messages("warn")).toContain(
+        "the agent plugin could not be written",
+      );
     });
   });
 

@@ -133,6 +133,7 @@ ${RUN_COMMAND}`,
     expect(env.get("NODE_OPTIONS")).toBe("--no-warnings");
     expect(env.get("ELECTRON_RUN_AS_NODE")).toBeUndefined();
     expect(env.get("VERDIKT_RESOLVING_ENVIRONMENT")).toBeUndefined();
+    expect(env.get("VERDIKT_AGENT_COMMAND_EXECUTABLE")).toBeUndefined();
     expect(filesHolding(at.userData, "from-the-zshrc")).toEqual([]);
   });
 

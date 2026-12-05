@@ -5,6 +5,7 @@ import { accessMiddleware, signedInMiddleware } from "~/rpc/access.middleware";
 import { conversationsRouter } from "~/rpc/conversations.router";
 import { documentsRouter } from "~/rpc/documents.router";
 import { exceptionMiddleware } from "~/rpc/exception.middleware";
+import { frictionsRouter } from "~/rpc/frictions.router";
 import {
   toAccount,
   toGetAccountQuery,
@@ -186,4 +187,5 @@ export const serverRouter = os.router({
   },
   documents: documentsRouter,
   conversations: conversationsRouter,
+  frictions: frictionsRouter,
 });

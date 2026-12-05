@@ -5,6 +5,13 @@ import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
+import { FAKE_AGENT_PLUGIN_FOLDER } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
+import {
+  AGENT_PLUGIN_PORT,
+  type AgentPluginPort,
+} from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.port";
+import { FakeAgentPluginAdapter } from "@repo/core/modules/session/adapters/agent-plugin/fake-agent-plugin.adapter";
+import { FileAgentPluginAdapter } from "@repo/core/modules/session/adapters/agent-plugin/file-agent-plugin.adapter";
 import {
   CONVERSATION_STORE_PORT,
   type ConversationStorePort,
@@ -31,6 +38,7 @@ import { SESSION_DB } from "@repo/core/modules/session/database/session.tables";
 import { SessionRepository } from "@repo/core/modules/session/database/session/session.repository";
 import { SESSION_REPOSITORY } from "@repo/core/modules/session/database/session/session.repository.port";
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
+import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
 import { SessionEventPayloadDomainService } from "@repo/core/modules/session/domain/services/session-event-payload/session-event-payload.domain-service";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
@@ -44,6 +52,7 @@ import {
 } from "@repo/core/modules/session/services/session-event-log/session-event-log.config";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
 import {
   DEFAULT_REPLY_FINISH_TIMINGS,
@@ -90,6 +99,22 @@ import { SessionService } from "@repo/core/modules/session/session.service";
       inject: [CoreConfigService],
     },
     {
+      provide: AGENT_PLUGIN_PORT,
+      useFactory: (config: CoreConfigService): AgentPluginPort => {
+        const executable = config.getAgentCommandExecutable();
+        return config.getAdapterMode() === "fake"
+          ? new FakeAgentPluginAdapter({
+              folder: FAKE_AGENT_PLUGIN_FOLDER,
+              executable,
+            })
+          : new FileAgentPluginAdapter({
+              folder: join(dirname(config.getSqlitePath()), "agent-plugin"),
+              executable,
+            });
+      },
+      inject: [CoreConfigService],
+    },
+    {
       provide: CONVERSATION_STORE_PORT,
       useFactory: (config: CoreConfigService): ConversationStorePort =>
         config.getAdapterMode() === "fake"
@@ -104,6 +129,8 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionStatusDomainService,
     SessionEventPayloadDomainService,
     SessionAskDomainService,
+    FrictionSentenceDomainService,
+    SessionPluginsService,
     SessionWriteService,
     SessionEventLogService,
     SessionStatusService,

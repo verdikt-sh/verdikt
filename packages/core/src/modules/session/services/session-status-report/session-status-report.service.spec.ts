@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import {
   HOOK_RECEIVER_PORT,
+  type HookListeners,
   type OnHookReport,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import {
@@ -32,9 +33,9 @@ const BOTH_WINDOWS_PASSED_MS = 320;
 class LateHookReceiver extends FakeHookReceiverAdapter {
   public report: OnHookReport = () => undefined;
 
-  public override listen(onReport: OnHookReport): Promise<string> {
-    this.report = onReport;
-    return super.listen(onReport);
+  public override listen(listeners: HookListeners): Promise<string> {
+    this.report = listeners.onReport;
+    return super.listen(listeners);
   }
 }
 

@@ -10,10 +10,8 @@ import {
   ServerMemberGoneException,
   ServerNotAllowedException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
-import {
-  type Refusals,
-  ServerService,
-} from "@repo/core/modules/server/server.service";
+import type { Refusals } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
+import { ServerService } from "@repo/core/modules/server/server.service";
 import {
   type DirectoryAccess,
   MemberDirectoryService,

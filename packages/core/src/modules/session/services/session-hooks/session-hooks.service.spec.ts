@@ -14,6 +14,7 @@ import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
+import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
@@ -534,6 +535,82 @@ describe("SessionHooksService, with the real receiver", () => {
       await vi.waitFor(async () => {
         await expect(storedConversationFile()).resolves.toBeNull();
       });
+    });
+  });
+
+  async function report(
+    text: string,
+    token: string = start.env.VERDIKT_HOOK_TOKEN ?? "",
+  ): Promise<{ status: number; message: string }> {
+    const answer = await fetch(`${start.env.VERDIKT_HOOK_URL ?? ""}/friction`, {
+      method: "POST",
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        authorization: `Bearer ${token}`,
+      },
+      body: text,
+    });
+    return { status: answer.status, message: await answer.text() };
+  }
+
+  describe("a friction the agent reports", () => {
+    let frictions: FrictionReportedEvent[];
+
+    beforeEach(async () => {
+      await boot(new NodeHttpHookReceiverAdapter());
+      frictions = [];
+      bed.events.pipe(ofType(FrictionReportedEvent)).subscribe((event) => {
+        frictions.push(event);
+      });
+      await sessions.start({ sessionId: SESSION }, (given) => {
+        start = given;
+        return Promise.resolve(null);
+      });
+    });
+
+    it("gives the session the receiver's address beside its token", () => {
+      expect(start.env.VERDIKT_HOOK_URL).toMatch(
+        /^http:\/\/127\.0\.0\.1:\d+$/u,
+      );
+      expect(start.env.VERDIKT_HOOK_TOKEN).toEqual(expect.any(String));
+    });
+
+    it("publishes the sentence with the task, the session, the model and the Claude Code version the session started with", async () => {
+      await expect(
+        report("  pnpm test:one ignores the file filter\n"),
+      ).resolves.toEqual({
+        status: 204,
+        message: "",
+      });
+
+      expect(frictions.map(({ friction }) => friction)).toEqual([
+        {
+          taskId: TASK,
+          sessionId: SESSION,
+          sentence: "pnpm test:one ignores the file filter",
+          reportedAt: bed.clock.now(),
+          model: "opus",
+          claudeCodeVersion: "2.4.1",
+        },
+      ]);
+    });
+
+    it("refuses an empty sentence with a message for the agent, and publishes nothing", async () => {
+      await expect(report(" ")).resolves.toEqual({
+        status: 400,
+        message: "Write the friction in one sentence.",
+      });
+      expect(frictions).toEqual([]);
+    });
+
+    it("refuses the friction of a claude that ended", async () => {
+      const token = start.env.VERDIKT_HOOK_TOKEN ?? "";
+      await sessions.ended(SESSION, { code: 0, signal: null, error: null });
+
+      await expect(report("slow", token)).resolves.toMatchObject({
+        status: 403,
+      });
+      expect(frictions).toEqual([]);
     });
   });
 

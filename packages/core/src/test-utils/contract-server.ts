@@ -21,6 +21,7 @@ import {
 } from "@repo/core/test-utils/contract-server-answers";
 import { conversationsRouterOf } from "@repo/core/test-utils/contract-server-conversations";
 import { documentsRouterOf } from "@repo/core/test-utils/contract-server-documents";
+import { frictionsRouterOf } from "@repo/core/test-utils/contract-server-frictions";
 import { SERVER_API_PREFIX, serverContract } from "@repo/server-contract/index";
 import {
   APP_VERSION_HEADER,
@@ -279,6 +280,7 @@ function routerOf(api: ServerApiPort) {
     },
     documents: documentsRouterOf(api),
     conversations: conversationsRouterOf(api),
+    frictions: frictionsRouterOf(api),
   });
 }
 

@@ -2,8 +2,13 @@ import { Injectable } from "@nestjs/common";
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import type {
   CommonRefusal,
+  DocumentContent,
   PutConversationChunkRefusal,
+  PutDocumentRefusal,
+  PutFrictionsRefusal,
+  ReadDocumentRefusal,
   SentConversationChunk,
+  SentFrictions,
   ServerAnswer,
   SignInRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
@@ -30,6 +35,21 @@ export const CONVERSATION_CHUNK_REFUSALS: Refusals<
   conflict: () => ({ value: "conflict" }),
   "store-full": () => ({ value: "store-full" }),
 };
+
+export const DOCUMENT_UPLOAD_REFUSALS: Refusals<boolean, PutDocumentRefusal> = {
+  "hash-mismatch": () => ({ value: false }),
+  "not-text": () => ({ value: false }),
+};
+
+export const FRICTIONS_REFUSALS: Refusals<SentFrictions, PutFrictionsRefusal> =
+  {
+    invalid: () => ({ value: "invalid" }),
+  };
+
+export const DOCUMENT_READ_REFUSALS: Refusals<
+  DocumentContent | null,
+  ReadDocumentRefusal
+> = { "document-gone": () => ({ value: null }) };
 
 export type Failure<Refusal extends string> = Exclude<
   ServerAnswer<unknown, Refusal>,

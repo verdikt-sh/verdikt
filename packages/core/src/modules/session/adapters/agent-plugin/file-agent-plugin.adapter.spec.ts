@@ -1,0 +1,212 @@
+import { execFile } from "node:child_process";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+
+import {
+  AGENT_COMMAND_USAGE,
+  ENDED_SESSION_MESSAGE,
+  OUTSIDE_SESSION_MESSAGE,
+  REPORTED_MESSAGE,
+  UNREACHABLE_MESSAGE,
+} from "@repo/core/modules/session/adapters/agent-plugin/agent-command-script.template";
+import {
+  AGENT_COMMAND_PATH,
+  AGENT_COMMAND_SCRIPT_PATH,
+} from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
+import { FileAgentPluginAdapter } from "@repo/core/modules/session/adapters/agent-plugin/file-agent-plugin.adapter";
+import type { FrictionArrival } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import { NodeHttpHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const TOKEN = "f1e2d3c4-b5a6-4789-9abc-def012345678";
+
+interface Run {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+function run(
+  command: string,
+  { args, env }: { args: string[]; env: Record<string, string> },
+): Promise<Run> {
+  return promisify(execFile)(command, args, {
+    env: { PATH: process.env.PATH ?? "", ...env },
+  }).then(
+    ({ stdout, stderr }) => ({ code: 0, stdout, stderr }),
+    (error: unknown) => {
+      const code: unknown = Reflect.get(Object(error), "code");
+      return {
+        code: typeof code === "number" ? code : -1,
+        stdout: String(Reflect.get(Object(error), "stdout")),
+        stderr: String(Reflect.get(Object(error), "stderr")),
+      };
+    },
+  );
+}
+
+describe("FileAgentPluginAdapter", () => {
+  let root: string;
+  let folder: string;
+  let executable: string;
+
+  beforeEach(async () => {
+    root = await realpath(
+      await mkdtemp(join(tmpdir(), "verdikt-agent-plugin-")),
+    );
+    folder = join(root, "agent-plugin");
+    const app = join(root, "Verdikt's app", "Contents");
+    await mkdir(app, { recursive: true });
+    executable = join(app, "Verdikt Helper");
+    await writeFile(
+      executable,
+      `#!/bin/sh\n[ "$ELECTRON_RUN_AS_NODE" = 1 ] || exit 9\nexec '${process.execPath}' "$@"\n`,
+    );
+    await chmod(executable, 0o755);
+  });
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it("keeps its folder private and its command executable", async () => {
+    await new FileAgentPluginAdapter({ folder, executable }).ensure();
+
+    expect((await stat(folder)).mode & 0o777).toBe(0o700);
+    expect((await stat(join(folder, AGENT_COMMAND_PATH))).mode & 0o777).toBe(
+      0o755,
+    );
+    expect(
+      (await stat(join(folder, AGENT_COMMAND_SCRIPT_PATH))).mode & 0o777,
+    ).toBe(0o644);
+  });
+
+  it("tries again on the next ensure after a write failed", async () => {
+    await writeFile(folder, "a file where the folder goes");
+    const plugin = new FileAgentPluginAdapter({ folder, executable });
+
+    await expect(plugin.ensure()).rejects.toThrow(/EEXIST|ENOTDIR/u);
+    await rm(folder);
+
+    await expect(plugin.ensure()).resolves.toBe(folder);
+  });
+
+  describe("its command", () => {
+    let receiver: NodeHttpHookReceiverAdapter;
+    let url: string;
+    let frictions: FrictionArrival[];
+    let command: string;
+
+    beforeEach(async () => {
+      frictions = [];
+      receiver = new NodeHttpHookReceiverAdapter();
+      url = await receiver.listen({
+        onReport: () => undefined,
+        onFriction: (arrival) => {
+          if (arrival.text.trim() === "") {
+            return {
+              accepted: false,
+              refusal: "Write the friction in one sentence.",
+            };
+          }
+          frictions.push(arrival);
+          return { accepted: true, refusal: null };
+        },
+      });
+      receiver.admit(TOKEN);
+      await new FileAgentPluginAdapter({ folder, executable }).ensure();
+      command = join(folder, AGENT_COMMAND_PATH);
+    });
+
+    afterEach(async () => {
+      await receiver.close();
+    });
+
+    const session = (): Record<string, string> => ({
+      VERDIKT_HOOK_URL: url,
+      VERDIKT_HOOK_TOKEN: TOKEN,
+    });
+
+    it("reports the friction, its words joined by a space, through the app's executable in Node mode", async () => {
+      await expect(
+        run(command, {
+          args: ["friction", "pnpm test:one", "ignores the filter"],
+          env: session(),
+        }),
+      ).resolves.toEqual({
+        code: 0,
+        stdout: `${REPORTED_MESSAGE}\n`,
+        stderr: "",
+      });
+
+      expect(frictions).toEqual([
+        { token: TOKEN, text: "pnpm test:one ignores the filter" },
+      ]);
+    });
+
+    it("prints the refusal and fails when Verdikt refuses the sentence", async () => {
+      await expect(
+        run(command, { args: ["friction", "  "], env: session() }),
+      ).resolves.toEqual({
+        code: 1,
+        stdout: "",
+        stderr: "Write the friction in one sentence.\n",
+      });
+    });
+
+    it("fails when the session has ended", async () => {
+      receiver.revoke(TOKEN);
+
+      await expect(
+        run(command, { args: ["friction", "slow"], env: session() }),
+      ).resolves.toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `${ENDED_SESSION_MESSAGE}\n`,
+      });
+    });
+
+    it("fails outside a Verdikt session", async () => {
+      await expect(
+        run(command, { args: ["friction", "slow"], env: {} }),
+      ).resolves.toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `${OUTSIDE_SESSION_MESSAGE}\n`,
+      });
+    });
+
+    it("fails when Verdikt does not answer", async () => {
+      await receiver.close();
+
+      await expect(
+        run(command, { args: ["friction", "slow"], env: session() }),
+      ).resolves.toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `${UNREACHABLE_MESSAGE}\n`,
+      });
+    });
+
+    it.each([{ args: [] }, { args: ["complain", "slow"] }])(
+      "prints its usage for $args",
+      async ({ args }) => {
+        await expect(run(command, { args, env: session() })).resolves.toEqual({
+          code: 2,
+          stdout: "",
+          stderr: `${AGENT_COMMAND_USAGE}\n`,
+        });
+      },
+    );
+  });
+});
