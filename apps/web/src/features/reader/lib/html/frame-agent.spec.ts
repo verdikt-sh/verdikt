@@ -7,9 +7,16 @@ import {
 } from "~/features/reader/lib/html/frame-agent";
 
 let told: FromFrame[] = [];
-let listening: [string, EventListenerOrEventListenerObject][] = [];
+let listening: [
+  string,
+  EventListenerOrEventListenerObject,
+  boolean | AddEventListenerOptions | undefined,
+][] = [];
 
-function search(query: string, move: ToFrame["move"] = 0): void {
+function search(
+  query: string,
+  move: Extract<ToFrame, { type: "find" }>["move"] = 0,
+): void {
   window.dispatchEvent(
     new MessageEvent("message", {
       data: { type: "find", query, move } satisfies ToFrame,
@@ -41,17 +48,21 @@ beforeEach(() => {
   });
   const add = window.addEventListener.bind(window);
   vi.spyOn(window, "addEventListener").mockImplementation(
-    (type: string, listener: EventListenerOrEventListenerObject) => {
-      listening.push([type, listener]);
-      add(type, listener);
+    (
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions,
+    ) => {
+      listening.push([type, listener, options]);
+      add(type, listener, options);
     },
   );
   frameAgent();
 });
 
 afterEach(() => {
-  for (const [type, listener] of listening) {
-    window.removeEventListener(type, listener);
+  for (const [type, listener, options] of listening) {
+    window.removeEventListener(type, listener, options);
   }
   listening = [];
   vi.restoreAllMocks();
@@ -120,8 +131,8 @@ describe("frameAgent", () => {
 });
 
 function agentFrom(point: { x: number; y: number } | null): void {
-  for (const [type, listener] of listening) {
-    window.removeEventListener(type, listener);
+  for (const [type, listener, options] of listening) {
+    window.removeEventListener(type, listener, options);
   }
   listening = [];
   told = [];
@@ -244,5 +255,124 @@ describe("frameAgent scroll", () => {
     vi.advanceTimersByTime(3001);
 
     expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+});
+
+function wheel(init: WheelEventInit, on: EventTarget = window): WheelEvent {
+  const event = new WheelEvent("wheel", {
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  on.dispatchEvent(event);
+  return event;
+}
+
+function fromParent(data: ToFrame): void {
+  window.dispatchEvent(
+    new MessageEvent("message", { data, source: window.parent }),
+  );
+}
+
+function zoomMessages(): FromFrame[] {
+  return told.filter(
+    (message) => message.type === "pinch" || message.type === "pan",
+  );
+}
+
+describe("frameAgent zoom", () => {
+  const page = document.documentElement;
+  let scrollBy = vi.fn();
+
+  beforeEach(() => {
+    scrollBy = vi.fn();
+    Object.defineProperty(page, "scrollBy", {
+      configurable: true,
+      value: scrollBy,
+    });
+    agentFrom(null);
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(page, "scrollBy");
+    document.body.innerHTML = "";
+  });
+
+  it("turns a pinch and a Cmd + scroll into a zoom where the pointer is", () => {
+    const pinch = wheel({
+      deltaY: -4,
+      ctrlKey: true,
+      clientX: 30,
+      clientY: 40,
+    });
+    const commandScroll = wheel({ deltaY: 3, deltaMode: 1, metaKey: true });
+
+    expect(pinch.defaultPrevented).toBe(true);
+    expect(commandScroll.defaultPrevented).toBe(true);
+    expect(zoomMessages()).toEqual([
+      { type: "pinch", x: 30, y: 40, deltaY: -4, pinch: true },
+      { type: "pinch", x: 0, y: 0, deltaY: 48, pinch: false },
+    ]);
+  });
+
+  it("leaves a plain scroll to the page while it is at its actual size", () => {
+    const scroll = wheel({ deltaY: 40 });
+
+    expect(scroll.defaultPrevented).toBe(false);
+    expect(zoomMessages()).toEqual([]);
+  });
+
+  it("pans a zoomed page with a plain scroll, until it is zoomed out", () => {
+    fromParent({ type: "zoomed", zoomed: true });
+    const zoomedScroll = wheel({ deltaX: 5, deltaY: 40 });
+    fromParent({ type: "zoomed", zoomed: false });
+    const scroll = wheel({ deltaY: 40 });
+
+    expect(zoomedScroll.defaultPrevented).toBe(true);
+    expect(scroll.defaultPrevented).toBe(false);
+    expect(zoomMessages()).toEqual([{ type: "pan", x: 5, y: 40 }]);
+  });
+
+  it("leaves a scroll to a box of the page that can still scroll that way", () => {
+    document.body.innerHTML =
+      '<div id="box" style="overflow-y:auto"><p id="line">text</p></div>';
+    const box = document.querySelector("#box") ?? document.body;
+    const line = document.querySelector("#line") ?? document.body;
+    for (const [name, value] of [
+      ["scrollHeight", 400],
+      ["clientHeight", 100],
+    ] as const) {
+      Object.defineProperty(box, name, { configurable: true, value });
+    }
+    fromParent({ type: "zoomed", zoomed: true });
+
+    const down = wheel({ deltaY: 40 }, line);
+    const up = wheel({ deltaY: -40 }, box);
+
+    expect(down.defaultPrevented).toBe(false);
+    expect(up.defaultPrevented).toBe(true);
+  });
+
+  it("scrolls the page by what the zoomed view could not pan", () => {
+    fromParent({ type: "scroll", x: 0, y: 120 });
+    fromParent({ type: "scroll", x: Number.NaN, y: 1 });
+
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(scrollBy).toHaveBeenCalledWith({
+      left: 0,
+      top: 120,
+      behavior: "instant",
+    });
+  });
+
+  it("ignores a zoom message from another window", () => {
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        data: { type: "zoomed", zoomed: true },
+        source: null,
+      }),
+    );
+
+    expect(wheel({ deltaY: 40 }).defaultPrevented).toBe(false);
   });
 });

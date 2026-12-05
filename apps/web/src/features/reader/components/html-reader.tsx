@@ -9,7 +9,10 @@ import type {
   ToFrame,
 } from "~/features/reader/lib/html/frame-agent";
 import { withFrameAgent } from "~/features/reader/lib/html/frame-document";
+import { framePoint, type Point } from "~/features/reader/lib/html/page-zoom";
+import { wheelFactor } from "~/features/reader/lib/mermaid/zoom";
 import { htmlScroll } from "~/features/reader/stores/html-scroll";
+import { htmlZoom, useHtmlZoom } from "~/features/reader/stores/html-zoom";
 import { documentFrameUrl } from "~/lib/host";
 
 type HtmlReaderProps = {
@@ -22,36 +25,75 @@ type HtmlReaderProps = {
 
 const FAR = 10_000_000;
 
+const WHEEL_DELTA = 1000;
+
+const PINCH_DELTA = 50;
+
+const LINE = 16;
+
+type Parsed = (data: object) => FromFrame | null;
+
+const PARSERS: Readonly<Record<string, Parsed>> = {
+  loaded: () => ({ type: "loaded" }),
+  scrolled: (data) => {
+    const x = "x" in data ? offset(data.x) : null;
+    const y = "y" in data ? offset(data.y) : null;
+    return x === null || y === null ? null : { type: "scrolled", x, y };
+  },
+  pinch: (data) => {
+    const x = "x" in data ? offset(data.x) : null;
+    const y = "y" in data ? offset(data.y) : null;
+    const deltaY = "deltaY" in data ? delta(data.deltaY) : null;
+    if (
+      x === null ||
+      y === null ||
+      deltaY === null ||
+      !("pinch" in data) ||
+      typeof data.pinch !== "boolean"
+    ) {
+      return null;
+    }
+    return { type: "pinch", x, y, deltaY, pinch: data.pinch };
+  },
+  pan: (data) => {
+    const x = "x" in data ? delta(data.x) : null;
+    const y = "y" in data ? delta(data.y) : null;
+    return x === null || y === null ? null : { type: "pan", x, y };
+  },
+  key: (data) =>
+    "key" in data && data.key === "Escape"
+      ? { type: "key", key: "Escape" }
+      : null,
+  found: (data) =>
+    "total" in data &&
+    typeof data.total === "number" &&
+    "current" in data &&
+    typeof data.current === "number"
+      ? { type: "found", total: data.total, current: data.current }
+      : null,
+};
+
 function offset(value: unknown): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   return Math.round(Math.min(Math.max(value, 0), FAR));
 }
 
+function delta(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return Math.min(Math.max(value, -WHEEL_DELTA), WHEEL_DELTA);
+}
+
 function fromFrame(data: unknown): FromFrame | null {
-  if (typeof data !== "object" || data === null || !("type" in data)) {
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    !("type" in data) ||
+    typeof data.type !== "string" ||
+    !Object.hasOwn(PARSERS, data.type)
+  ) {
     return null;
   }
-  if (data.type === "loaded") {
-    return { type: "loaded" };
-  }
-  if (data.type === "scrolled" && "x" in data && "y" in data) {
-    const x = offset(data.x);
-    const y = offset(data.y);
-    return x === null || y === null ? null : { type: "scrolled", x, y };
-  }
-  if (data.type === "key" && "key" in data && data.key === "Escape") {
-    return { type: "key", key: "Escape" };
-  }
-  if (
-    data.type === "found" &&
-    "total" in data &&
-    typeof data.total === "number" &&
-    "current" in data &&
-    typeof data.current === "number"
-  ) {
-    return { type: "found", total: data.total, current: data.current };
-  }
-  return null;
+  return PARSERS[data.type]?.(data) ?? null;
 }
 
 function isReady(data: unknown): boolean {
@@ -74,12 +116,36 @@ export function HtmlReader({
   const loaded = useRef(false);
   const { active, query, move, report, close } = useFind();
   const handled = useRef(move.count);
+  const box = useRef<HTMLDivElement>(null);
+  const view = useHtmlZoom(tabKey);
+  const zoomed = view.zoom > 1;
 
-  const tell = useEffectEvent((asked: string, step: ToFrame["move"]) => {
-    frame.current?.contentWindow?.postMessage(
-      { type: "find", query: asked, move: step } satisfies ToFrame,
-      "*",
-    );
+  const send = (message: ToFrame) => {
+    frame.current?.contentWindow?.postMessage(message, "*");
+  };
+
+  const tell = useEffectEvent((asked: string, step: 0 | 1 | -1) => {
+    send({ type: "find", query: asked, move: step });
+  });
+
+  const sizeOf = () => ({
+    width: box.current?.clientWidth ?? 0,
+    height: box.current?.clientHeight ?? 0,
+  });
+
+  const zoomAt = (at: Point, wheel: { deltaY: number; pinch: boolean }) => {
+    htmlZoom.pinch(tabKey, {
+      factor: wheelFactor({
+        deltaY: wheel.deltaY,
+        ctrlKey: wheel.pinch && Math.abs(wheel.deltaY) < PINCH_DELTA,
+      }),
+      at,
+      box: sizeOf(),
+    });
+  };
+
+  const tellZoomed = useEffectEvent((now: boolean) => {
+    send({ type: "zoomed", zoomed: now });
   });
 
   const leave = useEffectEvent(() => {
@@ -100,6 +166,7 @@ export function HtmlReader({
     switch (message.type) {
       case "loaded": {
         loaded.current = true;
+        tellZoomed(zoomed);
         if (active) tell(query, 0);
         break;
       }
@@ -123,6 +190,21 @@ export function HtmlReader({
       }
       case "key": {
         leave();
+        break;
+      }
+      case "pinch": {
+        zoomAt(framePoint(htmlZoom.viewOf(tabKey), message), message);
+        break;
+      }
+      case "pan": {
+        const rest = htmlZoom.pan(tabKey, {
+          by: { x: message.x, y: message.y },
+          box: sizeOf(),
+        });
+        const scale = htmlZoom.viewOf(tabKey).zoom;
+        if (rest.x !== 0 || rest.y !== 0) {
+          send({ type: "scroll", x: rest.x / scale, y: rest.y / scale });
+        }
         break;
       }
     }
@@ -167,8 +249,60 @@ export function HtmlReader({
     sync({ active, query, count: move.count });
   }, [active, query, move.count]);
 
+  useEffect(() => {
+    if (loaded.current) tellZoomed(zoomed);
+  }, [zoomed]);
+
+  const pinched = useEffectEvent((event: WheelEvent) => {
+    const element = box.current;
+    if (element === null || (!event.ctrlKey && !event.metaKey)) return;
+    event.preventDefault();
+    const deltaY = delta(
+      event.deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? event.deltaY * LINE
+        : event.deltaY,
+    );
+    if (deltaY === null) return;
+    const edge = element.getBoundingClientRect();
+    zoomAt(
+      { x: event.clientX - edge.left, y: event.clientY - edge.top },
+      { deltaY, pinch: event.ctrlKey },
+    );
+  });
+
+  useEffect(() => {
+    const element = box.current;
+    if (element === null) return;
+    const onWheel = (event: WheelEvent) => {
+      pinched(event);
+    };
+    element.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      element.removeEventListener("wheel", onWheel);
+    };
+  }, []);
+
+  const refit = useEffectEvent(() => {
+    htmlZoom.fit(tabKey, sizeOf());
+  });
+
+  useEffect(() => {
+    const element = box.current;
+    if (element === null) return;
+    const watching = new ResizeObserver(() => {
+      refit();
+    });
+    watching.observe(element);
+    return () => {
+      watching.disconnect();
+    };
+  }, []);
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-muted/40">
+    <div
+      ref={box}
+      className="relative min-h-0 flex-1 overflow-hidden bg-muted/40"
+    >
       {shown && (
         <iframe
           key={fingerprint}
@@ -177,7 +311,12 @@ export function HtmlReader({
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           src={documentFrameUrl ?? undefined}
-          className="min-h-0 w-full flex-1 border-0 bg-report-canvas"
+          style={{
+            "--page-zoom": view.zoom,
+            "--page-x": `${view.x}px`,
+            "--page-y": `${view.y}px`,
+          }}
+          className="absolute inset-0 size-full origin-top-left translate-x-(--page-x) translate-y-(--page-y) scale-(--page-zoom) border-0 bg-report-canvas"
         />
       )}
     </div>

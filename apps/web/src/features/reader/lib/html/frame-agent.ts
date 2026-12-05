@@ -1,10 +1,15 @@
-export type ToFrame = { type: "find"; query: string; move: 0 | 1 | -1 };
+export type ToFrame =
+  | { type: "find"; query: string; move: 0 | 1 | -1 }
+  | { type: "zoomed"; zoomed: boolean }
+  | { type: "scroll"; x: number; y: number };
 
 export type FromFrame =
   | { type: "loaded" }
   | { type: "scrolled"; x: number; y: number }
   | { type: "found"; total: number; current: number }
-  | { type: "key"; key: "Escape" };
+  | { type: "key"; key: "Escape" }
+  | { type: "pinch"; x: number; y: number; deltaY: number; pinch: boolean }
+  | { type: "pan"; x: number; y: number };
 
 export type RestorePoint = { x: number; y: number };
 
@@ -141,18 +146,32 @@ export function frameAgent(restore: RestorePoint | null = null): void {
     report();
   };
 
+  let zoomed = false;
+
   addEventListener("message", (event: MessageEvent) => {
     const data: unknown = event.data;
     if (
       event.source !== target ||
       typeof data !== "object" ||
       data === null ||
-      !("type" in data) ||
-      data.type !== "find"
+      !("type" in data)
     ) {
       return;
     }
+    if (data.type === "zoomed" && "zoomed" in data) {
+      zoomed = data.zoomed === true;
+      return;
+    }
+    if (data.type === "scroll" && "x" in data && "y" in data) {
+      const { x, y } = data;
+      if (typeof x !== "number" || typeof y !== "number") return;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      const area = document.scrollingElement ?? document.documentElement;
+      area.scrollBy({ left: x, top: y, behavior: "instant" });
+      return;
+    }
     if (
+      data.type !== "find" ||
       !("query" in data) ||
       typeof data.query !== "string" ||
       !("move" in data) ||
@@ -166,6 +185,54 @@ export function frameAgent(restore: RestorePoint | null = null): void {
   addEventListener("keydown", (event) => {
     if (event.key === "Escape") tell({ type: "key", key: "Escape" });
   });
+
+  const LINE = 16;
+
+  const pansPage = (event: WheelEvent) => {
+    if (!zoomed) return false;
+    const root = document.scrollingElement ?? document.documentElement;
+    for (
+      let element = event.target instanceof Element ? event.target : null;
+      element !== null && element !== root && element !== document.body;
+      element = element.parentElement
+    ) {
+      const { overflowX, overflowY } = getComputedStyle(element);
+      const down =
+        /auto|scroll/.test(overflowY) &&
+        (event.deltaY > 0
+          ? element.scrollTop + element.clientHeight < element.scrollHeight - 1
+          : event.deltaY < 0 && element.scrollTop > 0);
+      const across =
+        /auto|scroll/.test(overflowX) &&
+        (event.deltaX > 0
+          ? element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+          : event.deltaX < 0 && element.scrollLeft > 0);
+      if (down || across) return false;
+    }
+    return true;
+  };
+
+  addEventListener(
+    "wheel",
+    (event) => {
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : 1;
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault();
+        tell({
+          type: "pinch",
+          x: event.clientX,
+          y: event.clientY,
+          deltaY: event.deltaY * unit,
+          pinch: event.ctrlKey,
+        });
+        return;
+      }
+      if (!pansPage(event)) return;
+      event.preventDefault();
+      tell({ type: "pan", x: event.deltaX * unit, y: event.deltaY * unit });
+    },
+    { passive: false },
+  );
 
   addEventListener(
     "click",
