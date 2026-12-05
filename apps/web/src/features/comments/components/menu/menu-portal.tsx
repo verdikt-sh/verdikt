@@ -1,6 +1,11 @@
 import { createPortal } from "react-dom";
 
-import { useResolvedThreads } from "~/api/comment.queries";
+import { useCommentReads } from "~/api/comment-reads.mutations";
+import {
+  useCommentAuthor,
+  useResolvedThreads,
+  useUnreadThreadIds,
+} from "~/api/comment.queries";
 import type { CommentSurface } from "~/components/app-shell/comment-surface";
 import { CommentsMenu } from "~/features/comments/components/menu/comments-menu";
 import { useCopyAll } from "~/features/comments/hooks/use-copy-all";
@@ -22,6 +27,9 @@ export function MenuPortal({ surface, writes }: MenuPortalProps) {
   const { threads, outdated, outdatedIds } = useSurfaceThreads(surface);
   const resolved = useResolvedThreads(surface.taskId, surface.path);
   const selected = useSelectedThread(surface.key);
+  const unread = useUnreadThreadIds(surface.taskId, surface.path);
+  const author = useCommentAuthor();
+  const { markUnread, markAllRead } = useCommentReads();
   const { select } = useCommentViewActions();
   const copyAll = useCopyAll(surface);
   const reopen = useReopenThread({
@@ -37,10 +45,18 @@ export function MenuPortal({ surface, writes }: MenuPortalProps) {
       outdated={outdated}
       resolved={resolved}
       selected={selected}
+      unread={unread}
+      authorId={author?.id ?? null}
       now={now}
       onChoose={(thread) => {
         select(surface.key, thread.id);
         surface.closeMenu();
+      }}
+      onMarkUnread={(thread, commentId) => {
+        markUnread({ threadId: thread.id, commentId });
+      }}
+      onMarkAllRead={() => {
+        markAllRead({ taskId: surface.taskId, path: surface.path });
       }}
       onReopen={reopen}
       onCopyAll={() => {

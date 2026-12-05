@@ -2,18 +2,21 @@ import { TASK_TITLE_LENGTH } from "@repo/sdk/task-title";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, GripVertical } from "lucide-react";
 
+import { useTaskUnreadComments } from "~/api/comment.queries";
 import { CreatorAvatar } from "~/components/creator-avatar";
 import { StatusDot } from "~/components/status-glyph";
 import { Input } from "~/components/ui/input";
+import { WaitingPill } from "~/components/waiting-pill";
 import type { DropLine, TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { useRenameField } from "~/hooks/use-rename-field";
 import {
   useSessionsFailed,
-  useSessionsNeedYou,
+  useSessionsWaitingOnYou,
 } from "~/hooks/use-session-statuses";
 import { MESSAGES } from "~/lib/messages";
 import { isPickedUp, pickedUpEndOf } from "~/lib/picked-up-task";
 import { SESSION_STATUS_LOOK } from "~/lib/session-status";
+import { type Waiting, waitingLabel, waitingName } from "~/lib/unread-label";
 
 type TaskRowProps = {
   row: Extract<TreeRow, { kind: "task" }>;
@@ -39,16 +42,13 @@ function stopPropagation(event: React.SyntheticEvent): void {
   event.stopPropagation();
 }
 
-function markTitleOf(row: TaskRowProps["row"], sessionFailed: boolean): string {
-  if (row.worktreeFailed) {
-    return MESSAGES["TASK.WORKTREE_FAILED"].text;
-  }
-  return sessionFailed
-    ? MESSAGES["TASK.SESSION_FAILED"].text
-    : "A session of this task needs you";
+function markTitleOf(row: TaskRowProps["row"]): string {
+  return row.worktreeFailed
+    ? MESSAGES["TASK.WORKTREE_FAILED"].text
+    : MESSAGES["TASK.SESSION_FAILED"].text;
 }
 
-function nameOf(row: TaskRowProps["row"]): string {
+function titleNameOf(row: TaskRowProps["row"]): string {
   if (row.worktreeFailed) {
     return MESSAGES["TASK.WORKTREE_FAILED_NAME"].text.replace(
       "{title}",
@@ -64,11 +64,66 @@ function nameOf(row: TaskRowProps["row"]): string {
       );
 }
 
+function nameOf(row: TaskRowProps["row"], waiting: Waiting): string {
+  const title = titleNameOf(row);
+  return waiting.comments + waiting.sessions > 0
+    ? `${title}, ${waitingName(waiting)}`
+    : title;
+}
+
 function markOf(row: TaskRowProps["row"]): Mark | null {
   const end = pickedUpEndOf(row.task);
   if (end !== null) return end === "gone" ? "removed" : "archived";
   if (row.paused) return "paused";
   return row.off ? "off" : null;
+}
+
+function useAttention(row: TaskRowProps["row"]) {
+  const waiting = {
+    comments: useTaskUnreadComments(row.task.id),
+    sessions: useSessionsWaitingOnYou(row.task.sessions),
+  };
+  const sessionFailed = useSessionsFailed(row.task.sessions);
+  return {
+    waiting,
+    waitingCount: waiting.comments + waiting.sessions,
+    sessionFailed,
+    failed: row.worktreeFailed || sessionFailed,
+  };
+}
+
+function AttentionMarks({
+  row,
+  attention: { waiting, waitingCount, sessionFailed, failed },
+}: {
+  row: TaskRowProps["row"];
+  attention: ReturnType<typeof useAttention>;
+}) {
+  return (
+    <>
+      {waitingCount > 0 && (
+        <WaitingPill
+          count={waitingCount}
+          label={waitingLabel(waiting)}
+          className="relative z-10"
+        />
+      )}
+      {failed && (
+        <StatusDot
+          role="img"
+          aria-label={
+            sessionFailed
+              ? MESSAGES["TASK.SESSION_FAILED_NAME"].text
+              : "Needs you"
+          }
+          title={markTitleOf(row)}
+          data-failed={sessionFailed || undefined}
+          tone={sessionFailed ? SESSION_STATUS_LOOK.failed.role : "strong"}
+          className="relative z-10 mr-1"
+        />
+      )}
+    </>
+  );
 }
 
 export function TaskRow({
@@ -86,9 +141,8 @@ export function TaskRow({
     onRename,
     onClose: onRenameEnd,
   });
-  const sessionsNeedYou = useSessionsNeedYou(row.task.sessions);
-  const sessionFailed = useSessionsFailed(row.task.sessions);
-  const needsYou = row.worktreeFailed || sessionsNeedYou;
+  const attention = useAttention(row);
+  const needsYou = attention.failed || attention.waitingCount > 0;
   const mark = markOf(row);
   const movable = !isPickedUp(row.task);
   return (
@@ -101,7 +155,7 @@ export function TaskRow({
       aria-posinset={row.posInSet}
       aria-expanded={row.expanded}
       aria-selected={selected}
-      aria-label={nameOf(row)}
+      aria-label={nameOf(row, attention.waiting)}
       draggable={movable && !renaming}
       data-dragging={dragging || undefined}
       data-drop-before={drop === "top" || undefined}
@@ -169,20 +223,7 @@ export function TaskRow({
           {` ${mark}`}
         </span>
       )}
-      {needsYou && (
-        <StatusDot
-          role="img"
-          aria-label={
-            sessionFailed
-              ? MESSAGES["TASK.SESSION_FAILED_NAME"].text
-              : "Needs you"
-          }
-          title={markTitleOf(row, sessionFailed)}
-          data-failed={sessionFailed || undefined}
-          tone={sessionFailed ? SESSION_STATUS_LOOK.failed.role : "strong"}
-          className="relative z-10 mr-1"
-        />
-      )}
+      <AttentionMarks row={row} attention={attention} />
     </div>
   );
 }

@@ -55,6 +55,7 @@ async function readPulledAgain(queryClient: QueryClient): Promise<void> {
       archivedQuery().queryKey,
       orpc.comment.listThreads.key(),
       orpc.comment.countOpen.key(),
+      orpc.comment.listUnread.key(),
       orpc.comment.author.key(),
       orpc.server.get.key(),
       orpc.server.listMembers.key(),

@@ -12,6 +12,7 @@ export type UnitCount = {
   kind: UnitKind;
   count: number;
   open: boolean;
+  unread: boolean;
 };
 
 export type ThreadsByUnit = ReadonlyMap<
@@ -48,12 +49,14 @@ export function rowComments({
   threads,
   chosen,
   selected,
+  unread,
 }: {
   index: number;
   units: readonly AnchorUnit[];
   threads: ThreadsByUnit;
   chosen: Placement | null;
   selected: string | null;
+  unread: ReadonlySet<string>;
 }): RowComments {
   const own = threads.get(index);
   const shows = (ids: readonly string[]): boolean =>
@@ -67,7 +70,15 @@ export function rowComments({
             const kind = units[unit]?.kind;
             return kind === undefined
               ? []
-              : [{ unit, kind, count: ids.length, open: shows(ids) }];
+              : [
+                  {
+                    unit,
+                    kind,
+                    count: ids.length,
+                    open: shows(ids),
+                    unread: ids.some((id) => unread.has(id)),
+                  },
+                ];
           }),
     toggled: (unit) => {
       const ids = own?.get(unit) ?? [];

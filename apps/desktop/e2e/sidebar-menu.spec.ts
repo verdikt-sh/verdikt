@@ -21,7 +21,7 @@ import {
   markUnreadItem,
   startHookedSession,
 } from "./session-status-screen.js";
-import { onOrOff, sidebarTaskRow } from "./sidebar-screen.js";
+import { onOrOff, sidebarTaskRow, withoutWaiting } from "./sidebar-screen.js";
 
 const MOCKUP_TASKS = mockupTasks(60);
 
@@ -33,7 +33,14 @@ const TASKS_FIRST_VIEW = /\/tasks\/00000000-0000-4000-8000-000000000001$/u;
 const PINNED_TITLE = "Keep this task pinned";
 const SESSION_TITLE = "Fix the login";
 const TURNED_TITLE = "Turn this task off and on";
-const PAUSED_MENU = ["Resume", "Turn off", "Pin", "Rename", "Archive"];
+const PAUSED_MENU = [
+  "Resume",
+  "Turn off",
+  "Pin",
+  "Rename",
+  "Mark comments as read",
+  "Archive",
+];
 
 const scratch: ScriptRepo[] = [];
 
@@ -82,7 +89,7 @@ async function expectMenuItems(page: Page, items: string[]): Promise<void> {
 }
 
 async function sectionOrder(page: Page): Promise<string[]> {
-  return tree(page)
+  const order = await tree(page)
     .getByRole("treeitem", { level: 1 })
     .evaluateAll((rows) =>
       rows.map(
@@ -90,6 +97,7 @@ async function sectionOrder(page: Page): Promise<string[]> {
           `${row.getAttribute("aria-posinset")}/${row.getAttribute("aria-setsize")} ${row.getAttribute("aria-label")}`,
       ),
     );
+  return order.map((name) => withoutWaiting(name));
 }
 
 function pressCommandDigit(
@@ -102,7 +110,8 @@ function pressCommandDigit(
 async function activeRow(page: Page): Promise<string | null> {
   const id = await tree(page).getAttribute("aria-activedescendant");
   if (id === null) return null;
-  return page.locator(`[id="${id}"]`).getAttribute("aria-label");
+  const name = await page.locator(`[id="${id}"]`).getAttribute("aria-label");
+  return name === null ? null : withoutWaiting(name);
 }
 
 async function expectSelectionKept(page: Page): Promise<void> {
@@ -222,7 +231,13 @@ test("Turn off and Turn on from the menu dim the task and bring it back, where t
     expect(page.url()).toBe(url);
 
     await turnedOff.click({ button: "right" });
-    await expectMenuItems(page, ["Turn on", "Pin", "Rename", "Archive"]);
+    await expectMenuItems(page, [
+      "Turn on",
+      "Pin",
+      "Rename",
+      "Mark comments as read",
+      "Archive",
+    ]);
     await menuItem(page, "Turn on").click();
 
     await expect(on).not.toHaveAttribute("data-off");
@@ -256,6 +271,7 @@ test("Pin moves a task to Pinned where its place puts it, Unpin gives it back to
       "Turn off",
       "Unpin",
       "Rename",
+      "Mark comments as read",
       "Archive",
     ]);
     await menuItem(page, "Unpin").click();
@@ -314,6 +330,7 @@ test("a pinned task is still pinned after a relaunch of the app", async () => {
           "Turn off",
           "Unpin",
           "Rename",
+          "Mark comments as read",
           "Archive",
         ]);
       },

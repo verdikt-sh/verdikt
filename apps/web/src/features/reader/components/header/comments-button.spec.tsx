@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -7,15 +7,18 @@ import { CommentsButton } from "~/features/reader/components/header/comments-but
 
 function Controlled({
   count,
+  unread,
   onHost,
 }: {
   count: number;
+  unread: number;
   onHost: (host: HTMLElement | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <CommentsButton
       count={count}
+      unread={unread}
       open={open}
       onOpenChange={setOpen}
       onHost={onHost}
@@ -23,11 +26,11 @@ function Controlled({
   );
 }
 
-function button(count: number) {
+function button(count: number, unread = 0) {
   const onHost = vi.fn<(host: HTMLElement | null) => void>();
   render(
     <TooltipProvider>
-      <Controlled count={count} onHost={onHost} />
+      <Controlled count={count} unread={unread} onHost={onHost} />
     </TooltipProvider>,
   );
   return onHost;
@@ -39,6 +42,26 @@ it("names the open threads and shows their count", () => {
   expect(
     screen.getByRole("button", { name: "Comments, 3 open" }),
   ).toHaveTextContent("3");
+});
+
+it("dots the button and names the unread comments while the document has some", () => {
+  button(3, 2);
+
+  const trigger = screen.getByRole("button", {
+    name: "Comments, 3 open · 2 unread",
+  });
+  expect(within(trigger).getByRole("img", { hidden: true })).toHaveClass(
+    "bg-brand",
+  );
+});
+
+it("shows no dot while every comment is read", () => {
+  button(3);
+
+  const trigger = screen.getByRole("button", { name: "Comments, 3 open" });
+  expect(
+    within(trigger).queryByRole("img", { hidden: true }),
+  ).not.toBeInTheDocument();
 });
 
 it("shows no number when no thread is open", () => {

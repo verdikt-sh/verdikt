@@ -38,6 +38,7 @@ vi.mock("~/lib/host", async (importOriginal) => {
   return {
     ...(await importOriginal<object>()),
     orpc: createTanstackQueryUtils({
+      comment: { listUnread: () => new Promise(() => undefined) },
       server: { get: () => new Promise(() => undefined) },
       task: {
         archive: () => new Promise(() => undefined),

@@ -8,6 +8,7 @@ import type {
 export type ReaderComments = {
   threads: readonly { id: string; anchor: QuoteAnchor }[];
   selected: string | null;
+  unread: ReadonlySet<string>;
   draft: AnchorCapture | null;
   sent: { threadId: string; placement: Placement } | null;
   onSelect: (threadId: string | null) => void;

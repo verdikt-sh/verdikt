@@ -10,7 +10,10 @@ import {
 import { useEffect, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
-import { useOpenCommentCounts } from "~/api/comment.queries";
+import {
+  useOpenCommentCounts,
+  useUnreadCommentsByPath,
+} from "~/api/comment.queries";
 import { useDocumentList } from "~/api/document.queries";
 import { useMemberTask } from "~/api/member-task.queries";
 import { useSyncMode } from "~/api/sync.queries";
@@ -88,6 +91,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
     taskId,
     task?.worktree.status === "ready",
   ).data;
+  const unreadComments = useUnreadCommentsByPath(taskId);
   const openComments = useOpenCommentCounts(taskId, {
     enabled: task !== null && !pickedUp,
   });
@@ -215,6 +219,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                     taskTitle={task.title}
                     readAt={new Date(documentList.dataUpdatedAt)}
                     openComments={openComments}
+                    unreadComments={unreadComments}
                   />
                 )
               }
@@ -295,6 +300,7 @@ function PickedUpDocuments({
     follow: organisation && pause === null,
   });
   const now = useNow();
+  const unreadComments = useUnreadCommentsByPath(taskId);
   return (
     <MemberDocumentList
       layoutFrom="/tasks/$taskId/"
@@ -304,6 +310,7 @@ function PickedUpDocuments({
       scrollParent={scrollParent}
       taskTitle={taskTitle}
       readAt={now}
+      unreadComments={unreadComments}
     />
   );
 }

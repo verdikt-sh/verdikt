@@ -263,6 +263,10 @@ export function commentThreadsQuery(taskId: string, path: string) {
   return orpc.comment.listThreads.queryOptions({ input: { taskId, path } });
 }
 
+export function unreadCommentsQuery() {
+  return orpc.comment.listUnread.queryOptions();
+}
+
 export function commentAuthorQuery() {
   return orpc.comment.author.queryOptions({ staleTime: Infinity });
 }

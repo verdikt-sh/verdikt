@@ -11,12 +11,7 @@ export function CopyAllButton({ onCopyAll }: { onCopyAll: () => void }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button
-          variant="ghost-muted"
-          size="xs"
-          className="ml-auto"
-          onClick={onCopyAll}
-        >
+        <Button variant="ghost-muted" size="xs" onClick={onCopyAll}>
           <Copy aria-hidden="true" />
           Copy all for agent
         </Button>

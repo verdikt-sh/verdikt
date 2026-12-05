@@ -23,6 +23,7 @@ export type RowActionId =
   | "pin"
   | "rename"
   | "mark-unread"
+  | "mark-comments-read"
   | "copy-branch"
   | "archive"
   | "put-down";
@@ -40,13 +41,14 @@ export type RowContext = {
   shownSessionId: string | null;
   statusOf: (session: Session) => SessionStatus;
   runningOf: (taskId: string) => TaskRunning | undefined;
+  unreadCommentsOf: (taskId: string) => number;
   surface: "row-menu" | "command-menu";
   openIn: OpenInMenu | null;
 };
 
 export type RowPlace = Pick<
   RowContext,
-  "surface" | "shownSessionId" | "openIn"
+  "surface" | "shownSessionId" | "openIn" | "unreadCommentsOf"
 >;
 
 const PUT_DOWN: RowAction = {
@@ -56,6 +58,8 @@ const PUT_DOWN: RowAction = {
   disabled: false,
   detail: null,
 };
+
+export const NO_UNREAD_COMMENTS = (): number => 0;
 
 export function rowContextOf(
   place: RowPlace,
@@ -193,6 +197,22 @@ function markUnreadActions(
   ];
 }
 
+function markCommentsReadActions(
+  target: RowTarget,
+  context: RowContext,
+): RowAction[] {
+  if (target.kind !== "task" || context.surface !== "row-menu") return [];
+  return [
+    {
+      id: "mark-comments-read",
+      label: "Mark comments as read",
+      shortcut: null,
+      disabled: context.unreadCommentsOf(target.task.id) === 0,
+      detail: null,
+    },
+  ];
+}
+
 export function canArchive(task: Task): boolean {
   return task.worktree.status !== "creating";
 }
@@ -228,7 +248,11 @@ function pickedUpTaskActions(
   context: RowContext,
 ): RowAction[] {
   if (context.surface === "row-menu") {
-    return [pickedUpTurnOffAction(target.task, context), PUT_DOWN];
+    return [
+      pickedUpTurnOffAction(target.task, context),
+      ...markCommentsReadActions(target, context),
+      PUT_DOWN,
+    ];
   }
   return [
     ...openInActions(context.openIn),
@@ -257,6 +281,7 @@ export function rowActions(
       detail: null,
     },
     ...markUnreadActions(target, context),
+    ...markCommentsReadActions(target, context),
   ];
   if (context.surface === "row-menu") {
     return [...shared, ...archiveActions(target, context)];

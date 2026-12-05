@@ -55,7 +55,10 @@ vi.mock("~/lib/host", async () => {
     },
     session: { restore: never },
     claudeCode: { find: () => host.find() },
-    comment: { countOpen: () => Promise.resolve({ counts: [] }) },
+    comment: {
+      countOpen: () => Promise.resolve({ counts: [] }),
+      listUnread: () => new Promise(() => undefined),
+    },
     script: { get: never },
     document: { list: never, watchList: never },
     openIn: { list: never, openTask: never },

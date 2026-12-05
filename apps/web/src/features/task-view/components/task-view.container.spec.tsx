@@ -7,6 +7,7 @@ import type {
   ScriptRun,
   Task,
   TaskList,
+  UnreadComments,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -50,6 +51,7 @@ const host = vi.hoisted(() => ({
   documents: vi.fn<(input: unknown) => Promise<DocumentList>>(),
   openTask: vi.fn<(input: unknown) => Promise<unknown>>(),
   countOpen: vi.fn<(input: unknown) => Promise<OpenCommentCounts>>(),
+  listUnread: vi.fn<() => Promise<UnreadComments>>(),
   memberTask: vi.fn<(input: unknown) => Promise<MemberTaskView>>(),
 }));
 
@@ -79,7 +81,10 @@ vi.mock("~/lib/host", async () => {
       task: (input: unknown) => host.memberTask(input),
       watchTask: () => new Promise(() => undefined),
     },
-    comment: { countOpen: (input: unknown) => host.countOpen(input) },
+    comment: {
+      countOpen: (input: unknown) => host.countOpen(input),
+      listUnread: () => host.listUnread(),
+    },
     script: { get: () => new Promise(() => undefined) },
     document: {
       list: (input: unknown) => host.documents(input),
@@ -202,6 +207,8 @@ beforeEach(() => {
   host.documents.mockReturnValue(new Promise(() => undefined));
   host.countOpen.mockReset();
   host.countOpen.mockResolvedValue({ counts: [] });
+  host.listUnread.mockReset();
+  host.listUnread.mockResolvedValue({ threads: [] });
   host.memberTask.mockReset();
   host.memberTask.mockReturnValue(new Promise(() => undefined));
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
@@ -756,6 +763,45 @@ it.each(["grid", "list"])(
     expect(host.countOpen).toHaveBeenCalledExactlyOnceWith({ taskId: TASK_ID });
   },
 );
+
+it("marks the open comment count of a document with unread comments, and their total in the header", async () => {
+  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN], offers: [] });
+  host.countOpen.mockResolvedValue({
+    counts: [
+      { path: PROMPT.path, open: 1 },
+      { path: PLAN.path, open: 3 },
+    ],
+  });
+  host.listUnread.mockResolvedValue({
+    threads: [
+      {
+        threadId: "0190a4c0-0000-7000-8000-0000000000e1",
+        taskId: TASK_ID,
+        path: PLAN.path,
+        unread: 2,
+        firstUnreadId: "0190a4c0-0000-7000-8000-0000000000e2",
+      },
+    ],
+  });
+  openView({ tasks: [task(READY)] }, { path: `${VIEW_PATH}?view=list` });
+
+  const header = within(await documentsSection());
+  expect(
+    await header.findByRole("img", { name: "4 open comments · 2 unread" }),
+  ).toHaveAttribute("data-unread", "true");
+  const [prompt, plan] = screen.getAllByRole("listitem");
+  const unread = within(plan ?? document.body).getByRole("img", {
+    name: "3 open comments · 2 unread",
+  });
+  expect(unread).toHaveTextContent("3");
+  expect(unread).toHaveClass("data-unread:text-brand");
+  expect(within(unread).getByRole("img", { hidden: true })).toHaveClass(
+    "bg-brand",
+  );
+  expect(
+    within(prompt ?? document.body).getByRole("img", NO_COUNT),
+  ).not.toHaveAttribute("data-unread");
+});
 
 it.each([
   [

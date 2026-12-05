@@ -1,4 +1,7 @@
-import { useCommentThreads } from "~/api/comment.queries";
+import {
+  useCommentThreads,
+  useDocumentUnreadComments,
+} from "~/api/comment.queries";
 import { CommentsButton } from "~/features/reader/components/header/comments-button";
 
 type HeaderCommentsProps = {
@@ -11,5 +14,6 @@ type HeaderCommentsProps = {
 
 export function HeaderComments({ taskId, path, ...menu }: HeaderCommentsProps) {
   const count = useCommentThreads(taskId, path).length;
-  return <CommentsButton count={count} {...menu} />;
+  const unread = useDocumentUnreadComments(taskId, path);
+  return <CommentsButton count={count} unread={unread} {...menu} />;
 }

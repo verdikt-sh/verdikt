@@ -42,6 +42,7 @@ vi.mock("~/lib/host", async () => {
       listThreads: pending,
       author: pending,
       countOpen: pending,
+      listUnread: pending,
     },
     sync: { mode: pending },
   };

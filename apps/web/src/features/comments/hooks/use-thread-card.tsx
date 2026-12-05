@@ -1,8 +1,14 @@
 import type { CommentAuthor, CommentThread } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
+import { useEffect, useRef, useState } from "react";
 
+import { useCommentReads } from "~/api/comment-reads.mutations";
 import type { useCommentWrites } from "~/api/comment.mutations";
-import { useCommentAuthor, useCommentThreads } from "~/api/comment.queries";
+import {
+  useCommentAuthor,
+  useCommentThreads,
+  useUnreadThread,
+} from "~/api/comment.queries";
 import type { CommentSurface } from "~/components/app-shell/comment-surface";
 import { CopyForAgentAction } from "~/features/comments/components/thread/copy-for-agent-action";
 import { ThreadCard } from "~/features/comments/components/thread/thread-card";
@@ -28,6 +34,44 @@ type ShownThread = {
   raised?: boolean;
 };
 
+type NewLine = { threadId: string | null; from: string | null };
+
+function useOpenedThreadRead(
+  selected: string | null,
+  threads: readonly CommentThread[],
+) {
+  const { markRead, markUnread } = useCommentReads();
+  const firstUnread = useUnreadThread(selected ?? "")?.firstUnreadId ?? null;
+  const [line, setLine] = useState<NewLine>({
+    threadId: selected,
+    from: firstUnread,
+  });
+  if (line.threadId !== selected) {
+    setLine({ threadId: selected, from: firstUnread });
+  }
+  const upTo =
+    threads.find((thread) => thread.id === selected)?.comments.at(-1)?.id ??
+    null;
+  const read = useRef<string | null>(null);
+  useEffect(() => {
+    if (selected === null || upTo === null) {
+      read.current = null;
+      return;
+    }
+    const key = `${selected}\n${upTo}`;
+    if (read.current === key) return;
+    read.current = key;
+    markRead({ threadId: selected, upTo });
+  }, [selected, upTo, markRead]);
+  const newFrom = (threadId: string): string | null =>
+    line.threadId === threadId ? line.from : null;
+  const unreadFrom = (threadId: string, commentId: string): void => {
+    setLine({ threadId, from: commentId });
+    markUnread({ threadId, commentId });
+  };
+  return { newFrom, unreadFrom };
+}
+
 function refuse(error: unknown): void {
   notify(exceptionCodeOf(error) ?? "UNEXPECTED");
 }
@@ -44,6 +88,7 @@ export function useThreadCard({
   const author = useCommentAuthor();
   const now = useNow();
   const threads = useCommentThreads(surface.taskId, surface.path);
+  const { newFrom, unreadFrom } = useOpenedThreadRead(selected, threads);
   const nextAfter = (threadId: string): string | null => {
     if (surface.placed === null) return null;
     const shown = threadsOfPassage({
@@ -96,6 +141,10 @@ export function useThreadCard({
       outdated={outdated}
       now={now}
       me={author?.id ?? null}
+      newFrom={newFrom(thread.id)}
+      onMarkUnread={(commentId) => {
+        unreadFrom(thread.id, commentId);
+      }}
       onSelect={() => {
         select(surface.key, thread.id);
       }}
