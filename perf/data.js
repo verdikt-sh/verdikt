@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796482915252,
+  "lastUpdate": 1796483558117,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -17950,6 +17950,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 804.82672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f6b21a420306f3fc3b214a091490e9fdfa458321",
+          "message": "feat(reader): show the path in the header and give each copy its own control (#127)\n\nCloses #48\n\n## Summary\n\n**Before**: the reader's header showed the folder, the age and words for\nwhere the file came from (\"In the worktree\", \"Added to artifacts\",\n\"Léa's session\" + Read only), cut by fixed widths, and hid Copy\ncontents, Copy path and Copy link behind one menu.\n**After**: the header reads lines · member chip · path · age … actions,\nas validated in the issue. The path, in monospace cut from the left, is\nthe Copy path control; Copy contents copies in one click; Copy link is\nits own button on a shared document; each confirms with its own check.\nAll actions stay in view down to 380 px.\n\n## Screenshots\n\nRight panel at 620 px (380 px where the row says so), window 1440×900.\nThe member chip needs a server: its look is the one validated in the\nissue, and e2e covers it.\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| A task document: path without `.verdikt/tasks/<slug>/`, light |\n![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/447d5d901f9c33e3f97c9a80c6fcb0b40c1605f1/task-document-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/447d5d901f9c33e3f97c9a80c6fcb0b40c1605f1/task-document-after-light.png?raw=true)\n|\n| A worktree file: path cut from the left, no \"In the worktree\" label,\nlight | ![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/447d5d901f9c33e3f97c9a80c6fcb0b40c1605f1/worktree-file-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/447d5d901f9c33e3f97c9a80c6fcb0b40c1605f1/worktree-file-after-light.png?raw=true)\n|\n| Copy: before, the menu; after, the path itself with its tooltip, light\n| ![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/447d5d901f9c33e3f97c9a80c6fcb0b40c1605f1/copy-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/447d5d901f9c33e3f97c9a80c6fcb0b40c1605f1/copy-after-light.png?raw=true)\n|\n| Copy path: the check after the copy; before, on the menu's icon;\nafter, on the path itself, light | ![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/ea2b4cbebd5c0399efbb9cae57e852c949438acf/copied-path-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/ea2b4cbebd5c0399efbb9cae57e852c949438acf/copied-path-after-light.png?raw=true)\n|\n| Panel at 380 px: before, path and age gone; after, both still shown\nwith every action, light | ![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/ea2b4cbebd5c0399efbb9cae57e852c949438acf/narrow-380-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/ea2b4cbebd5c0399efbb9cae57e852c949438acf/narrow-380-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| A task document: path without `.verdikt/tasks/<slug>/`, dark |\n![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/447d5d901f9c33e3f97c9a80c6fcb0b40c1605f1/task-document-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/447d5d901f9c33e3f97c9a80c6fcb0b40c1605f1/task-document-after-dark.png?raw=true)\n|\n| A worktree file: path cut from the left, no \"In the worktree\" label,\ndark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/447d5d901f9c33e3f97c9a80c6fcb0b40c1605f1/worktree-file-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/447d5d901f9c33e3f97c9a80c6fcb0b40c1605f1/worktree-file-after-dark.png?raw=true)\n|\n| Copy: before, the menu; after, the path itself with its tooltip, dark\n| ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/447d5d901f9c33e3f97c9a80c6fcb0b40c1605f1/copy-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/447d5d901f9c33e3f97c9a80c6fcb0b40c1605f1/copy-after-dark.png?raw=true)\n|\n| Copy path: the check after the copy; before, on the menu's icon;\nafter, on the path itself, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/ea2b4cbebd5c0399efbb9cae57e852c949438acf/copied-path-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/ea2b4cbebd5c0399efbb9cae57e852c949438acf/copied-path-after-dark.png?raw=true)\n|\n| Panel at 380 px: before, path and age gone; after, both still shown\nwith every action, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/ea2b4cbebd5c0399efbb9cae57e852c949438acf/narrow-380-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/ea2b4cbebd5c0399efbb9cae57e852c949438acf/narrow-380-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 8 files, ~445 lines, top to bottom.** The tests and the\nplumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`features/reader/components/header/path-button.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-217bf501872dce3ba84cd35e733ac427c54cfcb7733b7c008199b15cea636553)**\n| +64 −0 | The path, in monospace cut from the left, is the Copy path\ncontrol |\n| 🟡 |\n**[`features/reader/components/header/reader-header.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-49a285288bd4f7d6384bd323f592eb7d85550829bd3d0716893d79ef8566fb99)**\n| +12 −60 | New order; no location labels; age always shown; thresholds\n560 |\n| 🟡 |\n**[`features/reader/hooks/use-reader-copy.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-b4c6726baa3c6424ff491387d6d81a26f524a3e9070e04dafbdf6391982e1c3a)**\n| +40 −24 | One control per copy, each with its own Copied state |\n| 🟡 |\n**[`features/reader/components/header/copy-button.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-1c4c0b363225a6fedafdbba72392c8df678b8d8088cabad88df4725429116a2e)**\n| +21 −120 | One icon button per copy, the menu is gone |\n| 🟢 |\n**[`features/reader/components/header/copy-tooltip.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-7798fb8f7385227c7c5df7e8fbec19a8ca70accf3157cbe3b7c3772fbd3b4e88)**\n| +39 −0 | Label and shortcut, the reason when off, or Copied |\n| 🟢 |\n**[`features/reader/components/header/member-chip.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-d6ba1f12b0eb7cc2ec8d72ddb67fdf980b80fb4379caed262e837292e4b6c83e)**\n| +32 −0 | Avatar, first name and lock for a colleague's document |\n| 🟡 |\n**[`features/reader/components/panel/tab-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-5b54fad1d9c182f34f7e229a707e6fe885017ed16a2c01d8af1e7d72584011ea)**\n| +7 −11 | Wires the path, the copies and the chip into the header |\n| 🟢 |\n**[`docs/adr/0153-…-its-own-control.md`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-56419dc8ab6404389f28c6c59dbb7584cff144360fc11d7f792ec8b3328995ad)**\n| +15 −0 | Records the header and replaces ADR-0139's copy menu |\n\n<sub>Paths under `apps/web/src/` unless they start with `docs/` or\n`desktop/` (`apps/desktop/`) · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 20 files, +378 −274</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`features/reader/components/header/path-button.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-889e3fc269e38af3c5a26fbc74a087ad5259e805fa1417eea477d7364dcc807a)\n| +97 −0 | Path cut from the left, 84 px minimum, click copies, its own\ncheck, plain text with no path |\n| 🟡 |\n[`features/reader/components/header/copy-button.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-5070860ba6f3c410f21dec4eed343d7188b45dd8f23997bb6eb2b913dbb67b63)\n| +37 −110 | One click copies, no menu; link turned off with its reason;\nCopied |\n| 🟢 |\n[`features/reader/components/header/member-chip.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-d5cc3ce92f5629ed23c79b1a3d915d285b92c93f046431fc9581aa2855b48d6c)\n| +52 −0 | Said as one phrase, tooltip, first name dropped below 430 px,\nnever truncated |\n| 🟡 |\n[`features/reader/components/header/reader-header.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-5af3ef13fa3fb6b75bcf3e21dd0d07a82b0c2d2c638afdc59244168a05209308)\n| +52 −65 | Order, age at every width, view switch at 560 px |\n| 🟡 |\n[`features/reader/components/header/add-to-documents-button.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-418d36e7ab48fe630e575bfc20fbcecdb29dfc1b2209deb8f7c6755b54cc3917)\n| +1 −1 | Label from 480 px |\n| 🟡 |\n[`features/reader/lib/file-path.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-7b81c92374d0f541877eda902c42ffdd7c455ff9187ad8ad4d7bff6958f277fa)\n| +14 −4 | Shown path of a task document and of a worktree file |\n| 🟢 |\n[`lib/task-folder.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-87bb2dea21cb1dcba8b57ec5fc35586512877266d8aa8578e4a1191bc46bd3c5)\n| +16 −0 | Path inside a task folder |\n| 🟡 |\n[`features/reader/components/panel/panel.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-b046b2b658a786b997f67b69e6817b5cbbcc1baf4fc8320451220f11e7e8a9d0)\n| +9 −8 | Finds files by their path control, no location label |\n| 🟡 |\n[`features/reader/components/panel/member-panel.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-102a013fb9d5ea462b7a46dd4626020d54786d706bf8680895de3f14a13c3c01)\n| +12 −6 | Member chip instead of the label and badge |\n| 🟡 |\n[`features/reader/components/panel/tab-member.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-521917de520aa1c7bd1efa305622b92aa98c1b5919a92c0bc56a53898ac26e8b)\n| +3 −2 | Member chip instead of the label and badge |\n| 🟡 |\n[`desktop/e2e/doc-copy.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-7deed227731e6c82cf14d6902d86ea74533640a2054ff83d32d822b0a9cfc8d3)\n| +36 −28 | Contents, path and link each in one click, each with its own\ncheck, by click and shortcut |\n| 🟡 |\n[`desktop/e2e/doc-link.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-da55154031503d040197089a1cfa6b349387515d26a1e4e80f7b4b1e24f36ada)\n| +11 −18 | Copy link off with its reason while sharing is paused |\n| 🟡 |\n[`desktop/e2e/reader-screen.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-3cf6ad78d8ef3543c7fe42961e3f488071f09a88a69728f0f7e21a1a151ce712)\n| +10 −13 | copyControl and copiedFromHeader replace the menu helpers |\n| 🟡 |\n[`desktop/e2e/artifact-capture.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-c73a9b4f95e6ea4e1f51d7e7d1e21f1029620e7b577479f12962f32099ad172f)\n| +5 −4 | Added file named by its path |\n| 🟡 |\n[`desktop/e2e/file-search.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-74d759faf905824019e150ec4e38c5eac2e0700591c1451fc3257484d7c26c06)\n| +7 −6 | Opened file named by its path |\n| 🟡 |\n[`desktop/e2e/server-member-copies.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-ed2fe44c426751540331f419de88852ae07690542c1c1176d55d7b3b920b61e6)\n| +2 −2 | Copies through the header controls |\n| 🟡 |\n[`desktop/e2e/server-live-doc-link.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-862f14de1d755cce5385db201b2b3c94f50371ce4390454eeed200c468211335)\n| +2 −2 | Copies the link from its own button |\n| 🟡 |\n[`desktop/e2e/board.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-d37a61cb7eab2df3474cbac881a9c0e2c32485a3c3a9c8c7ff6145a156c65d75)\n| +3 −2 | Member chip |\n| 🟡 |\n[`desktop/e2e/server-live-board.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-7f85a3787065d483b44d6914c162d92cc775e25cc2733eaeda12b141cc2e7794)\n| +3 −1 | Member chip |\n| 🟡 |\n[`desktop/e2e/server-pick-up.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-2737ade0675a6b1deefafaf7780098219a63e466fd55d770c89e680fff755e68)\n| +6 −2 | Member chip |\n\n</details>\n\n<details><summary>Plumbing: 5 files, +12 −25</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🔴 |\n[`features/reader/components/header/member-origin.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-a6e597ce6746def12ea566d77dcbf02215782e7de09682601e996c631e274f0c)\n| +0 −19 | Replaced by member-chip.tsx |\n| 🟡 |\n[`features/reader/components/header/add-to-documents-button.tsx`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-2e18cb10410b57139948871debb255dc67c386a2bbb70243453f40156cfbb957)\n| +1 −1 | Label threshold 520 → 480 px |\n| 🟡 |\n[`features/reader/lib/file-path.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-beaec71302f297e440acb0d5bd9b882847691853726fb85cc854719eba411351)\n| +3 −2 | shownPathOf: the path without its task folder |\n| 🟢 |\n[`lib/task-folder.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-9df5b1a9656e50ffeedfe92aaf70eee3a78a73af972f6b6e019d37f391df41f6)\n| +5 −0 | One rule for the task folder prefix, shared |\n| 🟡 |\n[`lib/member-document.ts`](https://github.com/verdikt-sh/verdikt/pull/127/files#diff-0ce3b51eff8044334f399c07238e3776e4b7f21a5bf699e9414622613c2f6c0b)\n| +3 −3 | Uses the shared task folder rule |\n\n</details>\n\n## Technical decisions\n\nEvery place the change reaches, and how it is covered:\n\n- **Reader header** (`reader-header.tsx`, `tab-reader.tsx`): order, age\nat every width, Rendered | Source at 560 px, Add to artifacts label at\n480 px, member first name at 430 px, path minimum 84 px (`min-w-21`).\nUnit specs pin each threshold class; the layout from 379 to 900 px was\nwalked in the running app, light and dark.\n- **Copy shortcuts** (⇧⌘C contents, ⌥⌘C path, `use-reader-copy.ts`):\nunchanged keys, still ignored while the terminal has focus or the tab is\nhidden; each now lights the check of its own control. `doc-copy.spec.ts`\nruns both by click and by shortcut.\n- **Copy link and sharing pause** (server): the link button exists only\nfor a document shared on a server, `aria-disabled` with its reason in\nthe tooltip while paused. `doc-link.spec.ts`,\n`server-live-doc-link.spec.ts`.\n- **A colleague's document** (member panel, board, pick-up): the chip\nreplaces the \"Léa's session\" label and the Read only badge.\n`member-chip.spec.tsx`, `tab-member.spec.tsx`, `member-panel.spec.tsx`,\ne2e `board`, `server-pick-up`, `server-live-board`,\n`server-member-copies`.\n- **Added and worktree files** (artifact capture, file search): no\nlocation label any more; the specs now name the file by its path\ncontrol. `artifact-capture.spec.ts`, `file-search.spec.ts`,\n`panel.spec.tsx`.\n- **The initial prompt of a colleague's task**\n(`lib/member-document.ts`): it used its own copy of the task folder\npattern; both now share `pathInTaskFolder` (`lib/task-folder.ts`), same\nbehaviour, covered by its existing specs.\n- **⌘K command menu**: unchanged, its copy commands still go through\n`useDocumentCopy`; `command-menu.spec.ts` passes.\n- **`packages/sdk`, server API, glossaries**: untouched. ADR-0153\nrecords the header and replaces ADR-0139's \"One Copy icon, always a\nmenu\"; the rest of ADR-0139 holds, so it stays accepted.\n\nChoices a reviewer could take another way:\n\n- **The path shown drops `.verdikt/tasks/<slug>/`** for a task document,\nby one shared pattern (`pathInTaskFolder`). *Set aside*: keeping a\nsecond copy of the pattern in the reader.\n- **The path is plain text when there is nothing to copy** (a\ncolleague's document this Mac keeps no copy of). *Set aside*: a disabled\nbutton, which would offer a click that can never work.\n- **Each copy has its own Copied state** (`useCopied` per control), so\nthe check always says which copy ran, whether by click or shortcut. *Set\naside*: one shared state, which would light the wrong icon.\n- **The More menu stays last**, after Comments. The issue's order ends\nwith Comments and does not place More; moving it would change muscle\nmemory for nothing the issue asks.\n- **\"Read only\" goes for worktree text files too.** The issue removes\nthe \"In the worktree\" label; the \"· Read only\" that rode on it for a\ncode file goes with it. A code file still cannot be edited from the\nreader.\n- **The full path is no longer in a hover tooltip**: the tooltip is the\nvalidated `Copy path ⌥⌘C`, the full path is in the button's accessible\nname and is what the click copies. *Set aside*: a second tooltip line\nwith the absolute path, which the design does not show.\n- **The member chip is `role=\"img\"` with one accessible name** (\"From\nLéa's session · Read only\"), its tooltip saying the same on hover. *Set\naside*: a focusable button that does nothing on click.\n- **Copy link sits right after Copy contents**, as the validated order\nsays; the sharing-visibility step the issue mentions for later is not\npart of this change.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] The docs this change makes wrong are updated: ADR-0153 replaces\nADR-0139's \"One Copy icon, always a menu\" section; no glossary term\nchanges.\n- [x] The e2e specs the header reaches pass (full `test:e2e:all` run on\ndesktop, see Technical decisions for the list).\n- [ ] The member chip is checked in the app by e2e only (`board`,\n`server-pick-up`, `server-live-board`); its screenshots come from the\nissue, not from this branch.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T15:43:23+01:00",
+          "tree_id": "7a97dca8dc6509fab6e90ec185a17af48c3168a1",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/f6b21a420306f3fc3b214a091490e9fdfa458321"
+        },
+        "date": 1796483557296,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20222,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 228317,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 12.599999999976717,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 55,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 506,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 393.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 12,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 91,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 60,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 362.20000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 10.914375000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1853.5374590000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 347.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 208.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 222.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 58.15612500000043,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.35504099999999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.8286669999999958,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.250458000000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.5290410000000065,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.332583999999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2642919999999833,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7023340000000076,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.2629579999999976,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8911250000000166,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 8.699082999999973,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.531374999999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 2.6995000000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.3778330000000096,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.967624999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.7138330000000224,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.48316699999998036,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.4274159999999938,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 46.85137499999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 126.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 58,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 151,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 575.9000000000233,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 250.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 39.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 102.20000000006985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 36.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 187.30000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.3162500000000026,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 276.439453125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 8.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.3000000000465661,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 6.599999999860302,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 46.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 240,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 420,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 618.0388309999998,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
