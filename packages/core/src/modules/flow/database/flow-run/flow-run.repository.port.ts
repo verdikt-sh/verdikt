@@ -1,0 +1,6 @@
+import type { RepositoryPort } from "@repo/core/libs/ddd/repository.port";
+import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+
+export const FLOW_RUN_REPOSITORY = Symbol("FLOW_RUN_REPOSITORY");
+
+export interface FlowRunRepositoryPort extends RepositoryPort<FlowRunAggregate> {}

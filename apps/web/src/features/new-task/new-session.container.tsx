@@ -8,6 +8,7 @@ import {
   useAgentLaunchBlock,
   useClaudeModels,
 } from "~/api/claude-code.queries";
+import { useFlows } from "~/api/flow.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { useRepos } from "~/api/repo.queries";
@@ -25,7 +26,6 @@ import { PreferenceMenus } from "~/features/new-task/components/preference-menus
 import { PromptBlock } from "~/features/new-task/components/prompt-block";
 import { PromptStage } from "~/features/new-task/components/prompt-stage";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
-import { startChoiceOf, withEffort } from "~/features/new-task/lib/choices";
 import {
   isTooLong,
   placeholderOf,
@@ -40,6 +40,7 @@ import {
 } from "~/features/new-task/stores/session-drafts";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
+import { startChoiceOf, withEffort } from "~/lib/choices";
 import { pathOfFile } from "~/lib/dropped-file";
 import { MESSAGES } from "~/lib/messages";
 import { notify, notifySaveRefused } from "~/lib/notify";
@@ -82,6 +83,7 @@ function NewSessionForm() {
   const prompt = useSessionDraft(taskId);
   const draft = useSessionDraftActions();
   const skills = useSkills(repo?.id ?? null);
+  const flows = useFlows(repo?.id ?? null);
   const tooLong = isTooLong(prompt);
   const choices = preferences.data;
   const [effort, setEffort] = useState<Effort | null>(null);
@@ -183,7 +185,11 @@ function NewSessionForm() {
           }}
           placeholder={PROMPT_PLACEHOLDER}
           skills={skills.skills}
-          onSkillListOpen={skills.reread}
+          flows={flows.flows}
+          onSkillListOpen={() => {
+            skills.reread();
+            flows.reread();
+          }}
           pathOfFile={pathOfFile}
           onNoPath={() => {
             notify("DROP.NO_PATH");

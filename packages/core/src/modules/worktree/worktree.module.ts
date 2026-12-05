@@ -3,16 +3,11 @@ import { dirname, join } from "node:path";
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreFileWatcherModule } from "@repo/core/modules/file-watcher/file-watcher.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
-import { FakeFileWatcherAdapter } from "@repo/core/modules/worktree/adapters/file-watcher/fake-file-watcher.adapter";
-import {
-  FILE_WATCHER_PORT,
-  type FileWatcherPort,
-} from "@repo/core/modules/worktree/adapters/file-watcher/file-watcher.port";
-import { ParcelFileWatcherAdapter } from "@repo/core/modules/worktree/adapters/file-watcher/parcel-file-watcher.adapter";
 import { InMemoryLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/in-memory-locked-copies-disk.adapter";
 import {
   LOCKED_COPIES_DISK_PORT,
@@ -48,7 +43,7 @@ import { WorktreeRemovalService } from "@repo/core/modules/worktree/services/wor
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 @Module({
-  imports: [CoreGitModule],
+  imports: [CoreFileWatcherModule, CoreGitModule],
   providers: [
     CoreDatabaseModule.provideTables(WORKTREE_DB),
     { provide: WORKTREE_REPOSITORY, useClass: WorktreeRepository },
@@ -64,19 +59,6 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
               ),
             }),
       inject: [CoreConfigService],
-    },
-    {
-      provide: FILE_WATCHER_PORT,
-      useFactory: (
-        config: CoreConfigService,
-        logging: LoggingService,
-      ): FileWatcherPort =>
-        config.getAdapterMode() === "fake"
-          ? new FakeFileWatcherAdapter()
-          : new ParcelFileWatcherAdapter(
-              logging.child({ context: "worktree" }),
-            ),
-      inject: [CoreConfigService, LoggingService],
     },
     {
       provide: WORKTREE_FILES_PORT,

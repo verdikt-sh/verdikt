@@ -107,6 +107,20 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
     return this.readRequired("VERDIKT_ORGANIZATION_NAME");
   }
 
+  public getOrganizationPluginRepository(): string | null {
+    return (
+      this.get("VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY", { infer: true }) ??
+      null
+    );
+  }
+
+  public getOrganizationPluginOrigin(): string {
+    return (
+      this.get("VERDIKT_ORGANIZATION_PLUGIN_ORIGIN", { infer: true }) ??
+      "https://github.com"
+    );
+  }
+
   public getCompatibilityOverride(): CompatibilityOverride {
     return {
       protocol: this.readCount("VERDIKT_COMPAT_PROTOCOL"),

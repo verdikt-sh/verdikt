@@ -36,11 +36,20 @@ export const SESSION_JSON = versionedJson(keptSessionSchema)
       memberId: z.string().nullable(),
     }),
     (session) => ({ ...session, organisationId: null, memberId: null }),
+  )
+  .nextVersion(
+    judgedSessionSchema.extend({
+      organisationId: z.string().nullable(),
+      pluginRepository: z.string().nullable(),
+      memberId: z.string().nullable(),
+    }),
+    (session) => ({ ...session, pluginRepository: null }),
   );
 
 export const IDENTITY_FIELDS: readonly (keyof ServerIdentity)[] = [
   "organisation",
   "organisationId",
+  "pluginRepository",
   "memberId",
   "email",
   "role",

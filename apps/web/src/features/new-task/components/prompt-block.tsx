@@ -11,12 +11,14 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { PromptField } from "~/features/new-task/components/prompt-field";
+import type { MenuFlow } from "~/features/new-task/lib/skill-tokens";
 import type { PathOfFile } from "~/lib/dropped-file";
 
 type PromptBlockProps = {
   prompt: string;
   onPromptChange: (prompt: string) => void;
   skills: readonly Skill[];
+  flows: readonly MenuFlow[];
   onSkillListOpen: () => void;
   pathOfFile: PathOfFile;
   onNoPath: () => void;
@@ -34,6 +36,7 @@ export function PromptBlock({
   prompt,
   onPromptChange,
   skills,
+  flows,
   onSkillListOpen,
   pathOfFile,
   onNoPath,
@@ -59,6 +62,7 @@ export function PromptBlock({
         value={prompt}
         onChange={onPromptChange}
         skills={skills}
+        flows={flows}
         onListOpen={onSkillListOpen}
         pathOfFile={pathOfFile}
         onNoPath={onNoPath}

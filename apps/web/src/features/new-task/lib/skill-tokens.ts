@@ -1,8 +1,22 @@
-import type { Skill } from "@repo/sdk";
+import type { FlowSummary, Skill } from "@repo/sdk";
 
 export type SkillToken = { start: number; end: number; typed: string };
 
 export type PromptEdit = { text: string; caret: number };
+
+export type MenuFlow = Pick<
+  FlowSummary,
+  "name" | "description" | "stepCount" | "launchable"
+>;
+
+export type MenuRow =
+  | {
+      kind: "flow";
+      name: string;
+      description: string | null;
+      stepCount: number;
+    }
+  | { kind: "skill"; name: string; description: string | null };
 
 export type Segment =
   | { kind: "text"; text: string }
@@ -29,12 +43,50 @@ export function tokenAt(text: string, caret: number): SkillToken | null {
   };
 }
 
-export function matching(skills: readonly Skill[], typed: string): Skill[] {
+export function matching<T extends { name: string }>(
+  items: readonly T[],
+  typed: string,
+): T[] {
   const wanted = typed.toLowerCase();
-  const at = (skill: Skill): number => skill.name.toLowerCase().indexOf(wanted);
+  const at = (item: T): number => item.name.toLowerCase().indexOf(wanted);
   return [
-    ...skills.filter((skill) => at(skill) === 0),
-    ...skills.filter((skill) => at(skill) > 0),
+    ...items.filter((item) => at(item) === 0),
+    ...items.filter((item) => at(item) > 0),
+  ];
+}
+
+export function menuOf({
+  flows,
+  skills,
+  token,
+}: {
+  flows: readonly MenuFlow[];
+  skills: readonly Skill[];
+  token: SkillToken | null;
+}): MenuRow[] {
+  if (token === null) {
+    return [];
+  }
+  const launchable =
+    token.start === 0 ? flows.filter((flow) => flow.launchable) : [];
+  const flowNames = new Set(launchable.map((flow) => flow.name));
+  return [
+    ...matching(launchable, token.typed).map(
+      ({ name, description, stepCount }): MenuRow => ({
+        kind: "flow",
+        name,
+        description,
+        stepCount,
+      }),
+    ),
+    ...matching(
+      skills.filter((skill) => !flowNames.has(skill.name)),
+      token.typed,
+    ).map(({ name, description }): MenuRow => ({
+      kind: "skill",
+      name,
+      description,
+    })),
   ];
 }
 

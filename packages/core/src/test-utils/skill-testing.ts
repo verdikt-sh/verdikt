@@ -2,6 +2,7 @@ import type { INestApplicationContext } from "@nestjs/common";
 import { CqrsModule, QueryBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
+import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { CoreProcessModule } from "@repo/core/modules/process/process.module";
 import { FakeFolderPickerAdapter } from "@repo/core/modules/repo/adapters/folder-picker/fake-folder-picker.adapter";
 import {
@@ -16,6 +17,11 @@ import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skil
 import { SKILL_DISK_PORT } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
+import {
+  organisationPluginOverrides,
+  type PluginBedOptions,
+} from "@repo/core/test-utils/organisation-plugin-testing";
+import { soloServerModules } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 
 export { IN_MEMORY_HOME } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
@@ -31,6 +37,7 @@ export interface SkillBed {
 
 export interface SkillBedOptions {
   launchEnv?: Record<string, string>;
+  plugin?: PluginBedOptions;
 }
 
 export async function bootSkills(
@@ -40,22 +47,26 @@ export async function bootSkills(
   const shell = new FakeShellEnvironmentAdapter();
   shell.launchEnv = { PATH: "/usr/bin", ...options.launchEnv };
   const picker = new FakeFolderPickerAdapter();
+  const plugin = organisationPluginOverrides(options.plugin);
   const { module, clock } = await createCoreTestingModule({
     dialect: new InMemoryDatabaseDialectAdapter(),
     migrations: sqliteMigrations,
-    env: { VERDIKT_HOST_ADAPTERS: "fake" },
+    env: { VERDIKT_HOST_ADAPTERS: "fake", ...plugin.env },
     imports: [
       CqrsModule.forRoot(),
       CoreProcessModule.forRoot({ watchdogArgs: [] }),
+      ...soloServerModules(),
       CoreRepoModule.forRoot({ pickFolder: () => picker.pick() }),
       CoreSkillModule,
     ],
     overrides: [
       { provide: SHELL_ENVIRONMENT_PORT, useValue: shell },
       { provide: SKILL_DISK_PORT, useValue: disk },
+      ...plugin.overrides,
     ],
   });
   await module.init();
+  await module.get(OrganisationPluginService).refresh();
   const repo = RepoAggregate.add({
     id: "0190a3c2-7b1e-7c00-8000-0000000000aa",
     root: SKILL_BED_ROOT,

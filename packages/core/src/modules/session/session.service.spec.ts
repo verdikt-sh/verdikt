@@ -28,6 +28,7 @@ import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
 } from "@repo/core/test-utils/fake-adapters";
+import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
 import {
   bootTaskCreation,
   FAKE_GIT,
@@ -346,6 +347,103 @@ describe("SessionService", () => {
       expect(listed?.lastActiveAt).toEqual(bed.clock.now());
     });
 
+    it("starts a session made for a step on the step's prompt and choices, then forgets the prompt once started", async () => {
+      await sessions.create(newSession({ prompt: "add a button" }), {
+        index: 0,
+        prompt: "/research add a button",
+        model: "haiku",
+        effort: "low",
+        instruction: null,
+      });
+
+      const first = await sessions.startOf(FIRST);
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+      const again = await sessions.startOf(FIRST);
+
+      expect(first.args.slice(2, 4)).toEqual(["--model", "haiku"]);
+      expect(first.args.slice(-2)).toEqual(["--", "/research add a button"]);
+      expect(again.args).not.toContain("--");
+      expect((await firstListed())?.title).toBe("add a button");
+    });
+
+    it("starts a step by hanging up the running claude once and resuming the same conversation on the step's prompt, model and effort", async () => {
+      await sessions.create(newSession());
+      const conversation = (await sessions.startOf(FIRST)).args[1];
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+      const { pid } = await runClaude(FIRST);
+
+      await expect(
+        sessions.startStep(FIRST, {
+          index: 1,
+          prompt: "/implement add a button",
+          model: "sonnet",
+          effort: "max",
+          instruction: "End with the marker.",
+        }),
+      ).resolves.toBe(TASK);
+
+      expect(port.signals).toEqual([
+        { target: { pgid: pid }, signal: "SIGHUP" },
+      ]);
+      await sessions.ended(FIRST, CLEAN);
+      expect((await firstListed())?.state).toBe("on");
+      const step = await sessions.startOf(FIRST);
+      expect(step.args.slice(0, 6)).toEqual([
+        "--resume",
+        conversation,
+        "--model",
+        "sonnet",
+        "--effort",
+        "max",
+      ]);
+      expect(step.args.slice(-2)).toEqual(["--", "/implement add a button"]);
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+      const next = await sessions.startOf(FIRST);
+      expect(next.args).not.toContain("--");
+      expect(next.args).toContain("--system-prompt-snapshot");
+    });
+
+    it("prepares a step only once, so a step that already started is neither hung up nor given its prompt again", async () => {
+      await sessions.create(newSession());
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+      const step = {
+        index: 1,
+        prompt: "/implement add a button",
+        model: "sonnet",
+        effort: "max",
+        instruction: null,
+      } as const;
+      await sessions.startStep(FIRST, step);
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+      await runClaude(FIRST);
+      const reap = vi.spyOn(processes, "reapOwner");
+
+      await sessions.startStep(FIRST, step);
+
+      expect(reap).not.toHaveBeenCalled();
+      expect(port.signals).toEqual([]);
+    });
+
+    it("leaves a session that is off off, and starts its step once it is resumed", async () => {
+      await sessions.create(newSession());
+      await sessions.turn(FIRST, "off");
+      const reap = vi.spyOn(processes, "reapOwner");
+
+      await sessions.startStep(FIRST, {
+        index: 1,
+        prompt: "/implement",
+        model: "opus",
+        effort: "high",
+        instruction: null,
+      });
+
+      expect(reap).not.toHaveBeenCalled();
+      expect((await firstListed())?.state).toBe("off");
+      await sessions.turn(FIRST, "on");
+      const step = await sessions.startOf(FIRST);
+      expect(step.args.slice(-2)).toEqual(["--", "/implement"]);
+    });
+
     it("refuses to start a session that is off", async () => {
       await sessions.create(newSession());
       await sessions.ended(FIRST, CLEAN);
@@ -618,6 +716,35 @@ describe("SessionService", () => {
     });
   });
 
+  describe("with the organisation plugin cloned", () => {
+    beforeEach(async () => {
+      bed = await bootTaskCreation({ plugin: { namespace: "northwind" } });
+      sessions = bed.module.get(SessionService);
+    });
+
+    it("hands Claude Code the plugin clone, so the organisation skills can be called", async () => {
+      await sessions.create(newSession());
+
+      const { args } = await sessions.startOf(FIRST);
+
+      expect(
+        args.slice(
+          args.indexOf("--plugin-dir"),
+          args.indexOf("--plugin-dir") + 2,
+        ),
+      ).toEqual(["--plugin-dir", PLUGIN_CLONE]);
+    });
+  });
+
+  it("hands Claude Code no plugin while no organisation plugin is cloned", async () => {
+    await boot();
+    await sessions.create(newSession());
+
+    const { args } = await sessions.startOf(FIRST);
+
+    expect(args).not.toContain("--plugin-dir");
+  });
+
   describe("the status of a session", () => {
     let receiver: FakeHookReceiverAdapter;
     let token: string;
@@ -696,7 +823,7 @@ describe("SessionService", () => {
       expect(listed?.lastActiveAt).toEqual(bed.clock.now());
     });
 
-    it("announces each end of a reply with the conversation and its file", async () => {
+    it("announces each end of a reply with the conversation, its file and the last message of the reply", async () => {
       const ended: SessionReplyEndedEvent[] = [];
       bed.events.pipe(ofType(SessionReplyEndedEvent)).subscribe((event) => {
         ended.push(event);
@@ -707,6 +834,7 @@ describe("SessionService", () => {
       deliver("Stop", {
         session_id: conversation,
         transcript_path: "/home/.claude/projects/x.jsonl",
+        last_assistant_message: "Done.\n\n<verdikt-step-done/>",
       });
 
       await vi.waitFor(() => {
@@ -716,6 +844,8 @@ describe("SessionService", () => {
             FIRST,
             conversation ?? null,
             "/home/.claude/projects/x.jsonl",
+            "Done.\n\n<verdikt-step-done/>",
+            null,
           ),
         ]);
       });
@@ -732,7 +862,7 @@ describe("SessionService", () => {
 
       await vi.waitFor(() => {
         expect(ended).toEqual([
-          new SessionReplyEndedEvent(TASK, FIRST, MOVED, null),
+          new SessionReplyEndedEvent(TASK, FIRST, MOVED, null, null, null),
         ]);
       });
     });

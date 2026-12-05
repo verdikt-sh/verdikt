@@ -14,6 +14,8 @@ import {
 import type { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
 import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
+import { FakeFileWatcherAdapter } from "@repo/core/modules/file-watcher/adapters/file-watcher/fake-file-watcher.adapter";
+import { FILE_WATCHER_PORT } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
 import { CliGitAdapter } from "@repo/core/modules/git/adapters/git/cli-git.adapter";
 import {
   FAKE_GIT,
@@ -22,6 +24,7 @@ import {
 } from "@repo/core/modules/git/adapters/git/fake-git.adapter";
 import { GIT_PORT } from "@repo/core/modules/git/adapters/git/git.port";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
+import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { FakeProcessAdapter } from "@repo/core/modules/process/adapters/process/fake-process.adapter";
 import { PROCESS_PORT } from "@repo/core/modules/process/adapters/process/process.port";
@@ -37,13 +40,12 @@ import {
 } from "@repo/core/modules/repo/database/repo/repo.repository.port";
 import { RepoAggregate } from "@repo/core/modules/repo/domain/repo/repo.aggregate";
 import { CoreRepoModule } from "@repo/core/modules/repo/repo.module";
+import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { FakeShellEnvironmentAdapter } from "@repo/core/modules/shell-environment/adapters/shell-environment/fake-shell-environment.adapter";
 import { SHELL_ENVIRONMENT_PORT } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
 import type { CreateTaskSession } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
-import { FakeFileWatcherAdapter } from "@repo/core/modules/worktree/adapters/file-watcher/fake-file-watcher.adapter";
-import { FILE_WATCHER_PORT } from "@repo/core/modules/worktree/adapters/file-watcher/file-watcher.port";
 import { InMemoryLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/in-memory-locked-copies-disk.adapter";
 import { LOCKED_COPIES_DISK_PORT } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
 import { NodeLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/node-locked-copies-disk.adapter";
@@ -58,6 +60,11 @@ import {
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { LockedCopiesPathDomainService } from "@repo/core/modules/worktree/domain/services/locked-copies-path/locked-copies-path.domain-service";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
+import {
+  organisationPluginOverrides,
+  type PluginBedOptions,
+} from "@repo/core/test-utils/organisation-plugin-testing";
+import { soloServerModules } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 
 export { FAKE_GIT };
@@ -92,6 +99,7 @@ export interface TaskCreationBedOptions {
   init?: boolean;
   imports?: (Type | DynamicModule)[];
   overrides?: { provide: InjectionToken; useValue: unknown }[];
+  plugin?: PluginBedOptions;
 }
 
 export interface RealGitAndDiskInput {
@@ -154,6 +162,15 @@ export function fakeLockedCopiesDiskOf(
   return disk;
 }
 
+function soloServerUnlessGiven(
+  imports: readonly (Type | DynamicModule)[],
+): DynamicModule[] {
+  const given = imports.some(
+    (imported) => "module" in imported && imported.module === CoreServerModule,
+  );
+  return given ? [] : soloServerModules();
+}
+
 export async function bootTaskCreation(
   options: TaskCreationBedOptions = {},
 ): Promise<TaskCreationBed> {
@@ -165,13 +182,15 @@ export async function bootTaskCreation(
   const files = new FakeWorktreeFilesAdapter();
   const picker = new FakeFolderPickerAdapter();
   const claudeCode = new FakeClaudeCodeAdapter([FAKE_CLAUDE]);
+  const plugin = organisationPluginOverrides(options.plugin);
   const { module, clock, logger } = await createCoreTestingModule({
     dialect: options.dialect ?? new InMemoryDatabaseDialectAdapter(),
     migrations: sqliteMigrations,
-    env: { VERDIKT_HOST_ADAPTERS: "fake", ...options.env },
+    env: { VERDIKT_HOST_ADAPTERS: "fake", ...plugin.env, ...options.env },
     imports: [
       CqrsModule.forRoot(),
       CoreProcessModule.forRoot({ watchdogArgs: [] }),
+      ...soloServerUnlessGiven(options.imports ?? []),
       CorePreferenceModule,
       CoreRepoModule.forRoot({ pickFolder: () => picker.pick() }),
       CoreTaskModule,
@@ -185,11 +204,13 @@ export async function bootTaskCreation(
       { provide: WORKTREE_FILES_PORT, useValue: files },
       { provide: FOLDER_PICKER_PORT, useValue: picker },
       { provide: CLAUDE_CODE_PORT, useValue: claudeCode },
+      ...plugin.overrides,
       ...(options.overrides ?? []),
     ],
   });
   if (options.init !== false) {
     await module.init();
+    await module.get(OrganisationPluginService).refresh();
   }
   const commands = module.get(CommandBus);
   return {

@@ -95,6 +95,7 @@ describe("HttpServerApiAdapter on the wire", () => {
       value: {
         organisation: "Northwind",
         organisationId: "o1",
+        pluginRepository: null,
         memberId: "m1",
         email: "alex@northwind.dev",
         role: "owner",
@@ -110,6 +111,22 @@ describe("HttpServerApiAdapter on the wire", () => {
     await expect(api.me({ origin, token: TOKEN })).resolves.toMatchObject({
       ok: true,
       value: { organisationId: null, memberId: "m1" },
+    });
+  });
+
+  it("takes the organisation plugin repository the server publishes", async () => {
+    answer = json(200, {
+      ...ACCOUNT,
+      organization: {
+        id: "o1",
+        name: "Northwind",
+        pluginRepository: "northwind/agent-skills",
+      },
+    });
+
+    await expect(api.me({ origin, token: TOKEN })).resolves.toMatchObject({
+      ok: true,
+      value: { pluginRepository: "northwind/agent-skills" },
     });
   });
 

@@ -4,6 +4,7 @@ import { Module } from "@nestjs/common";
 import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
 import {
   CONVERSATION_STORE_PORT,
   type ConversationStorePort,
@@ -51,11 +52,12 @@ import {
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import { SessionTitleService } from "@repo/core/modules/session/services/session-title/session-title.service";
+import { SessionViewService } from "@repo/core/modules/session/services/session-view/session-view.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 @Module({
-  imports: [CoreClaudeCodeModule],
+  imports: [CoreClaudeCodeModule, CoreOrganisationPluginModule],
   providers: [
     CoreDatabaseModule.provideTables(SESSION_DB),
     { provide: SESSION_REPOSITORY, useClass: SessionRepository },
@@ -97,6 +99,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionConversationService,
     SessionTitleService,
     SessionPromptService,
+    SessionViewService,
     SessionStatusReportService,
     SessionHooksService,
     SessionScreenService,

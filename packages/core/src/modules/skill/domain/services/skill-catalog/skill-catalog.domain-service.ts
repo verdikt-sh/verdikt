@@ -5,9 +5,15 @@ import type {
   SkillFile,
 } from "@repo/core/modules/skill/domain/skill/skill.types";
 
+export interface OrganisationSkillFiles {
+  namespace: string;
+  files: readonly SkillFile[];
+}
+
 export interface SkillSources {
   project: readonly SkillFile[];
   personal: readonly SkillFile[];
+  organisation: OrganisationSkillFiles | null;
 }
 
 const NAME_MAX = 64;
@@ -16,7 +22,7 @@ const REFUSED_IN_A_NAME = /[\s\p{Cc}]/u;
 
 @Injectable()
 export class SkillCatalogDomainService {
-  public listed({ project, personal }: SkillSources): Skill[] {
+  public listed({ project, personal, organisation }: SkillSources): Skill[] {
     const byName = new Map<string, Skill>();
     for (const file of [
       ...this.byFolder(project),
@@ -25,6 +31,13 @@ export class SkillCatalogDomainService {
       const skill = this.skillOf(file);
       if (skill !== null) {
         byName.set(skill.name, skill);
+      }
+    }
+    for (const file of this.byFolder(organisation?.files ?? [])) {
+      const skill = this.skillOf(file);
+      if (skill !== null && organisation !== null) {
+        const name = `${organisation.namespace}:${skill.name}`;
+        byName.set(name, { ...skill, name });
       }
     }
     return [...byName.values()].toSorted((a, b) =>

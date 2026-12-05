@@ -1,0 +1,65 @@
+# Flow
+
+A flow runs skills of Claude Code, one per step, inside a single session. It is a YAML file under `.verdikt/flows/` of a repo or of the user's home (ADR-0153), or under `flows/` of the organisation plugin (ADR-0156), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, and it writes the flow run with it (ADR-0154). Each next step is a step start of the same session, which resumes the same conversation in a new process (ADR-0154): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0155), and `NextStepCommand` when the user asks for it. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0157). Every flow is read-only in Verdikt (ADR-0153): the detail of a flow whose file GitHub serves links to it there, and `OpenFlowCommand` opens any other flow's file in the user's default editor.
+
+## Language
+
+**Flow**:
+A named, ordered list of steps, each calling one skill, that runs in a single session.
+_Avoid_: workflow, pipeline, chain, recipe
+
+**Flow token**:
+The `/<name>` a prompt begins with to start a flow, `/<namespace>:<name>` for an organisation flow.
+_Avoid_: flow command, slash name
+
+**Flow defaults**:
+The model, effort and permissions a flow sets for every step; a step's own model or effort wins over them, and they win over the choices of the New task bar.
+_Avoid_: flow settings, base settings
+
+**Flow group**:
+The flows of one folder: the organisation's, one repo's, or the user's own.
+_Avoid_: flow section, flow category
+
+**Step**:
+One link of a flow: a skill called with the text the flow was launched with, and its own model and effort when it overrides the flow's.
+_Avoid_: stage, phase
+
+**Transition**:
+What ends a step and starts the next one: the step either goes on by itself or waits for you.
+_Avoid_: trigger, gate
+
+**Goes on by itself**:
+The transition of a step whose next step starts once its reply ends with the step-done marker, with no click.
+_Avoid_: auto-advance, automatic, autopilot
+
+**Waits for you**:
+The transition of a step whose next step starts only when the user clicks Next step, the default one.
+_Avoid_: manual, pause, checkpoint
+
+**Step-done marker**:
+The fixed line Claude Code ends its reply with to say its step is done.
+_Avoid_: done tag, completion signal, sentinel
+
+**Flow run**:
+The progress of one flow in one session: the snapshot of the flow at its launch and the current step, which catches up with the step its session was prepared for.
+_Avoid_: execution, flow instance, flow state
+
+**Flow snapshot**:
+The flow as it was when its run began, with each step's model and effort resolved.
+_Avoid_: flow copy, frozen flow
+
+**Organisation flow**:
+A flow the organisation shares through its organisation plugin, offered in every repo under the organisation's namespace and changed by a pull request on the plugin repository. It calls only organisation skills.
+_Avoid_: team flow, shared flow, plugin flow
+
+**Project flow**:
+A flow that belongs to one repo and is shared with it, changed in that repo like its code, and calls the project skills of that repo and the organisation skills, never a personal skill.
+_Avoid_: repo flow, local flow
+
+**Personal flow**:
+A flow that belongs to the user, changed in its own file, offered in every repo, which wins over a project flow of the same name. It may call the personal skills, the organisation skills and the project skills of the repo it runs in.
+_Avoid_: user flow, global flow
+
+**Launchable**:
+Said of a flow whose every step is a skill the repo offers, so its token starts it; a flow that is not stays listed with its problem.
+_Avoid_: runnable, valid, enabled

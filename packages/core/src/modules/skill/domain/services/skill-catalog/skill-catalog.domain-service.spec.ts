@@ -13,7 +13,7 @@ describe("SkillCatalogDomainService", () => {
     project: readonly SkillFile[],
     personal: readonly SkillFile[] = [],
   ) {
-    return catalog.listed({ project, personal });
+    return catalog.listed({ project, personal, organisation: null });
   }
 
   it("names a skill after its frontmatter, and describes it with its description", () => {
@@ -125,5 +125,24 @@ describe("SkillCatalogDomainService", () => {
         [file("create-plan", ""), file("research", "")],
       ).map((skill) => skill.name),
     ).toEqual(["Code-review", "create-plan", "research", "write-docs"]);
+  });
+
+  it("names an organisation skill after the plugin's namespace, beside a project skill of the same name", () => {
+    expect(
+      catalog.listed({
+        project: [file("review", "Project review.\n")],
+        personal: [],
+        organisation: {
+          namespace: "northwind",
+          files: [
+            file("review", "Northwind review.\n"),
+            file("hidden", "---\nuser-invocable: false\n---\n"),
+          ],
+        },
+      }),
+    ).toEqual([
+      { name: "northwind:review", description: "Northwind review." },
+      { name: "review", description: "Project review." },
+    ]);
   });
 });

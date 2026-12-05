@@ -1,6 +1,6 @@
 import type { ShortcutId } from "@repo/sdk/electron-bridge";
 import { Link } from "@tanstack/react-router";
-import { Archive, LayoutGrid, SquarePen } from "lucide-react";
+import { Archive, LayoutGrid, SquarePen, Workflow } from "lucide-react";
 
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
@@ -19,11 +19,19 @@ type NavRowProps = {
   icon: React.ReactNode;
   label: string;
   disabledReason: string | null;
-  to?: "/new-task" | "/board" | "/archived";
+  to?: "/new-task" | "/board" | "/archived" | "/flows";
+  exact?: boolean;
   shortcut?: ShortcutId;
 };
 
-function NavRow({ icon, label, disabledReason, to, shortcut }: NavRowProps) {
+function NavRow({
+  icon,
+  label,
+  disabledReason,
+  to,
+  shortcut,
+  exact = true,
+}: NavRowProps) {
   const content = (
     <>
       {icon}
@@ -43,7 +51,7 @@ function NavRow({ icon, label, disabledReason, to, shortcut }: NavRowProps) {
           </Button>
         ) : (
           <Button asChild variant="sidebar-entry" size="nav-row">
-            <Link to={to} activeOptions={{ exact: true }}>
+            <Link to={to} activeOptions={{ exact }}>
               {content}
             </Link>
           </Button>
@@ -87,6 +95,13 @@ export function SidebarNav({
         label="Archived"
         disabledReason={null}
         to="/archived"
+      />
+      <NavRow
+        icon={<Workflow aria-hidden="true" />}
+        label="Flows"
+        disabledReason={null}
+        to="/flows"
+        exact={false}
       />
     </nav>
   );

@@ -51,6 +51,7 @@ describe("SessionStartDomainService", () => {
         hooksUrl: null,
         theme: null,
         lockedFolder: null,
+        pluginDir: null,
       }),
     ).toEqual([
       "--session-id",
@@ -66,6 +67,42 @@ describe("SessionStartDomainService", () => {
     ]);
   });
 
+  it("hands Claude Code the organisation plugin's clone, on a first start and on a resume", () => {
+    const options = {
+      effort: null,
+      fastMode: false,
+      hooksUrl: null,
+      theme: null,
+      lockedFolder: null,
+      pluginDir: "/data/organisation-plugins/northwind/agent-skills",
+    };
+    const started = session();
+    started.start(AT);
+
+    expect(builder.argumentsOf(session(), options)).toEqual([
+      "--session-id",
+      CONVERSATION,
+      "--model",
+      "opus",
+      "--plugin-dir",
+      "/data/organisation-plugins/northwind/agent-skills",
+      "--append-system-prompt",
+      AGENT_INSTRUCTION,
+      "--",
+      "Fix the login",
+    ]);
+    expect(builder.argumentsOf(started, options)).toEqual([
+      "--resume",
+      CONVERSATION,
+      "--model",
+      "opus",
+      "--plugin-dir",
+      "/data/organisation-plugins/northwind/agent-skills",
+      "--append-system-prompt",
+      AGENT_INSTRUCTION,
+    ]);
+  });
+
   it("resumes the conversation once a start went through, with the same choices and no prompt", () => {
     const started = session({ permissionMode: "ask" });
     started.start(AT);
@@ -77,6 +114,7 @@ describe("SessionStartDomainService", () => {
         hooksUrl: null,
         theme: null,
         lockedFolder: null,
+        pluginDir: null,
       }),
     ).toEqual([
       "--resume",
@@ -109,6 +147,7 @@ describe("SessionStartDomainService", () => {
         hooksUrl: null,
         theme: null,
         lockedFolder: null,
+        pluginDir: null,
       });
 
       expect(args.slice(2, -6)).toEqual(flags);
@@ -122,6 +161,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: null,
+      pluginDir: null,
     });
 
     expect(args).not.toContain("--effort");
@@ -144,6 +184,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: null,
+      pluginDir: null,
     });
     const refused = builder.argumentsOf(session({ fastMode: true }), {
       effort: "high",
@@ -151,6 +192,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: null,
+      pluginDir: null,
     });
 
     expect(fast.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -165,6 +207,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: "auto",
       lockedFolder: null,
+      pluginDir: null,
     });
     const plain = builder.argumentsOf(session(), {
       effort: "high",
@@ -172,6 +215,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: null,
+      pluginDir: null,
     });
 
     expect(themed.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -190,6 +234,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: folder,
+      pluginDir: null,
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -218,6 +263,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: HOOKS,
       theme: null,
       lockedFolder: null,
+      pluginDir: null,
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -254,6 +300,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: HOOKS,
       theme: null,
       lockedFolder: null,
+      pluginDir: null,
     });
 
     const settings: unknown = JSON.parse(
@@ -270,6 +317,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: HOOKS,
       theme: null,
       lockedFolder: null,
+      pluginDir: null,
     } as const;
     const first = builder.argumentsOf(session(), options);
     const started = session();
@@ -303,8 +351,82 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: null,
+      pluginDir: null,
     });
 
     expect(args.slice(-2)).toEqual(["--", prompt]);
+  });
+
+  describe("a step start", () => {
+    const options = {
+      effort: "high",
+      fastMode: false,
+      hooksUrl: null,
+      theme: null,
+      lockedFolder: null,
+      pluginDir: null,
+    } as const;
+    const step = {
+      index: 1,
+      prompt: "/implement add a button",
+      model: "sonnet",
+      effort: "low",
+      instruction: "End with the marker.",
+    } as const;
+
+    it("starts a new conversation on the step's prompt, not the session's, without a frozen system prompt", () => {
+      const first = session({}, "add a button");
+      first.prepareStep(step, AT);
+
+      expect(builder.argumentsOf(first, options)).toEqual([
+        "--session-id",
+        CONVERSATION,
+        "--model",
+        "sonnet",
+        "--effort",
+        "high",
+        "--append-system-prompt",
+        `${AGENT_INSTRUCTION}\n\nEnd with the marker.`,
+        "--system-prompt-snapshot",
+        "off",
+        "--",
+        "/implement add a button",
+      ]);
+    });
+
+    it("resumes the conversation with the step's prompt last, after --", () => {
+      const resumed = session({}, "add a button");
+      resumed.start(AT);
+      resumed.prepareStep({ ...step, instruction: null }, AT);
+
+      expect(builder.argumentsOf(resumed, options)).toEqual([
+        "--resume",
+        CONVERSATION,
+        "--model",
+        "sonnet",
+        "--effort",
+        "high",
+        "--append-system-prompt",
+        AGENT_INSTRUCTION,
+        "--system-prompt-snapshot",
+        "off",
+        "--",
+        "/implement add a button",
+      ]);
+    });
+
+    it("keeps the step's instruction on a resume once its prompt is consumed, and gives no prompt", () => {
+      const resumed = session({}, "add a button");
+      resumed.prepareStep(step, AT);
+      resumed.start(AT);
+      resumed.consumePrompt(AT);
+
+      expect(builder.argumentsOf(resumed, options).slice(6)).toEqual([
+        "--append-system-prompt",
+        `${AGENT_INSTRUCTION}\n\nEnd with the marker.`,
+        "--system-prompt-snapshot",
+        "off",
+      ]);
+    });
   });
 });

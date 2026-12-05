@@ -23,6 +23,7 @@ const NO_FACTS: HookFacts = {
   notificationType: null,
   interrupted: false,
   writtenFile: null,
+  lastAssistantMessage: null,
 };
 
 describe("SessionStatusService", () => {

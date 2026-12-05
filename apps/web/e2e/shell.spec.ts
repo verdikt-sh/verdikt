@@ -25,7 +25,7 @@ test("in the desktop shell, every screen sits between the sidebar and the right 
     page.getByRole("complementary", { name: "Sidebar" }),
   ).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveText(
-    "New taskArchived",
+    "New taskArchivedFlows",
   );
   await expect(
     page.getByRole("complementary", { name: "Task panel" }),

@@ -32,6 +32,13 @@ export function fileNameOf(path: string): string {
   return path.split("/").at(-1) ?? path;
 }
 
+export function useDefaultEditorName(): string | undefined {
+  const items = useOpenIn().data?.items;
+  return items === undefined
+    ? undefined
+    : describeMenu(items).defaultEditorName;
+}
+
 export function useOpenInEditor(taskId: string): OpenInEditor {
   const openIn = useOpenIn();
   const openFile = useOpenFile();

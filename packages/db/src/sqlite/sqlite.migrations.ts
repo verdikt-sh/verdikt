@@ -41,6 +41,8 @@ import * as createPickedUpTask from "@repo/db/sqlite/migrations/0039-create-pick
 import * as addPickedUpTaskFolder from "@repo/db/sqlite/migrations/0040-add-picked-up-task-folder";
 import * as shareMemberTaskState from "@repo/db/sqlite/migrations/0041-share-member-task-state";
 import * as pullMemberTaskState from "@repo/db/sqlite/migrations/0042-pull-member-task-state";
+import * as createFlowRun from "@repo/db/sqlite/migrations/0043-create-flow-run";
+import * as addSessionStepStart from "@repo/db/sqlite/migrations/0044-add-session-step-start";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -85,4 +87,6 @@ export const sqliteMigrations: Migrations = {
   "0040-add-picked-up-task-folder": addPickedUpTaskFolder,
   "0041-share-member-task-state": shareMemberTaskState,
   "0042-pull-member-task-state": pullMemberTaskState,
+  "0043-create-flow-run": createFlowRun,
+  "0044-add-session-step-start": addSessionStepStart,
 };

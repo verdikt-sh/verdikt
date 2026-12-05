@@ -20,6 +20,7 @@ export interface StartOptions {
   hooksUrl: string | null;
   theme: string | null;
   lockedFolder: string | null;
+  pluginDir: string | null;
 }
 
 const PERMISSION_MODE_FLAGS: Readonly<
@@ -75,18 +76,37 @@ export class SessionStartDomainService {
       session.model,
       ...(options.effort === null ? [] : ["--effort", options.effort]),
       ...this.settingsOf(options),
+      ...(options.pluginDir === null
+        ? []
+        : ["--plugin-dir", options.pluginDir]),
       "--append-system-prompt",
-      AGENT_INSTRUCTION,
+      session.stepInstruction === null
+        ? AGENT_INSTRUCTION
+        : `${AGENT_INSTRUCTION}\n\n${session.stepInstruction}`,
+      ...(this.isStep(session) ? ["--system-prompt-snapshot", "off"] : []),
     ];
-    return session.started
-      ? ["--resume", session.conversationId, ...shared]
-      : [
-          "--session-id",
-          session.conversationId,
-          ...shared,
-          "--",
-          session.prompt,
-        ];
+    if (session.started) {
+      return session.pendingPrompt === null
+        ? ["--resume", session.conversationId, ...shared]
+        : [
+            "--resume",
+            session.conversationId,
+            ...shared,
+            "--",
+            session.pendingPrompt,
+          ];
+    }
+    return [
+      "--session-id",
+      session.conversationId,
+      ...shared,
+      "--",
+      session.pendingPrompt ?? session.prompt,
+    ];
+  }
+
+  private isStep(session: SessionAggregate): boolean {
+    return session.pendingPrompt !== null || session.stepInstruction !== null;
   }
 
   private settingsOf({

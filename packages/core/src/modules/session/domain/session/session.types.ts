@@ -35,6 +35,14 @@ export const SESSION_PERMISSION_MODES = [
 
 export type SessionPermissionMode = (typeof SESSION_PERMISSION_MODES)[number];
 
+export interface StepStart {
+  index: number;
+  prompt: string;
+  model: string;
+  effort: SessionEffort;
+  instruction: string | null;
+}
+
 export const HOOK_EVENTS = [
   "UserPromptSubmit",
   "PreToolUse",
@@ -59,6 +67,7 @@ export interface HookFacts {
   notificationType: string | null;
   interrupted: boolean;
   writtenFile: string | null;
+  lastAssistantMessage: string | null;
 }
 
 export interface SessionExit {

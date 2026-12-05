@@ -1,0 +1,13 @@
+---
+status: accepted
+---
+
+# 0155 — A step signals it is done with a marker on the last line of its reply
+
+A step that goes on by itself must start the next one when its skill is done, not each time a reply ends: a skill often asks the user a question, and a reply that stops for it is not the end of the step. The host already hears the end of every reply through the `Stop` hook report ([ADR-0053](0053-claude-code-reports-to-a-loopback-hook-receiver-opened-at-the-first-start.md)).
+
+**The marker is the exact last line.** A step that goes on by itself carries a step instruction that asks Claude Code to end its last reply with a line holding exactly `<verdikt-step-done/>`. `SessionHooksService` reads `last_assistant_message` from the `Stop` hook report, which Claude Code sends from 2.1.47, and `SessionReplyEndedEvent` carries it. `StepDoneMarkerVO` sees the marker only on the last non-blank line, trailing spaces aside, and never inside a code block, so a reply that quotes it or explains it does not count.
+
+**The flow run advances once per step.** `StepAdvanceService` loads the session's flow run and does nothing when there is none or when the current step waits for you. Every advance names the step it leaves, and the run moves only from that step: `NextStepCommand` carries the step the user saw (`fromStep`), and `SessionReplyEndedEvent` carries the step the session's process was started for, so a marker counts only for the step whose reply carried it; the same marker heard twice, a double click on Next step, a click right after the marker advanced, or a late marker starts nothing. The run records the advance only once the session took the step start: when the step start fails, the run stays on its step, Next step reports the error and a click starts the same step again; when the run cannot be saved after the step started, the run catches up with the step the session was prepared for before it takes the next marker or Next step, so the marker of the step that started counts and the flow never sticks behind its session. A Stop without the marker never advances, and neither does a reply the user interrupted. Once the run is on its last step, it reads done and offers no Next step: nothing follows that step for a marker or a click to start.
+
+Set aside: answering the hook with `decision: block` to keep Claude Code going, which would make the agent continue in the same process with the same model and could not change skill; advancing on every Stop, which a clarifying question would break; reading the conversation file for the last message, kept only as the way back if a Claude Code older than 2.1.47 must be supported.

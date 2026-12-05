@@ -74,6 +74,7 @@ describe("MarkSessionUnreadCommandHandler", () => {
           notificationType: null,
           interrupted: false,
           writtenFile: null,
+          lastAssistantMessage: null,
         },
       }),
     );

@@ -9,6 +9,7 @@ import type { ContractRouterClient } from "@orpc/contract";
 import { EXCEPTION_CODES as CORE_EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
@@ -64,6 +65,7 @@ describe("restoring a session over the host router", () => {
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
       team: app.get(TeamService),
+      flows: app.get(FlowService),
     });
     channel.port1.start();
     client = createORPCClient(new RPCLink({ port: channel.port1 }));

@@ -10,6 +10,7 @@ import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.se
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import {
   SESSION_REPOSITORY,
@@ -36,13 +37,13 @@ import {
   SessionOffException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type {
-  MarkedStatus,
   SessionEffort,
   SessionExit,
   SessionPermissionMode,
   SessionState,
   SessionStatus,
   StatusReportState,
+  StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
@@ -62,12 +63,18 @@ import {
   type WatchTitlesOptions,
 } from "@repo/core/modules/session/services/session-title/session-title.service";
 import {
+  type ArchivedSessionView,
+  type SessionView,
+  SessionViewService,
+} from "@repo/core/modules/session/services/session-view/session-view.service";
+import {
   type QueuedSession,
   type SessionPlace,
   SessionWriteService,
 } from "@repo/core/modules/session/services/session-write/session-write.service";
 
 export type {
+  ArchivedSessionView,
   SessionEffort,
   SessionExit,
   SessionPermissionMode,
@@ -76,35 +83,27 @@ export type {
   SessionStatusChange,
   SessionStatusChanges,
   SessionTitleChange,
+  SessionView,
+  StepStart,
   TaskLock,
   WatchStatusesOptions,
   WatchTitlesOptions,
 };
 
-export interface ArchivedSessionView {
-  id: string;
-  title: string;
-  taskId: string;
-  archivedAt: Date;
-}
-
-export interface SessionView {
-  id: string;
-  title: string;
-  status: SessionStatus;
-  markedUnread: boolean;
-  state: SessionState;
-  lastActiveAt: Date;
-  conversationMissing: boolean;
-}
-
 export type { SessionPlace };
+
+export { SESSION_EFFORTS } from "@repo/core/modules/session/domain/session/session.types";
 
 export interface SessionStart {
   taskId: string;
   command: string;
   args: string[];
   env: Record<string, string>;
+}
+
+export interface PreparedStep {
+  index: number;
+  waitingToStart: boolean;
 }
 
 export interface NewSession extends SessionChoices {
@@ -138,6 +137,8 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly prompts: SessionPromptService,
     private readonly reports: SessionStatusReportService,
     private readonly screens: SessionScreenService,
+    private readonly views: SessionViewService,
+    private readonly plugins: OrganisationPluginService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session" });
@@ -157,7 +158,10 @@ export class SessionService implements OnApplicationBootstrap {
     this.locks = locks;
   }
 
-  public async create(session: NewSession): Promise<SessionView> {
+  public async create(
+    session: NewSession,
+    step: StepStart | null = null,
+  ): Promise<SessionView> {
     if ((await this.sessions.getById(session.id)) !== null) {
       throw new ArgumentInvalidException("a session already has this id");
     }
@@ -173,6 +177,9 @@ export class SessionService implements OnApplicationBootstrap {
       fastMode: session.fastMode,
       at: this.clock.now(),
     });
+    if (step !== null) {
+      created.prepareStep(step, this.clock.now());
+    }
     await this.sessions.save(created);
     this.titles.ask(created).catch((error: unknown) => {
       this.logger.warn("the short title of a session could not be written", {
@@ -180,50 +187,25 @@ export class SessionService implements OnApplicationBootstrap {
         err: error,
       });
     });
-    return this.viewOf(created, created);
+    return this.views.viewOf(created, created);
   }
 
-  public async forTasks(
+  public forTasks(
     taskIds: readonly string[],
   ): Promise<Map<string, SessionView[]>> {
-    const byTask = new Map<string, SessionView[]>();
-    for (const session of await this.sessions.findByTasks(taskIds)) {
-      const views = byTask.get(session.taskId) ?? [];
-      views.push(
-        this.viewOf(session, this.status.markedStatusOf(session.id, session)),
-      );
-      byTask.set(session.taskId, views);
-    }
-    return byTask;
+    return this.views.forTasks(taskIds);
   }
 
-  public async countsFor(
-    taskIds: readonly string[],
-  ): Promise<Map<string, number>> {
-    const counts = new Map<string, number>();
-    for (const session of await this.sessions.findEveryByTasks(taskIds)) {
-      counts.set(session.taskId, (counts.get(session.taskId) ?? 0) + 1);
-    }
-    return counts;
+  public countsFor(taskIds: readonly string[]): Promise<Map<string, number>> {
+    return this.views.countsFor(taskIds);
   }
 
   public firstPromptOf(taskId: string): Promise<string | null> {
     return this.prompts.firstPromptOf(taskId);
   }
 
-  public async archived(): Promise<ArchivedSessionView[]> {
-    return (await this.sessions.findArchived()).flatMap((session) =>
-      session.archivedAt === null
-        ? []
-        : [
-            {
-              id: session.id,
-              title: session.title,
-              taskId: session.taskId,
-              archivedAt: session.archivedAt,
-            },
-          ],
-    );
+  public archived(): Promise<ArchivedSessionView[]> {
+    return this.views.archived();
   }
 
   public async turn(sessionId: string, state: SessionState): Promise<string> {
@@ -236,6 +218,34 @@ export class SessionService implements OnApplicationBootstrap {
       return this.writer.write(queued, (found, at) => found.turn("on", at));
     });
     return session.taskId;
+  }
+
+  public async startStep(sessionId: string, step: StepStart): Promise<string> {
+    const outcome = { prepared: false };
+    const session = await this.writer.change(sessionId, (found, at) => {
+      outcome.prepared = found.prepareStep(step, at);
+      return outcome.prepared;
+    });
+    const owner = { kind: "session", id: sessionId } as const;
+    if (outcome.prepared && this.processes.isOwnerLive(owner)) {
+      this.endedByTurn.add(sessionId);
+      await this.processes.reapOwner(owner);
+    }
+    return session.taskId;
+  }
+
+  public async preparedStep(sessionId: string): Promise<PreparedStep | null> {
+    const session = await this.sessions.getById(sessionId);
+    const index = session?.stepIndex ?? null;
+    if (index === null) {
+      return null;
+    }
+    return {
+      index,
+      waitingToStart:
+        session?.waitsForStepStart() === true &&
+        !this.processes.isOwnerLive({ kind: "session", id: sessionId }),
+    };
   }
 
   public async rename(sessionId: string, title: string): Promise<void> {
@@ -264,10 +274,7 @@ export class SessionService implements OnApplicationBootstrap {
 
   public async restore(place: SessionPlace): Promise<SessionView> {
     const session = await this.writer.restore(place);
-    return this.viewOf(
-      session,
-      this.status.markedStatusOf(session.id, session),
-    );
+    return this.views.viewOf(session);
   }
 
   public async turnOffAll(taskId: string): Promise<void> {
@@ -319,7 +326,13 @@ export class SessionService implements OnApplicationBootstrap {
       fastMode: session.fastMode,
     });
     const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
-    const hooks = await this.hooks.open(sessionId, session.taskId);
+    const [hooks, plugin] = await Promise.all([
+      this.hooks.open(sessionId, {
+        taskId: session.taskId,
+        stepIndex: session.stepIndex,
+      }),
+      this.plugins.folder(),
+    ]);
     return {
       taskId: session.taskId,
       command: accepted.command,
@@ -329,6 +342,7 @@ export class SessionService implements OnApplicationBootstrap {
         hooksUrl: hooks?.url ?? null,
         theme: accepted.theme,
         lockedFolder,
+        pluginDir: plugin?.path ?? null,
       }),
       env: hooks?.env ?? {},
     };
@@ -432,21 +446,6 @@ export class SessionService implements OnApplicationBootstrap {
     }
   }
 
-  private viewOf(
-    session: SessionAggregate,
-    { status, markedUnread }: MarkedStatus,
-  ): SessionView {
-    return {
-      id: session.id,
-      title: session.title,
-      status,
-      markedUnread,
-      state: session.state,
-      lastActiveAt: session.lastActiveAt,
-      conversationMissing: this.conversations.isMissing(session.id),
-    };
-  }
-
   private async turnOff(sessionId: string): Promise<SessionAggregate> {
     const session = await this.writer.change(sessionId, (found, at) => {
       this.endedByTurn.add(sessionId);
@@ -479,6 +478,7 @@ export class SessionService implements OnApplicationBootstrap {
       await this.status.started(queued);
       await this.writer.write(queued, (session, at) => {
         session.start(at);
+        session.consumePrompt(at);
         return true;
       });
     } catch (error) {
