@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796488064164,
+  "lastUpdate": 1796489772718,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -19858,6 +19858,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 453.6484230000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "311294cbdc7f80e49a776da43fc3a928a9f0d5f6",
+          "message": "feat(flow): run and list flows of skills, with organisation flows from a plugin repository (#131)\n\nCloses #96\n\n## Summary\n\n**Before**: to chain skills, you call one, watch the session until the\nagent is done, then type the next one. The sequence lives in your head,\nteammates cannot reuse it, and an organisation has no way to share its\nskills.\n**After**: a **flow** is a named chain of skills in a YAML file, shared\nper repo (`.verdikt/flows/`), per user (`~/.verdikt/flows/`) or per\norganisation (a plugin repository the server names). Type `/<flow> <what\nto do>` in New task and Verdikt runs each step in the same session and\nthe same conversation. Between two steps it either waits for **Next\nstep** or goes on by itself when the agent ends its reply with\n`<verdikt-step-done/>`. A **Flows** tab lists every flow and shows each\none read-only: a flow is changed where it is shared, so its detail\noffers **Edit on GitHub** (an organisation flow, or a repo flow whose\n`origin` is on GitHub) or **Open in &lt;default editor&gt;** (a personal\nflow, or a repo hosted elsewhere).\n\n```yaml\n# <repo>/.verdikt/flows/ship-feature.yaml\ndescription: Research, design, build and open the PR.\nmodel: opus            # flow defaults; a step's own model or effort wins\neffort: high\nsteps:\n  - skill: research\n    then: goes-on      # goes-on | waits (default)\n  - skill: design-discussion\n  - skill: implement\n    model: sonnet\n    then: goes-on\n  - skill: acme:open-pr # an organisation skill\n```\n\n## Screenshots\n\nCaptured from the e2e harness with the fake claude and the app joined to\na local server that names a plugin repository. The `/` menu, the prompt\nand the session were captured on `origin/main` and on the first commit,\nat 1280×800; the session's step ends were simulated with a fake `Stop`\nhook carrying the marker. The Flows tab and the flow details were\ncaptured again on `e666771`, at 1440×900, once every flow became\nread-only.\n\n| | Before | After |\n| --- | --- | --- |\n| `/` menu in New task | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/slash-menu-before-light.png?raw=true\"\nwidth=\"400\" alt=\"Before, light\"> | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/slash-menu-after-light.png?raw=true\"\nwidth=\"400\" alt=\"After, light\"> |\n| Prompt with a flow token | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/prompt-token-before-light.png?raw=true\"\nwidth=\"400\" alt=\"Before, light\"> | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/prompt-token-after-light.png?raw=true\"\nwidth=\"400\" alt=\"After, light\"> |\n| Session, step 1, goes on by itself | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/session-before-light.png?raw=true\"\nwidth=\"400\" alt=\"Before, light\"> | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/session-goes-on-after-light.png?raw=true\"\nwidth=\"400\" alt=\"After, light\"> |\n| Session, step 2, waits for you | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/session-waits-after-light.png?raw=true\"\nwidth=\"400\" alt=\"After, light\"> |\n| Session, last step | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/session-done-after-light.png?raw=true\"\nwidth=\"400\" alt=\"After, light\"> |\n| Flows tab | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/eb73c117ec1515c62a5650a27b233cdab82459bf/flows-list-after-light.png?raw=true\"\nwidth=\"400\" alt=\"Flows tab, light\"> |\n| Repo flow, read-only, Edit on GitHub | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/eb73c117ec1515c62a5650a27b233cdab82459bf/flow-detail-repo-after-light.png?raw=true\"\nwidth=\"400\" alt=\"Repo flow detail, light\"> |\n| Personal flow, Open in the default editor | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/eb73c117ec1515c62a5650a27b233cdab82459bf/flow-detail-personal-after-light.png?raw=true\"\nwidth=\"400\" alt=\"Personal flow detail, light\"> |\n| Organisation flow, Edit on GitHub | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/eb73c117ec1515c62a5650a27b233cdab82459bf/flow-detail-org-after-light.png?raw=true\"\nwidth=\"400\" alt=\"Organisation flow detail, light\"> |\n| Flow that cannot run | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/eb73c117ec1515c62a5650a27b233cdab82459bf/flow-detail-cannot-run-after-light.png?raw=true\"\nwidth=\"400\" alt=\"Flow that cannot run, light\"> |\n\n<details><summary>Dark theme</summary>\n\n| | Before | After |\n| --- | --- | --- |\n| `/` menu in New task | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/slash-menu-before-dark.png?raw=true\"\nwidth=\"400\" alt=\"Before, dark\"> | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/slash-menu-after-dark.png?raw=true\"\nwidth=\"400\" alt=\"After, dark\"> |\n| Prompt with a flow token | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/prompt-token-before-dark.png?raw=true\"\nwidth=\"400\" alt=\"Before, dark\"> | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/prompt-token-after-dark.png?raw=true\"\nwidth=\"400\" alt=\"After, dark\"> |\n| Session, step 1, goes on by itself | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/session-before-dark.png?raw=true\"\nwidth=\"400\" alt=\"Before, dark\"> | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/session-goes-on-after-dark.png?raw=true\"\nwidth=\"400\" alt=\"After, dark\"> |\n| Session, step 2, waits for you | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/session-waits-after-dark.png?raw=true\"\nwidth=\"400\" alt=\"After, dark\"> |\n| Session, last step | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/dd4f0ea5e2b3c41a852444b312aaab79464f82e4/session-done-after-dark.png?raw=true\"\nwidth=\"400\" alt=\"After, dark\"> |\n| Flows tab | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/eb73c117ec1515c62a5650a27b233cdab82459bf/flows-list-after-dark.png?raw=true\"\nwidth=\"400\" alt=\"Flows tab, dark\"> |\n| Repo flow, read-only, Edit on GitHub | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/eb73c117ec1515c62a5650a27b233cdab82459bf/flow-detail-repo-after-dark.png?raw=true\"\nwidth=\"400\" alt=\"Repo flow detail, dark\"> |\n| Personal flow, Open in the default editor | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/eb73c117ec1515c62a5650a27b233cdab82459bf/flow-detail-personal-after-dark.png?raw=true\"\nwidth=\"400\" alt=\"Personal flow detail, dark\"> |\n| Organisation flow, Edit on GitHub | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/eb73c117ec1515c62a5650a27b233cdab82459bf/flow-detail-org-after-dark.png?raw=true\"\nwidth=\"400\" alt=\"Organisation flow detail, dark\"> |\n| Flow that cannot run | _new_ | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/eb73c117ec1515c62a5650a27b233cdab82459bf/flow-detail-cannot-run-after-dark.png?raw=true\"\nwidth=\"400\" alt=\"Flow that cannot run, dark\"> |\n\n</details>\n\nNot shown: the browser that Edit on GitHub opens, the editor that Open\nin launches, and the list refreshing after a file is edited on disk;\n`flows.spec.ts` covers all three. The personal flow's editor is a custom\ncommand named Vim, set up for the capture.\n\nWhere the screens differ from the mockups of #96:\n- The flow detail is read-only, with no Add step, no menus and no New\nflow button: flows are changed outside Verdikt (see Technical\ndecisions).\n- The session title is the text after the token, not the flow's name.\nMockup 6 shows the name; the issue's own text asks for the argument, so\nthe text wins.\n- The `/` menu sorts flows by name across levels; the mockup put\n`/ship-feature` first.\n- The detail column is wider than the mockup.\n- A flow that cannot run gives its reason on each step card, cut short,\nand none at the top of the detail.\n\n## File map\n\n> [!IMPORTANT]\n> **Review 22 files, ~1960 lines, top to bottom**: the flow rule, then\nthe session it drives, the organisation plugin, the read-only Flows tab\nand its way out (GitHub or the editor), the host contract and the two\nscreens that drive a run. The ADRs, the rest of the feature, the tests\nand the plumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`flow/domain/flow/flow.types.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-8fc3ac19736d7fb6266218c95337641762106a650d5ee6eac7e14d16262d4125)**\n| +107 −0 | What a flow, a step, a transition and a flow snapshot are |\n| 🟢 |\n**[`flow/adapters/flow-disk/flow-disk.schema.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-a018dfed1792c2b711433e9d7f70e33bbdf62b9664e4e5839927e76007637d99)**\n| +71 −0 | The YAML format (ADR-0164): `steps`, `then: goes-on | waits`,\ndefaults; read only, never written |\n| 🟢 |\n**[`flow/domain/services/flow-resolution/flow-resolution.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-008267f6870abe72cfe314be68e372d8c071e43127e881a5670d8e88dea63ed9)**\n| +89 −0 | Which flows a repo offers, which one wins a name clash,\nwhether each is launchable |\n| 🟢 |\n**[`flow/domain/services/flow-expansion/flow-expansion.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-a51ef419de674fbfccbf897e483f296f2efc6597b7a38fae31b121579e0dcca9)**\n| +101 −0 | A prompt that starts with a flow token becomes its first\nstep and its title |\n| 🟢 |\n**[`flow/domain/step-done-marker/step-done-marker.vo.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-1409201523bb4ce6cb57c05e07aedaed0217c588432f4b4766b2f150689db56b)**\n| +34 −0 | The marker counts only on the last non-blank line, outside a\ncode block (ADR-0161) |\n| 🟢 |\n**[`flow/domain/flow-run/flow-run.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-a3f8d3b97594dd705e3296d9831b450e3ee58def4f454697b9493e802f0a645f)**\n| +85 −0 | The run moves only from the step it is on:\n`advance(fromStep)`, `signalDone`, `catchUp` |\n| 🟢 |\n**[`flow/flow.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-232ac292eb8fe47559a703361ec1c4e19b6fd63562b32100651329e62da2913c)**\n| +291 −0 | Records the run before its session, starts each next step,\nanswers `watchRuns` |\n| 🟢 |\n**[`flow/services/step-advance/step-advance.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-4246848116c8e5546a38756f32bd0c126807473326bb4f832067d81745d46ab8)**\n| +34 −0 | On each `SessionReplyEndedEvent`, asks the flow to advance |\n| 🟡 |\n**[`session/domain/session/session.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-246e87d89b00e08aa30605ea9d1b3b7c88de3e52ec90eeb876caeff9c5f26f36)**\n| +50 −0 | Step start: the session holds the next step's model, effort,\npending prompt and instruction |\n| 🟡 |\n**[`session/domain/services/session-start/session-start.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-9880c2a3be473422a4818bd6abfb92294e6b92c94215340e9bf79a1fa1413a38)**\n| +30 −10 | `claude --resume` with the pending prompt after `--` and the\nstep instruction appended (ADR-0160) |\n| 🟡 |\n**[`session/services/session-hooks/session-hooks.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-bd5ee45aca998978ad25d0f6c9a45283227df6828ce1c5c661b37422e76beb60)**\n| +13 −1 | Reads `last_assistant_message` from the `Stop` hook report\nand the step it ran for |\n| 🟢 |\n**[`db/src/sqlite/migrations/0046-create-flow-run.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-356966852c71c18490a47100365c74071c26ca90dbe69a540e4fd3efc23f152f)**\n| +19 −0 | Host-only `flow_run` table |\n| 🟢 |\n**[`db/src/sqlite/migrations/0047-add-session-step-start.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-8d3e7b2874bba547faec8b4fa04521941bd1887723e94881ef318c8297954a4e)**\n| +16 −0 | Session columns for the step start and its step index |\n| 🟢 |\n**[`organisation-plugin/organisation-plugin.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-e8819b8834c73bb668db9ff93536d9f8073d5e581dc3cdbaf6fd6278eafacf20)**\n| +170 −0 | Keeps the plugin clone of the repository the server names;\nanswers from disk only (ADR-0162) |\n| 🟢 |\n**[`organisation-plugin/services/plugin-refresh/plugin-refresh.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-3e744a8936fa69c61a69d4547bf507325d423a4bcea32956b68bdee4e469ce9e)**\n| +83 −0 | When to fetch: start, server change, Flows tab, every 10 min;\nbackoff from 30 s after a failure |\n| 🟢 |\n**[`flow/services/flow-catalog/flow-catalog.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-5d116bb61cb54cc138337539f89a3ab09cec1026ca96f2f8336e4d2d93c70652)**\n| +384 −0 | The Flows tab: lists and reads flow files, watches their\nfolders (ADR-0163), knows each flow's file and GitHub address |\n| 🟢 |\n**[`flow/commands/open-flow/open-flow.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-0cf6e6da7656e3ec2a9a8eb5d2f37a7b6b32dde300d4f9df1c3da3cb1ee9054c)**\n| +28 −0 | Opens the file the catalog knows for a flow, never a path the\npage sends, in the default editor |\n| 🟡 |\n**[`repo/repo.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-fa7c7f9cd629693eb79cc7dcc56845fd45736ce5a048fa5a9feeaae7a05e1958)**\n| +30 −0 | `gitHubFileUrlOf`: a repo flow's file on GitHub, on the\ndefault branch of `origin`; `gitHubFileUrl` for the plugin repository |\n| 🟢 |\n**[`sdk/src/flow.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-f5d943257dee417484b3db3d9d8fd546a82ec01e072de3569dc5572dcd6cb9f4)**\n| +141 −0 | The host contract of the page: list, get, open, run, next\nstep, watch runs |\n| 🟢 |\n**[`features/flows/components/flow-heading.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-0a73a3a66c8e606e4a6992613f2a3497692c4859d600cdd2305112ed8c2abbe0)**\n| +73 −0 | The one way out of a read-only flow: Edit on GitHub, or Open\nin <default editor> |\n| 🟢 |\n**[`features/terminal/step-start.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-e288b5eb8126ef540a0e7e56f917ae3f14b39a4cfab90e20732cfd3092ee01aa)**\n| +19 −0 | Mounted at app level: opens the terminal of any session\nwaiting for its step start |\n| 🟢 |\n**[`features/task-work/components/flow-strip.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-d4588bea08dd2e07c65cd5f9f326f382154ee5eb7261fc561f9f8500c7365697)**\n| +81 −0 | The strip under the session header: Step N of M, Goes on by\nitself, Next step, Done |\n\n<sub>Paths under `packages/core/src/modules/`, `apps/web/src/`,\n`packages/` or `apps/` · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Docs: ADRs and glossaries (unlinked, to stay under the\nsize limit): 18 files, +245 −15</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 | `GLOSSARY-MAP.md` | +18 −1 | Three new modules and their links,\nRepo → Flow and Open in → Flow |\n| 🟢 |\n`docs/adr/0164-flows-are-yaml-files-read-from-the-project-and-the-users-folder.md`\n| +19 −0 | Flow format, where flows live, read-only in Verdikt |\n| 🟢 |\n`docs/adr/0160-a-flow-step-resumes-the-same-conversation-in-a-new-process.md`\n| +19 −0 | A step resumes the same conversation in a new process |\n| 🟢 |\n`docs/adr/0161-a-step-signals-it-is-done-with-a-marker-on-the-last-line-of-its-reply.md`\n| +13 −0 | The step-done marker |\n| 🟢 |\n`docs/adr/0162-organisation-skills-and-flows-come-from-a-plugin-repository.md`\n| +19 −0 | The organisation plugin repository; its flows are changed on\nGitHub |\n| 🟢 |\n`docs/adr/0163-the-file-watcher-is-a-module-of-its-own-that-watches-task-and-flow-folders.md`\n| +17 −0 | The file-watcher module |\n| 🟡 | `docs/self-hosting.md` | +10 −9 |\n`VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` |\n| 🟢 | `file-watcher/GLOSSARY.md` | +15 −0 | New: folder watch, change\nsignal |\n| 🟢 | `flow/GLOSSARY.md` | +65 −0 | New: flow, step, transition,\nstep-done marker, flow run… |\n| 🟡 | `open-in/GLOSSARY.md` | +1 −1 | `OpenInService.openInEditor` |\n| 🟢 | `organisation-plugin/GLOSSARY.md` | +19 −0 | New: organisation\nplugin, plugin clone, namespace |\n| 🟡 | `repo/GLOSSARY.md` | +1 −1 | `RepoAddedEvent`, the GitHub address\nof a file |\n| 🟡 | `session/GLOSSARY.md` | +13 −1 | Step start, pending prompt, step\ninstruction |\n| 🟡 | `skill/GLOSSARY.md` | +5 −1 | Organisation skill |\n| 🟡 | 4 small files, 4 lines or fewer each:\n`server/src/accounts/GLOSSARY.md`,\n`docs/adr/0047-skills-are-read-from-their-files.md`,\n`docs/adr/0070-a-task-folder-is-watched-by-parcel-in-the-host-while-a-page-looks-at-it.md`,\n`task/GLOSSARY.md` | +11 −1 | Small doc follow-ups |\n\n</details>\n\n<details><summary>Rest of the feature: 125 files, +2880 −299</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`api/flow.mutations.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-e3a2f797cb0b38c7e2fedf8d7bc7a17acc1ea9f06826570c08b09d8ee6cd426a)\n| +23 −0 | Open, next step |\n| 🟢 |\n[`api/flow.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-68bf5611873d50a14fefefc7b11bdc23b052a255cae9edf2c97911bf6ae516ce)\n| +141 −0 | Queries and the run and catalog feeds |\n| 🟢 |\n[`api/organisation-plugin.mutations.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-be9bf3eb82107cd5b8369d3aa0d82a3431b6b101ed27ed955ffd5aa003179e5a)\n| +14 −0 | Refresh when the Flows tab opens |\n| 🔴 | `features/new-task/components/choice-menu.tsx` | moved | Moved out\nof new-task, shared with the Flows tab |\n| 🟢 |\n[`components/choice-menu.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-517c628a20e18e538348f9f218da5963c038cb310c8bb5053e5f0f3eb25c18d6)\n| +1 −1 | Moved out of new-task, shared with the Flows tab |\n| 🟡 |\n[`components/ui/prompt-field.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-dc117b3e274fceeed405c479ef539481149ef793c3e389c63fbcd6d82311aa3c)\n| +10 −6 | Follows the `ChoiceMenu` move |\n| 🟢 |\n[`features/flows/components/flow-defaults.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-68addb1f7828214fa41d4f944e550bfd417a11f66415d42c18a74ccb3628cdb9)\n| +55 −0 | Model, effort, permissions of the flow, as text |\n| 🟢 |\n[`features/flows/components/flow-group.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-24c057573900b409906594828e17615ec0a201ecd58ee3ff86d6c05e47ce199b)\n| +21 −0 | One group of the list |\n| 🟢 |\n[`features/flows/components/flow-row.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-1837a4e4e4e31e16b4e32e01854fefdba60f0086c5b952a0cfbfa3bb6a5b07ea)\n| +43 −0 | One row: name, description, chain of steps |\n| 🟢 |\n[`features/flows/components/step-card.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-35bbe52da4c94d001101c757a91bb2f7f3158cea69185e011dbc05efb1daa464)\n| +51 −0 | One step: skill, description or why it cannot run, model and\neffort |\n| 🟢 |\n[`features/flows/components/step-transition.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-71ce7637bbbaa73c1e147309ed21b50ac7e868c21ae10ba325fc3297786489b9)\n| +24 −0 | Goes on by itself / Waits for you, between two steps |\n| 🟢 |\n[`features/flows/flow-detail.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-2d51b66fcda070c3cb74176fd23ca33932e8e50ebadc48892b8a729beabe4bae)\n| +107 −0 | The flow detail, read-only |\n| 🟢 |\n[`features/flows/flows-list.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-bdd4ea046dffc8b4a58bad3d3175c30b1c1006c2bcd8410ae6e12f6009ed82bc)\n| +66 −0 | The Flows tab list |\n| 🟡 |\n[`features/new-task/components/preference-menus.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-7342264952fa9edf2e9636c9ef4d0d9e4097556e42aea52254cfd47228e0ac48)\n| +3 −3 | Import path |\n| 🟡 |\n[`features/new-task/components/prompt-field.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-20583e70380a04b8e79709abc03acffa94694ee0599af9b9b2460a785c63d4eb)\n| +58 −29 | Inserts a flow token like a skill token |\n| 🟡 |\n[`features/new-task/hooks/use-composer.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-92280be7614ee5e6e0e9d24feb72d2b873e3c6c298b882ac484de01c7b9ff117)\n| +5 −1 | Loads the repo's flows |\n| 🟡 |\n[`features/new-task/lib/skill-tokens.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-31c4c0d1693b4b920f67ef668dab8837aecaa8bef489fc92954333723b44e6e3)\n| +57 −5 | Flows before skills in the `/` menu; the flow token |\n| 🟡 |\n[`features/new-task/new-session.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-dd5af0ec164985d3f77fa15b35a184efb0236265be3fa5a4b7ba23e7443af669)\n| +8 −2 | Same, for a new session |\n| 🟡 |\n[`features/new-task/new-task.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-2a0b917f841c23e488ab4d0384ca607904c5b51820f7a30ab774a9c1b9744794)\n| +5 −1 | Same, for a new task |\n| 🟡 |\n[`features/sidebar/components/sidebar-nav.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-02567f654a68dfa9679c37da8f60729a3004dee764385ca5e4970fcf824685fe)\n| +19 −4 | Flows tab under Archived |\n| 🟢 |\n[`features/terminal/lib/claude-terminal.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-20b34d54191fcd00f2337d5b6fe25302ad53b1e9b494aa12d7d5da4a2f3d0961)\n| +25 −0 | `claudeOf` moved out to be shared with the step start |\n| 🟡 |\n[`features/terminal/session-terminal.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-1b946feaf469e102f86e6f29357c20ed6162c35dd443960cca97a3e7a6867b0f)\n| +4 −23 | Uses it |\n| 🟡 |\n[`features/terminal/stores/terminal.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-d2d61eda6da7d439d97534b0d0fea8bb42b7bb57e6c4f6f082d749a2a81fdf38)\n| +25 −2 | `openWaiting`: a second start the host refuses is not an\nerror |\n| 🟡 |\n[`hooks/use-open-path.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-bd4e6169653ef183b965357091ee1a5685de0b09a2e6269fed91b13a10f857ab)\n| +7 −0 | `useDefaultEditorName`, for the Open in button |\n| 🔴 | `features/new-task/lib/choices.ts` | moved | Moved out of\nnew-task, shared with the Flows tab |\n| 🟢 |\n[`lib/choices.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-84bdfd51331220de7055b84ab3e581c83a065aa52fa9078db535c1159e2edb28)\n| +0 −0 | Moved out of new-task, shared with the Flows tab |\n| 🟡 |\n[`lib/host-queries.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-89ddf42d6883f9fc216274a83a3a32026da643d6635bb0b4d81a7cdbfec5c23c)\n| +27 −0 | `flowListQuery`, `flowRunQuery` |\n| 🟡 |\n[`lib/messages.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-0cb1d268e5f0c940ed0caff6c03af5d566c9ebfb1342898ed5577e7fd53c1f3f)\n| +12 −1 | Flow messages |\n| 🟡 |\n[`lib/page-messages.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-1597f559adb75e507ef7f912d73bd840ce3afd14c68dcb434f1f3356efb459ba)\n| +5 −51 | Reader messages moved out (500-line cap) |\n| 🟢 |\n[`lib/reader-messages.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-72faaa651319f134e7d7c1761dfac89a936b30aa0ba38afd877898a7e0b639f1)\n| +58 −0 | Where they went |\n| 🟢 |\n[`lib/step-starts.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-73dba95319e933c7a8a9c818020ef00b45e12fa4de0d31face1a4a42755e7cda)\n| +16 −0 | Tells the step-start container a session waits |\n| 🟡 |\n[`routes/__root.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-9cf47cc915a8ae96883f175e43540fd214a10fa797409a128613573c92b47100)\n| +5 −0 | Mounts the feeds and the step-start container |\n| 🟡 |\n[`routes/_app.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-5d290df987151ecae00b2df555c69e4886575b7a579c0d3f0df59222290ac608)\n| +5 −1 | Preloads the repo's flows with its skills |\n| 🟢 |\n[`routes/_app/flows/$flowId.lazy.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-e3f74e33a85b21dd5c7417970a37a845bf1f1156b790f75203e567460a194565)\n| +7 −0 | Route |\n| 🟢 |\n[`routes/_app/flows/$flowId.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-f2f00a67b25ce072bfa1fd8609626004faa0426f04c50c8b663f7f3b84f15bb8)\n| +5 −0 | Route |\n| 🟢 |\n[`routes/_app/flows/index.lazy.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-4a4597febd23c5ad9701a222cb7c61d9ad5c08c3374c642fbb2be5340fb65000)\n| +7 −0 | Route |\n| 🟢 |\n[`routes/_app/flows/index.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-eabe8006189a80cc05340e9d89e3d7107cd377633527f8ed9334b061e63730e3)\n| +5 −0 | Route |\n| 🟡 |\n[`config/config.config.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-f7659e6e98ef067b66378478b585fa5d2b011f68ae2c038f4a5381036a5d40b4)\n| +16 −0 | `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` and `_ORIGIN` |\n| 🟡 |\n[`config/config.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-b5df6e8de8e269404b4e009c582b7803c0e04eb47bbbcf20a765af7a5dcb864e)\n| +14 −0 | Exposes them |\n| 🔴 | `worktree/adapters/file-watcher/fake-file-watcher.adapter.ts` |\nmoved | Moved from worktree |\n| 🟢 |\n[`file-watcher/adapters/file-watcher/fake-file-watcher.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-a5dd7892d1e8cc4fe6209fade83ab0f639765eed364cd67cef421d83d0b0aa37)\n| +1 −1 | Moved from worktree |\n| 🔴 | `worktree/adapters/file-watcher/file-watcher.port.ts` | moved |\nMoved from worktree |\n| 🟢 |\n[`file-watcher/adapters/file-watcher/file-watcher.port.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-529b373363e6d2012780f9316570f8b0e75d705eef1559636b057fc687f62178)\n| +0 −0 | Moved from worktree |\n| 🔴 | `worktree/adapters/file-watcher/parcel-file-watcher.adapter.ts` |\nmoved | Moved from worktree |\n| 🟢 |\n[`file-watcher/adapters/file-watcher/parcel-file-watcher.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-4ce094ef89e05159c582ae458078775f584379284cbb79a5519d2ca642b97237)\n| +3 −3 | Moved from worktree |\n| 🔴 | `worktree/adapters/file-watcher/parcel-watcher.client.ts` | moved\n| Moved from worktree |\n| 🟢 |\n[`file-watcher/adapters/file-watcher/parcel-watcher.client.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-2b128804860ade28124a1b1463ed27f00d31ca7ebfc61dd36d98239366633a8e)\n| +0 −0 | Moved from worktree |\n| 🟢 |\n[`file-watcher/file-watcher.module.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-8fb9d4826155cfc56b329bbd573b8f500e19cee71918aea9dd11922c909e010f)\n| +31 −0 | New technical module that owns the watcher port |\n| 🟢 |\n[`file-watcher/file-watcher.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-cf2913935f48b1cf70e51490df95ce91d57c61711773f4f2e55559c1f714dfcc)\n| +18 −0 | Watches one folder for its module |\n| 🟢 |\n[`flow/adapters/flow-disk/fake-flow-disk.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-19de164fe97de277d82f5e6a34c34d1a1cc7800151d8e9ca7395d1ff1a103806)\n| +32 −0 | In-memory fake of the flow disk |\n| 🟢 |\n[`flow/adapters/flow-disk/flow-disk.port.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-18f531d0083667f54e8f4e3e06697c64b99c3771e81664a4b9c770a9f044f118)\n| +10 −0 | Port that reads flow files |\n| 🟢 |\n[`flow/adapters/flow-disk/fs-flow-disk.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-35976d3c29e246c7d9782811e26485fcbe38963f181fc6ffa86ad0df41959427)\n| +94 −0 | Reads the YAML files on disk |\n| 🟢 |\n[`flow/commands/next-step/next-step.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-77fa0a1cddd4da0a08cebdb892517a8f22c64250e78db08c213fd7a9920a2fe5)\n| +15 −0 | Next step click, carrying `fromStep` |\n| 🟢 |\n[`flow/commands/next-step/next-step.command.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-b7145d1d6724e9a736c8d22c61b79b0e3b51322c86691a4d64ae75702b35e9a2)\n| +13 −0 | Command |\n| 🟢 |\n[`flow/commands/open-flow/open-flow.command.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-d0becee1da25df1af27b1a653b4f5ec5d7cae7a56e2aaf07066f7cb8076010d2)\n| +12 −0 | Command |\n| 🟢 |\n[`flow/database/flow-run/flow-run.repository.port.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-011d8c6504f33b40eabefd8ce2039dd36c90fd5ec7884eb71414cc124cad32be)\n| +6 −0 | Repository port |\n| 🟢 |\n[`flow/database/flow-run/flow-run.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-5c67160b4a6eafb916ddb76555d6003f49c44429d36793f364699a57e641aded)\n| +70 −0 | Reads and writes `flow_run` rows |\n| 🟢 |\n[`flow/database/flow.tables.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-88e9380cf495e177b3e78a728d2f70159d5a3241fb58a1f65217dea8759e2675)\n| +6 −0 | Claims the `flow_run` table for the flow module |\n| 🟢 |\n[`flow/domain/flow/flow.catalog.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-98e857128dd1ca28a4d6182e77536a877377a2dbf3ac771b0a49329a915763da)\n| +15 −0 | The marker text and the step instruction |\n| 🟢 |\n[`flow/domain/flow/flow.exceptions.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-a86faf9694786f895272954dbd6c73126fb8a4f38d802d62b2530a7cb351fbde)\n| +6 −0 | `FLOW.NOT_FOUND` |\n| 🟢 |\n[`flow/flow.module.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-a14f997d75041595e56618d0d851348e6dec72eebed4cbbb0229352c5eef0af6)\n| +69 −0 | Wires the flow module, imports the Open in module |\n| 🟢 |\n[`flow/mappers/flow-run.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-57b9e4d12ae03a9f8ec282fc427af6aed43908160b07a4e323e96abbb9b99556)\n| +65 −0 | Row ⇄ aggregate |\n| 🟢 |\n[`flow/queries/get-flow-run/get-flow-run.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-60d913ad21b4903a47cf0d4e9bfc2fb17f9e319b29f8c38f574a37bdbea6503f)\n| +15 −0 | The run of a session, for the strip |\n| 🟢 |\n[`flow/queries/get-flow-run/get-flow-run.query.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-d8b6d7d8fbfb66341ba35837b5e911cab1913b99b7d5be53fdc38942e92ce1a0)\n| +12 −0 | Query |\n| 🟢 |\n[`flow/queries/get-flow-run/get-flow-run.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-f9a1ac7640031f152106a8c281f1ae3104e88522812e0116717ea5fc23c8e0d1)\n| +8 −0 | Response |\n| 🟢 |\n[`flow/queries/get-flow/get-flow.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-814a5e50686d9c90dbeabe17a6a8981341a95516e115737a7ccdf3dffef369b2)\n| +15 −0 | One flow, for the detail screen, with its GitHub address when\nit has one |\n| 🟢 |\n[`flow/queries/get-flow/get-flow.query.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-6e8a8eac4c05c2323aaa760b75693c04edccb811fc6469e763ffea5ce2ffd638)\n| +12 −0 | Query |\n| 🟢 |\n[`flow/queries/get-flow/get-flow.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-343b8b75f0fdd03759a42ff944cc26e709162a6c742386c81412288965943a7c)\n| +23 −0 | Response |\n| 🟢 |\n[`flow/queries/list-flow-groups/list-flow-groups.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-4fac0b035e802929a5bddea2ae988b59dfd53bdb0e3e9a09f4bd36d51e965ee5)\n| +15 −0 | The Flows tab list, by group |\n| 🟢 |\n[`flow/queries/list-flow-groups/list-flow-groups.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-258a1f44cb8a8ee969f894632da0e51dfd259a6142e0e58449e677a09ba68390)\n| +18 −0 | Response |\n| 🟢 |\n[`flow/queries/list-flows/list-flows.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-48c85ff54fbf40b4af7defa4df56b6c6eebea533565cee06cb59c62ba3e5184a)\n| +28 −0 | The flows of the `/` menu for a repo |\n| 🟢 |\n[`flow/queries/list-flows/list-flows.query.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-ead98236c8c2077ccbaa7b1373e109ed3cb4b15ad3ea2a3b51456a660ab61b96)\n| +12 −0 | Query |\n| 🟢 |\n[`flow/queries/list-flows/list-flows.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-79d4fa1bf01f65448749389fcac09b2cc096c46abf65851f1e2905a58fd30495)\n| +17 −0 | Response |\n| 🟢 |\n[`flow/services/flow-folder-watch/flow-folder-watch.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-947c8d172df564a7f73d3c003a55633262f021c06eaf2f1cf30f5227fc4dc296)\n| +173 −0 | Watches each flow folder, polls one that does not exist yet\nevery 2 s |\n| 🟡 |\n[`open-in/commands/open-file/open-file.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-8f260bdaf58939bfad999d3bc5a73597e67495af1d496c930eea7c7d81dcae72)\n| +7 −21 | Goes through `openInEditor` |\n| 🟡 |\n[`open-in/open-in.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-8b23556e14dd7dd558de81096766a363498ab9619dd28faf61450af81f8c61b1)\n| +36 −0 | `openInEditor`: opens a file another module names in the\ndefault editor |\n| 🟢 |\n[`organisation-plugin/adapters/organisation-plugin/fake-organisation-plugin.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-56e4fda47d7106bddcadcc1597e14c3076c5c5747c54cb8c9177daecfda1ecd4)\n| +60 −0 | In-memory fake |\n| 🟢 |\n[`organisation-plugin/adapters/organisation-plugin/git-organisation-plugin.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-ebd498cfb73757bc56149b0d0dd130dfa68e05333a51aa5e7d5002f80d37e393)\n| +216 −0 | Runs git through the process module; `remote set-url` before\neach fetch |\n| 🟢 |\n[`organisation-plugin/adapters/organisation-plugin/organisation-plugin.port.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-2af7e37cfcbd8ff2069012628b2d9a7a45c9b8083afbbef6dbf41d3501feb845)\n| +12 −0 | Port: clone, fetch, read the namespace |\n| 🟢 |\n[`organisation-plugin/commands/refresh-organisation-plugin/refresh-organisation-plugin.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-95d41ff19e5226ec6b090dfdfda8ddbb29e769319d3e2502d46d1833fe2234bf)\n| +15 −0 | Refresh asked by the Flows tab |\n| 🟢 |\n[`organisation-plugin/organisation-plugin.module.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-580642d78880d20731757c73142b670d17e89be9d1ad36cb7e1b2b51da230268)\n| +53 −0 | Wires the module |\n| 🟡 |\n[`repo/commands/add-repo/add-repo.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-91b46a78d8b38c42057a73932812f9b4bd4cd9f87122dfd4fca63985f1c66111)\n| +4 −1 | Publishes `RepoAddedEvent` |\n| 🟡 |\n[`repo/domain/services/repo-remote/repo-remote.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-d22ed5934e904b7061b655608ae1f3f35c668c3c5b81f39565530bb175a1419c)\n| +24 −0 | A GitHub remote's `owner/name` and a file's address on a\nbranch |\n| 🟡 |\n[`server/domain/server/server.catalog.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-bd21db2ca2c630739d1f08c2203e55274f8efb733498cbc0cf7b2d2624a7abf7)\n| +9 −0 | Kept server session gains `pluginRepository` (new stored\nversion) |\n| 🟡 |\n[`session/database/session/session.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-9678ccd19ad470bcdbbe163ff708851219edb904d9a57be733f7ea169212c3ff)\n| +5 −0 | Persists the step start columns |\n| 🟡 |\n[`session/domain/session/session.types.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-f7b0360bebca44f4cd42b09e93b7866a327929221e0531aa3b506447abf7c006)\n| +9 −0 | Step start fields |\n| 🟡 |\n[`session/mappers/session.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-62a875874f5bfe2ee773d7602f13a0431cdfb93d1a40cdb47110c83534a3f36c)\n| +6 −0 | Maps the new columns |\n| 🟢 |\n[`session/services/session-view/session-view.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-8006c0b37c032d6b5f1de8fd7c1bb779ba452ac623c8b53f854f580860ec17df)\n| +91 −0 | Extracted from `SessionService` to stay under 500 lines |\n| 🟡 |\n[`session/session.module.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-48379a6893acc1e71a45b3c160b42802667c46bbb313eeb163d09279e2445b0e)\n| +4 −1 | Registers `SessionViewService` |\n| 🟡 |\n[`session/session.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-185857c2f4bde070fc3a32312fcedf698847a8b4ce6877a2729e2631fbde7766)\n| +71 −71 | `startStep`; view logic moved out |\n| 🟡 |\n[`skill/domain/services/skill-catalog/skill-catalog.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-a3c21efb09453302e187c51266fb8630c3c4cb79ce67984838d6473d2e52a163)\n| +14 −1 | Organisation skills named `<namespace>:<skill>` |\n| 🟡 |\n[`skill/skill.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-04e9a926552267ab25dd3c457ccb1cab1eefc847220861c3859072c4a6e1edfb)\n| +47 −3 | Reads the skills of the plugin clone |\n| 🟢 |\n[`task/commands/add-session/add-session.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-4e1767ea4defcf335c5b45a1926e6b8ff098ea957fea065c9ccf84c9f667e290)\n| +39 −0 | A new session goes through the flow module when its prompt\nnames a flow |\n| 🟢 |\n[`task/commands/add-session/add-session.command.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-bce478281ab057bd11ef692e2ac02728ecdd17013228ca829211699d8c22111e)\n| +22 −0 | Command |\n| 🟡 |\n[`task/services/task-creation/task-creation.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-1db49711b2fd0ce297f49d71fc45cedaff1676ad59ef48ca85699c40f5ecc53f)\n| +17 −9 | A new task does the same |\n| 🟡 |\n[`task/task.module.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-9750336f590e8d61fc3bce168705be1504d13081a3729ab58b1cf7585212f410)\n| +9 −1 | Imports the flow module |\n| 🟡 |\n[`worktree/services/worktree-file/worktree-file.service.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-c4b2853cb6faeafcab05ae4ed09402fffda8aaedc47bc9cf13ca14fc4f15c60e)\n| +6 −7 | Uses `FileWatcherService` |\n| 🟡 |\n[`worktree/worktree.module.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-6331603d965aba54798e482623eb64e3c4d94dafbc452e60c79d43d29372152d)\n| +2 −20 | No longer owns the watcher |\n| 🟢 |\n[`host/src/rpc/flow.router.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-32626fc1276b39229f37fa2837b6a3d212bf646f827a5046d0feb4f057490785)\n| +46 −0 | Routes of the flow contract |\n| 🟡 |\n[`host/src/rpc/host.router.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-aa3228062f8f577985bb81c404ad3cd5109e5cd698cf2dc8c504777cb241e3da)\n| +8 −9 | Mounts the new routers |\n| 🟢 |\n[`host/src/rpc/mappers/flow.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-3879bec52ec2c095931001d5244517c1d06550d63fb29a5ec3c9bdae03e194d9)\n| +161 −0 | Core ⇄ contract mapping of flows and runs |\n| 🟢 |\n[`host/src/rpc/mappers/organisation-plugin.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-c39bc7df43744773c247ae43e34b6a1e251404b6c25863b71dec3acf8ee873d4)\n| +10 −0 | Mapping |\n| 🟡 |\n[`host/src/rpc/mappers/session.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-e9f0ead1ce8b29f5f190a581a52845d9615cc4755dda638bd3ce8f734ce11287)\n| +4 −4 | Follows the session view split |\n| 🟢 |\n[`host/src/rpc/organisation-plugin.router.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-a23c67cb16e0680109f33817cf2b0894e2310d3559932c9c91d39bee6423ebd7)\n| +17 −0 | Refresh route |\n| 🟢 |\n[`host/src/rpc/skill.router.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-b52bb96ff63ad93a528b108b77dcc303dcf48cc66953633708b77f7a5255a54d)\n| +15 −0 | Skill routes moved out of `host.router.ts` (500-line cap) |\n| 🟡 |\n[`sdk/src/index.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-7defdb66d87b1af98d5f3645f0da5fec53479a6f59a38af6fd2c9b619dd5f58c)\n| +7 −9 | Exports the new contracts |\n| 🟢 |\n[`sdk/src/organisation-plugin.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-b5aacde64036975092d8e7d08fba4726142c2c0a891670feec550471e086d092)\n| +12 −0 | Refresh contract |\n| 🟡 |\n[`server-contract/src/account.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-e42790bae920438a48b037e41c8f8c1db67a0de247f6211394f380b3492e6727)\n| +5 −1 | `pluginRepository` on the account |\n| 🟡 | 23 small files, 4 lines or fewer each:\n`server/src/accounts/accounts.service.ts`,\n`server/src/accounts/queries/get-account/get-account.response.dto.ts`,\n`server/src/rpc/mappers/account.mapper.ts`,\n`features/new-task/components/fast-mode-toggle.tsx`,\n`features/new-task/components/model-not-offered.tsx`,\n`features/new-task/components/prompt-block.tsx`,\n`features/new-task/components/repository-menu.tsx`,\n`features/task-work/session-work.container.tsx`,\n`core/src/libs/exceptions/exception.codes.ts`,\n`flow/commands/open-flow/open-flow.response.dto.ts`,\n`flow/domain/flow-run/flow-run-changed.event.ts`,\n`flow/queries/list-flow-groups/list-flow-groups.query.ts`,\n`organisation-plugin/commands/refresh-organisation-plugin/refresh-organisation-plugin.command.ts`,\n`repo/domain/repo/repo-added.event.ts`,\n`server/adapters/server-api/http-server-api.adapter.ts`,\n`server/domain/server/server.types.ts`,\n`session/domain/session/session-reply-ended.event.ts`,\n`skill/skill.module.ts`, `worktree/worktree.service.ts`,\n`host/src/host.module.ts`, `host/src/main.ts`,\n`host/src/rpc/session.router.ts`, `sdk/src/exception-codes.ts` | +49 −7\n| Command, query and DTO stubs, types, imports and wiring |\n\n</details>\n\n<details><summary>Tests: 78 files, +5180 −49</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`desktop/e2e/flow-session.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-054139b539e62bd8f9d168c2e0a2ff0c3ae988cdc5b309fb23ca9cb0baed3f25)\n| +130 −0 | A flow run end to end with the fake claude: marker, Next\nstep, Done |\n| 🟢 |\n[`desktop/e2e/flows.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-048b3141f1ba871988e66aecae35c467d6421b8d0647b58f980367d8e7922011)\n| +302 −0 | Flows tab: groups, read-only detail, Open in the editor,\nEdit on GitHub for a GitHub repo and the organisation, list follows the\ndisk |\n| 🟡 |\n[`desktop/e2e/new-session.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-0230fbd7d47f8ebae3e527d43dd62e9a56eb0a6845ebda468d50592059dec0ec)\n| +44 −0 | A new session from a flow token |\n| 🟡 |\n[`desktop/e2e/new-task-composer.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-dc572d060358e68afa7bfa400847cb3998e259cc9ed5b28e31d6a63757bc1674)\n| +72 −3 | Flow token in the composer |\n| 🟡 |\n[`server/src/accounts/accounts.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-498e2061cadd81419fe2cb7acbf14c497f767625bdb38d55181287182ecf64af)\n| +46 −4 | The account carries the plugin repository |\n| 🟢 |\n[`api/flow.queries.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-5b7f72ecc024579345aa0e4833971ffaa8b9537cbbd6de0ace5d762b2bf04ee7)\n| +102 −0 | Feeds keep the cache current |\n| 🟢 |\n[`features/flows/components/flows.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-9d58f930a33bdb6047eb99532433fc705841b59ed3f191d34496827c805bf6dc)\n| +392 −0 | List and detail: read-only, Edit on GitHub or Open in,\nerrors |\n| 🟡 |\n[`features/new-task/components/new-session.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-35ef4663d57e67c2f78a6002471b62a9e822f9b92563b12a9eebe9a0af4ba741)\n| +2 −5 | Uses `fakeHost` |\n| 🟡 |\n[`features/new-task/components/new-task-refusal.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-eef7f746e0389f62b3709c40a127b830ce9498133a5262716a56d254835aed12)\n| +2 −5 | Uses `fakeHost` |\n| 🟡 |\n[`features/new-task/components/new-task.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-2a1800699334f597d92f5e1abfc90ee1d3f98f0a194fa0a8d2cdffbad2cf1116)\n| +12 −5 | Composer with flows |\n| 🟡 |\n[`features/new-task/components/prompt-field.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-14f482845d6668e78b37aa141b178af7d429c407905bf7a0dedc86498aeb7401)\n| +65 −2 | Flow token insertion |\n| 🟡 |\n[`features/new-task/lib/skill-tokens.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-4f1a54b2c0b59bdb921799ce28eab91f9b03fec9d8865fb06bd953e05af8c260)\n| +63 −0 | Flows first, token parsing |\n| 🟡 |\n[`features/sidebar/components/sidebar-nav.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-098217f72d16d6b68bd88265c6710cae6154ecaed6e1de5373218778c6ff09cc)\n| +30 −2 | Flows tab |\n| 🟢 |\n[`features/task-work/components/flow-strip.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-bc0997fbfc0b7ab8eabe6a232d14232dcffbfcccc2e4eacc0e735f2fbd298ed1)\n| +139 −0 | Strip states, double click |\n| 🟡 |\n[`features/task-work/components/session-work.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-91ab45be94d3c82baad83dce0acc16220d5c695746e4513966271b3d944926ff)\n| +2 −5 | Uses `fakeHost` |\n| 🟢 |\n[`features/terminal/components/step-start.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-d54c2891d854aa3ef4d8c4b0a47a680d2f6213a03c76678a02479cf05c3afc40)\n| +143 −0 | Step start opened once, also off screen and after a reload |\n| 🔴 | `features/new-task/lib/choices.spec.ts` | moved | Moved with it |\n| 🟢 |\n[`lib/choices.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-79c79403a0ec7f1b4f67a58b1f846abf38881b2e59ead5c50072b2f5c854d26e)\n| +1 −1 | Moved with it |\n| 🟡 |\n[`config/config.config.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-6425ceecc38fca5b4d10153fc8539232822143beebaba96f9b183bad0d318c18)\n| +36 −0 | Variable formats |\n| 🟡 |\n[`config/config.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-32b3216c05c9ae57fa1c12119443ebea7ca4717304634dd1471389f7835573d2)\n| +28 −0 | Variables exposed |\n| 🔴 |\n`worktree/adapters/file-watcher/file-watcher-contract.adapter.spec.ts` |\nmoved | Moved with the port |\n| 🟢 |\n[`file-watcher/adapters/file-watcher/file-watcher-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-8071218eac8bba0919a265421ef0d3a7ddc7e1f6afe8922e1e9880bb0d6ffe51)\n| +3 −3 | Moved with the port |\n| 🔴 |\n`worktree/adapters/file-watcher/parcel-file-watcher.adapter.spec.ts` |\nmoved | Moved with the port |\n| 🟢 |\n[`file-watcher/adapters/file-watcher/parcel-file-watcher.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-e70780d4d5f2074327f4a524268ca41628518a8938b5f45e7c2086424ca8a7ca)\n| +3 −3 | Moved with the port |\n| 🟢 |\n[`flow/adapters/flow-disk/flow-disk-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-e5cc647e26df4a5330a8e877066d27076808ebb222b229a4b06d79b94d12178d)\n| +210 −0 | Real and fake disk read the same flows and problems |\n| 🟢 |\n[`flow/commands/open-flow/open-flow.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-42f2a72140e031b37d78256345c52dba28f762f8d167e5a90dcd2212dd239a2d)\n| +76 −0 | Opens the catalog's file in the default editor; an unknown\nflow is not found |\n| 🟢 |\n[`flow/database/flow-run/flow-run.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-c813fb472719f0144d2d82114c9481331b4766c9a1a5858bc4c97e46943dacb5)\n| +107 −0 | Run rows |\n| 🟢 |\n[`flow/domain/services/flow-expansion/flow-expansion.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-82fc898cdb794b02dbb8ed407b41390be543b70d041a76c935fd78ac4d9601b3)\n| +198 −0 | First step, title, settings order |\n| 🟢 |\n[`flow/domain/services/flow-resolution/flow-resolution.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-408cf7ab3045c3a9024f3240352f1258643d2ea723a0393713c81cd7f521ada2)\n| +177 −0 | Launchable rule and name clashes |\n| 🟢 |\n[`flow/domain/step-done-marker/step-done-marker.vo.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-69bae6227dc1892da34d0ace08ec69b52d07fd156067f9205cddf9dcdbbe92b3)\n| +46 −0 | Last line only, never in a code block |\n| 🟢 |\n[`flow/flow.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-77ee878f1bd786c27b75651bbc286dfaea40a779fece381e5b2cb6a9a84e7f18)\n| +633 −0 | Run before session, once per step, catch-up, late markers |\n| 🟢 |\n[`flow/queries/get-flow/get-flow.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-01469996fa4f88700b56cc4ed5fff5921dd0cfedf67c4419b4432e79e5bf120d)\n| +80 −0 | Edit on GitHub address for a repo flow and an organisation\nflow, none otherwise |\n| 🟢 |\n[`flow/queries/list-flow-groups/list-flow-groups.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-d402823f453dfa96970c6f60ee3bd00aae99f53ba2e7d1a7de264596c279f3cb)\n| +187 −0 | Groups of the Flows tab |\n| 🟢 |\n[`flow/services/flow-catalog/flow-catalog.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-b6167f2ec57f05dc27dacaa7576d5da938c48dc1b7d25e68f639aebbadc34c2a)\n| +155 −0 | Catalog reads |\n| 🟢 |\n[`flow/services/flow-folder-watch/flow-folder-watch.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-4eb2bfd6e773c890eeb8739b99ecbccdda6bae3f14feab902ce1d3bd69873308)\n| +129 −0 | Folder watch, missing folder polled |\n| 🟢 |\n[`organisation-plugin/adapters/organisation-plugin/organisation-plugin-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-3db43d5a1189812eed5995cf41050c5635ff2587a2e4d17cfd486ee4ad04b265)\n| +299 −0 | Git and fake adapters agree |\n| 🟢 |\n[`organisation-plugin/organisation-plugin.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-03fd2e5ebd5c5991fff706b95ce2e5064d38a8ed7f39a761432fa3f3dc1da057)\n| +435 −0 | Refresh timing, backoff, server change |\n| 🟡 |\n[`repo/commands/add-repo/add-repo.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-8e6791d3c5fe43b0d115fcdf398140ab2435b0f935f2d95f5b9deb77a4679d00)\n| +16 −0 | `RepoAddedEvent` once |\n| 🟡 |\n[`repo/repo.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-5023d5e68e8b2db4555e898394b1aa601def8e0893814c71dbe8df40c511a817)\n| +59 −0 | GitHub address over ssh and https, on the default branch or\n`HEAD`, none off GitHub |\n| 🟡 |\n[`server/adapters/server-api/http-server-api.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-9087202ec956d51ed117165b1418d8a9461fac4509301824df998c6ac875237b)\n| +17 −0 | Plugin repository read |\n| 🟡 |\n[`server/adapters/server-api/server-api-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-f1d033e05451067dd17f4ed396326e84e6a4fefb8150ce74e758142207d27e04)\n| +13 −0 | Same, real and fake |\n| 🟡 |\n[`server/domain/server/server.catalog.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-c2d8e660f8fb4a37ad5ec65c2a32931e0b5344fb8cac56f669c09284f93f16a3)\n| +21 −1 | Stored session upgrade |\n| 🟡 |\n[`server/server.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-1a02b61309be3b7c3b2481c8c4e271e281bae57921ce65a5db360a1078d41b68)\n| +21 −0 | Plugin repository kept |\n| 🟡 |\n[`session/database/session/session.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-133583b9affcda3a07a49de567a7a9bb26337c654c4d4905432664242b8a8bc0)\n| +29 −0 | Step start columns |\n| 🟡 |\n[`session/domain/services/session-start/session-start.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-ecb447a4279abd26e5e791e0c5ae235a052acc2d485ae5e4a75ee68d074d24ea)\n| +122 −0 | Resume arguments of a step |\n| 🟡 |\n[`session/session.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-00edbadf70a4b7ff75afe3357424f7a20829faab168993c1c267ebfb795db058)\n| +132 −2 | `startStep` once per step |\n| 🟡 |\n[`skill/domain/services/skill-catalog/skill-catalog.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-7bf3b7c28a132ce018f590823cbc842bd02e9383575fce7c0aeb45792b1f54db)\n| +20 −1 | Organisation skill names |\n| 🟡 |\n[`skill/skill.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-c2f6062dbfa2f46893ba330b4658a4ff84f9d87c79fc4a3d6eca0fdc3ed5d178)\n| +39 −0 | Reads the plugin clone |\n| 🟡 |\n[`host/src/host.module.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-745ff97b5544c2ba27df058425a63aa2a976b04d25b5e23603acbb2d86bf3033)\n| +5 −0 | New modules wired |\n| 🟢 |\n[`host/src/rpc/flow.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/131/files#diff-fbc66c4e1aeab49be7904cc83350b71986dadff6ca01f9fe104a2d18984f7b6b)\n| +277 −0 | Flow routes |\n| 🟡 | 31 small files, 4 lines or fewer each:\n`desktop/e2e/command-menu-budget.spec.ts`,\n`desktop/e2e/sidebar.spec.ts`, `web/e2e/shell.spec.ts`,\n`core/src/libs/exceptions/exception.codes.spec.ts`,\n`document/document.service.spec.ts`,\n`session/commands/mark-session-unread/mark-session-unread.command-handler.spec.ts`,\n`session/domain/services/session-status/session-status.domain-service.spec.ts`,\n`session/mappers/session.mapper.spec.ts`,\n`session/services/session-status/session-status.service.spec.ts`,\n`host/src/claude-models.spec.ts`, `host/src/document-access.spec.ts`,\n`host/src/rpc/claude-code.router.spec.ts`,\n`host/src/rpc/comment.router.spec.ts`,\n`host/src/rpc/document.router.spec.ts`,\n`host/src/rpc/export.router.spec.ts`,\n`host/src/rpc/host.router.spec.ts`,\n`host/src/rpc/mappers/session.mapper.spec.ts`,\n`host/src/rpc/open-in.router.spec.ts`,\n`host/src/rpc/repo.router.spec.ts`,\n`host/src/rpc/script.router.spec.ts`,\n`host/src/rpc/server.router.spec.ts`,\n`host/src/rpc/session-archive.router.spec.ts`,\n`host/src/rpc/session-restore.router.spec.ts`,\n`host/src/rpc/session.router.spec.ts`,\n`host/src/rpc/sync.router.spec.ts`,\n`host/src/rpc/task-archive.router.spec.ts`,\n`host/src/rpc/task-archived.router.spec.ts`,\n`host/src/rpc/task-restore.router.spec.ts`,\n`host/src/rpc/task-worktree.router.spec.ts`,\n`host/src/rpc/team.router.perf.spec.ts`,\n`host/src/rpc/team.router.spec.ts` | +60 −7 | Small follow-ups: the\nFlows tab in a sidebar list, `FlowService` in the test host, the new\nevent and session fields, moved imports |\n\n</details>\n\n<details><summary>Plumbing (unlinked, to stay under the size limit): 19\nfiles, +302 −9</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 | `routeTree.gen.ts` | +46 −0 | Generated |\n| 🟡 | `core/src/test-utils/contract-server.ts` | +9 −4 | Test helper:\nplugin repository |\n| 🟢 | `core/src/test-utils/flow-testing.ts` | +80 −0 | Test helper: flow\nmodule |\n| 🟡 | `core/src/test-utils/open-in-testing.ts` | +13 −1 | Test helper:\nOpen in module |\n| 🟢 | `core/src/test-utils/organisation-plugin-testing.ts` | +65 −0 |\nTest helper: plugin module |\n| 🟡 | `core/src/test-utils/skill-testing.ts` | +12 −1 | Test helper |\n| 🟡 | `core/src/test-utils/task-creation-testing.ts` | +24 −3 | Test\nhelper |\n| 🟢 | `db/src/sqlite/tables/flow-run.table.ts` | +19 −0 | Table type |\n| 🟡 | 11 small files, 6 lines or fewer each: `server/.env.example`,\n`docker-compose.yml`, `core/package.json`,\n`server/adapters/server-api/fake-server-api.schema.ts`,\n`core/src/test-utils/fake-adapters.ts`,\n`db/src/sqlite/sqlite.database.ts`,\n`db/src/sqlite/sqlite.migrations.ts`,\n`db/src/sqlite/tables/session.table.ts`,\n`server-contract/openapi/server.openapi.json`, `pnpm-lock.yaml`,\n`pnpm-workspace.yaml` | +34 −0 | Registrations, the `yaml` dependency,\nthe server variable, generated contract |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Flow** (`flow/domain/flow/flow.types.ts`) | — | A named list of\nsteps, each one skill with an optional model and effort, a\n**transition** each (`goes-on` or `waits`), and **flow defaults**. One\nof three groups: organisation, project, personal. Read-only in Verdikt:\nchanged where it is shared |\n| **Launchable** (`flow-resolution.domain-service.ts`) | — | Every step\nnames a skill the repo offers. A project flow may call its repo's skills\nand organisation skills, a personal flow any skill. Name clash: personal\nbeats project, a flow beats a skill, an organisation flow is always\nprefixed `<namespace>:` |\n| **Flow run** (`flow/domain/flow-run/flow-run.aggregate.ts`) | — | One\nper session, keyed by the session id: a **flow snapshot** taken at\nlaunch and the current step. `advance(fromStep)` moves only from the\nstep it is on |\n| **Step-done marker**\n(`flow/domain/step-done-marker/step-done-marker.vo.ts`) | — | Exactly\n`<verdikt-step-done/>` on the last non-blank line, never inside a code\nblock |\n| **Step start** (`session/domain/session/session.aggregate.ts`) | A\nsession holds one prompt, given at its first start | A session also\nholds a **pending prompt**, a **step instruction** and the index of the\nstep it was prepared for; `startStep` writes them once per step and\nturns the session off |\n| `SessionReplyEndedEvent` (`session-reply-ended.event.ts`) | `(taskId,\nsessionId, …)` | `+ lastAssistantMessage, stepIndex`, read from the\n`Stop` hook report |\n| `RepoAddedEvent` (`repo/domain/repo/repo-added.event.ts`) | — |\nPublished when a new repo is added, so its flow folder is watched |\n| **Organisation skill** (`skill-catalog.domain-service.ts`) | Project\nand personal skills | `+ /<namespace>:<skill>` from the plugin clone |\n\n```mermaid\nstateDiagram-v2\n    direction LR\n    [*] --> Step: flow token sent\n    Step --> Waiting: reply ends\n    Waiting --> Step: Next step\n    Waiting --> Step: marker, goes on\n    Step --> Done: last step\n    Done --> [*]\n```\n\nEach arrow back to `Step` is a step start: the host turns the session\noff, then the page reopens it with `claude --resume <id> --model …\n--effort … --append-system-prompt … -- \"/<skill> <argument>\"`. A reply\nwithout the marker, or with it on a step that waits, leaves the run\nwhere it is.\n\n## Glossary\n\nNone of these terms exists on `main` (checked with `git grep`), except\n\"folder watch\", which ADR-0070 already used for the task folder and\nwhich now names the general case.\n\n- **Flow**, **Flow token**, **Flow defaults**, **Flow group**, **Step**,\n**Transition**, **Goes on by itself**, **Waits for you**, **Step-done\nmarker**, **Flow run**, **Flow snapshot**, **Organisation flow**,\n**Project flow**, **Personal flow**, **Launchable** (`flow/GLOSSARY.md`,\nnew context). \"Flow\" follows the word the issue and the mockups use;\n\"workflow\", \"pipeline\" and \"chain\" are listed under _Avoid_.\n- **Step start**, **Pending prompt**, **Step instruction**\n(`session/GLOSSARY.md`): how a session moves to its next step.\n- **Organisation plugin**, **Plugin clone**, **Namespace**\n(`organisation-plugin/GLOSSARY.md`, new technical module). \"Plugin\" and\n\"namespace\" are Claude Code's own words for `--plugin-dir` and\n`/<ns>:<skill>`.\n- **Organisation plugin repository**\n(`apps/server/src/accounts/GLOSSARY.md`): the `owner/name` the server\nannounces.\n- **Organisation skill** (`skill/GLOSSARY.md`).\n- **Folder watch**, **Change signal** (`file-watcher/GLOSSARY.md`, new\ntechnical module).\n\n## Technical decisions\n\n- **A step resumes the same conversation in a new process** (`claude\n--resume`, ADR-0160): the next skill sees everything before it, and each\nstep can change model and effort. *Set aside*: typing `/<skill>` into\nthe live terminal, which ADR-0138 removed and which cannot change the\nmodel; a new session per step, which loses the conversation.\n- **A step that goes on by itself ends only on an explicit marker** on\nthe last line of the reply, read from `last_assistant_message` of the\n`Stop` hook (ADR-0161, Claude Code ≥ 2.1.47). The instruction to emit it\nis added only to `goes-on` steps. *Set aside*: advancing on every\n`Stop`, which a clarifying question would break; answering the hook with\n`decision: block`, which cannot change skill or model.\n- **Every advance names the step it leaves** (`fromStep` on Next step,\nthe process's `stepIndex` on a marker): a double click, a repeated or\nlate marker starts nothing. The run is saved only after the session took\nthe step start, and catches up if that save fails. *Set aside*: a lock\nor a queue in the host.\n- **The page starts the next step, from state.** `flow.watchRuns` says\nwhich session waits for its step start, and a container mounted at app\nlevel opens its terminal, so a session off screen moves on too and a\nreload misses nothing. *Set aside*: the host starting the process\nitself, which would bypass the terminal the page owns.\n- **The run is recorded before its session**, and deleted if the session\ncannot be created (each write stands alone, ADR-0042). *Set aside*: one\ntransaction across two modules.\n- **`flow_run` is host-only and not synced** (migration 0046), and the\nsession gets its step-start columns (0044). These are the hardest\nchoices to undo. *Set aside*: syncing runs to the server; nothing reads\nthem there yet.\n- **Flows are YAML** (ADR-0164), parsed with the `yaml` package, now a\ndependency of core. Steps are `skill:` only, with room for other kinds\nlater. *Set aside*: JSON, which has no comments; Markdown with front\nmatter.\n- **Organisation skills and flows come from a plugin repository the\nserver names** (`VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY`, ADR-0162).\nEach device keeps a clone under\n`<data>/organisation-plugins/<owner>/<name>`, never writes into it, and\npasses it to every `claude` as `--plugin-dir`. The clone is fetched at\nstartup, on a server change, when the Flows tab opens and every 10 min;\nafter a failure it retries at 30 s, doubling up to 10 min. Starting a\nsession or opening New task never waits on the network. *Set aside*:\nstoring flows on the server, which would need an editor and a sync;\nfetching on every New task.\n- **`file-watcher` is a new technical module** that owns the watcher\nport, moved out of `worktree` (ADR-0163): ADR-0016 forbids the flow\nmodule to take another module's port.\n- **Every flow is read-only in Verdikt** (decided by the developer,\nADR-0164). A flow is changed where it is shared: an organisation flow by\na pull request on the plugin repository, a repo flow in its repo like\nits code, a personal flow in its own file. The detail offers one way\nout: **Edit on GitHub** when GitHub serves the file (the plugin\nrepository, or a repo whose `origin` is on `github.com`, on the default\nbranch the clone knows from `origin/HEAD`, else `HEAD`), else **Open in\n&lt;default editor&gt;**, which opens the file the catalog knows for\nthat flow, never a path the page sends, through\n`OpenInService.openInEditor`. *Set aside*: editing in place, which the\nfirst commit built (an editor per field, Add step, New flow, each change\nwritten back into the YAML with its comments kept), and which nobody\nwould use for a shared flow while it rewrote files people also edit by\nhand.\n- **Refactors forced by the 500-line cap**: `SessionViewService` taken\nout of `SessionService`, `skill.router.ts` out of `host.router.ts`,\nreader messages out of `page-messages.ts`, `ChoiceMenu` and `choices.ts`\nmoved to shared folders for the Flows tab.\n\n## Checklist\n\n- [x] `pnpm check` passes: format, lint, knip, docs, personal info,\ntypecheck, unit tests.\n- [x] E2E on the first commit, before the rebase onto `main`: desktop\n522, web 27, perf 53, packaged build 13/13. After the rebase: typecheck,\nlint, unit tests and the `flows`, `flow-session` and Shift+Enter specs.\nOn `e666771` (read-only refactor): `pnpm check` through the push hook;\nthe `flows` spec covers Edit on GitHub and Open in, and the full e2e\nsuites were not run again.\n- [x] The docs this change makes wrong are updated: five ADRs\n(0164–0163), three new glossaries, six glossaries amended,\n`GLOSSARY-MAP.md`, `docs/self-hosting.md`.\n- [ ] **Not verified**: no run in `pnpm dev` with a real `claude`. Every\ne2e uses the fake claude, so whether a real agent reliably ends its\nreply with the marker is unknown.\n- [ ] **Not verified**: reloading the page during a step start has unit\ntests, no e2e.\n- [ ] Known and left for later: a flow token is recognised only at the\nhead of the prompt; \"Done\" shows from the start of the last step; the\nplugin clone is updated under running agents; a personal flow that calls\na project skill reads launchable in every repo; Verdikt has no way to\ncreate a first flow but writing its file, which the empty Flows tab\nsays.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T17:38:01+01:00",
+          "tree_id": "5bcdf561b73cf9a6038d815b7e9416b0dc19a9fb",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/311294cbdc7f80e49a776da43fc3a928a9f0d5f6"
+        },
+        "date": 1796489772191,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20766,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267376,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 7.900000000023283,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 329,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 535.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 94,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 501.0999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.131084000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1229.724666,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 280,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 161,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 191.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 23.27300000000014,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.223542000000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6737089999999739,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 3.3073339999999973,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3767090000000053,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 14.950250000000011,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.25662500000001387,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.6964169999999967,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.23870800000000258,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 2.249625000000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 6.448457999999988,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.8713339999999903,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.5550409999999886,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.4886669999999924,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.075833999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 10.267167,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 1.1308329999999955,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.2949160000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 55.29558300000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 129.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 25,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 142,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 294.29999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 191.29999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 34.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 42.79999999993015,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 41.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 60,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 198.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.3586600000000009,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 282.611328125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 14.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.6999999999534339,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 4.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 46.10000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 224,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 320,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 454.9422609999997,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
