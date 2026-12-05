@@ -11,6 +11,10 @@ import {
   type CommentOutboxTable,
 } from "@repo/db/sqlite/tables/comment-outbox.table";
 import {
+  COMMENT_READ_MARK_COLUMNS,
+  type CommentReadMarkTable,
+} from "@repo/db/sqlite/tables/comment-read-mark.table";
+import {
   COMMENT_RESOLUTION_OUTBOX_COLUMNS,
   type CommentResolutionOutboxTable,
 } from "@repo/db/sqlite/tables/comment-resolution-outbox.table";
@@ -149,6 +153,7 @@ export interface HostTables {
   member_comment_thread: MemberCommentThreadTable;
   member_comment: MemberCommentTable;
   comment_resolution_outbox: CommentResolutionOutboxTable;
+  comment_read_mark: CommentReadMarkTable;
   picked_up_task: PickedUpTaskTable;
   member_document_copy: MemberDocumentCopyTable;
   conversation_upload: ConversationUploadTable;
@@ -185,6 +190,7 @@ export const SQLITE_COLUMNS = {
   member_comment_thread: MEMBER_COMMENT_THREAD_COLUMNS,
   member_comment: MEMBER_COMMENT_COLUMNS,
   comment_resolution_outbox: COMMENT_RESOLUTION_OUTBOX_COLUMNS,
+  comment_read_mark: COMMENT_READ_MARK_COLUMNS,
   picked_up_task: PICKED_UP_TASK_COLUMNS,
   member_document_copy: MEMBER_DOCUMENT_COPY_COLUMNS,
   conversation_upload: CONVERSATION_UPLOAD_COLUMNS,

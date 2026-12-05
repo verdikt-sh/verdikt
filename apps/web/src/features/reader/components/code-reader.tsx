@@ -33,6 +33,7 @@ type SourceRow =
 type LineSlots = {
   gutter: boolean;
   count: number;
+  unread: boolean;
   open: boolean;
   onToggle: () => void;
   onHost: (under: HTMLElement | null) => void;
@@ -84,7 +85,7 @@ function slotsOf(
   comments: SourceComments | undefined,
 ): ((line: number) => LineSlots) | null {
   if (comments === undefined) return null;
-  const { marks, selected, onSelect, onHost } = comments;
+  const { marks, selected, unread, onSelect, onHost } = comments;
   const byLine = marksByLine(marks);
   const openLine = marks.find((mark) => mark.id === selected)?.line ?? null;
   return (line) => {
@@ -92,6 +93,7 @@ function slotsOf(
     return {
       gutter: marks.length > 0,
       count: ids.length,
+      unread: ids.some((id) => unread.has(id)),
       open: line === openLine,
       onToggle: () => {
         onSelect(toggledOf({ ids, selected }));
@@ -115,6 +117,7 @@ function renderLine(
           <LineLead
             line={line.number}
             count={slots.count}
+            unread={slots.unread}
             open={slots.open}
             onToggle={slots.onToggle}
           />

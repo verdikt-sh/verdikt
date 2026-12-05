@@ -12,5 +12,6 @@ export type CommentDb = Kysely<
     | "member_comment_thread"
     | "member_comment"
     | "comment_resolution_outbox"
+    | "comment_read_mark"
   >
 >;

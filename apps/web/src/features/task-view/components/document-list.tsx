@@ -47,6 +47,7 @@ type DocumentListProps = {
   taskTitle: string;
   readAt: Date;
   openComments: ReadonlyMap<string, number>;
+  unreadComments: ReadonlyMap<string, number>;
 };
 
 const LAYOUTS = [
@@ -97,6 +98,7 @@ export function DocumentList({
   taskTitle,
   readAt,
   openComments,
+  unreadComments,
 }: DocumentListProps) {
   const [column, setColumn] = useState<HTMLElement | null>(null);
   const columns = useCardColumns(column);
@@ -108,8 +110,14 @@ export function DocumentList({
     formatAge(new Date(document.modifiedAt), readAt);
   const openCommentsOf = (document: Document): number =>
     document.kind === "markdown" ? (openComments.get(document.path) ?? 0) : 0;
+  const unreadCommentsOf = (document: Document): number =>
+    document.kind === "markdown" ? (unreadComments.get(document.path) ?? 0) : 0;
   const openTotal = (documents ?? []).reduce(
     (total, document) => total + openCommentsOf(document),
+    0,
+  );
+  const unreadTotal = (documents ?? []).reduce(
+    (total, document) => total + unreadCommentsOf(document),
     0,
   );
 
@@ -125,6 +133,7 @@ export function DocumentList({
           position={position}
           count={count}
           openComments={openCommentsOf(document)}
+          unreadComments={unreadCommentsOf(document)}
         />
       ))
     ) : (
@@ -145,6 +154,7 @@ export function DocumentList({
             position={position}
             count={count}
             openComments={openCommentsOf(document)}
+            unreadComments={unreadCommentsOf(document)}
           />
         ))}
       </div>
@@ -174,12 +184,12 @@ export function DocumentList({
         documents === null ? undefined : (
           <span className="flex items-center gap-1.5">
             <span className="text-count-muted">{formatCount(count)}</span>
-            {openTotal > 0 ? (
+            {openTotal > 0 || unreadTotal > 0 ? (
               <>
                 <span aria-hidden="true" className="text-detail-muted">
                   ·
                 </span>
-                <OpenCommentCount count={openTotal} />
+                <OpenCommentCount count={openTotal} unread={unreadTotal} />
               </>
             ) : null}
           </span>

@@ -23,6 +23,7 @@ import {
   serverQuery,
   syncStatusQuery,
   taskListQuery,
+  unreadCommentsQuery,
 } from "~/lib/host-queries";
 
 let feed: typeof Feed;
@@ -55,6 +56,7 @@ vi.mock("~/lib/host", async () => {
       listThreads: () => Promise.resolve([]),
       countOpen: () => Promise.resolve(0),
       author: () => Promise.resolve(null),
+      listUnread: () => Promise.resolve({ threads: [] }),
     },
     server: {
       get: () => Promise.resolve({ connection: null }),
@@ -325,6 +327,7 @@ function heldLists(): readonly (readonly unknown[])[] {
     commentThreadsQuery("task-1", "plan.md").queryKey,
     openCommentCountsQuery("task-1").queryKey,
     commentAuthorQuery().queryKey,
+    unreadCommentsQuery().queryKey,
     serverQuery().queryKey,
   ];
   for (const key of keys) {
@@ -339,7 +342,7 @@ function invalidated(keys: readonly (readonly unknown[])[]): boolean[] {
   );
 }
 
-it("reads the tasks, the comments, their author and the server again each time the host pulled rows", async () => {
+it("reads the tasks, the comments, their author, the unread comments and the server again each time the host pulled rows", async () => {
   const keys = heldLists();
   streams(snapshot({ state: "synced" }, 4), {
     ...snapshot({ state: "synced" }, 5),
@@ -349,7 +352,7 @@ it("reads the tasks, the comments, their author and the server again each time t
   follow();
 
   await vi.waitFor(() => {
-    expect(invalidated(keys)).toEqual([true, true, true, true, true]);
+    expect(invalidated(keys)).toEqual([true, true, true, true, true, true]);
   });
 });
 
@@ -360,7 +363,7 @@ it("reads the lists again when the stream opens on rows the host pulled, since t
   follow();
 
   await vi.waitFor(() => {
-    expect(invalidated(keys)).toEqual([true, true, true, true, true]);
+    expect(invalidated(keys)).toEqual([true, true, true, true, true, true]);
   });
 });
 
@@ -375,7 +378,7 @@ it("reads the lists again when the status the page holds already counts a pull, 
   follow();
 
   await vi.waitFor(() => {
-    expect(invalidated(keys)).toEqual([true, true, true, true, true]);
+    expect(invalidated(keys)).toEqual([true, true, true, true, true, true]);
   });
 });
 
@@ -420,5 +423,5 @@ it("leaves the tasks and comments alone while the host pulled nothing new", asyn
   await vi.waitFor(() => {
     expect(result.current).toBe("uploading");
   });
-  expect(invalidated(keys)).toEqual([false, false, false, false, false]);
+  expect(invalidated(keys)).toEqual([false, false, false, false, false, false]);
 });

@@ -13,7 +13,12 @@ type MenuOptions = {
   outdated?: readonly CommentThread[];
   resolved?: readonly CommentThread[];
   selected?: string | null;
+  unread?: ReadonlySet<string>;
+  authorId?: string | null;
 };
+
+const ADA = "0190a4c0-0000-7000-8000-0000000000a1";
+const ME = "0190a4c0-0000-7000-8000-0000000000b9";
 
 function threadOf(
   id: string,
@@ -28,7 +33,7 @@ function threadOf(
     resolvedAt: null,
     comments: bodies.map((body, index) => ({
       id: `${id}-${index}`,
-      author: { id: "0190a4c0-0000-7000-8000-0000000000a1", name: "Ada" },
+      author: { id: ADA, name: "Ada" },
       body,
       createdAt: "2026-11-20T10:00:00.000Z",
       editedAt: null,
@@ -56,9 +61,13 @@ function menu({
   outdated = [GONE],
   resolved = [DONE],
   selected = null,
+  unread = new Set(),
+  authorId = ME,
 }: MenuOptions = {}) {
   const calls = {
     onChoose: vi.fn<(thread: CommentThread) => void>(),
+    onMarkUnread: vi.fn<(thread: CommentThread, commentId: string) => void>(),
+    onMarkAllRead: vi.fn<() => void>(),
     onReopen: vi.fn<(thread: CommentThread) => void>(),
     onCopyAll: vi.fn<() => void>(),
   };
@@ -69,6 +78,8 @@ function menu({
         outdated={outdated}
         resolved={resolved}
         selected={selected}
+        unread={unread}
+        authorId={authorId}
         now={NOW}
         {...calls}
       />
@@ -189,4 +200,59 @@ it("renders the inline Markdown of a thread's first comment, its links as plain 
   const resolved = screen.getByRole("list", { name: "Resolved comments" });
   expect(within(resolved).getByText("Done").tagName).toBe("STRONG");
   expect(within(resolved).getByText("v2").tagName).toBe("CODE");
+});
+
+it("dots an unread thread and bolds its author, and marks every thread read from the header", () => {
+  const { onMarkAllRead } = menu({ unread: new Set([FAR.id]) });
+
+  const open = within(screen.getByRole("list", { name: "Open comments" }));
+  const [near, far] = open.getAllByRole("button");
+  expect(
+    within(far ?? document.body).getByRole("img", { name: "Unread comments" }),
+  ).toHaveClass("bg-brand");
+  expect(within(far ?? document.body).getByText("Ada")).toHaveClass(
+    "font-semibold",
+  );
+  expect(
+    within(near ?? document.body).queryByRole("img", {
+      name: "Unread comments",
+    }),
+  ).not.toBeInTheDocument();
+  expect(within(near ?? document.body).getByText("Ada")).toHaveClass(
+    "font-medium",
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Mark all as read" }));
+
+  expect(onMarkAllRead).toHaveBeenCalledOnce();
+});
+
+it("offers no Mark all as read while every thread is read", () => {
+  menu();
+
+  expect(
+    screen.queryByRole("button", { name: "Mark all as read" }),
+  ).not.toBeInTheDocument();
+});
+
+it("marks a thread unread from its first comment someone else wrote, on a right click", async () => {
+  const { onMarkUnread } = menu();
+
+  fireEvent.contextMenu(screen.getByText("the window"));
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Mark as unread" }),
+  );
+
+  expect(onMarkUnread).toHaveBeenCalledExactlyOnceWith(NEAR, "t1-0");
+});
+
+it("greys out Mark as unread on a thread I wrote alone", async () => {
+  const { onMarkUnread } = menu({ authorId: ADA });
+
+  fireEvent.contextMenu(screen.getByText("the window"));
+  const item = await screen.findByRole("menuitem", { name: "Mark as unread" });
+  fireEvent.click(item);
+
+  expect(item).toHaveAttribute("aria-disabled", "true");
+  expect(onMarkUnread).not.toHaveBeenCalled();
 });

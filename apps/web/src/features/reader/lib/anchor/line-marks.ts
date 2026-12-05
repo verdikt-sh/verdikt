@@ -9,7 +9,13 @@ export type SourceMark = {
 
 export type SourceComments = Pick<
   ReaderComments,
-  "selected" | "outdated" | "onSelect" | "onHost" | "onEnd" | "selectedOutdated"
+  | "selected"
+  | "unread"
+  | "outdated"
+  | "onSelect"
+  | "onHost"
+  | "onEnd"
+  | "selectedOutdated"
 > & { marks: readonly SourceMark[] };
 
 type Point = { node: Text; offset: number };

@@ -1,6 +1,6 @@
 import type { Comment, CommentThread } from "@repo/sdk";
 import { Check } from "lucide-react";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { MemberAvatar } from "~/components/member-avatar";
@@ -9,6 +9,7 @@ import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
 import { CommentField } from "~/features/comments/components/thread/comment-field";
 import { CommentRow } from "~/features/comments/components/thread/comment-row";
+import { MarkUnreadMenu } from "~/features/comments/components/thread/mark-unread-menu";
 import { isLastCommentLeft } from "~/lib/comment-threads";
 
 type EditedBody = { commentId: string; body: string };
@@ -25,6 +26,8 @@ type ThreadCardProps = {
   onResolve: () => void;
   onEdit: (edit: EditedBody) => void;
   onDelete: (commentId: string) => void;
+  newFrom: string | null;
+  onMarkUnread: (commentId: string) => void;
   actions?: React.ReactNode;
   raised?: boolean;
 };
@@ -131,6 +134,19 @@ function DeleteConfirmation({
   );
 }
 
+function NewLine() {
+  return (
+    <div
+      role="separator"
+      aria-label="Unread comments"
+      className="-mb-1 flex items-center gap-2 text-detail font-medium text-brand"
+    >
+      New
+      <span aria-hidden="true" className="h-px flex-1 bg-brand/40" />
+    </div>
+  );
+}
+
 function repliesOf(count: number): string {
   return `${count} ${count === 1 ? "reply" : "replies"}`;
 }
@@ -147,6 +163,8 @@ export function ThreadCard({
   onResolve,
   onEdit,
   onDelete,
+  newFrom,
+  onMarkUnread,
   actions,
   raised = false,
 }: ThreadCardProps) {
@@ -184,20 +202,37 @@ export function ThreadCard({
         )}
         {outdated ? <OutdatedQuote quote={thread.anchor.exact} /> : null}
         <div className="flex flex-col gap-2.5">
-          {shown.map((comment) => (
-            <CommentRow
-              key={comment.id}
-              docKey={docKey}
-              comment={comment}
-              expanded={expanded}
-              now={now}
-              mine={isMine(comment, me)}
-              onEdit={(body) => {
-                onEdit({ commentId: comment.id, body });
-              }}
-              onAskDelete={ask}
-            />
-          ))}
+          {shown.map((comment) => {
+            const row = (
+              <CommentRow
+                docKey={docKey}
+                comment={comment}
+                expanded={expanded}
+                now={now}
+                mine={isMine(comment, me)}
+                onEdit={(body) => {
+                  onEdit({ commentId: comment.id, body });
+                }}
+                onAskDelete={ask}
+              />
+            );
+            if (!expanded || comment.deleted) {
+              return <Fragment key={comment.id}>{row}</Fragment>;
+            }
+            return (
+              <Fragment key={comment.id}>
+                {comment.id === newFrom ? <NewLine /> : null}
+                <MarkUnreadMenu
+                  mine={isMine(comment, me)}
+                  onMarkUnread={() => {
+                    onMarkUnread(comment.id);
+                  }}
+                >
+                  <div>{row}</div>
+                </MarkUnreadMenu>
+              </Fragment>
+            );
+          })}
         </div>
         {!expanded && replies > 0 && last !== undefined ? (
           <div className="mt-2 flex items-center gap-1.5 pl-7 text-row-muted">

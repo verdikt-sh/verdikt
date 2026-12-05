@@ -203,6 +203,7 @@ function recorder() {
     ): ReaderComments => ({
       threads,
       selected: null,
+      unread: new Set(),
       draft: null,
       sent,
       onSelect: () => undefined,

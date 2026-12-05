@@ -1,4 +1,5 @@
 import type { RenameTaskInput, Task } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -19,7 +20,10 @@ import {
 } from "~/features/sidebar/lib/tree-rows";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
 
-vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
+vi.mock("~/lib/host", async () => {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost();
+});
 
 type TreeProps = {
   onOpen: (taskId: string) => void;
@@ -160,7 +164,12 @@ async function renderTree(renamingAtStart: string | null = null) {
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
-  const { unmount } = render(<RouterProvider router={router} />);
+  const queryClient = new QueryClient();
+  const { unmount } = render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   const tree = await screen.findByRole("tree", { name: "Tasks" });
   if (renamingAtStart === null) tree.focus();
   return {

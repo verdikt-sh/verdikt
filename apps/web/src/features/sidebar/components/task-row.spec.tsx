@@ -1,4 +1,5 @@
-import type { Session, Task, TaskRunning } from "@repo/sdk";
+import type { Session, Task, TaskRunning, UnreadComments } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -19,10 +20,21 @@ import type * as Component from "~/features/sidebar/components/task-row";
 import { toTreeRows } from "~/features/sidebar/lib/tree-rows";
 import type * as SessionStatuses from "~/hooks/use-session-statuses";
 
+const host = vi.hoisted(() => ({
+  listUnread: vi.fn<() => Promise<UnreadComments>>(),
+}));
+
+vi.mock("~/lib/host", async () => {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({ comment: { listUnread: host.listUnread } });
+});
+
 let TaskRow: typeof Component.TaskRow;
 let hooks: typeof SessionStatuses;
 
 beforeEach(async () => {
+  host.listUnread.mockReset();
+  host.listUnread.mockResolvedValue({ threads: [] });
   vi.resetModules();
   ({ TaskRow } = await import("~/features/sidebar/components/task-row"));
   hooks = await import("~/hooks/use-session-statuses");
@@ -108,7 +120,14 @@ function renderRow(
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
-  render(<RouterProvider router={router} />);
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 }
 
 it("marks a task whose worktree failed like one that needs you, and says why in its name", async () => {
@@ -260,7 +279,7 @@ it("names a task whose worktree failed by its failure, even when it is off", asy
   ).toHaveAttribute("data-off", "true");
 });
 
-it("marks a task whose session needs you, from the listed status until the stream says otherwise", async () => {
+it("counts a session that needs you in the task's pill, from the listed status until the stream says otherwise", async () => {
   renderRow(
     { status: "ready", path: "/w", failure: null },
     { sessions: [session("unread")] },
@@ -268,12 +287,16 @@ it("marks a task whose session needs you, from the listed status until the strea
   const store = renderHook(() => hooks.useSessionStatusActions()).result
     .current;
 
-  const row = await screen.findByRole("treeitem", { name: "Fix the login" });
+  const row = await screen.findByRole("treeitem", {
+    name: "Fix the login, 1 session needs you",
+  });
   expect(row).toHaveAttribute("data-needs-you", "true");
-  expect(screen.getByRole("img", { name: "Needs you" })).toHaveAttribute(
-    "title",
-    "A session of this task needs you",
-  );
+  expect(
+    screen.getByRole("img", { name: "1 session needs you" }),
+  ).toHaveTextContent("1");
+  expect(
+    screen.queryByRole("img", { name: "Needs you" }),
+  ).not.toBeInTheDocument();
 
   act(() => {
     store.apply([
@@ -282,31 +305,61 @@ it("marks a task whose session needs you, from the listed status until the strea
   });
   expect(row).not.toHaveAttribute("data-needs-you");
   expect(
-    screen.queryByRole("img", { name: "Needs you" }),
+    screen.queryByRole("img", { name: /needs you/u }),
   ).not.toBeInTheDocument();
 
-  for (const status of ["needs-input", "failed", "unread"] as const) {
-    act(() => {
-      store.apply([{ sessionId: SESSION_ID, status, markedUnread: false }]);
-    });
-    expect(row).toHaveAttribute("data-needs-you", "true");
-  }
+  act(() => {
+    store.apply([
+      { sessionId: SESSION_ID, status: "needs-input", markedUnread: false },
+    ]);
+  });
+  expect(row).toHaveAttribute("data-needs-you", "true");
 });
 
-function mark(): HTMLElement {
-  return screen.getByRole("img", { name: "Needs you" });
-}
+it("adds the unread comments of the task's documents to its pill, and says what each count is, in the pill and in the row's name", async () => {
+  host.listUnread.mockResolvedValue({
+    threads: [
+      {
+        threadId: "0190a4c0-0000-7000-8000-0000000000b1",
+        taskId: TASK_ID,
+        path: "plan.md",
+        unread: 2,
+        firstUnreadId: "0190a4c0-0000-7000-8000-0000000000c1",
+      },
+      {
+        threadId: "0190a4c0-0000-7000-8000-0000000000b2",
+        taskId: "0190a4c0-0000-7000-8000-0000000000ff",
+        path: "plan.md",
+        unread: 5,
+        firstUnreadId: "0190a4c0-0000-7000-8000-0000000000c2",
+      },
+    ],
+  });
+  renderRow(
+    { status: "ready", path: "/w", failure: null },
+    { sessions: [session("needs-input")] },
+  );
 
-it("turns the mark of a task red, and says a session failed, when a session of the task failed", async () => {
+  const pill = await screen.findByRole("img", {
+    name: "2 unread comments · 1 session needs you",
+  });
+
+  expect(pill).toHaveTextContent("3");
+  expect(
+    screen.getByRole("treeitem", {
+      name: "Fix the login, 3 waiting: 2 unread comments · 1 session needs you",
+    }),
+  ).toHaveAttribute("data-needs-you", "true");
+});
+
+it("leaves a failed session out of the pill, and marks the task red with its own dot", async () => {
   renderRow(
     { status: "ready", path: "/w", failure: null },
     { sessions: [session("needs-input")] },
   );
   const store = renderHook(() => hooks.useSessionStatusActions()).result
     .current;
-  await screen.findByRole("treeitem", { name: "Fix the login" });
-  expect(mark()).not.toHaveAttribute("data-failed");
-  expect(mark()).toHaveClass("text-foreground");
+  await screen.findByRole("img", { name: "1 session needs you" });
 
   act(() => {
     store.apply([
@@ -317,10 +370,9 @@ it("turns the mark of a task red, and says a session failed, when a session of t
   const failed = screen.getByRole("img", { name: "Session failed" });
   expect(failed).toHaveAttribute("data-failed", "true");
   expect(failed).toHaveClass("text-destructive");
-  expect(failed).not.toHaveClass("text-foreground");
   expect(failed).toHaveAttribute("title", "A session of this task failed");
   expect(
-    screen.queryByRole("img", { name: "Needs you" }),
+    screen.queryByRole("img", { name: /needs you/u }),
   ).not.toBeInTheDocument();
 });
 

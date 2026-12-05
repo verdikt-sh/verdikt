@@ -14,6 +14,9 @@ import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
 import { sidebarTaskRow } from "./sidebar-screen.js";
 import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
 
+const NEEDS_YOU =
+  /^(?:Needs you|Session failed|(?:.+ · )?\d+ sessions? needs? you)$/u;
+
 const STATUS_LABEL = /^(?:Working|Unread|Needs input|Failed)$/u;
 
 export function taskRow(page: Page, title: string): Locator {
@@ -27,7 +30,7 @@ export async function showTaskView(page: Page, title: string): Promise<void> {
 
 export function taskNeedsYou(page: Page, title: string): Locator {
   return taskRow(page, title).getByRole("img", {
-    name: /^(?:Needs you|Session failed)$/u,
+    name: NEEDS_YOU,
   });
 }
 

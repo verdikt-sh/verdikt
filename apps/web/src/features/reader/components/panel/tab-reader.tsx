@@ -2,7 +2,7 @@ import type { FileContent } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useEffect, useState } from "react";
 
-import { useCommentThreads } from "~/api/comment.queries";
+import { useCommentThreads, useUnreadThreadIds } from "~/api/comment.queries";
 import {
   CommentSurfaceProvider,
   type DocumentOwner,
@@ -174,6 +174,7 @@ function CommentedBody({
   menu,
 }: CommentedBodyProps) {
   const threads = useCommentThreads(taskId, path);
+  const unread = useUnreadThreadIds(taskId, path);
   const key = body.document.id;
   const selected = useSelectedThread(key);
   const draft = useCommentDraft(key);
@@ -195,6 +196,7 @@ function CommentedBody({
         comments={{
           threads,
           selected,
+          unread,
           draft,
           sent,
           onSelect: (threadId) => {

@@ -24,7 +24,11 @@ import {
   useSelectedThread,
 } from "~/hooks/use-comment-view";
 import type { AnchorCapture, AnchoredThread } from "~/lib/comment-anchor";
-import { commentAuthorQuery, commentThreadsQuery } from "~/lib/host-queries";
+import {
+  commentAuthorQuery,
+  commentThreadsQuery,
+  unreadCommentsQuery,
+} from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   reply: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -32,6 +36,8 @@ const host = vi.hoisted(() => ({
   resolve: vi.fn<(input: unknown) => Promise<unknown>>(),
   reopen: vi.fn<(input: unknown) => Promise<unknown>>(),
   delete: vi.fn<(input: unknown) => Promise<unknown>>(),
+  markRead: vi.fn<(input: unknown) => Promise<unknown>>(),
+  markUnread: vi.fn<(input: unknown) => Promise<unknown>>(),
   pending: vi.fn<() => Promise<never>>(),
 }));
 
@@ -60,6 +66,9 @@ vi.mock("~/lib/host", async () => {
       listThreads: () => host.pending(),
       author: () => host.pending(),
       countOpen: () => host.pending(),
+      listUnread: () => host.pending(),
+      markRead: (input: unknown) => host.markRead(input),
+      markUnread: (input: unknown) => host.markUnread(input),
     },
     sync: { mode: () => host.pending() },
   };
@@ -190,7 +199,13 @@ beforeEach(() => {
   notices.undoable.mockReturnValue(() => undefined);
   notices.dismissible.mockReset();
   notices.dismissible.mockReturnValue(() => undefined);
-  for (const call of [host.resolve, host.reopen, host.delete]) {
+  for (const call of [
+    host.resolve,
+    host.reopen,
+    host.delete,
+    host.markRead,
+    host.markUnread,
+  ]) {
     call.mockReset();
     call.mockReturnValue(new Promise(() => undefined));
   }
@@ -592,4 +607,97 @@ it("lists the outdated threads at the end of the document, even while drafting",
       .map((card) => card.getAttribute("aria-label")),
   ).toEqual(['Comment thread on "far"']);
   expect(within(section).getByText("The quoted text changed")).toBeVisible();
+});
+
+const GRACE: CommentAuthor = {
+  id: "0190a4c0-0000-7000-8000-0000000000a2",
+  name: "Grace",
+};
+
+const ANSWER = "0190a4c0-0000-7000-8000-0000000000d1";
+
+function answeredByGrace(): void {
+  queryClient.setQueryData(commentThreadsQuery(TASK_ID, "plan.md").queryKey, {
+    threads: [
+      {
+        ...NEAR,
+        comments: [
+          ...NEAR.comments,
+          {
+            id: ANSWER,
+            author: GRACE,
+            body: "Agreed",
+            createdAt: "2026-11-20T11:00:00.000Z",
+            editedAt: null,
+            deleted: false,
+          },
+        ],
+      },
+      ALSO,
+      FAR,
+    ],
+  });
+  queryClient.setQueryData(unreadCommentsQuery().queryKey, {
+    threads: [
+      {
+        threadId: NEAR.id,
+        taskId: TASK_ID,
+        path: "plan.md",
+        unread: 1,
+        firstUnreadId: ANSWER,
+      },
+    ],
+  });
+}
+
+it("marks the thread it opens read up to its last comment, and keeps the New line above what was unread", async () => {
+  answeredByGrace();
+  selectThread(NEAR.id);
+  render(surfaceOf());
+
+  await waitFor(() => {
+    expect(host.markRead).toHaveBeenCalledExactlyOnceWith({
+      threadId: NEAR.id,
+      upTo: ANSWER,
+    });
+  });
+  const line = within(under).getByRole("separator", {
+    name: "Unread comments",
+  });
+  expect(
+    within(under).getByText("Agreed").compareDocumentPosition(line) &
+      Node.DOCUMENT_POSITION_PRECEDING,
+  ).not.toBe(0);
+  expect(queryClient.getQueryData(unreadCommentsQuery().queryKey)).toEqual({
+    threads: [],
+  });
+});
+
+it("marks a comment unread from the open thread, draws the New line above it and leaves it unread", async () => {
+  answeredByGrace();
+  queryClient.setQueryData(unreadCommentsQuery().queryKey, { threads: [] });
+  selectThread(NEAR.id);
+  render(surfaceOf());
+  await waitFor(() => {
+    expect(host.markRead).toHaveBeenCalledOnce();
+  });
+  expect(
+    within(under).queryByRole("separator", { name: "Unread comments" }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.contextMenu(within(under).getByText("Agreed"));
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Mark as unread" }),
+  );
+
+  await waitFor(() => {
+    expect(host.markUnread).toHaveBeenCalledExactlyOnceWith({
+      threadId: NEAR.id,
+      commentId: ANSWER,
+    });
+  });
+  expect(
+    await within(under).findByRole("separator", { name: "Unread comments" }),
+  ).toBeInTheDocument();
+  expect(host.markRead).toHaveBeenCalledOnce();
 });

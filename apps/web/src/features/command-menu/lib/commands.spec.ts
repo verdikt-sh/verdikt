@@ -26,6 +26,7 @@ const ROW_CONTEXT: RowContext = {
   shownSessionId: null,
   statusOf: (listed) => listed.status,
   runningOf: () => undefined,
+  unreadCommentsOf: () => 0,
   surface: "command-menu",
   openIn: null,
 };

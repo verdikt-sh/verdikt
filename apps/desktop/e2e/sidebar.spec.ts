@@ -19,7 +19,7 @@ import {
   startHookedSession,
   typeHook,
 } from "./session-status-screen.js";
-import { onOrOff } from "./sidebar-screen.js";
+import { onOrOff, withoutWaiting } from "./sidebar-screen.js";
 
 const MOCKUP_TASKS = mockupTasks(60);
 
@@ -33,6 +33,7 @@ const PINNED_FIRST_NEW_SESSION =
   /\/tasks\/00000000-0000-4000-8000-000000000000\/new-session$/u;
 const WORKING_TITLE = "Fix the login";
 const SECTION_HEAD = 10;
+const NEEDS_YOU = /^\d+ sessions? needs? you$/u;
 
 const scratch: ScriptRepo[] = [];
 
@@ -89,11 +90,12 @@ function isUnderPointer(target: Locator): Promise<boolean> {
 async function activeRow(page: Page): Promise<string | null> {
   const id = await tree(page).getAttribute("aria-activedescendant");
   if (id === null) return null;
-  return page.locator(`[id="${id}"]`).getAttribute("aria-label");
+  const name = await page.locator(`[id="${id}"]`).getAttribute("aria-label");
+  return name === null ? null : withoutWaiting(name);
 }
 
 async function sectionOrder(page: Page): Promise<string[]> {
-  return tree(page)
+  const order = await tree(page)
     .getByRole("treeitem")
     .evaluateAll((rows) =>
       rows
@@ -103,6 +105,7 @@ async function sectionOrder(page: Page): Promise<string[]> {
             `${row.getAttribute("aria-posinset")}/${row.getAttribute("aria-setsize")} ${row.getAttribute("aria-label")}`,
         ),
     );
+  return order.map((name) => withoutWaiting(name));
 }
 
 test("opens on the first task of a tree of pinned tasks then the others, each row placed in its set", async () => {
@@ -228,21 +231,21 @@ test("the arrows move the selection without opening a task, Enter opens it, and 
   });
 });
 
-test("an unread session is in semibold and a task that needs the user has its named dot", async () => {
+test("an unread session is in semibold and a task that needs the user has its named pill", async () => {
   await withMockupTasks(async (app) => {
     const page = await openApp(app);
     const task = item(page, PINNED_FIRST);
-    const needsYou = task.getByRole("img", { name: "Needs you" });
+    const needsYou = task.getByRole("img", { name: NEEDS_YOU });
 
     await expect(needsYou).toBeVisible();
     expect(await isUnderPointer(needsYou)).toBe(true);
     expect(await isUnderPointer(chevron(task))).toBe(true);
     await expect(
-      item(page, "Widget dark mode").getByRole("img", { name: "Needs you" }),
+      item(page, "Widget dark mode").getByRole("img", { name: NEEDS_YOU }),
     ).toBeVisible();
     await expect(
       item(page, "Embed snippet loads twice on SPA pages").getByRole("img", {
-        name: "Needs you",
+        name: NEEDS_YOU,
       }),
     ).toBeVisible();
     await expect(

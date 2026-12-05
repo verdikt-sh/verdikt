@@ -44,6 +44,7 @@ const never = vi.hoisted(() => () => new Promise(() => undefined));
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    comment: { listUnread: () => new Promise(() => undefined) },
     server: { get: () => host.get() },
     task: {
       list: () => host.list(),

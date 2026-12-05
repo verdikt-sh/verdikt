@@ -31,6 +31,8 @@ afterEach(() => {
 
 const NAMES = ["plan.md", "router.ts"];
 
+const NONE_UNREAD: ReadonlyMap<string, number> = new Map();
+
 function laidOut(element: HTMLElement): DOMRect {
   if (element.dataset.slot === "tab-strip") return new DOMRect(0, 0, 300, 36);
   if (!element.hasAttribute("data-tab")) return new DOMRect();
@@ -43,7 +45,10 @@ function placed(element: HTMLElement): DOMRect {
   return new DOMRect(0, 0, 0, 0);
 }
 
-async function bar(doc: string | null) {
+async function bar(
+  doc: string | null,
+  unreadComments: ReadonlyMap<string, number> = NONE_UNREAD,
+) {
   const onClose = vi.fn<(path: string) => void>();
   const onMove = vi.fn<(path: string, index: number) => void>();
   const onOpenFullPage = vi.fn<(path: string) => void>();
@@ -54,6 +59,7 @@ async function bar(doc: string | null) {
           <TabBar
             tabs={["docs/plan.md", "src/router.ts"]}
             doc={doc}
+            unreadComments={unreadComments}
             onClose={onClose}
             onMove={onMove}
             onOpenFullPage={onOpenFullPage}
@@ -67,6 +73,18 @@ async function bar(doc: string | null) {
   await screen.findByRole("tablist", { name: "Open files" });
   return { onClose, onMove, onOpenFullPage, router, unmount };
 }
+
+it("dots the tab of a document with unread comments, in the close button's spot until hovered", async () => {
+  await bar("docs/plan.md", new Map([["docs/plan.md", 2]]));
+
+  const dots = screen.getAllByRole("img", { name: "Unread comments" });
+  expect(dots).toHaveLength(1);
+  expect(dots[0]).toHaveClass("bg-brand", "group-hover/tab:opacity-0");
+  expect(screen.getByLabelText("Close plan.md")).toHaveClass(
+    "opacity-0",
+    "group-hover/tab:opacity-100",
+  );
+});
 
 it("names each tab by its file, and marks the one on display", async () => {
   await bar("src/router.ts");

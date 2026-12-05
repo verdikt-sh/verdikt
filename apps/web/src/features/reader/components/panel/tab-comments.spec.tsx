@@ -39,6 +39,7 @@ vi.mock("~/lib/host", async () => {
       readFile: (input: { path: string }) => host.readFile(input),
     },
     comment: {
+      listUnread: () => new Promise(() => undefined),
       listThreads: (input: unknown) => host.listThreads(input),
       author: () => new Promise(() => undefined),
     },

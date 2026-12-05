@@ -16,6 +16,7 @@ type DocumentCardProps = {
   position: number;
   count: number;
   openComments: number;
+  unreadComments: number;
 };
 
 export function DocumentCard({
@@ -26,6 +27,7 @@ export function DocumentCard({
   position,
   count,
   openComments,
+  unreadComments,
 }: DocumentCardProps) {
   return (
     <div
@@ -54,7 +56,7 @@ export function DocumentCard({
                 </span>
               )}
             </span>
-            <OpenCommentCount count={openComments} />
+            <OpenCommentCount count={openComments} unread={unreadComments} />
             <span className="shrink-0 text-detail-muted">{age}</span>
           </div>
         </DocumentFrame>

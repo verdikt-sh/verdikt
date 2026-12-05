@@ -50,11 +50,17 @@ const host = vi.hoisted(() => ({
   pinTask: vi.fn<(input: unknown) => Promise<null>>(),
   markUnread: vi.fn<(input: unknown) => Promise<null>>(),
   worktreePresence: vi.fn<(input: unknown) => Promise<unknown>>(),
+  listUnread: vi.fn<() => Promise<unknown>>(),
+  markAllRead: vi.fn<(input: unknown) => Promise<null>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    comment: {
+      listUnread: () => host.listUnread(),
+      markAllRead: (input: unknown) => host.markAllRead(input),
+    },
     task: {
       archive: () => new Promise(() => undefined),
       archiveSettled: () => new Promise(() => undefined),
@@ -275,6 +281,9 @@ function firstTaskWith(...sessions: ReturnType<typeof session>[]) {
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  host.listUnread.mockReset();
+  host.listUnread.mockResolvedValue({ threads: [] });
+  host.markAllRead.mockReset();
   host.renameTask.mockReset();
   host.turnTask.mockReset();
   host.list.mockReset();
@@ -832,7 +841,7 @@ it("opens the menu of the row the tree aims at, without selecting it", async () 
 
   expect(
     screen.getAllByRole("menuitem").map((item) => item.textContent),
-  ).toEqual(["Turn off", "Pin", "Rename", "Archive"]);
+  ).toEqual(["Turn off", "Pin", "Rename", "Mark comments as read", "Archive"]);
   expect(screen.getByRole("status", { name: "Menu row" })).toHaveTextContent(
     `task:${FIRST}`,
   );
@@ -867,7 +876,7 @@ it("offers to turn off or put down a picked-up task from its row", async () => {
     within(menu)
       .getAllByRole("menuitem")
       .map((item) => item.textContent),
-  ).toEqual(["Turn off", "Put down"]);
+  ).toEqual(["Turn off", "Mark comments as read", "Put down"]);
 });
 
 it("turns the task the menu aims at off, where the user is", async () => {
@@ -887,6 +896,42 @@ it("turns the task the menu aims at off, where the user is", async () => {
     });
   });
   expect(view.state.location.pathname).toBe(`/tasks/${SECOND}`);
+});
+
+it("marks every comment of the task the menu aims at read, once it has unread ones", async () => {
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+  });
+  host.listUnread.mockResolvedValue({
+    threads: [
+      {
+        threadId: "0190a4c0-0000-7000-8000-0000000000e1",
+        taskId: FIRST,
+        path: "plan.md",
+        unread: 2,
+        firstUnreadId: "0190a4c0-0000-7000-8000-0000000000e2",
+      },
+    ],
+  });
+  host.markAllRead.mockResolvedValue(null);
+  renderSidebar(undefined, `/tasks/${SECOND}`);
+  await vi.waitFor(() => {
+    expect(host.listUnread).toHaveBeenCalled();
+  });
+  await openTheMenu();
+  const item = screen.getByRole("menuitem", { name: "Mark comments as read" });
+  await vi.waitFor(() => {
+    expect(item).not.toHaveAttribute("aria-disabled");
+  });
+
+  fireEvent.click(item);
+
+  await vi.waitFor(() => {
+    expect(host.markAllRead).toHaveBeenCalledWith({
+      taskId: FIRST,
+      path: null,
+    });
+  });
 });
 
 it("pins the task the menu aims at, where the user is", async () => {

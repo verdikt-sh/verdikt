@@ -28,6 +28,7 @@ function commentsOf(): ReaderComments {
       },
     ],
     selected: null,
+    unread: new Set(),
     draft: null,
     sent: null,
     onSelect: () => undefined,

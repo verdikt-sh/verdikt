@@ -414,40 +414,7 @@ export {
   revealExportInputSchema,
 } from "./export.contract.js";
 
-export {
-  commentAnchorSchema,
-  commentAnchorUnitSchema,
-  commentAuthorSchema,
-  commentBodySchema,
-  commentContract,
-  commentSchema,
-  commentThreadListSchema,
-  commentThreadRefSchema,
-  commentThreadSchema,
-  countOpenCommentThreadsInputSchema,
-  createCommentThreadInputSchema,
-  deleteCommentInputSchema,
-  deletedCommentSchema,
-  editCommentInputSchema,
-  listCommentThreadsInputSchema,
-  openCommentCountsSchema,
-  replyToCommentThreadInputSchema,
-  type Comment,
-  type CommentAnchor,
-  type CommentAnchorUnit,
-  type CommentAuthor,
-  type CommentThread,
-  type CommentThreadList,
-  type CommentThreadRef,
-  type CountOpenCommentThreadsInput,
-  type CreateCommentThreadInput,
-  type DeleteCommentInput,
-  type DeletedComment,
-  type EditCommentInput,
-  type ListCommentThreadsInput,
-  type OpenCommentCounts,
-  type ReplyToCommentThreadInput,
-} from "./comment.contract.js";
+export * from "./comment.contract.js";
 
 export {
   listSkillsInputSchema,

@@ -1,5 +1,6 @@
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 
+import { useCommentReads } from "~/api/comment-reads.mutations";
 import { useMarkSessionUnread } from "~/api/session-status.mutations";
 import { useTurnSession } from "~/api/session.mutations";
 import { usePinTask } from "~/api/task.mutations";
@@ -44,6 +45,7 @@ export function useRunRowAction<Renamed>({
   const openDefault = useOpenInDefault();
   const requestArchive = useRequestArchive();
   const putDown = usePutDown();
+  const { markAllRead } = useCommentReads();
 
   const turn = (target: RowTarget): void => {
     if (target.kind === "task") {
@@ -120,6 +122,9 @@ export function useRunRowAction<Renamed>({
         return;
       case "mark-unread":
         markUnread(target);
+        return;
+      case "mark-comments-read":
+        markAllRead({ taskId: target.task.id, path: null });
         return;
       case "archive":
         requestArchive(target);

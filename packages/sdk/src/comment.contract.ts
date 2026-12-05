@@ -97,6 +97,35 @@ export const openCommentCountsSchema = z.strictObject({
   ),
 });
 
+export const unreadCommentThreadSchema = z.strictObject({
+  threadId: z.uuid(),
+  taskId: z.uuid(),
+  path: z.string(),
+  unread: z.number().int().min(1),
+  firstUnreadId: z.uuid(),
+});
+
+export const unreadCommentsSchema = z.strictObject({
+  threads: z.array(unreadCommentThreadSchema),
+});
+
+export const markCommentThreadReadInputSchema = z.object({
+  threadId: z.uuid(),
+  upTo: z.uuid(),
+});
+
+export const markCommentUnreadInputSchema = z.object({
+  threadId: z.uuid(),
+  commentId: z.uuid(),
+});
+
+export const markCommentsReadInputSchema = z.object({
+  taskId: z.uuid(),
+  path: z.string().min(1).max(1024).nullable(),
+});
+
+export const commentReadDoneSchema = z.null();
+
 export const commentContract = {
   author: oc.output(commentAuthorSchema),
   listThreads: oc
@@ -113,6 +142,16 @@ export const commentContract = {
   countOpen: oc
     .input(countOpenCommentThreadsInputSchema)
     .output(openCommentCountsSchema),
+  listUnread: oc.output(unreadCommentsSchema),
+  markRead: oc
+    .input(markCommentThreadReadInputSchema)
+    .output(commentReadDoneSchema),
+  markUnread: oc
+    .input(markCommentUnreadInputSchema)
+    .output(commentReadDoneSchema),
+  markAllRead: oc
+    .input(markCommentsReadInputSchema)
+    .output(commentReadDoneSchema),
 };
 
 export type CommentAnchorUnit = z.infer<typeof commentAnchorUnitSchema>;
@@ -138,3 +177,13 @@ export type CountOpenCommentThreadsInput = z.infer<
   typeof countOpenCommentThreadsInputSchema
 >;
 export type OpenCommentCounts = z.infer<typeof openCommentCountsSchema>;
+export type UnreadCommentThread = z.infer<typeof unreadCommentThreadSchema>;
+export type UnreadComments = z.infer<typeof unreadCommentsSchema>;
+export type MarkCommentThreadReadInput = z.infer<
+  typeof markCommentThreadReadInputSchema
+>;
+export type MarkCommentUnreadInput = z.infer<
+  typeof markCommentUnreadInputSchema
+>;
+export type MarkCommentsReadInput = z.infer<typeof markCommentsReadInputSchema>;
+export type CommentReadDone = z.infer<typeof commentReadDoneSchema>;
