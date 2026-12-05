@@ -67,7 +67,7 @@ import {
   sessionOffBar,
   sessionRow,
 } from "./session-screen.js";
-import { markUnreadItem } from "./session-status-screen.js";
+import { markUnreadItem, showTaskView } from "./session-status-screen.js";
 import { sidebarTaskRow } from "./sidebar-screen.js";
 import {
   leaveSettings,
@@ -229,7 +229,7 @@ async function worktreeIn(repo: string, taskId: string): Promise<string> {
 }
 
 async function expectOwnTaskUntouched(page: Page): Promise<void> {
-  await taskRow(page, TITLE).click();
+  await showTaskView(page, TITLE);
   await expect(
     page.getByRole("region", { name: /^Pick up .+ task$/u }),
   ).toHaveCount(0);
@@ -564,7 +564,7 @@ test("on a real server, a member task I picked up lists their documents and none
           const mine = await createTask(me, page, MY_TITLE);
           writeTaskDocument(mine.taskFolder, "plan.md", MY_PLAN);
           await connectAs(me, page, server, OWNER);
-          await sidebarTaskRow(page, MY_TITLE).click();
+          await showTaskView(page, MY_TITLE);
           await expect(page).toHaveURL(
             new RegExp(`app/tasks/${mine.taskId}$`, "u"),
           );
@@ -687,12 +687,10 @@ test("on a real server, a member task I picked up lists their documents and none
             theirThread.getByText("Sam", { exact: true }),
           ).toBeVisible();
 
-          await sidebarTaskRow(page, MY_TITLE).click();
+          await showTaskView(page, MY_TITLE);
           await expect(page).toHaveURL(
-            new RegExp(`app/tasks/${mine.taskId}$`, "u"),
+            new RegExp(`app/tasks/${mine.taskId}\\?`, "u"),
           );
-          await expectNoTabs(page);
-          await documentLink(taskView(page), "plan.md").click();
           await expectShownDocument(page, {
             name: "plan.md",
             heading: "My plan",
@@ -909,6 +907,12 @@ test("on a real server, a picked-up task its member archives shows archived, kee
             row.getByText("archived", { exact: true }),
           ).toBeVisible();
           await row.click();
+          await expect(page).toHaveURL(
+            new RegExp(`/tasks/${shared.taskId}/sessions/[^/]+$`, "u"),
+          );
+          await page
+            .getByTitle(`Open the task: ${TITLE}`, { exact: true })
+            .click();
           await expect(page).toHaveURL(
             new RegExp(`app/tasks/${shared.taskId}$`, "u"),
           );

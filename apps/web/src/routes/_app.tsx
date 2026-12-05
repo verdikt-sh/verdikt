@@ -22,16 +22,18 @@ import {
   repoListQuery,
   skillListQuery,
   taskListQuery,
+  taskPanelsQuery,
 } from "~/lib/host-queries";
 import { keepTabsInTheirTask } from "~/lib/panel-owner";
 import {
   panelSearchMiddlewares,
   validatePanelSearch,
 } from "~/lib/panel-search";
+import { hostPanelsMerged, mergeTaskPanels } from "~/lib/task-panels";
 
-function taskIdOf(params: object): string | null {
-  const taskId: unknown = Reflect.get(params, "taskId");
-  return typeof taskId === "string" ? taskId : null;
+function paramOf(params: object, name: string): string | null {
+  const value: unknown = Reflect.get(params, name);
+  return typeof value === "string" ? value : null;
 }
 
 function AppLayout() {
@@ -62,13 +64,32 @@ function AppLayout() {
 export const Route = createFileRoute("/_app")({
   validateSearch: validatePanelSearch,
   search: { middlewares: panelSearchMiddlewares },
-  beforeLoad: async ({ context, params, search, cause, preload }) => {
+  beforeLoad: async ({
+    context,
+    params,
+    search,
+    cause,
+    preload,
+    matches,
+    location,
+  }) => {
     await guardFirstLaunch({ context });
+    if (!hostPanelsMerged()) {
+      void context.queryClient
+        .query(taskPanelsQuery())
+        .then((list) => {
+          mergeTaskPanels(list.panels);
+        })
+        .catch(() => null);
+    }
     const next = keepTabsInTheirTask({
-      taskId: taskIdOf(params),
+      taskId: paramOf(params, "taskId"),
+      sessionId: paramOf(params, "sessionId"),
+      screen: matches.at(-1)?.fullPath,
       search,
       cause,
       preload,
+      entry: location.state.key,
     });
     if (next !== null) {
       throw redirect({ to: ".", search: next, replace: true });

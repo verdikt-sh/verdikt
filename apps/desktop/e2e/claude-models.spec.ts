@@ -37,7 +37,7 @@ import {
   nextClaudeStart,
   sessionRow,
 } from "./session-screen.js";
-import { sidebarTaskRow } from "./sidebar-screen.js";
+import { showTaskView } from "./session-status-screen.js";
 
 const ALIASES = [
   "FableFor the hardest tasks",
@@ -697,6 +697,6 @@ function keptValues(userData: string): string[] | null {
 }
 
 async function wakeSession(page: Page): Promise<void> {
-  await sidebarTaskRow(page, PROMPT).click();
+  await showTaskView(page, PROMPT);
   await sessionRow(page, `${PROMPT}, off`).click();
 }

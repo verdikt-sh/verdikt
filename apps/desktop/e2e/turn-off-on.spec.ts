@@ -33,6 +33,7 @@ import {
   writeTeardown,
 } from "./script-tasks.js";
 import { reopenApp } from "./server-screen.js";
+import { showTaskView } from "./session-status-screen.js";
 import { terminalScreen } from "./terminal-screen.js";
 
 const PROMPT = "Fix the login form\n\nIt fails on Safari.";
@@ -126,7 +127,7 @@ async function startTask(
 }
 
 async function turnOffFromView(page: Page): Promise<void> {
-  await taskRow(page, TASK).click();
+  await page.getByTitle(`Open the task: ${TASK}`, { exact: true }).click();
   await expect(page).toHaveURL(/\/tasks\/[^/]+$/u);
   await turnButton(page, "Turn off").click();
 }
@@ -173,7 +174,7 @@ test("a task turns off from its view, stays off after a relaunch with its row di
     async (app) => {
       const page = await app.firstWindow();
       ({ taskId } = await createTask(app, page, PROMPT));
-      await taskRow(page, TITLE).click();
+      await showTaskView(page, TITLE);
       await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`, "u"));
 
       await expect(turnButton(page, "Turn off")).toBeVisible();
@@ -269,7 +270,7 @@ test("Turn off stops the shell and what launch left, runs teardown with the task
     await expect(taskShell(page)).toHaveCount(0);
     await scanBothThemes(page);
 
-    await taskRow(page, `${TASK}, off`).click();
+    await showTaskView(page, TASK);
     await turnButton(page, "Turn on").click();
 
     await expect(page).toHaveURL(/\/work$/u);
@@ -419,7 +420,7 @@ test("a task on across a relaunch reads Paused in its view, and Resume runs laun
     userData,
     async (app) => {
       const page = await reopenApp(app);
-      await taskRow(page, `${TASK}, paused`).click();
+      await showTaskView(page, TASK);
       await expect(page).toHaveURL(/\/tasks\/[^/]+$/u);
       await expect(view(page)).toContainText("PausedResume");
       await expectMockupPadding(turnButton(page, "Resume"));

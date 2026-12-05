@@ -25,6 +25,7 @@ import {
   copyEntry,
   reader,
   tab,
+  taskDocumentRow,
   writeTaskDocument,
 } from "./reader-screen.js";
 import {
@@ -222,6 +223,40 @@ test.describe("a document link", () => {
             name: "Plan",
           }),
         ).toBeVisible();
+      },
+      fakeClaude(),
+    );
+  });
+
+  test("from another task opens its document in front of the tabs its task kept", async () => {
+    const server = scripted();
+    await withServer(
+      server,
+      async (app, page) => {
+        await leaveSettings(page);
+        const created = await createTask(app, page, "Write a plan");
+        writeTaskDocument(created.taskFolder, "plan.md", "# Plan\n\nMine.\n");
+        writeTaskDocument(created.taskFolder, "notes.md", "# Notes\n\nMine.\n");
+        await taskDocumentRow(page, "notes.md").getByRole("link").click();
+        await expect(reader(page, "notes.md")).toBeVisible();
+        await createTask(app, page, "Review the plan", { repo: created.repo });
+
+        await follow(app, {
+          taskId: created.taskId,
+          path: `.verdikt/tasks/${basename(created.taskFolder)}/plan.md`,
+        });
+
+        await expect(page).toHaveURL(
+          new RegExp(`/tasks/${created.taskId}\\?`, "u"),
+        );
+        await expect(tab(page, "plan.md")).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
+        await expect(tab(page, "notes.md")).toHaveAttribute(
+          "aria-selected",
+          "false",
+        );
       },
       fakeClaude(),
     );

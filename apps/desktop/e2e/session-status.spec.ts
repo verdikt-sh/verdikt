@@ -286,7 +286,7 @@ test("an Unread session is still Unread after a relaunch of the app", async () =
       async (app) => {
         const page = await reopenApp(app);
         await expect(taskNeedsYou(page, TITLE)).toBeVisible();
-        await taskRow(page, TITLE).click();
+        await showTaskView(page, TITLE);
 
         await expect(glyphOf(sessionRow(page, TITLE))).toHaveAccessibleName(
           "Unread",

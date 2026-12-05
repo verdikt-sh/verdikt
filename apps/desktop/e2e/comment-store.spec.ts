@@ -26,7 +26,7 @@ import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import { writeTaskDocument } from "./reader-screen.js";
 import { reopenApp } from "./server-screen.js";
-import { sidebarTaskRow } from "./sidebar-screen.js";
+import { showTaskView } from "./session-status-screen.js";
 
 const PROMPT = "Review the rate limits";
 
@@ -97,7 +97,7 @@ function documentItem(page: Page, name: string): Locator {
 }
 
 async function openTaskView(page: Page, taskId: string): Promise<void> {
-  await sidebarTaskRow(page, PROMPT).click();
+  await showTaskView(page, PROMPT);
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`, "u"));
 }
 

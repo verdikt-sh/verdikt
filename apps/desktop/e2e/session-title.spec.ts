@@ -4,6 +4,7 @@ import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { fakeClaudeTitles, titleStarts } from "./fake-claude-models.js";
 import { withApp } from "./launch-app.js";
 import { openSessionView, retryButton, sessionRow } from "./session-screen.js";
+import { showTaskView } from "./session-status-screen.js";
 import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
 
 const FIRST_LINE =
@@ -85,7 +86,7 @@ test("a task renamed before the short title comes keeps its name, and its sessio
     async (app) => {
       const page = await app.firstWindow();
       await createTask(app, page, PROMPT);
-      await taskRow(page, FIRST_LINE).click();
+      await showTaskView(page, FIRST_LINE);
       await page
         .getByRole("heading", { level: 1 })
         .getByRole("button", { name: FIRST_LINE })

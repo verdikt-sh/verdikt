@@ -20,8 +20,14 @@ import { TabReader } from "~/features/reader/components/panel/tab-reader";
 import { createEngineHandler } from "~/features/reader/lib/engine/engine-handler";
 import type { EngineRequest } from "~/features/reader/lib/engine/engine-protocol";
 import type { ReaderLinks } from "~/features/reader/lib/reader-document";
-import { useCommentDraft } from "~/hooks/use-comment-view";
+import { useCommentDraft, useSelectedThread } from "~/hooks/use-comment-view";
 import { commentThreadsQuery } from "~/lib/host-queries";
+import {
+  enterTask,
+  readerKeyOf,
+  rememberPanel,
+  rememberThread,
+} from "~/lib/task-panels";
 
 const host = vi.hoisted(() => ({
   readFile: vi.fn<(input: { path: string }) => Promise<FileRead>>(),
@@ -137,6 +143,13 @@ function SurfaceProbe() {
   );
 }
 
+function SelectedProbe() {
+  const selected = useSelectedThread(
+    readerKeyOf({ taskId: TASK_ID, path: "plan.md" }),
+  );
+  return <output aria-label="Open thread">{selected ?? "none"}</output>;
+}
+
 function tabOf(
   path: string,
   {
@@ -228,6 +241,19 @@ it("hands a Markdown tab's comments surface to the slot, with the threads it pla
     path: "plan.md",
   });
   expect(painted.has("reader-comment")).toBe(true);
+});
+
+it("opens the comment thread the task remembers for the tab", async () => {
+  const thread = "0190a4c0-0000-7000-8000-000000000071";
+  enterTask(TASK_ID);
+  rememberPanel(TASK_ID, { tabs: ["plan.md"], doc: "plan.md" });
+  rememberThread(readerKeyOf({ taskId: TASK_ID, path: "plan.md" }), thread);
+
+  render(tabOf("plan.md", { slot: <SelectedProbe /> }));
+
+  expect(
+    await screen.findByRole("status", { name: "Open thread" }),
+  ).toHaveTextContent(thread);
 });
 
 it("reads no thread and renders no slot for a file that is not Markdown", async () => {

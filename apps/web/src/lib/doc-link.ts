@@ -1,13 +1,8 @@
 import type { ServerConnection } from "@repo/sdk";
 import type { DocAppLink } from "@repo/sdk/electron-bridge";
 
-import { handPanelTo } from "~/lib/panel-owner";
-import {
-  cleared,
-  PANEL_KEYS,
-  type PanelSearch,
-  withTab,
-} from "~/lib/panel-search";
+import { cleared, PANEL_KEYS, type PanelSearch } from "~/lib/panel-search";
+import { awaitArrival, linkedPanel } from "~/lib/task-panels";
 
 export type DocLink = Omit<DocAppLink, "kind"> & { schemeless?: true };
 
@@ -170,16 +165,17 @@ export function refusalOf(
 }
 
 export function docLinkArrival(link: DocLink, found: DocLinkFound) {
-  const owned = handPanelTo(link.taskId);
+  awaitArrival({ taskId: link.taskId, path: link.path });
   return {
     to:
       found.owner === null
         ? ("/tasks/$taskId" as const)
         : ("/board/tasks/$taskId" as const),
     params: { taskId: link.taskId },
-    search: <Search extends PanelSearch>(previous: Search) =>
-      withTab(owned ? previous : { ...previous, ...cleared(PANEL_KEYS) }, {
-        path: link.path,
-      }),
+    search: <Search extends PanelSearch>(previous: Search) => ({
+      ...previous,
+      ...cleared(PANEL_KEYS),
+      ...linkedPanel(link.taskId, link.path),
+    }),
   };
 }

@@ -1,5 +1,7 @@
 import { create } from "zustand";
 
+import { keptReadingScroll, rememberReadingScroll } from "~/lib/task-panels";
+
 export type ScrollPoint = { x: number; y: number };
 
 export type ScrollPlace = { key: string; fingerprint: string };
@@ -47,10 +49,11 @@ const useScrollStore = create<ScrollState>()((set) => ({
 export const htmlScroll = {
   remember: (place: ScrollPlace, at: ScrollPoint): void => {
     useScrollStore.getState().actions.remember(place, at);
+    rememberReadingScroll(place.key, { ...at, fingerprint: place.fingerprint });
   },
   recall: ({ key, fingerprint }: ScrollPlace): ScrollPoint | null => {
     const { places, actions } = useScrollStore.getState();
-    const found = places.get(key) ?? null;
+    const found = places.get(key) ?? keptReadingScroll(key);
     if (found === null) return null;
     if (found.fingerprint !== fingerprint) {
       actions.forget(key);

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import type { AnchorCapture, Placement } from "~/lib/comment-anchor";
+import { keptThread, rememberThread } from "~/lib/task-panels";
 
 type KeptText = { key: string; field: string; text: string };
 
@@ -15,6 +16,7 @@ type Refusal = {
 
 type CommentViewActions = {
   select: (key: string, threadId: string | null) => void;
+  recall: (key: string) => void;
   compose: (key: string, capture: AnchorCapture) => void;
   cancel: (key: string) => void;
   submitDraft: (key: string, send: (capture: AnchorCapture) => string) => void;
@@ -58,6 +60,12 @@ const useCommentViewStore = create<CommentViewState>()((set, get) => {
           selected: changed(get().selected, { key, value: threadId }),
           drafts: changed(get().drafts, { key, value: null }),
         });
+      },
+      recall: (key) => {
+        const { selected, drafts } = get();
+        const threadId = keptThread(key);
+        if (threadId === null || selected.has(key) || drafts.has(key)) return;
+        set({ selected: changed(selected, { key, value: threadId }) });
       },
       compose: (key, capture) => {
         set({
@@ -106,6 +114,17 @@ const useCommentViewStore = create<CommentViewState>()((set, get) => {
       textOf,
     },
   };
+});
+
+useCommentViewStore.subscribe((state, previous) => {
+  if (state.selected === previous.selected) return;
+  const keys = new Set([...state.selected.keys(), ...previous.selected.keys()]);
+  for (const key of keys) {
+    const threadId = state.selected.get(key) ?? null;
+    if (threadId !== (previous.selected.get(key) ?? null)) {
+      rememberThread(key, threadId);
+    }
+  }
 });
 
 function changed<T>(

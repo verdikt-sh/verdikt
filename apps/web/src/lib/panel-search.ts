@@ -46,10 +46,6 @@ const PATH_LIMIT = 1024;
 
 const LINES = /^[1-9]\d*(?:-[1-9]\d*)?$/;
 
-const places = new Map<string, TabPlace>();
-
-let placesOwner: string | null = null;
-
 export const panelSearchMiddlewares = [
   retainSearchParams<PanelSearch>([...RETAINED_KEYS]),
 ];
@@ -144,40 +140,4 @@ export function isFullPage(panel: {
 
 export function hasPanelKeys(search: PanelSearch): boolean {
   return RETAINED_KEYS.some((key) => search[key] !== undefined);
-}
-
-export function keepTabPlacesOf(taskId: string): void {
-  if (placesOwner === taskId) return;
-  places.clear();
-  placesOwner = taskId;
-}
-
-export function rememberTab(
-  tab: { taskId: string; path: string },
-  place: TabPlace,
-): void {
-  keepTabPlacesOf(tab.taskId);
-  places.set(tab.path, picked(place, PLACE_KEYS));
-}
-
-export function recalledTab(path: string): TabPlace {
-  return places.get(path) ?? {};
-}
-
-export function withTab<Search extends PanelSearch>(
-  search: Search,
-  tab: PanelTab,
-): Search & PanelSearch {
-  const tabs = search.tabs ?? [];
-  const place: TabPlace =
-    tab.lines === undefined
-      ? recalledTab(tab.path)
-      : { ...recalledTab(tab.path), at: undefined, lines: tab.lines };
-  return {
-    ...search,
-    tabs: tabs.includes(tab.path) ? tabs : [...tabs, tab.path],
-    doc: tab.path,
-    ...cleared(PLACE_KEYS),
-    ...place,
-  };
 }
