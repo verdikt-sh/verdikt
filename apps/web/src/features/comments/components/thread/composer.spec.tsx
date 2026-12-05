@@ -34,7 +34,7 @@ function composerOf({
   );
 }
 
-it("shows the author, the quote and a focused field with both actions", () => {
+it("shows the author, the quote, a Close button and a focused field with only the Comment action", () => {
   render(composerOf({ docKey: "task\nshown.md" }));
 
   const composer = screen.getByRole("group", { name: "New comment" });
@@ -46,7 +46,10 @@ it("shows the author, the quote and a focused field with both actions", () => {
     within(composer).getByRole("textbox", { name: "Comment" }),
   ).toHaveFocus();
   expect(
-    within(composer).getByRole("button", { name: "Cancel" }),
+    within(composer).queryByRole("button", { name: "Cancel" }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(composer).getByRole("button", { name: "Close" }),
   ).toBeInTheDocument();
   expect(
     within(composer).getByRole("button", { name: "Comment" }),
@@ -90,14 +93,15 @@ it("sends nothing while the comment is empty", () => {
   expect(onSubmit).not.toHaveBeenCalled();
 });
 
-it("cancels on Escape and on Cancel", () => {
+it("cancels on Escape and on Close", () => {
   const onCancel = vi.fn<() => void>();
   render(composerOf({ docKey: "task\ncancel.md", onCancel }));
 
   fireEvent.keyDown(screen.getByRole("textbox", { name: "Comment" }), {
     key: "Escape",
   });
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(onCancel).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
   expect(onCancel).toHaveBeenCalledTimes(2);
 });

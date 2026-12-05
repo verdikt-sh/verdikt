@@ -6,6 +6,8 @@ import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import {
   askToDeleteComment,
   commentOnDocument,
+  commentsButton,
+  openCommentsMenu,
   rowsPlacedBelow,
   selectedText,
   sizeWindowKeepingDeviceScale,
@@ -14,6 +16,7 @@ import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude, openTaskWork } from "./new-task-screen.js";
 import {
+  approveBubble,
   commentComposer,
   commentThread,
   highlightedPassages,
@@ -397,6 +400,49 @@ test("Resolve hides the thread, its highlight and its counter, and Undo brings t
           (await highlightedPassages(page)).map(({ text }) => text),
         )
         .toEqual(["throttle every token"]);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("Approve leaves a resolved Looks good on the passage, with no card, highlight or counter", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await page.setViewportSize(WINDOW);
+      const { taskFolder } = await createTask(app, page, "Approve a passage");
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      const shown = await openDocument(page, "plan.md");
+      const first = paragraph(shown, "We throttle");
+      await selectPassage(page, {
+        scope: first,
+        from: "throttle",
+        to: "token",
+      });
+
+      await approveBubble(page).click();
+
+      await expect(approveBubble(page)).toBeHidden();
+      await expect(commentComposer(page)).toBeHidden();
+      await expect(
+        first.getByRole("button", { name: /comments? on this passage$/u }),
+      ).toBeHidden();
+      await expect.poll(() => highlightedPassages(page)).toEqual([]);
+      await expect(commentsButton(page)).toHaveAccessibleName(
+        "Comments, 0 open",
+      );
+
+      const menu = await openCommentsMenu(page);
+      const resolved = menu.getByRole("list", { name: "Resolved comments" });
+      await expect(resolved.getByRole("listitem")).toHaveCount(1);
+      await expect(resolved).toContainText("throttle every token");
+      await expect(resolved).toContainText("Looks good");
+      await expect(
+        resolved.getByRole("button", {
+          name: 'Reopen the thread on "throttle every token"',
+        }),
+      ).toBeVisible();
     },
     { env: fakeClaude() },
   );
