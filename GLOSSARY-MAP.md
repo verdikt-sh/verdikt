@@ -41,6 +41,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - [System](./packages/core/src/modules/system/GLOSSARY.md): technical; describes the host the page talks to.
 - [Release](./packages/core/src/modules/release/GLOSSARY.md): technical; tells whether a newer release of Verdikt is published.
 - [Sync](./packages/core/src/modules/sync/GLOSSARY.md): business; the organisation this device shares its tasks, documents and comments with, the write identity its writes go under, and how that sharing goes.
+- [Notification](./packages/core/src/modules/notification/GLOSSARY.md): business; the notifications Verdikt shows the user, in its window or through the system, for a finished reply, a session that needs them or a comment on their work, which of them the user wants, and the permission the system gives.
 - [Secret store](./packages/core/src/modules/secret-store/GLOSSARY.md): technical; keeps a secret encrypted on this device.
 - [Config](./packages/core/src/modules/config/GLOSSARY.md): technical; the settings a side was started with.
 - [Logging](./packages/core/src/modules/logging/GLOSSARY.md): technical; structured log lines with secrets redacted.
@@ -149,3 +150,10 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Worktree → Team**: the team module builds the **Locked copies** of a **Member task** in the shape `WorktreeService` names, and picking it up hands its worktree, through `TaskService.pickUp`, a provider of that content, which the worktree reads and writes before it is ready, never failing the worktree over it; `LockedCopiesService` then writes the copies again through `WorktreeService.writeLockedCopies` when a pull changes the documents of the **Member task** or the server comes back, `null` telling it the worktree is not ready; which path is a file right in a task folder, and of which task folder, is told only by `WorktreeService.taskFolderFileOf` (ADR-0133).
 - **Repo → Team**: picking up a **Member task** with no repo given, and `PickUpRepoQuery` before it, find the repository of this device through `RepoService.matching`, by the member task's remote, then by its repo name (ADR-0133).
 - **Database → Sync**: the organisations this device attached to are rows of the `sync_organisation` table only the host's database has, which the sync module claims (ADR-0025, ADR-0096).
+- **Database → Notification**: the **Notified comment cursor** of each organisation is a row of the `notified_comment_cursor` table only the host's database has, which the notification module claims (ADR-0025, ADR-0154).
+- **Preference → Notification**: the notification module reads the toggles `notifyReplyFinished`, `notifyNeedsYou`, `notifyComments` and `notificationSound` through `PreferenceService` before each **Notification**, so the host filters what the main process shows (ADR-0155).
+- **Session → Notification**: a **Finished reply** (`SessionReplyFinishedEvent`) and a **Pending request** (`SessionInputNeededEvent`) each make a **Notification** aimed at their session, named through `SessionService.titleOf` (ADR-0157).
+- **Comment → Notification**: each pull's `CommentsPulledEvent` hands the **Comment arrivals** the notification module tells past its **Notified comment cursor** (ADR-0154).
+- **Task → Notification**: a **Notification** names the task of its session or comment through `TaskService.titleOf`.
+- **Team → Notification**: a comment on a **Member task** names it through `TeamService.titleOf`.
+- **Server → Notification**: a comment's **Notification** names its author from the **Member directory**, through `ServerService.memberNames()` (ADR-0105).

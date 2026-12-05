@@ -14,6 +14,10 @@ interface SettableValues {
   effort: Effort;
   permissionMode: PermissionMode;
   fastMode: boolean;
+  notifyReplyFinished: boolean;
+  notifyNeedsYou: boolean;
+  notifyComments: boolean;
+  notificationSound: boolean;
 }
 
 type SettableName = keyof SettableValues;

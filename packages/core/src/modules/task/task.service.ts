@@ -190,6 +190,10 @@ export class TaskService implements OnApplicationBootstrap {
     return this.list.applyRemote(tasks);
   }
 
+  public async titleOf(taskId: string): Promise<string | null> {
+    return (await this.tasks.getById(taskId))?.title ?? null;
+  }
+
   public async shareable(): Promise<ShareableTask[]> {
     const [live, archived] = await Promise.all([
       this.tasks.findAll(),

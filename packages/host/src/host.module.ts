@@ -14,6 +14,8 @@ import { CoreDocumentModule } from "@repo/core/modules/document/document.module"
 import { CoreExportModule } from "@repo/core/modules/export/export.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
 import { CoreLoggingModule } from "@repo/core/modules/logging/logging.module";
+import { CoreNotificationModule } from "@repo/core/modules/notification/notification.module";
+import type { NotifierDelegates } from "@repo/core/modules/notification/notification.service";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
@@ -52,11 +54,19 @@ export interface HostModuleOptions {
   testReleasesUrl?: string | null;
   onMigrating?: () => void;
   pickFolder?: () => Promise<string | null>;
+  notifier?: NotifierDelegates;
 }
 
 function pickNoFolder(): Promise<string | null> {
   return Promise.resolve(null);
 }
+
+const SILENT_NOTIFIER: NotifierDelegates = {
+  notify: () => Promise.resolve(),
+  test: () => Promise.resolve("unknown"),
+  openSystemSettings: () => Promise.resolve(),
+  permission: () => "unknown",
+};
 
 function watchdogArgs(): string[] {
   const here = import.meta.url;
@@ -76,6 +86,7 @@ export class HostModule {
     testReleasesUrl,
     onMigrating,
     pickFolder,
+    notifier,
   }: HostModuleOptions): DynamicModule {
     return {
       module: HostModule,
@@ -129,6 +140,9 @@ export class HostModule {
         CoreCommentModule,
         CoreArchiveModule,
         CoreExportModule,
+        CoreNotificationModule.forRoot({
+          notifier: notifier ?? SILENT_NOTIFIER,
+        }),
       ],
     };
   }

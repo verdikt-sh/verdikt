@@ -4,12 +4,14 @@ import channels from "../../channels.json" with { type: "json" };
 
 export type Channel = {
   name: ReleaseChannel;
+  appId: string | null;
   productName: string;
   scheme: string;
 };
 
 const DEV_CHANNEL: Channel = {
   name: "dev",
+  appId: null,
   productName: "Verdikt-dev",
   scheme: "verdikt-dev",
 };

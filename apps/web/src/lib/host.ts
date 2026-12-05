@@ -12,6 +12,7 @@ import {
   isDesktopShell,
 } from "@repo/sdk/electron-client";
 import type { HostConnectionStatus } from "@repo/sdk/electron-client";
+import type { Notification } from "@repo/sdk/notification";
 import { attachTerminal, openTerminal } from "@repo/sdk/terminal-channel";
 import type {
   OpenTerminalOptions,
@@ -54,6 +55,12 @@ export function onShortcut(
 
 export function onAppLink(listener: (link: AppLink) => void): () => void {
   return connection.onAppLink(listener);
+}
+
+export function onNotification(
+  listener: (notification: Notification) => void,
+): () => void {
+  return connection.onNotification(listener);
 }
 
 export function onQuitRequest(

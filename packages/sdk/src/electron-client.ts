@@ -14,6 +14,7 @@ import {
   HOST_RESTART_REQUEST,
   isAppLink,
   isShortcutFired,
+  NOTIFICATION_MESSAGE,
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
@@ -29,6 +30,8 @@ import type {
 import { isExceptionCode } from "./exception-codes.js";
 import type { ExceptionCode } from "./exception-codes.js";
 import type { HostContract } from "./index.js";
+import { notificationSchema } from "./notification.contract.js";
+import type { Notification } from "./notification.contract.js";
 
 export function exceptionCodeOf(error: unknown): ExceptionCode | null {
   if (!(error instanceof ORPCError)) {
@@ -77,6 +80,7 @@ export type ElectronHostConnection = {
   onStatusChange(listener: () => void): () => void;
   restart(): void;
   onShortcut(listener: (fired: ShortcutFired) => void): () => void;
+  onNotification(listener: (notification: Notification) => void): () => void;
   onAppLink(listener: (link: AppLink) => void): () => void;
   onQuitRequest(listener: (subject: QuitSubject) => void): () => void;
   answerQuit(answer: QuitAnswer): void;
@@ -106,6 +110,7 @@ type ConnectionState = {
   reconnectListeners: Set<() => void>;
   statusListeners: Set<() => void>;
   shortcutListeners: Set<(fired: ShortcutFired) => void>;
+  notificationListeners: Set<(notification: Notification) => void>;
   quitListeners: Set<(subject: QuitSubject) => void>;
   fullScreen: boolean;
   fullScreenListeners: Set<() => void>;
@@ -164,6 +169,33 @@ function fireShortcut(state: ConnectionState, event: MessageEvent): void {
   }
 }
 
+function fireNotification(state: ConnectionState, event: MessageEvent): void {
+  const read = notificationSchema.safeParse(
+    Reflect.get(Object(event.data), "notification"),
+  );
+  if (!read.success) {
+    return;
+  }
+  for (const listener of state.notificationListeners) {
+    listener(read.data);
+  }
+}
+
+function copyOfAppLink(link: AppLink): AppLink {
+  if (link.kind === "doc") {
+    return {
+      kind: link.kind,
+      server: link.server,
+      taskId: link.taskId,
+      path: link.path,
+    };
+  }
+  if (link.kind === "notification") {
+    return { kind: link.kind, target: { ...link.target } };
+  }
+  return { kind: link.kind, server: link.server, token: link.token };
+}
+
 function receiveAppLink(inbox: AppLinkInbox, event: MessageEvent): void {
   const data: unknown = event.data;
   const link: unknown =
@@ -173,15 +205,7 @@ function receiveAppLink(inbox: AppLinkInbox, event: MessageEvent): void {
   if (!isAppLink(link)) {
     return;
   }
-  const received: AppLink =
-    link.kind === "doc"
-      ? {
-          kind: link.kind,
-          server: link.server,
-          taskId: link.taskId,
-          path: link.path,
-        }
-      : { kind: link.kind, server: link.server, token: link.token };
+  const received = copyOfAppLink(link);
   if (inbox.listeners.size === 0) {
     inbox.unheard = received;
     return;
@@ -402,6 +426,7 @@ export function connectElectronHost(
     reconnectListeners: new Set(),
     statusListeners: new Set(),
     shortcutListeners: new Set(),
+    notificationListeners: new Set(),
     quitListeners: new Set(),
     fullScreen: false,
     fullScreenListeners: new Set(),
@@ -419,6 +444,8 @@ export function connectElectronHost(
       loseHost(state);
     } else if (type === SHORTCUT_MESSAGE) {
       fireShortcut(state, event);
+    } else if (type === NOTIFICATION_MESSAGE) {
+      fireNotification(state, event);
     } else if (type === APP_LINK_MESSAGE) {
       receiveAppLink(state.appLinks, event);
     } else if (type === QUIT_REQUEST_MESSAGE) {
@@ -450,6 +477,8 @@ export function connectElectronHost(
     onStatusChange: (listener) => addListener(state.statusListeners, listener),
     restart: () => restartHost(state),
     onShortcut: (listener) => addListener(state.shortcutListeners, listener),
+    onNotification: (listener) =>
+      addListener(state.notificationListeners, listener),
     onAppLink: (listener) => listenToAppLinks(state, listener),
     onQuitRequest: (listener) => addListener(state.quitListeners, listener),
     answerQuit(answer) {

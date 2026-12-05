@@ -69,11 +69,15 @@ export interface TeamBed extends DocumentBed {
 export async function bootTeam({
   directory,
   env = {},
+  imports = [],
   overrides = [],
+  dialect,
 }: {
   directory: string;
   env?: Record<string, string>;
+  imports?: NonNullable<TaskCreationBedOptions["imports"]>;
   overrides?: NonNullable<TaskCreationBedOptions["overrides"]>;
+  dialect?: TaskCreationBedOptions["dialect"];
 }): Promise<TeamBed> {
   const scriptFile = join(directory, "test-server.json");
   const script = (
@@ -102,8 +106,10 @@ export async function bootTeam({
       CoreSecretStoreModule.forRoot({ cipher: OPEN_CIPHER }),
       CoreServerModule.forRoot({ scriptFile }),
       CoreTeamModule,
+      ...imports,
     ],
     overrides: [...withoutComputerName(), ...overrides],
+    ...(dialect === undefined ? {} : { dialect }),
   });
   const server = bed.module.get(ServerService);
   return {

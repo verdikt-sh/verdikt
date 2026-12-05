@@ -5,6 +5,7 @@ import {
   NEW_COMMENT_FIELD,
   useCommentDraft,
   useCommentViewActions,
+  useRequestedThread,
   useSelectedThread,
   useSentThread,
 } from "~/hooks/use-comment-view";
@@ -276,4 +277,48 @@ it("leaves another open draft and its text alone when a sent draft is refused", 
 
   expect(result.current.draft).toBe(other);
   expect(result.current.actions.textOf(key, NEW_COMMENT_FIELD)).toBe("Typing");
+});
+
+it("selects a requested thread once the document shows it, then forgets the request", () => {
+  const request = { taskId: "task", path: "plan.md", threadId: "t1" };
+  const { result } = renderHook(() => ({
+    requested: useRequestedThread("task", "plan.md"),
+    selected: useSelectedThread("doc-1"),
+    actions: useCommentViewActions(),
+  }));
+
+  act(() => {
+    result.current.actions.request(request);
+  });
+  expect(result.current.requested).toBe("t1");
+
+  act(() => {
+    result.current.actions.reveal(request, { key: "doc-1", threadIds: [] });
+  });
+  expect(result.current.selected).toBeNull();
+  expect(result.current.requested).toBe("t1");
+
+  act(() => {
+    result.current.actions.reveal(request, {
+      key: "doc-1",
+      threadIds: ["t0", "t1"],
+    });
+  });
+  expect(result.current.selected).toBe("t1");
+  expect(result.current.requested).toBeNull();
+});
+
+it("leaves the document unselected when the requested thread was deleted", () => {
+  const request = { taskId: "task", path: "gone.md", threadId: "deleted" };
+  const { result } = renderHook(() => ({
+    selected: useSelectedThread("doc-2"),
+    actions: useCommentViewActions(),
+  }));
+
+  act(() => {
+    result.current.actions.request(request);
+    result.current.actions.reveal(request, { key: "doc-2", threadIds: ["t9"] });
+  });
+
+  expect(result.current.selected).toBeNull();
 });

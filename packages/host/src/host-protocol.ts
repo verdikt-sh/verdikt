@@ -2,6 +2,12 @@ import type {
   CoreEnvironmentKey,
   ReleaseChannel as CoreReleaseChannel,
 } from "@repo/core/modules/config/config.config";
+import {
+  type Notification,
+  type NotificationPermission,
+  notificationPermissionSchema,
+  notificationSchema,
+} from "@repo/sdk/notification";
 
 export const HOST_CONNECT = "verdikt:host:connect";
 export const HOST_SHUTDOWN = "verdikt:host:shutdown";
@@ -16,6 +22,13 @@ export const HOST_SECRET_REQUEST = "verdikt:host:secret-request";
 export const HOST_SECRET_ANSWER = "verdikt:host:secret-answer";
 export const HOST_PICK_FOLDER = "verdikt:host:pick-folder";
 export const HOST_FOLDER_PICKED = "verdikt:host:folder-picked";
+export const HOST_NOTIFY = "verdikt:host:notify";
+export const HOST_TEST_NOTIFICATION = "verdikt:host:test-notification";
+export const HOST_NOTIFICATION_TESTED = "verdikt:host:notification-tested";
+export const HOST_NOTIFICATION_PERMISSION =
+  "verdikt:host:notification-permission";
+export const HOST_OPEN_NOTIFICATION_SETTINGS =
+  "verdikt:host:open-notification-settings";
 
 export const HOST_SERVICE = "host";
 
@@ -91,6 +104,27 @@ export type PickFolderMessage = {
   requestId: string;
 };
 
+export type NotifyMessage = {
+  type: typeof HOST_NOTIFY;
+  notification: Notification;
+};
+
+export type TestNotificationMessage = {
+  type: typeof HOST_TEST_NOTIFICATION;
+  requestId: string;
+};
+
+export type NotificationTestedMessage = {
+  type: typeof HOST_NOTIFICATION_TESTED;
+  requestId: string;
+  permission: NotificationPermission;
+};
+
+export type NotificationPermissionMessage = {
+  type: typeof HOST_NOTIFICATION_PERMISSION;
+  permission: NotificationPermission;
+};
+
 export type ParentToHostMessage =
   | { type: typeof HOST_CONNECT }
   | { type: typeof HOST_PTY_CHANNEL }
@@ -98,7 +132,9 @@ export type ParentToHostMessage =
   | { type: typeof HOST_WAKE }
   | { type: typeof HOST_SHUTDOWN }
   | HostSecretAnswer
-  | FolderPickedMessage;
+  | FolderPickedMessage
+  | NotificationTestedMessage
+  | NotificationPermissionMessage;
 
 export type HostToParentMessage =
   | { type: typeof HOST_READY; bootMs: number; pid: number }
@@ -106,7 +142,10 @@ export type HostToParentMessage =
   | { type: typeof HOST_MIGRATING }
   | { type: typeof HOST_THEME; theme: HostTheme }
   | HostSecretRequest
-  | PickFolderMessage;
+  | PickFolderMessage
+  | NotifyMessage
+  | TestNotificationMessage
+  | { type: typeof HOST_OPEN_NOTIFICATION_SETTINGS };
 
 export function messageType(value: unknown): unknown {
   return typeof value === "object" && value !== null
@@ -149,6 +188,16 @@ export function isParentToHostMessage(
       (path === null || (typeof path === "string" && path !== ""))
     );
   }
+  if (type === HOST_NOTIFICATION_TESTED) {
+    return (
+      isRequestId(field(value, "requestId")) &&
+      notificationPermissionSchema.safeParse(field(value, "permission")).success
+    );
+  }
+  if (type === HOST_NOTIFICATION_PERMISSION) {
+    return notificationPermissionSchema.safeParse(field(value, "permission"))
+      .success;
+  }
   return (
     type === HOST_CONNECT ||
     type === HOST_PTY_CHANNEL ||
@@ -175,5 +224,16 @@ export function isHostToParentMessage(
   if (type === HOST_PICK_FOLDER) {
     return isRequestId(Reflect.get(Object(value), "requestId"));
   }
-  return type === HOST_READY || type === HOST_FATAL || type === HOST_MIGRATING;
+  if (type === HOST_NOTIFY) {
+    return notificationSchema.safeParse(field(value, "notification")).success;
+  }
+  if (type === HOST_TEST_NOTIFICATION) {
+    return isRequestId(field(value, "requestId"));
+  }
+  return (
+    type === HOST_READY ||
+    type === HOST_FATAL ||
+    type === HOST_MIGRATING ||
+    type === HOST_OPEN_NOTIFICATION_SETTINGS
+  );
 }

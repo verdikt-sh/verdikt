@@ -56,7 +56,7 @@ it("groups the sections under Preferences, Agents and Workspace", async () => {
     within(within(nav).getByRole("group", { name: "Preferences" }))
       .getAllByRole("link")
       .map((link) => link.textContent),
-  ).toEqual(["Appearance", "Default editor", "Shortcuts"]);
+  ).toEqual(["Appearance", "Default editor", "Shortcuts", "Notifications"]);
   expect(
     within(within(nav).getByRole("group", { name: "Agents" }))
       .getAllByRole("link")

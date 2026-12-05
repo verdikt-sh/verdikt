@@ -15,7 +15,9 @@ import {
   type HookReceiverPort,
   type HookReport,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
+import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import {
   HOOK_TOKEN_VARIABLE,
@@ -24,6 +26,7 @@ import {
 } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
+import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import {
@@ -132,6 +135,8 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly conversations: SessionConversationService,
     private readonly clock: ClockService,
     private readonly reports: SessionStatusReportService,
+    private readonly finishes: SessionReplyFinishService,
+    private readonly asks: SessionAskDomainService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-hooks" });
@@ -172,6 +177,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.receiver.revoke(start.token);
     this.sessionOfToken.delete(start.token);
     this.starts.delete(sessionId);
+    this.finishes.forget(sessionId);
   }
 
   public async beforeApplicationShutdown(): Promise<void> {
@@ -190,9 +196,11 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     const fresh = report.n > start.lastN;
     if (fresh) {
       start.lastN = report.n;
-      if (this.status.startsWork({ event: report.event, facts })) {
+      const startsWork = this.status.startsWork({ event: report.event, facts });
+      if (startsWork) {
         this.reports.forget(sessionId);
       }
+      this.finishes.heard(sessionId, { n: report.n, startsWork });
     }
     this.writer
       .run(sessionId, (queued) =>
@@ -216,11 +224,26 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     facts,
     at,
   }: ReceivedReport & { start: StartHooks }): Promise<void> {
+    const before = await this.status.current(queued);
     const status = await this.status.report(queued, {
       event: report.event,
       facts,
     });
     this.record({ queued, report, facts, at }, status);
+    if (status === "needs-input" && before !== "needs-input") {
+      const ask = this.asks.askOf(report.event, report.body) ?? {
+        ask: "permission",
+        request: "",
+      };
+      this.events.publish(
+        new SessionInputNeededEvent(
+          start.taskId,
+          queued.sessionId,
+          ask.ask,
+          ask.request,
+        ),
+      );
+    }
     if (
       facts.conversationId !== null &&
       facts.conversationId !== start.reportedConversationId
@@ -260,6 +283,12 @@ export class SessionHooksService implements BeforeApplicationShutdown {
           facts.conversationFile,
         ),
       );
+      this.finishes.stopped({
+        taskId: start.taskId,
+        sessionId: queued.sessionId,
+        n: report.n,
+        stop: this.asks.stopOf(report.body),
+      });
     }
   }
 

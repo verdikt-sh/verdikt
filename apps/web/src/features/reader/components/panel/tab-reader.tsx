@@ -53,6 +53,7 @@ import { useCloseWithin } from "~/hooks/use-close";
 import {
   useCommentDraft,
   useCommentViewActions,
+  useRequestedThread,
   useSelectedThread,
   useSentThread,
 } from "~/hooks/use-comment-view";
@@ -180,7 +181,15 @@ function CommentedBody({
   const selected = useSelectedThread(key);
   const draft = useCommentDraft(key);
   const sent = useSentThread(key);
-  const { select, placed: confirmPlaced } = useCommentViewActions();
+  const { select, reveal, placed: confirmPlaced } = useCommentViewActions();
+  const requested = useRequestedThread(taskId, path);
+  useEffect(() => {
+    if (requested === null) return;
+    reveal(
+      { taskId, path, threadId: requested },
+      { key, threadIds: threads.map(({ id }) => id) },
+    );
+  }, [requested, reveal, taskId, path, key, threads]);
   const bubble = useSelectionBubble();
   const [placed, setPlaced] = useState<ReadonlyMap<
     string,

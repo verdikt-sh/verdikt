@@ -57,6 +57,10 @@ import {
   type MemberTaskTable,
 } from "@repo/db/sqlite/tables/member-task.table";
 import {
+  NOTIFIED_COMMENT_CURSOR_COLUMNS,
+  type NotifiedCommentCursorTable,
+} from "@repo/db/sqlite/tables/notified-comment-cursor.table";
+import {
   OUTSIDE_DOCUMENT_COLUMNS,
   type OutsideDocumentTable,
 } from "@repo/db/sqlite/tables/outside-document.table";
@@ -153,6 +157,7 @@ export interface HostTables {
   member_document_copy: MemberDocumentCopyTable;
   conversation_upload: ConversationUploadTable;
   session_screen: SessionScreenTable;
+  notified_comment_cursor: NotifiedCommentCursorTable;
 }
 
 export type SqliteDatabase = SyncedDatabase & HostTables;
@@ -189,4 +194,5 @@ export const SQLITE_COLUMNS = {
   member_document_copy: MEMBER_DOCUMENT_COPY_COLUMNS,
   conversation_upload: CONVERSATION_UPLOAD_COLUMNS,
   session_screen: SESSION_SCREEN_COLUMNS,
+  notified_comment_cursor: NOTIFIED_COMMENT_CURSOR_COLUMNS,
 } as const satisfies DatabaseColumns<SqliteDatabase>;

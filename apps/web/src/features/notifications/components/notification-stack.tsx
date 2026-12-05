@@ -1,0 +1,91 @@
+import type { Notification } from "@repo/sdk/notification";
+import { useState } from "react";
+
+import {
+  type BannerPlace,
+  NotificationBanner,
+} from "~/features/notifications/components/notification-banner";
+import { useHovered } from "~/features/notifications/hooks/use-hovered";
+
+const BANNER_HEIGHT_PX = 60;
+
+const EXPANDED_GAP_PX = 8;
+
+const PEEK_PX = 6;
+
+const SHRINK_PER_CARD = 0.05;
+
+type NotificationStackProps = {
+  banners: readonly Notification[];
+  focused: boolean;
+  onOpen: (notification: Notification) => void;
+  onDismiss: (id: string) => void;
+};
+
+function placed({
+  index,
+  expanded,
+}: {
+  index: number;
+  expanded: boolean;
+}): BannerPlace {
+  return expanded
+    ? {
+        y: index * (BANNER_HEIGHT_PX + EXPANDED_GAP_PX),
+        scale: 1,
+        layer: -index,
+      }
+    : { y: index * PEEK_PX, scale: 1 - index * SHRINK_PER_CARD, layer: -index };
+}
+
+function stackHeight({
+  count,
+  expanded,
+}: {
+  count: number;
+  expanded: boolean;
+}): number {
+  return expanded
+    ? count * BANNER_HEIGHT_PX + (count - 1) * EXPANDED_GAP_PX
+    : BANNER_HEIGHT_PX + (count - 1) * PEEK_PX;
+}
+
+export function NotificationStack({
+  banners,
+  focused,
+  onOpen,
+  onDismiss,
+}: NotificationStackProps) {
+  const [stack, setStack] = useState<HTMLElement | null>(null);
+  const hovered = useHovered(stack);
+  const expanded = hovered && banners.length > 1;
+  const running = focused && !hovered;
+  if (banners.length === 0) return null;
+  return (
+    <section
+      ref={setStack}
+      aria-label="Notifications"
+      aria-live="polite"
+      className="group/stack fixed top-13 right-3 isolate z-40 h-(--stack-height) w-89 max-w-[calc(100vw-1.5rem)]"
+      style={{
+        "--stack-height": `${stackHeight({ count: banners.length, expanded })}px`,
+      }}
+    >
+      {banners.map((notification, index) => (
+        <NotificationBanner
+          key={notification.id}
+          notification={notification}
+          running={running}
+          behind={!expanded && index > 0}
+          place={placed({ index, expanded })}
+          onOpen={() => {
+            onOpen(notification);
+          }}
+          onDismiss={() => {
+            onDismiss(notification.id);
+          }}
+        />
+      ))}
+    </section>
+  );
+}

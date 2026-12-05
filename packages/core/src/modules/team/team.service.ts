@@ -218,6 +218,10 @@ export class TeamService {
     }
   }
 
+  public async titleOf(taskId: string): Promise<string | null> {
+    return (await this.memberTasks.getById(taskId))?.title ?? null;
+  }
+
   public async passed(orgId: string): Promise<ReadonlySet<string>> {
     try {
       this.board.pulse();

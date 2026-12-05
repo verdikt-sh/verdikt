@@ -30,6 +30,7 @@ import { SESSION_DB } from "@repo/core/modules/session/database/session.tables";
 import { SessionRepository } from "@repo/core/modules/session/database/session/session.repository";
 import { SESSION_REPOSITORY } from "@repo/core/modules/session/database/session/session.repository.port";
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
+import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
 import { SessionEventPayloadDomainService } from "@repo/core/modules/session/domain/services/session-event-payload/session-event-payload.domain-service";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
@@ -43,6 +44,11 @@ import {
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
+import {
+  DEFAULT_REPLY_FINISH_TIMINGS,
+  REPLY_FINISH_TIMINGS,
+} from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.config";
+import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
 import {
   DEFAULT_STATUS_REPORT_TIMINGS,
@@ -70,6 +76,10 @@ import { SessionService } from "@repo/core/modules/session/session.service";
       useValue: DEFAULT_STATUS_REPORT_TIMINGS,
     },
     {
+      provide: REPLY_FINISH_TIMINGS,
+      useValue: DEFAULT_REPLY_FINISH_TIMINGS,
+    },
+    {
       provide: HOOK_RECEIVER_PORT,
       useFactory: (config: CoreConfigService): HookReceiverPort =>
         config.getAdapterMode() === "fake"
@@ -91,6 +101,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionStartDomainService,
     SessionStatusDomainService,
     SessionEventPayloadDomainService,
+    SessionAskDomainService,
     SessionWriteService,
     SessionEventLogService,
     SessionStatusService,
@@ -98,6 +109,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionTitleService,
     SessionPromptService,
     SessionStatusReportService,
+    SessionReplyFinishService,
     SessionHooksService,
     SessionScreenService,
     SessionService,

@@ -78,7 +78,11 @@ export class SyncPullService {
         return false;
       }
       announced(answer.value.reached);
-      replay = (await this.apply(identity, answer.value.changes)) || replay;
+      replay =
+        (await this.apply(identity, {
+          changes: answer.value.changes,
+          reached: answer.value.reached,
+        })) || replay;
       organisation.pulled(answer.value.cursor, this.clock.now());
       await this.organisations.save(organisation);
       if (!answer.value.more) {
@@ -107,7 +111,7 @@ export class SyncPullService {
 
   private async apply(
     identity: WriteIdentity,
-    changes: readonly SyncChange[],
+    { changes, reached }: { changes: readonly SyncChange[]; reached: number },
   ): Promise<boolean> {
     const mine = changes.filter(({ row }) => row.owner === identity.owner);
     const theirs = changes.filter(({ row }) => row.owner !== identity.owner);
@@ -140,8 +144,11 @@ export class SyncPullService {
     const commented = await this.comments.applyRemote({
       orgId: identity.orgId,
       owner: identity.owner,
+      reached,
       threads: rowsOf(changes, "comment_thread"),
-      comments: rowsOf(changes, "comment"),
+      comments: changes
+        .filter(({ table }) => table === "comment")
+        .map(({ seq, row }) => ({ seq, row })),
       places: async (taskIds) => {
         const team = await this.team.placed(identity.orgId, taskIds);
         return {
@@ -153,6 +160,7 @@ export class SyncPullService {
               (id) => applied.dropped.has(id) || team.outside.has(id),
             ),
           ),
+          mine: new Set(taskIds.filter((id) => here.has(id))),
         };
       },
     });

@@ -15,6 +15,7 @@
     "./electron-bridge": "./src/electron-bridge.ts",
     "./electron-client": "./src/electron-client.ts",
     "./exception-codes": "./src/exception-codes.ts",
+    "./notification": "./src/notification.contract.ts",
     "./terminal-channel": "./src/terminal-channel.ts",
     "./task-title": "./src/task-title.ts",
     "./uuid-v7": "./src/uuid-v7.ts"

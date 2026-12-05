@@ -25,5 +25,10 @@ declare module "react" {
     "--page-zoom"?: number;
     "--page-x"?: StandardProperties["left"];
     "--page-y"?: StandardProperties["top"];
+    "--banner-y"?: StandardProperties["translate"];
+    "--banner-scale"?: StandardProperties["scale"];
+    "--banner-layer"?: StandardProperties["zIndex"];
+    "--countdown-duration"?: StandardProperties["animationDuration"];
+    "--stack-height"?: StandardProperties["height"];
   }
 }

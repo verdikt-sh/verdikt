@@ -7,7 +7,12 @@ import {
   HOST_FATAL_REASON,
   HOST_FOLDER_PICKED,
   HOST_MIGRATING,
+  HOST_NOTIFICATION_PERMISSION,
+  HOST_NOTIFICATION_TESTED,
+  HOST_NOTIFY,
+  HOST_OPEN_NOTIFICATION_SETTINGS,
   HOST_PAGE_GONE,
+  HOST_TEST_NOTIFICATION,
   HOST_WAKE,
   HOST_PICK_FOLDER,
   HOST_PTY_CHANNEL,
@@ -461,6 +466,60 @@ describe("HostSupervisor", () => {
     );
     expect(forked[0]?.postMessage).toHaveBeenCalledWith(
       { type: HOST_FOLDER_PICKED, requestId: "r2", path: null },
+      [],
+    );
+    expect(forceKill).toHaveBeenCalledExactlyOnceWith(4242, "SIGKILL");
+  });
+
+  it("hands on the notifications the host sends, which do not make it ready, and posts what the system answered back", async () => {
+    const forceKill = vi.spyOn(process, "kill");
+    const shown: unknown[] = [];
+    const tests: string[] = [];
+    let settingsOpened = 0;
+    const supervisor = supervisorWith({});
+    supervisor.onNotify((notification) => shown.push(notification));
+    supervisor.onTestNotification((requestId) => tests.push(requestId));
+    supervisor.onOpenNotificationSettings(() => {
+      settingsOpened += 1;
+    });
+    supervisor.start();
+    const notification = {
+      id: "n1",
+      kind: "reply-finished",
+      title: "Fix login finished",
+      subtitle: "Sign-in flow",
+      body: "Done.",
+      target: {
+        kind: "session",
+        taskId: "0190a6e0-0000-7000-8000-000000000001",
+        sessionId: "0190a6e0-0000-7000-8000-000000000002",
+      },
+      sound: true,
+    };
+
+    forked[0]?.emit("message", { type: HOST_NOTIFY, notification });
+    forked[0]?.emit("message", {
+      type: HOST_TEST_NOTIFICATION,
+      requestId: "t1",
+    });
+    forked[0]?.emit("message", { type: HOST_OPEN_NOTIFICATION_SETTINGS });
+    supervisor.notificationTested("t1", "allowed");
+    supervisor.notificationPermission("blocked");
+    await vi.advanceTimersByTimeAsync(DEFAULT_RESTART_POLICY.bootDeadlineMs);
+
+    expect(shown).toEqual([notification]);
+    expect(tests).toEqual(["t1"]);
+    expect(settingsOpened).toBe(1);
+    expect(forked[0]?.postMessage).toHaveBeenCalledWith(
+      {
+        type: HOST_NOTIFICATION_TESTED,
+        requestId: "t1",
+        permission: "allowed",
+      },
+      [],
+    );
+    expect(forked[0]?.postMessage).toHaveBeenCalledWith(
+      { type: HOST_NOTIFICATION_PERMISSION, permission: "blocked" },
       [],
     );
     expect(forceKill).toHaveBeenCalledExactlyOnceWith(4242, "SIGKILL");
