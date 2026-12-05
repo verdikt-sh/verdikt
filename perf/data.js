@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796467927922,
+  "lastUpdate": 1796482846006,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -16990,6 +16990,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 465.5389960000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e6d993e9814d116c2d47d5bba9f31acf82bf559c",
+          "message": "feat(reader): zoom HTML documents with a pinch (#128)\n\nCloses #49\n\n## Summary\n\n**Before**: an HTML document in the reader shows at one fixed scale. A\npage laid out for a wide screen is cut in the side panel, and there is\nno way to look closer at a detail.\n**After**: an HTML document zooms like a photo in Preview or a page in\nSafari. Pinch with two fingers on the trackpad, or hold Ctrl or Cmd and\nscroll with a mouse, and the page grows or shrinks around the fingers or\nthe pointer, from its actual size up to 5×. While zoomed, scrolling\nmoves around the enlarged page, then scrolls the page itself once the\nview reaches its edge; links and buttons keep working. Pinching back out\nreturns to the whole page. The app around the page never zooms. This\nworks in the side panel and the full page view, and each document keeps\nits zoom while the app runs.\n\n## Screenshots\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| A wide report, pinched in on its figures, light | ![Before: no zoom,\nlight](https://github.com/verdikt-sh/verdikt/blob/541a4a18c1f013a3c9b939e43dc904827f9a0ee7/html-reader-before-light.png?raw=true)\n| ![After: pinched in,\nlight](https://github.com/verdikt-sh/verdikt/blob/aa18c0451190fb9a1f9faaafde273ebd20d8d67c/html-zoom-pinched-light.png?raw=true)\n|\n\n<details><summary>Dark theme, and the page at its actual size</summary>\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| A wide report, pinched in on its figures, dark | ![Before: no zoom,\ndark](https://github.com/verdikt-sh/verdikt/blob/541a4a18c1f013a3c9b939e43dc904827f9a0ee7/html-reader-before-dark.png?raw=true)\n| ![After: pinched in,\ndark](https://github.com/verdikt-sh/verdikt/blob/aa18c0451190fb9a1f9faaafde273ebd20d8d67c/html-zoom-pinched-dark.png?raw=true)\n|\n| Actual size, before any pinch, light | | ![After: actual size,\nlight](https://github.com/verdikt-sh/verdikt/blob/aa18c0451190fb9a1f9faaafde273ebd20d8d67c/html-zoom-actual-size-light.png?raw=true)\n|\n| Actual size, before any pinch, dark | | ![After: actual size,\ndark](https://github.com/verdikt-sh/verdikt/blob/aa18c0451190fb9a1f9faaafde273ebd20d8d67c/html-zoom-actual-size-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 4 files, ~370 lines, top to bottom.** The tests and one\nplumbing file are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`lib/html/page-zoom.ts`](https://github.com/verdikt-sh/verdikt/pull/128/files#diff-55566e955a6b13d77c8da1a284c075e7a646cc6867e295b202eac4771d91661a)**\n| +62 −0 | The view math: zoom around a point, pan clamped so the page\nalways covers the panel (returning what it could not absorb), snap back\nto actual size |\n| 🟢 |\n**[`stores/html-zoom.ts`](https://github.com/verdikt-sh/verdikt/pull/128/files#diff-bba5a1656c55ed9d8152d55d7c58df88d54f0965c6916f47864e1cb59e33c774)**\n| +70 −0 | The view of each document, by tab key, in the last 256\ndocuments |\n| 🟡 |\n**[`components/html-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/128/files#diff-92a7f6a453967a12331ddff4ac7bf066751ca577fdbd1d8bce2c876b93f2bf08)**\n| +167 −28 | Hears the trackpad pinch on its panel, validates the\nframe's new messages (now a table of parsers), scales and moves the\niframe, hands the page the scroll that panning leaves |\n| 🟡 |\n**[`lib/html/frame-agent.ts`](https://github.com/verdikt-sh/verdikt/pull/128/files#diff-2308a432db2ae74d682732df62c192792931479c0248e64a1bebf3a17ae57141)**\n| +71 −4 | In the page: forwards Ctrl/Cmd + wheel, forwards plain scroll\nas a pan while zoomed (unless an inner box can still scroll), scrolls\nwhen told |\n\n<sub>Paths under `apps/web/src/features/reader/` unless shown in full ·\n🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 5 files, +564 −12</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`lib/html/page-zoom.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/128/files#diff-0e9df9908430c7c08666633ccd87646da5d50e02e39ecd00dbfc130902b3c883)\n| +99 −0 | The point under the fingers stays put, pinching out returns\nto the whole page, the 5× cap, a bad factor is ignored, pan and its\nrest, a resize keeps the page covering the panel, snap |\n| 🟢 |\n[`stores/html-zoom.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/128/files#diff-5ed643d1045f22f990356469d12d10ca4fc2f113a5cb67207cfee35170cf9022)\n| +76 −0 | One view per document, repeated pinches, pan rest, nothing to\npan at actual size |\n| 🟡 |\n[`lib/html/frame-agent.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/128/files#diff-ee8f328b9a6faee97bac26c4f904f17f6f5fe5602eed8ee706058ec7e32fba41)\n| +140 −10 | Ctrl/Cmd + wheel forwarded and line deltas converted, plain\nscroll left to the page at actual size, forwarded while zoomed, kept by\nan inner box that can still scroll, the page scrolls when told |\n| 🟡 |\n[`components/html-reader.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/128/files#diff-84528e7dc8803529ec7c588dcfc49ec9683d21938d2b9a7726c82dc0e7888c2d)\n| +161 −2 | Zoom around the fingers, kept across hide/show; a trackpad\npinch heard on the panel; a mouse Ctrl notch stays gentle; the frame\nlearns it is zoomed and gets the scroll panning leaves; untrusted\nmessages ignored |\n| 🟡 |\n[`apps/desktop/e2e/reader-html.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/128/files#diff-52ac3450e75d321f4e34450cadef667ca293cba152ce7cf45eb6a1c368c01af0)\n| +88 −0 | In the app, with a real pinch gesture (CDP): the page zooms\naround the fingers and the app does not, a button under the fingers\nstill works, scrolling pans then scrolls the page, Cmd + scroll returns\nto the whole page, Ctrl + scroll zooms in the full page view |\n\n</details>\n\n<details><summary>Plumbing: 1 file, +3 −0</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`apps/web/src/css-properties.d.ts`](https://github.com/verdikt-sh/verdikt/pull/128/files#diff-9a69d17a23f93d51a1562961f468d02933b77584e356510b4f17cb280ff71f91)\n| +3 −0 | Types the `--page-zoom`, `--page-x` and `--page-y` custom\nproperties |\n\n</details>\n\n## Technical decisions\n\n- **A visual zoom: the iframe keeps the panel's size and is scaled and\nmoved with a CSS transform, around the point under the fingers.** The\npage does not reflow, so what was under the fingers stays there, as in\nPreview or Safari's pinch. *Set aside*: the browser-like reflow zoom of\nthis PR's first version, with header buttons, Cmd + = − 0 and fit to\nwidth. It is not what pinching a page feels like, and it added controls\nnobody asked for.\n- **A trackpad pinch is heard on the reader's panel, not only in the\npage.** Chromium turns a pinch into Ctrl + wheel events and sends them\nto the window, aimed at the iframe element, so the page's own script\nnever sees them; the e2e found this with a real pinch gesture. A mouse's\nCtrl or Cmd + wheel does reach the page, which forwards it. Both end in\nthe same zoom.\n- **The zoom rate is Mermaid's `wheelFactor`**, so a pinch and a Ctrl +\nwheel notch feel the same on a page and on a diagram. *To check by\nhand*: a pinch may feel fast for a page; the rate is one constant if so.\n- **While zoomed, scrolling pans the enlarged page first, then scrolls\nthe page once the view reaches its edge.** A box inside the page that\ncan still scroll keeps the wheel. At actual size, scrolling is\nuntouched. *Set aside*: a drag that pans, which would break text\nselection and drags inside the page.\n- **The view is kept in memory per tab key (task and path), in the last\n256 documents, like the scroll position (`html-scroll`).** It survives\nswitching tabs and the full page view, and resets when the app restarts.\n- **Places reached**: only `apps/web`'s reader. The `packages/sdk`\ncontract, `packages/core`, the server and the desktop main process are\nunchanged; everything goes through the existing frame `postMessage`\nchannel, which validates each new message. No glossary or ADR is\ntouched: this is reader UI, outside the bounded contexts.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] `e2e/reader-html.spec.ts` passes (6 tests).\n- [x] The docs this change makes wrong are updated: no doc describes\nthis behaviour.\n- [ ] A real trackpad pinch was checked by hand: the e2e drives\nChromium's own pinch gesture.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T15:43:07+01:00",
+          "tree_id": "332bf6d9fcdd5ce52376c9c880416a610f561941",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/e6d993e9814d116c2d47d5bba9f31acf82bf559c"
+        },
+        "date": 1796482845069,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20086,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 228288,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 18.10000000000582,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 65,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 691.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 521.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 142,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 343.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 21.330374999999975,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1861.325792,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 290.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 178.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 185.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 40.41079200000058,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.23466700000000174,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.7582079999999962,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.2929579999999987,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.6852499999999964,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 13.776707999999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2650000000000148,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7127499999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.5448750000000189,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 2.2082499999999925,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 4.256875000000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.0147499999999923,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.540208000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 5.61045900000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.226124999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 4.23441600000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.49970899999999574,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.2906250000000057,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 63.49362499999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 115.90000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 76,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 67,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 370.5999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 249.29999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 65.90000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 45.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 72.30000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 111.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 0.6937599999999983,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 273.673828125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 9.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 2.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 3.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 43.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 612,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 484,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 448.07304399999975,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
