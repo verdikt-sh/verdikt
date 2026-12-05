@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796483558117,
+  "lastUpdate": 1796486301599,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -18430,6 +18430,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 618.0388309999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "318eae4e756fce6a9ccb9338435095029eaedcbb",
+          "message": "feat(notification): tell the user when a session finishes, needs them or a comment arrives (#130)\n\nCloses #62\n\n## Summary\n\n**Before**: Verdikt said nothing when a session finished a reply, asked\nfor a permission or a question, or when someone commented on the user's\ndocument. The user had to keep watching the window.\n\n**After**: Verdikt tells them. While the window is in front and the\ntarget is not already on screen, a banner shows at the top right;\notherwise a system notification does (macOS's Notification Center, or\nthe desktop's notification server on Linux). A click opens the exact\nsession or comment thread.\n\n- **Banner**: 5 seconds, paused on hover and while the window is not\nfocused; a pile of at most three, collapsed, expanded on hover; a round\n× and Escape close it. It closes by itself when its target is opened\nanother way, or its task or session is archived or deleted.\n- **No noise**: a finished reply is told once the session stayed quiet\nafter `Stop`, never for an interrupt, the late `idle_prompt`, a `Stop`\nthat still waits on background tasks, or statuses restored at startup.\nComments resume from a cursor that never goes back, so a first sync, a\nreconnect or a restart never floods. One sound at most every 2 seconds.\n- **Settings › Notifications**: one switch per kind and one for the\nsound, the system's permission, a test notification, and on macOS a link\nto System Settings.\n- **Linux**: the subtitle goes on the first line of the body, the\npermission reads blocked only when libnotify is missing, and the page\nnames \"your desktop\" with no settings link.\n\nKnown limits: a member's task banner does not close when that task is\narchived; a deleted comment's banner stays; the in-window sound ignores\nmacOS Focus and Linux Do Not Disturb; on Linux, a desktop that hides\nVerdikt's notifications still counts as allowing them.\n\n## Screenshots\n\nNew screens, so after images only. Captured on macOS.\n\n| State | Light |\n| ----- | ----- |\n| A finished reply, window in front | ![A finished reply, window in\nfront,\nlight](https://github.com/verdikt-sh/verdikt/blob/d733359cf5658f0e7150f6cc0ecb97d5f4e0de49/banner-light.png?raw=true)\n|\n| Three notifications, collapsed | ![Three notifications, collapsed,\nlight](https://github.com/verdikt-sh/verdikt/blob/d733359cf5658f0e7150f6cc0ecb97d5f4e0de49/pile-collapsed-light.png?raw=true)\n|\n| The pile on hover | ![The pile on hover,\nlight](https://github.com/verdikt-sh/verdikt/blob/d733359cf5658f0e7150f6cc0ecb97d5f4e0de49/pile-expanded-light.png?raw=true)\n|\n| Settings › Notifications | ![Settings › Notifications,\nlight](https://github.com/verdikt-sh/verdikt/blob/d733359cf5658f0e7150f6cc0ecb97d5f4e0de49/settings-light.png?raw=true)\n|\n| Settings, notifications blocked by macOS | ![Settings, notifications\nblocked by macOS,\nlight](https://github.com/verdikt-sh/verdikt/blob/d733359cf5658f0e7150f6cc0ecb97d5f4e0de49/settings-blocked-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Dark |\n| ----- | ---- |\n| A finished reply, window in front | ![A finished reply, window in\nfront,\ndark](https://github.com/verdikt-sh/verdikt/blob/d733359cf5658f0e7150f6cc0ecb97d5f4e0de49/banner-dark.png?raw=true)\n|\n| Three notifications, collapsed | ![Three notifications, collapsed,\ndark](https://github.com/verdikt-sh/verdikt/blob/d733359cf5658f0e7150f6cc0ecb97d5f4e0de49/pile-collapsed-dark.png?raw=true)\n|\n| The pile on hover | ![The pile on hover,\ndark](https://github.com/verdikt-sh/verdikt/blob/d733359cf5658f0e7150f6cc0ecb97d5f4e0de49/pile-expanded-dark.png?raw=true)\n|\n| Settings › Notifications | ![Settings › Notifications,\ndark](https://github.com/verdikt-sh/verdikt/blob/d733359cf5658f0e7150f6cc0ecb97d5f4e0de49/settings-dark.png?raw=true)\n|\n| Settings, notifications blocked by macOS | ![Settings, notifications\nblocked by macOS,\ndark](https://github.com/verdikt-sh/verdikt/blob/d733359cf5658f0e7150f6cc0ecb97d5f4e0de49/settings-blocked-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 15 files, ~1511 lines, top to bottom**: the session rules,\nthe comment rules, the notification module, then main and the window.\nThe tests and the plumbing (contracts, routes, wiring, migration, docs)\nare folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`session/domain/services/session-ask/session-ask.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-9a650b8962b39042c9e61154525dc6202742ea55330f8c047618d97fad4fb2fc)**\n| +139 −0 | Reads Claude Code's hook bodies: what a waiting session asks\n(a permission or an answer) and its request, and whether a `Stop` still\nwaits on background tasks |\n| 🟢 |\n**[`session/services/session-reply-finish/session-reply-finish.service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-1f50f4d77283c13e35e33f615a82c1f81eb9d8dfc5486093f4feca1740f61891)**\n| +86 −0 | A **Finished reply**: publishes `SessionReplyFinishedEvent`\nonce the session stayed quiet after its last `Stop`; not for an\ninterrupt, background work or a reply already told |\n| 🟡 |\n**[`session/services/session-hooks/session-hooks.service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-bd5ee45aca998978ad25d0f6c9a45283227df6828ce1c5c661b37422e76beb60)**\n| +30 −1 | Feeds each hook to the finish timer; publishes\n`SessionInputNeededEvent` when a session turns to needs-input |\n| 🟢 |\n**[`comment/domain/services/comment-arrival/comment-arrival.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-880ccd8224739162f1852536bea2cb5fa9b8ab42deafd2c3d98b0c1643684d75)**\n| +67 −0 | Which pulled comments are **Comment arrivals**: not an edit,\nnot a deletion, not the user's own; whether the document is the user's\nor they wrote in the thread |\n| 🟡 |\n**[`comment/comment.service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-dc377648536c9710d3a8637c6a06e8531016a1dddac824e96ea0b857a8dee900)**\n| +51 −7 | Publishes `CommentsPulledEvent` after each pull, with the\narrivals and the sequence the server reached |\n| 🟢 |\n**[`notification/domain/notified-comment-cursor/notified-comment-cursor.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-3a4616ab6f68a6f62cd11691c721c28cb956cc293bd2f41377ca3bb57e49ee8d)**\n| +44 −0 | The **Notified comment cursor**: starts where the server\nreached, only moves forward |\n| 🟢 |\n**[`notification/services/comment-notification/comment-notification.service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-7363ecfa1e0b6b6f07cb68e71db01c89f431cbd1fe6898051ac85d02462c3a9c)**\n| +103 −0 | Tells the comments past the cursor that concern the user, in\nthe server's order, one pull at a time; the first pull only sets the\ncursor |\n| 🟢 |\n**[`notification/services/session-notification/session-notification.service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-5f43204421779a35bf4818e059b16360e3be3949c061438bc9e2df37d8f3c300)**\n| +83 −0 | Turns the two session events into a **Notification**, unless\nthe user turned that kind off |\n| 🟢 |\n**[`notification/domain/services/notification-text/notification-text.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-ba889c50992573d639567103c4c38c562079a826b6b91a02c75c9b5a188547f2)**\n| +106 −0 | The title, subtitle and body of each kind, and its\n**Notification target** |\n| 🟢 |\n**[`transport/notification-channel.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-1711d0ac8f1fbb8258d17151723b0698e2fc86a1dd96fa3918e2f57d119813b7)**\n| +103 −0 | Carries notifications to the main process (`HOST_NOTIFY`),\nthe test and its answer, the permission main reports |\n| 🟢 |\n**[`main/notifier.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-bd82351c14f6dbf465d119d839c170fa3e3dc2ff25f5e01b064272ba435eac3e)**\n| +228 −0 | The **Notifier** in main: a banner when the window is in\nfront, else a **System notification**; drops a shown id, one sound per\nburst, learns the permission; on Linux the subtitle goes into the body |\n| 🟢 |\n**[`features/notifications/notification-banners.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-cf69d9705481d049885526091b978e3bb6ceb36d455a7ad1bc299c326278c05d)**\n| +109 −0 | Shows a banner unless its target is on screen; closes it\nwhen its target is opened another way, or its task or session is gone |\n| 🟢 |\n**[`features/notifications/components/notification-stack.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-e4b526916951490f1a28bab3645a7401d6efc089e57389058880d27ed71021bf)**\n| +91 −0 | The pile: at most three, collapsed, expanded on hover; Escape\ncloses the focused one |\n| 🟢 |\n**[`features/notifications/components/notification-banner.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-4ecfa03de0bb4455a498050c704461b51622dfe1b37f89a034418e8205486143)**\n| +114 −0 | One banner: icon per kind, action button, round ×, 5 s\ncountdown paused on hover and while the window is not focused |\n| 🟢 |\n**[`features/settings/notifications.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-818b51d08a56becd22619810a0dc6fc7e13b4a0b01f3f4487c8e56a5ba69183f)**\n| +149 −0 | Settings › Notifications: the switches, the permission\nnotice, the test; macOS and Linux wording |\n\n<sub>Paths under `packages/core/src/modules/`, `packages/core/src/`,\n`packages/host/src/`, `packages/sdk/src/`, `packages/db/src/`,\n`apps/web/src/`, `apps/desktop/src/`, `apps/desktop/` · 🟢 added · 🟡\nmodified · 🔴 deleted</sub>\n\n<details><summary>Tests: 38 files, +3402 −11</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`e2e/notifications.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-52feb29ca380cb3e12e61f9eeafece9c8268b2e8bdd242a6ffcdc6bd906d1c4b)\n| +113 −0 | In the real app, macOS and Linux: a finished reply shows one\nsystem notification, whose click opens that session |\n| 🟡 |\n[`e2e/settings.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-0e176eedc125174101fa9db1525252cbaaed84307e8e67099d233184b9dc443c)\n| +36 −0 | Settings › Notifications: toggles kept across a relaunch, the\ntest notification |\n| 🟡 |\n[`main/channel.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-8057a2a10201b4e23115b5e98bc5a6fa309c920664f03d49f015a16478768091)\n| +9 −0 | The new IPC channel is allowed |\n| 🟡 |\n[`main/host-supervisor.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-edf8bedb28cfa7c3a3e9c3d50cbd7512025a662460e9d11b1fdaafcb7ee07794)\n| +59 −0 | The supervisor relays notify, test and settings messages both\nways |\n| 🟢 |\n[`main/notifier.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-3688d092a123242d4997b4ceba35ce8320737922fc3acd335cab5d35d79e65d5)\n| +413 −0 | Routing by focus, dedupe, one sound per burst across window\nand system, permission learnt, capped memory; on Linux the subtitle in\nthe body, no settings link, blocked without libnotify |\n| 🟢 |\n[`main/security.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-3cfab1110680e014fe81df3acf6aec83336858df0d4991d394f3c183523895a2)\n| +38 −0 | Only the app's own window may receive a notification click |\n| 🟡 |\n[`api/preference.mutations.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-dd5c305ea81b9c646b708274c44d314114443ad2d3f02a08875fa6a73e4739f0)\n| +4 −0 | Fake host gains the new preferences |\n| 🟡 |\n[`features/new-task/components/new-session.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-35ef4663d57e67c2f78a6002471b62a9e822f9b92563b12a9eebe9a0af4ba741)\n| +4 −0 | Same |\n| 🟡 |\n[`features/new-task/components/new-task-refusal.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-eef7f746e0389f62b3709c40a127b830ce9498133a5262716a56d254835aed12)\n| +4 −0 | Same |\n| 🟡 |\n[`features/new-task/components/new-task.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-2a1800699334f597d92f5e1abfc90ee1d3f98f0a194fa0a8d2cdffbad2cf1116)\n| +4 −0 | Same |\n| 🟡 |\n[`features/new-task/components/preference-menus.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-97b8a009ed924efcd49a8020faa0a35a3277ff0a3c3e9de5705651b16b8d66af)\n| +4 −0 | Same |\n| 🟢 |\n[`features/notifications/components/notification-banners.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-65e4b461a8a905bf805a0003bce73565354817439af5f73a4957a0814ba73d4c)\n| +468 −0 | Duration, pause on hover and blur, pile, ×, Escape, click,\nsound, closing on navigation, archive and delete, target already on\nscreen |\n| 🟡 |\n[`features/settings/components/appearance.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-67a5d4eaf961c60c7909e3d52fd76c12a1b716a06e34ae4980d41a52c74f24d7)\n| +4 −0 | Same |\n| 🟢 |\n[`features/settings/components/notifications.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-716a6104200ec2d1b88b6a752c5a8b54fe213f596fff3bc216a65da279c7ea89)\n| +204 −0 | Switches, permission notice, test, settings link; the Linux\nwording without a settings link |\n| 🟡 |\n[`features/settings/components/settings-nav.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-e6b550da76c4a937553050d281e8c9ebd6a376daad8c395f7889321c890b12e2)\n| +1 −1 | The new Notifications entry |\n| 🟡 |\n[`hooks/use-app-link.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-a2b1b971ca28a8b15b74f2734eb82b45859d2ac357909de3dd7b1861bf7e3ec5)\n| +54 −1 | A notification target opens its session or document |\n| 🟡 |\n[`hooks/use-comment-view.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-17e8fc836e08d0d0128c3f829759b181ee912e3c7896b5fcf91591f2193adb42)\n| +45 −0 | A requested thread is selected once its document shows it |\n| 🟡 |\n[`oxlint-plugins/back/host/rpc-mapper-returns-literal.spec.js`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-bc71b4d11c1ac3854f455b48f5ae26e9a1a9f9510c303cc40572c17005de6770)\n| +11 −0 | Accepts a contract entry, still refuses the sdk's helper\nentries |\n| 🟡 |\n[`comment/comment.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-96952aded7f60c59b95da849bc59c8bd0f9fd0c0fde81f0d0c454b1abaf7cc2d)\n| +85 −8 | A pull publishes its arrivals with the sequence reached;\nreplayed pages |\n| 🟢 |\n[`comment/domain/services/comment-arrival/comment-arrival.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-1e29137e74c96d0e0b53e78903d81fb89d2bfa8f8b3e04e9e4a69fc21646f7e2)\n| +288 −0 | Edits, deletions and own comments are no arrival; a reply in\na resolved thread is |\n| 🟢 |\n[`notification/adapters/notifier/notifier-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-5b83cbae326d2bd81455607050dfe3d4b3986696792b20e229097d22ac54da10)\n| +103 −0 | The delegated and fake notifiers behave the same |\n| 🟢 |\n[`notification/commands/open-notification-settings/open-notification-settings.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-e1d93c3ea261cdb5081c7f61782caa38b5ebb2f738b753ca5da17e9007d43105)\n| +31 −0 | Opens the system settings |\n| 🟢 |\n[`notification/commands/test-notification/test-notification.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-32f91f52205b929bd1eb2218dde15ddec13b43705bee30925b1eb89a858bca8b)\n| +36 −0 | Sends a test, answers the permission |\n| 🟢 |\n[`notification/database/notified-comment-cursor/notified-comment-cursor.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-43c5cbc05b7805a3bd6246e9d32f75ece4f38da10b1142c1728b21433c0198e6)\n| +100 −0 | The cursor survives a restart on an on-disk database |\n| 🟢 |\n[`notification/domain/notified-comment-cursor/notified-comment-cursor.aggregate.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-8632ac775d95e51bd78ebdb3d5f1b49ce9e5f86b11bf591cbbe891d5c3809bcb)\n| +58 −0 | Never goes back |\n| 🟢 |\n[`notification/domain/services/notification-text/notification-text.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-6adbc86bd319901ff00f36252cd35a065a507bd398742a7259ffbd93d7f29984)\n| +125 −0 | Texts and targets of each kind |\n| 🟢 |\n[`notification/notification.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-e3b1d21f8e6783e1431a6d940c8661494227fae6d7108c9dbfa59c3bbe677558)\n| +383 −0 | Each kind, the toggles, the sound, the cursor across a\nrestart, replayed pages, order |\n| 🟢 |\n[`notification/queries/get-notification-permission/get-notification-permission.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-1eccc23d1b14f832358086e215f3ab6da1410dfb643469fe9a024b4006fb1ead)\n| +43 −0 | Answers the permission main learnt |\n| 🟡 |\n[`preference/domain/preference/preference.catalog.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-080bcc8a3b3d46567ced014186816802e46d72611dd794a7be257fb70f4dab30)\n| +9 −1 | The four new preferences and their defaults |\n| 🟡 |\n[`preference/queries/get-preferences/get-preferences.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-80f944e16859c10bc66200ebed0b0a81468c0b82bd0305c25073103fd7a37318)\n| +12 −0 | Returns them |\n| 🟢 |\n[`session/domain/services/session-ask/session-ask.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-93dd39ca8541ea4f8dfe4db272aa1c99c77d5dc15674d6d2bb2770947bebdd70)\n| +150 −0 | Permission, question, elicitation; background tasks on\n`Stop` |\n| 🟡 |\n[`session/services/session-hooks/session-hooks.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-ecbb02ac4c2761d534cabed0b083fd90588e8af7c96b09a2581e8f31d54e5c39)\n| +141 −0 | Needs-input publishes once; restored statuses publish\nnothing |\n| 🟢 |\n[`session/services/session-reply-finish/session-reply-finish.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-fc84e6616eb81ea2c64efffae0407e912f24a04da66fe1e2b6de2a4b30747e11)\n| +141 −0 | Quiet after `Stop`, interrupts, the late `idle_prompt`,\nbackground tasks, told once |\n| 🟡 |\n[`rpc/host.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-bad0fbc4c24c963b2c111ee9f0330662aacf1a129c2aaa0f4faa7a0b759d2693)\n| +25 −0 | The notification routes |\n| 🟢 |\n[`rpc/mappers/notification.mapper.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-043436caed96d74d0e867df21fcea2df1acb7f84f041ae0b5d6b559d35790bad)\n| +28 −0 | Maps the routes to their commands and query |\n| 🟡 |\n[`rpc/mappers/preference.mapper.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-6a1ff2e7cba801b540bf6791d374318ff5083506b73c039cb78fdeaaab45ddd3)\n| +8 −0 | The new preferences |\n| 🟢 |\n[`transport/notification-channel.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-524dd0a060955c43f7cbe59a48c3462a17d2ea1e147b33b855dc63ca7acaf885)\n| +101 −0 | Notify, test answered by request id, permission, parent\nlost; compile-time check that core's and the sdk's shapes match |\n| 🟡 |\n[`electron-client.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-3ceb128d99e3005aa3c2a5c1707ad5ca10638d43fa7c44a4015b008eaaef2d4b)\n| +60 −0 | The bridge's notification calls |\n\n</details>\n\n<details><summary>Plumbing: 96 files, +1721 −51</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +8 −0 | The Notification context and its links |\n| 🟡 |\n[`main/channel.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-1338b9e0dddb9718259ba5781c286b8f2f9ab29a238555b187a1c50a3846b395)\n| +2 −0 | The notification-click IPC channel |\n| 🟡 |\n[`main/host-supervisor.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-50a31ed07a3febc297934c26151c4330058440df51b0376472c910d0fbfbf675)\n| +50 −0 | Relays the host's notification messages to main, and the\nanswers back |\n| 🟡 |\n[`main/main.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-13b086bc49c5e85a1c25675c341c550f07b6235072cbeefd6f27957c37730292)\n| +44 −0 | Builds the Notifier with the platform and\n`Notification.isSupported()`; wires it to the supervisor |\n| 🟡 |\n[`main/security.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-ff54cfa46809fcf7c6db2e4b8fbb19b4a4f396aeac816cba379eb0504b6cbad2)\n| +8 −0 | Allows the notification-click message to the app's window only\n|\n| 🟡 |\n[`preload/preload.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-9712f08b92255903f81067cb84a42e359eb3bee1cd4bad38de14476aa165c9bb)\n| +5 −0 | Exposes `onNotification` |\n| 🟡 |\n[`__tests__/fake-host.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-992668b53dcd52b14e90272ee40b8d968448646886daab99173244d57455ab5a)\n| +1 −0 | Fake `onNotification` |\n| 🟢 |\n[`api/notification.mutations.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-a172b93872e432f5cc789a16f106251e26a00550d40ad1945208e0d8e827b165)\n| +28 −0 | Test and open-settings mutations |\n| 🟢 |\n[`api/notification.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-b13716fcc0a29bb56d048233c3162be6d7fd85349aa49110b00e563c1ff0a063)\n| +10 −0 | The permission query |\n| 🟡 |\n[`components/ui/button.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-7eedccc2b49d7116e34e431c4d35c952723c7d4101de809118aeb956cf37a822)\n| +4 −0 | A size for the banner's action |\n| 🟢 |\n[`components/ui/switch.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-6f2ed62e40164e4ed91fb66eff7b919f5515def72c08622483ad59cae26741dd)\n| +27 −0 | The switch of the design system |\n| 🟡 |\n[`css-properties.d.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-9a69d17a23f93d51a1562961f468d02933b77584e356510b4f17cb280ff71f91)\n| +5 −0 | Typed CSS variables of the pile |\n| 🟢 |\n[`features/notifications/hooks/use-countdown.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-d6366010b75c8c2f32b4ee7f64de10c4c385024112117337ac5c7abb903a8e74)\n| +25 −0 | A pausable countdown |\n| 🟢 |\n[`features/notifications/hooks/use-hovered.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-1ade679b3e121a2289ccbf523c04cac126c63b42f4582228bf913d6c9696a117)\n| +22 −0 | Hover state of the pile |\n| 🟢 |\n[`features/notifications/hooks/use-notification-banners.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-d1da6af7a9efc5bd90c07c813faf96532119327bcb974c8307843ca6ad2a300c)\n| +41 −0 | The banners' store: show, dismiss, drop a shown id |\n| 🟢 |\n[`features/notifications/lib/chime.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-2cb4680f5ebf0172b5511f02bd2c1dba96cf59803089ee26625f7cd81f772d58)\n| +29 −0 | The in-window sound |\n| 🟡 |\n[`features/reader/components/panel/tab-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-5b54fad1d9c182f34f7e229a707e6fe885017ed16a2c01d8af1e7d72584011ea)\n| +15 −1 | Selects the thread a notification asked for once the document\nshows it |\n| 🟢 |\n[`features/settings/components/notification-switch-row.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-7345a533a2743c765178cc05255a97309bd53bf77cf8a6611da5f1cc318da5b7)\n| +49 −0 | One switch row |\n| 🟢 |\n[`features/settings/components/notifications-blocked-notice.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-413c8460e4257537f923a5b5faef233f5a62660441d5c5565c9f5f11636241fe)\n| +39 −0 | The blocked notice; its settings link only when there is one\n|\n| 🟡 |\n[`features/settings/components/settings-nav.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-23d0096946fab7740207d7c5263ffc509978fd6ff7f407b76fae2d0ebf6b2d90)\n| +2 −0 | The Notifications entry |\n| 🟡 |\n[`hooks/use-app-link.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-bcfbc320ae4fc0ea65d4c6ab539855434103a6f23770296b5b642032170352c2)\n| +6 −0 | Opens a notification target |\n| 🟡 |\n[`hooks/use-comment-view.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-b243c4691b771e74285cdad3c30bd4c585da12407d2edf38e0a57cd6dd14996c)\n| +43 −0 | A thread requested for a document, revealed once shown |\n| 🟢 |\n[`hooks/use-open-notification-target.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-76cd166e90aa4f291bbce5cb39d79d74053d9f4d14436863fc57ff06b473f61e)\n| +41 −0 | Navigates to a session or a thread |\n| 🟡 |\n[`index.css`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-70ad657a634ce55957729ff8d1c93f697cc7e3ca2a5cb5fe6b00c90d7d515fcd)\n| +13 −0 | The pile's animation |\n| 🟡 |\n[`lib/host-queries.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-89ddf42d6883f9fc216274a83a3a32026da643d6635bb0b4d81a7cdbfec5c23c)\n| +6 −0 | Permission query key |\n| 🟡 |\n[`lib/host.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-67e7b6acd510709be71a2e98ae47f75516f9073de91548172674812c3434b833)\n| +7 −0 | `onNotification` and `hostPlatform` |\n| 🟢 |\n[`lib/notification-kind.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-11dfb8201741ce46771174ef74f4e2a55f864ea6f9418ed72579bd1c0b485ba6)\n| +16 −0 | Icon and colour per kind |\n| 🟡 |\n[`lib/settings-section.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-1479c3bc65bdc156b016e8674029363e146781387c6d9bbd6941b851cd3e6a2c)\n| +2 −0 | The Notifications section |\n| 🟡 |\n[`routeTree.gen.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-b36b78b098eda9e851a950708304d9af0611985b2a460b6cfaaca9c5e96614c0)\n| +26 −0 | Generated |\n| 🟡 |\n[`routes/__root.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-9cf47cc915a8ae96883f175e43540fd214a10fa797409a128613573c92b47100)\n| +2 −0 | Mounts the banners |\n| 🟢 |\n[`routes/settings/notifications.lazy.tsx`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-8e4ee2047c56390202718554e21bdc3107e5560480520b3657ef77b7cb2ec846)\n| +7 −0 | The route |\n| 🟢 |\n[`docs/adr/0153-a-finished-reply-is-told-once-its-session-stays-quiet-after-stop.md`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-9dfc144018edcfcf18b024f6869d17e02bab5cd986c429a11888ab01473aaab0)\n| +11 −0 | ADR |\n| 🟢 |\n[`docs/adr/0154-the-notified-comment-cursor-starts-where-the-server-reached-and-never-goes-back.md`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-7465f533dc3250a8efe126b850dda55e90161cf79822482e7903199f2a34ed09)\n| +11 −0 | ADR |\n| 🟢 |\n[`docs/adr/0155-the-host-decides-which-notifications-the-main-process-shows.md`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-032d5c9f5ac62337eab9a3bf6b416c2c6224ed1c04cafc14dab6777ea8174342)\n| +11 −0 | ADR |\n| 🟢 |\n[`docs/adr/0156-verdikt-learns-the-notification-permission-from-the-notifications-it-shows.md`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-709f0b1a3a377070297db16904e7f6039ce95ef0d5a6225346d597f1fe2e5b71)\n| +15 −0 | ADR |\n| 🟡 |\n[`docs/agents/lint.md`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-9b1c2691905c5cf20beffe3bd8a5dee35c4ddf3c09e9799322a6c876a0dcf5ca)\n| +1 −1 | The widened `rpc-mapper-returns-literal` rule |\n| 🟡 |\n[`oxlint-plugins/back/host/rpc-mapper-returns-literal.js`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-888f9bd06f6c6bef66fd02571bc8591391a53cf4b25d59f1a43463d93fd47dca)\n| +13 −3 | Accepts a response type from a contract entry such as\n`@repo/sdk/notification` |\n| 🟡 |\n[`comment/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-2b6d91ca4c5c8dda55cc09da81cd58d57ce13537aba8f6c9884a2f9c407ca023)\n| +5 −1 | **Comment arrival** |\n| 🟡 |\n[`comment/comment.module.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-4ee93964382898beba23e322fbdc5272f3105b878c24543c247c29f85cd63bd6)\n| +2 −0 | Registers the arrival service |\n| 🟢 |\n[`comment/domain/comment-thread/comments-pulled.event.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-5f9a6065ed938556edc86135db75c22763a9a91a94c7297734512c24ef8a6195)\n| +21 −0 | `CommentsPulledEvent` |\n| 🟢 |\n[`notification/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-fdc0c62eb63c70e033559d91f2f556e4609e8aa12c05e36cbf3b78810c6b4b49)\n| +35 −0 | The new context |\n| 🟢 |\n[`notification/adapters/notifier/delegated-notifier.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-34260305d848fc8d588f3510f9ce7add9eaa9b4e7369b76b2704c9b86bd3b987)\n| +32 −0 | Hands every call to the host's delegates |\n| 🟢 |\n[`notification/adapters/notifier/fake-notifier.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-b79d1ca9fa4bd9d6228c0e2fd35ac66c1526622df5269e6bf0d196fbacd7e95a)\n| +38 −0 | Keeps the notifications for the tests |\n| 🟢 |\n[`notification/adapters/notifier/notifier.port.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-c9fdba7c419d5b6f01b1b562c031ef25c746b9d8c7d2238b764aaeaaa32fba7f)\n| +36 −0 | `NotifierPort`, `Notification`, `NotificationTarget`,\n`NotificationPermission` |\n| 🟢 |\n[`notification/commands/open-notification-settings/open-notification-settings.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-26abc338cdc0511120dba9b6a47211a7e71984e0e717b43e80375eb01abb19d2)\n| +14 −0 | Command |\n| 🟢 |\n[`notification/commands/open-notification-settings/open-notification-settings.command.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-003dab009a15d9b8fd859a55f1e0493c07aa5e315edde85c52372b4972f81f3b)\n| +3 −0 | Command |\n| 🟢 |\n[`notification/commands/test-notification/test-notification.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-7ab952c72e9e749d5145a5ab3333d68b94c43615af78f01aef4abaef1fc7231e)\n| +17 −0 | Command |\n| 🟢 |\n[`notification/commands/test-notification/test-notification.command.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-9f4d86a59ccb237f71b29ae4fa49b3fedbdbac719055b3abb9207e533385a885)\n| +4 −0 | Command |\n| 🟢 |\n[`notification/commands/test-notification/test-notification.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-9cfbef8483dcd35254c39dd1bbe450f6a405359289fd5c1a7aa69ca7ad946095)\n| +5 −0 | DTO |\n| 🟢 |\n[`notification/database/notification.tables.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-33d52158022e71302bcf44c5c36a9ccae04a964a49f3c9da6f498ffd81b2d682)\n| +6 −0 | Claims the cursor table |\n| 🟢 |\n[`notification/database/notified-comment-cursor/notified-comment-cursor.repository.port.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-4672ad64f9960f86968e730ea815116a6ffdbd9742f3edba543bac62565a9dcb)\n| +8 −0 | Port |\n| 🟢 |\n[`notification/database/notified-comment-cursor/notified-comment-cursor.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-3e715f8e5d24a77c2cb656d41433326326847752696cdc49b2398789e669bd50)\n| +77 −0 | Reads and writes the cursor |\n| 🟢 |\n[`notification/mappers/notified-comment-cursor.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-7150af1a4a1802ccd342c4e37bd94d368a0c6b50b9ee5be1223c55961e05b0e2)\n| +31 −0 | Row ↔ aggregate |\n| 🟢 |\n[`notification/notification.module.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-c8fcc0db1e02dcf0c06ee3d5f7a517ce733442fae368fca623967dac3fd97f0d)\n| +72 −0 | The module, `forRoot` with the notifier delegates |\n| 🟢 |\n[`notification/notification.service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-4f32d4eed241934676edc5484f2621129ca3a4ba3fcf291fba455a1218ae85eb)\n| +32 −0 | Facade: test, open settings, permission |\n| 🟢 |\n[`notification/queries/get-notification-permission/get-notification-permission.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-264d75363bbe1eefab70ea3cf965b93bf9949b465c7f28be9f37474e423a9122)\n| +17 −0 | Query |\n| 🟢 |\n[`notification/queries/get-notification-permission/get-notification-permission.query.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-37c68d823b162868eafbac85bbd0509f79eb83cdcbbbe5c4715892f00fbb77a8)\n| +4 −0 | Query |\n| 🟢 |\n[`notification/queries/get-notification-permission/get-notification-permission.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-e7f92a768f7642c540302d84d7f5a557c58bc9e9cbeb9768570bc53459d0d20e)\n| +5 −0 | DTO |\n| 🟢 |\n[`notification/services/notification-delivery/notification-delivery.service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-fa7f8db5e2c560efa88d1f83caea67a7f8bae8d389354b6fa894240df664935c)\n| +37 −0 | Hands a notification to the Notifier, logs a failure; reads\nthe sound toggle |\n| 🟡 |\n[`preference/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-175df16e72d3b8b340aa29ee2b2ff688033a3fc1d7a0cf5367aaef53506495c1)\n| +1 −1 | Names the notification toggles |\n| 🟡 |\n[`preference/commands/set-preference/set-preference.command.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-d9fdbffe78d8c70f58f367502e7f162666a843a22ecb20bc8424164602a048f4)\n| +4 −0 | The four new keys |\n| 🟡 |\n[`preference/domain/preference/preference.catalog.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-1c0f79fbae7ff6d1159e9ff58dcd6e9f2647a6b132465f69b3ad5c74dcaa5fd3)\n| +8 −0 | `notifyReplyFinished`, `notifyNeedsYou`, `notifyComments`,\n`notificationSound`, all on by default |\n| 🟡 |\n[`preference/queries/get-preferences/get-preferences.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-613dc1b717bd0cb694b8a748463e2d55c63f44e39ca7626873d23102077ce55a)\n| +12 −0 | Returns them |\n| 🟡 |\n[`preference/queries/get-preferences/get-preferences.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-07c06d5c3f6a3507f50517ef00adf1ad227a011df75dca71dcea6ed6afb5a799)\n| +4 −0 | DTO |\n| 🟡 |\n[`session/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-055bca0fd84dd436528238fa14556c6197f0df553e0a78b7d278e9c3bcc1002f)\n| +5 −1 | **Finished reply** |\n| 🟢 |\n[`session/domain/session/session-input-needed.event.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-c193491b4463497133b0698102066f656cc81b5ecfe7cbb0d540944bf882ee01)\n| +10 −0 | `SessionInputNeededEvent` |\n| 🟢 |\n[`session/domain/session/session-reply-finished.event.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-aa9533bbd70b68111aa5ca3ac7ef4418d77280cf28a8776645159096d3be6e31)\n| +7 −0 | `SessionReplyFinishedEvent` |\n| 🟡 |\n[`session/domain/session/session.types.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-f7b0360bebca44f4cd42b09e93b7866a327929221e0531aa3b506447abf7c006)\n| +7 −0 | `SessionAsk` |\n| 🟢 |\n[`session/services/session-reply-finish/session-reply-finish.config.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-f4512c765928d2560a68e7ca20b18ab93e18886fa6e2b31d3106245edc7406be)\n| +9 −0 | The quiet delay, shortened in tests |\n| 🟡 |\n[`session/session.module.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-48379a6893acc1e71a45b3c160b42802667c46bbb313eeb163d09279e2445b0e)\n| +12 −0 | Registers the finish timer and the ask reader |\n| 🟡 |\n[`session/session.service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-185857c2f4bde070fc3a32312fcedf698847a8b4ce6877a2729e2631fbde7766)\n| +4 −0 | `titleOf` |\n| 🟡 |\n[`sync/services/sync-pull/sync-pull.service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-f6e2de3177b17e59768ac7371d41b1318b01fb8b9d7be4512f1ee0f9989b8c80)\n| +11 −3 | Passes each comment's sequence and the sequence reached, and\nwhich tasks are the user's |\n| 🟡 |\n[`task/task.service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-37a582da9a601e5b58c2998525acbf27632b1d198da5f8b88f79e0f77d71641d)\n| +4 −0 | `titleOf` |\n| 🟡 |\n[`team/team.service.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-5c1f89991ec83435379b1018f7ea0f71e918cb7fe1cae0361b0974d0bec66c27)\n| +4 −0 | `titleOf` of a member task |\n| 🟡 |\n[`test-utils/comment-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-cb5a029b2269cacbe57e7c4d26e9eb704ddd2717e83a42c7c63c846e78b579b8)\n| +7 −1 | Test helpers |\n| 🟡 |\n[`test-utils/document-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-6e5362cde0a731eec3e3ab2fd94e5f94f4f072b5cd5cb842a019430ffdcc7193)\n| +3 −1 | Test helpers |\n| 🟢 |\n[`test-utils/notification-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-feed87d6fe972a0b8376c487126e13ca2613b44b56d6b47e80526d7a4d0a9719)\n| +37 −0 | Test module with the fake notifier |\n| 🟡 |\n[`test-utils/team-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-c49ea9c2e17da6cac1d8025fdc9c6f586c89b0a5af14c04fdcf363654f12356a)\n| +6 −0 | Test helpers |\n| 🟢 |\n[`sqlite/migrations/0043-create-notified-comment-cursor.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-c6d06738d186037eaa51383884cdcfa9a67eac27da65533c9be03174e75a9a72)\n| +17 −0 | Migration: the cursor table |\n| 🟡 |\n[`sqlite/sqlite.database.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-7424d12a028a66065577df8cce635959fc71f44c832b50c7eda8edc17f66edb7)\n| +6 −0 | Registers the table |\n| 🟡 |\n[`sqlite/sqlite.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-4116f450940c286ba8fc85e3530c842e670eae5fe62f2668fa63460d3c9c5cf7)\n| +2 −0 | Registers the migration |\n| 🟢 |\n[`sqlite/tables/notified-comment-cursor.table.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-f8a2886fee6a4a951e692161314c9120708f21555a2a70c88172a3252d64d97c)\n| +15 −0 | The table |\n| 🟡 |\n[`host-protocol.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-e4da5cfaae50a99b61f3e65d54629c59f80e3f955b16af4059a7be04bcb84adb)\n| +63 −3 | The host ↔ main notification messages |\n| 🟡 |\n[`host.module.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-3e0744559ef3895a479bb249e3d46626177edeb29c4b01f345f3df132bd23988)\n| +14 −0 | Passes the channel as the notifier's delegates |\n| 🟡 |\n[`main.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-e163c2eaac39eb6e789eda1d7f43ec42af05b37d62fa624885cdc5bcc0b815fe)\n| +23 −0 | Builds the channel |\n| 🟡 |\n[`rpc/host.router.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-aa3228062f8f577985bb81c404ad3cd5109e5cd698cf2dc8c504777cb241e3da)\n| +4 −16 | Uses `notificationRouter` and `preferenceRouter` |\n| 🟢 |\n[`rpc/mappers/notification.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-57c099d09e820e7d8c1e5da87eb319447e23ff39c6c677b8b37a3973583606b7)\n| +33 −0 | Routes ↔ commands and query |\n| 🟡 |\n[`rpc/mappers/preference.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-fe7eb16330b8e62291bc1ef161ead3a84eab0afc71562c0cfb4c12365e6e9b91)\n| +4 −0 | The new keys |\n| 🟢 |\n[`rpc/notification.router.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-2ef9ae9ebc891123edfb2f6b1371f9923bd1a48cc49c2e41bff15c72d08fb99d)\n| +31 −0 | The `notification` routes |\n| 🟢 |\n[`rpc/preference.router.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-34c089f11b016eeea71acb8b1061fcbf221ff483fa016a96e4647aa781f06f04)\n| +22 −0 | The `preference` routes, moved out of `host.router.ts` as is\n|\n| 🟡 |\n[`packages/sdk/package.json`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-77164cc5c071d1488e1cf72c0f91fdd99dd8976edb5004c83198bbd517039572)\n| +1 −0 | The `./notification` entry |\n| 🟡 |\n[`electron-bridge.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-a123329e34d35de2a13069034fb25c6dfc781dd77ab970ca04ccd36a43c791a0)\n| +57 −2 | `onNotification` and the notification shapes |\n| 🟡 |\n[`electron-client.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-f4ff5cbbae3355d5559cbdb283d709cd115eed1639ac469153f19c85b5b9bc29)\n| +38 −9 | The bridge's notification calls |\n| 🟡 |\n[`index.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-7defdb66d87b1af98d5f3645f0da5fec53479a6f59a38af6fd2c9b619dd5f58c)\n| +10 −8 | Re-exports |\n| 🟢 |\n[`notification.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-a55dd1b0272ae9335797c463ab45ad2f2641d10ec97d10c7d2c04e4e8d3af632)\n| +72 −0 | The `notification` contract |\n| 🟡 |\n[`preference.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/130/files#diff-58334327cf503f2f73895b04910f9a9ce7bfce09e70e0c139c2a75fa67ce8bc1)\n| +8 −0 | The new keys |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| Session | A hook only changes the session's status | A quiet `Stop`\nmakes a **Finished reply** (`SessionReplyFinishedEvent`); turning to\nneeds-input publishes `SessionInputNeededEvent` with what it asks |\n| Comment | A pull only stores the comments | A pull publishes its\n**Comment arrivals** and the sequence the server reached\n(`CommentsPulledEvent`) |\n| Notification | — | New context: turns those events into a\n**Notification**, keeps a **Notified comment cursor** per organisation,\nhands it to the **Notifier** |\n| Preference | — | `notifyReplyFinished`, `notifyNeedsYou`,\n`notifyComments`, `notificationSound`, all on |\n\n```mermaid\nflowchart LR\n  S[Session] -->|finished, needs input| N[Notification]\n  C[Comment] -->|comments pulled| N\n  P[Preference] --> N\n  N --> M[Main notifier]\n  M -->|in front| B[Banner]\n  M -->|elsewhere| O[System notification]\n```\n\n## Glossary\n\nNew terms; none appears on `origin/main` (`git grep -i`).\n\n- **Notification** (Notification): what Verdikt tells the user: a kind,\na text and a target.\n- **Notification banner** (Notification): a notification shown inside\nthe window, top right.\n- **System notification** (Notification): a notification the operating\nsystem shows, outside the window.\n- **Notifier** (Notification): the port that shows a notification where\nthe user is.\n- **Notification permission** (Notification): whether the system lets\nVerdikt show its notifications, learnt from the ones it shows.\n- **Notification target** (Notification): the session or comment thread\na click opens.\n- **Notified comment cursor** (Notification): the last comment sequence\ntold, per organisation; never goes back.\n- **Finished reply** (Session): a reply whose session stayed quiet after\nits `Stop`.\n- **Comment arrival** (Comment): a pulled comment that is new to the\nuser: not an edit, a deletion or their own.\n\n## Technical decisions\n\n- **A finished reply is told after a quiet delay following `Stop`**\n(ADR-0153). *Set aside*: telling on every `Stop`, which fires for\ninterrupts and while background tasks still run.\n- **The comment cursor starts where the server reached and never goes\nback** (ADR-0154). *Set aside*: telling from the comment's date, which\nfloods on a first sync or a restart.\n- **Core writes every notification; main only decides where and how\nloud** (ADR-0155). *Set aside*: building the text in main or the window,\nwhich would put domain rules outside core.\n- **The permission is learnt from the notifications the system shows or\nrefuses** (ADR-0156). *Set aside*: a native permission query, which\nElectron does not expose on macOS and Linux has no per-app equivalent\nof.\n- **`rpc-mapper-returns-literal` accepts a response type from a contract\nentry such as `@repo/sdk/notification`**, and still refuses the sdk's\nhelper entries. *Set aside*: growing `packages/sdk/src/index.ts`, which\nsits at its 500-line cap.\n- **`preference.router.ts` moved out of `host.router.ts` as is**, to\nkeep it under its cap.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] The docs this change makes wrong are updated: glossary, ADR,\n`docs/`.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T16:26:16+01:00",
+          "tree_id": "b94ae0dc7fb7f12846d2cc2dfa0fdf0a26901f7a",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/318eae4e756fce6a9ccb9338435095029eaedcbb"
+        },
+        "date": 1796486301081,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20596,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 258376,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 19.599999999976717,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 78,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 351.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 341.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 953.7000000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 13.217375000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1453.880458,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 241,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 175.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 182.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 21.4248749999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.21762499999999818,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6270000000000095,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.217708000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3790830000000085,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.533874999999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2654590000000212,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.6943339999999978,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.22941699999998377,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8518339999999966,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 4.1246670000000165,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9181250000000034,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.6035420000000045,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.481542000000019,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.9598330000000033,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 4.434875000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.47749999999999204,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.28941699999998605,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 48.06824999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 155.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 113,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 280.0999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 281.8999999999651,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 34.89999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 36.90000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 36.59999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 122.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 0.6007499999999988,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 279.673828125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 9.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 3.700000000069849,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 3.599999999976717,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 42.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 228,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 484,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 437.5902859999999,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
