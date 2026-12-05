@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.0](https://github.com/verdikt-sh/verdikt/compare/v0.3.0...v0.4.0) (2026-12-05)
+
+
+### Features
+
+* **comments:** render inline Markdown in a comment's body ([#114](https://github.com/verdikt-sh/verdikt/issues/114)) ([9c08dd3](https://github.com/verdikt-sh/verdikt/commit/9c08dd3965e7d34390e1842e7cc75289f12d0e3c)), closes [#69](https://github.com/verdikt-sh/verdikt/issues/69)
+* **reader:** delete a document of the task folder from its header or the files list ([#113](https://github.com/verdikt-sh/verdikt/issues/113)) ([b432d64](https://github.com/verdikt-sh/verdikt/commit/b432d64cb57ad16fd0516952985c7b8db78c0bc3)), closes [#66](https://github.com/verdikt-sh/verdikt/issues/66)
+* **task-view:** move the sessions above the documents before the documents lose a column ([#112](https://github.com/verdikt-sh/verdikt/issues/112)) ([3c291a1](https://github.com/verdikt-sh/verdikt/commit/3c291a137dfb8067a37d2681f14afc5927cd51b8)), closes [#58](https://github.com/verdikt-sh/verdikt/issues/58)
+* **task-view:** open every task's documents in the Grid or List view last picked ([#111](https://github.com/verdikt-sh/verdikt/issues/111)) ([e048fb8](https://github.com/verdikt-sh/verdikt/commit/e048fb83cc6d9aa95a2ef51b513f3d7fb23818c1)), closes [#70](https://github.com/verdikt-sh/verdikt/issues/70)
+
+
+### Bug Fixes
+
+* **deps:** bump transitive glob to 14.0.6 ([#133](https://github.com/verdikt-sh/verdikt/issues/133)) ([767b55c](https://github.com/verdikt-sh/verdikt/commit/767b55cefd42ca8ec1d9d5c3d91c222e070b4396))
+* **deps:** override cross-spawn and glob to patched versions ([#123](https://github.com/verdikt-sh/verdikt/issues/123)) ([660f74e](https://github.com/verdikt-sh/verdikt/commit/660f74e0de37760736eb96184e8112366896b5d6))
+* **terminal:** send Shift+Enter to Claude as a new line in a session ([#110](https://github.com/verdikt-sh/verdikt/issues/110)) ([2b71424](https://github.com/verdikt-sh/verdikt/commit/2b714244a8aa34041c269d7b55474fc501aa518a)), closes [#65](https://github.com/verdikt-sh/verdikt/issues/65)
+
 ## [0.3.0](https://github.com/verdikt-sh/verdikt/compare/v0.2.2...v0.3.0) (2026-12-03)
 
 
