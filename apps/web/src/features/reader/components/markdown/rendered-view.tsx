@@ -19,9 +19,11 @@ import {
   rowsOf,
 } from "~/features/reader/components/markdown/rendered-rows";
 import { UnitCounts } from "~/features/reader/components/markdown/unit-counts";
-import { OutlineColumn } from "~/features/reader/components/toc/outline-column";
+import {
+  OutlineEdge,
+  textGutter,
+} from "~/features/reader/components/toc/outline-edge";
 import type { TocEntry } from "~/features/reader/components/toc/outline-list";
-import { OutlineRail } from "~/features/reader/components/toc/outline-rail";
 import { useAnchorRows } from "~/features/reader/hooks/use-anchor-rows";
 import {
   inListItem,
@@ -62,6 +64,7 @@ import {
   currentAnchor,
   reportedAnchor,
 } from "~/features/reader/lib/reading/current-anchor";
+import { cn } from "~/lib/cn";
 import type { AnchorCapture } from "~/lib/comment-anchor";
 import { isOutsideLink } from "~/lib/open-outside";
 
@@ -108,12 +111,10 @@ type RowView = {
 const OVERSCAN = 8;
 const TOP = 44;
 const BOTTOM = 96;
-const OUTLINED_WIDTH = 868;
+const MARKED_WIDTH = 800;
 const ANCHOR_DELAY = 160;
-const OUTLINED_LIST =
-  "relative min-h-0 flex-1 overflow-y-auto pr-8 pl-6 outline-none [overflow-anchor:none]";
-const RAIL_LIST =
-  "relative -ml-2 min-h-0 flex-1 overflow-y-auto pr-11 pl-4 outline-none [overflow-anchor:none]";
+const LIST =
+  "relative min-h-0 flex-1 overflow-y-auto outline-none [overflow-anchor:none]";
 
 function ignoreHost(): void {}
 
@@ -215,7 +216,7 @@ export function RenderedView({
     lines === null ? blockOf(parsed, initialAnchor) : null,
   );
   const [active, setActive] = useState(opening === null ? null : initialAnchor);
-  const outlined = useReaderAtLeast(root, OUTLINED_WIDTH);
+  const marked = useReaderAtLeast(root, MARKED_WIDTH);
   const tooltipAnchor = useLinkTooltip(root);
   const rows = rowsOf(parsed, outdated);
   const covered = lines === null ? null : coveredBlocks(parsed.blocks, lines);
@@ -266,6 +267,7 @@ export function RenderedView({
     reported.current = anchor;
     pending.current = anchor;
     onAnchorChange(anchor);
+    list.current?.scrollElement()?.focus({ preventScroll: true });
     if (block === null) {
       list.current?.scrollToTop();
     } else {
@@ -333,7 +335,7 @@ export function RenderedView({
     const reading = {
       headings: parsed.outline.map((entry) => ({
         anchor: entry.anchor,
-        top: list.current?.startOfKey(blockKey(entry.block)) ?? 0,
+        top: view.startOfKey(blockKey(entry.block)),
       })),
       scrollOffset: view.scrollOffset,
       atEnd: view.atEnd,
@@ -405,17 +407,9 @@ export function RenderedView({
       data-rendered-view=""
       className="relative flex min-h-0 flex-1"
     >
-      {entries.length === 0 ? (
-        <div className={outlined ? "w-10 shrink-0" : "w-toc-rail shrink-0"} />
-      ) : outlined ? (
-        <OutlineColumn
-          title={title}
-          entries={entries}
-          active={active}
-          onPick={pick}
-        />
-      ) : (
-        <OutlineRail
+      {entries.length === 0 ? null : (
+        <OutlineEdge
+          marks={marked}
           title={title}
           entries={entries}
           active={active}
@@ -426,7 +420,7 @@ export function RenderedView({
         role="document"
         aria-label={name}
         tabIndex={0}
-        className={outlined ? OUTLINED_LIST : RAIL_LIST}
+        className={cn(LIST, textGutter(marked && entries.length > 0))}
         rows={rows}
         rowKey={rowKey}
         estimateHeight={rowHeight}

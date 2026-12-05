@@ -28,6 +28,7 @@ export type VirtualWindow = {
   atEnd: boolean;
   totalSize: number;
   items: readonly { index: number; start: number; size: number }[];
+  startOfKey: (key: string) => number;
 };
 
 export type MeasuredVirtualListHandle = {
@@ -125,6 +126,19 @@ function indexOf<Row>(
   key: string,
 ): number {
   return list.rows.findIndex((row) => list.rowKey(row) === key);
+}
+
+function startOfKeyIn<Row>(
+  virtualizer: Virtualizer<HTMLDivElement, Element>,
+  list: {
+    rows: readonly Row[];
+    rowKey: (row: Row) => string;
+    paddingStart: number;
+  },
+): (key: string) => number {
+  return (key) =>
+    virtualizer.measurementsCache[indexOf(list, key)]?.start ??
+    list.paddingStart;
 }
 
 export function VirtualList<Row>({
@@ -265,6 +279,7 @@ export function MeasuredVirtualList<Row>({
         items: instance
           .getVirtualItems()
           .map(({ index, start, size }) => ({ index, start, size })),
+        startOfKey: startOfKeyIn(instance, { rows, rowKey, paddingStart }),
       });
     },
   });
@@ -282,9 +297,7 @@ export function MeasuredVirtualList<Row>({
         input.current = "idle";
         virtualizer.scrollToOffset(0);
       },
-      startOfKey: (key) =>
-        virtualizer.measurementsCache[indexOf({ rows, rowKey }, key)]?.start ??
-        paddingStart,
+      startOfKey: startOfKeyIn(virtualizer, { rows, rowKey, paddingStart }),
       firstIndex: () => {
         const offset = virtualizer.scrollOffset ?? 0;
         return (

@@ -333,6 +333,27 @@ function openReader(document: ReaderDocument, opening: Opening = {}) {
   );
 }
 
+function shownOutline(): HTMLElement {
+  const edge = screen.getByRole("button", { name: "Table of contents" });
+  if (edge.getAttribute("aria-expanded") !== "true") {
+    fireEvent.click(edge, { detail: 1 });
+  }
+  return screen.getByRole("navigation", { name: "Table of contents" });
+}
+
+async function openOutline(): Promise<HTMLElement> {
+  await screen.findByRole("button", { name: "Table of contents" });
+  return shownOutline();
+}
+
+function marks(): HTMLElement[] {
+  return within(
+    screen.getByRole("button", { name: "Table of contents" }),
+  ).queryAllByText(
+    (_, element) => element?.hasAttribute("data-level") === true,
+  );
+}
+
 function userScroll(element: HTMLElement, top: number): void {
   fireEvent.wheel(element);
   element.scrollTop = top;
@@ -389,9 +410,7 @@ describe("MarkdownReader reading position", () => {
     expect(
       screen.getByRole("document", { name: "plan.md" }).scrollTop,
     ).toBeGreaterThan(1000);
-    const outline = screen.getByRole("navigation", {
-      name: "Table of contents",
-    });
+    const outline = await openOutline();
     expect(
       within(outline).getByRole("button", {
         name: "Rollout starts in shadow mode",
@@ -421,9 +440,7 @@ describe("MarkdownReader reading position", () => {
     expect(onAnchorChange).toHaveBeenCalledOnce();
     const [anchor] = onAnchorChange.mock.calls[0] ?? [];
     expect(anchor).toMatch(/^group-\d+$/);
-    const outline = screen.getByRole("navigation", {
-      name: "Table of contents",
-    });
+    const outline = shownOutline();
     expect(
       within(outline).getByRole("button", { current: "location" }),
     ).toHaveTextContent(`Group ${String(anchor).slice(6)}`);
@@ -461,9 +478,7 @@ describe("MarkdownReader reading position", () => {
     openReader(documentOf("plan.md", PLAN), {
       initialAnchor: "rollout-starts-in-shadow-mode",
     });
-    const outline = await screen.findByRole("navigation", {
-      name: "Table of contents",
-    });
+    const outline = await openOutline();
     const title = within(outline).getByRole("button", {
       name: "Plan: rate limiting on the public API",
     });
@@ -485,9 +500,7 @@ describe("MarkdownReader reading position", () => {
     });
     document.scrollTop = 20_000;
     fireEvent.scroll(document);
-    const outline = screen.getByRole("navigation", {
-      name: "Table of contents",
-    });
+    const outline = await openOutline();
     await waitFor(() => {
       expect(
         within(outline).getByRole("button", { current: "location" }),
@@ -495,6 +508,13 @@ describe("MarkdownReader reading position", () => {
     });
     await pause(250);
     expect(onAnchorChange).not.toHaveBeenCalled();
+  });
+
+  it("marks the first section, not the last, when a document opens at its top", async () => {
+    openReader(documentOf("plan.md", PLAN));
+    const outline = await openOutline();
+    const entries = within(outline).getAllByRole("button");
+    expect(entries.at(-1)).not.toHaveAttribute("aria-current");
   });
 
   it("marks the last heading when the document is scrolled to its end", async () => {
@@ -505,9 +525,7 @@ describe("MarkdownReader reading position", () => {
     );
     document.scrollTop = 1_000_000;
     fireEvent.scroll(document);
-    const outline = screen.getByRole("navigation", {
-      name: "Table of contents",
-    });
+    const outline = await openOutline();
     const entries = within(outline).getAllByRole("button");
     await waitFor(() => {
       expect(entries.at(-1)).toHaveAttribute("aria-current", "location");
@@ -531,9 +549,7 @@ describe("MarkdownReader reading position", () => {
   it("follows the outline: a section scrolls to it, the title back to the top", async () => {
     const onAnchorChange = vi.fn();
     openReader(documentOf("plan.md", PLAN), { onAnchorChange });
-    const outline = await screen.findByRole("navigation", {
-      name: "Table of contents",
-    });
+    const outline = await openOutline();
     fireEvent.click(
       within(outline).getByRole("button", {
         name: "Phase 2 tells clients where they stand",
@@ -544,6 +560,7 @@ describe("MarkdownReader reading position", () => {
     );
     const document = screen.getByRole("document", { name: "plan.md" });
     expect(document.scrollTop).toBeGreaterThan(1000);
+    expect(document).toHaveFocus();
     expect(
       await screen.findByRole("heading", {
         level: 2,
@@ -561,9 +578,7 @@ describe("MarkdownReader reading position", () => {
 
   it("lists files by their name in the outline, and leaves the title out of it", async () => {
     openReader(documentOf("plan.md", PLAN));
-    const outline = await screen.findByRole("navigation", {
-      name: "Table of contents",
-    });
+    const outline = await openOutline();
     const entries = within(outline)
       .getAllByRole("button")
       .map((entry) => entry.textContent);
@@ -578,19 +593,23 @@ describe("MarkdownReader reading position", () => {
     ).toHaveTextContent("router.ts");
   });
 
-  it("keeps the outline as a rail with its list in a narrow reader", async () => {
-    readerWidth(600);
+  it("shows a mark per heading in a wide reader, and no list until asked", async () => {
     openReader(documentOf("plan.md", PLAN));
-    const rail = await screen.findByRole("button", {
-      name: "Table of contents",
-    });
-    expect(rail).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Table of contents" });
+    expect(marks().length).toBeGreaterThan(3);
     expect(
-      screen.getByRole("navigation", { name: "Table of contents" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("navigation", { name: "Table of contents" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("turns the rail into a column when the reader grows wide enough", async () => {
+  it("shows only the edge in a narrow reader", async () => {
+    readerWidth(600);
+    openReader(documentOf("plan.md", PLAN));
+    await screen.findByRole("button", { name: "Table of contents" });
+    expect(marks()).toEqual([]);
+  });
+
+  it("shows the marks once the reader grows wide enough", async () => {
     readerWidth(600);
     const resized: ((entries: []) => void)[] = [];
     vi.stubGlobal(
@@ -615,16 +634,12 @@ describe("MarkdownReader reading position", () => {
     );
     openReader(documentOf("plan.md", PLAN));
     await screen.findByRole("button", { name: "Table of contents" });
-    readerWidth(868);
+    expect(marks()).toEqual([]);
+    readerWidth(800);
     act(() => {
       for (const callback of resized) callback([]);
     });
-    expect(
-      screen.queryByRole("button", { name: "Table of contents" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("navigation", { name: "Table of contents" }),
-    ).toBeInTheDocument();
+    expect(marks().length).toBeGreaterThan(3);
   });
 
   it("watches the width of the reader with one observer, whatever it reads", async () => {
@@ -651,9 +666,7 @@ describe("MarkdownReader reading position", () => {
     );
     const onAnchorChange = vi.fn();
     openReader(documentOf("plan.md", PLAN), { onAnchorChange });
-    const outline = await screen.findByRole("navigation", {
-      name: "Table of contents",
-    });
+    const outline = await openOutline();
     const before = observers;
     for (const name of [
       "Phase 2 tells clients where they stand",
@@ -670,7 +683,7 @@ describe("MarkdownReader reading position", () => {
     openReader(documentOf("task.md", "Add rate limiting.\n"));
     await screen.findByText("Add rate limiting.");
     expect(
-      screen.queryByRole("navigation", { name: "Table of contents" }),
+      screen.queryByRole("button", { name: "Table of contents" }),
     ).not.toBeInTheDocument();
   });
 });

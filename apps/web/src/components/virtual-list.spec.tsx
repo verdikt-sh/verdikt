@@ -206,6 +206,7 @@ describe("MeasuredVirtualList", () => {
       start: 4820,
       size: 100,
     });
+    expect(windows[0]?.startOfKey("row-48")).toBe(4820);
   });
 
   it("says the user scrolled until the scroll settles, and not after", async () => {
