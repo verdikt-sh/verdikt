@@ -1,11 +1,11 @@
 import type { Document, MemberDocument } from "@repo/sdk";
 
+import { pathInTaskFolder } from "~/lib/task-folder";
+
 const INITIAL_PROMPT = "task.md";
 
-const IN_TASK_FOLDER = /^\.verdikt\/tasks\/[^/]+\/task\.md$/u;
-
 function isInitialPrompt(path: string): boolean {
-  return path === INITIAL_PROMPT || IN_TASK_FOLDER.test(path);
+  return path === INITIAL_PROMPT || pathInTaskFolder(path) === INITIAL_PROMPT;
 }
 
 function nameOf(path: string): string {

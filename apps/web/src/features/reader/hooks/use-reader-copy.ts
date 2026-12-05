@@ -20,18 +20,13 @@ type ReaderCopyTarget = Omit<DocumentCopyTarget, "contents" | "lines"> & {
   lines: LineRange | null;
 };
 
-export type ReaderCopy = {
-  choices: readonly CopyChoice[];
+export type CopyControl = {
+  choice: CopyChoice;
   copied: boolean;
-  copy: (choice: CopyChoice) => void;
+  copy: () => void;
 };
 
-function choiceOf(
-  choices: readonly CopyChoice[],
-  kind: CopyChoice["kind"],
-): CopyChoice | undefined {
-  return choices.find((choice) => choice.kind === kind);
-}
+export type ReaderCopy = Record<CopyChoice["kind"], CopyControl | null>;
 
 function documentContentsOf(
   contents: ReaderContents | null,
@@ -41,34 +36,55 @@ function documentContentsOf(
   return { text, html: markdown ? () => copiedHtml(text) : null };
 }
 
+function useCopyControl(
+  choices: readonly CopyChoice[],
+  kind: CopyChoice["kind"],
+): { control: CopyControl | null; copy: () => Promise<void> } {
+  const { copied, markCopied } = useCopied();
+  const choice = choices.find((one) => one.kind === kind) ?? null;
+  const copy = async () => {
+    if (choice?.disabledReason === null && (await choice.copy())) {
+      markCopied();
+    }
+  };
+  return {
+    control:
+      choice === null
+        ? null
+        : {
+            choice,
+            copied,
+            copy: () => {
+              void copy();
+            },
+          },
+    copy,
+  };
+}
+
 export function useReaderCopy(target: ReaderCopyTarget): ReaderCopy {
   const choices = useDocumentCopy({
     ...target,
     contents: documentContentsOf(target.contents),
     lines: target.lines === null ? null : lineRangeText(target.lines),
   });
-  const { copied, markCopied } = useCopied();
-  const copy = async (choice: CopyChoice | undefined) => {
-    if (choice?.disabledReason === null && (await choice.copy())) {
-      markCopied();
-    }
-  };
-  const copyByShortcut = (kind: CopyChoice["kind"]) => {
+  const contents = useCopyControl(choices, "contents");
+  const path = useCopyControl(choices, "path");
+  const link = useCopyControl(choices, "link");
+  const copyByShortcut = (copy: () => Promise<void>) => {
     if (target.shown && !terminalHasFocus()) {
-      void copy(choiceOf(choices, kind));
+      void copy();
     }
   };
   useShortcut("copy-contents", () => {
-    copyByShortcut("contents");
+    copyByShortcut(contents.copy);
   });
   useShortcut("copy-path", () => {
-    copyByShortcut("path");
+    copyByShortcut(path.copy);
   });
   return {
-    choices,
-    copied,
-    copy: (choice) => {
-      void copy(choice);
-    },
+    contents: contents.control,
+    path: path.control,
+    link: link.control,
   };
 }

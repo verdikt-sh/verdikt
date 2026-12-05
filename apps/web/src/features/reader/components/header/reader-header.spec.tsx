@@ -1,35 +1,26 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { Button } from "~/components/ui/button";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import {
-  type DocumentListing,
   ReaderHeader,
   type ShownKind,
 } from "~/features/reader/components/header/reader-header";
 
 type HeaderOptions = {
-  path?: string;
   kind?: ShownKind;
-  listing?: DocumentListing | null;
   lines?: { from: number; to: number } | null;
 };
 
-function header({
-  path = ".verdikt/tasks/fix-the-login/plan.md",
-  kind = "markdown",
-  listing = "task-folder",
-  lines = null,
-}: HeaderOptions = {}) {
+function header({ kind = "markdown", lines = null }: HeaderOptions = {}) {
   const onViewChange = vi.fn<(view: "rendered" | "source") => void>();
   const onClearLines = vi.fn<() => void>();
   render(
     <TooltipProvider>
       <ReaderHeader
-        path={path}
+        path={<span>plan.md</span>}
         kind={kind}
-        listing={listing}
         age="2h"
         view="rendered"
         lines={lines}
@@ -45,18 +36,23 @@ vi.mock("~/lib/host", () => ({
   documentFrameUrl: "verdikt-document://frame/",
 }));
 
+function shownAt(classes: string): HTMLElement {
+  return screen.getByText((_, element) =>
+    classes
+      .split(" ")
+      .every((name) => element?.classList.contains(name) === true),
+  );
+}
+
 describe("ReaderHeader", () => {
-  it("shows a task document's folder, its age and the view switch, and leaves its name to the tab", () => {
+  it("shows the path, its age at every width and the view switch", () => {
     const { onViewChange } = header();
 
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
-    expect(screen.queryByText("plan.md")).not.toBeInTheDocument();
-    expect(screen.getByText(".verdikt/tasks/fix-the-login/")).toHaveAttribute(
-      "title",
-      ".verdikt/tasks/fix-the-login/plan.md",
-    );
+    expect(screen.getByText("plan.md")).toBeInTheDocument();
     expect(screen.getByTitle("Last written")).toHaveTextContent("2h");
-    expect(screen.queryByText(/In the worktree/)).not.toBeInTheDocument();
+    expect(screen.getByTitle("Last written")).toHaveClass("shrink-0");
+    expect(screen.getByTitle("Last written")).not.toHaveClass("hidden");
     expect(screen.getByRole("group", { name: "View" })).toBeInTheDocument();
 
     fireEvent.click(
@@ -66,44 +62,33 @@ describe("ReaderHeader", () => {
     expect(onViewChange).toHaveBeenCalledWith("source");
   });
 
-  it("truncates a long folder before the age, which never shrinks", () => {
-    header({
-      path: "packages/a-very-long-package-name/src/with/many/nested/folders/plan.md",
-    });
+  it("shows Rendered and Source in full from 560 px, and the toggle below", () => {
+    header();
 
     expect(
-      screen.getByText(
-        "packages/a-very-long-package-name/src/with/many/nested/folders/",
-      ),
-    ).toHaveClass("min-w-0", "truncate", "shrink-100");
-    expect(screen.getByTitle("Last written")).toHaveClass("shrink-0");
+      within(shownAt("hidden @min-[560px]:flex")).getByRole("group", {
+        name: "View",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(shownAt("flex @min-[560px]:hidden")).getByRole("button", {
+        name: "Source",
+        pressed: false,
+      }),
+    ).toBeInTheDocument();
   });
 
-  it("says a .md outside the task folder is in the worktree", () => {
-    header({ path: "README.md", listing: "worktree" });
+  it("says nothing of where a document of mine is listed", () => {
+    header();
 
-    expect(screen.getByText("In the worktree")).toBeInTheDocument();
-    expect(screen.queryByText(/Read only/)).not.toBeInTheDocument();
-  });
-
-  it("says a file of the worktree the user added is among the artifacts", () => {
-    header({ path: "docs/rate-limits.md", listing: "added" });
-
-    expect(screen.getByText("Added to artifacts")).toBeInTheDocument();
-    expect(screen.queryByText(/In the worktree/)).not.toBeInTheDocument();
-  });
-
-  it("says nothing of where a file is while the list is not known", () => {
-    header({ path: "README.md", listing: null });
-
-    expect(screen.queryByText(/In the worktree/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/In the worktree/u)).not.toBeInTheDocument();
     expect(screen.queryByText("Added to artifacts")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Read only/u)).not.toBeInTheDocument();
   });
 
-  it("says code is in the worktree and read only, with no view switch", () => {
-    header({ path: "src/api/router.ts", kind: "text", listing: "worktree" });
+  it("shows code with no view switch", () => {
+    header({ kind: "text" });
 
-    expect(screen.getByText("In the worktree · Read only")).toBeInTheDocument();
     expect(
       screen.queryByRole("group", { name: "View" }),
     ).not.toBeInTheDocument();
@@ -112,11 +97,10 @@ describe("ReaderHeader", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows an .html with the view switch, not read only", () => {
-    header({ path: ".verdikt/tasks/fix-the-login/page.html", kind: "html" });
+  it("shows an .html with the view switch", () => {
+    header({ kind: "html" });
 
     expect(screen.getByRole("group", { name: "View" })).toBeInTheDocument();
-    expect(screen.queryByText(/Read only/)).not.toBeInTheDocument();
   });
 
   it("shows the highlighted lines, and clears them", () => {
@@ -131,23 +115,25 @@ describe("ReaderHeader", () => {
   });
 
   it.each(["rendered", "source"] as const)(
-    "puts Find, Add to artifacts, the copy button, then the comments it is given last (%s)",
+    "puts the lines, the member, the path and the age first, then Find, Add to artifacts, the copies, the comments and the menu (%s)",
     (view) => {
       render(
         <TooltipProvider>
           <ReaderHeader
-            path="plan.md"
+            path={<Button>Path</Button>}
             kind="markdown"
-            listing="worktree"
             age="2h"
             view={view}
-            lines={null}
+            lines={{ from: 3, to: 3 }}
             onViewChange={vi.fn<(view: "rendered" | "source") => void>()}
             onClearLines={vi.fn<() => void>()}
+            origin={<Button>Member</Button>}
             find={<Button>Find</Button>}
             addToDocuments={<Button>Add</Button>}
-            copy={<Button>Copy link or path</Button>}
+            copy={<Button>Copy</Button>}
+            link={<Button>Link</Button>}
             comments={<Button>Comments</Button>}
+            more={<Button>More</Button>}
           />
         </TooltipProvider>,
       );
@@ -155,19 +141,20 @@ describe("ReaderHeader", () => {
       const names = screen
         .getAllByRole("button")
         .map((button) => button.textContent);
-      expect(names.slice(-4)).toEqual([
+      expect(names.slice(1, 3)).toEqual(["Member", "Path"]);
+      expect(names.slice(-6)).toEqual([
         "Find",
         "Add",
-        "Copy link or path",
+        "Copy",
+        "Link",
         "Comments",
+        "More",
       ]);
+      expect(
+        screen
+          .getByRole("button", { name: "Path" })
+          .compareDocumentPosition(screen.getByTitle("Last written")),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     },
   );
-
-  it("shows no folder for a file at the root, only its age", () => {
-    header({ path: "README.md", listing: "worktree" });
-
-    expect(screen.queryByTitle("README.md")).not.toBeInTheDocument();
-    expect(screen.getByTitle("Last written")).toHaveTextContent("2h");
-  });
 });

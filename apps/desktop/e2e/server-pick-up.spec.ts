@@ -605,7 +605,9 @@ test("on a real server, a member task I picked up lists their documents and none
             heading: "The plan",
           });
           await expect(
-            taskPanel(page).getByText("Read only", { exact: true }),
+            taskPanel(page).getByRole("img", {
+              name: /^From .+'s session · Read only$/u,
+            }),
           ).toBeVisible();
           await expect(
             taskPanel(page).getByRole("button", { name: "Add to artifacts" }),
@@ -758,7 +760,9 @@ test("on a real server, a session of a task I picked up lists their documents re
             heading: "Notes",
           });
           await expect(
-            taskPanel(page).getByText("Read only", { exact: true }),
+            taskPanel(page).getByRole("img", {
+              name: /^From .+'s session · Read only$/u,
+            }),
           ).toBeVisible();
           await expect(
             taskPanel(page).getByRole("button", { name: "Add to artifacts" }),
