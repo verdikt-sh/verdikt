@@ -1,4 +1,5 @@
-import type { Card } from "@repo/sdk";
+import type { Card, Task } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -11,8 +12,40 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { BoardCard } from "~/features/board/components/board-card";
 import { useBoardWrites } from "~/features/board/stores/board";
+import { taskListQuery } from "~/lib/host-queries";
+import { rememberLastSession } from "~/lib/task-panels";
+
+vi.mock("~/lib/host", async () =>
+  (await import("~/__tests__/fake-host")).fakeHost({}),
+);
+
+const SESSION = "0190a4c0-0000-7000-9000-0000000000aa";
 
 const NOW = new Date("2026-11-25T12:00:00.000Z");
+
+function myTask(id: string): Task {
+  return {
+    id,
+    title: "Fix the login redirect",
+    pinned: false,
+    pickedUp: null,
+    sessions: [
+      {
+        id: SESSION,
+        title: "Write the tests",
+        status: "idle",
+        markedUnread: false,
+        state: "on",
+        lastActiveAt: "2026-11-25T11:00:00.000Z",
+        conversationMissing: false,
+      },
+    ],
+    repoName: "platform",
+    branch: null,
+    worktree: { status: "ready", path: "/w", failure: null },
+    state: "on",
+  };
+}
 
 function card(changes: Partial<Card>): Card {
   return {
@@ -48,6 +81,10 @@ async function renderCard({
       </main>
     ),
   });
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: [myTask(taskId)],
+  });
   const router = createRouter({
     routeTree: rootRoute.addChildren([
       createRoute({ getParentRoute: () => rootRoute, path: "/board" }),
@@ -56,10 +93,18 @@ async function renderCard({
         path: "/board/tasks/$taskId",
       }),
       createRoute({ getParentRoute: () => rootRoute, path: "/tasks/$taskId" }),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/tasks/$taskId/sessions/$sessionId",
+      }),
     ]),
     history: createMemoryHistory({ initialEntries: ["/board"] }),
   });
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   await screen.findByRole("main", { name: "Board" });
 }
 
@@ -127,6 +172,17 @@ it("leads my own card to my task screen", async () => {
   await renderCard({ mine: true });
 
   expect(screen.getByRole("link")).toHaveAttribute("href", "/tasks/t-1");
+});
+
+it("leads my own card to the session I was last on in the task", async () => {
+  rememberLastSession("t-2", SESSION);
+  lay(card({ taskId: "t-2" }));
+  await renderCard({ mine: true, taskId: "t-2" });
+
+  expect(screen.getByRole("link")).toHaveAttribute(
+    "href",
+    `/tasks/t-2/sessions/${SESSION}`,
+  );
 });
 
 it("renders nothing for a card the board no longer holds", async () => {

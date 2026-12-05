@@ -32,6 +32,7 @@ import {
   settingsPath,
 } from "~/lib/settings-section";
 import { actsWhereFocused } from "~/lib/shortcut-keys";
+import { taskLanding } from "~/lib/task-landing";
 
 export type MenuEffects = {
   go: <const To extends string | undefined>(
@@ -223,7 +224,7 @@ function presentTask({ row, nameMarks }: Hit<TaskRow>): MenuItem {
     end: { kind: "note", text: task.repoName },
     disabled: false,
     faded: false,
-    run: ({ go }) => go({ to: "/tasks/$taskId", params: { taskId: task.id } }),
+    run: ({ go }) => go(taskLanding(task.id, task.sessions)),
   };
 }
 

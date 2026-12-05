@@ -14,6 +14,7 @@ import {
   taskDocumentRow,
   writeTaskDocument,
 } from "./reader-screen.js";
+import { showTaskView, taskRow } from "./session-status-screen.js";
 
 const WINDOW = { width: 1440, height: 900 };
 
@@ -244,6 +245,43 @@ test("puts a report back where it was after another tab, Source and the full pag
         frame.getByRole("heading", { name: "Rate limits" }),
       ).toBeVisible();
       await expectBackAt(frame, 2000);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("puts a report back where it was after another task and a reload", async () => {
+  test.setTimeout(120_000);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await page.setViewportSize(WINDOW);
+      const { repo } = await createTask(app, page, "First task");
+      const { taskFolder } = await createTask(app, page, "Read a report", {
+        repo,
+      });
+      await openReport(page, taskFolder);
+      const frame = htmlFrame(page, "report.html");
+      await expect(
+        frame.getByRole("heading", { name: "Rate limits" }),
+      ).toBeVisible();
+      await scrollFrameTo(frame, 1500);
+      await page.waitForTimeout(600);
+
+      await showTaskView(page, "First task");
+      await expect(taskPanel(page)).toHaveCount(0);
+      await taskRow(page, "Read a report").click();
+      await expect(
+        frame.getByRole("heading", { name: "Rate limits" }),
+      ).toBeVisible();
+      await expectBackAt(frame, 1500);
+
+      await page.reload();
+      await expect(
+        frame.getByRole("heading", { name: "Rate limits" }),
+      ).toBeVisible();
+      await expectBackAt(frame, 1500);
     },
     { env: fakeClaude() },
   );

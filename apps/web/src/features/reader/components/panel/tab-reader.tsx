@@ -1,6 +1,6 @@
 import type { FileContent } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
 
 import { useCommentThreads, useUnreadThreadIds } from "~/api/comment.queries";
 import {
@@ -63,6 +63,7 @@ import type { AnchoredThread } from "~/lib/comment-anchor";
 import { outdatedThreads } from "~/lib/comment-threads";
 import { documentFrameUrl } from "~/lib/host";
 import { MESSAGES } from "~/lib/messages";
+import { readerKeyOf } from "~/lib/task-panels";
 import { terminalHasFocus } from "~/lib/terminal-focus";
 
 type TabReaderProps = {
@@ -182,7 +183,15 @@ function CommentedBody({
   const selected = useSelectedThread(key);
   const draft = useCommentDraft(key);
   const sent = useSentThread(key);
-  const { select, reveal, placed: confirmPlaced } = useCommentViewActions();
+  const {
+    select,
+    reveal,
+    recall,
+    placed: confirmPlaced,
+  } = useCommentViewActions();
+  useLayoutEffect(() => {
+    recall(key);
+  }, [recall, key]);
   const requested = useRequestedThread(taskId, path);
   useEffect(() => {
     if (requested === null) return;
@@ -276,6 +285,21 @@ function NotLoaded({
   );
 }
 
+function useMissingAtFirstRead(
+  file: { data: FileContent | null | undefined; isFetching: boolean },
+  leaveOut: () => void,
+): boolean {
+  const [readOnce, setReadOnce] = useState(false);
+  const read = file.data !== undefined && file.data !== null;
+  if (!readOnce && read && !file.isFetching) setReadOnce(true);
+  const missing = file.data === null && !readOnce;
+  const left = useEffectEvent(leaveOut);
+  useEffect(() => {
+    if (missing) left();
+  }, [missing]);
+  return missing;
+}
+
 export function TabReader({
   taskId,
   path,
@@ -291,6 +315,9 @@ export function TabReader({
 }: TabReaderProps) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const file = useFileContent({ taskId, path }, source);
+  const missing = useMissingAtFirstRead(file, () => {
+    actions.close(path);
+  });
   useEffect(() => {
     if (!focusOnShow) return;
     root
@@ -331,6 +358,7 @@ export function TabReader({
     return <NotLoaded error={file.error} source={source} name={name} />;
   }
   const read = file.data;
+  if (missing) return <div className="min-h-0 flex-1" />;
   if (read === null) {
     return (
       <FileNotShown
@@ -364,7 +392,7 @@ export function TabReader({
     );
   }
   const document: ReaderDocument = {
-    id: `${taskId}\n${path}`,
+    id: readerKeyOf({ taskId, path }),
     name,
     path,
     text: read.content,

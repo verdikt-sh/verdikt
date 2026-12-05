@@ -1,0 +1,25 @@
+# Task panel
+
+A task panel is what the right panel showed in a task when the user left it: its open tabs in their order, the tab in front, the panel's width and its search, and the session the user was last on; the page brings it back when the user comes back to the task. The page keeps a copy on the device for the first frame and sends each change to the host, which keeps the newest copy of each task in a table only it has (ADR-0025, ADR-0159); archiving a task forgets its panel. `TaskPanelService` keeps a copy, lists them and forgets a task's; `KeepTaskPanelCommand` and `ListTaskPanelsQuery` serve the page.
+
+## Language
+
+**Task panel**:
+What the right panel of one task showed when the user last left it, kept so that coming back to the task brings it back as it was.
+_Avoid_: panel state, saved layout, workspace
+
+**Tab**:
+One document open in a task panel, with its view, the place the user reached in it and the thread they had open.
+_Avoid_: open file, editor, pane
+
+**Active tab**:
+The tab in front of a task panel, the one its document shows.
+_Avoid_: current tab, selected tab, focused tab
+
+**Reading position**:
+How far the user scrolled in a tab's document, kept with the size of the page it was measured on so that it applies only to the same layout.
+_Avoid_: scroll state, offset, bookmark
+
+**Last session**:
+The session the user was last on in a task, or none while they were on the task view.
+_Avoid_: current session, active session, open session

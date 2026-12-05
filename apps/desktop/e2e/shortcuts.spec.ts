@@ -320,6 +320,31 @@ test("⌘1 to ⌘9 go to the task at that place in the sidebar, pinned ones firs
   );
 });
 
+test("⌘1 to ⌘9 bring a task back on the session it was last on", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await expect(page).toHaveURL(mockupTask(0));
+      await sendKeys(app, shortcut("go-to-task", 2));
+      await expect(page).toHaveURL(mockupTask(1));
+      await page
+        .getByRole("region", { name: "Sessions" })
+        .locator('a[href*="/sessions/"]')
+        .first()
+        .click();
+      await expect(page).toHaveURL(/\/sessions\/[^/]+$/u);
+      const session = page.url();
+
+      await sendKeys(app, shortcut("go-to-task", 1));
+      await expect(page).toHaveURL(mockupTask(2));
+      await sendKeys(app, shortcut("go-to-task", 2));
+      await expect(page).toHaveURL(session);
+    },
+    { seed: MOCKUP_TASKS },
+  );
+});
+
 const ACTED_ON_IN_THE_READER = [
   "find",
   "copy-contents",

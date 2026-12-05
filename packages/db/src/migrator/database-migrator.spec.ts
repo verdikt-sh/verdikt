@@ -633,6 +633,39 @@ describe("DatabaseMigrator", () => {
       ]);
     });
 
+    it("creates the task panels as a STRICT table, one per task, with no session named while on the task view", async () => {
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+      const insert = (panel: string) =>
+        sql`insert into task_panel (task_id, panel, last_session_id, saved_at, created_at, updated_at) values ('task-1', ${panel}, null, 12, 'a', 'b')`.execute(
+          db,
+        );
+
+      const { rows } = await sql<{
+        strict: number;
+      }>`select strict from pragma_table_list where name = 'task_panel'`.execute(
+        db,
+      );
+      const { rows: columns } = await sql<{
+        name: string;
+        notnull: number;
+        pk: number;
+      }>`select name, "notnull", pk from pragma_table_info('task_panel')`.execute(
+        db,
+      );
+      await insert("panel");
+
+      expect(rows).toEqual([{ strict: 1 }]);
+      expect(columns).toEqual([
+        { name: "task_id", notnull: 1, pk: 1 },
+        { name: "panel", notnull: 1, pk: 0 },
+        { name: "last_session_id", notnull: 0, pk: 0 },
+        { name: "saved_at", notnull: 1, pk: 0 },
+        { name: "created_at", notnull: 1, pk: 0 },
+        { name: "updated_at", notnull: 1, pk: 0 },
+      ]);
+      await expect(insert("other")).rejects.toThrow(/UNIQUE/u);
+    });
+
     it("keeps the old table untouched when the rebuild fails halfway", async () => {
       await new DatabaseMigrator(db, {
         "0001-create-preference": createPreference,

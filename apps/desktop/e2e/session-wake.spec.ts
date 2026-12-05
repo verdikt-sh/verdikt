@@ -31,7 +31,7 @@ import {
   sessionTerminal,
   worktreeOf,
 } from "./session-screen.js";
-import { taskRow } from "./session-status-screen.js";
+import { showTaskView, taskRow } from "./session-status-screen.js";
 import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
 
 const TITLE = "Fix the login";
@@ -92,7 +92,7 @@ async function startSessionAfterLaunch(
 async function turnTaskOff(page: Page): Promise<void> {
   const running = claudes();
   leftovers.push(...running);
-  await taskRow(page, TITLE).click();
+  await showTaskView(page, TITLE);
   await expect(page).toHaveURL(TASK_VIEW);
   await page.getByRole("button", { name: "Turn off", exact: true }).click();
   await expect.poll(() => alive(running)).toEqual([]);
@@ -155,7 +155,7 @@ test("the arrows and the double click that renames wake no session, and Enter on
     await startsNothingMore(page, 1);
     await expect(sessionOffBar(page, TASK_OFF)).toBeVisible();
 
-    await taskRow(page, `${TITLE}, off`).click();
+    await showTaskView(page, TITLE);
     await expect(page).toHaveURL(TASK_VIEW);
     await page.keyboard.press("ArrowDown");
     await expect(sessionRow(page, TITLE)).toHaveAttribute(

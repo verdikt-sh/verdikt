@@ -26,6 +26,7 @@ import {
   openNewTask,
   submitTask,
 } from "./new-task-screen.js";
+import { tab, taskDocumentRow, writeTaskDocument } from "./reader-screen.js";
 import {
   commitAll,
   homeOf,
@@ -36,6 +37,7 @@ import {
 } from "./script-tasks.js";
 import { APP_URL } from "./server-screen.js";
 import { openSessionView, sessionRow } from "./session-screen.js";
+import { showTaskView } from "./session-status-screen.js";
 
 const LAUNCH = ["#!/bin/sh", "echo ready", ""].join("\n");
 const KEPT = "Keep the lights on";
@@ -149,7 +151,7 @@ test("archiving a task from its row says how many files will be lost, runs teard
     const archived = worktreeOf(home, "fix-the-login");
     const neighbour = worktreeOf(home, "write-the-docs");
 
-    await taskRow(page, KEPT).click();
+    await showTaskView(page, KEPT);
     await page
       .getByRole("main", { name: "Task" })
       .getByRole("button", { name: "Turn off", exact: true })
@@ -163,7 +165,7 @@ test("archiving a task from its row says how many files will be lost, runs teard
 
     writeFileSync(join(archived, "package.json"), '{ "name": "login" }\n');
     writeFileSync(join(archived, ".env.local"), "TOKEN=1\n");
-    await taskRow(page, ARCHIVED).click();
+    await showTaskView(page, ARCHIVED);
     await expect(page).toHaveURL(taskView(archivedId));
 
     const dialog = await openFromRow(page, ARCHIVED);
@@ -235,7 +237,7 @@ test("a task archives from its “…” menu and from ⌘K, says nothing is los
     writeFileSync(join(second.worktree, "notes.md"), "drafted\n");
     commitAll(second.worktree, "the second task's work");
 
-    await taskRow(page, "Draft the notes").click();
+    await showTaskView(page, "Draft the notes");
     await expect(page).toHaveURL(taskView(second.taskId));
     await page.getByRole("button", { name: "More actions" }).click();
     await page
@@ -314,5 +316,36 @@ test("archiving a live session from its row stops its claude, shows its task, an
     await expect(
       archived.getByRole("listitem").filter({ hasText: `in ${title}` }),
     ).toHaveCount(1);
+  });
+});
+
+test("a task archived then restored comes back without the panel it had", async () => {
+  test.setTimeout(ARCHIVES_A_TASK);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    const archived = await createTask(app, page, ARCHIVED);
+    writeTaskDocument(archived.taskFolder, "plan.md", "# The plan\n");
+    await taskDocumentRow(page, "plan.md").getByRole("link").click();
+    await expect(tab(page, "plan.md")).toBeVisible();
+    await createTask(app, page, NEIGHBOUR, { repo: archived.repo });
+
+    const dialog = await openFromRow(page, ARCHIVED);
+    await dialog.getByRole("button", { name: /^Archive/u }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => existsSync(archived.worktree)).toBe(false);
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Archived" })
+      .click();
+    await page
+      .getByRole("list", { name: "Archived" })
+      .getByRole("listitem")
+      .filter({ hasText: ARCHIVED })
+      .getByRole("button", { name: "Restore" })
+      .click();
+
+    await showTaskView(page, ARCHIVED);
+    await expect(page).toHaveURL(taskView(archived.taskId));
+    await expect(tab(page, "plan.md")).toHaveCount(0);
   });
 });

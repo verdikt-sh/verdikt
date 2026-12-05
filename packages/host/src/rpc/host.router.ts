@@ -131,6 +131,7 @@ import { notificationRouter } from "@repo/host/rpc/notification.router";
 import { preferenceRouter } from "@repo/host/rpc/preference.router";
 import { sessionRouter } from "@repo/host/rpc/session.router";
 import { syncRouter } from "@repo/host/rpc/sync.router";
+import { taskPanelRouter } from "@repo/host/rpc/task-panel.router";
 import { taskRestoreRouter } from "@repo/host/rpc/task-restore.router";
 import { teamRouter } from "@repo/host/rpc/team.router";
 import { hostContract } from "@repo/sdk";
@@ -451,6 +452,7 @@ export const hostRouter = os.router({
   },
   export: exportRouter,
   team: teamRouter,
+  taskPanel: taskPanelRouter,
 });
 
 export type HostRouter = typeof hostRouter;

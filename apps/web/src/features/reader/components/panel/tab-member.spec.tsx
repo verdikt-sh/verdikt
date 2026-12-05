@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import type { FileRead } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -186,15 +186,16 @@ it("keeps the generic failure for any other error on a colleague's document", as
   ).toBeInTheDocument();
 });
 
-it("says a document gone from the colleague's task is not in this task, and closes the tab", async () => {
+it("closes without a word the tab of a document gone from the colleague's task at its first read", async () => {
   host.readDocument.mockResolvedValue(null);
   render(memberTab());
 
+  await vi.waitFor(() => {
+    expect(close).toHaveBeenCalledWith("plan.md");
+  });
   expect(
-    await screen.findByText("plan.md is not in this task"),
-  ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Close tab" }));
-  expect(close).toHaveBeenCalledWith("plan.md");
+    screen.queryByText("plan.md is not in this task"),
+  ).not.toBeInTheDocument();
 });
 
 it("offers no editor for a colleague's file it cannot show", async () => {

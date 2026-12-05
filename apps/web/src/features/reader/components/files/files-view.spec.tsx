@@ -97,6 +97,7 @@ function show(
     documents?: readonly Document[];
     offers?: { add: (path: string) => void; dismiss: (path: string) => void };
     onDropFiles?: (files: readonly File[]) => void;
+    keepsQuery?: boolean;
   } = {},
 ) {
   const created = createRouter({
@@ -118,6 +119,7 @@ function show(
             {...(props.onDropFiles === undefined
               ? {}
               : { onDropFiles: props.onDropFiles })}
+            keepsQuery={props.keepsQuery === true}
           />
         </TooltipProvider>
       ),
@@ -125,7 +127,7 @@ function show(
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   router = created;
-  render(
+  return render(
     <QueryClientProvider client={new QueryClient()}>
       <RouterProvider router={created} />
     </QueryClientProvider>,
@@ -369,6 +371,30 @@ it("empties the query on Esc and brings the artifacts back", async () => {
     await screen.findByRole("list", { name: "Artifacts" }),
   ).toBeInTheDocument();
   expect(field()).toHaveValue("");
+});
+
+it("gives the query typed in the task's panel back when the list shows again, until Esc empties it", async () => {
+  const { unmount } = show({ keepsQuery: true });
+  await type("ra");
+  unmount();
+
+  const view = show({ keepsQuery: true });
+  expect(await screen.findByRole("combobox")).toHaveValue("ra");
+  press("Escape");
+  view.unmount();
+
+  show({ keepsQuery: true });
+  expect(await screen.findByRole("combobox")).toHaveValue("");
+});
+
+it("keeps no query typed in a list that does not keep it, as in the + popover", async () => {
+  const { unmount } = show();
+  await type("ra");
+  unmount();
+
+  show({ keepsQuery: true });
+
+  expect(await screen.findByRole("combobox")).toHaveValue("");
 });
 
 it("marks the files already open", async () => {

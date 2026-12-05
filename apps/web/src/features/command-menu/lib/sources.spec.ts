@@ -13,6 +13,7 @@ import {
 } from "~/features/command-menu/lib/sources";
 import { search } from "~/lib/match";
 import type { RowContext } from "~/lib/row-actions";
+import { rememberLastSession } from "~/lib/task-panels";
 
 const host = vi.hoisted(() => ({
   openSessionAgain: vi.fn<(sessionId: string) => void>(),
@@ -278,6 +279,31 @@ it("opens the Archived page searched on the name of the archived row chosen", ()
   expect(
     archivedSession === undefined ? null : searchOf(archivedSession),
   ).toEqual(["/archived", { aq: "Benchmark against staging" }]);
+});
+
+it("opens a task chosen on the session it was last on, or on its view", async () => {
+  const gone: unknown[] = [];
+  const go: MenuEffects["go"] = (options) => {
+    gone.push([options.to, "params" in options ? options.params : null]);
+    return Promise.resolve("navigated");
+  };
+  const source = tasksSource(listed(TASKS));
+  const [rate] = search(source, "public").hits;
+  const [audit] = search(source, "audit log").hits;
+  rememberLastSession("t1", "s2");
+
+  if (rate === undefined || audit === undefined) throw new Error("no hit");
+  const effects: MenuEffects = {
+    go,
+    runRowAction: () => ({ kind: "refused" }),
+  };
+  await source.present(rate).run(effects);
+  await source.present(audit).run(effects);
+
+  expect(gone).toEqual([
+    ["/tasks/$taskId/sessions/$sessionId", { taskId: "t1", sessionId: "s2" }],
+    ["/tasks/$taskId", { taskId: "t2" }],
+  ]);
 });
 
 it("opens the session chosen, and opens it again when it is the one on screen", async () => {

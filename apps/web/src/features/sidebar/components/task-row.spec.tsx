@@ -19,6 +19,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type * as Component from "~/features/sidebar/components/task-row";
 import { toTreeRows } from "~/features/sidebar/lib/tree-rows";
 import type * as SessionStatuses from "~/hooks/use-session-statuses";
+import type * as TaskPanels from "~/lib/task-panels";
 
 const host = vi.hoisted(() => ({
   listUnread: vi.fn<() => Promise<UnreadComments>>(),
@@ -31,13 +32,16 @@ vi.mock("~/lib/host", async () => {
 
 let TaskRow: typeof Component.TaskRow;
 let hooks: typeof SessionStatuses;
+let memory: typeof TaskPanels;
 
 beforeEach(async () => {
   host.listUnread.mockReset();
   host.listUnread.mockResolvedValue({ threads: [] });
+  localStorage.clear();
   vi.resetModules();
   ({ TaskRow } = await import("~/features/sidebar/components/task-row"));
   hooks = await import("~/hooks/use-session-statuses");
+  memory = await import("~/lib/task-panels");
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-0000000000aa";
@@ -164,6 +168,19 @@ it("links its title to the task's view, out of the tab order and not draggable, 
   expect(link).toHaveAttribute("draggable", "false");
   expect(row).toHaveAttribute("draggable", "true");
   expect(link).toHaveTextContent(/^Fix the login$/);
+});
+
+it("links its title to the session the task was last on", async () => {
+  memory.rememberLastSession(TASK_ID, SESSION_ID);
+  renderRow(
+    { status: "ready", path: "/work/fix-the-login", failure: null },
+    { sessions: [session("unread")] },
+  );
+
+  const row = await screen.findByRole("treeitem", { name: /^Fix the login/ });
+  expect(
+    within(row).getByRole("link", { name: "Fix the login" }),
+  ).toHaveAttribute("href", `/tasks/${TASK_ID}/sessions/${SESSION_ID}`);
 });
 
 it("names a task that is off as such, and marks its row off", async () => {

@@ -25,6 +25,7 @@ import {
   glyphOf,
   headerGlyph,
   quitDialog,
+  showTaskView,
   startHookedSession,
   taskRow,
   typeHook,
@@ -251,7 +252,7 @@ test("the Resume bar and the bar of a session that failed sit under the last scr
     await expectTerminalText(page, "fake claude");
     const short = await writtenHeight(page);
     const claude = reportedArgv(fakeClaudeState()).map(({ pid }) => pid);
-    await taskRow(page, TITLE).click();
+    await showTaskView(page, TITLE);
     await page.getByRole("button", { name: "Turn off", exact: true }).click();
     await expect.poll(() => alive(claude)).toEqual([]);
     await page.goBack();

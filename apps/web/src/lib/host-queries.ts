@@ -143,6 +143,10 @@ export function preferencesQuery() {
   return orpc.preference.get.queryOptions({ staleTime: Infinity });
 }
 
+export function taskPanelsQuery() {
+  return orpc.taskPanel.list.queryOptions({ staleTime: Infinity });
+}
+
 export function openInQuery() {
   return queryOptions({
     queryKey: orpc.openIn.list.queryKey(),

@@ -32,6 +32,7 @@ import { CoreShareableDocumentModule } from "@repo/core/modules/shareable-docume
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import { CoreSystemModule } from "@repo/core/modules/system/system.module";
+import { CoreTaskPanelModule } from "@repo/core/modules/task-panel/task-panel.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { CoreTeamModule } from "@repo/core/modules/team/team.module";
 import { CoreTerminalModule } from "@repo/core/modules/terminal/terminal.module";
@@ -143,6 +144,7 @@ export class HostModule {
         CoreNotificationModule.forRoot({
           notifier: notifier ?? SILENT_NOTIFIER,
         }),
+        CoreTaskPanelModule,
       ],
     };
   }

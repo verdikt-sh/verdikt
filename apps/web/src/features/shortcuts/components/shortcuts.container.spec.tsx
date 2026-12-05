@@ -14,11 +14,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ShortcutsContainer } from "~/features/shortcuts/shortcuts.container";
 import { openInQuery, taskListQuery } from "~/lib/host-queries";
+import { rememberLastSession } from "~/lib/task-panels";
 
 const SHORTCUT_COUNT = 1;
 const FIRST = "0190a4c0-0000-7000-8000-000000000001";
 const SECOND = "0190a4c0-0000-7000-8000-000000000002";
 const PINNED = "0190a4c0-0000-7000-8000-000000000003";
+const SESSION = "0190a4c0-0000-7000-9000-00000000000a";
 
 let router: ReturnType<typeof createRouter>;
 let queryClient: QueryClient;
@@ -75,7 +77,20 @@ function task(id: string, pinned: boolean): Task {
     title: `Task ${id.slice(-1)}`,
     pinned,
     pickedUp: null,
-    sessions: [],
+    sessions:
+      id === SECOND
+        ? [
+            {
+              id: SESSION,
+              title: "Write the tests",
+              status: "idle",
+              markedUnread: false,
+              state: "on",
+              lastActiveAt: "2026-11-16T10:00:00.000Z",
+              conversationMissing: false,
+            },
+          ]
+        : [],
     repoName: "platform",
     branch: null,
     worktree: { status: "ready", path: "/repos/platform", failure: null },
@@ -105,6 +120,7 @@ async function mount(path: string, { cached = true } = {}) {
   const screens = (
     [
       ["/tasks/$taskId", "Task view"],
+      ["/tasks/$taskId/sessions/$sessionId", "Session"],
       ["/new-task", "New task"],
       ["/settings", "Settings"],
       ["/settings/editor", "Default editor"],
@@ -249,6 +265,23 @@ describe("ShortcutsContainer", () => {
 
       expect(pathname()).toBe(`/tasks/${SECOND}`);
       expect(router.history.length).toBe(entries);
+    });
+
+    it("go to the session the task was last on, and stay there when it is already shown", async () => {
+      rememberLastSession(SECOND, SESSION);
+      await mount("/new-task");
+
+      fire("go-to-task", 2);
+      await waitFor(() => {
+        expect(pathname()).toBe(`/tasks/${SECOND}/sessions/${SESSION}`);
+      });
+      const entries = router.history.length;
+
+      fire("go-to-task", 2);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+      expect(router.history.length).toBe(entries);
+      rememberLastSession(SECOND, null);
     });
 
     it("work from Settings too", async () => {
