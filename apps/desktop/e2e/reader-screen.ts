@@ -305,8 +305,18 @@ export async function selectPassage(
   await page.mouse.up();
 }
 
+function bubbleAction(page: Page, name: string): Locator {
+  return page
+    .locator('[data-slot="selection-bubble"]')
+    .getByRole("button", { name });
+}
+
 export function selectionBubble(page: Page): Locator {
-  return page.locator('[data-slot="selection-bubble"]').getByRole("button");
+  return bubbleAction(page, "Comment");
+}
+
+export function approveBubble(page: Page): Locator {
+  return bubbleAction(page, "Approve");
 }
 
 export function commentComposer(page: Page): Locator {

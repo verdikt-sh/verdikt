@@ -1,6 +1,8 @@
 import type { CommentAuthor } from "@repo/sdk";
+import { X } from "lucide-react";
 
 import { MemberAvatar } from "~/components/member-avatar";
+import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
 import { CommentField } from "~/features/comments/components/thread/comment-field";
 import { NEW_COMMENT_FIELD } from "~/hooks/use-comment-view";
@@ -28,6 +30,15 @@ export function Composer({
           <span className="min-w-0 truncate text-row font-medium">
             {author.name}
           </span>
+          <Button
+            className="ml-auto"
+            variant="ghost-muted"
+            size="icon-xs"
+            aria-label="Close"
+            onClick={onCancel}
+          >
+            <X aria-hidden="true" />
+          </Button>
         </div>
         <p className="mx-0.5 line-clamp-2 border-l-2 border-(--comment-highlight-active) pl-2 text-body-muted">
           {quote}
@@ -39,6 +50,7 @@ export function Composer({
           placeholder="Add a comment…"
           submit="Comment"
           focusOnMount
+          cancelButton={false}
           onSubmit={onSubmit}
           onCancel={onCancel}
         />

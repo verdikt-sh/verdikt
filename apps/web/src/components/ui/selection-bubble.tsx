@@ -1,8 +1,9 @@
-import { MessageSquarePlus } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import * as React from "react";
 
 import { Button } from "~/components/ui/button";
+import { Separator } from "~/components/ui/separator";
 
 type BubbleAnchor = {
   rect: () => DOMRect;
@@ -11,6 +12,11 @@ type BubbleAnchor = {
 
 type SelectionBubbleProps = {
   anchor: BubbleAnchor | null;
+  children: React.ReactNode;
+};
+
+type SelectionBubbleActionProps = {
+  icon: LucideIcon;
   onPress: () => void;
   children: React.ReactNode;
 };
@@ -20,7 +26,7 @@ type VirtualAnchor = {
   contextElement: Element;
 };
 
-function SelectionBubble({ anchor, onPress, children }: SelectionBubbleProps) {
+function SelectionBubble({ anchor, children }: SelectionBubbleProps) {
   const virtualRef = React.useRef<VirtualAnchor | null>(null);
 
   React.useLayoutEffect(() => {
@@ -52,20 +58,47 @@ function SelectionBubble({ anchor, onPress, children }: SelectionBubbleProps) {
           }}
           className="z-50"
         >
-          <Button
-            className="bg-foreground text-background shadow-lg hover:bg-foreground/90"
-            onMouseDown={(event) => {
-              event.preventDefault();
-            }}
-            onClick={onPress}
+          <div
+            role="group"
+            className="flex items-center rounded-lg bg-foreground text-background shadow-lg"
           >
-            <MessageSquarePlus data-icon="inline-start" />
             {children}
-          </Button>
+          </div>
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
   );
 }
 
-export { type BubbleAnchor, SelectionBubble };
+function SelectionBubbleAction({
+  icon: Icon,
+  onPress,
+  children,
+}: SelectionBubbleActionProps) {
+  return (
+    <Button
+      variant="ghost"
+      className="rounded-none text-background first:rounded-l-lg last:rounded-r-lg hover:bg-background/15 hover:text-background dark:hover:bg-background/15"
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
+      onClick={onPress}
+    >
+      <Icon data-icon="inline-start" />
+      {children}
+    </Button>
+  );
+}
+
+function SelectionBubbleSeparator() {
+  return (
+    <Separator orientation="vertical" className="my-1.5 bg-background/20" />
+  );
+}
+
+export {
+  type BubbleAnchor,
+  SelectionBubble,
+  SelectionBubbleAction,
+  SelectionBubbleSeparator,
+};

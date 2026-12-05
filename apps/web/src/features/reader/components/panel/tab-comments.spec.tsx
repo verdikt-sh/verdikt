@@ -1,4 +1,10 @@
-import type { CommentThread, CommentThreadList, FileRead } from "@repo/sdk";
+import type {
+  CommentAnchor,
+  CommentAuthor,
+  CommentThread,
+  CommentThreadList,
+  FileRead,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -23,9 +29,18 @@ import type { ReaderLinks } from "~/features/reader/lib/reader-document";
 import { useCommentDraft } from "~/hooks/use-comment-view";
 import { commentThreadsQuery } from "~/lib/host-queries";
 
+type CreateInput = {
+  id: string;
+  anchor: CommentAnchor;
+  comment: { body: string };
+};
+
 const host = vi.hoisted(() => ({
   readFile: vi.fn<(input: { path: string }) => Promise<FileRead>>(),
   listThreads: vi.fn<(input: unknown) => Promise<CommentThreadList>>(),
+  author: vi.fn<() => Promise<CommentAuthor>>(),
+  createThread: vi.fn<(input: CreateInput) => Promise<unknown>>(),
+  resolve: vi.fn<(input: { threadId: string }) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -40,7 +55,10 @@ vi.mock("~/lib/host", async () => {
     },
     comment: {
       listThreads: (input: unknown) => host.listThreads(input),
-      author: () => new Promise(() => undefined),
+      author: () => host.author(),
+      countOpen: () => new Promise(() => undefined),
+      createThread: (input: CreateInput) => host.createThread(input),
+      resolve: (input: { threadId: string }) => host.resolve(input),
     },
     sync: {
       mode: () => Promise.resolve({ mode: "organisation" }),
@@ -177,6 +195,7 @@ function tabOf(
 
 beforeEach(() => {
   painted.clear();
+  host.author.mockReturnValue(new Promise(() => undefined));
   host.readFile.mockImplementation(({ path }) => Promise.resolve(fileOf(path)));
   host.listThreads.mockResolvedValue({
     threads: [
@@ -213,6 +232,9 @@ afterEach(() => {
   vi.restoreAllMocks();
   host.readFile.mockReset();
   host.listThreads.mockReset();
+  host.author.mockReset();
+  host.createThread.mockReset();
+  host.resolve.mockReset();
 });
 
 it("hands a Markdown tab's comments surface to the slot, with the threads it placed", async () => {
@@ -371,6 +393,51 @@ it("shows no Comment bubble in a hidden tab", async () => {
   fireEvent.mouseUp(document);
   await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
 
+  expect(bubble()).not.toBeInTheDocument();
+});
+
+it("offers no Approve until the author is known", async () => {
+  render(tabOf("no-author.md", { slot: <DraftProbe /> }));
+  await screen.findByText("The window is short.");
+
+  selectWindow();
+  await frame();
+  fireEvent.mouseUp(document);
+
+  expect(bubble()).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Approve" }),
+  ).not.toBeInTheDocument();
+});
+
+it("approves the selected passage as a resolved Looks good, without a draft", async () => {
+  host.author.mockResolvedValue({
+    id: "0190a4c0-0000-7000-8000-0000000000a1",
+    name: "Ada",
+  });
+  host.createThread.mockResolvedValue({});
+  host.resolve.mockResolvedValue({});
+  render(tabOf("approve.md", { slot: <DraftProbe /> }));
+  await screen.findByText("The window is short.");
+
+  selectWindow();
+  await frame();
+  fireEvent.mouseUp(document);
+  const approve = await screen.findByRole("button", { name: "Approve" });
+  fireEvent.mouseDown(approve);
+  fireEvent.click(approve);
+
+  await waitFor(() => {
+    expect(host.resolve).toHaveBeenCalledOnce();
+  });
+  const created = host.createThread.mock.calls[0]?.[0];
+  expect(created?.comment.body).toBe("Looks good");
+  expect(created?.anchor.exact).toBe("window");
+  expect(host.resolve).toHaveBeenCalledWith({ threadId: created?.id });
+  expect(screen.getByRole("status", { name: "Draft" })).toHaveTextContent(
+    "no draft",
+  );
+  expect(document.getSelection()?.isCollapsed).toBe(true);
   expect(bubble()).not.toBeInTheDocument();
 });
 
