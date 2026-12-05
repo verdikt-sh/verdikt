@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.4.0](https://github.com/verdikt-sh/verdikt/compare/v0.3.0...v0.4.0) (2026-12-05)
+
+
+### Features
+
+* **comments:** approve a passage from the selection bubble, close a new comment with a cross ([#135](https://github.com/verdikt-sh/verdikt/issues/135)) ([079a28b](https://github.com/verdikt-sh/verdikt/commit/079a28bef17a202e51e9fd31a5d4caf1dec69303))
+* **comments:** render inline Markdown in a comment's body ([#114](https://github.com/verdikt-sh/verdikt/issues/114)) ([9c08dd3](https://github.com/verdikt-sh/verdikt/commit/9c08dd3965e7d34390e1842e7cc75289f12d0e3c)), closes [#69](https://github.com/verdikt-sh/verdikt/issues/69)
+* **comments:** show unread comments from other members and mark them read ([#129](https://github.com/verdikt-sh/verdikt/issues/129)) ([28d86e3](https://github.com/verdikt-sh/verdikt/commit/28d86e3b427468297dbf30d8c5d0a9e4e2f4c66a))
+* **flow:** run and list flows of skills, with organisation flows from a plugin repository ([#131](https://github.com/verdikt-sh/verdikt/issues/131)) ([311294c](https://github.com/verdikt-sh/verdikt/commit/311294cbdc7f80e49a776da43fc3a928a9f0d5f6))
+* **notification:** tell the user when a session finishes, needs them or a comment arrives ([#130](https://github.com/verdikt-sh/verdikt/issues/130)) ([318eae4](https://github.com/verdikt-sh/verdikt/commit/318eae4e756fce6a9ccb9338435095029eaedcbb))
+* **reader:** delete a document of the task folder from its header or the files list ([#113](https://github.com/verdikt-sh/verdikt/issues/113)) ([b432d64](https://github.com/verdikt-sh/verdikt/commit/b432d64cb57ad16fd0516952985c7b8db78c0bc3)), closes [#66](https://github.com/verdikt-sh/verdikt/issues/66)
+* **reader:** show the path in the header and give each copy its own control ([#127](https://github.com/verdikt-sh/verdikt/issues/127)) ([f6b21a4](https://github.com/verdikt-sh/verdikt/commit/f6b21a420306f3fc3b214a091490e9fdfa458321))
+* **reader:** zoom HTML documents with a pinch ([#128](https://github.com/verdikt-sh/verdikt/issues/128)) ([e6d993e](https://github.com/verdikt-sh/verdikt/commit/e6d993e9814d116c2d47d5bba9f31acf82bf559c))
+* **task-panel:** bring each task and session back as it was left ([#134](https://github.com/verdikt-sh/verdikt/issues/134)) ([da56500](https://github.com/verdikt-sh/verdikt/commit/da565000936199d6b0c294443cd8e8a2dda25f25))
+* **task-view:** move the sessions above the documents before the documents lose a column ([#112](https://github.com/verdikt-sh/verdikt/issues/112)) ([3c291a1](https://github.com/verdikt-sh/verdikt/commit/3c291a137dfb8067a37d2681f14afc5927cd51b8)), closes [#58](https://github.com/verdikt-sh/verdikt/issues/58)
+* **task-view:** open every task's documents in the Grid or List view last picked ([#111](https://github.com/verdikt-sh/verdikt/issues/111)) ([e048fb8](https://github.com/verdikt-sh/verdikt/commit/e048fb83cc6d9aa95a2ef51b513f3d7fb23818c1)), closes [#70](https://github.com/verdikt-sh/verdikt/issues/70)
+
+
+### Bug Fixes
+
+* **deps:** bump transitive glob to 14.0.6 ([#133](https://github.com/verdikt-sh/verdikt/issues/133)) ([767b55c](https://github.com/verdikt-sh/verdikt/commit/767b55cefd42ca8ec1d9d5c3d91c222e070b4396))
+* **deps:** override cross-spawn and glob to patched versions ([#123](https://github.com/verdikt-sh/verdikt/issues/123)) ([660f74e](https://github.com/verdikt-sh/verdikt/commit/660f74e0de37760736eb96184e8112366896b5d6))
+* **terminal:** send Shift+Enter to Claude as a new line in a session ([#110](https://github.com/verdikt-sh/verdikt/issues/110)) ([2b71424](https://github.com/verdikt-sh/verdikt/commit/2b714244a8aa34041c269d7b55474fc501aa518a)), closes [#65](https://github.com/verdikt-sh/verdikt/issues/65)
+
 ## [0.3.0](https://github.com/verdikt-sh/verdikt/compare/v0.2.2...v0.3.0) (2026-12-03)
 
 
