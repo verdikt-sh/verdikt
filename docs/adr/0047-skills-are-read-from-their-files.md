@@ -10,4 +10,6 @@ Typing `/` in the prompt of New task lists the skills the prompt can call, with 
 
 **The list may differ from the one `claude` offers.** Plugin skills (`plugin:name`), managed skills, nested `<root>/*/.claude/skills/` folders, `<root>/.claude/commands/` and the built-in commands are not listed, and a skill only Claude Code's own YAML parser reads may show its folder name. That is the price of a list with no process, no sign-in and no session; asking `claude` would cost seconds and side effects at every opening.
 
-**Nothing is kept in the host.** The page keeps the list in its query cache, loaded for the chosen repo by the `_app` loader, off the path of ⌘N, and read again in the background each time the list opens, so a skill added while Verdikt runs shows up on the next `/`. A file watcher exists in the host for task folders only (ADR-0070); none invalidates a cache of skills.
+**Nothing is kept in the host.** The page keeps the list in its query cache, loaded for the chosen repo by the `_app` loader, off the path of ⌘N, and read again in the background each time the list opens, so a skill added while Verdikt runs shows up on the next `/`. A file watcher exists in the host for task folders and flow folders only (ADR-0070, ADR-0163); none invalidates a cache of skills.
+
+[ADR-0162](0162-organisation-skills-and-flows-come-from-a-plugin-repository.md) replaces the sentence saying plugin skills are not listed: the skills of the organisation plugin are read the same way from its clone and listed as `<namespace>:<skill>`.

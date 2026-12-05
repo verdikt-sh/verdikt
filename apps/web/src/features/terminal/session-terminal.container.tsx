@@ -1,5 +1,4 @@
-import type { SessionState, TerminalSize } from "@repo/sdk";
-import type { TerminalHandle } from "@repo/sdk/terminal-channel";
+import type { SessionState } from "@repo/sdk";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
@@ -13,7 +12,8 @@ import { WakingBar } from "~/components/waking-bar";
 import { KeptScreen } from "~/features/terminal/components/kept-screen";
 import { LoadedTerminalView } from "~/features/terminal/components/loaded-terminal-view";
 import { endingText } from "~/features/terminal/components/shell-ended";
-import { hasKeptXterm, keptGrid } from "~/features/terminal/lib/xterm-keep";
+import { claudeOf } from "~/features/terminal/lib/claude-terminal";
+import { hasKeptXterm } from "~/features/terminal/lib/xterm-keep";
 import {
   useShownTerminalId,
   useTerminalActions,
@@ -27,30 +27,11 @@ import {
   readSessionWaking,
   useSessionWaking,
 } from "~/hooks/use-session-waking";
-import { attachHostTerminal, openHostTerminal } from "~/lib/host";
-
-const FIRST_GRID: TerminalSize = { cols: 80, rows: 24 };
+import { attachHostTerminal } from "~/lib/host";
 
 const LABEL = "Session";
 
 const CLAUDE_CODE_NEW_LINE = "\u001B\r";
-
-function claudeOf(sessionId: string): () => Promise<TerminalHandle> {
-  return async () => {
-    try {
-      return await openHostTerminal({
-        program: "claude",
-        sessionId,
-        taskId: null,
-        cwd: null,
-        ...(keptGrid(sessionId) ?? FIRST_GRID),
-      });
-    } catch (error) {
-      endWaking(sessionId);
-      throw error;
-    }
-  };
-}
 
 export function SessionTerminalContainer() {
   const { taskId, sessionId } = useParams({

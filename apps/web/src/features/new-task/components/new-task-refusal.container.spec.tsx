@@ -28,7 +28,7 @@ const host = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { fakeHost } = await import("~/__tests__/fake-host");
   const client = {
     task: { list: () => host.pending(), create: host.create },
     repo: { list: () => host.pending(), add: () => host.pending() },
@@ -36,10 +36,7 @@ vi.mock("~/lib/host", async () => {
     skill: { list: () => host.pending() },
     claudeCode: { find: () => host.pending(), models: () => host.pending() },
   };
-  return {
-    hostPlatform: "darwin",
-    orpc: createTanstackQueryUtils(client as never),
-  };
+  return fakeHost(client as never);
 });
 
 const REPO = {

@@ -49,6 +49,7 @@ const hookBodySchema = z.object({
   tool_input: z.unknown().optional(),
   notification_type: text,
   is_interrupt: z.boolean().catch(false),
+  last_assistant_message: text,
 });
 
 const writtenFileSchema = z.object({ file_path: z.string() });
@@ -62,6 +63,7 @@ const NO_FACTS: HookFacts = {
   notificationType: null,
   interrupted: false,
   writtenFile: null,
+  lastAssistantMessage: null,
 };
 
 export interface SessionHooks {
@@ -76,8 +78,14 @@ interface ReceivedReport {
   at: Date;
 }
 
+export interface HooksOwner {
+  taskId: string;
+  stepIndex: number | null;
+}
+
 interface StartHooks {
   taskId: string;
+  stepIndex: number | null;
   token: string;
   lastN: number;
   reportedConversationId: string | null;
@@ -117,6 +125,7 @@ function factsOf(body: unknown): HookFacts {
     notificationType: data.notification_type,
     interrupted: data.is_interrupt,
     writtenFile: writtenFileOf(data.tool_name, data.tool_input),
+    lastAssistantMessage: data.last_assistant_message,
   };
 }
 
@@ -144,7 +153,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
 
   public async open(
     sessionId: string,
-    taskId: string,
+    { taskId, stepIndex }: HooksOwner,
   ): Promise<SessionHooks | null> {
     let url: string;
     try {
@@ -160,6 +169,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.receiver.admit(token);
     this.starts.set(sessionId, {
       taskId,
+      stepIndex,
       token,
       lastN: 0,
       reportedConversationId: null,
@@ -281,6 +291,8 @@ export class SessionHooksService implements BeforeApplicationShutdown {
           queued.sessionId,
           start.conversationId,
           facts.conversationFile,
+          facts.lastAssistantMessage,
+          start.stepIndex,
         ),
       );
       this.finishes.stopped({

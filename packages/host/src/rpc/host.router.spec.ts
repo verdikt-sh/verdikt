@@ -17,6 +17,7 @@ import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_CODES as CORE_EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import {
   isAcknowledgement,
   PTY_INPUT_MAX_CHARS,
@@ -89,6 +90,7 @@ function contextOf(app: INestApplicationContext): HostContext {
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),
     team: app.get(TeamService),
+    flows: app.get(FlowService),
   };
 }
 

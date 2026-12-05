@@ -1,0 +1,18 @@
+import type { FlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { FlowSummaryResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
+
+export interface FlowEntryResponseDto extends FlowSummaryResponseDto {
+  chain: string[];
+}
+
+export interface FlowGroupResponseDto {
+  kind: FlowLevel;
+  repoPath: string | null;
+  label: string;
+  path: string;
+  flows: FlowEntryResponseDto[];
+}
+
+export interface ListFlowGroupsResponseDto {
+  groups: FlowGroupResponseDto[];
+}

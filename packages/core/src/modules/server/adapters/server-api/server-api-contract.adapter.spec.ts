@@ -229,10 +229,22 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
         value: {
           organisation: "Northwind",
           organisationId: FAKE_ORGANISATION_ID,
+          pluginRepository: null,
           memberId: memberIdOf("alex@northwind.dev"),
           email: "alex@northwind.dev",
           role: "member",
         },
+      });
+    });
+
+    it("knows the organisation plugin repository the server publishes", async () => {
+      await script({ pluginRepository: "northwind/agent-skills" });
+      const api = (await at(file))();
+      const token = await signedIn(api);
+
+      await expect(api.me({ origin: ORIGIN, token })).resolves.toMatchObject({
+        ok: true,
+        value: { pluginRepository: "northwind/agent-skills" },
       });
     });
 
@@ -428,6 +440,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
         value: {
           organisation: "Northwind",
           organisationId: FAKE_ORGANISATION_ID,
+          pluginRepository: null,
           memberId: memberIdOf("sam@northwind.dev"),
           email: "sam@northwind.dev",
           role: "member",

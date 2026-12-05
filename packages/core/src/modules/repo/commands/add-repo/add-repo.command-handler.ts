@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
+import { CommandHandler, EventBus, type ICommandHandler } from "@nestjs/cqrs";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { GitService } from "@repo/core/modules/git/git.service";
@@ -13,6 +13,7 @@ import {
   REPO_REPOSITORY,
   type RepoRepositoryPort,
 } from "@repo/core/modules/repo/database/repo/repo.repository.port";
+import { RepoAddedEvent } from "@repo/core/modules/repo/domain/repo/repo-added.event";
 import { RepoAggregate } from "@repo/core/modules/repo/domain/repo/repo.aggregate";
 import { RepoNotARepositoryException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -26,6 +27,7 @@ export class AddRepoCommandHandler implements ICommandHandler<AddRepoCommand> {
     private readonly git: GitService,
     private readonly worktrees: WorktreeService,
     private readonly clock: ClockService,
+    private readonly events: EventBus,
   ) {}
 
   public async execute(
@@ -47,6 +49,7 @@ export class AddRepoCommandHandler implements ICommandHandler<AddRepoCommand> {
       known ?? RepoAggregate.add({ id: uuidV7(at), root: found.root, at });
     if (known === null) {
       await this.repos.save(repo);
+      this.events.publish(new RepoAddedEvent(repo.id));
     }
     return {
       id: repo.id,

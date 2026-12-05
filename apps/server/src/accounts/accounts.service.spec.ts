@@ -1,5 +1,5 @@
 import type { ClockService } from "@repo/core/modules/clock/clock.service";
-import type { CoreConfigService } from "@repo/core/modules/config/config.service";
+import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { describe, expect, it } from "vitest";
 
 import { AccountsService } from "~/accounts/accounts.service";
@@ -23,15 +23,30 @@ class FakeClock {
   }
 }
 
-function accountsService(): AccountsService {
+const MEMBER = { id: "member-1" };
+
+class FakeMembers {
+  public find(): Promise<typeof MEMBER> {
+    return Promise.resolve(MEMBER);
+  }
+}
+
+const SERVER_ENVIRONMENT = {
+  VERDIKT_PUBLIC_URL: "https://verdikt.northwind.dev",
+  VERDIKT_ORGANIZATION_NAME: "Northwind",
+};
+
+function accountsService(
+  environment: Record<string, unknown> = SERVER_ENVIRONMENT,
+): AccountsService {
   const unused = {};
   return new AccountsService(
     unused as AccountRepository,
     unused as AuthService,
     new FakeClock() as ClockService,
-    unused as CoreConfigService,
+    new CoreConfigService(environment),
     unused as FirstAdminService,
-    unused as MembersService,
+    new FakeMembers() as unknown as MembersService,
     new FakeOrganizationRepository() as unknown as OrganizationRepository,
   );
 }
@@ -49,5 +64,32 @@ describe("AccountsService.organizationId", () => {
     await accounts.ensureOrganization();
 
     expect(accounts.organizationId()).toBe(KEPT_ID);
+  });
+});
+
+describe("AccountsService.account", () => {
+  const viewer = { memberId: MEMBER.id, sessionId: "device-1" };
+
+  it("publishes no organisation plugin repository when the server sets none", async () => {
+    const accounts = accountsService();
+    await accounts.ensureOrganization();
+
+    expect(await accounts.account(viewer)).toMatchObject({
+      organizationName: "Northwind",
+      pluginRepository: null,
+    });
+  });
+
+  it("publishes the organisation plugin repository the server sets", async () => {
+    const accounts = accountsService({
+      ...SERVER_ENVIRONMENT,
+      VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY: "northwind/agent-skills",
+    });
+    await accounts.ensureOrganization();
+
+    expect(await accounts.account(viewer)).toMatchObject({
+      organizationName: "Northwind",
+      pluginRepository: "northwind/agent-skills",
+    });
   });
 });

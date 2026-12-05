@@ -33,6 +33,10 @@ import {
   type DocumentOutboxTargetTable,
 } from "@repo/db/sqlite/tables/document-outbox.table";
 import {
+  FLOW_RUN_COLUMNS,
+  type FlowRunTable,
+} from "@repo/db/sqlite/tables/flow-run.table";
+import {
   MEMBER_COMMENT_THREAD_COLUMNS,
   type MemberCommentThreadTable,
 } from "@repo/db/sqlite/tables/member-comment-thread.table";
@@ -168,6 +172,7 @@ export interface HostTables {
   session_screen: SessionScreenTable;
   notified_comment_cursor: NotifiedCommentCursorTable;
   task_panel: TaskPanelTable;
+  flow_run: FlowRunTable;
 }
 
 export type SqliteDatabase = SyncedDatabase & HostTables;
@@ -207,4 +212,5 @@ export const SQLITE_COLUMNS = {
   session_screen: SESSION_SCREEN_COLUMNS,
   notified_comment_cursor: NOTIFIED_COMMENT_CURSOR_COLUMNS,
   task_panel: TASK_PANEL_COLUMNS,
+  flow_run: FLOW_RUN_COLUMNS,
 } as const satisfies DatabaseColumns<SqliteDatabase>;

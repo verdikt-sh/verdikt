@@ -1,0 +1,43 @@
+import type { FlowEntry } from "@repo/sdk";
+import { Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
+import { Fragment } from "react";
+
+export function FlowRow({ flow }: { flow: FlowEntry }) {
+  return (
+    <li>
+      <Link
+        to="/flows/$flowId"
+        params={{ flowId: flow.id }}
+        className="grid h-10 grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-4 border-b px-4 text-item outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
+      >
+        <span className="truncate font-mono">{flow.token}</span>
+        <span
+          className={
+            flow.problem === null
+              ? "truncate text-note-muted"
+              : "truncate text-note-muted text-destructive"
+          }
+        >
+          {flow.problem ?? flow.description}
+        </span>
+        <span
+          aria-label={`Steps: ${flow.chain.join(", ")}`}
+          className="flex min-w-0 items-center gap-1.5 font-mono text-note-muted"
+        >
+          {flow.chain.map((skill, index) => (
+            <Fragment key={`${String(index)}-${skill}`}>
+              {index > 0 && (
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-3 shrink-0 opacity-60"
+                />
+              )}
+              <span className="truncate">{skill}</span>
+            </Fragment>
+          ))}
+        </span>
+      </Link>
+    </li>
+  );
+}

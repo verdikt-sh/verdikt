@@ -20,3 +20,5 @@ Accepted risks:
 - **#268**: a FIFO renamed in the folder deafens every watch of the host and leaves the last `unsubscribe` pending; a rescan or a new viewer still reads the folder.
 
 Rejected: a child process of its own for parcel, which contains both bugs but costs a canary to notice #268, about 40 MB per child, a change to `ProcessService`, and 3.6 s more at every host start per frozen child until the Mac restarts; it stays possible later as a second adapter of `FILE_WATCHER_PORT`.
+
+[ADR-0163](0163-the-file-watcher-is-a-module-of-its-own-that-watches-task-and-flow-folders.md) replaces "Only the task folder is watched, behind a port of the worktree module": `FILE_WATCHER_PORT` now belongs to the `file-watcher` module, and the flow catalog watches the flow folders too, while a page reads it.

@@ -1,7 +1,7 @@
 import type { RepoList } from "@repo/sdk";
 import { FolderGit2 } from "lucide-react";
 
-import { ChoiceMenu } from "~/features/new-task/components/choice-menu";
+import { ChoiceMenu } from "~/components/choice-menu";
 import {
   type Loaded,
   placeholderOf,

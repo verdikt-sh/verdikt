@@ -174,6 +174,34 @@ describe("CoreConfigService", () => {
     );
   });
 
+  it("reads no organisation plugin repository when none is set", () => {
+    expect(
+      new CoreConfigService({}).getOrganizationPluginRepository(),
+    ).toBeNull();
+  });
+
+  it("reads the organisation plugin repository the server publishes", () => {
+    expect(
+      new CoreConfigService({
+        VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY: "northwind/agent-skills",
+      }).getOrganizationPluginRepository(),
+    ).toBe("northwind/agent-skills");
+  });
+
+  it("clones the organisation plugin from GitHub by default", () => {
+    expect(new CoreConfigService({}).getOrganizationPluginOrigin()).toBe(
+      "https://github.com",
+    );
+  });
+
+  it("clones the organisation plugin from the origin it is given", () => {
+    expect(
+      new CoreConfigService({
+        VERDIKT_ORGANIZATION_PLUGIN_ORIGIN: "file:///tmp/plugins",
+      }).getOrganizationPluginOrigin(),
+    ).toBe("file:///tmp/plugins");
+  });
+
   it("overrides no compatibility by default", () => {
     expect(new CoreConfigService({}).getCompatibilityOverride()).toEqual({
       protocol: null,

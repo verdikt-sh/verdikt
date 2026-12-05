@@ -3,6 +3,7 @@ import { createUuidV7 } from "@repo/sdk/uuid-v7";
 import { type ReactNode, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
+import { useFlows } from "~/api/flow.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { useRepos } from "~/api/repo.queries";
@@ -11,7 +12,6 @@ import { NewTaskNote } from "~/features/new-task/components/new-task-note";
 import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
 import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
-import { startChoiceOf, withEffort } from "~/features/new-task/lib/choices";
 import {
   isTooLong,
   placeholderOf,
@@ -21,6 +21,7 @@ import {
 } from "~/features/new-task/lib/composer";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
+import { startChoiceOf, withEffort } from "~/lib/choices";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { notifySaveRefused } from "~/lib/notify";
 import type { NewTask } from "~/lib/task-cache";
@@ -29,6 +30,7 @@ type Composer = {
   canLaunch: boolean;
   launch: () => void;
   skills: ReturnType<typeof useSkills>;
+  flows: ReturnType<typeof useFlows>;
   menus: ReactNode;
   note: ReactNode;
 };
@@ -50,6 +52,7 @@ export function useComposer({
   const lastRepo = preferences.data?.lastRepo ?? null;
   const repo = chosenRepoOf(repos.data?.repos ?? [], lastRepo);
   const skills = useSkills(repo?.id ?? null);
+  const flows = useFlows(repo?.id ?? null);
   const tooLong = isTooLong(prompt);
   const [effort, setEffort] = useState<Effort | null>(null);
   const choice = startChoiceOf(
@@ -92,6 +95,7 @@ export function useComposer({
     canLaunch,
     launch,
     skills,
+    flows,
     menus: (
       <>
         <RepositoryMenu

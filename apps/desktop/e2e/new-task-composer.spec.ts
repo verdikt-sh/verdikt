@@ -138,6 +138,72 @@ test("/ lists the skills of the repo and of the home folder, filters as it is ty
   );
 });
 
+test("/ lists the launchable flows of the repo and of the home folder before the skills, with their steps, and ↵ and Tab insert a flow's token", async () => {
+  const repo = createGitRepo(outsideAnyRepo("platform"));
+  writeSkills(join(repo, ".claude", "skills"), {
+    research: "Map the code.\n",
+    implement: "Build it test-first.\n",
+  });
+  const flows = join(repo, ".verdikt", "flows");
+  mkdirSync(flows, { recursive: true });
+  writeFileSync(
+    join(flows, "ship-feature.yaml"),
+    "description: Research, then build.\nsteps:\n  - skill: research\n    then: goes-on\n  - skill: implement\n",
+  );
+  writeFileSync(
+    join(flows, "broken.yaml"),
+    "steps:\n  - skill: deploy-everything\n",
+  );
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      const home = await app.evaluate(({ app: electron }) =>
+        electron.getPath("home"),
+      );
+      const personal = join(home, ".verdikt", "flows");
+      mkdirSync(personal, { recursive: true });
+      writeFileSync(
+        join(personal, "quick.yaml"),
+        "steps:\n  - skill: implement\n",
+      );
+      await openNewTask(app, page);
+      await addPlatform(app, page, repo);
+      await prompt(page).focus();
+
+      await page.keyboard.type("/");
+
+      const menu = page.getByRole("listbox", { name: "Flows and skills" });
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole("option").locator(".font-mono")).toHaveText([
+        "/quick",
+        "/ship-feature",
+        "/implement",
+        "/research",
+      ]);
+      await expect(menu).toContainText("Flows↵ or Tab to insert");
+      await expect(menu.getByRole("option").nth(1)).toContainText(
+        "Research, then build. · 2 steps",
+      );
+      await expect(menu.getByRole("option").nth(0)).toContainText("1 step");
+      await expect(menu).not.toContainText("/broken");
+      await scanBothThemes(page);
+      await expect(prompt(page)).toBeFocused();
+
+      await page.keyboard.type("ship");
+      await page.keyboard.press("Enter");
+      await expect(prompt(page)).toHaveValue("/ship-feature ");
+
+      await prompt(page).fill("");
+      await page.keyboard.type("/qu");
+      await page.keyboard.press("Tab");
+      await expect(prompt(page)).toHaveValue("/quick ");
+      await expect(skillMarks(page)).toHaveText(["/quick"]);
+    },
+    { env: fakeClaude() },
+  );
+});
+
 test("⌘N shows New task from a task with no host call on its path while the repo has skills, and / lists them, those of CLAUDE_CONFIG_DIR included", async () => {
   const userData = test.info().outputPath("user-data");
   const repo = createGitRepo(outsideAnyRepo("platform"));
@@ -171,6 +237,7 @@ test("⌘N shows New task from a task with no host call on its path while the re
             "claudeCode.find",
             "claudeCode.models",
             "skill.list",
+            "flow.list",
             "document.list",
             "comment.countOpen",
             "openIn.list",
@@ -190,9 +257,11 @@ test("⌘N shows New task from a task with no host call on its path while the re
       await expect(skillNames(page)).toHaveText(["/deploy", "/tdd"]);
       const added = (await hostCalls(page)).slice(before.length);
       expect(added.length).toBeGreaterThan(0);
-      expect(added.map((call) => call.procedure)).toEqual(
-        added.map(() => "skill.list"),
-      );
+      expect(
+        added.every((call) =>
+          ["skill.list", "flow.list"].includes(call.procedure),
+        ),
+      ).toBe(true);
     },
     { env: { ...env, CLAUDE_CONFIG_DIR: config }, seed: mockupTasks(60) },
   );

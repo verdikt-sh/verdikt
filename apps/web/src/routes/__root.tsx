@@ -5,6 +5,7 @@ import {
   useMatches,
 } from "@tanstack/react-router";
 
+import { useFlowCatalogFeed, useFlowRunFeed } from "~/api/flow.queries";
 import { useTaskRunningFeed } from "~/api/task-running.queries";
 import { BannerSlotProvider } from "~/components/app-shell/banner-slot";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
@@ -17,6 +18,7 @@ import { QuitConfirmContainer } from "~/features/session-status/quit-confirm.con
 import { SessionStatusContainer } from "~/features/session-status/session-status.container";
 import { ShortcutsContainer } from "~/features/shortcuts/shortcuts.container";
 import { SyncStatusContainer } from "~/features/sync/sync-status.container";
+import { StepStartContainer } from "~/features/terminal/step-start.container";
 import { useAppLink } from "~/hooks/use-app-link";
 import {
   claudeCodeQuery,
@@ -31,11 +33,14 @@ const OPEN_APP_ROUTES: ReadonlySet<string> = new Set(["/_app", "/settings"]);
 
 function OpenAppFeeds() {
   useTaskRunningFeed();
+  useFlowRunFeed();
+  useFlowCatalogFeed();
 
   return (
     <>
       <SessionStatusContainer />
       <QuitConfirmContainer />
+      <StepStartContainer />
     </>
   );
 }

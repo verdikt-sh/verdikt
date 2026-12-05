@@ -21,6 +21,7 @@ import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -112,6 +113,7 @@ beforeEach(async () => {
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),
     team: app.get(TeamService),
+    flows: app.get(FlowService),
   });
   channel.port1.start();
   client = createORPCClient(new RPCLink({ port: channel.port1 }));

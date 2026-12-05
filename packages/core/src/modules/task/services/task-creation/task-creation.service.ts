@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -33,10 +34,11 @@ export class TaskCreationService {
     @Inject(TASK_REPOSITORY) private readonly tasks: TaskRepositoryPort,
     private readonly repos: RepoService,
     private readonly worktrees: WorktreeService,
-    private readonly sessions: SessionService,
     private readonly preferences: PreferenceService,
     private readonly taskOrder: TaskOrderDomainService,
     private readonly clock: ClockService,
+    private readonly flows: FlowService,
+    private readonly sessions: SessionService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "task" });
@@ -48,17 +50,23 @@ export class TaskCreationService {
   ): Promise<CreateTaskResponseDto> {
     const at = this.clock.now();
     const repo = await this.repos.get(props.repoId);
-    const [ownership, repoRemote] = await Promise.all([
+    const [ownership, repoRemote, launch] = await Promise.all([
       this.preferences.writeIdentity(at),
       this.repos.remoteOf(repo),
+      this.flows.expand({
+        repoId: repo.id,
+        prompt: props.prompt,
+        choices: props.session,
+      }),
     ]);
+    const prompt = launch?.title ?? props.prompt;
     if ((await this.tasks.getById(props.id)) !== null) {
       throw new ArgumentInvalidException("a task already has this id");
     }
     const existing = await this.tasks.findAll();
     const task = TaskAggregate.create({
       id: props.id,
-      prompt: props.prompt,
+      prompt,
       repoName: repo.name,
       repoRemote,
       position: this.taskOrder.top(
@@ -71,11 +79,11 @@ export class TaskCreationService {
       ownership,
       at,
     });
-    const session = await this.sessions.create({
-      ...props.session,
-      taskId: task.id,
-      prompt: props.prompt,
-    });
+    const newSession = { ...props.session, taskId: task.id, prompt };
+    const session =
+      launch === null
+        ? await this.sessions.create(newSession)
+        : await this.flows.createSession(newSession, launch);
     const worktree = await this.worktrees.create(
       {
         taskId: task.id,
@@ -83,7 +91,7 @@ export class TaskCreationService {
         repoRoot: repo.root,
         repoName: repo.name,
         title: task.title,
-        prompt: props.prompt,
+        prompt,
         ...options,
       },
       () => this.tasks.save(task),

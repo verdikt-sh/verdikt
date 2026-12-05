@@ -31,7 +31,8 @@ A module calls the service another exports when it needs an answer to continue, 
 - [Export](./packages/core/src/modules/export/GLOSSARY.md): business; the zip of the user's tasks, documents and comments written to Downloads, its export folders and its manifest.
 - [Trust](./packages/core/src/modules/trust/GLOSSARY.md): business; the versions of each repo's scripts the user approved, and the question asked before any other runs.
 - [Script](./packages/core/src/modules/script/GLOSSARY.md): business; the scripts a repo keeps in `.verdikt`, run in a task's worktree once trusted, with their log and how they ended.
-- [Skill](./packages/core/src/modules/skill/GLOSSARY.md): business; the skills of Claude Code a prompt can call with `/`, read from a repo's root and from the user's Claude Code folder.
+- [Skill](./packages/core/src/modules/skill/GLOSSARY.md): business; the skills of Claude Code a prompt can call with `/`, read from a repo's root, from the user's Claude Code folder and from the organisation plugin.
+- [Flow](./packages/core/src/modules/flow/GLOSSARY.md): business; the flows that chain skills in one session, read from a repo's `.verdikt/flows`, the user's `~/.verdikt/flows` and the organisation plugin's `flows`, and the run of each flow, step by step.
 - [Process](./packages/core/src/modules/process/GLOSSARY.md): technical; starts every process the host runs and never leaves one orphaned, through its registry, its reaper and its watchdog.
 - [PTY](./packages/core/src/modules/pty/GLOSSARY.md): technical; runs a live program in a pseudo-terminal, inside the PTY process.
 - [Shell environment](./packages/core/src/modules/shell-environment/GLOSSARY.md): technical; reads the environment of the user's login shell.
@@ -41,6 +42,8 @@ A module calls the service another exports when it needs an answer to continue, 
 - [Health](./packages/core/src/modules/health/GLOSSARY.md): technical; tells whether the server can serve.
 - [System](./packages/core/src/modules/system/GLOSSARY.md): technical; describes the host the page talks to.
 - [Release](./packages/core/src/modules/release/GLOSSARY.md): technical; tells whether a newer release of Verdikt is published.
+- [Organisation plugin](./packages/core/src/modules/organisation-plugin/GLOSSARY.md): technical; keeps on this device a copy of the plugin repository the organisation's server publishes.
+- [File watcher](./packages/core/src/modules/file-watcher/GLOSSARY.md): technical; tells a module when the files of a folder it watches change.
 - [Sync](./packages/core/src/modules/sync/GLOSSARY.md): business; the organisation this device shares its tasks, documents and comments with, the write identity its writes go under, and how that sharing goes.
 - [Notification](./packages/core/src/modules/notification/GLOSSARY.md): business; the notifications Verdikt shows the user, in its window or through the system, for a finished reply, a session that needs them or a comment on their work, which of them the user wants, and the permission the system gives.
 - [Secret store](./packages/core/src/modules/secret-store/GLOSSARY.md): technical; keeps a secret encrypted on this device.
@@ -89,6 +92,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Session → Task**: the task lists its sessions and creates its first one through `SessionService`, hands it at boot, through `SessionService.lockWith`, the lock of each task, which refuses a session of a task put down or ended (ADR-0145), turns them off before it announces itself off, turns itself back on on `SessionTurnedOnEvent` (ADR-0052), and takes the short title of the session born of its prompt on `SessionTitledEvent`.
 - **Git → Repo**: a picked folder is a repo only when git finds a repository around it, whose main checkout gives the root, and the origin URL git gives names the remote `RepoService.remoteOf` compares.
 - **Git → Worktree**: a worktree is named from the repo's branches, worktrees and user name, added, locked, removed and made again by git.
+- **File watcher → Worktree**: a task folder watch is a folder watch of `FileWatcherService` on the task folder, kept to the extensions its page reads (ADR-0070).
 - **Worktree → Repo**: the first name a repo's branches start with comes from `WorktreeService`, which owns the rule.
 - **Repo → Task**: a new task reads the root and the name of its repo from `RepoService`.
 - **Worktree → Task**: a new task has its worktree made by `WorktreeService`, and the task list shows each worktree's state.
@@ -127,6 +131,19 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Task → Document**: the task folder of a task is watched and read, and its worktree file list scanned, only while the task is on, as `TaskService` and `TaskStateChangedEvent` tell.
 - **Repo → Skill**: the project skills are read under the root of the repo `RepoService` gives.
 - **Shell environment → Skill**: the personal skills are read from the `CLAUDE_CONFIG_DIR` of the agent environment, once a shell read under way is done, and from `~/.claude` without it.
+- **Process → Organisation plugin**: the plugin clone is cloned and updated by git, started, recorded and reaped through `ProcessService.run()` under an owner of its own.
+- **Shell environment → Organisation plugin**: git is looked for in the PATH of the agent environment and runs in it, without the `GIT_*` variables it holds.
+- **Server → Organisation plugin**: the repository to clone is the one `ServerService.current()` names for the organisation signed in, and `ServerStateChangedEvent` asks for a fetch of it at once (ADR-0162).
+- **Organisation plugin → Skill**: the organisation skills are read under the `skills` folder of the plugin clone `OrganisationPluginService.folder()` gives, and named after its namespace.
+- **Organisation plugin → Session**: each start of `claude` passes the plugin clone `OrganisationPluginService.folder()` gives as `--plugin-dir`, so the organisation skills can be called (ADR-0162).
+- **Organisation plugin → Flow**: the organisation flows are read under the `flows` folder of the plugin clone, read-only, and the flow catalog is read again each time `OrganisationPluginService.onUpdated` says the clone changed.
+- **Database → Flow**: each flow run is a row of the `flow_run` table only the host's database has, which the flow module claims (ADR-0025).
+- **Repo → Flow**: the project flows are read under the root of the repo `RepoService` gives, the detail of a project flow links to its file on GitHub through `RepoService.gitHubFileUrlOf`, and the detail of an organisation flow through `RepoService.gitHubFileUrl` (ADR-0164), and `RepoAddedEvent`, which the repo module publishes when a repo is added, has the flow catalog read and watch the flow folders again.
+- **Skill → Flow**: a flow is launchable only when each of its steps names a skill `SkillService` lists for the repo.
+- **Session → Flow**: the flow module creates the session of a flow's first step through `SessionService.create` and starts each next step through `SessionService.startStep`, which resumes the same conversation (ADR-0160), and reads the step-done marker in the last assistant message `SessionReplyEndedEvent` carries, for the step that event names (ADR-0161).
+- **File watcher → Flow**: while the flow catalog is watched, each flow folder is a folder watch of `FileWatcherService` kept to `.yaml` files, so a flow edited by hand or fetched with the organisation plugin refreshes the list.
+- **Open in → Flow**: a flow whose file GitHub does not serve opens in the default editor of the Open in list through `OpenInService.openInEditor` (ADR-0164).
+- **Flow → Task**: a new task or session whose prompt starts with a flow's token asks `FlowService.expand` for its first step and title, then creates its session through `FlowService.createSession`, which records the flow run before the session.
 - **Database → Archive**: archive runs and restore runs are rows of tables only the host's database has, which the archive module claims (ADR-0025, ADR-0090, ADR-0091).
 - **Database → Task panel**: task panels are rows of a table only the host's database has, which the task panel module claims (ADR-0025, ADR-0159).
 - **Task panel → Archive**: once an archive run has cleaned a task up, it forgets the task's panel through `TaskPanelService.forgetTask`, as it forgets its sessions' last screens.

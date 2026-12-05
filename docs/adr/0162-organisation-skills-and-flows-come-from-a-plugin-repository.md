@@ -1,0 +1,19 @@
+---
+status: accepted
+---
+
+# 0162 — Organisation skills and flows come from a plugin repository the device clones
+
+An organisation wants its members to share the same skills and the same flows, written once, reviewed in pull requests, and offered in every repo without each member copying files by hand. Claude Code already has a format for a bundle of skills, the plugin, and a flag that loads one from a folder, `--plugin-dir`, under which each skill is called `/<namespace>:<skill>`.
+
+This partly replaces ADR-0047, at "Plugin skills (`plugin:name`)" in the list of what it leaves out: the skills of the organisation plugin are now listed; the rest of ADR-0047 stands, and other plugins' skills are still not listed.
+
+**The server names a repository, the device clones it.** The operator sets `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` to `owner/name`, and `account.me` returns it as `organization.pluginRepository`, an optional field that an older server leaves out and an older app ignores. The server never fetches nor serves the repository: the device clones it with git, with the member's own credentials, so a private repository works as it does in a terminal and the server holds no token. The clone lives in the app's data, under `organisation-plugins/<owner>/<name>`, outside any repo; it is cloned with `--depth 1`, then fetched and reset at most once every ten minutes, at start, every ten minutes while the app runs, when the server state changes and when Flows opens. A failed fetch is tried again after 30 s, the wait doubling after each failure in a row up to ten minutes, counted for each repository apart. Each fetch of an existing clone first points its `origin` at the repository's current address, with `git remote set-url`, so a clone made from an earlier address follows the current one. Opening New task asks the host for nothing, so it never triggers a fetch. Git runs through `ProcessService` with hooks off, only `https` and `ssh` allowed, no terminal prompt and none of the user's `GIT_*` variables.
+
+**Nothing waits on the network.** Every read of skills, flows and session arguments uses the clone already on disk, through `OrganisationPluginService.folder()`, which never fetches; a fetch runs in the background, a failed one is logged and leaves the last clone in place, and a repository never cloned simply offers nothing. When a fetch changes the clone, the Flows tab and the `/` menu read it again.
+
+**The repository has the layout of a Claude Code plugin.** Skills are `skills/<skill>/SKILL.md`, flows are `flows/<flow>.yaml`, and the namespace is the `name` of `.claude-plugin/plugin.json`, or the folder's name without it. Each start of `claude` passes the clone as `--plugin-dir`, so an organisation skill is called `/<namespace>:<skill>` as Claude Code itself names it, and the skill module lists it under that name beside the project and personal skills (ADR-0047). An organisation flow's token is `/<namespace>:<flow>`; its steps name organisation skills by their full name and may call nothing else, since the organisation cannot know what a member's repo offers, while a project or personal flow may call organisation skills.
+
+**Organisation flows are changed on GitHub.** Like every flow, they are read-only in Verdikt (ADR-0164); they are changed by a pull request on the repository. The Flows tab shows them first, under the organisation's name and the repository, and their detail offers "Edit on GitHub".
+
+Set aside: the server serving the plugin's files, which would need a token for every private repository and a store of its own; a copy under each repo's `.claude/`, which would dirty the user's worktrees; Claude Code's marketplaces, which install into the user's own Claude Code configuration, outside what Verdikt starts; editing organisation flows in Verdikt, which ADR-0164 rules out for every flow; an admin screen to pick the repository, left for later.

@@ -1,4 +1,4 @@
-import { NOT_OFFERED } from "~/features/new-task/lib/choices";
+import { NOT_OFFERED } from "~/lib/choices";
 
 export function ModelNotOffered() {
   return (

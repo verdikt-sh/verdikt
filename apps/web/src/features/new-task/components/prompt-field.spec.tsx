@@ -10,6 +10,7 @@ import { useState } from "react";
 import { expect, it, vi } from "vitest";
 
 import { PromptField } from "~/features/new-task/components/prompt-field";
+import type { MenuFlow } from "~/features/new-task/lib/skill-tokens";
 
 const SKILLS: Skill[] = [
   { name: "code-review", description: "Review a branch." },
@@ -30,10 +31,12 @@ function pathOfFile(file: File): string | null {
 
 function Field({
   skills,
+  flows,
   onListOpen,
   onNoPath,
 }: {
   skills: readonly Skill[];
+  flows: readonly MenuFlow[];
   onListOpen: () => void;
   onNoPath: () => void;
 }) {
@@ -43,6 +46,7 @@ function Field({
       value={value}
       onChange={setValue}
       skills={skills}
+      flows={flows}
       onListOpen={onListOpen}
       pathOfFile={pathOfFile}
       onNoPath={onNoPath}
@@ -51,10 +55,20 @@ function Field({
   );
 }
 
-function open(skills: readonly Skill[] = SKILLS) {
+function open(
+  skills: readonly Skill[] = SKILLS,
+  flows: readonly MenuFlow[] = [],
+) {
   const onListOpen = vi.fn<() => void>();
   const onNoPath = vi.fn<() => void>();
-  render(<Field skills={skills} onListOpen={onListOpen} onNoPath={onNoPath} />);
+  render(
+    <Field
+      skills={skills}
+      flows={flows}
+      onListOpen={onListOpen}
+      onNoPath={onNoPath}
+    />,
+  );
   const prompt = screen.getByRole<HTMLTextAreaElement>("textbox", {
     name: "Prompt",
   });
@@ -117,6 +131,55 @@ it("opens the Skills list under a / that starts the prompt, the first row highli
   expect(highlighted()).toBe("/code-review");
   expect(screen.getByText("Write a phased plan.")).toBeInTheDocument();
   expect(onListOpen).toHaveBeenCalledOnce();
+});
+
+const FLOWS: MenuFlow[] = [
+  {
+    name: "ship",
+    description: "Plan, build, review.",
+    stepCount: 3,
+    launchable: true,
+  },
+  { name: "pair", description: null, stepCount: 1, launchable: true },
+  { name: "broken", description: null, stepCount: 2, launchable: false },
+];
+
+it("lists the launchable flows under Flows before the Skills, with their step count", () => {
+  const { prompt } = open(SKILLS, FLOWS);
+
+  type(prompt, "/");
+
+  const list = screen.getByRole("listbox", { name: "Flows and skills" });
+  expect(list).toHaveTextContent(/^Flows.*Skills/u);
+  expect(names()).toEqual([
+    "/ship",
+    "/pair",
+    "/code-review",
+    "/create-plan",
+    "/tdd",
+  ]);
+  expect(
+    screen.getByText("Plan, build, review. · 3 steps"),
+  ).toBeInTheDocument();
+  expect(screen.getByText("1 step")).toBeInTheDocument();
+});
+
+it("inserts the highlighted flow's token with Enter", () => {
+  const { prompt } = open(SKILLS, FLOWS);
+
+  type(prompt, "/sh");
+  press(prompt, { key: "Enter" });
+
+  expect(prompt).toHaveValue("/ship ");
+});
+
+it("offers no flow under a / that does not start the prompt", () => {
+  const { prompt } = open(SKILLS, FLOWS);
+
+  type(prompt, "then /");
+
+  expect(screen.getByRole("listbox", { name: "Skills" })).toBeInTheDocument();
+  expect(names()).toEqual(["/code-review", "/create-plan", "/tdd"]);
 });
 
 it("points the prompt at the list and its highlighted row, and at nothing once it closes", () => {
