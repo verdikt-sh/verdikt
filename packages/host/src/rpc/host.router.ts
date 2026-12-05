@@ -18,7 +18,13 @@ import {
   toCommentAuthor,
   toCommentThread,
   toCommentThreadList,
+  toCommentReadDone,
   toCountOpenCommentThreadsQuery,
+  toListUnreadCommentsQuery,
+  toMarkCommentsReadCommand,
+  toMarkCommentThreadReadCommand,
+  toMarkCommentUnreadCommand,
+  toUnreadComments,
   toCreateCommentThreadCommand,
   toDeleteCommentCommand,
   toDeletedComment,
@@ -420,6 +426,26 @@ export const hostRouter = os.router({
     countOpen: os.comment.countOpen.handler(async ({ context, input }) =>
       toOpenCommentCounts(
         await context.queryBus.execute(toCountOpenCommentThreadsQuery(input)),
+      ),
+    ),
+    listUnread: os.comment.listUnread.handler(async ({ context }) =>
+      toUnreadComments(
+        await context.queryBus.execute(toListUnreadCommentsQuery()),
+      ),
+    ),
+    markRead: os.comment.markRead.handler(async ({ context, input }) =>
+      toCommentReadDone(
+        await context.commandBus.execute(toMarkCommentThreadReadCommand(input)),
+      ),
+    ),
+    markUnread: os.comment.markUnread.handler(async ({ context, input }) =>
+      toCommentReadDone(
+        await context.commandBus.execute(toMarkCommentUnreadCommand(input)),
+      ),
+    ),
+    markAllRead: os.comment.markAllRead.handler(async ({ context, input }) =>
+      toCommentReadDone(
+        await context.commandBus.execute(toMarkCommentsReadCommand(input)),
       ),
     ),
   },

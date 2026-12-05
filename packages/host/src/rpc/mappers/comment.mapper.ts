@@ -3,6 +3,9 @@ import type { CreateCommentThreadResponseDto } from "@repo/core/modules/comment/
 import { DeleteCommentCommand } from "@repo/core/modules/comment/commands/delete-comment/delete-comment.command";
 import type { DeleteCommentResponseDto } from "@repo/core/modules/comment/commands/delete-comment/delete-comment.response.dto";
 import { EditCommentCommand } from "@repo/core/modules/comment/commands/edit-comment/edit-comment.command";
+import { MarkCommentThreadReadCommand } from "@repo/core/modules/comment/commands/mark-comment-thread-read/mark-comment-thread-read.command";
+import { MarkCommentUnreadCommand } from "@repo/core/modules/comment/commands/mark-comment-unread/mark-comment-unread.command";
+import { MarkCommentsReadCommand } from "@repo/core/modules/comment/commands/mark-comments-read/mark-comments-read.command";
 import { ReopenCommentThreadCommand } from "@repo/core/modules/comment/commands/reopen-comment-thread/reopen-comment-thread.command";
 import { ReplyToCommentThreadCommand } from "@repo/core/modules/comment/commands/reply-to-comment-thread/reply-to-comment-thread.command";
 import { ResolveCommentThreadCommand } from "@repo/core/modules/comment/commands/resolve-comment-thread/resolve-comment-thread.command";
@@ -12,8 +15,11 @@ import { GetCommentAuthorQuery } from "@repo/core/modules/comment/queries/get-co
 import type { GetCommentAuthorResponseDto } from "@repo/core/modules/comment/queries/get-comment-author/get-comment-author.response.dto";
 import { ListCommentThreadsQuery } from "@repo/core/modules/comment/queries/list-comment-threads/list-comment-threads.query";
 import type { ListCommentThreadsResponseDto } from "@repo/core/modules/comment/queries/list-comment-threads/list-comment-threads.response.dto";
+import { ListUnreadCommentsQuery } from "@repo/core/modules/comment/queries/list-unread-comments/list-unread-comments.query";
+import type { ListUnreadCommentsResponseDto } from "@repo/core/modules/comment/queries/list-unread-comments/list-unread-comments.response.dto";
 import type {
   CommentAuthor,
+  CommentReadDone,
   CommentThread,
   CommentThreadList,
   CommentThreadRef,
@@ -23,8 +29,12 @@ import type {
   DeletedComment,
   EditCommentInput,
   ListCommentThreadsInput,
+  MarkCommentsReadInput,
+  MarkCommentThreadReadInput,
+  MarkCommentUnreadInput,
   OpenCommentCounts,
   ReplyToCommentThreadInput,
+  UnreadComments,
 } from "@repo/sdk";
 
 export function toGetCommentAuthorQuery(): GetCommentAuthorQuery {
@@ -159,4 +169,53 @@ export function toOpenCommentCounts(
       open: count.open,
     })),
   };
+}
+
+export function toListUnreadCommentsQuery(): ListUnreadCommentsQuery {
+  return new ListUnreadCommentsQuery();
+}
+
+export function toMarkCommentThreadReadCommand(
+  input: MarkCommentThreadReadInput,
+): MarkCommentThreadReadCommand {
+  return new MarkCommentThreadReadCommand({
+    threadId: input.threadId,
+    upTo: input.upTo,
+  });
+}
+
+export function toMarkCommentUnreadCommand(
+  input: MarkCommentUnreadInput,
+): MarkCommentUnreadCommand {
+  return new MarkCommentUnreadCommand({
+    threadId: input.threadId,
+    commentId: input.commentId,
+  });
+}
+
+export function toMarkCommentsReadCommand(
+  input: MarkCommentsReadInput,
+): MarkCommentsReadCommand {
+  return new MarkCommentsReadCommand({
+    taskId: input.taskId,
+    path: input.path,
+  });
+}
+
+export function toUnreadComments(
+  unread: ListUnreadCommentsResponseDto,
+): UnreadComments {
+  return {
+    threads: unread.threads.map((thread) => ({
+      threadId: thread.threadId,
+      taskId: thread.taskId,
+      path: thread.path,
+      unread: thread.unread,
+      firstUnreadId: thread.firstUnreadId,
+    })),
+  };
+}
+
+export function toCommentReadDone(_done: void): CommentReadDone {
+  return null;
 }

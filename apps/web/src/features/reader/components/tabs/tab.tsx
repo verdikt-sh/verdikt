@@ -11,6 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { UnreadDot } from "~/components/unread-dot";
 import { TabMenu } from "~/features/reader/components/tabs/tab-menu";
 import { fileName, iconKindOf } from "~/features/reader/lib/file-path";
 
@@ -23,6 +24,7 @@ type TabProps = TabGestures & {
   path: string;
   shown: boolean;
   lifted: boolean;
+  unread: boolean;
   onPointerDown: (event: React.PointerEvent) => void;
 };
 
@@ -30,6 +32,7 @@ export function Tab({
   path,
   shown,
   lifted,
+  unread,
   onPointerDown,
   onClose,
   onOpenFullPage,
@@ -73,21 +76,30 @@ export function Tab({
           </TooltipTrigger>
           <TooltipContent>{path}</TooltipContent>
         </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <TabStripClose
-              shown={shown}
-              aria-label={`Close ${name}`}
-              onClick={() => {
-                onClose(path);
-              }}
+        <span className="relative flex shrink-0 items-center justify-center">
+          {unread && (
+            <UnreadDot
+              role="img"
+              aria-label="Unread comments"
+              className="pointer-events-none absolute group-hover/tab:opacity-0"
             />
-          </TooltipTrigger>
-          <TooltipContent>
-            <span>Close tab</span>
-            {shown && <ShortcutHint id="close-tab" />}
-          </TooltipContent>
-        </Tooltip>
+          )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <TabStripClose
+                shown={shown && !unread}
+                aria-label={`Close ${name}`}
+                onClick={() => {
+                  onClose(path);
+                }}
+              />
+            </TooltipTrigger>
+            <TooltipContent>
+              <span>Close tab</span>
+              {shown && <ShortcutHint id="close-tab" />}
+            </TooltipContent>
+          </Tooltip>
+        </span>
       </TabStripTab>
     </TabMenu>
   );

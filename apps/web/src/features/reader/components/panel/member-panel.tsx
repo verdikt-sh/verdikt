@@ -1,5 +1,6 @@
 import type { MemberDocument } from "@repo/sdk";
 
+import { useUnreadCommentsByPath } from "~/api/comment.queries";
 import { useMemberTask } from "~/api/member-task.queries";
 import { useSyncMode } from "~/api/sync.queries";
 import { useTaskList } from "~/api/task.queries";
@@ -90,6 +91,7 @@ function MemberTaskPanel({
   const view = memberTask.data ?? null;
   const shown = view === null ? state : tabsWithin(state, view.documents);
   const focusOnShow = useTabPanel(shown, actions);
+  const unreadComments = useUnreadCommentsByPath(taskId);
   const branch = useShownBranch(view?.task.branch ?? null);
   useRereadMemberDocuments({ taskId, documents: view?.documents ?? null });
 
@@ -128,6 +130,7 @@ function MemberTaskPanel({
           <TabBar
             tabs={shown.tabs}
             doc={doc}
+            unreadComments={unreadComments}
             onClose={actions.close}
             onMove={actions.move}
             onOpenFullPage={actions.showFullPage}

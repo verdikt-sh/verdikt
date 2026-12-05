@@ -807,6 +807,7 @@ test("on a real server, a picked-up task's menu turns its session off and puts i
           await row.click({ button: "right" });
           await expect(rowMenu(page).getByRole("menuitem")).toHaveText([
             "Turn off",
+            "Mark comments as read",
             "Put down",
           ]);
           await expect(menuItem(page, "Turn off")).toBeDisabled();

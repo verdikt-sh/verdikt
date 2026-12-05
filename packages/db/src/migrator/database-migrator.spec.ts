@@ -583,6 +583,56 @@ describe("DatabaseMigrator", () => {
       await expect(insert("task-2")).rejects.toThrow(/UNIQUE/u);
     });
 
+    it("creates the read marks of comment threads as a STRICT table, and marks every comment already there as read", async () => {
+      const beforeTheMarks = Object.fromEntries(
+        Object.entries(sqliteMigrations).filter(
+          ([name]) => name <= "0042-pull-member-task-state",
+        ),
+      );
+      await new DatabaseMigrator(db, beforeTheMarks).migrateToLatest();
+      const comment = (table: string, id: string, threadId: string) =>
+        sql`insert into ${sql.table(table)} (id, org_id, owner, thread_id, body, created_at, updated_at) values (${id}, 'org-1', 'me', ${threadId}, 'Why?', 'a', 'b')`.execute(
+          db,
+        );
+      await comment("comment", "0190a3c2-0000-7000-8000-000000000001", "t-1");
+      await comment(
+        "member_comment",
+        "0190a3c2-0000-7000-8000-000000000003",
+        "t-1",
+      );
+      await comment("comment", "0190a3c2-0000-7000-8000-000000000002", "t-1");
+      await comment(
+        "member_comment",
+        "0190a3c2-0000-7000-8000-000000000004",
+        "t-2",
+      );
+
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+      const { rows } = await sql<{
+        strict: number;
+      }>`select strict from pragma_table_list where name = 'comment_read_mark'`.execute(
+        db,
+      );
+      expect(rows).toEqual([{ strict: 1 }]);
+      await expect(
+        db
+          .selectFrom("comment_read_mark")
+          .select(["thread_id", "comment_id"])
+          .orderBy("thread_id")
+          .execute(),
+      ).resolves.toEqual([
+        {
+          thread_id: "t-1",
+          comment_id: "0190a3c2-0000-7000-8000-000000000003",
+        },
+        {
+          thread_id: "t-2",
+          comment_id: "0190a3c2-0000-7000-8000-000000000004",
+        },
+      ]);
+    });
+
     it("keeps the old table untouched when the rebuild fails halfway", async () => {
       await new DatabaseMigrator(db, {
         "0001-create-preference": createPreference,

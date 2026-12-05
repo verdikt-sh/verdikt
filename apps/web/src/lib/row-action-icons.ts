@@ -1,6 +1,7 @@
 import {
   Archive,
   ArrowDownToLine,
+  CheckCheck,
   CircleDot,
   Copy,
   type LucideIcon,
@@ -23,6 +24,7 @@ const ICONS: Record<RowActionId, LucideIcon> = {
   pin: Pin,
   rename: Pencil,
   "mark-unread": CircleDot,
+  "mark-comments-read": CheckCheck,
   "copy-branch": Copy,
   archive: Archive,
   "put-down": ArrowDownToLine,

@@ -187,6 +187,28 @@ describe("comment threads over the host router", () => {
     expect(reopened).toEqual({ ...edited, resolvedAt: null });
   });
 
+  it("lists no unread comment on my own thread, and takes the read marks without an answer", async () => {
+    await client.comment.createThread(OPENING);
+
+    const read = await client.comment.markRead({
+      threadId: THREAD_ID,
+      upTo: FIRST_ID,
+    });
+    const unread = await client.comment.markUnread({
+      threadId: THREAD_ID,
+      commentId: FIRST_ID,
+    });
+    const allRead = await client.comment.markAllRead({
+      taskId: TASK_ID,
+      path: null,
+    });
+
+    expect([read, unread, allRead]).toEqual([null, null, null]);
+    await expect(client.comment.listUnread()).resolves.toEqual({
+      threads: [],
+    });
+  });
+
   it("keeps a deleted comment emptied while a reply follows it, and drops the thread with its last comment", async () => {
     await client.comment.createThread(OPENING);
     await client.comment.reply({

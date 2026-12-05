@@ -335,6 +335,7 @@ function sourceComments(
       { id: "t3", line: 4, columns: null, exact: "4" },
     ],
     selected: null,
+    unread: new Set(),
     outdated: false,
     onSelect: () => undefined,
     onHost: () => undefined,
@@ -405,6 +406,24 @@ it("keeps the gutter narrow when no thread is placed", () => {
     />,
   );
   expect(leads()).toBe(0);
+});
+
+it("fills the counter of a line that holds an unread thread with the brand colour", () => {
+  render(
+    <CodeReader
+      document={documentOf(numbered(6))}
+      language={null}
+      lines={null}
+      comments={sourceComments({ unread: new Set(["t3"]) })}
+    />,
+  );
+
+  expect(
+    screen.getByRole("button", { name: "2 comments on line 4, unread" }),
+  ).toHaveAttribute("data-unread");
+  expect(
+    screen.getByRole("button", { name: "1 comment on line 2" }),
+  ).not.toHaveAttribute("data-unread");
 });
 
 it("toggles the first thread of a line from its counter", () => {

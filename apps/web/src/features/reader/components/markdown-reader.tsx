@@ -33,6 +33,8 @@ type MarkdownReaderProps = {
   comments?: ReaderComments | undefined;
 };
 
+const NONE_UNREAD: ReadonlySet<string> = new Set();
+
 function SourceInstead({
   document,
   lines,
@@ -91,6 +93,7 @@ function sourceCommentsOf({
   return {
     marks,
     selected: comments.selected,
+    unread: comments.unread,
     outdated: lost ? comments.threads.length > 0 : comments.outdated,
     onSelect: comments.onSelect,
     onHost: comments.onHost,
@@ -104,6 +107,7 @@ function sourceCommentsOf({
 function viewCommentsOf(comments: ReaderComments | undefined) {
   return {
     selected: comments?.selected ?? null,
+    unread: comments?.unread ?? NONE_UNREAD,
     draft: comments?.draft ?? null,
     onSelect: comments?.onSelect ?? null,
     onCapture: comments?.onCapture ?? null,

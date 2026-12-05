@@ -42,6 +42,7 @@ import * as addPickedUpTaskFolder from "@repo/db/sqlite/migrations/0040-add-pick
 import * as shareMemberTaskState from "@repo/db/sqlite/migrations/0041-share-member-task-state";
 import * as pullMemberTaskState from "@repo/db/sqlite/migrations/0042-pull-member-task-state";
 import * as createNotifiedCommentCursor from "@repo/db/sqlite/migrations/0043-create-notified-comment-cursor";
+import * as createCommentReadMark from "@repo/db/sqlite/migrations/0044-create-comment-read-mark";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -87,4 +88,5 @@ export const sqliteMigrations: Migrations = {
   "0041-share-member-task-state": shareMemberTaskState,
   "0042-pull-member-task-state": pullMemberTaskState,
   "0043-create-notified-comment-cursor": createNotifiedCommentCursor,
+  "0044-create-comment-read-mark": createCommentReadMark,
 };

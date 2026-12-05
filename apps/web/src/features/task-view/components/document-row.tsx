@@ -12,6 +12,7 @@ type DocumentRowProps = {
   position: number;
   count: number;
   openComments: number;
+  unreadComments: number;
 };
 
 export function DocumentRow({
@@ -22,6 +23,7 @@ export function DocumentRow({
   position,
   count,
   openComments,
+  unreadComments,
 }: DocumentRowProps) {
   return (
     <div
@@ -49,7 +51,7 @@ export function DocumentRow({
           </div>
           <div className="truncate text-row-muted">{document.excerpt}</div>
         </div>
-        <OpenCommentCount count={openComments} />
+        <OpenCommentCount count={openComments} unread={unreadComments} />
         <span className="shrink-0 text-detail-muted">{age}</span>
       </TabLink>
     </div>

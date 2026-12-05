@@ -17,6 +17,7 @@ const READY: RowContext = {
   shownSessionId: null,
   statusOf: (listed) => listed.status,
   runningOf: () => undefined,
+  unreadCommentsOf: () => 0,
   surface: "row-menu",
   openIn: null,
 };
@@ -47,6 +48,14 @@ const PALETTE: RowContext = {
   surface: "command-menu",
   openIn: OPEN_IN,
   shownSessionId: SESSION_ID,
+};
+
+const MARK_COMMENTS_READ = {
+  id: "mark-comments-read",
+  label: "Mark comments as read",
+  shortcut: null,
+  disabled: true,
+  detail: null,
 };
 
 const ARCHIVE = {
@@ -121,6 +130,7 @@ it("offers a task Turn off, Pin, Rename then Archive, in the mockup's order", ()
       disabled: false,
       detail: null,
     },
+    MARK_COMMENTS_READ,
     ARCHIVE,
   ]);
 });
@@ -128,13 +138,42 @@ it("offers a task Turn off, Pin, Rename then Archive, in the mockup's order", ()
 it("offers Unpin for a pinned task", () => {
   expect(
     labels(rowActions({ kind: "task", task: task({ pinned: true }) }, READY)),
-  ).toEqual(["Turn off", "Unpin", "Rename", "Archive"]);
+  ).toEqual([
+    "Turn off",
+    "Unpin",
+    "Rename",
+    "Mark comments as read",
+    "Archive",
+  ]);
 });
 
 it("offers Turn on for a task that is off", () => {
   expect(
     labels(rowActions({ kind: "task", task: task({ state: "off" }) }, READY)),
-  ).toEqual(["Turn on", "Pin", "Rename", "Archive"]);
+  ).toEqual(["Turn on", "Pin", "Rename", "Mark comments as read", "Archive"]);
+});
+
+it("offers Mark comments as read on a task row only, greyed out while none is unread", () => {
+  const mark = (taskId: string, unread: number) =>
+    rowActions(
+      { kind: "task", task: task() },
+      { ...READY, unreadCommentsOf: (id) => (id === taskId ? unread : 0) },
+    ).find((action) => action.id === "mark-comments-read");
+
+  expect(mark(task().id, 3)?.disabled).toBe(false);
+  expect(mark(task().id, 0)?.disabled).toBe(true);
+  expect(
+    rowActions(
+      { kind: "task", task: task() },
+      { ...READY, surface: "command-menu", unreadCommentsOf: () => 3 },
+    ).map((action) => action.id),
+  ).not.toContain("mark-comments-read");
+  expect(
+    rowActions(
+      { kind: "session", task: task(), session: session() },
+      { ...READY, unreadCommentsOf: () => 3 },
+    ).map((action) => action.id),
+  ).not.toContain("mark-comments-read");
 });
 
 it("offers Resume for a paused task, whose launch is stopped, and Turn off while it runs or before any reading", () => {
@@ -173,7 +212,7 @@ it("offers Turn off next to Resume for a paused task, so its teardown can still 
         { ...READY, runningOf: () => "stopped" },
       ),
     ),
-  ).toEqual(["Turn on", "Pin", "Rename", "Archive"]);
+  ).toEqual(["Turn on", "Pin", "Rename", "Mark comments as read", "Archive"]);
 });
 
 it("offers Turn off, not Turn on, for a task whose worktree is being created", () => {
@@ -189,7 +228,7 @@ it("offers Turn off, not Turn on, for a task whose worktree is being created", (
         { ...READY, runningOf: () => "stopped" },
       ),
     ),
-  ).toEqual(["Turn off", "Pin", "Rename"]);
+  ).toEqual(["Turn off", "Pin", "Rename", "Mark comments as read"]);
 });
 
 it("offers a session Turn off, Rename, Mark as unread then Archive session, and no Pin, even in a pinned task", () => {
@@ -269,9 +308,12 @@ it("greys Resume out when the agent cannot start, as the session bar does", () =
   ).toBe(true);
 });
 
-it("keeps Turn off, Pin, Rename, Mark as unread and both archives when the agent cannot start", () => {
+it("keeps Turn off, Pin, Rename, both marks and both archives when the agent cannot start", () => {
   const actions = [
-    ...rowActions({ kind: "task", task: task() }, BLOCKED),
+    ...rowActions(
+      { kind: "task", task: task() },
+      { ...BLOCKED, unreadCommentsOf: () => 1 },
+    ),
     ...rowActions(
       { kind: "session", task: task(), session: session() },
       BLOCKED,
@@ -279,6 +321,7 @@ it("keeps Turn off, Pin, Rename, Mark as unread and both archives when the agent
   ];
 
   expect(actions.map((action) => action.disabled)).toEqual([
+    false,
     false,
     false,
     false,
@@ -371,7 +414,7 @@ describe("a picked-up task", () => {
         { kind: "task", task: pickedUp },
         { ...READY, shownSessionId: SESSION_ID },
       ),
-    ).toEqual([TURN_OFF, PUT_DOWN]);
+    ).toEqual([TURN_OFF, MARK_COMMENTS_READ, PUT_DOWN]);
   });
 
   it("offers Turn off disabled when none of its sessions is on", () => {
@@ -381,6 +424,7 @@ describe("a picked-up task", () => {
     });
     expect(rowActions({ kind: "task", task: allOff }, READY)).toEqual([
       { ...TURN_OFF, disabled: true },
+      MARK_COMMENTS_READ,
       PUT_DOWN,
     ]);
     expect(

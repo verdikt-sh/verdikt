@@ -179,12 +179,14 @@ function anchorRequests(): number {
 
 function commentsOf({
   selected,
+  unread = new Set(),
   onSelect = () => undefined,
   onHost = () => undefined,
   outdated = false,
   onEnd = () => undefined,
 }: {
   selected: string | null;
+  unread?: ReadonlySet<string>;
   onSelect?: (threadId: string | null) => void;
   onHost?: (under: HTMLElement | null) => void;
   outdated?: boolean;
@@ -193,6 +195,7 @@ function commentsOf({
   return {
     threads: THREADS,
     selected,
+    unread,
     draft: null,
     sent: null,
     onSelect,
@@ -277,6 +280,22 @@ describe("comments in the rendered reader", () => {
     ).toBe(true);
     expect(before(unitRoot("const x"), change)).toBe(true);
     expect(unitRoot("router.use")).not.toContainElement(change ?? null);
+  });
+
+  it("fills the counter of a unit that holds an unread thread with the brand colour", async () => {
+    const reader = await readerOf();
+    render(reader(commentsOf({ selected: null, unread: new Set(["short"]) })));
+
+    const unread = await screen.findByRole("button", {
+      name: "2 comments on this passage, unread",
+    });
+    expect(unread).toHaveAttribute("data-unread");
+    expect(unread).toHaveClass("bg-brand");
+    for (const read of screen.getAllByRole("button", {
+      name: "1 comment on this passage",
+    })) {
+      expect(read).not.toHaveAttribute("data-unread");
+    }
   });
 
   it("opens the first thread of a unit from its counter, and closes it", async () => {

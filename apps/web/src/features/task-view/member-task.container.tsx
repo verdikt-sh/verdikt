@@ -2,6 +2,7 @@ import { useParams, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useUnreadCommentsByPath } from "~/api/comment.queries";
 import { type MemberTask, useMemberTask } from "~/api/member-task.queries";
 import { useSyncMode } from "~/api/sync.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -90,6 +91,7 @@ function MemberTaskPage({
     from: ROUTE,
     select: (search) => documentViewOf(search),
   });
+  const unreadComments = useUnreadCommentsByPath(view.task.taskId);
   const now = useNow();
   const agentLaunchBlock = useAgentLaunchBlock();
   const [scroll, setScroll] = useState<HTMLElement | null>(null);
@@ -110,6 +112,7 @@ function MemberTaskPage({
               scrollParent={scroll}
               taskTitle={view.task.title}
               readAt={now}
+              unreadComments={unreadComments}
             />
           }
           aside={

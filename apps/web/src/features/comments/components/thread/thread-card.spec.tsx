@@ -66,6 +66,8 @@ function cardOf({
   onResolve = () => undefined,
   onEdit = () => undefined,
   onDelete = () => undefined,
+  onMarkUnread = () => undefined,
+  newFrom = null,
   thread = DISCUSSED,
 }: {
   docKey?: string;
@@ -77,6 +79,8 @@ function cardOf({
   onResolve?: () => void;
   onEdit?: (edit: EditedBody) => void;
   onDelete?: (commentId: string) => void;
+  onMarkUnread?: (commentId: string) => void;
+  newFrom?: string | null;
   thread?: CommentThread;
 }) {
   return (
@@ -94,8 +98,18 @@ function cardOf({
         onResolve={onResolve}
         onEdit={onEdit}
         onDelete={onDelete}
+        newFrom={newFrom}
+        onMarkUnread={onMarkUnread}
       />
     </TooltipProvider>
+  );
+}
+
+function follows(later: Node, earlier: Node): boolean {
+  return (
+    (earlier.compareDocumentPosition(later) &
+      Node.DOCUMENT_POSITION_FOLLOWING) !==
+    0
   );
 }
 
@@ -603,4 +617,50 @@ it("keeps a collapsed card's links as text, so Tab never lands under its cover",
 
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
   expect(screen.getByText("the spec").tagName).toBe("SPAN");
+});
+
+it("draws a New line above the first comment I have not read, in an open thread only", () => {
+  const { rerender } = render(cardOf({ expanded: false, newFrom: "c2" }));
+  expect(
+    screen.queryByRole("separator", { name: "Unread comments" }),
+  ).not.toBeInTheDocument();
+
+  rerender(cardOf({ expanded: true, newFrom: "c2" }));
+
+  const line = screen.getByRole("separator", { name: "Unread comments" });
+  expect(line).toHaveTextContent("New");
+  expect(follows(line, screen.getByText("Is this right?"))).toBe(true);
+  expect(follows(screen.getByText("Yes"), line)).toBe(true);
+});
+
+it("draws no New line once the thread is read", () => {
+  render(cardOf({ expanded: true }));
+
+  expect(
+    screen.queryByRole("separator", { name: "Unread comments" }),
+  ).not.toBeInTheDocument();
+});
+
+it("marks the thread unread from a comment someone else wrote, on a right click", async () => {
+  const onMarkUnread = vi.fn<(commentId: string) => void>();
+  render(cardOf({ expanded: true, onMarkUnread }));
+
+  fireEvent.contextMenu(screen.getByText("Yes"));
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Mark as unread" }),
+  );
+
+  expect(onMarkUnread).toHaveBeenCalledExactlyOnceWith("c2");
+});
+
+it("greys out Mark as unread on my own comment", async () => {
+  const onMarkUnread = vi.fn<(commentId: string) => void>();
+  render(cardOf({ expanded: true, onMarkUnread }));
+
+  fireEvent.contextMenu(screen.getByText("Is this right?"));
+  const item = await screen.findByRole("menuitem", { name: "Mark as unread" });
+  expect(item).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(item);
+
+  expect(onMarkUnread).not.toHaveBeenCalled();
 });

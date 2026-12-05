@@ -1,5 +1,6 @@
 import type { Document, FileRead } from "@repo/sdk";
 
+import { useUnreadCommentsByPath } from "~/api/comment.queries";
 import { useDocumentList, useDocumentListReadAt } from "~/api/document.queries";
 import { useTaskList } from "~/api/task.queries";
 import { PanelPortal } from "~/components/app-shell/panel-slot";
@@ -122,6 +123,7 @@ export function Panel() {
   });
   const { taskId, doc, full } = state;
   const focusOnShow = useTabPanel(state, actions);
+  const unreadComments = useUnreadCommentsByPath(taskId ?? "");
   const links = useReaderLinks({
     taskId: taskId ?? "",
     documents: files.documents ?? NO_DOCUMENTS,
@@ -150,6 +152,7 @@ export function Panel() {
               <TabBar
                 tabs={state.tabs}
                 doc={doc}
+                unreadComments={unreadComments}
                 onClose={actions.close}
                 onMove={actions.move}
                 onOpenFullPage={actions.showFullPage}
