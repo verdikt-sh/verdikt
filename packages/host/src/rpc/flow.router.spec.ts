@@ -15,6 +15,7 @@ import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { fakeFlowDiskOf, FAKE_HOME } from "@repo/core/test-utils/flow-testing";
+import { fakeOpenInOf } from "@repo/core/test-utils/open-in-testing";
 import { fakeSkillDiskOf } from "@repo/core/test-utils/skill-testing";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
 import { HostModule } from "@repo/host/host.module";
@@ -219,57 +220,58 @@ describe("the flow routes", () => {
     });
   });
 
-  it("creates a flow, edits it, and tells the catalog watchers", async () => {
-    const controller = new AbortController();
-    const stream = await client.flow.watchCatalog(undefined, {
-      signal: controller.signal,
-    });
-    const changes = stream[Symbol.asyncIterator]();
-
-    const { id } = await client.flow.create();
-    await expect(changes.next()).resolves.toEqual({ done: false, value: {} });
-    await client.flow.edit({
-      id,
-      edit: { kind: "addStep", skill: "research" },
-    });
-    const renamed = await client.flow.edit({
-      id,
-      edit: { kind: "rename", name: "review" },
-    });
-
-    expect(id).toBe("personal::new-flow");
-    expect(renamed).toEqual(
+  it("reads a flow, its edit address on GitHub when its repo is cloned from there, and opens its file in the default editor", async () => {
+    await expect(client.flow.get({ id: "personal::solo" })).resolves.toEqual(
       expect.objectContaining({
-        id: "personal::review",
-        editable: true,
+        id: "personal::solo",
         editUrl: null,
-        path: "~/.verdikt/flows/review.yaml",
+        path: "~/.verdikt/flows/solo.yaml",
         defaults: { model: null, effort: null, permissions: null },
         steps: [
           {
-            skill: "research",
+            skill: "deploy",
             description: null,
             transition: "waits",
             model: null,
             effort: null,
-            problem: null,
+            problem: "Step 1 calls /deploy, a skill this repo does not have.",
           },
         ],
       }),
     );
-    await expect(client.flow.get({ id })).resolves.toBeNull();
-    controller.abort();
+    fakeTaskCreationOf(app).git.addRepository({
+      root: ROOT,
+      userName: "Ada Lovelace",
+      originUrl: "git@github.com:northwind/platform.git",
+      originHead: "origin/main",
+    });
+    await expect(
+      client.flow.get({ id: `project:${ROOT}:ship` }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        editUrl:
+          "https://github.com/northwind/platform/blob/main/.verdikt/flows/ship.yaml",
+      }),
+    );
+
+    await expect(client.flow.open({ id: "personal::solo" })).resolves.toEqual({
+      name: "Finder",
+      shown: "~/.verdikt/flows/solo.yaml",
+    });
+    expect(fakeOpenInOf(app).launcher.plans).toEqual([
+      expect.objectContaining({
+        args: [`${FAKE_HOME}/.verdikt/flows/solo.yaml`],
+      }),
+    ]);
   });
 
   it("asks for a fetch of the organisation plugin and answers at once", async () => {
     await expect(client.organisationPlugin.refresh()).resolves.toBeNull();
   });
 
-  it("refuses a name another flow of its folder already has", async () => {
-    const { id } = await client.flow.create();
-
+  it("refuses to open a flow the catalog does not know", async () => {
     await expect(
-      client.flow.edit({ id, edit: { kind: "rename", name: "solo" } }),
-    ).rejects.toMatchObject({ code: "FLOW.NAME_TAKEN" });
+      client.flow.open({ id: "personal::gone" }),
+    ).rejects.toMatchObject({ code: "FLOW.NOT_FOUND" });
   });
 });

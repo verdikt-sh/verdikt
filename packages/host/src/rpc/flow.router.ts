@@ -1,13 +1,10 @@
 import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
-  toCreatedFlow,
-  toCreateFlowCommand,
-  toEditFlowCommand,
-  toFlowDetail,
   toFlowDetailRead,
   toFlowGroups,
   toFlowList,
+  toFlowOpened,
   toFlowRun,
   toFlowRunRead,
   toGetFlowQuery,
@@ -15,6 +12,7 @@ import {
   toListFlowGroupsQuery,
   toListFlowsQuery,
   toNextStepCommand,
+  toOpenFlowCommand,
 } from "@repo/host/rpc/mappers/flow.mapper";
 import { hostContract } from "@repo/sdk";
 
@@ -39,11 +37,8 @@ export const flowRouter = {
   get: os.flow.get.handler(async ({ context, input }) =>
     toFlowDetailRead(await context.queryBus.execute(toGetFlowQuery(input))),
   ),
-  create: os.flow.create.handler(async ({ context }) =>
-    toCreatedFlow(await context.commandBus.execute(toCreateFlowCommand())),
-  ),
-  edit: os.flow.edit.handler(async ({ context, input }) =>
-    toFlowDetail(await context.commandBus.execute(toEditFlowCommand(input))),
+  open: os.flow.open.handler(async ({ context, input }) =>
+    toFlowOpened(await context.commandBus.execute(toOpenFlowCommand(input))),
   ),
   watchCatalog: os.flow.watchCatalog.handler(({ context, signal }) =>
     context.flows.watchCatalog({ signal }),

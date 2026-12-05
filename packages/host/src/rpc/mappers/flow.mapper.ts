@@ -1,7 +1,6 @@
-import { CreateFlowCommand } from "@repo/core/modules/flow/commands/create-flow/create-flow.command";
-import type { CreateFlowResponseDto } from "@repo/core/modules/flow/commands/create-flow/create-flow.response.dto";
-import { EditFlowCommand } from "@repo/core/modules/flow/commands/edit-flow/edit-flow.command";
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
+import { OpenFlowCommand } from "@repo/core/modules/flow/commands/open-flow/open-flow.command";
+import type { OpenFlowResponseDto } from "@repo/core/modules/flow/commands/open-flow/open-flow.response.dto";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import type { FlowRunResponseDto } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.response.dto";
 import { GetFlowQuery } from "@repo/core/modules/flow/queries/get-flow/get-flow.query";
@@ -11,14 +10,12 @@ import type { ListFlowGroupsResponseDto } from "@repo/core/modules/flow/queries/
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
 import type { ListFlowsResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
 import type {
-  CreatedFlow,
-  EditFlowInput,
   FlowDefaults,
-  FlowDetail,
   FlowDetailRead,
   FlowGroups,
   FlowIdInput,
   FlowList,
+  FlowOpened,
   FlowRun,
   FlowRunInput,
   FlowRunRead,
@@ -87,12 +84,12 @@ export function toGetFlowQuery(input: FlowIdInput): GetFlowQuery {
   return new GetFlowQuery({ id: input.id });
 }
 
-export function toCreateFlowCommand(): CreateFlowCommand {
-  return new CreateFlowCommand();
+export function toOpenFlowCommand(input: FlowIdInput): OpenFlowCommand {
+  return new OpenFlowCommand({ id: input.id });
 }
 
-export function toEditFlowCommand(input: EditFlowInput): EditFlowCommand {
-  return new EditFlowCommand({ id: input.id, edit: input.edit });
+export function toFlowOpened(opened: OpenFlowResponseDto): FlowOpened {
+  return { name: opened.name, shown: opened.shown };
 }
 
 export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
@@ -118,10 +115,6 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
   };
 }
 
-export function toCreatedFlow(created: CreateFlowResponseDto): CreatedFlow {
-  return { id: created.id };
-}
-
 export function toFlowDefaults(
   defaults: FlowDetailResponseDto["defaults"],
 ): FlowDefaults {
@@ -145,36 +138,10 @@ export function toFlowStep(
   };
 }
 
-export function toFlowDetail(flow: FlowDetailResponseDto): FlowDetail {
-  return {
-    id: flow.id,
-    token: flow.token,
-    name: flow.name,
-    description: flow.description,
-    level: flow.level,
-    repoPath: flow.repoPath,
-    stepCount: flow.stepCount,
-    launchable: flow.launchable,
-    problem: flow.problem,
-    editable: flow.editable,
-    editUrl: flow.editUrl,
-    label: flow.label,
-    path: flow.path,
-    defaults: toFlowDefaults(flow.defaults),
-    steps: flow.steps.map(toFlowStep),
-    allowedSkills: flow.allowedSkills.map(({ name, description }) => ({
-      name,
-      description,
-    })),
-  };
-}
-
 export function toFlowDetailRead(
   flow: FlowDetailResponseDto | null,
 ): FlowDetailRead {
-  if (flow === null) {
-    return null;
-  }
+  if (flow === null) return null;
   return {
     id: flow.id,
     token: flow.token,
@@ -185,15 +152,10 @@ export function toFlowDetailRead(
     stepCount: flow.stepCount,
     launchable: flow.launchable,
     problem: flow.problem,
-    editable: flow.editable,
     editUrl: flow.editUrl,
     label: flow.label,
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),
     steps: flow.steps.map(toFlowStep),
-    allowedSkills: flow.allowedSkills.map(({ name, description }) => ({
-      name,
-      description,
-    })),
   };
 }

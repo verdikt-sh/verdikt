@@ -29,7 +29,6 @@ type ChoiceMenuProps<Value extends string> = {
   onChoose: (value: Value) => void;
   extras?: readonly { label: string; onSelect: () => void }[];
   more?: { label: string; choices: readonly Choice<Value>[] };
-  chevron?: boolean;
 };
 
 function ChoiceItem<Value extends string>({
@@ -88,7 +87,6 @@ export function ChoiceMenu<Value extends string>({
   onChoose,
   extras = [],
   more,
-  chevron = true,
 }: ChoiceMenuProps<Value>) {
   const older = more?.choices ?? [];
   const listed =
@@ -118,13 +116,11 @@ export function ChoiceMenu<Value extends string>({
           <span className="text-foreground">
             {current?.label ?? placeholder}
           </span>
-          {chevron && (
-            <ChevronDown
-              aria-hidden="true"
-              data-icon="inline-end"
-              className="size-3 opacity-60"
-            />
-          )}
+          <ChevronDown
+            aria-hidden="true"
+            data-icon="inline-end"
+            className="size-3 opacity-60"
+          />
         </TriggerLeavingConfirm>
       </DropdownMenuTrigger>
       <DropdownMenuContent

@@ -14,17 +14,10 @@ export interface FlowStepResponseDto {
   problem: string | null;
 }
 
-export interface AllowedSkillResponseDto {
-  name: string;
-  description: string | null;
-}
-
 export interface FlowDetailResponseDto extends FlowSummaryResponseDto {
-  editable: boolean;
   editUrl: string | null;
   label: string;
   path: string;
   defaults: FlowDefaults;
   steps: FlowStepResponseDto[];
-  allowedSkills: AllowedSkillResponseDto[];
 }

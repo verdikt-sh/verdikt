@@ -1,11 +1,4 @@
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  realpath,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -16,7 +9,6 @@ import {
 } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import type { FlowDiskPort } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
-import { FlowNameTakenException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -25,7 +17,6 @@ interface Disk {
   root: string;
   home: string;
   write: (flowsFolder: string, files: readonly FlowText[]) => Promise<void>;
-  text: (flowsFolder: string, name: string) => Promise<string | null>;
   close: () => Promise<void>;
 }
 
@@ -41,8 +32,6 @@ async function realDisk(): Promise<Disk> {
         await writeFile(join(flowsFolder, `${name}.yaml`), text);
       }
     },
-    text: (flowsFolder, name) =>
-      readFile(join(flowsFolder, `${name}.yaml`), "utf8").catch(() => null),
     close: () => rm(root, { recursive: true, force: true }),
   };
 }
@@ -57,8 +46,6 @@ function fakeDisk(): Promise<Disk> {
       port.put(flowsFolder, files);
       return Promise.resolve();
     },
-    text: (flowsFolder, name) =>
-      Promise.resolve(port.textOf(flowsFolder, name)),
     close: () => Promise.resolve(),
   });
 }
@@ -73,17 +60,6 @@ const SHIP_FEATURE = [
   "    effort: high",
   "  - skill: implement",
   "  - bash: pnpm test",
-  "",
-].join("\n");
-
-const COMMENTED = [
-  "# How we ship",
-  "description: Draft # shown in the list",
-  "model: opus",
-  "steps:",
-  "  # first, look around",
-  "  - skill: research",
-  "  - skill: implement",
   "",
 ].join("\n");
 
@@ -186,152 +162,6 @@ describe.each([
           steps: [],
         },
       },
-    ]);
-  });
-  it("writes an edit to a flow and keeps its comments and the order of its keys", async () => {
-    const flows = join(disk.root, "flows");
-    await disk.write(flows, [{ name: "commented", text: COMMENTED }]);
-    const file = { folder: flows, name: "commented" };
-
-    await disk.port.write(file, { kind: "describe", description: "Ship it" });
-    await disk.port.write(file, {
-      kind: "setTransition",
-      index: 0,
-      transition: "goes-on",
-    });
-    await disk.port.write(file, { kind: "addStep", skill: "review" });
-
-    await expect(disk.text(flows, "commented")).resolves.toBe(
-      [
-        "# How we ship",
-        "description: Ship it # shown in the list",
-        "model: opus",
-        "steps:",
-        "  # first, look around",
-        "  - skill: research",
-        "    then: goes-on",
-        "  - skill: implement",
-        "  - skill: review",
-        "",
-      ].join("\n"),
-    );
-  });
-
-  it("writes the defaults, a step's own settings and a removed step", async () => {
-    const flows = join(disk.root, "flows");
-    await disk.write(flows, [{ name: "commented", text: COMMENTED }]);
-    const file = { folder: flows, name: "commented" };
-
-    await disk.port.write(file, {
-      kind: "setDefaults",
-      defaults: { model: null, effort: "high", permissions: "default" },
-    });
-    await disk.port.write(file, {
-      kind: "setStep",
-      index: 1,
-      model: "sonnet",
-      effort: "low",
-    });
-    await disk.port.write(file, { kind: "removeStep", index: 0 });
-    await disk.port.write(file, { kind: "describe", description: null });
-
-    const [read] = await disk.port.files(flows);
-    expect(read?.definition).toEqual({
-      description: null,
-      model: null,
-      effort: "high",
-      permissions: "default",
-      steps: [
-        {
-          kind: "skill",
-          skill: "implement",
-          transition: "waits",
-          model: "sonnet",
-          effort: "low",
-        },
-      ],
-    });
-  });
-
-  it("writes a step's settings back to inherited by removing them", async () => {
-    const flows = join(disk.root, "flows");
-    await disk.write(flows, [
-      { name: "own", text: "steps:\n  - skill: research\n    model: opus\n" },
-    ]);
-
-    await disk.port.write(
-      { folder: flows, name: "own" },
-      { kind: "setStep", index: 0, model: null, effort: null },
-    );
-
-    await expect(disk.text(flows, "own")).resolves.toBe(
-      "steps:\n  - skill: research\n",
-    );
-  });
-
-  it("adds the first step to a flow with none", async () => {
-    const flows = join(disk.root, "flows");
-    await disk.write(flows, [{ name: "empty", text: "" }]);
-
-    await disk.port.write(
-      { folder: flows, name: "empty" },
-      { kind: "addStep", skill: "research" },
-    );
-
-    const [read] = await disk.port.files(flows);
-    expect(read?.definition?.steps).toEqual([
-      {
-        kind: "skill",
-        skill: "research",
-        transition: "waits",
-        model: null,
-        effort: null,
-      },
-    ]);
-  });
-
-  it("renames a flow by moving its file", async () => {
-    const flows = join(disk.root, "flows");
-    await disk.write(flows, [{ name: "commented", text: COMMENTED }]);
-
-    await disk.port.rename({ folder: flows, name: "commented" }, "ship");
-
-    await expect(disk.text(flows, "ship")).resolves.toBe(COMMENTED);
-    await expect(disk.text(flows, "commented")).resolves.toBeNull();
-  });
-
-  it("refuses to rename a flow to a name another flow of its folder has", async () => {
-    const flows = join(disk.root, "flows");
-    await disk.write(flows, [
-      { name: "commented", text: COMMENTED },
-      { name: "ship", text: "" },
-    ]);
-
-    await expect(
-      disk.port.rename({ folder: flows, name: "commented" }, "ship"),
-    ).rejects.toThrow(FlowNameTakenException);
-    await expect(disk.text(flows, "commented")).resolves.toBe(COMMENTED);
-    await expect(disk.text(flows, "ship")).resolves.toBe("");
-  });
-
-  it("creates new-flow, then new-flow-2, in a folder it makes if needed", async () => {
-    const flows = join(disk.root, "made", "flows");
-
-    await expect(disk.port.create(flows)).resolves.toBe("new-flow");
-    await expect(disk.port.create(flows)).resolves.toBe("new-flow-2");
-
-    const read = await disk.port.files(flows);
-    expect(
-      read
-        .map(({ name, problem, definition }) => ({
-          name,
-          problem,
-          steps: definition?.steps,
-        }))
-        .toSorted((a, b) => a.name.localeCompare(b.name, "en")),
-    ).toEqual([
-      { name: "new-flow", problem: null, steps: [] },
-      { name: "new-flow-2", problem: null, steps: [] },
     ]);
   });
 });

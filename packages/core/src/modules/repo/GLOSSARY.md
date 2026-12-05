@@ -1,6 +1,6 @@
 # Repo
 
-A repo is a git repository of this device that the user added to Verdikt, so that its tasks can get worktrees. `AddRepoCommand` asks the folder picker for a folder, checks with git that it is inside a repository and keeps its root, and announces a repo it had not yet with `RepoAddedEvent`; `ListReposQuery` lists the repos with the first name their branches start with; `RepoService` hands a repo to the task, skill and flow modules. Each repo is one row of a table only the host has (ADR-0025).
+A repo is a git repository of this device that the user added to Verdikt, so that its tasks can get worktrees. `AddRepoCommand` asks the folder picker for a folder, checks with git that it is inside a repository and keeps its root, and announces a repo it had not yet with `RepoAddedEvent`; `ListReposQuery` lists the repos with the first name their branches start with; `RepoService` hands a repo to the task, skill and flow modules, and gives the flow module the address of a file on GitHub: `gitHubFileUrlOf` for a repo whose `origin` is on `github.com`, on the default branch the clone knows from `origin/HEAD` or else on `HEAD`, and `gitHubFileUrl` for a named GitHub repository, on `HEAD`. Each repo is one row of a table only the host has (ADR-0025).
 
 ## Language
 

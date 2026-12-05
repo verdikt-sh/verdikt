@@ -1,17 +1,11 @@
-import { useNavigate } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
-
-import { useCreateFlow } from "~/api/flow.mutations";
 import { useFlowGroups } from "~/api/flow.queries";
 import { useOrganisationPluginRefresh } from "~/api/organisation-plugin.mutations";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
-import { Button } from "~/components/ui/button";
 import { FlowGroup } from "~/features/flows/components/flow-group";
 import { MESSAGES } from "~/lib/messages";
-import { notify } from "~/lib/notify";
 import { formatCount } from "~/lib/number-format";
 
 function FlowGroups() {
@@ -57,8 +51,6 @@ function FlowCount() {
 
 export function FlowsListContainer() {
   useOrganisationPluginRefresh();
-  const navigate = useNavigate();
-  const create = useCreateFlow();
   return (
     <main
       aria-label="Flows"
@@ -67,26 +59,6 @@ export function FlowsListContainer() {
       <HeaderPortal slot="title">
         <HeaderTitle tone="current">Flows</HeaderTitle>
         <FlowCount />
-      </HeaderPortal>
-      <HeaderPortal slot="actions">
-        <Button
-          variant="ghost"
-          size="list-action"
-          disabled={create.isPending}
-          onClick={() => {
-            create.mutate(undefined, {
-              onSuccess: ({ id }) => {
-                void navigate({ to: "/flows/$flowId", params: { flowId: id } });
-              },
-              onError: () => {
-                notify("FLOW.NOT_CREATED");
-              },
-            });
-          }}
-        >
-          <Plus aria-hidden="true" />
-          New flow
-        </Button>
       </HeaderPortal>
       <FlowGroups />
     </main>

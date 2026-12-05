@@ -1,9 +1,4 @@
-import type {
-  CreatedFlow,
-  EditFlowInput,
-  FlowDetail,
-  FlowGroups,
-} from "@repo/sdk";
+import type { FlowDetail, FlowGroups, FlowOpened, OpenInList } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -28,8 +23,7 @@ import { FlowsListContainer } from "~/features/flows/flows-list.container";
 const host = vi.hoisted(() => ({
   groups: vi.fn<() => Promise<FlowGroups>>(),
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail | null>>(),
-  create: vi.fn<() => Promise<CreatedFlow>>(),
-  edit: vi.fn<(input: EditFlowInput) => Promise<FlowDetail>>(),
+  open: vi.fn<(input: { id: string }) => Promise<FlowOpened>>(),
   refresh: vi.fn<() => Promise<null>>(),
 }));
 
@@ -39,12 +33,20 @@ vi.mock("~/lib/host", async () => {
     flow: {
       groups: () => host.groups(),
       get: (input) => host.get(input),
-      create: () => host.create(),
-      edit: (input) => host.edit(input),
+      open: (input) => host.open(input),
     },
+    openIn: { list: () => Promise.resolve(OPEN_IN) },
     organisationPlugin: { refresh: () => host.refresh() },
   });
 });
+
+const OPEN_IN: OpenInList = {
+  items: [
+    { id: "zed", kind: "editor", name: "Zed", hidden: false },
+    { id: "finder", kind: "finder", name: "Finder", hidden: false },
+  ],
+  detected: true,
+};
 
 const ROOT = "/code/platform";
 const SHIP_ID = `project:${ROOT}:ship`;
@@ -127,7 +129,6 @@ const SHIP: FlowDetail = {
   stepCount: 2,
   launchable: true,
   problem: null,
-  editable: true,
   editUrl: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
@@ -150,11 +151,6 @@ const SHIP: FlowDetail = {
       problem: null,
     },
   ],
-  allowedSkills: [
-    { name: "implement", description: null },
-    { name: "research", description: "Map how the code works today." },
-    { name: "review", description: "Read the diff." },
-  ],
 };
 
 const ORGANISATION_SHIP: FlowDetail = {
@@ -166,7 +162,6 @@ const ORGANISATION_SHIP: FlowDetail = {
   level: "organisation",
   repoPath: null,
   stepCount: 1,
-  editable: false,
   editUrl:
     "https://github.com/northwind/agent-skills/blob/HEAD/flows/ship.yaml",
   label: "northwind/agent-skills",
@@ -182,7 +177,6 @@ const ORGANISATION_SHIP: FlowDetail = {
       problem: null,
     },
   ],
-  allowedSkills: [{ name: "northwind:review", description: "Read the diff." }],
 };
 
 beforeEach(() => {
@@ -193,9 +187,11 @@ beforeEach(() => {
   host.groups.mockResolvedValue(GROUPS);
   host.get.mockReset();
   host.get.mockResolvedValue(SHIP);
-  host.create.mockReset();
-  host.edit.mockReset();
-  host.edit.mockImplementation(({ id }) => Promise.resolve({ ...SHIP, id }));
+  host.open.mockReset();
+  host.open.mockResolvedValue({
+    name: "Zed",
+    shown: "~/code/platform/.verdikt/flows/ship.yaml",
+  });
 });
 
 afterEach(() => {
@@ -249,13 +245,6 @@ function renderAt(path: string) {
   return { pathname: () => router.state.location.pathname };
 }
 
-function openMenu(name: string | RegExp): void {
-  fireEvent.pointerDown(screen.getByRole("button", { name }), {
-    button: 0,
-    ctrlKey: false,
-  });
-}
-
 function detailOf(id: string): string {
   return `/flows/${encodeURIComponent(id)}`;
 }
@@ -282,24 +271,16 @@ it("says there is no flow yet when no place has one", async () => {
   expect(await screen.findByText(/^No flow yet\./u)).toBeInTheDocument();
 });
 
-it("creates a flow on New flow and opens it", async () => {
-  host.create.mockResolvedValue({ id: "personal::new-flow" });
-  const { pathname } = renderAt("/flows");
+it("offers no way to write a flow from the list", async () => {
+  renderAt("/flows");
 
-  fireEvent.click(await screen.findByRole("button", { name: "New flow" }));
-
-  await vi.waitFor(() => {
-    expect(pathname()).toBe(detailOf("personal::new-flow"));
-  });
-  expect(host.get).toHaveBeenCalledWith({ id: "personal::new-flow" });
+  await screen.findByRole("region", { name: /^platform/u });
+  expect(
+    screen.queryByRole("button", { name: "New flow" }),
+  ).not.toBeInTheDocument();
 });
 
-async function renameField(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("button", { name: "/ship" }));
-  return screen.getByRole("textbox", { name: "Flow name" });
-}
-
-it("shows a flow: breadcrumb, name, description, place, defaults and steps with what joins them", async () => {
+it("shows a flow read-only: breadcrumb, name, description, place, defaults and steps with what joins them", async () => {
   renderAt(detailOf(SHIP_ID));
 
   expect(
@@ -308,175 +289,51 @@ it("shows a flow: breadcrumb, name, description, place, defaults and steps with 
   expect(
     screen.getByRole("navigation", { name: "Breadcrumb" }),
   ).toHaveTextContent("Flowsship");
-  expect(screen.getByRole("textbox", { name: "Flow description" })).toHaveValue(
-    "Research then build.",
-  );
+  expect(screen.getByText("Research then build.")).toBeVisible();
   expect(screen.getByText("platform · .verdikt/flows/ship.yaml")).toBeVisible();
+  expect(screen.getByText("High · Default permissions")).toBeVisible();
+  const steps = screen.getByRole("list", { name: "Steps" });
+  expect(steps).toHaveTextContent(
+    "1/researchMap how the code works today.HighGoes on by itself2/implementMedium",
+  );
   expect(
-    screen.getByRole("button", { name: "Effort: High" }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Permissions: Default" }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Step 1 settings: High" }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Step 2 settings: Medium" }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "After this step: Goes on by itself" }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getAllByRole("button", { name: /^After this step/u }),
-  ).toHaveLength(1);
-});
-
-it("renames the flow when its name is edited in place, and follows its new id", async () => {
-  host.edit.mockResolvedValue({
-    ...SHIP,
-    id: `project:${ROOT}:release`,
-    name: "release",
-  });
-  const { pathname } = renderAt(detailOf(SHIP_ID));
-  const name = await renameField();
-
-  fireEvent.change(name, { target: { value: "release" } });
-  fireEvent.keyDown(name, { key: "Enter" });
-
-  await vi.waitFor(() => {
-    expect(pathname()).toBe(detailOf(`project:${ROOT}:release`));
-  });
-  expect(host.edit).toHaveBeenCalledWith({
-    id: SHIP_ID,
-    edit: { kind: "rename", name: "release" },
-  });
-});
-
-it("leaves the name as it was on Escape", async () => {
-  renderAt(detailOf(SHIP_ID));
-  const name = await renameField();
-
-  fireEvent.change(name, { target: { value: "release" } });
-  fireEvent.keyDown(name, { key: "Escape" });
-
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "/ship" }),
+    await screen.findByRole("button", { name: "Open in Zed" }),
   ).toBeVisible();
-  expect(host.edit).not.toHaveBeenCalled();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(
+    within(screen.getByRole("main", { name: "Flow" }))
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Open in Zed"]);
 });
 
-it("writes an emptied description as none", async () => {
+it("opens the file of a flow its repo does not host on GitHub in the default editor", async () => {
   renderAt(detailOf(SHIP_ID));
-  const description = await screen.findByRole("textbox", {
-    name: "Flow description",
-  });
 
-  fireEvent.change(description, { target: { value: "  " } });
-  fireEvent.blur(description);
+  fireEvent.click(await screen.findByRole("button", { name: "Open in Zed" }));
 
   await vi.waitFor(() => {
-    expect(host.edit).toHaveBeenCalledWith({
-      id: SHIP_ID,
-      edit: { kind: "describe", description: null },
-    });
+    expect(host.open).toHaveBeenCalledWith({ id: SHIP_ID });
   });
 });
 
-it("adds a step from the skills the flow may call", async () => {
+it("edits a flow of a repo hosted on GitHub there, and offers no editor", async () => {
+  const opened = vi.fn();
+  vi.stubGlobal("open", opened);
+  const editUrl =
+    "https://github.com/northwind/platform/blob/main/.verdikt/flows/ship.yaml";
+  host.get.mockResolvedValue({ ...SHIP, editUrl });
   renderAt(detailOf(SHIP_ID));
 
-  await screen.findByRole("heading", { level: 1, name: "/ship" });
-  openMenu("Skills: Add step");
   fireEvent.click(
-    await screen.findByRole("menuitemradio", { name: /^\/review/u }),
+    await screen.findByRole("button", { name: "Edit on GitHub" }),
   );
 
-  await vi.waitFor(() => {
-    expect(host.edit).toHaveBeenCalledWith({
-      id: SHIP_ID,
-      edit: { kind: "addStep", skill: "review" },
-    });
-  });
-});
-
-it("sets what happens after a step", async () => {
-  renderAt(detailOf(SHIP_ID));
-
-  await screen.findByRole("heading", { level: 1, name: "/ship" });
-  openMenu("After this step: Goes on by itself");
-  fireEvent.click(
-    await screen.findByRole("menuitemradio", { name: /^Waits for you/u }),
-  );
-
-  await vi.waitFor(() => {
-    expect(host.edit).toHaveBeenCalledWith({
-      id: SHIP_ID,
-      edit: { kind: "setTransition", index: 0, transition: "waits" },
-    });
-  });
-});
-
-it("sets the flow's default permissions", async () => {
-  renderAt(detailOf(SHIP_ID));
-
-  await screen.findByRole("heading", { level: 1, name: "/ship" });
-  openMenu("Permissions: Default");
-  fireEvent.click(await screen.findByRole("menuitemradio", { name: /^Auto/u }));
-
-  await vi.waitFor(() => {
-    expect(host.edit).toHaveBeenCalledWith({
-      id: SHIP_ID,
-      edit: { kind: "setDefaults", defaults: { permissions: "auto" } },
-    });
-  });
-});
-
-it("sets a step's own effort, and gives it back to the flow default", async () => {
-  renderAt(detailOf(SHIP_ID));
-
-  await screen.findByRole("heading", { level: 1, name: "/ship" });
-  openMenu("Step 1 settings: High");
-  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Low" }));
-  await vi.waitFor(() => {
-    expect(host.edit).toHaveBeenCalledWith({
-      id: SHIP_ID,
-      edit: { kind: "setStep", index: 0, model: null, effort: "low" },
-    });
-  });
-
-  openMenu("Step 2 settings: Medium");
-  const efforts = await screen.findAllByRole("menuitemradio", {
-    name: "Flow default",
-  });
-  fireEvent.click(efforts[1] ?? efforts[0] ?? document.body);
-  await vi.waitFor(() => {
-    expect(host.edit).toHaveBeenCalledWith({
-      id: SHIP_ID,
-      edit: { kind: "setStep", index: 1, model: null, effort: null },
-    });
-  });
-});
-
-it("removes a step from its menu, the last item", async () => {
-  renderAt(detailOf(SHIP_ID));
-
-  await screen.findByRole("heading", { level: 1, name: "/ship" });
-  openMenu("Step 2 settings: Medium");
-  const menu = await screen.findByRole("menu");
-  const remove = within(menu).getByRole("menuitem", { name: "Remove step" });
-  const lastChoice = within(menu).getAllByRole("menuitemradio").at(-1);
-  expect(lastChoice?.compareDocumentPosition(remove) ?? 0).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  );
-  fireEvent.click(remove);
-
-  await vi.waitFor(() => {
-    expect(host.edit).toHaveBeenCalledWith({
-      id: SHIP_ID,
-      edit: { kind: "removeStep", index: 1 },
-    });
-  });
+  expect(opened).toHaveBeenCalledWith(editUrl, "_blank", "noopener");
+  expect(
+    screen.queryByRole("button", { name: /^Open in/u }),
+  ).not.toBeInTheDocument();
+  expect(host.open).not.toHaveBeenCalled();
 });
 
 it("says the flow is gone when no flow has its id", async () => {

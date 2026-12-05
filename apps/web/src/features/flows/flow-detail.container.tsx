@@ -1,31 +1,23 @@
-import type { ClaudeModel, FlowDetail, FlowEdit } from "@repo/sdk";
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import type { ClaudeModel, FlowDetail } from "@repo/sdk";
+import { Link, useParams } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { Fragment } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
-import { useEditFlow } from "~/api/flow.mutations";
 import { useFlow } from "~/api/flow.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
-import { AddStepMenu } from "~/features/flows/components/add-step-menu";
 import { FlowDefaults } from "~/features/flows/components/flow-defaults";
-import {
-  FlowHeading,
-  ReadOnlyFlowHeading,
-} from "~/features/flows/components/flow-heading";
+import { FlowHeading } from "~/features/flows/components/flow-heading";
 import { StepCard } from "~/features/flows/components/step-card";
-import { TransitionPicker } from "~/features/flows/components/transition-picker";
+import { StepTransition } from "~/features/flows/components/step-transition";
 import { MESSAGES } from "~/lib/messages";
-import { notify } from "~/lib/notify";
 
 type FlowStepsProps = {
   flow: FlowDetail;
   models: readonly ClaudeModel[] | undefined;
-  onEdit: ((edit: FlowEdit) => void) | null;
 };
 
 function FlowBreadcrumb({ name }: { name: string | null }) {
@@ -47,7 +39,7 @@ function FlowBreadcrumb({ name }: { name: string | null }) {
   );
 }
 
-function FlowSteps({ flow, models, onEdit }: FlowStepsProps) {
+function FlowSteps({ flow, models }: FlowStepsProps) {
   return (
     <PageSection title="Steps">
       <ol aria-label="Steps" className="flex flex-col">
@@ -59,78 +51,17 @@ function FlowSteps({ flow, models, onEdit }: FlowStepsProps) {
                 step={step}
                 defaults={flow.defaults}
                 models={models}
-                onEdit={onEdit}
               />
             </li>
             {index < flow.steps.length - 1 && (
               <li aria-label={`After step ${String(index + 1)}`}>
-                <TransitionPicker
-                  transition={step.transition}
-                  onChoose={
-                    onEdit === null
-                      ? null
-                      : (transition) => {
-                          onEdit({ kind: "setTransition", index, transition });
-                        }
-                  }
-                />
+                <StepTransition transition={step.transition} />
               </li>
             )}
           </Fragment>
         ))}
       </ol>
-      {onEdit !== null && (
-        <div className="mt-1">
-          <AddStepMenu
-            skills={flow.allowedSkills}
-            onAdd={(skill) => {
-              onEdit({ kind: "addStep", skill });
-            }}
-          />
-        </div>
-      )}
     </PageSection>
-  );
-}
-
-function FlowEditor({ flow }: { flow: FlowDetail }) {
-  const navigate = useNavigate();
-  const edit = useEditFlow(flow.id);
-  const models = useClaudeModels().data?.models;
-  const onEdit = (change: FlowEdit) => {
-    edit.mutate(change, {
-      onSuccess: (edited) => {
-        if (edited.id !== flow.id) {
-          void navigate({
-            to: "/flows/$flowId",
-            params: { flowId: edited.id },
-            replace: true,
-          });
-        }
-      },
-      onError: (error) => {
-        notify(
-          exceptionCodeOf(error) === "FLOW.NAME_TAKEN"
-            ? "FLOW.NAME_TAKEN"
-            : "FLOW.NOT_SAVED",
-        );
-      },
-    });
-  };
-  return (
-    <div className="mx-auto flex w-full max-w-156 flex-col gap-6 px-6 pt-10 pb-16">
-      <FlowHeading
-        flow={flow}
-        onRename={(name) => {
-          onEdit({ kind: "rename", name });
-        }}
-        onDescribe={(description) => {
-          onEdit({ kind: "describe", description });
-        }}
-      />
-      <FlowDefaults defaults={flow.defaults} models={models} onEdit={onEdit} />
-      <FlowSteps flow={flow} models={models} onEdit={onEdit} />
-    </div>
   );
 }
 
@@ -138,9 +69,9 @@ function FlowReader({ flow }: { flow: FlowDetail }) {
   const models = useClaudeModels().data?.models;
   return (
     <div className="mx-auto flex w-full max-w-156 flex-col gap-6 px-6 pt-10 pb-16">
-      <ReadOnlyFlowHeading flow={flow} />
-      <FlowDefaults defaults={flow.defaults} models={models} onEdit={null} />
-      <FlowSteps flow={flow} models={models} onEdit={null} />
+      <FlowHeading flow={flow} />
+      <FlowDefaults defaults={flow.defaults} models={models} />
+      <FlowSteps flow={flow} models={models} />
     </div>
   );
 }
@@ -160,11 +91,7 @@ export function FlowDetailContainer() {
         <FlowBreadcrumb name={flow?.name ?? null} />
       </HeaderPortal>
       {flow !== null ? (
-        flow.editable ? (
-          <FlowEditor key={flow.id} flow={flow} />
-        ) : (
-          <FlowReader key={flow.id} flow={flow} />
-        )
+        <FlowReader key={flow.id} flow={flow} />
       ) : loading ? (
         <LoadingIndicator />
       ) : (

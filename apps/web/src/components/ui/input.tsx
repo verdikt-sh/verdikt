@@ -12,8 +12,6 @@ const inputVariants = cva(
         code: "font-mono text-row",
         title:
           "-mx-1.5 h-auto w-[calc(100%+12px)] rounded-md border-0 bg-transparent px-1.5 py-0 text-view-title ring-2 ring-ring/50 focus-visible:ring-2 dark:bg-transparent",
-        inline:
-          "h-auto rounded-sm border-0 bg-transparent p-0 text-intro-muted focus-visible:ring-1 focus-visible:ring-ring dark:bg-transparent",
         row: "h-6 rounded-sm border-0 bg-background px-1 py-0 text-item ring-1 ring-ring focus-visible:ring-1 focus-visible:ring-ring dark:bg-background",
       },
     },

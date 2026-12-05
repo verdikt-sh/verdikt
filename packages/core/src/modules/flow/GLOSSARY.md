@@ -1,6 +1,6 @@
 # Flow
 
-A flow runs skills of Claude Code, one per step, inside a single session. It is a YAML file under `.verdikt/flows/` of a repo or of the user's home (ADR-0153), or under `flows/` of the organisation plugin (ADR-0156), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, and it writes the flow run with it (ADR-0154). Each next step is a step start of the same session, which resumes the same conversation in a new process (ADR-0154): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0155), and `NextStepCommand` when the user asks for it. The Flows tab lists, reads and writes the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0157). An organisation flow is read-only in Verdikt.
+A flow runs skills of Claude Code, one per step, inside a single session. It is a YAML file under `.verdikt/flows/` of a repo or of the user's home (ADR-0153), or under `flows/` of the organisation plugin (ADR-0156), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, and it writes the flow run with it (ADR-0154). Each next step is a step start of the same session, which resumes the same conversation in a new process (ADR-0154): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0155), and `NextStepCommand` when the user asks for it. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0157). Every flow is read-only in Verdikt (ADR-0153): the detail of a flow whose file GitHub serves links to it there, and `OpenFlowCommand` opens any other flow's file in the user's default editor.
 
 ## Language
 
@@ -49,15 +49,15 @@ The flow as it was when its run began, with each step's model and effort resolve
 _Avoid_: flow copy, frozen flow
 
 **Organisation flow**:
-A flow the organisation shares through its organisation plugin, offered in every repo under the organisation's namespace and read-only in Verdikt. It calls only organisation skills.
+A flow the organisation shares through its organisation plugin, offered in every repo under the organisation's namespace and changed by a pull request on the plugin repository. It calls only organisation skills.
 _Avoid_: team flow, shared flow, plugin flow
 
 **Project flow**:
-A flow that belongs to one repo and is shared with it, and calls the project skills of that repo and the organisation skills, never a personal skill.
+A flow that belongs to one repo and is shared with it, changed in that repo like its code, and calls the project skills of that repo and the organisation skills, never a personal skill.
 _Avoid_: repo flow, local flow
 
 **Personal flow**:
-A flow that belongs to the user, offered in every repo, which wins over a project flow of the same name. It may call the personal skills, the organisation skills and the project skills of the repo it runs in.
+A flow that belongs to the user, changed in its own file, offered in every repo, which wins over a project flow of the same name. It may call the personal skills, the organisation skills and the project skills of the repo it runs in.
 _Avoid_: user flow, global flow
 
 **Launchable**:

@@ -1,30 +1,14 @@
-import {
-  link,
-  mkdir,
-  open,
-  readdir,
-  readFile,
-  unlink,
-  writeFile,
-} from "node:fs/promises";
+import { open, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import {
   FLOW_FILE_MAX_BYTES,
   type FlowDiskPort,
-  NEW_FLOW_NAME,
-  NEW_FLOW_TEXT,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
-import {
-  editedText,
-  flowFileOf,
-} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
+import { flowFileOf } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
 import { FLOW_FILE_EXTENSION } from "@repo/core/modules/flow/domain/flow/flow.catalog";
-import { FlowNameTakenException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
-  FlowDocumentEdit,
   FlowFile,
   FlowFileRef,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -73,49 +57,6 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
       ),
     );
     return read.filter((file) => file !== null);
-  }
-
-  public async write(file: FlowFileRef, edit: FlowDocumentEdit): Promise<void> {
-    const path = pathOf(file);
-    const text = await readFile(path, "utf8");
-    if (Buffer.byteLength(text) > FLOW_FILE_MAX_BYTES) {
-      throw new ArgumentInvalidException("the flow file is too large to edit", {
-        metadata: { path },
-      });
-    }
-    await writeFile(path, editedText(text, edit));
-  }
-
-  public async rename(file: FlowFileRef, name: string): Promise<void> {
-    const to = pathOf({ folder: file.folder, name });
-    try {
-      await link(pathOf(file), to);
-    } catch (error) {
-      if (codeOf(error) === "EEXIST") {
-        throw new FlowNameTakenException("another flow has this name", {
-          metadata: { path: to },
-        });
-      }
-      throw error;
-    }
-    await unlink(pathOf(file));
-  }
-
-  public async create(flowsFolder: string): Promise<string> {
-    await mkdir(flowsFolder, { recursive: true });
-    for (let rank = 1; ; rank += 1) {
-      const name = rank === 1 ? NEW_FLOW_NAME : `${NEW_FLOW_NAME}-${rank}`;
-      try {
-        await writeFile(pathOf({ folder: flowsFolder, name }), NEW_FLOW_TEXT, {
-          flag: "wx",
-        });
-        return name;
-      } catch (error) {
-        if (codeOf(error) !== "EEXIST") {
-          throw error;
-        }
-      }
-    }
   }
 
   private async namesIn(flowsFolder: string): Promise<string[]> {

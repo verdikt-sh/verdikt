@@ -1,7 +1,6 @@
 import {
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -9,9 +8,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
+import { installFakeOpen } from "./fake-open.js";
 import { createGitRepo, git } from "./git-repo.js";
 import { withApp } from "./launch-app.js";
 import { addGitRepository, heading, openNewTask } from "./new-task-screen.js";
@@ -24,8 +24,7 @@ import { homeOf, repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
 import { createPassword, followLink, openApp } from "./server-screen.js";
 import { openedExternally, stubOpenExternal } from "./terminal-links.js";
 
-const SHIP = `# how we ship
-description: Research then implement
+const SHIP = `description: Research then implement
 steps:
   - skill: research
     then: goes-on
@@ -98,92 +97,117 @@ function pluginOrigin(): ScriptRepo & { origin: string } {
   };
 }
 
-test("the Flows tab lists the flows of each repo, and edits one in place, keeping the comments of its file", async () => {
+function openFlows(page: Page): Promise<void> {
+  return page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Flows" })
+    .click();
+}
+
+function lastArgumentOf(call: string[] | undefined): string {
+  const path = call?.at(-1);
+  return path === undefined ? "" : realpathSync(path);
+}
+
+test("the Flows tab lists the flows of each repo, shows one read-only, and opens its file in the default editor", async () => {
   const platform = repoWithShipFlow();
   scratch.push(platform);
-  await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await app.firstWindow();
-    await openNewTask(app, page);
-    await addGitRepository(app, page, platform.root);
+  const fake = installFakeOpen(test.info().outputPath("fake-open"));
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
 
-    await page
-      .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { name: "Flows" })
-      .click();
-    const group = page.getByRole("region", { name: /^platform/u });
-    await expect(group).toContainText(".verdikt/flows/");
-    await expect(group.getByRole("link")).toContainText("/ship");
-    await expect(group.getByRole("link")).toContainText("research");
-    await expectNoAccessibilityViolations(page, { electron: true });
+      await openFlows(page);
+      const group = page.getByRole("region", { name: /^platform/u });
+      await expect(group).toContainText(".verdikt/flows/");
+      await expect(group.getByRole("link")).toContainText("/ship");
+      await expect(group.getByRole("link")).toContainText("research");
+      await expect(page.getByRole("button", { name: "New flow" })).toHaveCount(
+        0,
+      );
+      await expectNoAccessibilityViolations(page, { electron: true });
 
-    await group.getByRole("link").click();
-    await expect(
-      page.getByRole("heading", { level: 1, name: "/ship" }),
-    ).toBeVisible();
-    await expect(
-      page
-        .getByRole("navigation", { name: "Main" })
-        .getByRole("link", { name: "Flows" }),
-    ).toHaveAttribute("aria-current", "page");
-    await page
-      .getByRole("button", { name: "After this step: Goes on by itself" })
-      .click();
-    await page.getByRole("menuitemradio", { name: /^Waits for you/u }).click();
-    await page.getByRole("button", { name: "Skills: Add step" }).click();
-    await page.getByRole("menuitemradio", { name: /^\/review/u }).click();
-    await expect(
-      page.getByRole("button", { name: /^Step 3 settings/u }),
-    ).toBeVisible();
-    await expectNoAccessibilityViolations(page, { electron: true });
+      await group.getByRole("link").click();
+      await expect(
+        page.getByRole("heading", { level: 1, name: "/ship" }),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByRole("navigation", { name: "Main" })
+          .getByRole("link", { name: "Flows" }),
+      ).toHaveAttribute("aria-current", "page");
+      await expect(page.getByText("Goes on by itself")).toBeVisible();
+      await expect(page.getByRole("textbox")).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Edit on GitHub" }),
+      ).toHaveCount(0);
+      await expectNoAccessibilityViolations(page, { electron: true });
 
-    const text = readFileSync(
-      join(platform.root, ".verdikt", "flows", "ship.yaml"),
-      "utf8",
-    );
-    expect(text).toContain("# how we ship");
-    expect(text).not.toContain("then: goes-on");
-    expect(text).toContain("- skill: review");
-  });
+      await page.getByRole("button", { name: /^Open in /u }).click();
+      await expect.poll(() => fake.calls().length).toBe(1);
+      expect(lastArgumentOf(fake.calls()[0])).toBe(
+        realpathSync(join(platform.root, ".verdikt", "flows", "ship.yaml")),
+      );
+    },
+    { env: fake.env },
+  );
 });
 
-test("New flow writes a personal new-flow and opens it; renaming its title renames its file", async () => {
+test("a personal flow opens in the default editor, and a flow of a repo cloned from GitHub is edited there", async () => {
   const platform = repoWithShipFlow();
   scratch.push(platform);
-  await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await app.firstWindow();
-    await openNewTask(app, page);
-    await addGitRepository(app, page, platform.root);
-    const home = await homeOf(app);
+  git(
+    platform.root,
+    "remote",
+    "add",
+    "origin",
+    "git@github.com:northwind/platform.git",
+  );
+  const fake = installFakeOpen(test.info().outputPath("fake-open"));
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      const personal = join(await homeOf(app), ".verdikt", "flows");
+      mkdirSync(personal, { recursive: true });
+      writeFileSync(join(personal, "tidy.yaml"), "steps:\n  - skill: review\n");
 
-    await page
-      .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { name: "Flows" })
-      .click();
-    await page.getByRole("button", { name: "New flow" }).click();
-    await page.getByRole("button", { name: "/new-flow" }).click();
-    const name = page.getByRole("textbox", { name: "Flow name" });
-    await expect(name).toHaveValue("/new-flow");
-    await expect(
-      page.getByText("Personal · ~/.verdikt/flows/new-flow.yaml"),
-    ).toBeVisible();
+      await openFlows(page);
+      await page
+        .getByRole("region", { name: /^Personal/u })
+        .getByRole("link", { name: /\/tidy/u })
+        .click();
+      await expect(
+        page.getByText("Personal · ~/.verdikt/flows/tidy.yaml"),
+      ).toBeVisible();
+      await page.getByRole("button", { name: /^Open in /u }).click();
+      await expect.poll(() => fake.calls().length).toBe(1);
+      expect(lastArgumentOf(fake.calls()[0])).toBe(
+        realpathSync(join(personal, "tidy.yaml")),
+      );
 
-    await name.fill("review-loop");
-    await name.press("Enter");
-    await expect(
-      page.getByText("Personal · ~/.verdikt/flows/review-loop.yaml"),
-    ).toBeVisible();
-    expect(
-      readFileSync(join(home, ".verdikt", "flows", "review-loop.yaml"), "utf8"),
-    ).toBe("steps:\n");
-
-    await page
-      .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { name: "Flows" })
-      .click();
-    await expect(
-      page.getByRole("region", { name: /^Personal/u }).getByRole("link"),
-    ).toContainText("/review-loop");
-  });
+      await openFlows(page);
+      await page
+        .getByRole("region", { name: /^platform/u })
+        .getByRole("link", { name: /\/ship/u })
+        .click();
+      await expect(
+        page.getByRole("heading", { level: 1, name: "/ship" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Edit on GitHub" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: /^Open in /u }),
+      ).toHaveCount(0);
+    },
+    { env: fake.env },
+  );
 });
 
 test("the open Flows tab shows a flow written by hand into a repo added while the app runs, and into a personal flows folder made after it opened", async () => {
@@ -258,7 +282,7 @@ test.describe("with a server that publishes an organisation plugin", () => {
               page.getByText(`${PLUGIN_REPOSITORY} · flows/release.yaml`),
             ).toBeVisible();
             await expect(
-              page.getByRole("button", { name: "Skills: Add step" }),
+              page.getByRole("button", { name: /^Open in /u }),
             ).toHaveCount(0);
             await expectNoAccessibilityViolations(page, { electron: true });
 

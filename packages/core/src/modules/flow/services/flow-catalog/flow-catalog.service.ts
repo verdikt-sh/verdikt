@@ -3,16 +3,13 @@ import { join } from "node:path";
 import { Inject, Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { leftOf } from "@repo/core/libs/async/versioned-stream";
-import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import {
   FLOW_DISK_PORT,
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import {
   FLOW_FILE_EXTENSION,
-  FLOW_NAME,
   FLOWS_FOLDER,
-  ORGANISATION_EDIT_URL,
   ORGANISATION_FLOWS_FOLDER,
   PERSONAL_FLOWS_SHOWN,
   PERSONAL_LABEL,
@@ -20,8 +17,6 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
   Flow,
-  FlowDocumentEdit,
-  FlowEdit,
   FlowLevel,
   FlowRef,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -103,14 +98,12 @@ function unique(skills: readonly Skill[]): Skill[] {
   );
 }
 
-function fileNameOf({ plugin }: Place, name: string): string {
-  return plugin === null ? name : name.slice(plugin.namespace.length + 1);
-}
-
-function editUrlOf(place: Place, name: string): string | null {
-  return place.plugin === null
-    ? null
-    : `${ORGANISATION_EDIT_URL}/${place.plugin.repository}/blob/HEAD/${ORGANISATION_FLOWS_FOLDER}/${fileNameOf(place, name)}${FLOW_FILE_EXTENSION}`;
+function fileOf({ place, flow }: Found): string {
+  const name =
+    place.plugin === null
+      ? flow.ref.name
+      : flow.ref.name.slice(place.plugin.namespace.length + 1);
+  return `${name}${FLOW_FILE_EXTENSION}`;
 }
 
 function entryOf({ ref, definition, problem }: Flow): FlowEntryResponseDto {
@@ -181,50 +174,20 @@ export class FlowCatalogService implements IEventHandler<RepoAddedEvent> {
 
   public async get(id: string): Promise<FlowDetailResponseDto | null> {
     const found = await this.find(id);
-    return found === null ? null : this.detailOf(found);
-  }
-
-  public async create(): Promise<string> {
-    const folder = join(this.disk.home(), FLOWS_FOLDER);
-    const name = await this.disk.create(folder);
-    this.changed();
-    return flowIdOf({ level: "personal", repoPath: null, name });
-  }
-
-  public async edit(
-    id: string,
-    edit: FlowEdit,
-  ): Promise<FlowDetailResponseDto> {
-    const found = await this.find(id);
     if (found === null) {
-      throw new ArgumentInvalidException("no flow has this id", {
-        metadata: { id },
-      });
+      return null;
     }
-    if (found.place.plugin !== null) {
-      throw new ArgumentInvalidException(
-        "an organisation flow is edited on GitHub",
-        { metadata: { id } },
-      );
-    }
-    const file = { folder: found.place.folder, name: found.flow.ref.name };
-    let name = file.name;
-    if (edit.kind === "rename") {
-      name = this.checkedName(edit.name);
-      if (name !== file.name) {
-        await this.disk.rename(file, name);
-      }
-    } else {
-      await this.disk.write(file, this.checked(found, edit));
-    }
-    this.changed();
-    const edited = await this.get(flowIdOf({ ...found.flow.ref, name }));
-    if (edited === null) {
-      throw new ArgumentInvalidException("the edited flow is gone", {
-        metadata: { id },
-      });
-    }
-    return edited;
+    const file = fileOf(found);
+    return this.detailOf({
+      ...found,
+      file,
+      editUrl: await this.editUrlOf(found.place, file),
+    });
+  }
+
+  public async fileOf(id: string): Promise<string | null> {
+    const found = await this.find(id);
+    return found === null ? null : join(found.place.folder, fileOf(found));
   }
 
   public async *watch({
@@ -262,46 +225,27 @@ export class FlowCatalogService implements IEventHandler<RepoAddedEvent> {
     });
   }
 
-  private checkedName(name: string): string {
-    const trimmed = name.trim().replace(/^\//u, "");
-    if (!FLOW_NAME.test(trimmed)) {
-      throw new ArgumentInvalidException(
-        "a flow name holds letters, digits, dots, dashes and underscores",
-        { metadata: { name } },
-      );
+  private async editUrlOf(place: Place, file: string): Promise<string | null> {
+    if (place.plugin !== null) {
+      return this.repos.gitHubFileUrl({
+        repository: place.plugin.repository,
+        path: `${ORGANISATION_FLOWS_FOLDER}/${file}`,
+      });
     }
-    return trimmed;
+    return place.repoPath === null
+      ? null
+      : this.repos.gitHubFileUrlOf({
+          root: place.repoPath,
+          path: `${FLOWS_FOLDER}/${file}`,
+        });
   }
 
-  private checked(
-    { place, flow }: Found,
-    edit: FlowDocumentEdit,
-  ): FlowDocumentEdit {
-    if (flow.definition === null) {
-      throw new ArgumentInvalidException("the flow file could not be read", {
-        metadata: { name: flow.ref.name },
-      });
-    }
-    if (
-      edit.kind === "addStep" &&
-      !place.skills.some((skill) => skill.name === edit.skill)
-    ) {
-      throw new ArgumentInvalidException("this flow cannot call this skill", {
-        metadata: { skill: edit.skill, level: place.level },
-      });
-    }
-    if (
-      "index" in edit &&
-      (edit.index < 0 || edit.index >= flow.definition.steps.length)
-    ) {
-      throw new ArgumentInvalidException("the flow has no step at this place", {
-        metadata: { index: edit.index },
-      });
-    }
-    return edit;
-  }
-
-  private detailOf({ place, flow }: Found): FlowDetailResponseDto {
+  private detailOf({
+    place,
+    flow,
+    file,
+    editUrl,
+  }: Found & { file: string; editUrl: string | null }): FlowDetailResponseDto {
     const known = new Set(place.skills.map((skill) => skill.name));
     const descriptions = new Map(
       place.skills.map((skill) => [skill.name, skill.description]),
@@ -310,10 +254,9 @@ export class FlowCatalogService implements IEventHandler<RepoAddedEvent> {
     const definition = flow.definition;
     return {
       ...summary,
-      editable: place.plugin === null,
-      editUrl: editUrlOf(place, flow.ref.name),
+      editUrl,
       label: place.plugin?.repository ?? place.label,
-      path: `${place.shown}${fileNameOf(place, flow.ref.name)}${FLOW_FILE_EXTENSION}`,
+      path: `${place.shown}${file}`,
       defaults: {
         model: definition?.model ?? null,
         effort: definition?.effort ?? null,
@@ -344,10 +287,6 @@ export class FlowCatalogService implements IEventHandler<RepoAddedEvent> {
               problem,
             };
       }),
-      allowedSkills: place.skills.map(({ name, description }) => ({
-        name,
-        description,
-      })),
     };
   }
 

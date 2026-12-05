@@ -25,19 +25,13 @@ const PICKED_UP_MESSAGES = {
   },
 } as const;
 
-type FlowCode =
-  | "FLOW.NOT_CREATED"
-  | "FLOW.NOT_SAVED"
-  | "FLOW.NOT_FOUND"
-  | "FLOWS.NOT_LOADED"
-  | "FLOWS.EMPTY";
+type FlowCode = "FLOWS.NOT_LOADED" | "FLOWS.EMPTY";
 
 const FLOW_MESSAGES = {
-  "FLOW.NOT_CREATED": { text: "The flow could not be created." },
-  "FLOW.NOT_SAVED": { text: "The flow could not be saved." },
-  "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
   "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
-  "FLOWS.EMPTY": { text: "No flow yet. New flow writes one you can edit." },
+  "FLOWS.EMPTY": {
+    text: "No flow yet. Write one in .verdikt/flows/ of a repo or of your home folder.",
+  },
 } as const;
 
 export type MessageCode = ExceptionCode | PageCode | PickedUpCode | FlowCode;
@@ -215,7 +209,7 @@ const EXCEPTION_MESSAGES = {
     text: "The worktree of this task is not ready.",
     detail: "Pick it up again once it is.",
   },
-  "FLOW.NAME_TAKEN": { text: "Another flow already has this name." },
+  "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
 } as const satisfies Record<ExceptionCode, Message>;
 
 export const MESSAGES = {

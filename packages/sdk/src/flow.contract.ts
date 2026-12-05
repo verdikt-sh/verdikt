@@ -93,58 +93,19 @@ export const flowStepSchema = z.strictObject({
 });
 
 export const flowDetailSchema = flowSummarySchema.extend({
-  editable: z.boolean(),
   editUrl: z.url().nullable(),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,
   steps: z.array(flowStepSchema),
-  allowedSkills: z.array(
-    z.strictObject({ name: z.string(), description: z.string().nullable() }),
-  ),
 });
 
 export const flowDetailReadSchema = flowDetailSchema.nullable();
 
-export const stepIndexSchema = z.number().int().nonnegative();
-
-export const modelNameSchema = z.string().trim().min(1).max(200);
-
-export const flowEditSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("rename"), name: z.string().trim().min(1) }),
-  z.object({
-    kind: z.literal("describe"),
-    description: z.string().max(1000).nullable(),
-  }),
-  z.object({
-    kind: z.literal("setDefaults"),
-    defaults: z.object({
-      model: modelNameSchema.nullable().optional(),
-      effort: effortSchema.nullable().optional(),
-      permissions: flowPermissionSchema.nullable().optional(),
-    }),
-  }),
-  z.object({ kind: z.literal("addStep"), skill: z.string().trim().min(1) }),
-  z.object({
-    kind: z.literal("setStep"),
-    index: stepIndexSchema,
-    model: modelNameSchema.nullable(),
-    effort: effortSchema.nullable(),
-  }),
-  z.object({ kind: z.literal("removeStep"), index: stepIndexSchema }),
-  z.object({
-    kind: z.literal("setTransition"),
-    index: stepIndexSchema,
-    transition: transitionSchema,
-  }),
-]);
-
-export const editFlowInputSchema = z.object({
-  id: z.string().min(1),
-  edit: flowEditSchema,
+export const flowOpenedSchema = z.strictObject({
+  name: z.string(),
+  shown: z.string(),
 });
-
-export const createdFlowSchema = z.strictObject({ id: z.string() });
 
 export const flowCatalogChangeSchema = z.strictObject({});
 
@@ -155,8 +116,7 @@ export const flowContract = {
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
   groups: oc.output(flowGroupsSchema),
   get: oc.input(flowIdInputSchema).output(flowDetailReadSchema),
-  create: oc.output(createdFlowSchema),
-  edit: oc.input(editFlowInputSchema).output(flowDetailSchema),
+  open: oc.input(flowIdInputSchema).output(flowOpenedSchema),
   watchCatalog: oc.output(eventIterator(flowCatalogChangeSchema)),
 };
 
@@ -177,7 +137,5 @@ export type FlowDefaults = z.infer<typeof flowDefaultsSchema>;
 export type FlowDetail = z.infer<typeof flowDetailSchema>;
 export type FlowDetailRead = z.infer<typeof flowDetailReadSchema>;
 export type FlowStep = z.infer<typeof flowStepSchema>;
-export type FlowEdit = z.infer<typeof flowEditSchema>;
-export type EditFlowInput = z.infer<typeof editFlowInputSchema>;
-export type CreatedFlow = z.infer<typeof createdFlowSchema>;
+export type FlowOpened = z.infer<typeof flowOpenedSchema>;
 export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;

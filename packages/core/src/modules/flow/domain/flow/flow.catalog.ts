@@ -13,7 +13,3 @@ export const PROJECT_FLOWS_SHOWN = ".verdikt/flows/";
 export const PERSONAL_LABEL = "Personal";
 
 export const ORGANISATION_FLOWS_FOLDER = "flows";
-
-export const ORGANISATION_EDIT_URL = "https://github.com";
-
-export const FLOW_NAME = /^[\w][\w.-]{0,63}$/u;

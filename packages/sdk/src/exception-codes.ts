@@ -57,7 +57,7 @@ export const EXCEPTION_CODES = [
   "TEAM.NOT_PICKED_UP",
   "SESSION.MEMBER_TASK_GONE",
   "TASK.PICKED_UP_WORKTREE_NOT_READY",
-  "FLOW.NAME_TAKEN",
+  "FLOW.NOT_FOUND",
 ] as const;
 
 export type ExceptionCode = (typeof EXCEPTION_CODES)[number];

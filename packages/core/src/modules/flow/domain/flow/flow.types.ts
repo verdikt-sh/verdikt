@@ -47,28 +47,6 @@ export interface FlowDefinition extends FlowDefaults {
   steps: Step[];
 }
 
-export type FlowDefaultsInput = {
-  [Key in keyof FlowDefaults]?: FlowDefaults[Key] | undefined;
-};
-
-export type FlowDocumentEdit =
-  | { kind: "describe"; description: string | null }
-  | {
-      kind: "setDefaults";
-      defaults: FlowDefaultsInput;
-    }
-  | { kind: "addStep"; skill: string }
-  | {
-      kind: "setStep";
-      index: number;
-      model: string | null;
-      effort: SessionEffort | null;
-    }
-  | { kind: "removeStep"; index: number }
-  | { kind: "setTransition"; index: number; transition: Transition };
-
-export type FlowEdit = FlowDocumentEdit | { kind: "rename"; name: string };
-
 export interface FlowFileRef {
   folder: string;
   name: string;

@@ -8,9 +8,8 @@ import {
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
-import { CreateFlowCommandHandler } from "@repo/core/modules/flow/commands/create-flow/create-flow.command-handler";
-import { EditFlowCommandHandler } from "@repo/core/modules/flow/commands/edit-flow/edit-flow.command-handler";
 import { NextStepCommandHandler } from "@repo/core/modules/flow/commands/next-step/next-step.command-handler";
+import { OpenFlowCommandHandler } from "@repo/core/modules/flow/commands/open-flow/open-flow.command-handler";
 import { FlowRunRepository } from "@repo/core/modules/flow/database/flow-run/flow-run.repository";
 import { FLOW_RUN_REPOSITORY } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FLOW_DB } from "@repo/core/modules/flow/database/flow.tables";
@@ -25,6 +24,7 @@ import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalo
 import { FlowFolderWatchService } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import { StepAdvanceService } from "@repo/core/modules/flow/services/step-advance/step-advance.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
@@ -35,6 +35,7 @@ import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
     CoreSkillModule,
     CoreSessionModule,
     CoreOrganisationPluginModule,
+    CoreOpenInModule,
   ],
   providers: [
     CoreDatabaseModule.provideTables(FLOW_DB),
@@ -59,10 +60,9 @@ import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
     ListFlowsQueryHandler,
     GetFlowRunQueryHandler,
     NextStepCommandHandler,
+    OpenFlowCommandHandler,
     ListFlowGroupsQueryHandler,
     GetFlowQueryHandler,
-    CreateFlowCommandHandler,
-    EditFlowCommandHandler,
   ],
   exports: [FlowService],
 })

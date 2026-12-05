@@ -11,7 +11,7 @@ The skills and flows an organisation shares with its members, kept in one GitHub
 _Avoid_: org plugin, skill pack, marketplace
 
 **Plugin clone**:
-The copy of the organisation plugin this device keeps, the only one the app reads and the one every start of Claude Code loads.
+The copy of the organisation plugin this device keeps, the only one the app reads and the one every start of Claude Code loads; the app never writes into it, since its skills and flows are changed by a pull request on the repository.
 _Avoid_: checkout, cache, mirror
 
 **Namespace**:

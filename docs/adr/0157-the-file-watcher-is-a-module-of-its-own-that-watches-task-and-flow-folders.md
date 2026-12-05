@@ -4,7 +4,7 @@ status: accepted
 
 # 0157 — The file watcher is a module of its own, which watches task folders and flow folders
 
-[ADR-0070](0070-a-task-folder-is-watched-by-parcel-in-the-host-while-a-page-looks-at-it.md) put `FILE_WATCHER_PORT` in the worktree module, for the task folder alone. The Flows tab must also show a flow written by hand, by Verdikt or by a fetch of the organisation plugin ([ADR-0156](0156-organisation-skills-and-flows-come-from-a-plugin-repository.md)) without anyone asking again, and a module may not use another module's port token ([ADR-0016](0016-a-core-module-owns-one-capability-behind-a-public-surface.md)).
+[ADR-0070](0070-a-task-folder-is-watched-by-parcel-in-the-host-while-a-page-looks-at-it.md) put `FILE_WATCHER_PORT` in the worktree module, for the task folder alone. The Flows tab must also show a flow written by hand or by a fetch of the organisation plugin ([ADR-0156](0156-organisation-skills-and-flows-come-from-a-plugin-repository.md)) without anyone asking again, and a module may not use another module's port token ([ADR-0016](0016-a-core-module-owns-one-capability-behind-a-public-surface.md)).
 
 This partly replaces ADR-0070, at "Only the task folder is watched, behind a port of the worktree module": the port moves to a module of its own and flow folders are watched too. The rest of ADR-0070 stands, `@parcel/watcher`, its rule for stopping a watch and its accepted risks included.
 
