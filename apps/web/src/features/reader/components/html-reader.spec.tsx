@@ -1,14 +1,17 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { Activity } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
   type FindState,
   FindProvider,
 } from "~/features/reader/components/find/find-context";
 import { HtmlReader } from "~/features/reader/components/html-reader";
 import { withFrameAgent } from "~/features/reader/lib/html/frame-document";
+import { ACTUAL_SIZE } from "~/features/reader/lib/html/page-zoom";
 import { htmlScroll } from "~/features/reader/stores/html-scroll";
+import { htmlZoom } from "~/features/reader/stores/html-zoom";
 
 vi.mock("~/lib/host", () => ({
   documentFrameUrl: "verdikt-document://frame/",
@@ -28,7 +31,12 @@ function say(source: Window | null, data: unknown): void {
   window.dispatchEvent(new MessageEvent("message", { data, source }));
 }
 
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -356,4 +364,155 @@ it("draws a changed file from the top", () => {
     { type: "document", html: withFrameAgent("<p>New</p>") },
     "*",
   );
+});
+
+function zoomOf(frame: HTMLElement): string[] {
+  return ["--page-zoom", "--page-x", "--page-y"].map((name) =>
+    frame.style.getPropertyValue(name),
+  );
+}
+
+function sized(width: number, height: number): void {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(
+    height,
+  );
+}
+
+function reader(tabKey: string, shown = true) {
+  return (
+    <HtmlReader
+      title="page.html"
+      tabKey={tabKey}
+      html={HTML}
+      fingerprint="a"
+      shown={shown}
+    />
+  );
+}
+
+it("zooms the page where the fingers pinch, and keeps it when it is shown again", () => {
+  const { rerender } = render(reader("task:zoomed.html"));
+  sized(400, 300);
+  expect(zoomOf(screen.getByTitle("page.html"))).toEqual(["1", "0px", "0px"]);
+
+  act(() => {
+    say(frameWindow(), {
+      type: "pinch",
+      x: 100,
+      y: 50,
+      deltaY: -60,
+      pinch: false,
+    });
+  });
+  const zoomed = zoomOf(screen.getByTitle("page.html"));
+  const { zoom, x, y } = htmlZoom.viewOf("task:zoomed.html");
+  expect(zoom).toBeGreaterThan(1);
+  expect(x + 100 * zoom).toBeCloseTo(100);
+  expect(y + 50 * zoom).toBeCloseTo(50);
+
+  rerender(reader("task:zoomed.html", false));
+  rerender(reader("task:zoomed.html"));
+  expect(zoomOf(screen.getByTitle("page.html"))).toEqual(zoomed);
+});
+
+function wheel(init: WheelEventInit): WheelEvent {
+  return new WheelEvent("wheel", { bubbles: true, cancelable: true, ...init });
+}
+
+it("zooms where a trackpad pinches, though the window, not the frame, receives it", () => {
+  render(reader("task:trackpad.html"));
+  sized(400, 300);
+  const page = screen.getByTitle("page.html");
+
+  const scroll = wheel({ deltaY: 40, clientX: 100, clientY: 50 });
+  act(() => {
+    page.dispatchEvent(scroll);
+  });
+  expect(scroll.defaultPrevented).toBe(false);
+  expect(htmlZoom.viewOf("task:trackpad.html")).toEqual(ACTUAL_SIZE);
+
+  const pinch = wheel({ deltaY: -8, clientX: 100, clientY: 50, ctrlKey: true });
+  act(() => {
+    page.dispatchEvent(pinch);
+  });
+  const { zoom, x, y } = htmlZoom.viewOf("task:trackpad.html");
+
+  expect(pinch.defaultPrevented).toBe(true);
+  expect(zoom).toBeGreaterThan(1);
+  expect(x + 100 * zoom).toBeCloseTo(100);
+  expect(y + 50 * zoom).toBeCloseTo(50);
+});
+
+it("zooms a mouse's Ctrl + scroll notch as gently as a Cmd + scroll one", () => {
+  render(reader("task:notch.html"));
+  sized(400, 300);
+
+  act(() => {
+    say(frameWindow(), {
+      type: "pinch",
+      x: 0,
+      y: 0,
+      deltaY: -100,
+      pinch: true,
+    });
+  });
+  const ctrl = htmlZoom.viewOf("task:notch.html").zoom;
+
+  expect(ctrl).toBeGreaterThan(1);
+  expect(ctrl).toBeLessThan(1.5);
+});
+
+it("tells the frame when the page is zoomed, and hands it what panning leaves", () => {
+  render(reader("task:panned.html"));
+  sized(400, 300);
+  const post = vi.spyOn(frameWindow(), "postMessage");
+
+  act(() => {
+    say(frameWindow(), { type: "loaded" });
+    say(frameWindow(), {
+      type: "pinch",
+      x: 0,
+      y: 0,
+      deltaY: -400,
+      pinch: false,
+    });
+  });
+  expect(post).toHaveBeenCalledWith({ type: "zoomed", zoomed: true }, "*");
+
+  act(() => {
+    say(frameWindow(), { type: "pan", x: 0, y: 100_000 });
+  });
+  const { zoom, y } = htmlZoom.viewOf("task:panned.html");
+  expect(y).toBeCloseTo(300 * (1 - zoom));
+  expect(post).toHaveBeenLastCalledWith(
+    { type: "scroll", x: 0, y: (1000 + y) / zoom },
+    "*",
+  );
+});
+
+it("ignores a zoom it cannot trust, and one from another window", () => {
+  render(reader("task:untrusted.html"));
+  sized(400, 300);
+
+  act(() => {
+    say(frameWindow(), {
+      type: "pinch",
+      x: 0,
+      y: 0,
+      deltaY: "big",
+      pinch: true,
+    });
+    say(frameWindow(), {
+      type: "pinch",
+      x: 0,
+      y: 0,
+      deltaY: Number.NaN,
+      pinch: true,
+    });
+    say(frameWindow(), { type: "pinch", x: 0, y: 0, deltaY: -100 });
+    say(window, { type: "pinch", x: 0, y: 0, deltaY: -100, pinch: true });
+  });
+
+  expect(htmlZoom.viewOf("task:untrusted.html").zoom).toBe(1);
 });
