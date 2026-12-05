@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796486301599,
+  "lastUpdate": 1796486805698,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -18910,6 +18910,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 437.5902859999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "28d86e3b427468297dbf30d8c5d0a9e4e2f4c66a",
+          "message": "feat(comments): show unread comments from other members and mark them read (#129)\n\nCloses #86\n\n## Summary\n\n**Before**: a reply from another member arrived silently. The task list,\nthe tabs, the documents and the reader gave no sign of it, so finding a\nnew comment meant opening every thread.\n**After**: unread comments show in the brand colour wherever comments\nshow: a pill on the task row that adds the sessions waiting on you (it\nreplaces the black \"needs you\" dot), a dot on the document's tab and in\nthe task's document list, the Comments button, the passage and line\nbadges, a dot per row in the Comments menu, and an \"Unread comments\"\nline above the first unread comment of an open thread. Opening a thread\nreads it. \"Mark all as read\" (Comments menu), \"Mark comments as read\"\n(task menu) and \"Mark as unread\" (right-click on someone else's comment)\nset it by hand. Read state stays on this device.\n\n## Screenshots\n\nAnother member (Sam) wrote one comment on a shared document. Before this\nchange the same screens showed no cue: no pill on the task, no dot on\nthe tab, a plain passage badge, no line in the thread. Only the after\nstate is captured.\n\n| | Light | Dark |\n| --- | --- | --- |\n| Task row pill and the document's dot |\n![task-light](https://github.com/verdikt-sh/verdikt/blob/40fe15169ecca64d5acfa71220a6dbbded3670e5/task-light.png?raw=true)\n|\n![task-dark](https://github.com/verdikt-sh/verdikt/blob/40fe15169ecca64d5acfa71220a6dbbded3670e5/task-dark.png?raw=true)\n|\n| Tab dot, Comments button and passage badge in brand |\n![reader-light](https://github.com/verdikt-sh/verdikt/blob/40fe15169ecca64d5acfa71220a6dbbded3670e5/reader-light.png?raw=true)\n|\n![reader-dark](https://github.com/verdikt-sh/verdikt/blob/40fe15169ecca64d5acfa71220a6dbbded3670e5/reader-dark.png?raw=true)\n|\n| Opened thread: the \"New\" line stays above the comment just read |\n![thread-light](https://github.com/verdikt-sh/verdikt/blob/40fe15169ecca64d5acfa71220a6dbbded3670e5/thread-light.png?raw=true)\n|\n![thread-dark](https://github.com/verdikt-sh/verdikt/blob/40fe15169ecca64d5acfa71220a6dbbded3670e5/thread-dark.png?raw=true)\n|\n\n\n## File map\n\n> [!IMPORTANT]\n> **Review 14 files, ~572 lines, top to bottom.** The tests and the\nplumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`services/comment-read/comment-read.service.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-089b94101213fe459d1d5d929c67985d27aaecf0fb8db90edce57c475c1bfeb8)**\n| +0 −0 | The rule: unread per followed open thread, read marks moved\nup, back, or for a whole task or document |\n| 🟢 |\n**[`packages/db/src/sqlite/migrations/0043-create-comment-read-mark.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-8ae268691a91225f87e618d84851bcabfb20ff1eaac9a5463dda887325bbcdc9)**\n| +0 −0 | `comment_read_mark`, seeded at each existing thread's last\ncomment |\n| 🟡 |\n**[`packages/sdk/src/comment.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-ce10d67bb499d1d6aa5bef28e3a58eff92cdd52cfdcb0a84ea45503bab7ee06d)**\n| +0 −0 | `listUnread`, `markRead`, `markUnread`, `markAllRead` |\n| 🟡 |\n**[`packages/host/src/rpc/host.router.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-aa3228062f8f577985bb81c404ad3cd5109e5cd698cf2dc8c504777cb241e3da)**\n| +0 −0 | The four procedures, one command or query each |\n| 🟢 |\n**[`api/comment-reads.mutations.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-96b90522086c739e4c3f52c2b6f886eaa2fd353b59007da27cf12c5b4d342c8e)**\n| +66 −0 | The three marks, optimistic on the unread list |\n| 🟡 |\n**[`api/comment.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-057ddd648b097995cd4087a2f7077059018688be6796af020175faf49901f72e)**\n| +90 −0 | Unread counts by task, document, path and thread, all\nselected from one query |\n| 🟡 |\n**[`features/comments/hooks/use-thread-card.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-c2326b4fdccbcb269326bdcd38c3bad82638fcb6ab5d3a2eb3d20dd4db9f37af)**\n| +50 −1 | Opening a thread reads it; the New line stays where it was\nuntil the thread changes |\n| 🟡 |\n**[`features/comments/components/thread/thread-card.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-00b86343ffd2b1eb31cc8cd98603c8fdeddaf4722504d3e12831171e25315aa0)**\n| +50 −15 | Unread separator above the first unread comment, Mark as\nunread on a comment |\n| 🟢 |\n**[`features/comments/components/thread/mark-unread-menu.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-5d019fc714c06430589bc4be6059fafc797082c93a68c449e8481d1ca7d2a17a)**\n| +64 −0 | Right-click Mark as unread, disabled with a tooltip on my own\ncomment |\n| 🟡 |\n**[`features/comments/components/menu/comments-menu.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-8aac6916b257c3f585b5f8eee325109e74d0ac52450af510f8507b1da7fb084f)**\n| +46 −13 | Unread dot per row, Mark all as read, Mark as unread |\n| 🟡 |\n**[`features/sidebar/components/task-row.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-c0cc453b60f306b5bd822a995b8f587f0d14517d48effb4877b852c1405d5be5)**\n| +68 −27 | The pill replaces the black needs-you dot; the row's name\nsays what waits |\n| 🟢 |\n**[`lib/unread-label.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-d741ff21ac3ea3bd1630ead9bb8ba125a8549049110b1f17d73be211d963d58c)**\n| +38 −0 | The pill, row and open-comment labels |\n| 🟡 |\n**[`lib/row-actions.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-3b8d58579c995046811d7ab700c0b3af50a82923188421756e0e4fcbfe816c02)**\n| +27 −2 | Mark comments as read in the task menu, disabled at zero |\n| 🟢 |\n**[`docs/adr/0153-read-marks-stay-on-the-device-and-start-at-the-last-comment.md`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-456998b622b2d727164d08e7760349994996486519c8f2bc4faa5e379d50a0b3)**\n| +15 −0 | Why the marks stay local, start at the last comment, and\nwhich threads count |\n\n<sub>Paths under `apps/web/src/` and\n`packages/core/src/modules/comment/` are shortened · 🟢 added · 🟡\nmodified · 🔴 deleted</sub>\n\n<details><summary>Tests: 48 files, +950 −85</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`apps/desktop/e2e/server-pick-up.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-2737ade0675a6b1deefafaf7780098219a63e466fd55d770c89e680fff755e68)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`apps/desktop/e2e/sidebar-menu.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-b4d8d654a4c0df2152e3a20fcfcf3bd053b4e28df38b752e23112167dee1532d)\n| +22 −5 | Mark comments as read in the menu |\n| 🟡 |\n[`apps/desktop/e2e/sidebar.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-88bd6b6c17bb70d3bb79d9fbb97a3530dfc97dd3c625c970235302fb2d52802e)\n| +10 −7 | The pill in the running app |\n| 🟡 |\n[`api/sync.queries.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-d50bfe8f4174dabc71361bc8b6784997b37587631130f4271dafdcd7020727e7)\n| +8 −5 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/command-menu/components/command-menu.container.archived.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-06335fcd2ab4fb2df0a1c835e542cff3705c89339322ba38e35122b4d087e354)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/command-menu/components/command-menu.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-fe7a521dd7b2e04f29286e6a75bdfaa87324fd8b935eab9595dc164ed692d3ce)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/command-menu/components/command-menu.link.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-e9c1caaa264a4f92c09052dc71337b130687d91334224c5ed19bfc480b5d7502)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/command-menu/components/command-menu.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-904b1d4f2c022fb8a4c2214a6279ad5d3983914739d5293e7faf329b9cbf8f24)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/command-menu/lib/commands.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-b89495dda2240459dc26fdcf398c8ee00bce28fad76d9d852b4e29704364dc87)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/command-menu/lib/sources.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-e07351eb3939f719eb01a5af071e373c572670b1067317de01cc56257a970903)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/comments/components/menu/comments-menu.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-1687d4c83956860e4137024a486afb57195e720cf4652dc0688658e475687eac)\n| +67 −1 | Dots, Mark all as read |\n| 🟡 |\n[`features/comments/components/menu/menu-portal.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-238a5f44f54d50b3f7046a9d5f5b922ea6a2cbaeacb7d821fe08af6fcc2d14bc)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/comments/components/thread/copy-for-agent-action.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-a51152888a1e4334a60da646eea0aa3a3abf7e6962189dbd21606944c84e1bb5)\n| +6 −1 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/comments/components/thread/document-comments-source.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-2f7d53a5bcd44b905a8f32d0a6e9d77d9d11ce2aed2c5a0a1e138795ce5563e3)\n| +3 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/comments/components/thread/document-comments.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-f84cb48075180040df3acbcaedb77595165b614c35c36af448c1241d94226810)\n| +110 −2 | Opening a thread reads it; the line stays |\n| 🟡 |\n[`features/comments/components/thread/thread-card.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-13f2d9ade10bea9d3d021b07de32723e80859cff9a18f64b9ed5811208e9b055)\n| +60 −0 | Unread separator, Mark as unread |\n| 🟡 |\n[`features/reader/components/code-reader.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-a33137bccce6020f303a3e4338eb7706eccf1291c65a41db0480bd3e21e672fd)\n| +19 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/header/comments-button.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-f83dbd44ee29c9e0ccaec9e081a46b5e908927f138b3090c8a7a2697d435e3d5)\n| +26 −3 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/markdown-reader.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-acdfc5064b11f859d4263731bc127d22355db945aa519eced348a8beb255ef50)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/markdown/rendered-anchor.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-7de87208650f3d8a94dd8ea6a36b3d10ec8090fd4f7bfbaa13ee7027a88b437d)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/markdown/rendered-comments.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-fea4775ebeb18dbf796248cf2a059435fdfa6c99db22567713eb150c4f547070)\n| +19 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/panel/header-comments.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-631ac2c7fa95522c5138e41f7a2138ebadfa5c060ce6560faaf2583ac2165c3d)\n| +1 −1 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/panel/member-panel.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-102a013fb9d5ea462b7a46dd4626020d54786d706bf8680895de3f14a13c3c01)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/panel/panel-find.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-94079a92f8a9510b787c93a17f93c618fd1a3e4926ff15480b1571fa6e602abf)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/panel/panel-offers.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-142414df49a49d1ceeca5a309608fedafebfccaa8da8c511c182846f2190b26a)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/panel/panel.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-b046b2b658a786b997f67b69e6817b5cbbcc1baf4fc8320451220f11e7e8a9d0)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/panel/tab-comments-source.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-538b072068a75ba608ad677f5d527929452314f448feb13a466548a98768d3a9)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/panel/tab-comments.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-3130e0c66739cc040a1fe609fab9fb272aa8a79307357b4b25ac47c386d8d78c)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/panel/tab-header-comments.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-5424b78596d98b038560f52eb1a3097eb3cefee2991e379baea3250a7626bc42)\n| +1 −1 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/components/tabs/tab-bar.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-ab8ef50c3c72cc99b6415693de140a875d6edb34f701dcde3dda5f75535cfd14)\n| +19 −1 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/hooks/use-anchors.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-cffc4cdf9093cfa62230c1fb0c0f8062e450c77598073b09dd8998d21ba499b1)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/reader/hooks/use-line-marks.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-af9258fd21005aca1c3a8d2763bcd71074e91dff15ad1bb40b05714b7df89772)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/sidebar/components/row-menu.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-80d867dbe201ed1cf44d09f9f51ebb54af44ea77fd5024e6d12084a8ce68cb9c)\n| +16 −2 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/sidebar/components/sidebar.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-d79bbaacd4623f62f51730272643cc1b17ae44fb42dd5084371b0bc0f77afd02)\n| +47 −2 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/sidebar/components/task-row.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-a94faaa0f1f713c88094ea9c2352a0af1616b8700fa69d2bf871e497faa7884c)\n| +76 −24 | The pill, its label and the row's name; failed session keeps\nits dot |\n| 🟡 |\n[`features/sidebar/components/task-tree.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-53dd8c3908e63a59da7772671a205746b1499a68033c73b294371d67f0ea75de)\n| +11 −2 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/task-view/components/member-task.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-15768c1d90e48bda9e12a012079f235cd74e02d754ac69c41d498b9e926ad3fc)\n| +1 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/task-view/components/task-view-missing.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-adeb939eac96177bbb47b8af8ce713ad4e5797990fd24511f5dcbf251dfe8a6b)\n| +4 −1 | Fixtures follow the new props and queries |\n| 🟡 |\n[`features/task-view/components/task-view.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-84bdd2fbfd2cf556043e0fd52a505c0ca33df035ce043fbc1d1b1e4b80400174)\n| +47 −1 | Fixtures follow the new props and queries |\n| 🟡 |\n[`hooks/use-row-actions.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-a71be45f5476f436bd2807945f19e50b353c896f19370576d9ad8ac5ad123e49)\n| +33 −0 | Fixtures follow the new props and queries |\n| 🟡 |\n[`hooks/use-session-statuses.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-e2c9e94086da8ccb2768a4c19c8168adc26ec08b177d3089a0fa64f64b92d747)\n| +25 −19 | Fixtures follow the new props and queries |\n| 🟡 |\n[`lib/row-actions.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-a44f9e5708dc27721c7dc673c576605955906cd8d1937a512d8fef3d529f1305)\n| +51 −7 | Fixtures follow the new props and queries |\n| 🟢 |\n[`commands/mark-comment-thread-read/mark-comment-thread-read.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-7aea7b53195d1c73efbc1b0c6bbf6b5d0237d4c877d371fbe63f4821c069f0fe)\n| +79 −0 | A mark moves up, never back |\n| 🟢 |\n[`commands/mark-comment-unread/mark-comment-unread.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-f6e3e4947104a011c0a44f0a099f7492b52f688ef5b1f8913fa76b9a0ee5150a)\n| +96 −0 | Back to just before a comment; nothing on mine |\n| 🟢 |\n[`commands/mark-comments-read/mark-comments-read.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-fe2fb0999d935f5124e8c14526e6c86d04f080cd132a1acbe9ced38582ee7f0b)\n| +75 −0 | A whole task, or one document |\n| 🟢 |\n[`queries/list-unread-comments/list-unread-comments.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-4a703461a43cee5187346da275bfa7e7f6a3952f7964b5130f2f18ef1ced94d0)\n| +0 −0 | Who counts: others' comments only, followed threads, not\ndeleted, not resolved |\n| 🟡 |\n[`packages/db/src/migrator/database-migrator.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-31812d8b9676bcc35640108b547b991b73b428a681190171d718175de258d19d)\n| +0 −0 | The migration marks existing threads read |\n| 🟡 |\n[`packages/host/src/rpc/comment.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-f3514cfe39c1631ce06aa189d3d89a2feed116b144a8402148ae6bee0c7f9a5d)\n| +0 −0 | The four procedures |\n\n</details>\n\n<details><summary>Plumbing: 57 files, +435 −91</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +2 −1 | Task → Comment edge, `comment_read_mark` on Database → Comment\n|\n| 🟡 |\n[`apps/desktop/e2e/sidebar-screen.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-a8bc440733f54b567774a46d67b4c2debe118409d16e5a53757e18bbc724c35e)\n| +10 −1 | A row's name may end with what waits |\n| 🟡 |\n[`api/sync.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-f86672993eef22f0ee5eb4a0a9a2355b5d168e81b1f9a6c4955b632435998df4)\n| +1 −0 | A pull refetches the unread list |\n| 🟡 |\n[`components/ui/badge.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-7d13f452a101fd74830056ff36861be7711cef615b51371dc287645206e50e6d)\n| +3 −0 | `unread` variant |\n| 🟡 |\n[`components/ui/button.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-7eedccc2b49d7116e34e431c4d35c952723c7d4101de809118aeb956cf37a822)\n| +2 −0 | `unread` variant for the passage badge |\n| 🟢 |\n[`components/unread-dot.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-06cb2e41462c07fa0bc7c853ffb5d9e14f67c8ca0dd6f41f3a4f2803a60694e7)\n| +16 −0 | The brand dot |\n| 🟢 |\n[`components/waiting-pill.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-1d8d828e93a9c9d87649f94ef67beb540ee19d0325972313c653d16a83a1e225)\n| +21 −0 | The task pill |\n| 🟡 |\n[`features/command-menu/components/command-menu.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-4f2d4cd2caa3a3ddfb62879411e6d9bc9c97893796eeaefd50d28d00a080e93b)\n| +6 −1 | No unread count in the command menu |\n| 🟡 |\n[`features/command-menu/lib/commands.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-0a7d25f7753b13ad6a93299c11af3a22cc76354b8ae34c40b114c5b7a72ca49b)\n| +7 −1 | Same |\n| 🟡 |\n[`features/comments/components/menu/copy-all-button.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-6a8e9b01325747e0061d97565ac4f078fc77b1961ddf2c7b5204a92dc4c34d44)\n| +1 −6 | Sits next to Mark all as read |\n| 🟢 |\n[`features/comments/components/menu/mark-all-read-button.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-c95135284878030016bb446a92a37a7312f13a574bee5d94f46602e85a30993c)\n| +30 −0 | Mark all as read |\n| 🟡 |\n[`features/comments/components/menu/menu-portal.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-5158dac2c94827ad7e445ffee3cdac9e250eccb7ec3a8ea86d831dd20403b52d)\n| +17 −1 | Passes the unread threads |\n| 🟡 |\n[`features/comments/components/menu/thread-row.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-108ae732e099ac6fd7ab60bb70abfca9fde48b8383e3ad5df9c1e025a7ee48ba)\n| +53 −33 | Unread dot |\n| 🟡 |\n[`features/reader/components/code-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-477a4449b4dc178696d651357b8355cbff9abcc4c27679cc8b3282bafebbfdbe)\n| +4 −1 | Unread threads for line marks |\n| 🟡 |\n[`features/reader/components/header/comments-button.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-0ebe522c9bfb4e08cade730995552e7f098372e542152f7169b20e65245c669a)\n| +13 −2 | Comments button turns brand with an unread count |\n| 🟡 |\n[`features/reader/components/markdown-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-9d9674cf6023a64597c9912580d3c13a472a665820a1aaf39d501d783de5a03a)\n| +4 −0 | Unread threads to the passages |\n| 🟡 |\n[`features/reader/components/markdown/rendered-view.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-586ccac0d272d79561ad23e6c50e6d228fb7a5f37d00bf1dadb88165d5bdf25b)\n| +3 −0 | Same |\n| 🟡 |\n[`features/reader/components/markdown/unit-counts.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-7bbc0061d8b14b734e53e3c7d9458a0efae6b4d0165889a20d9c9e9a4bc396fc)\n| +7 −4 | Passage badge filled brand when unread |\n| 🟡 |\n[`features/reader/components/panel/header-comments.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-991aeb4449d6933461b355c4f5e81fa3685e352305a078b9daa832d362fee1e3)\n| +6 −2 | Unread count to the Comments button |\n| 🟡 |\n[`features/reader/components/panel/member-panel.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-541b0b79af60f0448eed43eb92bb463b4caf7970ca2f2e813683ae35dc146860)\n| +3 −0 | Same, on a member's task |\n| 🟡 |\n[`features/reader/components/panel/panel.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-b1774a6be6831f39096c026b4a63b9020152e0f03f58e6a2913e85f19ab13ca0)\n| +3 −0 | Unread per path to the tabs |\n| 🟡 |\n[`features/reader/components/panel/tab-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-5b54fad1d9c182f34f7e229a707e6fe885017ed16a2c01d8af1e7d72584011ea)\n| +3 −1 | Same |\n| 🟡 |\n[`features/reader/components/source/line-lead.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-02157928565bc618a3d68fe7933b230e3c9bbe1d31a823a4e61de2f537595f71)\n| +23 −5 | Line badge filled brand when unread |\n| 🟡 |\n[`features/reader/components/tabs/tab-bar.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-71907151430b2626fa18949cfa29d5609ae6f3d746e1bba40be32be4ad8086bf)\n| +3 −0 | Unread per tab |\n| 🟡 |\n[`features/reader/components/tabs/tab.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-6ff38c3f681d1afead9428f3222af79e35d35a5d5ce426eac5d714a7f46a90e9)\n| +26 −14 | Unread dot on the tab |\n| 🟡 |\n[`features/reader/lib/anchor/line-marks.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-ba8071caa2a7da4064354abeb82c1349f2b630f25deac40461e93596bb305ca8)\n| +7 −1 | A line mark knows it holds unread |\n| 🟡 |\n[`features/reader/lib/anchor/reader-comments.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-80d2a1cf5d30dfab1e9d821adee460b5402b08223f4a86bf5672070bcf237a92)\n| +1 −0 | Same, for passages |\n| 🟡 |\n[`features/reader/lib/anchor/unit-threads.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-17703b6fe29e29e28ed205156cb04ecafdf33e53295ba7c1cf4a7a4310b7ff5c)\n| +12 −1 | Same, per unit |\n| 🟡 |\n[`features/sidebar/sidebar.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-b4e1f8d843ae1b12161351d8adea097a01702726e92ff2ee6496b94c86da9e3d)\n| +8 −1 | Passes each task's unread count to its menu |\n| 🟡 |\n[`features/task-view/components/document-card.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-08445598b0884e447e7fe985dfa377639781c53a9e374b7322e5dc902dcca650)\n| +3 −1 | Unread to the open-comment count |\n| 🟡 |\n[`features/task-view/components/document-list.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-4df4f24372c420e02a7428136a656d2668d70c00ff1f994c4569f8eaa52046b2)\n| +12 −2 | Same |\n| 🟡 |\n[`features/task-view/components/document-row.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-8049077547114fb9125539011fedb93191940069d171bc4a8885401fd51fde71)\n| +3 −1 | Same |\n| 🟡 |\n[`features/task-view/components/open-comment-count.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-3aa36210a973aa118dd92ea7d3dda523f44b12eac3afbba22216746909e2ddb5)\n| +14 −4 | Dot and brand count, \"N open comments · M unread\" |\n| 🟡 |\n[`features/task-view/member-task.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-768b75b34ae95c28ab016b52041f39260e02028805a914294c26233550b88801)\n| +3 −0 | Unread per path |\n| 🟡 |\n[`features/task-view/task-view.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-c22f0979de6593410eaac3dac9d693abcced7fb22ede9f17dff9c5ad951a965d)\n| +8 −1 | Same |\n| 🟡 |\n[`hooks/use-row-actions.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-24c16e0e1fd4aab95eda51b8f65b08bfc704cd92003c03b91b31bcd6825df86d)\n| +5 −0 | Runs Mark comments as read |\n| 🟡 |\n[`hooks/use-session-statuses.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-7136d4d15e147866e04eec8789470b85d786f824d19d6848a1076a6c0f91b57c)\n| +7 −5 | Counts the sessions waiting on you, a failed one left out |\n| 🟡 |\n[`lib/host-queries.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-89ddf42d6883f9fc216274a83a3a32026da643d6635bb0b4d81a7cdbfec5c23c)\n| +4 −0 | `unreadCommentsQuery` |\n| 🟡 |\n[`lib/row-action-icons.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-fb2b84c3385af77bd790ef22434892d6527cfb4617d5a0508293002cbd7b54de)\n| +2 −0 | Icon for Mark comments as read |\n| 🟡 |\n[`GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-2b6d91ca4c5c8dda55cc09da81cd58d57ce13537aba8f6c9884a2f9c407ca023)\n| +13 −1 | Read mark, Unread comment, Followed thread |\n| 🟢 |\n[`commands/mark-comment-thread-read/mark-comment-thread-read.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-add918853282b772f5a1436a820e1cafe0d2ccb7b5ed23f5fd42406b6f813eca)\n| +14 −0 | Command, query or handler over the service |\n| 🟢 |\n[`commands/mark-comment-thread-read/mark-comment-thread-read.command.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-5d1839285371ae3ec151073b60028ee93314f4717d17cec41195e2f978b4b0ca)\n| +12 −0 | Command, query or handler over the service |\n| 🟢 |\n[`commands/mark-comment-unread/mark-comment-unread.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-eb493b330f420c5dac806b320be608f32d3169e9cdb90e96a023cf1151567f17)\n| +14 −0 | Command, query or handler over the service |\n| 🟢 |\n[`commands/mark-comment-unread/mark-comment-unread.command.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-7ab6a46ffd440f9ce031a0277fa8d33cda16d77791e4a3daf9b2cbf0a6b29e77)\n| +12 −0 | Command, query or handler over the service |\n| 🟢 |\n[`commands/mark-comments-read/mark-comments-read.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-f376645f3e36a170553da6b05fede36e03fcaccfbc94cabc5f80d2a746bdfdb0)\n| +14 −0 | Command, query or handler over the service |\n| 🟢 |\n[`commands/mark-comments-read/mark-comments-read.command.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-78a173985a9fe12f049bc210ebc4f1187c05bbc1a8a726b04a69329a3c0dacbe)\n| +0 −0 | Command, query or handler over the service |\n| 🟡 |\n[`comment.module.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-4ee93964382898beba23e322fbdc5272f3105b878c24543c247c29f85cd63bd6)\n| +0 −0 | Registers the service, commands and query; imports the task\nmodule |\n| 🟡 |\n[`database/comment.tables.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-62294a2b04ddff3db247676d90b55a5f5b068f2fbb925a56a02497962b959a43)\n| +0 −0 | Adds the table to the comment database type |\n| 🟢 |\n[`queries/list-unread-comments/list-unread-comments.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-0d3554fd0c2645b1e99cd0b8cfc62d565eab4743f8f801977612520f415b8cbd)\n| +0 −0 | Command, query or handler over the service |\n| 🟢 |\n[`queries/list-unread-comments/list-unread-comments.query.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-9b9267e12344a37bd869f45a30dfd821c8b95ad82bc01c1df7877a38e1c727eb)\n| +0 −0 | Command, query or handler over the service |\n| 🟢 |\n[`queries/list-unread-comments/list-unread-comments.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-7f91ed36f24693e1559d092ccd051c482f879aefcf11904e4e8bf78f998adde2)\n| +0 −0 | Command, query or handler over the service |\n| 🟡 |\n[`packages/core/src/test-utils/comment-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-cb5a029b2269cacbe57e7c4d26e9eb704ddd2717e83a42c7c63c846e78b579b8)\n| +0 −0 | Helpers to pull another member's comments |\n| 🟡 |\n[`packages/db/src/sqlite/sqlite.database.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-7424d12a028a66065577df8cce635959fc71f44c832b50c7eda8edc17f66edb7)\n| +0 −0 | Adds the table |\n| 🟡 |\n[`packages/db/src/sqlite/sqlite.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-4116f450940c286ba8fc85e3530c842e670eae5fe62f2668fa63460d3c9c5cf7)\n| +0 −0 | Registers migration 0043 |\n| 🟢 |\n[`packages/db/src/sqlite/tables/comment-read-mark.table.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-3e20954fb31d638c3ea0cbd505c93084de39a8bc5232e71e2631af497b360ff3)\n| +0 −0 | The table's row type |\n| 🟡 |\n[`packages/host/src/rpc/mappers/comment.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-05e86afee3240eecf7cf5a8f3c609d7f1dbe69d182a1402f29d67dbd89f5bfd7)\n| +0 −0 | Mappers for the unread list |\n| 🟡 |\n[`packages/sdk/src/index.ts`](https://github.com/verdikt-sh/verdikt/pull/129/files#diff-7defdb66d87b1af98d5f3645f0da5fec53479a6f59a38af6fd2c9b619dd5f58c)\n| +0 −0 | Re-exports the comment contract with `export *` (see\ndecisions) |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Read mark** (`comment/GLOSSARY.md`, `comment_read_mark`) | — | One\nrow per thread on this device: the id of the last comment read. Moves up\non open, back on Mark as unread, never synced (ADR-0153). |\n| **Unread comment** (`comment/GLOSSARY.md`) | — | A comment another\nmember wrote in a followed thread after its read mark, not deleted.\nCompared by UUIDv7 id, no clock. |\n| **Followed thread** (`comment/GLOSSARY.md`) | — | An open thread\nwritten on this device, on a task created on this device, or a member\nthread this device wrote in. Same threads as the open counts of #62. |\n| Comment → Task (`GLOSSARY-MAP.md`) | no edge | `CoreCommentModule`\nimports `CoreTaskModule` to know the tasks of this device. |\n\n## Glossary\n\n- **Read mark** (`comment/GLOSSARY.md`): \"The last comment of a comment\nthread the user has read on this device (ADR-0153).\" `git grep -n -i\n'read mark' origin/main` finds only \"unread mark\" of a session\n(ADR-0068, ADR-0135), a different concept in another context; the\nsession's term is left as is.\n- **Unread comment** (`comment/GLOSSARY.md`): \"A comment another member\nwrote in a **Followed thread** after its **Read mark**, and not\ndeleted.\" Not in `origin/main`; the issue's own word.\n- **Followed thread** (`comment/GLOSSARY.md`): \"An open comment thread\nthis device keeps up with: …\". Not in `origin/main`; \"follow\" is the\nusual word for this in issue trackers and chat apps.\n\n## Technical decisions\n\nEvery place the change reaches, and how it is covered:\n\n- **Read marks are local, one row per thread, seeded at the last comment\nby migration 0043** (ADR-0153), as the issue asks (\"Syncing read state\nbetween my own Macs\" is out of scope). Covered by the migrator spec and\nthe four core specs. *Set aside*: syncing through the server, a\ntimestamp per thread, a mark per comment, starting empty (every old\ncomment unread after the upgrade).\n- **A resolved thread lights nothing**, like the open counts of #62;\nreopening it brings its unread comments back. Covered by\n`list-unread-comments.query-handler.spec.ts`. *Set aside*: counting\nreplies on resolved threads, which only \"Mark all as read\" could clear,\nsince a resolved row cannot be opened.\n- **A thread on a picked-up task is followed only once this device wrote\nin it**: a picked-up task belongs to another member. *Set aside*:\nfollowing every thread of a picked-up task.\n- **\"Mine\" is decided by the table** (`comment` written here vs\n`member_comment` pulled), in core; the web disables \"Mark as unread\" by\nauthor id. Both agree for one member on one device; two Macs of one\nmember is the out-of-scope sync case.\n- **The task row's accessible name now ends with what waits** (\"Fix the\nlogin, 1 session needs you\"), because axe's\n`label-content-name-mismatch` refuses a visible count missing from the\nname. The e2e row locators in `sidebar-screen.ts` accept that suffix.\n*Set aside*: drawing the count with CSS so axe does not see it, which\nwould hide it from screen readers too.\n- **A failed worktree keeps its \"Needs you\" dot**; only the sessions'\nneeds-you dot became the pill, and a failed session keeps its red dot\noutside the pill, as the issue says.\n- **The pill's breakdown is a native `title`**, like the row's other\nmarks (status dot, creator avatar). *Set aside*: a Radix tooltip inside\nthe row link.\n- **\"Mark comments as read\" is in every task's menu, picked-up ones\nincluded, disabled at zero**, so the menu does not jump. Not in the\ncommand menu (`NO_UNREAD_COMMENTS`). *Set aside*: hiding it at zero.\n- **Code-reader line badges turn brand too**, the same cue as the\nMarkdown passage badge the issue names.\n- **The brand colour is the unread cue**, as the issue's \"all in the\nbrand colour\" asks, through `Badge` and `Button` `unread` variants. *Set\naside*: the `strong` role a session's unread status uses.\n- **`packages/sdk/src/index.ts` re-exports `comment.contract` with\n`export *`**: listing the new types would push the barrel past the\n500-line limit, and the sdk guards refuse a second comment contract\nfile. A missing seam: the barrel could become one `export *` per\ncontract.\n- **Marking all read loops over the scope's threads in the service** (a\nfew local SQLite statements each). *Set aside*: one `INSERT … SELECT`,\nmore SQL for no measured gain.\n- **Sync**: a pull refetches the unread list with the threads and counts\n(`sync.queries.ts`, covered by its spec). The server and the server's\nAPI are untouched.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] `pnpm lint:touched` passes.\n- [x] E2E: `sidebar`, `sidebar-menu`, `comments-*`, `reader-panel`,\n`server-pick-up`, `server-live-comments` and every spec that locates a\ntask row pass.\n- [x] The docs this change makes wrong are updated:\n`comment/GLOSSARY.md`, `GLOSSARY-MAP.md`, ADR-0153.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T16:46:15+01:00",
+          "tree_id": "308cea7653c21da4918615265d66b3c7b32e96e6",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/28d86e3b427468297dbf30d8c5d0a9e4e2f4c66a"
+        },
+        "date": 1796486804738,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20671,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 261351,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 12.400000000023283,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 478.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 640.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 8,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 103,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 493.4000000000233,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.524749999999983,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3146.123042,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 50,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 431.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 254.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 264,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 36.583458000000064,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.25074999999998226,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 1.7433750000000146,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.6492089999999848,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.6540840000000117,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 12.57041700000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.28649999999998954,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 1.5281669999999963,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.33958300000000463,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.9915839999999889,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 5.560416000000032,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.26400000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 2.113749999999982,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 4.214457999999979,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 5.174249999999972,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 6.5160829999999805,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 1.11183299999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3407909999999674,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 101.76554200000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 113.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 16,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 131,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 8,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 114,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 464.5999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 246.89999999996508,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 37.10000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 37,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 48.59999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 58,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 264.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.7683700000000044,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 283.689453125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 9.70000000006985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 2.3999999999068677,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 9.899999999906868,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 45.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 400,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 544,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 784.4433769999996,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
