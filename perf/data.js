@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796486805698,
+  "lastUpdate": 1796488064164,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -19390,6 +19390,474 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 784.4433769999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "da565000936199d6b0c294443cd8e8a2dda25f25",
+          "message": "feat(task-panel): bring each task and session back as it was left (#134)\n\nCloses #53\n\n## Summary\n\n**Before**: leaving a task closed its side panel. Coming back meant\nreopening each document, finding the one in front, switching Rendered or\nSource again and scrolling back, and a task always opened on its task\nview.\n**After**: each task remembers its panel (tabs, order, tab in front,\nfull page, Rendered or Source, reading position, open comment thread,\nfile search) on the host and in a device copy, so it comes back\ninstantly, whatever the way back, and after a relaunch. Closed stays\nclosed, a deleted document is left out silently, and a task opens on the\nsession last open in it.\n\n## Screenshots\n\nTask A with `plan.md` and `notes.md` open (`notes.md` in front), then\ntask B, then back to task A.\n\n| Before | After |\n| --- | --- |\n|\n![return-to-task-before-light](https://github.com/verdikt-sh/verdikt/blob/d759ac0ca9c2c525db47b376eaa5aa8b78b20e82/return-to-task-before-light.png?raw=true)\n|\n![return-to-task-after-light](https://github.com/verdikt-sh/verdikt/blob/d759ac0ca9c2c525db47b376eaa5aa8b78b20e82/return-to-task-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| Before | After |\n| --- | --- |\n|\n![return-to-task-before-dark](https://github.com/verdikt-sh/verdikt/blob/d759ac0ca9c2c525db47b376eaa5aa8b78b20e82/return-to-task-before-dark.png?raw=true)\n|\n![return-to-task-after-dark](https://github.com/verdikt-sh/verdikt/blob/d759ac0ca9c2c525db47b376eaa5aa8b78b20e82/return-to-task-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 11 files, ~940 lines, top to bottom.** The tests and the\nplumbing (wiring, call sites, module registration, migration, glossary)\nare folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`docs/adr/0153-a-task-s-panel-comes-back-as-it-was-left.md`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-dadbb1b7cb3a7b67be89c7a2892f2ca83981b140df2bb6bfa00c6ff2fcc9ddca)**\n| +17 −0 | The decision: one remembered panel per task, host table plus\npage copy, what it changes in ADR-0074 and ADR-0026 |\n| 🟢 |\n**[`lib/task-panels.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-3e777483abfd1430beeac485c9b1749d4019f41c9a021f8969ab7f7d9d7f892a)**\n| +367 −0 | The page's memory of each task's panel and last session:\nremember, recall, merge with the host's copies |\n| 🟡 |\n**[`lib/panel-owner.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-31323482c7d54b899540f945116c7e21dd98e63e2962a4f2a115cc3f0d5daf93)**\n| +66 −29 | The `/_app` guard: arriving at a task puts its remembered\npanel in the URL; a move within it writes the URL back; Back and Forward\nfollow the memory |\n| 🟡 |\n**[`routes/_app.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-5d290df987151ecae00b2df555c69e4886575b7a579c0d3f0df59222290ac608)**\n| +26 −5 | Wires the guard (session, screen, history entry) and starts\nthe host merge in the background |\n| 🟢 |\n**[`lib/task-panels-storage.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-68e6fd793f6dea8f13c6abe563f0aed6aa56d57c739672b17241626c0c20adb8)**\n| +86 −0 | The `localStorage` copy, bounded to 50 tasks, read before the\nfirst frame |\n| 🟢 |\n**[`lib/task-landing.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-b2cda1df72520fde6a3b8478d5edd9512ef724d580317cc12a075ef7e6910260)**\n| +39 −0 | Where a task opens: its last session if it still exists, else\nits task view |\n| 🟢 |\n**[`task-panel/task-panel.service.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-8bc705cfdb34a77659f9478048e54c4e10fa78a33b194d28bc9570879c508369)**\n| +64 −0 | Keeps, lists and forgets the host's copies |\n| 🟢 |\n**[`task-panel/domain/task-panel/task-panel.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-412f71923c4dae535712bf263dc09ea179ac7223009ef402d10927749a8ea8c1)**\n| +51 −0 | A Task panel; an older copy never replaces a newer one |\n| 🟢 |\n**[`task-panel/database/task-panel/task-panel.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-748ca3cf578c10cdc17e196ae360c22d49b15b26a669858f60f8877de33e5674)**\n| +111 −0 | The `task_panel` rows; the upsert keeps the newest\n`saved_at` |\n| 🟢 |\n**[`packages/sdk/src/task-panel.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-563a56205a2d3c6bd2d5e92ccd10325f766a261d2e8ee931e7b89862ff5a43f2)**\n| +45 −0 | `taskPanel.keep` and `taskPanel.list` |\n| 🟡 |\n**[`features/reader/components/panel/tab-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-5b54fad1d9c182f34f7e229a707e6fe885017ed16a2c01d8af1e7d72584011ea)**\n| +31 −3 | A tab reopens its comment thread and drops a document that no\nlonger exists, without a message |\n\n<sub>Paths under `apps/web/src/`, `packages/core/src/modules/` and\n`apps/desktop/` are shortened · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 58 files, +2616 −207</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`e2e/archive.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-7a673c0d2e813b2d8d71a634d754dddcb011277432d16fd64441442b9b41d3c1)\n| +36 −3 | An archived then restored task comes back without its old\npanel |\n| 🟡 |\n[`e2e/claude-models.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-272f3f51e3aa8737ab64303ecbf1d7e646fbf00e61658ce9c32380f1513e79db)\n| +2 −2 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/command-menu.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-3417f731fc641f0f050bc2d361913fc1431526ff083270716d07d772fbf6bd6b)\n| +5 −3 | ⌘K opens a task on its last session |\n| 🟡 |\n[`e2e/comment-store.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-4e8591369f57f021e04931f4196eb9d005a4563933b65a225da7597d1bf1449c)\n| +2 −2 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/comments-source.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-a04877eb929b8803f4d6137cb4f25289649e74ecb07d993dc8d2d0458aa4d373)\n| +30 −0 | An open comment thread comes back open |\n| 🟡 |\n[`e2e/doc-link.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-da55154031503d040197089a1cfa6b349387515d26a1e4e80f7b4b1e24f36ada)\n| +35 −0 | A link to another task's document brings back that task's\ntabs with the document in front |\n| 🟡 |\n[`e2e/file-search.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-74d759faf905824019e150ec4e38c5eac2e0700591c1451fc3257484d7c26c06)\n| +31 −0 | The typed file search comes back with its task and stays out\nof others |\n| 🟡 |\n[`e2e/new-session.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-0230fbd7d47f8ebae3e527d43dd62e9a56eb0a6845ebda468d50592059dec0ec)\n| +3 −0 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/opening.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-1e8e541acfe1a2079192a4f5c3e0696c60d226831b6a6508b4c3d6f21394fb5f)\n| +3 −3 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/panels.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-031c40ff2f42eb25b3742c9c840ac833c7b1f4d97bc2066d2ce939706e3ca2d5)\n| +52 −1 | The panel and the last session survive a relaunch |\n| 🟡 |\n[`e2e/reader-full-page.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-960de8ff7b15bcffe5685816f1ab83ff2dd38bff6620192347e9f0e0ac9cb332)\n| +44 −0 | Full page comes back with its task; Esc leaves it for good |\n| 🟡 |\n[`e2e/reader-html.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-52ac3450e75d321f4e34450cadef667ca293cba152ce7cf45eb6a1c368c01af0)\n| +38 −0 | A report's scroll comes back after another task and after a\nreload |\n| 🟡 |\n[`e2e/reader-panel.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-22cd57bb1db9c38e2cd4d47f3434bfea108a6502fe92153f1b4398b43f02e915)\n| +125 −3 | Tabs come back after another task and a reload; closed stays\nclosed, Back included; a deleted document is dropped silently; a hidden\ntab keeps its place |\n| 🟡 |\n[`e2e/server-live-board.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-7f85a3787065d483b44d6914c162d92cc775e25cc2733eaeda12b141cc2e7794)\n| +4 −1 | My Board card opens my last session |\n| 🟡 |\n[`e2e/server-pick-up.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-2737ade0675a6b1deefafaf7780098219a63e466fd55d770c89e680fff755e68)\n| +11 −7 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/session-conversation.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-065bacaa8857681a9e79366593ffee66d04a770b532325ff8dc7a339648848cb)\n| +2 −1 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/session-focus.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-de12b831da42db9da970bc213674f2116d54ebd2570ca33fab34833637bbe437)\n| +2 −2 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/session-look.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-aa91ff76e94d3a94fd1a8ae3ab26e048939cdcc01b52f517ae9cb7320e1539ff)\n| +2 −1 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/session-rename.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-4873cd4535c6bc5b627f727e281e5e5d9b6d8fd8a672ecd3b75c9a6a768ccab5)\n| +2 −1 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/session-status-screen.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-36c2762e92d6b283d0816682fb971d5a7c9ae2e74205c8c268077666857a8404)\n| +22 −2 | `showTaskView` opens the task view now that a row click lands\non the last session |\n| 🟡 |\n[`e2e/session-status.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-78d840771909e1109ab4a1d17c2b2d67c0a1293752a4dc5c375bec8e9c1ebdf9)\n| +1 −1 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/session-title.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-00a7a40b7b963201f4df7d9a5db9d2c40fee97f3a38fabdb53ff7acb9fdc26a1)\n| +2 −1 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/session-wake.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-5dc39226bfdb1ad0e3c8c46d5539f2dc8475d19dc7be93da2fa428861726f135)\n| +3 −3 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/session.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-e5d0c43a4b923bc7ac8df8f7ec32a5d1c8de7e34ac383e9cb16aec72121ff9c7)\n| +2 −2 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/shortcuts.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-863a04730e840a60099f56e7b043da376f55a82566065f1436769c8ff73e7d96)\n| +25 −0 | ⌘1–⌘9 bring a task back on its last session |\n| 🟡 |\n[`e2e/sidebar.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-88bd6b6c17bb70d3bb79d9fbb97a3530dfc97dd3c625c970235302fb2d52802e)\n| +55 −1 | Click and Enter on a task row land on its last session |\n| 🟡 |\n[`e2e/task-view.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-159c727202900f23ca3fd39c3568d3c7ac1a43d219f68068e00f9c926013a219)\n| +3 −2 | Brought to the new behaviour |\n| 🟡 |\n[`e2e/turn-off-on.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-e8ceb497ef0e5b72953ea785361a4f2c9179408734d60e43872384cbcb804287)\n| +5 −4 | Brought to the new behaviour |\n| 🟢 |\n[`api/task-panel.mutations.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-68763be6dbbec761dd4275f01a1193c68c473881f38742d0a2fdd8796f441027)\n| +115 −0 | The new module's behaviour |\n| 🟡 |\n[`features/board/components/board-card.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-43172b021d0c189e971d284117f5509e58b8e3ec59816ebc58492c317dbf6b22)\n| +58 −2 | Brought to the new behaviour |\n| 🟡 |\n[`features/board/components/board.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-f278d3c64263fc36ea997d9332e25cd923dc6f1d3c9ad3dc38bae66cfb2bbd98)\n| +1 −0 | Brought to the new behaviour |\n| 🟡 |\n[`features/command-menu/lib/sources.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-e07351eb3939f719eb01a5af071e373c572670b1067317de01cc56257a970903)\n| +26 −0 | Brought to the new behaviour |\n| 🟡 |\n[`features/reader/components/files/files-view.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-e377e16ee5a5a11d572e6e303f9f3248bf9dde10367165bfc3da53e4a24b6ef5)\n| +27 −1 | Brought to the new behaviour |\n| 🟡 |\n[`features/reader/components/html-reader.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-84528e7dc8803529ec7c588dcfc49ec9683d21938d2b9a7726c82dc0e7888c2d)\n| +41 −0 | Brought to the new behaviour |\n| 🟡 |\n[`features/reader/components/panel/member-panel.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-102a013fb9d5ea462b7a46dd4626020d54786d706bf8680895de3f14a13c3c01)\n| +5 −6 | Brought to the new behaviour |\n| 🟡 |\n[`features/reader/components/panel/panel.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-b046b2b658a786b997f67b69e6817b5cbbcc1baf4fc8320451220f11e7e8a9d0)\n| +56 −3 | Brought to the new behaviour |\n| 🟡 |\n[`features/reader/components/panel/tab-comments.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-3130e0c66739cc040a1fe609fab9fb272aa8a79307357b4b25ac47c386d8d78c)\n| +27 −1 | Brought to the new behaviour |\n| 🟡 |\n[`features/reader/components/panel/tab-member.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-521917de520aa1c7bd1efa305622b92aa98c1b5919a92c0bc56a53898ac26e8b)\n| +7 −6 | Brought to the new behaviour |\n| 🟡 |\n[`features/reader/lib/tab-moves.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-65652f30ca5edddf47daa17a2225b2424f945383a60d7923b1866def77b37f1b)\n| +9 −6 | Brought to the new behaviour |\n| 🟡 |\n[`features/shortcuts/components/shortcuts.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-261e8771ff54476b8d5688742f8754de14b16d38ab43f698451c71f764c8bdf4)\n| +34 −1 | Brought to the new behaviour |\n| 🟡 |\n[`features/sidebar/components/sidebar.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-d79bbaacd4623f62f51730272643cc1b17ae44fb42dd5084371b0bc0f77afd02)\n| +26 −0 | Brought to the new behaviour |\n| 🟡 |\n[`features/sidebar/components/task-row.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-a94faaa0f1f713c88094ea9c2352a0af1616b8700fa69d2bf871e497faa7884c)\n| +17 −0 | Brought to the new behaviour |\n| 🟡 |\n[`hooks/use-comment-view.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-17e8fc836e08d0d0128c3f829759b181ee912e3c7896b5fcf91591f2193adb42)\n| +45 −0 | Brought to the new behaviour |\n| 🟡 |\n[`lib/panel-owner.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-f88988a8e0b6bca82e9642dbdbbd9a0d2e8cf11a50ed898d47c55f30997bc941)\n| +217 −32 | The guard: enter, stay, Back/Forward within a task, links,\nlast session |\n| 🟡 |\n[`lib/panel-search.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-38636da0269f218363ffa480422227a3e4f0192eb2286cb98f7f47421a9b655a)\n| +0 −103 | Brought to the new behaviour |\n| 🟢 |\n[`lib/task-landing.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-5d5fc3763daaa0ca63a73fc8610384baa0376a0b0e21d0b9b3cc5cc6f34d143d)\n| +50 −0 | Last session if it still exists, else the task view |\n| 🟢 |\n[`lib/task-panels-storage.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-e016049c7822cbe18689d7403f4a7c984148e7c63f85a4485fc001bfae7e0b70)\n| +136 −0 | The bounded `localStorage` copy, unreadable or missing\nstorage |\n| 🟢 |\n[`lib/task-panels.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-d9653c9496df6882aa08c8fc5a9ce3a7987a0eb5325423abca01beea20677a3d)\n| +449 −0 | Remember, recall, closed stays closed, merge with the host\n(newest wins, the winner reaches the host) |\n| 🟡 |\n[`archive/archive.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-8b7b890fcdbf3e1da7cfd357f70e04823016dc37455f404fa9b0397b29018839)\n| +26 −0 | Archiving forgets the task's panel |\n| 🟢 |\n[`task-panel/commands/keep-task-panel/keep-task-panel.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-c2f21c1ad0931a56bdd16a65b765138a6235a0f078980922b162f2370ef33912)\n| +72 −0 | The new module's behaviour |\n| 🟢 |\n[`task-panel/database/task-panel/task-panel.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-1078ff9e95cca3c4f8b17606ffe16ff7c54a9b9b8fc7cc03babf22aa64dd5aa5)\n| +155 −0 | Upsert keeps the newest; unreadable rows are skipped |\n| 🟢 |\n[`task-panel/domain/task-panel/task-panel.aggregate.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-0fd182011c898d3e68915d2c3b3657206bb87f0d299e21f1d82fc02905f98ec9)\n| +78 −0 | An older copy never replaces a newer one |\n| 🟢 |\n[`task-panel/domain/task-panel/task-panel.catalog.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-8fb990433ec2efdd4f9be798d9edb24ac4fa4ba1963fd46a0089f41cb4a19306)\n| +57 −0 | The new module's behaviour |\n| 🟢 |\n[`task-panel/mappers/task-panel.mapper.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-e43e2e49aafccba15540df35692660d1438c000d0a44471384502059aeac15d5)\n| +72 −0 | The new module's behaviour |\n| 🟢 |\n[`task-panel/queries/list-task-panels/list-task-panels.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-46a8166ffb025670fe71d83a4059cafe1530f9d9cfd715b04992211fe0c544ea)\n| +63 −0 | The new module's behaviour |\n| 🟢 |\n[`task-panel/task-panel.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-8dc0fabd83ad43f4320b2fa9e185f4834b4ede49142f17ea20de8092ca411d30)\n| +57 −0 | The new module's behaviour |\n| 🟡 |\n[`packages/db/src/migrator/database-migrator.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-31812d8b9676bcc35640108b547b991b73b428a681190171d718175de258d19d)\n| +33 −0 | Migration 0043 creates `task_panel` |\n| 🟢 |\n[`packages/host/src/rpc/task-panel.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-bbdeb38f78dcf409bf0aafbed74551ffff748f3c1081874df76fd5cd589203a8)\n| +110 −0 | `taskPanel.keep` and `taskPanel.list` over RPC |\n\n</details>\n\n<details><summary>Plumbing: 48 files, +459 −98</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +3 −0 | The Task panel context and its two relations |\n| 🟡 |\n[`api/task-list.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-17fdcac5cd168341583b3449d6532cd83f6c1616f34551517bad561b22cbeb0d)\n| +12 −0 | Wiring |\n| 🟢 |\n[`api/task-panel.mutations.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-3632dfc7312eec9ea5b7e1660f73c54a63943e9860dd02d972947239d33ec5a3)\n| +40 −0 | Sends each changed panel to the host, without waiting |\n| 🟡 |\n[`components/app-shell/tab-link.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-82c1d06b9adabf82d4cc2c5f1aa4e27ef029628ec3786d7eceb92a98fd1626f2)\n| +1 −1 | Wiring |\n| 🟡 |\n[`features/board/components/board-card.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-66b7dca70c44e4ebda44ea8f5615288349471557c910d2223fdbacba0fbda117)\n| +13 −3 | My card links to the task's landing |\n| 🟡 |\n[`features/command-menu/lib/sources.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-699064bb082a49f34616ca52bf5a3483248f3faa9780dfd7ef8775bbf334d949)\n| +2 −1 | ⌘K uses the task's landing |\n| 🟡 |\n[`features/reader/api/file.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-89d67c44f6e117b5f7d35627e761187e886c06f6cfdcbb41ae128d65519982e6)\n| +1 −1 | Task file reads refetch on mount, so a deleted file is noticed\n|\n| 🟡 |\n[`features/reader/components/files/files-view.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-2623dc83c9d2c456402f9b289c89e2ac31badc5e5f25ddda336d020b64c848dd)\n| +3 −0 | Wiring |\n| 🟡 |\n[`features/reader/components/panel/member-panel.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-541b0b79af60f0448eed43eb92bb463b4caf7970ca2f2e813683ae35dc146860)\n| +1 −0 | Wiring |\n| 🟡 |\n[`features/reader/components/panel/panel.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-b1774a6be6831f39096c026b4a63b9020152e0f03f58e6a2913e85f19ab13ca0)\n| +10 −3 | Wiring |\n| 🟡 |\n[`features/reader/components/panel/tab-stack.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-75dac84570dd327ad6e69666fb0ba9bbfbc8bb2d4a765ca42ee4cb1d4625a225)\n| +4 −2 | Keyed by task: only the current task's readers stay mounted |\n| 🟡 |\n[`features/reader/hooks/use-file-search.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-12927e7f9f6f0b62872afb6e2f137ed89f5792b8f3494a306b7a7d35d34f8240)\n| +13 −7 | The typed search lives in the task's memory |\n| 🟡 |\n[`features/reader/hooks/use-panel-actions.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-8565b9ffaa955f25153778aaf9e8dbf070acd565ededf40ce83c6bb77fee6cf7)\n| +2 −1 | Wiring |\n| 🟡 |\n[`features/reader/hooks/use-tab-panel.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-effb2ff0103f3666f47be2647f9eb98facea899ef5476e8f3703d39e49fbdea6)\n| +2 −10 | Wiring |\n| 🟡 |\n[`features/reader/lib/tab-moves.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-1cce7e0b2a5138cb2bf9ad6dc50139d7e9c50d53d83434c196839425ea24414e)\n| +2 −6 | Wiring |\n| 🟡 |\n[`features/reader/stores/html-scroll.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-622ab79aaf08f7d7d1b2e818c51b06d5351109353a27bfa7fbadd4a758f7685b)\n| +4 −1 | Falls back on the task's remembered scroll after a reload |\n| 🟡 |\n[`features/shell/shell.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-e038a59672f012b9cb415d52609602348b273c5ba33f793d1bbe5fb7da6abe51)\n| +2 −0 | Wiring |\n| 🟡 |\n[`features/shortcuts/components/page-shortcuts.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-1057b940994ef5a1be6e93d9042fdf14fed1334d87a23cb7b591b6f8ee2c454e)\n| +4 −4 | ⌘1–⌘9 use the task's landing |\n| 🟡 |\n[`features/sidebar/components/task-row.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-c0cc453b60f306b5bd822a995b8f587f0d14517d48effb4877b852c1405d5be5)\n| +3 −2 | The row links to the task's landing |\n| 🟡 |\n[`features/sidebar/sidebar.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-b4e1f8d843ae1b12161351d8adea097a01702726e92ff2ee6496b94c86da9e3d)\n| +5 −2 | Enter on a task row lands like a click |\n| 🟡 |\n[`hooks/use-comment-view.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-b243c4691b771e74285cdad3c30bd4c585da12407d2edf38e0a57cd6dd14996c)\n| +19 −0 | The open thread is copied into the task's memory |\n| 🟡 |\n[`hooks/use-show-in-reader.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-c9ab194d2b2a73c473df358ef16a38545ef8ad31730de7550ea65b186c94928f)\n| +2 −1 | Wiring |\n| 🟡 |\n[`lib/doc-link.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-45d0350ae064c8377ea57efe62a19ec95e7a64a0a8aa341a64bd67ecc7fef806)\n| +8 −12 | Wiring |\n| 🟡 |\n[`lib/host-queries.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-89ddf42d6883f9fc216274a83a3a32026da643d6635bb0b4d81a7cdbfec5c23c)\n| +4 −0 | Wiring |\n| 🟡 |\n[`lib/panel-search.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-62c49b2c6a3866842bc488912ca27da611fedafafe37cf7441a7cedbca36575b)\n| +0 −40 | `withTab` and `recalledTab` move to `task-panels.ts`; the\nin-memory place table is gone |\n| 🟡 |\n[`archive/archive.module.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-46d91c1a2b51259d04b8e40fdc26b364c88d3d7924af40cee405c10fa3c01f4e)\n| +2 −0 | Wiring |\n| 🟡 |\n[`archive/services/archive-run/archive-run.service.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-485ca0d2168a03770122a51eba059cad2d67309841207162d867c9f028885e80)\n| +3 −0 | Forgets the task's panel after an archive run |\n| 🟢 |\n[`task-panel/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-cceb3fd9d058bfbcf62647dbb6f105a90e07685ca61c3e44661bb86809aacfbc)\n| +25 −0 | Task panel, Tab, Active tab, Reading position, Last session |\n| 🟢 |\n[`task-panel/commands/keep-task-panel/keep-task-panel.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-a170e59039b1ca170a7ba892e9d0440f4d5912e3d874832fa84dbf570a5145e4)\n| +14 −0 | Wiring |\n| 🟢 |\n[`task-panel/commands/keep-task-panel/keep-task-panel.command.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-d3786e7daa09d125edc36e9bff676545fe3c6e26bc9fd2836262dd863746731c)\n| +8 −0 | Wiring |\n| 🟢 |\n[`task-panel/database/task-panel.tables.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-a2aaa93e83698909d15b14038d1eb74f19b06c8608893e75b3a93f65839d248a)\n| +6 −0 | Wiring |\n| 🟢 |\n[`task-panel/database/task-panel/task-panel.repository.port.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-3457001d6f9467872f64fa645fd35d0cc96d0b1af88f28d8de60f95c9e00dd24)\n| +8 −0 | Wiring |\n| 🟢 |\n[`task-panel/domain/task-panel/task-panel.catalog.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-fc20c78ba0ff2aa3de3684aec845e4a07cd8feb0fe076ce006b76e568f007bc9)\n| +31 −0 | Wiring |\n| 🟢 |\n[`task-panel/mappers/task-panel.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-6913e156da4480c87973839760a50838ec648501301169db57a4b3521b9538ac)\n| +34 −0 | Wiring |\n| 🟢 |\n[`task-panel/queries/list-task-panels/list-task-panels.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-f1b21cd4f1a0a94133e9a651cea7fd2987ed9b05395c73406c0ec244c076b966)\n| +17 −0 | Wiring |\n| 🟢 |\n[`task-panel/queries/list-task-panels/list-task-panels.query.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-df9047a9fd88504cf2cfe448133a1b91fc0af5b08c189800b0836c48c89043bb)\n| +4 −0 | Wiring |\n| 🟢 |\n[`task-panel/queries/list-task-panels/list-task-panels.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-434e3ac956e984825a8c53cd8d26de24331d7a7cd46ed155032a9334d6fe764e)\n| +3 −0 | Wiring |\n| 🟢 |\n[`task-panel/task-panel.module.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-1a67467deda3d043cef11758bbb724ccda97af5840b377b616c29440813763bf)\n| +20 −0 | Wiring |\n| 🟢 |\n[`packages/db/src/sqlite/migrations/0043-create-task-panel.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-f791db37e79e259b337457bc8c55c902285b8df77be2d88709ef276ab15ff70d)\n| +19 −0 | Creates the `task_panel` table |\n| 🟡 |\n[`packages/db/src/sqlite/sqlite.database.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-7424d12a028a66065577df8cce635959fc71f44c832b50c7eda8edc17f66edb7)\n| +6 −0 | Wiring |\n| 🟡 |\n[`packages/db/src/sqlite/sqlite.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-4116f450940c286ba8fc85e3530c842e670eae5fe62f2668fa63460d3c9c5cf7)\n| +2 −0 | Wiring |\n| 🟢 |\n[`packages/db/src/sqlite/tables/task-panel.table.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-2722e753bf76b9bc8cdad090b242110014052d6e0c0e7fe96c3b8e018a5782d1)\n| +19 −0 | Wiring |\n| 🟡 |\n[`packages/host/src/host.module.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-3e0744559ef3895a479bb249e3d46626177edeb29c4b01f345f3df132bd23988)\n| +2 −0 | Wiring |\n| 🟡 |\n[`packages/host/src/rpc/host.router.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-aa3228062f8f577985bb81c404ad3cd5109e5cd698cf2dc8c504777cb241e3da)\n| +2 −0 | Wiring |\n| 🟢 |\n[`packages/host/src/rpc/mappers/task-panel.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-8ede198cf29f54703668e3445218e3ced9d38fcc9bb7c17d67e108c82935e9c1)\n| +48 −0 | Wiring |\n| 🟢 |\n[`packages/host/src/rpc/task-panel.router.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-4f337865b3b718a9d8d34c9a00c0b184cc6ce75ba0c385b8681f4cd8a0aac51c)\n| +22 −0 | Wiring |\n| 🟡 |\n[`packages/sdk/package.json`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-77164cc5c071d1488e1cf72c0f91fdd99dd8976edb5004c83198bbd517039572)\n| +1 −0 | Wiring |\n| 🟡 |\n[`packages/sdk/src/index.ts`](https://github.com/verdikt-sh/verdikt/pull/134/files#diff-7defdb66d87b1af98d5f3645f0da5fec53479a6f59a38af6fd2c9b619dd5f58c)\n| +3 −1 | Re-exports `TaskPanelList` and `TaskPanelDone` (the file is\nnow exactly at its 500-line cap) |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| Task panel (`task-panel/domain/task-panel/task-panel.aggregate.ts`) |\n— (the panel lived only in the URL and closed on leaving a task,\nADR-0074) | One per task, kept by the host in `app.db`; a copy only\nreplaces an older one (`savedAt`); archiving forgets it |\n| Last session (`task-panel/domain/task-panel/task-panel.catalog.ts`) |\n— | The session last open in a task, or none on the task view; where a\ntask opens |\n\n## Glossary\n\nA new bounded context,\n`packages/core/src/modules/task-panel/GLOSSARY.md`. None of its terms is\ndefined elsewhere on `main` (`git grep -i` finds only \"the active tab\"\nonce in `CODING_STANDARDS.md`, the same meaning).\n\n- **Task panel**: what the right panel of one task showed when the user\nlast left it, kept so that coming back to the task brings it back as it\nwas.\n- **Tab**: one document open in a task panel, with its view, the place\nthe user reached in it and the thread they had open.\n- **Active tab**: the tab in front of a task panel, the one its document\nshows.\n- **Reading position**: how far the user scrolled in a tab's document,\nkept with the size of the page it was measured on so that it applies\nonly to the same layout.\n- **Last session**: the session the user was last on in a task, or none\nwhile they were on the task view.\n\n## Technical decisions\n\n- **The URL still carries the shown task's panel; the `/_app` guard\nrewrites it from a per-task memory on each arrival** (ADR-0153, partly\nreplacing ADR-0074). *Set aside*: a store replacing the URL, which would\nrewrite every action that writes the URL.\n- **A host table `task_panel` (one row per task, JSON state, migration\n0043) in a new host-only core module, plus a `localStorage` copy bounded\nto 50 tasks.** The copy is a second exception to ADR-0026, wider than\nADR-0028's since it goes both ways; ADR-0153 states what bounds it. *Set\naside*: per-tab rows (more writes, no query needs them).\n- **The newest `savedAt` wins between the device copy and the host**,\nand a newer device copy is sent back. It is the client's clock, so clock\nskew between two devices could let an older state win. *Set aside*: a\nhost version counter, which needs a round trip before the first frame.\n- **Back and Forward within a task follow the memory, not the tabs of\nthe older history entry**, recognised by TanStack's history-entry key,\nso a closed tab stays closed. *Set aside*: following the URL within a\ntask, which undid closures.\n- **Click and Enter on a sidebar row, my Board card, ⌘1–⌘9 and ⌘K open\nthe task's last session if it still exists, else its task view.**\nLanding on the task view clears the last session. A member's Board card\nis unchanged. Leaving Settings still goes through `/`, whose own\nlast-place memory is unchanged, so from `/work` it lands on the task\nview.\n- **Only the current task's readers stay mounted** (`TabStack\nkey={taskId}`); another task's tabs come back from their saved state.\n- **A document missing at its first read after mount is closed without a\nmessage**; one that disappears while read keeps \"not in this task\". Task\nfile reads now refetch on mount (`refetchOnMount: \"always\"`) so a\ndeleted file is noticed.\n- **`packages/sdk/src/index.ts` is at exactly its 500-line cap.** The\ncontract is exposed through a new `@repo/sdk/task-panel` subpath like\n`@repo/sdk/task-title`; the index only re-exports the two types\n`rpc-mapper-returns-literal` wants from `@repo/sdk`, and one blank line\nwas dropped to fit. The next contract will not fit: the sdk rules forbid\nsplitting the index, so a seam is missing there and needs a maintainer's\ncall.\n- **Many e2e specs changed** because `createTask` lands on a session, so\nevery task in a spec now has a last session and a row click goes there;\nthe `showTaskView` helper opens the task view through its title instead.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] The docs this change makes wrong are updated: ADR-0153 (new), the\nTask panel glossary (new), `GLOSSARY-MAP.md`. ADR-0074 and ADR-0026 stay\nunedited, as `docs/agents/domain.md` asks.\n- [x] End-to-end: the core suite and 29 behaviour spec files ran green;\nthe last commit before squash (a one-line e2e helper fix) was re-run on\nthe specs it reaches, three times.\n- [ ] No test proves the absence of a flash of an empty panel on return;\nthe first frame reads the device copy synchronously.\n- [ ] Not handled: a late write could recreate the panel row of a task\njust archived; a failed send to the host is not retried.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T17:07:45+01:00",
+          "tree_id": "07d31b6a5413e147cb169847bb20c7834e15c81c",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/da565000936199d6b0c294443cd8e8a2dda25f25"
+        },
+        "date": 1796488063229,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20671,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 263927,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 20,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 564.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 365.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 106,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 53,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 689.3999999999651,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 12.962917000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3678.0247499999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 459.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 392.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 549.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 55.043666999999914,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.5769170000000372,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6636250000000246,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.2448750000000075,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3704169999999749,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 10.520250000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.3418749999999875,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.6969169999999849,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.25950000000000273,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8657499999999914,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 4.208540999999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.8857920000000092,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.5658750000000339,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.71683299999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.173667000000023,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.7382920000000013,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.49358399999999847,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.8400000000000318,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 55.28045900000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 142.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 5,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 100,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 299.20000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 291.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 41.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 37.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 49.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 117,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 294.69999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 2.1671599999999964,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 284.751953125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 7.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 2.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 7.399999999906868,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 67.79999999981374,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 716,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 596,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 453.6484230000001,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
