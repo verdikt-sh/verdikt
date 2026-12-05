@@ -42,6 +42,7 @@ import { MESSAGES } from "~/lib/messages";
 import { notifySaveRefused } from "~/lib/notify";
 import { rowActions, rowContextOf } from "~/lib/row-actions";
 import { askWake, keepWakeOf } from "~/lib/session-wake";
+import { taskLanding } from "~/lib/task-landing";
 import { focusTerminalOf } from "~/lib/terminal-focus";
 
 type OpenPlace = {
@@ -231,9 +232,11 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
             actions.openMenu(point);
           }}
           onOpen={(taskId) => {
+            const sessions =
+              taskList.data?.tasks.find((task) => task.id === taskId)
+                ?.sessions ?? [];
             void navigate({
-              to: "/tasks/$taskId",
-              params: { taskId },
+              ...taskLanding(taskId, sessions),
               replace: onTaskView,
             });
           }}

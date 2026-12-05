@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { PanelActions } from "~/features/reader/hooks/use-panel-actions";
 import type { PanelState } from "~/features/reader/hooks/use-panel-state";
 import { useClose } from "~/hooks/use-close";
 import { useShortcut } from "~/hooks/use-shortcut";
-import { rememberTab } from "~/lib/panel-search";
 import { terminalHasFocus } from "~/lib/terminal-focus";
 
 function useTabKeys(state: PanelState, actions: PanelActions): void {
@@ -40,13 +39,6 @@ export function useTabPanel(
   state: PanelState,
   actions: PanelActions,
 ): string | null {
-  const { taskId, doc, place } = state;
   useTabKeys(state, actions);
-  const focusOnShow = useFullPageEntry(state);
-  useEffect(() => {
-    if (taskId !== null && doc !== null) {
-      rememberTab({ taskId, path: doc }, place);
-    }
-  }, [taskId, doc, place]);
-  return focusOnShow;
+  return useFullPageEntry(state);
 }

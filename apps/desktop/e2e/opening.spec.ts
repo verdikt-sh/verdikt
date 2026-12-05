@@ -14,7 +14,7 @@ import {
   submitTask,
 } from "./new-task-screen.js";
 import { taskShell } from "./script-tasks.js";
-import { sidebarTaskRow } from "./sidebar-screen.js";
+import { showTaskView } from "./session-status-screen.js";
 
 const APP_URL = "verdikt-app://app/";
 const NEW_TASK_SEEN = "__verdiktNewTaskSeen";
@@ -73,7 +73,7 @@ test("a relaunch opens straight on the task view of the task looked at last, and
     await submitTask(page, "Speed up the build");
     await expect(taskShell(page)).toBeVisible();
 
-    await sidebarTaskRow(page, "Fix the login").click();
+    await showTaskView(page, "Fix the login");
     await expect(page).toHaveURL(taskView(first.taskId));
     return first.taskId;
   });
@@ -91,7 +91,7 @@ test("a relaunch opens straight on the task view of the task looked at last, and
     await page.getByRole("link", { name: "Back to app" }).click();
     await expect(page).toHaveURL(taskView(looked));
 
-    await sidebarTaskRow(page, "Speed up the build").click();
+    await showTaskView(page, "Speed up the build");
     await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/u);
     const other = page.url();
     expect(other).not.toBe(taskView(looked));

@@ -39,6 +39,7 @@ import {
 } from "./session-screen.js";
 import {
   comeBackToTheApp,
+  showTaskView,
   taskRow,
   typeHook,
 } from "./session-status-screen.js";
@@ -198,7 +199,7 @@ test("a click on a session whose conversation is gone leaves its task off, says 
     async (app) => {
       const page = await app.firstWindow();
       const { files } = await sessionWithACopy(app, page);
-      await taskRow(page, TITLE).click();
+      await showTaskView(page, TITLE);
       await page.getByRole("button", { name: "Turn off", exact: true }).click();
       const off = taskRow(page, `${TITLE}, off`);
       await expect(off.getByText("off", { exact: true })).toBeVisible();

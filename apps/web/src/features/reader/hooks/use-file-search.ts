@@ -8,6 +8,7 @@ import {
 } from "~/features/reader/lib/fuzzy-match";
 import { opensWhere } from "~/features/reader/lib/opens-where";
 import type { PathTarget } from "~/features/reader/lib/reader-document";
+import { keptFileSearch, rememberFileSearch } from "~/lib/task-panels";
 
 export type TaskFile = { path: string; name: string; age: string };
 
@@ -26,6 +27,7 @@ type SearchedFiles = {
   ready: boolean;
   onOpen: (option: FileOption) => void;
   onWarm: () => void;
+  keepsQuery?: boolean;
 };
 
 export type FileSearchState = {
@@ -95,8 +97,16 @@ export function useFileSearch({
   ready,
   onOpen,
   onWarm,
+  keepsQuery = false,
 }: SearchedFiles): FileSearchState {
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState(() =>
+    keepsQuery ? keptFileSearch(taskId) : "",
+  );
+  const write = (next: string): void => {
+    setTyped(next);
+    setSelected(0);
+    if (keepsQuery) rememberFileSearch(taskId, next);
+  };
   const [selected, setSelected] = useState(0);
   const query = useDeferredValue(typed).trim();
   const searching = query !== "";
@@ -143,8 +153,7 @@ export function useFileSearch({
       case "Escape": {
         if (typed === "") return;
         event.preventDefault();
-        setTyped("");
-        setSelected(0);
+        write("");
         return;
       }
       default: {
@@ -162,10 +171,7 @@ export function useFileSearch({
     total: found.total,
     selected: shown,
     select: setSelected,
-    change: (next) => {
-      setTyped(next);
-      setSelected(0);
-    },
+    change: write,
     onKeyDown,
   };
 }

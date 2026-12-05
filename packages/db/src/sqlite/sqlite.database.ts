@@ -117,6 +117,10 @@ import {
   type TaskOutboxTable,
 } from "@repo/db/sqlite/tables/task-outbox.table";
 import {
+  TASK_PANEL_COLUMNS,
+  type TaskPanelTable,
+} from "@repo/db/sqlite/tables/task-panel.table";
+import {
   TRUSTED_SCRIPT_COLUMNS,
   type TrustedScriptTable,
 } from "@repo/db/sqlite/tables/trusted-script.table";
@@ -163,6 +167,7 @@ export interface HostTables {
   conversation_upload: ConversationUploadTable;
   session_screen: SessionScreenTable;
   notified_comment_cursor: NotifiedCommentCursorTable;
+  task_panel: TaskPanelTable;
 }
 
 export type SqliteDatabase = SyncedDatabase & HostTables;
@@ -201,4 +206,5 @@ export const SQLITE_COLUMNS = {
   conversation_upload: CONVERSATION_UPLOAD_COLUMNS,
   session_screen: SESSION_SCREEN_COLUMNS,
   notified_comment_cursor: NOTIFIED_COMMENT_CURSOR_COLUMNS,
+  task_panel: TASK_PANEL_COLUMNS,
 } as const satisfies DatabaseColumns<SqliteDatabase>;

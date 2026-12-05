@@ -115,6 +115,7 @@ test("on a real server, the Board lists me first then the colleague by last chan
         const page = await openApp(me, "light");
         const mine = await createTask(me, page, MY_TITLE);
         await connectAs(me, page, server, OWNER);
+        await openSessionView(page, mine, MY_TITLE);
 
         await openBoard(page);
         await expect(boardColumns(page)).toHaveCount(2);
@@ -131,7 +132,9 @@ test("on a real server, the Board lists me first then the colleague by last chan
         await expect(samsCards(page).nth(1)).toContainText(OLDER_TITLE);
 
         await myColumn(page).getByRole("link").first().click();
-        await expect(page).toHaveURL(new RegExp(`/tasks/${mine.taskId}`, "u"));
+        await expect(page).toHaveURL(
+          new RegExp(`/tasks/${mine.taskId}/sessions/${mine.sessionId}$`, "u"),
+        );
 
         await openBoard(page);
         await samsCards(page).filter({ hasText: TITLE }).click();

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { createContext, use } from "react";
 
-import { withTab } from "~/lib/panel-search";
+import { withTab } from "~/lib/task-panels";
 
 type TabLinkProps = Omit<React.ComponentProps<"a">, "href" | "target"> & {
   path: string;

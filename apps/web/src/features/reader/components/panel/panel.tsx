@@ -32,8 +32,8 @@ import { useTabPanel } from "~/features/reader/hooks/use-tab-panel";
 import { isAdded } from "~/features/reader/lib/outside-documents";
 import type { ReaderSource } from "~/features/reader/lib/reader-document";
 import { copyBranch } from "~/lib/copy-branch";
-import { recalledTab } from "~/lib/panel-search";
 import { isPickedUp } from "~/lib/picked-up-task";
+import { recalledTab } from "~/lib/task-panels";
 
 const NO_PATHS: readonly string[] = [];
 
@@ -64,7 +64,8 @@ function hiddenRenderedTabs(
       read?.kind !== "markdown" ||
       read.content === null ||
       read.fingerprint === null ||
-      recalledTab(path).dv === "source"
+      (state.taskId !== null &&
+        recalledTab({ taskId: state.taskId, path }).dv === "source")
     ) {
       return [];
     }
@@ -173,6 +174,7 @@ export function Panel() {
       </PanelPortal>
       {reading ? (
         <TabStack
+          key={taskId}
           state={{ ...state, taskId }}
           source={TASK_SOURCE}
           listings={listingsOf(files.documents)}
@@ -183,7 +185,12 @@ export function Panel() {
           actions={actions}
         />
       ) : (
-        <FilesView {...shownFiles} deletion={deleting.deletion} />
+        <FilesView
+          key={taskId}
+          {...shownFiles}
+          deletion={deleting.deletion}
+          keepsQuery
+        />
       )}
       {deleting.pending !== null && (
         <DeleteDocumentDialog

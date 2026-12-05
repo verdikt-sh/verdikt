@@ -13,6 +13,7 @@ import { RepoService } from "@repo/core/modules/repo/repo.service";
 import type { ScriptName } from "@repo/core/modules/script/script.config";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { TaskPanelService } from "@repo/core/modules/task-panel/task-panel.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
@@ -520,6 +521,31 @@ describe("ArchiveService", () => {
     await expect(sessions.lastScreen(other ?? "")).resolves.toBe(
       "Billing added.",
     );
+  });
+
+  it("forgets the task's panel once its cleanup is done, and keeps the other task's", async () => {
+    await boot();
+    await readyTask();
+    await readyTask(2, "Add billing");
+    const panels = bed.module.get(TaskPanelService);
+    const other = scriptTaskId(2);
+    for (const taskId of [TASK, other]) {
+      await panels.keep({
+        taskId,
+        tabs: [],
+        active: null,
+        full: false,
+        dw: null,
+        search: null,
+        lastSessionId: null,
+        savedAt: 1,
+      });
+    }
+
+    await archive();
+    await expect(settled()).resolves.toEqual({ outcome: "done" });
+
+    await expect(panels.list()).resolves.toMatchObject([{ taskId: other }]);
   });
 
   it("archives once when asked twice at the same time", async () => {

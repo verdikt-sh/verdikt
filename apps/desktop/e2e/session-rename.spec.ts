@@ -4,6 +4,7 @@ import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { fakeClaudeTitles } from "./fake-claude-models.js";
 import { withApp } from "./launch-app.js";
 import { sessionRow } from "./session-screen.js";
+import { showTaskView } from "./session-status-screen.js";
 
 const PROMPT = "Fix the login page\n\nIt crashes on Safari.";
 const FIRST_LINE = "Fix the login page";
@@ -67,7 +68,7 @@ test("a session renamed in its row keeps the new title everywhere, after a reloa
     await expect(titleField(page)).toHaveCount(0);
     await expect(sessionRow(page, "Safari login")).toBeVisible();
 
-    await taskRow(page, FIRST_LINE).click();
+    await showTaskView(page, FIRST_LINE);
     await expect(
       page
         .getByRole("region", { name: "Sessions" })

@@ -1,10 +1,6 @@
 import type { ReaderView } from "~/features/reader/lib/reader-document";
-import {
-  cleared,
-  PANEL_KEYS,
-  type PanelSearch,
-  withTab,
-} from "~/lib/panel-search";
+import { cleared, PANEL_KEYS, type PanelSearch } from "~/lib/panel-search";
+import { withTab } from "~/lib/task-panels";
 
 const CLOSED_PANEL_KEYS = PANEL_KEYS.filter((key) => key !== "dw");
 

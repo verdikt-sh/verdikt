@@ -13,6 +13,7 @@ import { sessionContract } from "./session.contract.js";
 import { skillContract } from "./skill.contract.js";
 import { syncContract } from "./sync.contract.js";
 import { systemContract } from "./system.contract.js";
+import { taskPanelContract } from "./task-panel.contract.js";
 import { taskContract } from "./task.contract.js";
 import { teamContract } from "./team.contract.js";
 import { terminalContract } from "./terminal.contract.js";
@@ -36,6 +37,7 @@ export const hostContract = {
   export: exportContract,
   team: teamContract,
   notification: notificationContract,
+  taskPanel: taskPanelContract,
 };
 
 export type HostContract = typeof hostContract;
@@ -465,3 +467,4 @@ export {
   type WatchBoardInput,
   type WatchMemberTaskInput,
 } from "./team.contract.js";
+export type { TaskPanelDone, TaskPanelList } from "./task-panel.contract.js";

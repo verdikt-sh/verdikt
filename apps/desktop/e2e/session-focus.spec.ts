@@ -20,7 +20,7 @@ import {
   sessionRow,
   sessionTerminal,
 } from "./session-screen.js";
-import { taskRow } from "./session-status-screen.js";
+import { showTaskView } from "./session-status-screen.js";
 import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
 
 const TITLE = "Fix the login";
@@ -201,7 +201,7 @@ test("a session resumed in the terminal it kept gets no focus report its first c
     await page.keyboard.press("Enter");
     const running = reportedArgv(fakeClaudeState()).map(({ pid }) => pid);
     leftovers.push(...running);
-    await taskRow(page, TITLE).click();
+    await showTaskView(page, TITLE);
     await page.getByRole("button", { name: "Turn off", exact: true }).click();
     await expect.poll(() => alive(running)).toEqual([]);
 

@@ -23,6 +23,7 @@ import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exce
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { TaskPanelService } from "@repo/core/modules/task-panel/task-panel.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export type ArchiveOutcome = "done" | "failed";
@@ -52,6 +53,7 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
     private readonly ports: PortService,
     private readonly repos: RepoService,
     private readonly sessions: SessionService,
+    private readonly taskPanels: TaskPanelService,
     private readonly clock: ClockService,
     @Inject(ARCHIVE_RUN_TIMINGS) private readonly timings: ArchiveRunTimings,
     logging: LoggingService,
@@ -125,6 +127,7 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
     try {
       await this.ports.release(run.taskId);
       await this.sessions.forgetScreens(run.taskId);
+      await this.taskPanels.forgetTask(run.taskId);
       await this.runs.delete(run);
     } catch (error) {
       this.logger.error("a cleaned archive run could not be closed", {

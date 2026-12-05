@@ -12,6 +12,7 @@ import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import { reader, taskPanel } from "./reader-screen.js";
+import { showTaskView } from "./session-status-screen.js";
 
 const PROMPT = "Fix the login form\n\nIt fails on Safari.";
 const TITLE = "Fix the login form";
@@ -30,7 +31,7 @@ function withCreatedTask(
     async (app) => {
       const page = await app.firstWindow();
       const { taskId } = await createTask(app, page, PROMPT);
-      await taskRow(page, TITLE).click();
+      await showTaskView(page, TITLE);
       await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`, "u"));
       await expect(title(page)).toHaveText(TITLE);
       await expect(meta(page)).toContainText(BRANCH);
@@ -227,7 +228,7 @@ test("the view lists the task's sessions beside its documents, a session opens i
     await expect(page).toHaveURL(
       /\/tasks\/[0-9a-f-]{36}\/sessions\/[0-9a-f-]{36}$/u,
     );
-    await taskRow(page, TITLE).click();
+    await showTaskView(page, TITLE);
     await section.getByRole("link", { name: "New session" }).click();
     await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}\/new-session$/u);
     await expect(

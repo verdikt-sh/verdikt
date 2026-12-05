@@ -9,6 +9,7 @@ import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { onShortcut } from "~/lib/host";
 import { settingsSectionAt } from "~/lib/settings-section";
 import { tasksInSidebarOrder } from "~/lib/sidebar-sections";
+import { taskLanding } from "~/lib/task-landing";
 
 type PageShortcutsProps = {
   takeEarly: () => readonly ShortcutFired[];
@@ -42,10 +43,9 @@ export function PageShortcuts({ takeEarly }: PageShortcutsProps) {
           if (task === undefined) {
             return;
           }
-          const to = "/tasks/$taskId";
-          const params = { taskId: task.id };
-          if (!router.matchRoute({ to, params })) {
-            void router.navigate({ to, params });
+          const landing = taskLanding(task.id, task.sessions);
+          if (!router.matchRoute(landing)) {
+            void router.navigate(landing);
           }
         });
     },

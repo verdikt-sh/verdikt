@@ -1,5 +1,6 @@
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
+import { useKeepTaskPanels } from "~/api/task-panel.mutations";
 import { BannerSlot } from "~/components/app-shell/banner-slot";
 import { HeaderSlotProvider } from "~/components/app-shell/header-slot";
 import { TabOpenedProvider } from "~/components/app-shell/tab-link";
@@ -53,6 +54,7 @@ export function ShellContainer({
 }: ShellContainerProps) {
   const actions = usePanelsActions();
   const fullScreen = useFullScreen();
+  useKeepTaskPanels();
   const navigate = useNavigate();
   const rightFolded = usePanel("right").folded;
   const taskId = useParams({

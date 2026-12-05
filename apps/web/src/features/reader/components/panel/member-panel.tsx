@@ -145,6 +145,7 @@ function MemberTaskPanel({
       </PanelPortal>
       {pause === null ? (
         <TabStack
+          key={shown.taskId}
           state={shown}
           source={{ kind: "member", owner: { name: view.member.name } }}
           listings={null}

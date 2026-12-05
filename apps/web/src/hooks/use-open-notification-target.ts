@@ -2,13 +2,8 @@ import type { NotificationTarget } from "@repo/sdk/notification";
 import { useRouter } from "@tanstack/react-router";
 
 import { useCommentViewActions } from "~/hooks/use-comment-view";
-import { handPanelTo } from "~/lib/panel-owner";
-import {
-  cleared,
-  PANEL_KEYS,
-  type PanelSearch,
-  withTab,
-} from "~/lib/panel-search";
+import { cleared, PANEL_KEYS, type PanelSearch } from "~/lib/panel-search";
+import { awaitArrival, linkedPanel } from "~/lib/task-panels";
 
 export function useOpenNotificationTarget(): (
   target: NotificationTarget,
@@ -28,14 +23,15 @@ export function useOpenNotificationTarget(): (
       path: target.path,
       threadId: target.threadId,
     });
-    const owned = handPanelTo(target.taskId);
+    awaitArrival({ taskId: target.taskId, path: target.path });
     await router.navigate({
       to: target.memberTask ? "/board/tasks/$taskId" : "/tasks/$taskId",
       params: { taskId: target.taskId },
-      search: <Search extends PanelSearch>(previous: Search) =>
-        withTab(owned ? previous : { ...previous, ...cleared(PANEL_KEYS) }, {
-          path: target.path,
-        }),
+      search: <Search extends PanelSearch>(previous: Search) => ({
+        ...previous,
+        ...cleared(PANEL_KEYS),
+        ...linkedPanel(target.taskId, target.path),
+      }),
     });
   };
 }

@@ -1,0 +1,110 @@
+import { MessageChannel } from "node:worker_threads";
+
+import type { INestApplicationContext } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import { CommandBus, QueryBus } from "@nestjs/cqrs";
+import { createORPCClient } from "@orpc/client";
+import { RPCLink } from "@orpc/client/message-port";
+import type { ContractRouterClient } from "@orpc/contract";
+import { ArchiveService } from "@repo/core/modules/archive/archive.service";
+import { DocumentService } from "@repo/core/modules/document/document.service";
+import { ScriptService } from "@repo/core/modules/script/script.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
+import { SyncService } from "@repo/core/modules/sync/sync.service";
+import { SystemService } from "@repo/core/modules/system/system.service";
+import { TeamService } from "@repo/core/modules/team/team.service";
+import { HostModule } from "@repo/host/host.module";
+import { hostRouter } from "@repo/host/rpc/host.router";
+import { HostRpcServer } from "@repo/host/rpc/rpc.server";
+import type { HostContract } from "@repo/sdk";
+import type { TaskPanel } from "@repo/sdk/task-panel";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const SILENT_KEYCHAIN = {
+  encrypt: () => Promise.resolve(null),
+  decrypt: () => Promise.resolve(null),
+};
+
+const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
+
+function panel(paths: readonly string[], savedAt: number): TaskPanel {
+  return {
+    taskId: TASK,
+    tabs: paths.map((path) => ({
+      path,
+      view: path.endsWith(".md") ? "source" : null,
+      at: null,
+      lines: null,
+      scroll: null,
+      thread: null,
+    })),
+    active: paths.at(-1) ?? null,
+    full: false,
+    dw: 640,
+    search: null,
+    lastSessionId: null,
+    savedAt,
+  };
+}
+
+let app: INestApplicationContext;
+let channel: MessageChannel;
+let client: ContractRouterClient<HostContract>;
+
+beforeEach(async () => {
+  app = await NestFactory.createApplicationContext(
+    HostModule.forRoot({
+      env: { VERDIKT_APP_VERSION: "9.9.9", VERDIKT_HOST_ADAPTERS: "fake" },
+      run: null,
+      cipher: SILENT_KEYCHAIN,
+      testServerFile: null,
+    }),
+    { logger: false },
+  );
+  app.get(SystemService).markReady();
+  channel = new MessageChannel();
+  const server = new HostRpcServer(hostRouter, () => undefined);
+  server.connect(channel.port2, {
+    queryBus: app.get(QueryBus),
+    commandBus: app.get(CommandBus),
+    scripts: app.get(ScriptService),
+    sessions: app.get(SessionService),
+    documents: app.get(DocumentService),
+    archives: app.get(ArchiveService),
+    sync: app.get(SyncService),
+    team: app.get(TeamService),
+  });
+  const link = new RPCLink({ port: channel.port1 });
+  channel.port1.start();
+  client = createORPCClient(link);
+});
+
+afterEach(async () => {
+  channel.port1.close();
+  await app.close();
+});
+
+describe("the task panels", () => {
+  it("lists no panel before any task kept one", async () => {
+    await expect(client.taskPanel.list()).resolves.toEqual({ panels: [] });
+  });
+
+  it("lists the panel a task kept, as it was kept", async () => {
+    await expect(
+      client.taskPanel.keep(panel(["plan.md", "report.html"], 20)),
+    ).resolves.toBeNull();
+
+    await expect(client.taskPanel.list()).resolves.toEqual({
+      panels: [panel(["plan.md", "report.html"], 20)],
+    });
+  });
+
+  it("keeps the newer panel when an older copy arrives after it", async () => {
+    await client.taskPanel.keep(panel(["plan.md", "report.html"], 20));
+    await client.taskPanel.keep(panel(["plan.md"], 10));
+
+    await expect(client.taskPanel.list()).resolves.toEqual({
+      panels: [panel(["plan.md", "report.html"], 20)],
+    });
+  });
+});

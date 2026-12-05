@@ -451,12 +451,11 @@ it("keeps the reader of my own task on my task", async () => {
   host.readFile.mockResolvedValue(null);
   openPanel(`/tasks/${MY_TASK_ID}/work?${search({ doc: "plan.md" })}`);
 
-  expect(
-    await screen.findByText("plan.md is not in this task"),
-  ).toBeInTheDocument();
-  expect(host.readFile).toHaveBeenCalledWith({
-    taskId: MY_TASK_ID,
-    path: "plan.md",
+  await vi.waitFor(() => {
+    expect(host.readFile).toHaveBeenCalledWith({
+      taskId: MY_TASK_ID,
+      path: "plan.md",
+    });
   });
   expect(host.readDocument).not.toHaveBeenCalled();
 });

@@ -1,11 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { FileText, MessageSquare } from "lucide-react";
+import type { ReactNode } from "react";
 
+import { useCachedTaskSessions } from "~/api/task-list.queries";
 import { Card } from "~/components/ui/card";
 import { useBoardCard } from "~/features/board/stores/board";
 import { useNow } from "~/hooks/use-now";
 import { formatAgeOrDay } from "~/lib/age";
 import { formatCount } from "~/lib/count";
+import { useTaskLanding } from "~/lib/task-landing";
 
 type BoardCardProps = { taskId: string; mine: boolean };
 
@@ -18,6 +21,15 @@ function documentsOf(count: number): string {
 
 function openCommentsOf(count: number): string {
   return `${formatCount(count)} ${count === 1 ? "open comment" : "open comments"}`;
+}
+
+function MyTaskLink({ taskId, body }: { taskId: string; body: ReactNode }) {
+  const landing = useTaskLanding(taskId, useCachedTaskSessions(taskId));
+  return (
+    <Link {...landing} className={LINK_CLASSES}>
+      {body}
+    </Link>
+  );
 }
 
 export function BoardCard({ taskId, mine }: BoardCardProps) {
@@ -58,9 +70,7 @@ export function BoardCard({ taskId, mine }: BoardCardProps) {
     </Card>
   );
   return mine ? (
-    <Link to="/tasks/$taskId" params={{ taskId }} className={LINK_CLASSES}>
-      {body}
-    </Link>
+    <MyTaskLink taskId={taskId} body={body} />
   ) : (
     <Link
       to="/board/tasks/$taskId"

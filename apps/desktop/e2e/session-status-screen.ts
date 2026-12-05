@@ -18,14 +18,34 @@ const NEEDS_YOU =
   /^(?:Needs you|Session failed|(?:.+ · )?\d+ sessions? needs? you)$/u;
 
 const STATUS_LABEL = /^(?:Working|Unread|Needs input|Failed)$/u;
+const TASK_VIEW = /\/tasks\/[^/?#]+(?:[?#].*)?$/u;
 
 export function taskRow(page: Page, title: string): Locator {
   return sidebarTaskRow(page, title);
 }
 
 export async function showTaskView(page: Page, title: string): Promise<void> {
-  await taskRow(page, title).click();
-  await expect(page.getByRole("region", { name: "Sessions" })).toBeVisible();
+  const row = taskRow(page, title);
+  await row.click();
+  const shown = row.and(page.locator('[aria-selected="true"]'));
+  const openTask = page.getByTitle(`Open the task: ${title}`, { exact: true });
+  const sessions = page.getByRole("region", { name: "Sessions" });
+  await expect(shown.or(openTask).first()).toBeVisible();
+  let viaTitle = false;
+  await expect(async () => {
+    const onTaskView =
+      TASK_VIEW.test(page.url()) &&
+      (await shown.isVisible()) &&
+      (await sessions.isVisible());
+    if (!onTaskView) {
+      viaTitle = true;
+      await openTask.click({ timeout: 2000 });
+    }
+    await expect(page).toHaveURL(TASK_VIEW, { timeout: 2000 });
+    await expect(shown).toBeVisible({ timeout: 2000 });
+    await expect(sessions).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  if (viaTitle) await page.getByRole("tree", { name: "Tasks" }).focus();
 }
 
 export function taskNeedsYou(page: Page, title: string): Locator {

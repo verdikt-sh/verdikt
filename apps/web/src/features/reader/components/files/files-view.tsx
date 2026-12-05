@@ -51,6 +51,7 @@ type FilesViewProps = {
   offers?: OfferActions;
   deletion?: DocumentDeletion | undefined;
   onDropFiles?: (files: readonly File[]) => void;
+  keepsQuery?: boolean;
 };
 
 type RowsProps = {
@@ -184,6 +185,7 @@ export function FilesView({
   offers,
   deletion,
   onDropFiles,
+  keepsQuery = false,
 }: FilesViewProps) {
   const [scroll, setScroll] = useState<HTMLElement | null>(null);
   const listId = useId();
@@ -207,6 +209,7 @@ export function FilesView({
     ready: worktreePath !== null,
     onOpen: open,
     onWarm,
+    keepsQuery,
   });
   const rows = {
     openTabs,

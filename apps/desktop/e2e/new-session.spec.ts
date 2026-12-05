@@ -100,6 +100,9 @@ async function startTask(
 
 async function openTaskView(page: Page, title: string): Promise<void> {
   await taskRow(page, title).click();
+  const openTask = page.getByTitle(/^Open the task: /u);
+  await expect(sessionsSection(page).or(openTask)).toBeVisible();
+  if (await openTask.isVisible()) await openTask.click();
   await expect(sessionsSection(page)).toBeVisible();
 }
 
