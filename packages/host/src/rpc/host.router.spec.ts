@@ -215,6 +215,10 @@ describe("host router over a message port", () => {
       effort: "high",
       permissionMode: "own",
       fastMode: false,
+      notifyReplyFinished: true,
+      notifyNeedsYou: true,
+      notifyComments: true,
+      notificationSound: true,
     };
 
     it("answers System for the theme, a pending first launch, no last repo, Opus, a high effort and the user's own settings while the user changed nothing", async () => {
@@ -299,6 +303,27 @@ describe("host router over a message port", () => {
         expect(asError(error).code).toBe("BAD_REQUEST");
       }
       await expect(client.preference.get()).resolves.toEqual(DEFAULTS);
+    });
+  });
+
+  describe("the notifications", () => {
+    it("answers an unknown permission before the system was asked, then what the test notification learnt", async () => {
+      await expect(client.notification.permission()).resolves.toEqual({
+        permission: "unknown",
+      });
+
+      await expect(client.notification.test()).resolves.toEqual({
+        permission: "allowed",
+      });
+      await expect(client.notification.permission()).resolves.toEqual({
+        permission: "allowed",
+      });
+    });
+
+    it("opens the system's notification settings", async () => {
+      await expect(
+        client.notification.openSystemSettings(),
+      ).resolves.toBeNull();
     });
   });
 

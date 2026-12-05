@@ -6,6 +6,7 @@ import { devServerContentSecurityPolicy } from "./content-security-policy.js";
 import type { RendererSource } from "./renderer-source.js";
 
 const EXTERNAL_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
+const SYSTEM_SETTINGS_PROTOCOL = "x-apple.systempreferences:";
 const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write"]);
 
 function isExternalUrl(url: string): boolean {
@@ -32,6 +33,13 @@ export function openExternally(url: string, logger: Logger): void {
   shell.openExternal(url).catch((error: unknown) => {
     logger.error("failed to open an external URL", { url, err: error });
   });
+}
+
+export function openSystemSettings(url: string): Promise<void> {
+  if (!url.startsWith(SYSTEM_SETTINGS_PROTOCOL)) {
+    return Promise.reject(new Error("not a System Settings URL"));
+  }
+  return shell.openExternal(url);
 }
 
 export function guardWebContents(

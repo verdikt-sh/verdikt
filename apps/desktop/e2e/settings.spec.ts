@@ -25,6 +25,7 @@ const SECTIONS = [
   { name: "Appearance", path: "appearance" },
   { name: "Default editor", path: "editor" },
   { name: "Shortcuts", path: "shortcuts" },
+  { name: "Notifications", path: "notifications" },
   { name: "Scripts", path: "scripts" },
   { name: "Claude Code", path: "claude-code" },
   { name: "Text given to agents", path: "agents" },
@@ -165,6 +166,41 @@ test("the effort picked in Settings is the one New task proposes, and an effort 
     ).toBeChecked();
     await page.getByRole("link", { name: "Back to app" }).click();
     await expect(effort).toHaveAccessibleName("Effort: Extra high");
+  });
+});
+
+test("Notifications starts with every kind and the sound on, and keeps a switched-off kind", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    await openSettings(app, page, "organization");
+    const nav = page.getByRole("navigation", { name: "Settings" });
+
+    await nav.getByRole("link", { name: "Notifications" }).click();
+    for (const name of [
+      "A session finished answering",
+      "A session needs you",
+      "Someone comments",
+      "Play a sound",
+    ]) {
+      await expect(page.getByRole("switch", { name })).toBeChecked();
+    }
+    await expect(
+      page.getByRole("button", { name: "Send a test notification" }),
+    ).toBeVisible();
+
+    await page.getByRole("switch", { name: "Someone comments" }).click();
+    await expect(
+      page.getByRole("switch", { name: "Someone comments" }),
+    ).not.toBeChecked();
+    await page.getByRole("link", { name: "Back to app" }).click();
+    await openSettings(app, page, "notifications");
+
+    await expect(
+      page.getByRole("switch", { name: "Someone comments" }),
+    ).not.toBeChecked();
+    await expect(
+      page.getByRole("switch", { name: "A session needs you" }),
+    ).toBeChecked();
   });
 });
 

@@ -13,8 +13,15 @@ type Refusal = {
   body: string;
 };
 
+type ThreadRequest = { taskId: string; path: string; threadId: string };
+
 type CommentViewActions = {
   select: (key: string, threadId: string | null) => void;
+  request: (request: ThreadRequest) => void;
+  reveal: (
+    request: ThreadRequest,
+    shown: { key: string; threadIds: readonly string[] },
+  ) => void;
   compose: (key: string, capture: AnchorCapture) => void;
   cancel: (key: string) => void;
   submitDraft: (key: string, send: (capture: AnchorCapture) => string) => void;
@@ -28,6 +35,7 @@ type CommentViewState = {
   selected: ReadonlyMap<string, string>;
   drafts: ReadonlyMap<string, AnchorCapture>;
   sentThreads: ReadonlyMap<string, SentThread>;
+  requested: ReadonlyMap<string, string>;
   actions: CommentViewActions;
 };
 
@@ -51,7 +59,29 @@ const useCommentViewStore = create<CommentViewState>()((set, get) => {
     selected: new Map(),
     drafts: new Map(),
     sentThreads: new Map(),
+    requested: new Map(),
     actions: {
+      request: (request) => {
+        set({
+          requested: changed(get().requested, {
+            key: documentOf(request),
+            value: request.threadId,
+          }),
+        });
+      },
+      reveal: (request, { key, threadIds }) => {
+        if (get().requested.get(documentOf(request)) !== request.threadId) {
+          return;
+        }
+        if (!threadIds.includes(request.threadId)) return;
+        set({
+          requested: changed(get().requested, {
+            key: documentOf(request),
+            value: null,
+          }),
+        });
+        get().actions.select(key, request.threadId);
+      },
       select: (key, threadId) => {
         keepText({ key, field: NEW_COMMENT_FIELD, text: "" });
         set({
@@ -108,6 +138,10 @@ const useCommentViewStore = create<CommentViewState>()((set, get) => {
   };
 });
 
+function documentOf({ taskId, path }: { taskId: string; path: string }) {
+  return `${taskId}\n${path}`;
+}
+
 function changed<T>(
   map: ReadonlyMap<string, T>,
   { key, value }: { key: string; value: T | null },
@@ -129,6 +163,15 @@ export function useCommentDraft(key: string): AnchorCapture | null {
 
 export function useSentThread(key: string): SentThread | null {
   return useCommentViewStore((state) => state.sentThreads.get(key) ?? null);
+}
+
+export function useRequestedThread(
+  taskId: string,
+  path: string,
+): string | null {
+  return useCommentViewStore(
+    (state) => state.requested.get(documentOf({ taskId, path })) ?? null,
+  );
 }
 
 export function useCommentViewActions(): CommentViewActions {

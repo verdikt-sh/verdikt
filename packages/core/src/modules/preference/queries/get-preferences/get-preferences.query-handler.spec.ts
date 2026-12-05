@@ -41,6 +41,10 @@ describe("GetPreferencesQueryHandler", () => {
       effort: "high",
       permissionMode: "own",
       fastMode: false,
+      notifyReplyFinished: true,
+      notifyNeedsYou: true,
+      notifyComments: true,
+      notificationSound: true,
     });
   });
 
@@ -53,6 +57,10 @@ describe("GetPreferencesQueryHandler", () => {
     await preferences.set("effort", "max");
     await preferences.set("permissionMode", "full-access");
     await preferences.set("fastMode", true);
+    await preferences.set("notifyReplyFinished", false);
+    await preferences.set("notifyNeedsYou", false);
+    await preferences.set("notifyComments", false);
+    await preferences.set("notificationSound", false);
 
     await expect(
       module.get(QueryBus).execute(new GetPreferencesQuery()),
@@ -64,6 +72,10 @@ describe("GetPreferencesQueryHandler", () => {
       effort: "max",
       permissionMode: "full-access",
       fastMode: true,
+      notifyReplyFinished: false,
+      notifyNeedsYou: false,
+      notifyComments: false,
+      notificationSound: false,
     });
   });
 

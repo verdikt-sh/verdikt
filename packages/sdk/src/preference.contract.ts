@@ -30,6 +30,10 @@ export const preferencesSchema = z.strictObject({
   effort: effortSchema,
   permissionMode: permissionModeSchema,
   fastMode: z.boolean(),
+  notifyReplyFinished: z.boolean(),
+  notifyNeedsYou: z.boolean(),
+  notifyComments: z.boolean(),
+  notificationSound: z.boolean(),
 });
 
 export const setPreferenceInputSchema = z.discriminatedUnion("name", [
@@ -40,6 +44,10 @@ export const setPreferenceInputSchema = z.discriminatedUnion("name", [
   z.object({ name: z.literal("effort"), value: effortSchema }),
   z.object({ name: z.literal("permissionMode"), value: permissionModeSchema }),
   z.object({ name: z.literal("fastMode"), value: z.boolean() }),
+  z.object({ name: z.literal("notifyReplyFinished"), value: z.boolean() }),
+  z.object({ name: z.literal("notifyNeedsYou"), value: z.boolean() }),
+  z.object({ name: z.literal("notifyComments"), value: z.boolean() }),
+  z.object({ name: z.literal("notificationSound"), value: z.boolean() }),
 ]);
 
 export const preferenceDoneSchema = z.null();

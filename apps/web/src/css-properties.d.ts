@@ -22,5 +22,10 @@ declare module "react" {
     "--card-top"?: StandardProperties["top"];
     "--cards-end"?: StandardProperties["minHeight"];
     "--footer-room"?: StandardProperties["paddingBottom"];
+    "--banner-y"?: StandardProperties["translate"];
+    "--banner-scale"?: StandardProperties["scale"];
+    "--banner-layer"?: StandardProperties["zIndex"];
+    "--countdown-duration"?: StandardProperties["animationDuration"];
+    "--stack-height"?: StandardProperties["height"];
   }
 }

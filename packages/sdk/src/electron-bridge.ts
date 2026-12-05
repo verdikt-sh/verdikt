@@ -1,3 +1,11 @@
+import type { NotificationTarget } from "./notification.contract.js";
+
+export type {
+  Notification,
+  NotificationPermission,
+  NotificationTarget,
+} from "./notification.contract.js";
+
 export const HOST_PORT_REQUEST = "verdikt:host-port-request";
 export const HOST_PORT_MESSAGE = "verdikt:host-port";
 export const HOST_LOST_MESSAGE = "verdikt:host-lost";
@@ -11,6 +19,7 @@ export const APP_LINK_MESSAGE = "verdikt:app-link";
 export const QUIT_REQUEST_MESSAGE = "verdikt:quit-request";
 export const QUIT_ANSWER_MESSAGE = "verdikt:quit-answer";
 export const FULL_SCREEN_MESSAGE = "verdikt:full-screen";
+export const NOTIFICATION_MESSAGE = "verdikt:notification";
 export const DESKTOP_GLOBAL = "verdiktDesktop";
 export const DOCUMENT_FRAME_SCHEME = "verdikt-document";
 export const DOCUMENT_FRAME_URL = `${DOCUMENT_FRAME_SCHEME}://frame/`;
@@ -41,7 +50,12 @@ export type DocAppLink = {
   path: string;
 };
 
-export type AppLink = AccessAppLink | DocAppLink;
+export type NotificationAppLink = {
+  kind: "notification";
+  target: NotificationTarget;
+};
+
+export type AppLink = AccessAppLink | DocAppLink | NotificationAppLink;
 
 const DOC_APP_LINK_FIELDS = ["kind", "server", "taskId", "path"] as const;
 
@@ -65,11 +79,52 @@ function isDocAppLink(value: object): boolean {
   );
 }
 
+function isText(value: unknown): value is string {
+  return typeof value === "string" && value !== "";
+}
+
+export function isNotificationTarget(
+  value: unknown,
+): value is NotificationTarget {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const kind: unknown = Reflect.get(value, "kind");
+  const keys = Object.keys(value).length;
+  if (kind === "session") {
+    return (
+      keys === 3 &&
+      isText(Reflect.get(value, "taskId")) &&
+      isText(Reflect.get(value, "sessionId"))
+    );
+  }
+  return (
+    kind === "thread" &&
+    keys === 5 &&
+    isText(Reflect.get(value, "taskId")) &&
+    typeof Reflect.get(value, "memberTask") === "boolean" &&
+    isText(Reflect.get(value, "path")) &&
+    isText(Reflect.get(value, "threadId"))
+  );
+}
+
+function isNotificationAppLink(value: object): boolean {
+  return (
+    Reflect.get(value, "kind") === "notification" &&
+    Object.keys(value).length === 2 &&
+    isNotificationTarget(Reflect.get(value, "target"))
+  );
+}
+
 export function isAppLink(value: unknown): value is AppLink {
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  return isAccessAppLink(value) || isDocAppLink(value);
+  return (
+    isAccessAppLink(value) ||
+    isDocAppLink(value) ||
+    isNotificationAppLink(value)
+  );
 }
 
 export const QUIT_ANSWERS = ["quit", "keep", "asking"] as const;

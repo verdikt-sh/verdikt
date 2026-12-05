@@ -28,6 +28,9 @@ const buttonVariants = cva(
           "bg-destructive/10 text-destructive-ink hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
         "inline-link": "text-foreground underline-offset-2 hover:underline",
+        "info-link": "text-info underline-offset-2 hover:underline",
+        "banner-dismiss":
+          "rounded-full border-border bg-background text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover/stack:opacity-100 hover:text-foreground focus-visible:opacity-100 active:not-aria-[haspopup]:translate-y-0 dark:border-input dark:bg-muted",
         "ghost-muted":
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         "toggle-muted":
@@ -68,6 +71,7 @@ const buttonVariants = cva(
         "edge-handle": "h-16 w-3 text-sm",
         grip: "h-7 w-5 rounded-sm [&_svg:not([class*='size-'])]:size-3.5",
         inline: "h-auto rounded-sm p-0 font-normal",
+        dot: "size-5 [&_svg:not([class*='size-'])]:size-3",
         cover: "h-auto p-0",
       },
     },

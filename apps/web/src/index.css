@@ -382,6 +382,19 @@
   }
 }
 
+@keyframes countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@utility countdown {
+  animation: countdown var(--countdown-duration) linear forwards;
+  &[data-paused] {
+    animation-play-state: paused;
+  }
+}
+
 @utility appear-late {
   animation: appear 150ms ease-out 300ms backwards;
 }

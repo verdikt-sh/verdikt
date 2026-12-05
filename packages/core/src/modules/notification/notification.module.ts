@@ -1,0 +1,72 @@
+import { type DynamicModule, Module } from "@nestjs/common";
+import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import {
+  DelegatedNotifierAdapter,
+  type NotifierDelegates,
+} from "@repo/core/modules/notification/adapters/notifier/delegated-notifier.adapter";
+import { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
+import {
+  NOTIFIER_PORT,
+  type NotifierPort,
+} from "@repo/core/modules/notification/adapters/notifier/notifier.port";
+import { OpenNotificationSettingsCommandHandler } from "@repo/core/modules/notification/commands/open-notification-settings/open-notification-settings.command-handler";
+import { TestNotificationCommandHandler } from "@repo/core/modules/notification/commands/test-notification/test-notification.command-handler";
+import { NOTIFICATION_DB } from "@repo/core/modules/notification/database/notification.tables";
+import { NotifiedCommentCursorRepository } from "@repo/core/modules/notification/database/notified-comment-cursor/notified-comment-cursor.repository";
+import { NOTIFIED_COMMENT_CURSOR_REPOSITORY } from "@repo/core/modules/notification/database/notified-comment-cursor/notified-comment-cursor.repository.port";
+import { NotificationTextDomainService } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
+import { NotificationService } from "@repo/core/modules/notification/notification.service";
+import { GetNotificationPermissionQueryHandler } from "@repo/core/modules/notification/queries/get-notification-permission/get-notification-permission.query-handler";
+import { CommentNotificationService } from "@repo/core/modules/notification/services/comment-notification/comment-notification.service";
+import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
+import { SessionNotificationService } from "@repo/core/modules/notification/services/session-notification/session-notification.service";
+import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
+import { CoreSessionModule } from "@repo/core/modules/session/session.module";
+import { CoreTaskModule } from "@repo/core/modules/task/task.module";
+import { CoreTeamModule } from "@repo/core/modules/team/team.module";
+
+export interface NotificationModuleOptions {
+  notifier: NotifierDelegates;
+}
+
+@Module({})
+export class CoreNotificationModule {
+  public static forRoot({
+    notifier,
+  }: NotificationModuleOptions): DynamicModule {
+    return {
+      module: CoreNotificationModule,
+      imports: [
+        CorePreferenceModule,
+        CoreSessionModule,
+        CoreTaskModule,
+        CoreTeamModule,
+      ],
+      providers: [
+        CoreDatabaseModule.provideTables(NOTIFICATION_DB),
+        {
+          provide: NOTIFIED_COMMENT_CURSOR_REPOSITORY,
+          useClass: NotifiedCommentCursorRepository,
+        },
+        {
+          provide: NOTIFIER_PORT,
+          useFactory: (config: CoreConfigService): NotifierPort =>
+            config.getAdapterMode() === "fake"
+              ? new FakeNotifierAdapter()
+              : new DelegatedNotifierAdapter(notifier),
+          inject: [CoreConfigService],
+        },
+        NotificationTextDomainService,
+        NotificationDeliveryService,
+        SessionNotificationService,
+        CommentNotificationService,
+        NotificationService,
+        GetNotificationPermissionQueryHandler,
+        TestNotificationCommandHandler,
+        OpenNotificationSettingsCommandHandler,
+      ],
+      exports: [NotificationService],
+    };
+  }
+}

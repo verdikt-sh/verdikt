@@ -5,7 +5,12 @@ import {
   HOST_FATAL_REASON,
   HOST_FOLDER_PICKED,
   HOST_MIGRATING,
+  HOST_NOTIFICATION_PERMISSION,
+  HOST_NOTIFICATION_TESTED,
+  HOST_NOTIFY,
+  HOST_OPEN_NOTIFICATION_SETTINGS,
   HOST_PAGE_GONE,
+  HOST_TEST_NOTIFICATION,
   HOST_WAKE,
   HOST_PICK_FOLDER,
   HOST_PTY_CHANNEL,
@@ -27,6 +32,10 @@ import {
   PTY_PROCESS_SHUTDOWN,
   type PtyProcessToParentMessage,
 } from "@repo/host/pty-process-protocol";
+import type {
+  Notification,
+  NotificationPermission,
+} from "@repo/sdk/electron-bridge";
 import type { MessagePortMain } from "electron";
 
 import {
@@ -93,6 +102,9 @@ export class HostSupervisor {
   private readonly themeListeners = listeners<HostTheme>();
   private readonly secretListeners = listeners<HostSecretRequest>();
   private readonly pickFolderListeners = listeners<string>();
+  private readonly notifyListeners = listeners<Notification>();
+  private readonly testNotificationListeners = listeners<string>();
+  private readonly notificationSettingsListeners = listeners();
   private readonly lostListeners = listeners();
   private readonly restartReadyListeners = listeners();
   private readonly exitListeners = listeners();
@@ -164,6 +176,32 @@ export class HostSupervisor {
 
   public folderPicked(requestId: string, path: string | null): void {
     this.child.post({ type: HOST_FOLDER_PICKED, requestId, path }, []);
+  }
+
+  public onNotify(listener: (notification: Notification) => void): void {
+    this.notifyListeners.add(listener);
+  }
+
+  public onTestNotification(listener: (requestId: string) => void): void {
+    this.testNotificationListeners.add(listener);
+  }
+
+  public onOpenNotificationSettings(listener: () => void): void {
+    this.notificationSettingsListeners.add(listener);
+  }
+
+  public notificationTested(
+    requestId: string,
+    permission: NotificationPermission,
+  ): void {
+    this.child.post(
+      { type: HOST_NOTIFICATION_TESTED, requestId, permission },
+      [],
+    );
+  }
+
+  public notificationPermission(permission: NotificationPermission): void {
+    this.child.post({ type: HOST_NOTIFICATION_PERMISSION, permission }, []);
   }
 
   public onRestartReady(listener: () => void): void {
@@ -245,6 +283,18 @@ export class HostSupervisor {
     }
     if (message.type === HOST_PICK_FOLDER) {
       this.pickFolderListeners.fire(message.requestId);
+      return;
+    }
+    if (message.type === HOST_NOTIFY) {
+      this.notifyListeners.fire(message.notification);
+      return;
+    }
+    if (message.type === HOST_TEST_NOTIFICATION) {
+      this.testNotificationListeners.fire(message.requestId);
+      return;
+    }
+    if (message.type === HOST_OPEN_NOTIFICATION_SETTINGS) {
+      this.notificationSettingsListeners.fire();
       return;
     }
     const spawnToReadyMs = control.ready();

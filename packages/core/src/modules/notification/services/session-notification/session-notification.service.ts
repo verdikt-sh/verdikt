@@ -1,0 +1,83 @@
+import { Injectable } from "@nestjs/common";
+import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { NotificationTextDomainService } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
+import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
+import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
+import { SessionService } from "@repo/core/modules/session/session.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
+
+const UNTITLED_SESSION = "Session";
+
+type SessionCall = SessionReplyFinishedEvent | SessionInputNeededEvent;
+
+@EventsHandler(SessionReplyFinishedEvent, SessionInputNeededEvent)
+@Injectable()
+export class SessionNotificationService implements IEventHandler<SessionCall> {
+  private readonly logger: LoggerPort;
+
+  public constructor(
+    private readonly preferences: PreferenceService,
+    private readonly sessions: SessionService,
+    private readonly tasks: TaskService,
+    private readonly texts: NotificationTextDomainService,
+    private readonly delivery: NotificationDeliveryService,
+    private readonly clock: ClockService,
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "notification" });
+  }
+
+  public async handle(event: SessionCall): Promise<void> {
+    try {
+      await this.notify(event);
+    } catch (error) {
+      this.logger.error("a session notification could not be prepared", {
+        sessionId: event.sessionId,
+        err: error,
+      });
+    }
+  }
+
+  private async notify(event: SessionCall): Promise<void> {
+    const finished = event instanceof SessionReplyFinishedEvent;
+    const wanted = await this.preferences.get(
+      finished ? "notifyReplyFinished" : "notifyNeedsYou",
+    );
+    if (!wanted) {
+      return;
+    }
+    const [session, task, sound] = await Promise.all([
+      this.sessions.titleOf(event.sessionId),
+      this.tasks.titleOf(event.taskId),
+      this.delivery.sound(),
+    ]);
+    const named = {
+      taskId: event.taskId,
+      sessionId: event.sessionId,
+      task: task ?? "",
+      session: session ?? UNTITLED_SESSION,
+      sound,
+    };
+    const id = `${event.sessionId}:${uuidV7(this.clock.now())}`;
+    await this.delivery.deliver(
+      event instanceof SessionReplyFinishedEvent
+        ? this.texts.replyFinished({
+            ...named,
+            id: `reply-finished:${id}`,
+            lastMessage: event.lastMessage,
+          })
+        : this.texts.inputNeeded({
+            ...named,
+            id: `needs-you:${id}`,
+            ask: event.ask,
+            request: event.request,
+          }),
+    );
+  }
+}

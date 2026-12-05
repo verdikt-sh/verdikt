@@ -28,6 +28,11 @@ suite(rule, {
       source: `${head}export function toHostInfo(info: GetHostInfoResponseDto): HostInfo {\n  return { version: info.version, bootMs: info.bootMs };\n}\n`,
     },
     {
+      title: "a mapper typed from a contract entry of the sdk",
+      file: inHost("rpc/mappers/notification.mapper.ts"),
+      source: `import type { NotificationDone } from "@repo/sdk/notification";\nexport function toNotificationDone(_done: null): NotificationDone {\n  return null;\n}\n`,
+    },
+    {
       title: "a mapper returning null",
       file: inHost("rpc/mappers/terminal.mapper.ts"),
       source: `${head}export function toTerminalDone(_done: null): TerminalDone {\n  return null;\n}\n`,
@@ -64,6 +69,12 @@ suite(rule, {
     },
   ],
   rejects: [
+    {
+      title: "a mapper typed from a helper entry of the sdk",
+      file: inHost("rpc/mappers/notification.mapper.ts"),
+      source: `import type { NotificationTarget } from "@repo/sdk/electron-bridge";\nexport function toTarget(_done: null): NotificationTarget {\n  return null;\n}\n`,
+      problems: [{ says: says.notTyped("toTarget") }],
+    },
     {
       title: "a guard that answers something other than null",
       file: inHost("rpc/mappers/note.mapper.ts"),

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
@@ -12,6 +13,14 @@ import {
 } from "@repo/core/modules/comment/database/comment.tables";
 import type { CommentThreadAggregate } from "@repo/core/modules/comment/domain/comment-thread/comment-thread.aggregate";
 import type { CommentEntity } from "@repo/core/modules/comment/domain/comment-thread/comment/comment.entity";
+import {
+  type CommentArrival,
+  CommentsPulledEvent,
+} from "@repo/core/modules/comment/domain/comment-thread/comments-pulled.event";
+import {
+  CommentArrivalDomainService,
+  type PulledComment,
+} from "@repo/core/modules/comment/domain/services/comment-arrival/comment-arrival.domain-service";
 import { CommentThreadMapper } from "@repo/core/modules/comment/mappers/comment-thread.mapper";
 import type { CommentThreadResponseDto } from "@repo/core/modules/comment/mappers/comment-thread.response.dto";
 import { CommentAuthorService } from "@repo/core/modules/comment/services/comment-author/comment-author.service";
@@ -37,6 +46,8 @@ export type {
 
 export type { OpenThreadCounts };
 
+export type { CommentArrival };
+
 export type {
   CommentResponseDto,
   CommentThreadResponseDto,
@@ -49,13 +60,20 @@ export interface CommentCountInput {
 export interface CommentTaskPlaces {
   shared: ReadonlySet<string>;
   away: ReadonlySet<string>;
+  mine: ReadonlySet<string>;
+}
+
+export interface RemoteCommentChange {
+  seq: number;
+  row: Readonly<Record<string, unknown>>;
 }
 
 export interface RemoteCommentRows {
   orgId: string;
   owner: string;
+  reached: number;
   threads: readonly Readonly<Record<string, unknown>>[];
-  comments: readonly Readonly<Record<string, unknown>>[];
+  comments: readonly RemoteCommentChange[];
   places: (taskIds: readonly string[]) => Promise<CommentTaskPlaces>;
 }
 
@@ -74,6 +92,8 @@ export class CommentService {
     private readonly authors: CommentAuthorService,
     private readonly counts: CommentCountService,
     private readonly clock: ClockService,
+    private readonly arrivals: CommentArrivalDomainService,
+    private readonly events: EventBus,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "comment" });
@@ -91,22 +111,33 @@ export class CommentService {
         pulled.set(thread.id, thread);
       }
     }
-    const replies = new Map<string, CommentEntity[]>();
-    for (const row of rows.comments) {
+    const pulledReplies = new Map<string, PulledComment[]>();
+    for (const { seq, row } of rows.comments) {
       const remote = this.read(() =>
         this.#mapper.commentFromRemote({ orgId: rows.orgId, row }),
       );
       if (remote !== null) {
-        replies.set(remote.threadId, [
-          ...(replies.get(remote.threadId) ?? []),
-          remote.comment,
+        pulledReplies.set(remote.threadId, [
+          ...(pulledReplies.get(remote.threadId) ?? []),
+          { comment: remote.comment, seq },
         ]);
       }
     }
+    const replies = new Map(
+      [...pulledReplies].map(([threadId, each]) => [
+        threadId,
+        each.map(({ comment }) => comment),
+      ]),
+    );
     const found: CommentThreadAggregate[] = [];
+    const stored = new Map<string, CommentThreadAggregate>();
     const strays: StrayComment[] = [];
     for (const id of new Set([...pulled.keys(), ...replies.keys()])) {
-      const thread = pulled.get(id) ?? (await this.threads.getById(id));
+      const kept = await this.threads.getById(id);
+      if (kept !== null) {
+        stored.set(id, kept);
+      }
+      const thread = pulled.get(id) ?? kept;
       if (thread === null) {
         strays.push(...this.strays({ id, replies, owner: rows.owner }));
       } else {
@@ -118,6 +149,7 @@ export class CommentService {
     ]);
     const applied: CommentThreadAggregate[] = [];
     const away: string[] = [];
+    const arrivals: CommentArrival[] = [];
     for (const thread of found) {
       const lands =
         thread.owner === rows.owner
@@ -126,6 +158,15 @@ export class CommentService {
       if (lands) {
         applied.push(
           this.#mapper.withComments(thread, replies.get(thread.id) ?? []),
+        );
+        arrivals.push(
+          ...this.arrivals.arrivals({
+            thread,
+            stored: stored.get(thread.id) ?? null,
+            pulled: pulledReplies.get(thread.id) ?? [],
+            me: rows.owner,
+            documentMine: places.mine.has(thread.taskId),
+          }),
         );
       } else {
         this.logger.info(
@@ -143,6 +184,9 @@ export class CommentService {
       strays,
       away,
     });
+    this.events.publish(
+      new CommentsPulledEvent(rows.orgId, rows.reached, arrivals),
+    );
     return new Set(applied.map((thread) => thread.taskId));
   }
 

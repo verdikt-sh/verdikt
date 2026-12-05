@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  Bell,
   BuildingComplex,
   CodeXml,
   FileTerminal,
@@ -38,6 +39,7 @@ const GROUPS: NavGroup[] = [
       { section: "appearance", icon: SunMoon },
       { section: "editor", icon: CodeXml },
       { section: "shortcuts", icon: Keyboard },
+      { section: "notifications", icon: Bell },
     ],
   },
   {
