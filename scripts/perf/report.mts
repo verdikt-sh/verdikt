@@ -33,7 +33,6 @@ export interface ReportInput {
   sizesMissing?: boolean;
 }
 
-const MARKER = "<!-- verdikt-perf -->";
 const BENCHMARK = "Verdikt";
 
 function round(value: number, digits: number): string {
@@ -98,10 +97,9 @@ export function reportMarkdown({
   sizesMissing = false,
 }: ReportInput): string {
   const lines = [
-    MARKER,
     "### Performance and size",
     "",
-    `Measured on ${sha} and compared with \`main\`: a size with its last run, any other figure with the median of its last ${RECENT_RUNS} runs. Nothing here blocks. [The run](${runUrl}).`,
+    `Measured on \`main\` at ${sha}, after the merge, and compared with the runs of \`main\` before it: a size with its last run, any other figure with the median of its last ${RECENT_RUNS} runs. Nothing here blocks. [The run](${runUrl}).`,
     "",
   ];
   if (sizesMissing) {
@@ -110,7 +108,7 @@ export function reportMarkdown({
   const worse = comparisons.filter((comparison) => comparison.worse);
   if (worse.length > 0) {
     lines.push(
-      `**Worse than \`main\` beyond noise:** ${worse
+      `**Worse than before beyond noise:** ${worse
         .map(
           (comparison) =>
             `${comparison.figure.name} (${formatChange(comparison)})`,
@@ -127,8 +125,8 @@ export function reportMarkdown({
       `#### ${group}`,
       "",
       withRecent
-        ? `| Measure | This change | \`main\` | Change | Last ${RECENT_RUNS} runs of \`main\` | |`
-        : "| Measure | This change | `main` | Change | |",
+        ? `| Measure | This run | Before | Change | Last ${RECENT_RUNS} runs before | |`
+        : "| Measure | This run | Before | Change | |",
       withRecent
         ? "| --- | ---: | ---: | ---: | ---: | --- |"
         : "| --- | ---: | ---: | ---: | --- |",
