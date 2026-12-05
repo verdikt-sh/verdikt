@@ -7,6 +7,7 @@ import {
   createRoute,
   createRouter,
   Outlet,
+  redirect,
   RouterProvider,
 } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -22,6 +23,7 @@ import {
 } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { resetStores } from "~/__tests__/resettable-stores";
 import {
   PanelSlot,
   PanelSlotProvider,
@@ -32,10 +34,12 @@ import { Panel } from "~/features/reader/components/panel/panel";
 import { createEngineHandler } from "~/features/reader/lib/engine/engine-handler";
 import type { EngineRequest } from "~/features/reader/lib/engine/engine-protocol";
 import { documentListQuery, taskListQuery } from "~/lib/host-queries";
+import { keepTabsInTheirTask } from "~/lib/panel-owner";
 import {
   panelSearchMiddlewares,
   validatePanelSearch,
 } from "~/lib/panel-search";
+import { memoryOf } from "~/lib/task-panels";
 
 type PathInput = { taskId: string; path: string };
 
@@ -51,6 +55,8 @@ const host = vi.hoisted(() => ({
   readFile: vi.fn<(input: PathInput) => Promise<FileRead>>(),
   shortcuts: new Set<(fired: Fired) => void>(),
 }));
+
+vi.mock("zustand", () => import("~/__tests__/resettable-stores"));
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
@@ -230,6 +236,21 @@ function openPanel(query = "", task: Task = TASK) {
     id: "_app",
     validateSearch: validatePanelSearch,
     search: { middlewares: panelSearchMiddlewares },
+    beforeLoad: ({ params, search: arrived, cause, preload, location }) => {
+      const taskId: unknown = Reflect.get(params, "taskId");
+      const next = keepTabsInTheirTask({
+        taskId: typeof taskId === "string" ? taskId : null,
+        sessionId: null,
+        screen: undefined,
+        search: arrived,
+        cause,
+        preload,
+        entry: location.state.key,
+      });
+      if (next !== null) {
+        throw redirect({ to: ".", search: next, replace: true });
+      }
+    },
     component: () => (
       <>
         <Panel />
@@ -336,6 +357,7 @@ beforeAll(async () => {
 }, 60_000);
 
 beforeEach(() => {
+  resetStores();
   DOCUMENTS = [document("task.md", ago(125)), document("plan.md", ago(31))];
   host.documents.mockReset();
   host.documents.mockResolvedValue({ documents: DOCUMENTS, offers: [] });
@@ -453,6 +475,17 @@ describe("the tabs", () => {
       await screen.findByRole("list", { name: "Artifacts" }),
     ).toBeInTheDocument();
     expect(locationSearch()).toEqual({});
+  });
+
+  it("remembers for the task that its last tab was closed", async () => {
+    openPanel(search({ tabs: [PLAN_PATH], doc: PLAN_PATH }));
+    await screen.findByRole("tablist", { name: "Open files" });
+    expect(memoryOf(TASK_ID)?.tabs.map((tab) => tab.path)).toEqual([PLAN_PATH]);
+
+    fireEvent.click(screen.getByLabelText("Close plan.md"));
+    await screen.findByRole("list", { name: "Artifacts" });
+
+    expect(memoryOf(TASK_ID)).toMatchObject({ tabs: [], active: null });
   });
 
   it("closes a tab on a middle click, and shows the one that takes its place", async () => {
@@ -791,11 +824,31 @@ describe("a tab", () => {
     expect(screen.getByText("Line 1")).toBeInTheDocument();
   });
 
-  it("says a file is not in this task, and offers to close its tab", async () => {
-    openPanel(search({ doc: "gone.md" }));
+  it("leaves out without a word a tab whose file is missing at its first read, and shows the one beside it", async () => {
+    openPanel(search({ tabs: ["gone.md", PLAN_PATH], doc: "gone.md" }));
 
     expect(
-      await screen.findByText("gone.md is not in this task"),
+      await screen.findByRole("document", { name: "plan.md" }),
+    ).toBeInTheDocument();
+    expect(locationSearch()).toEqual({ tabs: [PLAN_PATH], doc: PLAN_PATH });
+    expect(memoryOf(TASK_ID)?.tabs.map((tab) => tab.path)).toEqual([PLAN_PATH]);
+    expect(screen.queryByText(/is not in this task/)).not.toBeInTheDocument();
+  });
+
+  it("says a file read before is no longer in this task, and offers to close its tab", async () => {
+    const queryClient = openPanel(search({ doc: PLAN_PATH }));
+    await screen.findByRole("document", { name: "plan.md" });
+
+    host.readFile.mockResolvedValue(null);
+    act(() => {
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          JSON.stringify(query.queryKey).includes(PLAN_PATH),
+      });
+    });
+
+    expect(
+      await screen.findByText("plan.md is not in this task"),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close tab" }));
 

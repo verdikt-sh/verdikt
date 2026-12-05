@@ -9,6 +9,12 @@ import {
 import { HtmlReader } from "~/features/reader/components/html-reader";
 import { withFrameAgent } from "~/features/reader/lib/html/frame-document";
 import { htmlScroll } from "~/features/reader/stores/html-scroll";
+import {
+  enterTask,
+  readerKeyOf,
+  rememberPanel,
+  rememberReadingScroll,
+} from "~/lib/task-panels";
 
 vi.mock("~/lib/host", () => ({
   documentFrameUrl: "verdikt-document://frame/",
@@ -331,6 +337,41 @@ it("sends the document where the reader was, for the same file, and keeps its nu
     { type: "document", html: withFrameAgent(HTML, { x: 0, y: 900 }) },
     "*",
   );
+});
+
+it("sends the document where the task remembers it was read, as after a restart", () => {
+  const key = readerKeyOf({ taskId: "task", path: "kept.html" });
+  enterTask("task");
+  rememberPanel("task", { tabs: ["kept.html"], doc: "kept.html" });
+  rememberReadingScroll(key, { x: 0, y: 640, fingerprint: "a" });
+  render(
+    <FindProvider value={finding({ active: false })}>
+      <HtmlReader
+        title="page.html"
+        tabKey={key}
+        html={HTML}
+        fingerprint="a"
+        shown
+      />
+    </FindProvider>,
+  );
+  const target = frameWindow();
+  const post = vi.spyOn(target, "postMessage");
+  say(target, { type: "ready" });
+
+  expect(post).toHaveBeenCalledWith(
+    { type: "document", html: withFrameAgent(HTML, { x: 0, y: 640 }) },
+    "*",
+  );
+});
+
+it("draws from the top a file the task remembers at another fingerprint", () => {
+  const key = readerKeyOf({ taskId: "task", path: "changed.html" });
+  enterTask("task");
+  rememberPanel("task", { tabs: ["changed.html"], doc: "changed.html" });
+  rememberReadingScroll(key, { x: 0, y: 640, fingerprint: "old" });
+
+  expect(htmlScroll.recall({ key, fingerprint: "a" })).toBeNull();
 });
 
 it("draws a changed file from the top", () => {

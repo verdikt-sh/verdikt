@@ -31,6 +31,7 @@ import {
 } from "~/features/sidebar/stores/sidebar";
 import { useSessionStatusActions } from "~/hooks/use-session-statuses";
 import { takeWake } from "~/lib/session-wake";
+import { rememberLastSession } from "~/lib/task-panels";
 
 const FIRST = "0190a4c0-0000-7000-8000-000000000001";
 const SECOND = "0190a4c0-0000-7000-8000-000000000002";
@@ -689,6 +690,31 @@ it("replaces the history entry when a task view is already open", async () => {
     expect(view.state.location.pathname).toBe(`/tasks/${SECOND}`);
   });
   expect(view.history.length).toBe(1);
+});
+
+it("opens the task the arrows reach on the session it was last on, as a click does", async () => {
+  host.list.mockResolvedValue({
+    tasks: [
+      task(FIRST, "First"),
+      { ...task(SECOND, "Second"), sessions: [session(OTHER_SESSION)] },
+    ],
+  });
+  rememberLastSession(SECOND, OTHER_SESSION);
+  try {
+    const view = renderSidebar(undefined, `/tasks/${FIRST}`);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open the second task" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(view.state.location.pathname).toBe(
+        `/tasks/${SECOND}/sessions/${OTHER_SESSION}`,
+      );
+    });
+  } finally {
+    rememberLastSession(SECOND, null);
+  }
 });
 
 it("says in a line that the tasks could not be loaded", async () => {

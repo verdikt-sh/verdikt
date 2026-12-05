@@ -9,7 +9,8 @@ import {
   withTabMoved,
   withView,
 } from "~/features/reader/lib/tab-moves";
-import { type PanelSearch, withTab } from "~/lib/panel-search";
+import type { PanelSearch } from "~/lib/panel-search";
+import { withTab } from "~/lib/task-panels";
 
 export type PanelActions = {
   close: (path: string) => void;

@@ -185,7 +185,30 @@ test("a click opens, selects and expands a task, a click opens a session, and th
   });
 });
 
-test("the arrows move the selection without opening a task, Enter opens it, and the arrows unfold a task and fold it back from a session", async () => {
+test("a task opens again on the session it was last on, and on its view when it was last there", async () => {
+  await withMockupTasks(async (app) => {
+    const page = await openApp(app);
+    const task = item(page, PINNED_FIRST);
+
+    await task.click();
+    await item(page, "Implement the middleware").click();
+    await expect(page).toHaveURL(PINNED_FIRST_SESSION);
+    const session = page.url();
+    await item(page, TASKS_FIRST).click();
+    await expect(page).not.toHaveURL(PINNED_FIRST_SESSION);
+    await task.click();
+    await expect(page).toHaveURL(session);
+
+    await page.getByTitle(`Open the task: ${PINNED_FIRST}`).click();
+    await expect(page).toHaveURL(PINNED_FIRST_VIEW);
+    await item(page, TASKS_FIRST).click();
+    await expect(page).not.toHaveURL(PINNED_FIRST_VIEW);
+    await task.click();
+    await expect(page).toHaveURL(PINNED_FIRST_VIEW);
+  });
+});
+
+test("the arrows move the selection without opening a task, Enter opens it on the session it was last on, and the arrows unfold a task and fold it back from a session", async () => {
   await withMockupTasks(async (app) => {
     const page = await openApp(app);
     await tree(page).focus();
@@ -225,6 +248,37 @@ test("the arrows move the selection without opening a task, Enter opens it, and 
       "false",
     );
     await expect(tree(page)).toBeFocused();
+
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
+    await expect
+      .poll(() => activeRow(page))
+      .toBe(off("Implement the middleware"));
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(PINNED_FIRST_SESSION);
+    const session = page.url();
+    await tree(page).focus();
+    await expect(async () => {
+      const onTask = onOrOff(PINNED_FIRST).test((await activeRow(page)) ?? "");
+      const folded =
+        (await item(page, PINNED_FIRST).getAttribute("aria-expanded")) ===
+        "false";
+      if (!onTask || !folded) await page.keyboard.press("ArrowLeft");
+      expect(await activeRow(page)).toMatch(onOrOff(PINNED_FIRST));
+      await expect(item(page, PINNED_FIRST)).toHaveAttribute(
+        "aria-expanded",
+        "false",
+        { timeout: 1000 },
+      );
+    }).toPass();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => activeRow(page)).toBe(paused("Widget dark mode"));
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(WIDGET_VIEW);
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => activeRow(page)).toMatch(onOrOff(PINNED_FIRST));
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(session);
   });
 });
 

@@ -107,13 +107,13 @@ async function choose(
   return first;
 }
 
-test("⌘K from the terminal finds a task by a name with one typo, and Enter opens it", async () => {
+test("⌘K from the terminal finds a task by a name with one typo, and Enter opens it on the session it was last on", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await app.firstWindow();
       await expect(heading(page)).toBeVisible();
-      const { taskId } = await createTask(app, page, RATE_LIMITING);
+      const { taskId, sessionId } = await createTask(app, page, RATE_LIMITING);
       await openTaskShell(app, page);
       await expect(terminalField(page)).toBeFocused();
 
@@ -127,7 +127,9 @@ test("⌘K from the terminal finds a task by a name with one typo, and Enter ope
 
       await sendKeys(app, ENTER);
       await expect(commandMenu(page)).toBeHidden();
-      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`, "u"));
+      await expect(page).toHaveURL(
+        new RegExp(`/tasks/${taskId}/sessions/${sessionId}$`, "u"),
+      );
     },
     { env: fakeShell() },
   );

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
@@ -188,7 +188,7 @@ test("a tab never shown before appears without an empty frame, and the panel kee
   );
 });
 
-test("the tabs follow the user through the task, survive a reload, and close on another task", async () => {
+test("the tabs follow the user through the task, survive a reload, and come back as they were left", async () => {
   test.setTimeout(120_000);
   await withApp(
     test.info().outputPath("user-data"),
@@ -211,12 +211,134 @@ test("the tabs follow the user through the task, survive a reload, and close on 
       await expect(tab(page, "plan.md")).toBeVisible();
       await expect(reader(page, "plan.md")).toBeVisible();
 
-      await taskRow(page, "First task").click();
+      await showTaskView(page, "First task");
       await expect(taskPanel(page)).toHaveCount(0);
       expect(search(page)).toEqual({});
 
       await taskRow(page, "Second task").click();
+      await expect(tab(page, "plan.md")).toBeVisible();
+      await expect(reader(page, "plan.md")).toBeVisible();
+      await expectRightPanelWidth(page, 620);
+
+      await taskPanel(page)
+        .getByRole("button", { name: "Close plan.md", includeHidden: true })
+        .click();
+      await expect(tab(page, "plan.md")).toHaveCount(0);
+
+      await showTaskView(page, "First task");
       await expect(taskPanel(page)).toHaveCount(0);
+      await showTaskView(page, "Second task");
+      await expect(taskPanel(page)).toHaveCount(0);
+      await expect(tab(page, "plan.md")).toHaveCount(0);
+
+      for (let step = 0; step < 4; step += 1) {
+        await page.goBack();
+        await expect(tab(page, "plan.md")).toHaveCount(0);
+      }
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("a tab closed within a task stays closed when the user steps back", async () => {
+  test.setTimeout(120_000);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sized(page);
+      const { taskFolder } = await createTask(app, page, "Step back");
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      await taskDocumentRow(page, "plan.md").getByRole("link").click();
+      await expect(reader(page, "plan.md")).toBeVisible();
+      await showTaskView(page, "Step back");
+      await expect(tab(page, "plan.md")).toBeVisible();
+
+      await taskPanel(page)
+        .getByRole("button", { name: "Close plan.md", includeHidden: true })
+        .click();
+      await expect(tab(page, "plan.md")).toHaveCount(0);
+      await page.goBack();
+
+      await expect(page).toHaveURL(/\/sessions\/[^/?]+(?:\?.*)?$/u);
+      await expect(taskDocumentList(page)).toBeVisible();
+      await expect(tab(page, "plan.md")).toHaveCount(0);
+      await expect.poll(() => search(page)).toEqual({});
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("a hidden tab keeps its place when the user comes back from another task", async () => {
+  test.setTimeout(120_000);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sized(page);
+      const { repo } = await createTask(app, page, "First task");
+      const { taskFolder } = await createTask(app, page, "Second task", {
+        repo,
+      });
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      writeTaskDocument(taskFolder, "notes.md", NOTES);
+      await taskDocumentRow(page, "plan.md").getByRole("link").click();
+      await taskPanel(page)
+        .getByRole("button", { name: "Source" })
+        .first()
+        .click();
+      await expect(reader(page, "plan.md, source")).toBeVisible();
+      await reloadWithTab(page, `${folderOf(taskFolder)}/notes.md`);
+      await tab(page, "notes.md").click();
+      await expect(reader(page, "notes.md")).toBeVisible();
+
+      await showTaskView(page, "First task");
+      await expect(taskPanel(page)).toHaveCount(0);
+      await taskRow(page, "Second task").click();
+      await expect(reader(page, "notes.md")).toBeVisible();
+
+      await tab(page, "plan.md").click();
+      await expect(reader(page, "plan.md, source")).toBeVisible();
+      expect(search(page)).toMatchObject({ dv: "source" });
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("a document deleted outside the app is gone from the tabs on the way back, without a word", async () => {
+  test.setTimeout(120_000);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sized(page);
+      const { repo } = await createTask(app, page, "First task");
+      const { taskFolder } = await createTask(app, page, "Second task", {
+        repo,
+      });
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      writeTaskDocument(taskFolder, "notes.md", NOTES);
+      await showTaskView(page, "Second task");
+      const documents = page.getByRole("list", { name: "Documents" });
+      for (const name of ["notes.md", "plan.md"]) {
+        await documents
+          .getByRole("listitem")
+          .filter({ hasText: name })
+          .getByRole("link")
+          .click();
+      }
+      await expect(reader(page, "plan.md")).toBeVisible();
+
+      await showTaskView(page, "First task");
+      await expect(taskPanel(page)).toHaveCount(0);
+      rmSync(join(taskFolder, "plan.md"));
+      await taskRow(page, "Second task").click();
+
+      await expect(reader(page, "notes.md")).toBeVisible();
+      await expect(tab(page, "plan.md")).toHaveCount(0);
+      await expect(page.getByText("plan.md is not in this task")).toHaveCount(
+        0,
+      );
     },
     { env: fakeClaude() },
   );

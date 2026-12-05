@@ -9,11 +9,24 @@ import {
   useSentThread,
 } from "~/hooks/use-comment-view";
 import type { AnchorCapture } from "~/lib/comment-anchor";
+import {
+  enterTask,
+  keptThread,
+  readerKeyOf,
+  rememberPanel,
+  rememberThread,
+} from "~/lib/task-panels";
 
 const CAPTURE: AnchorCapture = {
   anchor: { unit: "block", exact: "limit", prefix: "We ", suffix: " every" },
   placement: { block: 2, unit: 0, start: 3, end: 8 },
 };
+
+function keptTab(path: string): string {
+  enterTask("kept");
+  rememberPanel("kept", { tabs: [path], doc: path });
+  return readerKeyOf({ taskId: "kept", path });
+}
 
 function view(key: string) {
   return renderHook(() => ({
@@ -276,4 +289,36 @@ it("leaves another open draft and its text alone when a sent draft is refused", 
 
   expect(result.current.draft).toBe(other);
   expect(result.current.actions.textOf(key, NEW_COMMENT_FIELD)).toBe("Typing");
+});
+
+it("copies the thread a document opens or closes into its task's memory", () => {
+  const key = keptTab("copied.md");
+  const { result } = view(key);
+
+  act(() => {
+    result.current.actions.select(key, "t1");
+  });
+  expect(keptThread(key)).toBe("t1");
+
+  act(() => {
+    result.current.actions.compose(key, CAPTURE);
+  });
+  expect(keptThread(key)).toBeNull();
+});
+
+it("opens again the thread a document's task remembers, once, when the document is read again", () => {
+  const key = keptTab("recalled.md");
+  rememberThread(key, "t9");
+  const { result } = view(key);
+
+  act(() => {
+    result.current.actions.recall(key);
+  });
+  expect(result.current.selected).toBe("t9");
+
+  act(() => {
+    result.current.actions.select(key, null);
+    result.current.actions.recall(key);
+  });
+  expect(result.current.selected).toBeNull();
 });

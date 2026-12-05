@@ -1,7 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
 
 import { useTabOpened } from "~/components/app-shell/tab-link";
-import { type PanelTab, withTab } from "~/lib/panel-search";
+import type { PanelTab } from "~/lib/panel-search";
+import { withTab } from "~/lib/task-panels";
 
 export function useShowInReader(): (tab: PanelTab) => void {
   const navigate = useNavigate();

@@ -22,6 +22,7 @@ import {
   writeTaskDocument,
   writeWorktreeFile,
 } from "./reader-screen.js";
+import { taskRow } from "./session-status-screen.js";
 
 const WINDOW = { width: 1440, height: 900 };
 
@@ -138,6 +139,36 @@ test("the + finds a file of the worktree by a fuzzy name with the arrows and Ent
         taskPanel(page).getByText("In the worktree · Read only"),
       ).toBeVisible();
       expect(search(page)).toMatchObject({ doc: "src/api/rate-limit.ts" });
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("the search typed in the panel comes back with its task, and stays out of the other one", async () => {
+  test.setTimeout(120_000);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sized(page);
+      const { repo } = await createTask(app, page, "First task");
+      const { worktree } = await createTask(app, page, "Find a file", {
+        repo,
+      });
+      writeWorktreeFile(worktree, "src/api/rate-limit.ts", ROUTER);
+      const field = searchFiles(taskPanel(page));
+      await field.fill("rtlim");
+      await expect(
+        foundFiles(taskPanel(page)).getByRole("option").first(),
+      ).toContainText("rate-limit.ts");
+
+      await taskRow(page, "First task").click();
+      await expect(searchFiles(taskPanel(page))).toHaveValue("");
+      await taskRow(page, "Find a file").click();
+      await expect(field).toHaveValue("rtlim");
+      await expect(
+        foundFiles(taskPanel(page)).getByRole("option").first(),
+      ).toContainText("rate-limit.ts");
     },
     { env: fakeClaude() },
   );

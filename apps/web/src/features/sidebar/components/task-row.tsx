@@ -14,6 +14,7 @@ import {
 import { MESSAGES } from "~/lib/messages";
 import { isPickedUp, pickedUpEndOf } from "~/lib/picked-up-task";
 import { SESSION_STATUS_LOOK } from "~/lib/session-status";
+import { useTaskLanding } from "~/lib/task-landing";
 
 type TaskRowProps = {
   row: Extract<TreeRow, { kind: "task" }>;
@@ -91,6 +92,7 @@ export function TaskRow({
   const needsYou = row.worktreeFailed || sessionsNeedYou;
   const mark = markOf(row);
   const movable = !isPickedUp(row.task);
+  const landing = useTaskLanding(row.task.id, row.task.sessions);
   return (
     <div
       id={`row-${row.key}`}
@@ -145,8 +147,7 @@ export function TaskRow({
         />
       ) : (
         <Link
-          to="/tasks/$taskId"
-          params={{ taskId: row.task.id }}
+          {...landing}
           tabIndex={-1}
           draggable={false}
           className="min-w-0 flex-1 cursor-pointer truncate pl-0.5 outline-none group-data-dim/row:opacity-65 group-data-needs-you/row:font-semibold group-data-needs-you/row:text-foreground after:absolute after:inset-0"

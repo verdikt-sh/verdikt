@@ -97,7 +97,7 @@ export function useFileContent(file: TaskFile, source: ReaderSource) {
   return useQuery(
     source.kind === "member"
       ? memberDocumentQuery(file)
-      : fileContentQuery(file),
+      : { ...fileContentQuery(file), refetchOnMount: "always" },
   );
 }
 

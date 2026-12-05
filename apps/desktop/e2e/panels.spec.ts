@@ -12,8 +12,15 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { MACOS_TAG, withApp } from "./launch-app.js";
-import { heading } from "./new-task-screen.js";
+import { fakeClaude, heading } from "./new-task-screen.js";
+import {
+  reader,
+  tab,
+  taskDocumentRow,
+  writeTaskDocument,
+} from "./reader-screen.js";
 import { reopenApp } from "./server-screen.js";
+import { taskRow } from "./session-status-screen.js";
 
 type Widths = { sidebar: number; main: number; right: number };
 
@@ -280,6 +287,50 @@ test("widths and folds survive a reload and a relaunch", async () => {
         await expectWidths(page, { sidebar: 340, right: 300 });
       },
       { home },
+    );
+  } finally {
+    rmSync(home.home, { recursive: true, force: true });
+  }
+});
+
+test("each task's tabs come back after the app quits and launches again", async () => {
+  test.setTimeout(180_000);
+  const userData = test.info().outputPath("user-data");
+  const home = prepareTestHome();
+  const options = { env: fakeClaude(), home };
+  try {
+    await withApp(
+      userData,
+      async (app) => {
+        const page = await app.firstWindow();
+        await expect(heading(page)).toBeVisible();
+        const first = await createTask(app, page, "First task");
+        writeTaskDocument(first.taskFolder, "plan.md", "# The plan\n");
+        await taskDocumentRow(page, "plan.md").getByRole("link").click();
+        await expect(reader(page, "plan.md")).toBeVisible();
+        const second = await createTask(app, page, "Second task", {
+          repo: first.repo,
+        });
+        writeTaskDocument(second.taskFolder, "notes.md", "# Notes\n");
+        await taskDocumentRow(page, "notes.md").getByRole("link").click();
+        await expect(reader(page, "notes.md")).toBeVisible();
+      },
+      options,
+    );
+
+    await withApp(
+      userData,
+      async (app) => {
+        const page = await reopenApp(app);
+        await expect(reader(page, "notes.md")).toBeVisible();
+        await expect(tab(page, "plan.md")).toHaveCount(0);
+        await taskRow(page, "First task").click();
+        await expect(reader(page, "plan.md")).toBeVisible();
+        await expect(tab(page, "notes.md")).toHaveCount(0);
+        await taskRow(page, "Second task").click();
+        await expect(reader(page, "notes.md")).toBeVisible();
+      },
+      options,
     );
   } finally {
     rmSync(home.home, { recursive: true, force: true });

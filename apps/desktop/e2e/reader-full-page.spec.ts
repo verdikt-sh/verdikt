@@ -26,6 +26,7 @@ import {
   taskPanel,
   writeTaskDocument,
 } from "./reader-screen.js";
+import { showTaskView, taskRow } from "./session-status-screen.js";
 import { focusTerminal, terminalScreen } from "./terminal-screen.js";
 
 const WINDOW = { width: 1440, height: 900 };
@@ -211,6 +212,49 @@ test("the full page covers everything right of the sidebar from its button, â‡§â
       });
       expect(search(page)).not.toHaveProperty("full");
       await expect(tab(page, "plan.md")).toBeVisible();
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("the full page comes back with its task, and Esc leaves it for good within the task", async () => {
+  test.setTimeout(120_000);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await page.setViewportSize(WINDOW);
+      const { repo } = await createTask(app, page, "First task");
+      const { taskFolder } = await createTask(app, page, "Read full page", {
+        repo,
+      });
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      await openTab(page, "plan.md");
+      await fullPageButton(page).click();
+      await expectPanelAt(page, { x: SIDEBAR, width: WINDOW.width - SIDEBAR });
+
+      await showTaskView(page, "First task");
+      await expect(taskPanel(page)).toHaveCount(0);
+      expect(search(page)).not.toHaveProperty("full");
+      await taskRow(page, "Read full page").click();
+      await expect(reader(page, "plan.md")).toBeVisible();
+      await expectPanelAt(page, { x: SIDEBAR, width: WINDOW.width - SIDEBAR });
+      expect(search(page)).toMatchObject({ full: "true" });
+
+      await page.keyboard.press("Escape");
+      await expectPanelAt(page, {
+        x: WINDOW.width - READING,
+        width: READING,
+      });
+      await showTaskView(page, "First task");
+      await expect(taskPanel(page)).toHaveCount(0);
+      await taskRow(page, "Read full page").click();
+      await expect(reader(page, "plan.md")).toBeVisible();
+      await expectPanelAt(page, {
+        x: WINDOW.width - READING,
+        width: READING,
+      });
+      expect(search(page)).not.toHaveProperty("full");
     },
     { env: fakeClaude() },
   );

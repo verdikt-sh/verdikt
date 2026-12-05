@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as PanelOwner from "~/lib/panel-owner";
 import type * as PanelSearchModule from "~/lib/panel-search";
+import type * as TaskPanels from "~/lib/task-panels";
 import {
   taskViewSearchMiddlewares,
   validateTaskViewSearch,
@@ -24,9 +25,11 @@ let guard: typeof PanelOwner;
 
 let panel: typeof PanelSearchModule;
 
-function taskIdOf(params: object): string | null {
-  const taskId: unknown = Reflect.get(params, "taskId");
-  return typeof taskId === "string" ? taskId : null;
+let memory: typeof TaskPanels;
+
+function paramOf(params: object, name: string): string | null {
+  const value: unknown = Reflect.get(params, name);
+  return typeof value === "string" ? value : null;
 }
 
 async function openAt(path: string) {
@@ -36,12 +39,15 @@ async function openAt(path: string) {
     id: "_app",
     validateSearch: panel.validatePanelSearch,
     search: { middlewares: panel.panelSearchMiddlewares },
-    beforeLoad: ({ params, search, cause, preload }) => {
+    beforeLoad: ({ params, search, cause, preload, matches, location }) => {
       const next = guard.keepTabsInTheirTask({
-        taskId: taskIdOf(params),
+        taskId: paramOf(params, "taskId"),
+        sessionId: paramOf(params, "sessionId"),
+        screen: matches.at(-1)?.fullPath,
         search,
         cause,
         preload,
+        entry: location.state.key,
       });
       if (next !== null) {
         throw redirect({ to: ".", search: next, replace: true });
@@ -109,9 +115,11 @@ async function openTabs(
 }
 
 beforeEach(async () => {
+  localStorage.clear();
   vi.resetModules();
   guard = await import("~/lib/panel-owner");
   panel = await import("~/lib/panel-search");
+  memory = await import("~/lib/task-panels");
 });
 
 describe("the tabs of a task", () => {
@@ -137,9 +145,15 @@ describe("the tabs of a task", () => {
     });
   });
 
-  it("close when the user goes to another task, and stay closed on the way back", async () => {
+  it("come back as they were left when the user returns from another task", async () => {
     const router = await openAt(workOf(ONE));
-    await openTabs(router, { tabs: [PLAN], doc: PLAN });
+    await openTabs(router, {
+      tabs: [PLAN, NOTES],
+      doc: PLAN,
+      dv: "source",
+      lines: "3-9",
+      dw: 700,
+    });
 
     await router.navigate({
       to: "/tasks/$taskId/work",
@@ -148,11 +162,92 @@ describe("the tabs of a task", () => {
     expect(router.state.location.pathname).toBe(workOf(TWO));
     expect(searchOf(router)).toEqual({});
 
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: ONE } });
+    expect(searchOf(router)).toEqual({
+      tabs: [PLAN, NOTES],
+      doc: PLAN,
+      dv: "source",
+      lines: "3-9",
+      dw: 700,
+    });
+  });
+
+  it("stay closed on the way back once they were closed", async () => {
+    const router = await openAt(workOf(ONE));
+    await openTabs(router, { tabs: [PLAN], doc: PLAN, dw: 700 });
+    await openTabs(router, { tabs: undefined, doc: undefined });
+
+    await router.navigate({
+      to: "/tasks/$taskId/work",
+      params: { taskId: TWO },
+    });
     await router.navigate({
       to: "/tasks/$taskId/work",
       params: { taskId: ONE },
     });
+
     expect(searchOf(router)).toEqual({});
+  });
+
+  it("stay closed when the user steps back within the task", async () => {
+    const router = await openAt(workOf(ONE));
+    await openTabs(router, { tabs: [PLAN, NOTES], doc: NOTES });
+    await openTabs(router, { tabs: [PLAN], doc: PLAN });
+
+    router.history.back();
+    await router.load();
+
+    expect(searchOf(router)).toEqual({ tabs: [PLAN], doc: PLAN });
+    router.history.forward();
+    await router.load();
+    expect(searchOf(router)).toEqual({ tabs: [PLAN], doc: PLAN });
+  });
+
+  it("keep their last state on the screen the user steps back to within the task", async () => {
+    const router = await openAt(workOf(ONE));
+    await openTabs(router, { tabs: [PLAN], doc: PLAN });
+    await router.navigate({
+      to: "/tasks/$taskId/sessions/$sessionId",
+      params: { taskId: ONE, sessionId: SESSION },
+    });
+    await openTabs(router, { tabs: [PLAN], doc: PLAN, dv: "source" });
+
+    router.history.back();
+    await router.load();
+    router.history.back();
+    await router.load();
+
+    expect(router.state.location.pathname).toBe(workOf(ONE));
+    expect(searchOf(router)).toEqual({ tabs: [PLAN], doc: PLAN, dv: "source" });
+  });
+
+  it("are not brought back by an older entry of the task, which the remembered panel replaces", async () => {
+    const router = await openAt(workOf(ONE));
+    await openTabs(router, { tabs: [PLAN, NOTES], doc: NOTES });
+    await openTabs(router, { tabs: [PLAN], doc: PLAN });
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: TWO } });
+
+    await router.navigate({
+      to: "/tasks/$taskId/work",
+      params: { taskId: ONE },
+      search: { tabs: [PLAN, NOTES], doc: NOTES },
+    });
+
+    expect(searchOf(router)).toEqual({ tabs: [PLAN], doc: PLAN });
+  });
+
+  it("bring back the places of the tabs left behind", async () => {
+    const router = await openAt(workOf(ONE));
+    await openTabs(router, { tabs: [PLAN], doc: PLAN, at: "rollout" });
+    await openTabs(router, { tabs: [PLAN, NOTES], doc: NOTES, at: undefined });
+
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: TWO } });
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: ONE } });
+
+    expect(searchOf(router)).toEqual({ tabs: [PLAN, NOTES], doc: NOTES });
+    expect(memory.recalledTab({ taskId: ONE, path: PLAN })).toEqual({
+      at: "rollout",
+    });
   });
 
   it("come back when the user returns from Settings to the task", async () => {
@@ -213,6 +308,30 @@ describe("the tabs of a task", () => {
     expect(searchOf(router)).toEqual({ tabs: [PLAN], doc: PLAN });
   });
 
+  it("bring the full page back when the user returns from another task", async () => {
+    const router = await openAt(workOf(ONE));
+    await openTabs(router, { tabs: [PLAN], doc: PLAN, full: true });
+
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: TWO } });
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: ONE } });
+
+    expect(searchOf(router)).toEqual({ tabs: [PLAN], doc: PLAN, full: true });
+  });
+
+  it("do not bring back a full page left within the task", async () => {
+    const router = await openAt(workOf(ONE));
+    await openTabs(router, { tabs: [PLAN], doc: PLAN, full: true });
+    await router.navigate({
+      to: "/tasks/$taskId/sessions/$sessionId",
+      params: { taskId: ONE, sessionId: SESSION },
+    });
+
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: TWO } });
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: ONE } });
+
+    expect(searchOf(router)).toEqual({ tabs: [PLAN], doc: PLAN });
+  });
+
   it("are not forgotten when a link to another task is only preloaded", async () => {
     const router = await openAt(workOf(ONE));
     await openTabs(router, { tabs: [PLAN], doc: PLAN });
@@ -228,17 +347,6 @@ describe("the tabs of a task", () => {
     });
 
     expect(searchOf(router)).toEqual({ tabs: [PLAN], doc: PLAN });
-  });
-
-  it("forget where each was read once another task is entered, even without a tab there", async () => {
-    const router = await openAt(workOf(ONE));
-    await openTabs(router, { tabs: [PLAN], doc: PLAN });
-    panel.rememberTab({ taskId: ONE, path: PLAN }, { at: "rollout" });
-
-    await router.navigate({ to: "/tasks/$taskId", params: { taskId: TWO } });
-    await router.navigate({ to: "/tasks/$taskId", params: { taskId: ONE } });
-
-    expect(panel.recalledTab(PLAN)).toEqual({});
   });
 
   it("are not kept by a screen without a task, and do nothing there", async () => {
@@ -332,39 +440,116 @@ describe("a key the panel takes out", () => {
 });
 
 describe("a link handed to a task", () => {
-  it("keeps the tabs it navigates with on another task", async () => {
-    const router = await openAt(workOf(ONE));
+  it("puts its document in front of the tabs the task left open", async () => {
+    const router = await openAt(workOf(TWO));
     await openTabs(router, { tabs: [NOTES], doc: NOTES, dw: 700 });
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: ONE } });
+    await openTabs(router, { tabs: [NOTES], doc: NOTES });
 
-    const owned = guard.handPanelTo(TWO);
+    memory.awaitArrival({ taskId: TWO, path: PLAN });
     await router.navigate({
       to: "/tasks/$taskId",
       params: { taskId: TWO },
-      search: (previous: Record<string, unknown>) =>
-        panel.withTab(
-          { ...previous, ...panel.cleared(panel.PANEL_KEYS) },
-          { path: PLAN },
-        ),
+      search: (previous: Record<string, unknown>) => ({
+        ...previous,
+        ...panel.cleared(panel.PANEL_KEYS),
+        ...memory.linkedPanel(TWO, PLAN),
+      }),
     });
 
-    expect(owned).toBe(false);
     expect(router.state.location.pathname).toBe(`/tasks/${TWO}`);
+    expect(searchOf(router)).toEqual({
+      tabs: [NOTES, PLAN],
+      doc: PLAN,
+      dw: 700,
+    });
+  });
+
+  it("opens its document alone on a task that left no tab", async () => {
+    const router = await openAt(workOf(ONE));
+    await openTabs(router, { tabs: [NOTES], doc: NOTES, dw: 700 });
+
+    memory.awaitArrival({ taskId: TWO, path: PLAN });
+    await router.navigate({
+      to: "/tasks/$taskId",
+      params: { taskId: TWO },
+      search: (previous: Record<string, unknown>) => ({
+        ...previous,
+        ...panel.cleared(panel.PANEL_KEYS),
+      }),
+    });
+
     expect(searchOf(router)).toEqual({ tabs: [PLAN], doc: PLAN });
   });
 
-  it("adds its tab beside the open ones on the task that holds the panel", async () => {
+  it("adds its tab beside the open ones on the task the user is on", async () => {
     const router = await openAt(workOf(ONE));
     await openTabs(router, { tabs: [NOTES], doc: NOTES });
 
-    const owned = guard.handPanelTo(ONE);
+    memory.awaitArrival({ taskId: ONE, path: PLAN });
     await router.navigate({
       to: "/tasks/$taskId",
       params: { taskId: ONE },
-      search: (previous: Record<string, unknown>) =>
-        panel.withTab(previous, { path: PLAN }),
     });
 
-    expect(owned).toBe(true);
     expect(searchOf(router)).toEqual({ tabs: [NOTES, PLAN], doc: PLAN });
+  });
+});
+
+describe("the session a task was last on", () => {
+  it("is the session the user arrives on, then the task view", async () => {
+    const router = await openAt(workOf(ONE));
+
+    await router.navigate({
+      to: "/tasks/$taskId/sessions/$sessionId",
+      params: { taskId: ONE, sessionId: SESSION },
+    });
+    expect(memory.memoryOf(ONE)?.lastSessionId).toBe(SESSION);
+
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: ONE } });
+    expect(memory.memoryOf(ONE)?.lastSessionId).toBeNull();
+  });
+
+  it("is kept on a screen of the task that is neither a session nor its task view", async () => {
+    const router = await openAt(`/tasks/${ONE}/sessions/${SESSION}`);
+
+    await router.navigate({ to: workOf(ONE) });
+
+    expect(memory.memoryOf(ONE)?.lastSessionId).toBe(SESSION);
+  });
+
+  it("is written without moving the user, and keeps the tabs the URL opens", async () => {
+    const router = await openAt(
+      `/tasks/${ONE}/sessions/${SESSION}?tabs=${encodeURIComponent(JSON.stringify([PLAN]))}&doc=${encodeURIComponent(JSON.stringify(PLAN))}`,
+    );
+
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${ONE}/sessions/${SESSION}`,
+    );
+    expect(searchOf(router)).toEqual({ tabs: [PLAN], doc: PLAN });
+    expect(memory.memoryOf(ONE)).toMatchObject({
+      lastSessionId: SESSION,
+      active: PLAN,
+    });
+  });
+});
+
+describe("the guard", () => {
+  it("changes nothing when the URL already shows the remembered panel", async () => {
+    const router = await openAt(workOf(ONE));
+    await openTabs(router, { tabs: [PLAN], doc: PLAN });
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: TWO } });
+
+    expect(
+      guard.keepTabsInTheirTask({
+        taskId: ONE,
+        sessionId: null,
+        screen: "/tasks/$taskId/work",
+        search: { tabs: [PLAN], doc: PLAN },
+        cause: "enter",
+        preload: false,
+        entry: undefined,
+      }),
+    ).toBeNull();
   });
 });

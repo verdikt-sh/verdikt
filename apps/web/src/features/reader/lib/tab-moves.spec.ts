@@ -8,7 +8,8 @@ import {
   withTabMoved,
   withView,
 } from "~/features/reader/lib/tab-moves";
-import { rememberTab } from "~/lib/panel-search";
+import type { TabPlace } from "~/lib/panel-search";
+import { enterTask, rememberPanel } from "~/lib/task-panels";
 
 const SHOWN = {
   view: "list",
@@ -19,6 +20,11 @@ const SHOWN = {
   lines: "12-30",
   dw: 700,
 };
+
+function leftAt(path: string, place: TabPlace): void {
+  enterTask("one");
+  rememberPanel("one", { tabs: [path], doc: path, ...place });
+}
 
 describe("withoutTab", () => {
   it("shows the tab that takes the closed one's place, at the top when it was never read", () => {
@@ -34,10 +40,7 @@ describe("withoutTab", () => {
   });
 
   it("shows the tab that takes the closed one's place where it was left", () => {
-    rememberTab(
-      { taskId: "one", path: "z.md" },
-      { at: "rollout", dv: "source" },
-    );
+    leftAt("z.md", { at: "rollout", dv: "source" });
 
     expect(
       withoutTab({ tabs: ["y.md", "z.md"], doc: "y.md", lines: "4" }, "y.md"),
@@ -117,7 +120,7 @@ describe("withTabMoved", () => {
   });
 
   it("shows a tab that was not on display, where it was left", () => {
-    rememberTab({ taskId: "one", path: "c.md" }, { at: "risks" });
+    leftAt("c.md", { at: "risks" });
 
     expect(withTabMoved(SHOWN, { path: "c.md", index: 0 })).toEqual({
       view: "list",

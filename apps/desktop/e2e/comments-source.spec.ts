@@ -25,6 +25,7 @@ import {
   taskDocumentRow,
   writeTaskDocument,
 } from "./reader-screen.js";
+import { taskRow } from "./session-status-screen.js";
 
 const WINDOW = { width: 1440, height: 900 };
 const PLAN = [
@@ -205,6 +206,35 @@ test("a thread whose passage was rewritten moves, struck, to Outdated at the end
       const lastBox = await sourceLine(page, 5).boundingBox();
       const sectionBox = await outdated.boundingBox();
       expect(sectionBox?.y ?? 0).toBeGreaterThan(lastBox?.y ?? 0);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("the thread left open comes back open after another task and a reload", async () => {
+  test.setTimeout(120_000);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sizeWindowKeepingDeviceScale(app, WINDOW);
+      const { repo } = await createTask(app, page, "First task");
+      const { taskFolder } = await createTask(app, page, "Keep the thread", {
+        repo,
+      });
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      const shown = await openDocument(page, "plan.md");
+      await commentThePlan(page, shown);
+      await page.waitForTimeout(600);
+
+      await taskRow(page, "First task").click();
+      await expect(commentThread(page, QUOTE)).toBeHidden();
+      await taskRow(page, "Keep the thread").click();
+      await expect(commentThread(page, QUOTE)).toBeVisible();
+
+      await page.reload();
+      await expect(reader(page, "plan.md")).toBeVisible();
+      await expect(commentThread(page, QUOTE)).toBeVisible();
     },
     { env: fakeClaude() },
   );

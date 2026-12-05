@@ -14,7 +14,7 @@ import type {
   ReaderSource,
 } from "~/features/reader/lib/reader-document";
 import { loadedCode } from "~/lib/loaded-code";
-import { recalledTab } from "~/lib/panel-search";
+import { recalledTab } from "~/lib/task-panels";
 
 type TabStackProps = {
   state: PanelState & { taskId: string };
@@ -81,7 +81,9 @@ export function TabStack({
               }
               shown={shown}
               focusOnShow={path === focusOnShow}
-              place={shownPlace(shown ? state.place : recalledTab(path))}
+              place={shownPlace(
+                shown ? state.place : recalledTab({ taskId, path }),
+              )}
               links={links}
               actions={actions}
             />
