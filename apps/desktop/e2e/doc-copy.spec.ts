@@ -15,8 +15,9 @@ import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import {
-  copiedFromMenu,
-  copyButton,
+  copiedFromHeader,
+  copyControl,
+  type CopyEntry,
   reader,
   tab,
   writeTaskDocument,
@@ -92,6 +93,15 @@ function expectFile(path: string, text: string): void {
   expect(readFileSync(path, "utf8")).toBe(text);
 }
 
+function openTooltip(page: Page): Locator {
+  return page.locator('[role="tooltip"]:not([data-state="closed"])');
+}
+
+const COPIED_BY: Record<"copy-contents" | "copy-path", CopyEntry> = {
+  "copy-contents": "Copy contents",
+  "copy-path": "Copy path",
+};
+
 async function copiedByShortcut(
   app: ElectronApplication,
   page: Page,
@@ -101,7 +111,9 @@ async function copiedByShortcut(
     clipboard.clear();
   });
   await sendKeys(app, shortcut(id));
-  await expect(copyButton(page).locator("svg.lucide-check")).toBeVisible();
+  await expect(
+    copyControl(page, COPIED_BY[id]).locator("svg.lucide-check"),
+  ).toBeVisible();
   await expect.poll(() => clipboardText(app)).not.toBe("");
   return await clipboardText(app);
 }
@@ -111,7 +123,7 @@ const COPY_CONTENTS_KEYS =
 const COPY_PATH_KEYS = process.platform === "darwin" ? "⌥⌘C" : "Ctrl+Alt+C";
 
 test.describe("copying a document", () => {
-  test("of mine while connected offers its contents, its path and its link in one menu, each copied without a toast", async () => {
+  test("of mine while connected copies its contents, its path and its link each in one click, each confirmed by its own check and no toast", async () => {
     await withServer(async (app, shown) => {
       await leaveSettings(shown);
       const created = await createTask(app, shown, "Write a plan");
@@ -119,20 +131,19 @@ test.describe("copying a document", () => {
       const path = `.verdikt/tasks/${basename(created.taskFolder)}/plan.md`;
       await follow(app, shown, { taskId: created.taskId, path });
 
-      await copyButton(shown).click();
-      const menu = shown.getByRole("menu");
-      await expect(menu.getByRole("menuitem")).toHaveText([
+      await expect(copyControl(shown, "Copy path")).toHaveAccessibleName(
+        "Copy path plan.md",
+      );
+      await copyControl(shown, "Copy contents").focus();
+      await expect(openTooltip(shown)).toHaveText(
         `Copy contents${COPY_CONTENTS_KEYS}`,
-        `Copy path${COPY_PATH_KEYS}`,
-        "Copy link",
-      ]);
-      await expect(menu.getByRole("separator")).toHaveCount(1);
-      await shown.keyboard.press("Escape");
-      await expect(menu).toBeHidden();
+      );
+      await copyControl(shown, "Copy path").focus();
+      await expect(openTooltip(shown)).toHaveText(`Copy path${COPY_PATH_KEYS}`);
 
-      const link = await copiedFromMenu(app, shown, "Copy link");
-      const absolute = await copiedFromMenu(app, shown, "Copy path");
-      const contents = await copiedFromMenu(app, shown, "Copy contents");
+      const link = await copiedFromHeader(app, shown, "Copy link");
+      const absolute = await copiedFromHeader(app, shown, "Copy path");
+      const contents = await copiedFromHeader(app, shown, "Copy contents");
       const html = await clipboardHtml(app);
 
       expect(link).toBe(`${ADDRESS}/d/${created.taskId}/${path}`);
@@ -143,8 +154,11 @@ test.describe("copying a document", () => {
       expect(html).toContain("<strong>it</strong>");
       expect(html).toContain('<code class="language-mermaid">graph TD');
       await expect(toasts(shown)).toHaveCount(0);
-      await expect(copyButton(shown)).toBeFocused();
-      await expect(copyButton(shown).locator("svg.lucide-copy")).toBeVisible();
+      await expect(shown.getByRole("menu")).toHaveCount(0);
+      await expect(copyControl(shown, "Copy contents")).toBeFocused();
+      await expect(
+        copyControl(shown, "Copy contents").locator("svg.lucide-copy"),
+      ).toBeVisible();
     }, fakeClaude());
   });
 
@@ -160,7 +174,7 @@ test.describe("copying a document", () => {
 
         const contents = await copiedByShortcut(app, shown, "copy-contents");
         await expect(
-          copyButton(shown).locator("svg.lucide-copy"),
+          copyControl(shown, "Copy contents").locator("svg.lucide-copy"),
         ).toBeVisible();
         const absolute = await copiedByShortcut(app, shown, "copy-path");
 
@@ -168,14 +182,8 @@ test.describe("copying a document", () => {
         expect(absolute.startsWith(created.worktree)).toBe(true);
         expectFile(absolute, PLAN);
         await expect(toasts(shown)).toHaveCount(0);
-        await copyButton(shown).click();
-        await expect(shown.getByRole("menu").getByRole("menuitem")).toHaveText([
-          `Copy contents${COPY_CONTENTS_KEYS}`,
-          `Copy path${COPY_PATH_KEYS}`,
-        ]);
-        await expect(
-          shown.getByRole("menu").getByRole("separator"),
-        ).toHaveCount(0);
+        await expect(copyControl(shown, "Copy contents")).toBeVisible();
+        await expect(copyControl(shown, "Copy path")).toBeVisible();
         await expect(shown.getByText("Copy link", { exact: true })).toHaveCount(
           0,
         );

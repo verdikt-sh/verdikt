@@ -23,17 +23,14 @@ export function taskPanel(page: Page): Locator {
 
 export type CopyEntry = "Copy contents" | "Copy path" | "Copy link";
 
-export function copyButton(page: Page): Locator {
-  return taskPanel(page).getByRole("button", { name: "Copy", exact: true });
+export function copyControl(page: Page, entry: CopyEntry): Locator {
+  return taskPanel(page).getByRole("button", {
+    name: entry === "Copy path" ? /^Copy path /u : entry,
+    exact: entry !== "Copy path",
+  });
 }
 
-export function copyEntry(page: Page, entry: CopyEntry): Locator {
-  return page
-    .getByRole("menu")
-    .getByRole("menuitem", { name: new RegExp(`^${entry}`, "u") });
-}
-
-export async function copiedFromMenu(
+export async function copiedFromHeader(
   app: ElectronApplication,
   page: Page,
   entry: CopyEntry,
@@ -41,10 +38,10 @@ export async function copiedFromMenu(
   await app.evaluate(({ clipboard }) => {
     clipboard.clear();
   });
-  await copyButton(page).click();
-  await copyEntry(page, entry).click();
-  await expect(page.getByRole("menu")).toBeHidden();
-  await expect(copyButton(page).locator("svg.lucide-check")).toBeVisible();
+  await copyControl(page, entry).click();
+  await expect(
+    copyControl(page, entry).locator("svg.lucide-check"),
+  ).toBeVisible();
   await expect
     .poll(() => app.evaluate(({ clipboard }) => clipboard.readText()))
     .not.toBe("");

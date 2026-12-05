@@ -18,7 +18,7 @@ export function AddToDocumentsButton({ onAdd }: { onAdd: () => void }) {
           onClick={onAdd}
         >
           <FilePlusCorner aria-hidden="true" />
-          <span className="hidden @min-[560px]:inline">Add to artifacts</span>
+          <span className="hidden @min-[480px]:inline">Add to artifacts</span>
         </Button>
       </TooltipTrigger>
       <TooltipContent>Add to artifacts</TooltipContent>

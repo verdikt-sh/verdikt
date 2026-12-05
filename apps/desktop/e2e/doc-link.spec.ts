@@ -20,9 +20,8 @@ import { withApp } from "./launch-app.js";
 import { readLog, waitForLine } from "./log-files.js";
 import { fakeClaude, openNewTask } from "./new-task-screen.js";
 import {
-  copiedFromMenu,
-  copyButton,
-  copyEntry,
+  copiedFromHeader,
+  copyControl,
   reader,
   tab,
   writeTaskDocument,
@@ -81,10 +80,6 @@ function toast(page: Page, text: string): Locator {
   return page.locator("[data-sonner-toast]").filter({ hasText: text });
 }
 
-function linkEntry(page: Page): Locator {
-  return copyEntry(page, "Copy link");
-}
-
 function clipboardText(app: ElectronApplication): Promise<string> {
   return app.evaluate(({ clipboard }) => clipboard.readText());
 }
@@ -94,7 +89,7 @@ async function copiesItsLink(
   page: Page,
   link: string,
 ): Promise<void> {
-  expect(await copiedFromMenu(app, page, "Copy link")).toBe(link);
+  expect(await copiedFromHeader(app, page, "Copy link")).toBe(link);
   await expect(toast(page, "Link copied")).toHaveCount(0);
 }
 
@@ -345,7 +340,7 @@ test.describe("a document link", () => {
     );
   });
 
-  test("Copy link on a colleague's document of the fake team, which keeps no copy and so no path, copies its https link from the menu", async () => {
+  test("Copy link on a colleague's document of the fake team, which keeps no copy and so no path, copies its https link from its own button", async () => {
     const server = scripted();
     await withServer(server, async (app, page) => {
       await openColleagueTask(page);
@@ -384,22 +379,20 @@ test.describe("a document link", () => {
             taskId: created.taskId,
             path: `.verdikt/tasks/${basename(created.taskFolder)}/plan.md`,
           });
-          await expect(copyButton(page)).toBeVisible();
+          await expect(copyControl(page, "Copy link")).toBeEnabled();
 
           server.write(script);
           await comeToTheFront(page);
 
-          await copyButton(page).click();
-          const entry = linkEntry(page);
-          await expect(entry).toHaveAttribute("aria-disabled", "true");
+          const link = copyControl(page, "Copy link");
+          await expect(link).toHaveAttribute("aria-disabled", "true");
+          await link.focus();
           await expect(
-            entry.locator('[data-slot="dropdown-menu-item-description"]'),
+            page.locator('[role="tooltip"]:not([data-state="closed"])'),
           ).toHaveText(reason);
-          await expect(
-            page.getByRole("menuitem", { name: "Copy path" }),
-          ).toBeEnabled();
+          await expect(copyControl(page, "Copy path")).toBeEnabled();
           const before = await clipboardText(app);
-          await entry.click({ force: true });
+          await link.click({ force: true });
           await expect(toast(page, "Link copied")).toHaveCount(0);
           expect(await clipboardText(app)).toBe(before);
         },

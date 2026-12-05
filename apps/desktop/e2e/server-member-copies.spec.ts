@@ -13,7 +13,7 @@ import { boardColumns, memberTask, openBoard } from "./board-screen.js";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import {
-  copiedFromMenu,
+  copiedFromHeader,
   reader,
   tab,
   writeTaskDocument,
@@ -153,7 +153,7 @@ test("on a real server, a colleague's document I open is kept read-only on this 
         await connectAs(me, page, server, OWNER);
 
         await openTheirPlan(page, TITLE, "The plan");
-        const path = await copiedFromMenu(me, page, "Copy path");
+        const path = await copiedFromHeader(me, page, "Copy path");
         expect(path.startsWith(join(myData, COPIES))).toBe(true);
         expect(readFileSync(path, "utf8")).toBe(PLAN);
         expect(statSync(path).mode & 0o777).toBe(READ_ONLY);

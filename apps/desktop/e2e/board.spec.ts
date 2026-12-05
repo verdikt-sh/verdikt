@@ -200,8 +200,9 @@ test("a colleague's document opens in the reader read only, in the panel and in 
     );
 
     const panel = taskPanel(page);
-    await expect(panel.getByText(/'s session$/u)).toBeVisible();
-    await expect(panel.getByText("Read only", { exact: true })).toBeVisible();
+    await expect(
+      panel.getByRole("img", { name: /^From .+'s session · Read only$/u }),
+    ).toBeVisible();
     await expect(
       panel.getByRole("button", { name: /Add to artifacts/u }),
     ).toHaveCount(0);

@@ -15,7 +15,8 @@ import { FindProvider } from "~/features/reader/components/find/find-context";
 import { AddToDocumentsButton } from "~/features/reader/components/header/add-to-documents-button";
 import { CopyButton } from "~/features/reader/components/header/copy-button";
 import { DocumentMenu } from "~/features/reader/components/header/document-menu";
-import { MemberOrigin } from "~/features/reader/components/header/member-origin";
+import { MemberChip } from "~/features/reader/components/header/member-chip";
+import { PathButton } from "~/features/reader/components/header/path-button";
 import {
   type DocumentListing,
   ReaderHeader,
@@ -40,6 +41,7 @@ import {
   documentKindOf,
   fileName,
   iconKindOf,
+  shownPathOf,
 } from "~/features/reader/lib/file-path";
 import { languageOf } from "~/features/reader/lib/highlight/languages";
 import type {
@@ -372,9 +374,8 @@ export function TabReader({
     <FindProvider value={bar.state}>
       <div ref={setRoot} className="flex min-h-0 flex-1 flex-col">
         <ReaderHeader
-          path={path}
+          path={<PathButton path={shownPathOf(path)} control={copy.path} />}
           kind={read.kind}
-          listing={listing}
           addToDocuments={
             listing !== "worktree" ||
             documentKindOf(path) === null ||
@@ -389,20 +390,15 @@ export function TabReader({
           more={
             onDelete === undefined ? null : <DocumentMenu onDelete={onDelete} />
           }
-          copy={
-            <CopyButton
-              choices={copy.choices}
-              copied={copy.copied}
-              onCopy={copy.copy}
-            />
-          }
+          copy={copy.contents && <CopyButton control={copy.contents} />}
+          link={copy.link && <CopyButton control={copy.link} />}
           age={formatAge(
             new Date(read.modifiedAt),
             new Date(file.dataUpdatedAt),
           )}
           origin={
             source.kind === "member" ? (
-              <MemberOrigin name={source.owner.name} />
+              <MemberChip name={source.owner.name} />
             ) : undefined
           }
           view={place.view}

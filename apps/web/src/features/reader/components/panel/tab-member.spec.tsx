@@ -152,8 +152,9 @@ it("reads a colleague's document from the team, says whose it is, and offers not
     path: "plan.md",
   });
   expect(host.readFile).not.toHaveBeenCalled();
-  expect(screen.getByText("Léa's session")).toBeInTheDocument();
-  expect(screen.getByText("Read only")).toBeInTheDocument();
+  expect(
+    screen.getByRole("img", { name: "From Léa's session · Read only" }),
+  ).toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: /Add to artifacts/u }),
   ).not.toBeInTheDocument();

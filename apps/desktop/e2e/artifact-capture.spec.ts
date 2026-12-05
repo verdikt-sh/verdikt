@@ -9,6 +9,7 @@ import { fakeClaude, scanBothThemes } from "./new-task-screen.js";
 import {
   agentToolWrites,
   backToClaude,
+  copyControl,
   foundFiles,
   reader,
   searchFiles,
@@ -83,9 +84,8 @@ async function closeTheTab(page: Page): Promise<void> {
 async function addFromHeader(page: Page): Promise<void> {
   await addButton(page).click();
   await expect(
-    page.getByText(`${ADDED} stays where it is`, { exact: true }),
+    page.getByText(`${ADDED} stays where it is`, { exact: true }).last(),
   ).toBeVisible();
-  await expect(taskPanel(page).getByText("Added to artifacts")).toBeVisible();
   await expect(addButton(page)).toBeHidden();
 }
 
@@ -99,12 +99,13 @@ test("a .md of the worktree added from the reader's header is listed with its fo
       writeWorktreeFile(worktree, ADDED, RATE_LIMITS);
       await expect(artifactsTitle(page)).toHaveText("Artifacts0");
       await openBySearch(page);
-      await expect(taskPanel(page).getByText("In the worktree")).toBeVisible();
+      await expect(copyControl(page, "Copy path")).toHaveAccessibleName(
+        `Copy path ${ADDED}`,
+      );
 
       await addFromHeader(page);
       await page.getByRole("button", { name: "Undo" }).click();
       await expect(addButton(page)).toBeVisible();
-      await expect(taskPanel(page).getByText("In the worktree")).toBeVisible();
 
       await addFromHeader(page);
       await closeTheTab(page);
