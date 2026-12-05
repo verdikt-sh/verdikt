@@ -6,11 +6,14 @@ import type {
   MemberRefusal,
   PutConversationChunkRefusal,
   PutDocumentRefusal,
+  PutFrictionsRefusal,
   ReadDocumentRefusal,
   RevokeAccessLinkRefusal,
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type { HttpOutcome } from "@repo/core/modules/server/adapters/server-api/server-http.client";
+import { z } from "zod";
 
 export interface RefusalRule<Refusal extends string> {
   when: string | number;
@@ -76,6 +79,9 @@ export const PUT_CONVERSATION_CHUNK_REFUSALS: readonly RefusalRule<PutConversati
     { when: "CONVERSATIONS.STORE_FULL", reason: "store-full" },
   ];
 
+export const PUT_FRICTIONS_REFUSALS: readonly RefusalRule<PutFrictionsRefusal>[] =
+  [{ when: 400, reason: "invalid" }];
+
 export const READ_DOCUMENT_REFUSALS: readonly RefusalRule<ReadDocumentRefusal>[] =
   [{ when: "DOCUMENTS.NOT_FOUND", reason: "document-gone" }];
 
@@ -84,3 +90,32 @@ export const LINK_KINDS = {
   "first-admin": "first-admin",
   reset: "reset",
 } as const;
+
+export const CALL_TIMEOUT_MS = 10_000;
+
+export const MIGRATING = "SERVER.MIGRATING";
+
+export const OUT_OF_ORDER = "SYNC.MUTATION_OUT_OF_ORDER";
+
+export const outOfOrderSchema = z.object({ lastMutationId: z.number().int() });
+
+export const retryLaterSchema = z.object({
+  retryAfterSeconds: z.number().int().min(0),
+});
+
+export const MS_PER_SECOND = 1_000;
+
+export const UNAUTHORIZED_STATUS = 401;
+
+export const SERVER_ERROR_STATUS = 500;
+
+export const UNREACHABLE = { ok: false, failure: "unreachable" } as const;
+
+export const UNAUTHORIZED = { ok: false, failure: "unauthorized" } as const;
+
+export interface Translation<Payload, Value, Refusal extends string> {
+  procedure: string;
+  outcome: HttpOutcome<Payload>;
+  refusals: readonly RefusalRule<Refusal>[];
+  toValue: (payload: Payload) => Value;
+}

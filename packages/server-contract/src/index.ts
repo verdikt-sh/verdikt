@@ -3,6 +3,7 @@ import { compatibilityContract } from "./compatibility.contract.js";
 import { conversationsContract } from "./conversations.contract.js";
 import { devicesContract } from "./devices.contract.js";
 import { documentsContract } from "./documents.contract.js";
+import { frictionsContract } from "./frictions.contract.js";
 import { linksContract } from "./links.contract.js";
 import { membersContract } from "./members.contract.js";
 import { syncContract } from "./sync.contract.js";
@@ -18,6 +19,7 @@ export const serverContract = {
   sync: syncContract,
   documents: documentsContract,
   conversations: conversationsContract,
+  frictions: frictionsContract,
 };
 
 export type ServerContract = typeof serverContract;

@@ -114,6 +114,12 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
     );
   }
 
+  public getAgentCommandExecutable(): string | null {
+    return (
+      this.get("VERDIKT_AGENT_COMMAND_EXECUTABLE", { infer: true }) ?? null
+    );
+  }
+
   public getOrganizationPluginOrigin(): string {
     return (
       this.get("VERDIKT_ORGANIZATION_PLUGIN_ORIGIN", { infer: true }) ??

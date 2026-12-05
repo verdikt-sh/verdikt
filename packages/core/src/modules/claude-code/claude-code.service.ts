@@ -146,6 +146,7 @@ export class ClaudeCodeService {
     const row = this.modelList.rowOf(choice.model, merged);
     return {
       command: installation.path,
+      version: installation.version,
       effort: this.acceptedEffort({
         wanted: choice.effort,
         levels: row?.effortLevels ?? CLAUDE_EFFORTS,

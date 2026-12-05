@@ -57,6 +57,19 @@ The server keeps a copy of each member's conversations with their agents, under 
 
 Each conversation is kept as numbered chunks of at most 1 MiB, one gzip file per chunk, under `conversations/<organization>/<copy>/`: put end to end, the chunks of a copy give the conversation file back. Once a conversation is larger than 256 MiB, nothing more of it is sent: the server keeps only the chunks sent before it grew past that size. Once the cap is reached, the server refuses new chunks until it is raised; it never deletes a copy to make room.
 
+### Frictions
+
+The agents a member runs on a task of the organization can report a friction: one sentence about what slowed them down in a repository, a tool, a doc or a convention. The server keeps each one in the `friction` table, with the member, the task, the session, the repository's name and remote, the model, the Claude Code version, when it was reported and when the server received it. A device sends at most 100 at a time, a sentence holds at most 1,000 characters, and a friction sent again is kept once.
+
+A device sends the frictions of the organization's tasks as soon as the server is in reach and its member signed in, and keeps those of a member's tasks made outside an organization to itself. A device that was offline sends what it kept once it reaches the server again.
+
+No route of the API reads them back: read them in the database, for instance the last hundred:
+
+```bash
+docker compose exec postgres psql -U verdikt verdikt -c \
+  "select reported_at, repo_name, sentence from friction order by reported_at desc limit 100"
+```
+
 ## The first admin link
 
 The server writes its logs as JSON lines, one object per line, with the text in `msg`. After its first start, it writes one line that carries the first admin link:

@@ -1,0 +1,493 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { FRICTION_LOG_PORT } from "@repo/core/modules/friction/adapters/friction-log/friction-log.port";
+import type { InMemoryFrictionLogAdapter } from "@repo/core/modules/friction/adapters/friction-log/in-memory-friction-log.adapter";
+import { CoreFrictionModule } from "@repo/core/modules/friction/friction.module";
+import { FrictionService } from "@repo/core/modules/friction/friction.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import type { SentFrictions } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
+import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
+import {
+  FrictionReportedEvent,
+  type ReportedFriction,
+} from "@repo/core/modules/session/domain/session/friction-reported.event";
+import { TaskService } from "@repo/core/modules/task/task.service";
+import {
+  bootFrictionUploads,
+  frictionOf,
+  type FrictionUploadBed,
+  writeFrictionScript,
+} from "@repo/core/test-utils/friction-upload-testing";
+import {
+  bootTaskCreation,
+  createTaskInRepo,
+  type TaskCreationBed,
+} from "@repo/core/test-utils/task-creation-testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
+const SESSION_ID = "0190a3c2-7b1e-7c00-9000-000000000001";
+const ORG_ID = "0190a3c2-7b1e-7c00-8000-0000000000aa";
+const OWNER = "0190a3c2-7b1e-7c00-8000-0000000000bb";
+const REPORTED_AT = new Date("2026-12-05T09:12:03.120Z");
+const REMOTE = "github.com/northwind/platform";
+const UNREACHABLE = { ok: false, failure: "unreachable" } as const;
+const REFUSED = { ok: false, failure: "refused", reason: "invalid" } as const;
+
+const REPORTED: ReportedFriction = {
+  taskId: TASK_ID,
+  sessionId: SESSION_ID,
+  sentence: "pnpm test:one ignores the file filter",
+  reportedAt: REPORTED_AT,
+  model: "opus",
+  claudeCodeVersion: "2.4.1",
+};
+
+describe("FrictionService", () => {
+  let bed: TaskCreationBed;
+  let log: InMemoryFrictionLogAdapter;
+  let frictions: FrictionService;
+
+  beforeEach(async () => {
+    bed = await bootTaskCreation({ imports: [CoreFrictionModule] });
+    log = bed.module.get<symbol, InMemoryFrictionLogAdapter>(FRICTION_LOG_PORT);
+    frictions = bed.module.get(FrictionService);
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+  });
+
+  function created(): Promise<void> {
+    return createTaskInRepo(bed, {
+      taskId: TASK_ID,
+      root: "/code/platform",
+      originUrl: "git@github.com:northwind/platform.git",
+    });
+  }
+
+  function organisation(): Promise<void> {
+    return bed.module
+      .get(PreferenceService)
+      .attachOrganisation({ orgId: ORG_ID, owner: OWNER });
+  }
+
+  it("keeps the friction of a solo task with no organisation, an id of its time, and the task's repository", async () => {
+    await created();
+    const local = await bed.module
+      .get(PreferenceService)
+      .localIdentity(new Date());
+
+    await frictions.handle(new FrictionReportedEvent(REPORTED));
+
+    expect(log.frictions()).toEqual([
+      {
+        ...REPORTED,
+        id: expect.stringMatching(/^01a24579-8b30-7/u),
+        orgId: null,
+        owner: local.owner,
+        repo: { name: "platform", remote: REMOTE },
+      },
+    ]);
+  });
+
+  it("keeps the friction of an organisation task with its organisation and owner", async () => {
+    await organisation();
+    await created();
+
+    await frictions.handle(new FrictionReportedEvent(REPORTED));
+
+    expect(log.frictions()).toEqual([
+      expect.objectContaining({
+        orgId: ORG_ID,
+        owner: OWNER,
+        repo: { name: "platform", remote: REMOTE },
+      }),
+    ]);
+  });
+
+  it("keeps the friction of a picked up task with its organisation and the member who reported it", async () => {
+    await organisation();
+    const repo = await bed.addRepo({
+      root: "/code/other",
+      originUrl: "git@github.com:northwind/platform.git",
+    });
+    await bed.module.get(TaskService).pickUp({
+      taskId: TASK_ID,
+      repoId: repo.id,
+      orgId: ORG_ID,
+      memberId: "0190a3c2-7b1e-7c00-8000-0000000000cc",
+      memberName: "Grace",
+      title: "Their plan",
+      taskFolder: null,
+      memberTaskState: "on",
+      lockedCopies: () => Promise.resolve(null),
+    });
+
+    await frictions.handle(new FrictionReportedEvent(REPORTED));
+
+    expect(log.frictions()).toEqual([
+      expect.objectContaining({
+        orgId: ORG_ID,
+        owner: OWNER,
+        repo: { name: "other", remote: REMOTE },
+      }),
+    ]);
+  });
+
+  it("keeps nothing for a task it does not know, and logs it", async () => {
+    await frictions.handle(new FrictionReportedEvent(REPORTED));
+
+    expect(log.frictions()).toEqual([]);
+    expect(bed.logger.messages("warn")).toContain(
+      "the friction of an unknown task was not kept",
+    );
+  });
+
+  it("logs a friction it could not keep, and goes on", async () => {
+    await created();
+    vi.spyOn(log, "append").mockRejectedValueOnce(new Error("disk full"));
+
+    await frictions.handle(new FrictionReportedEvent(REPORTED));
+
+    expect(bed.logger.messages("error")).toContain(
+      "a friction could not be kept",
+    );
+  });
+
+  it("hears the friction through the event bus", async () => {
+    await created();
+
+    bed.events.publish(new FrictionReportedEvent(REPORTED));
+
+    await vi.waitFor(() => {
+      expect(log.frictions()).toHaveLength(1);
+    });
+  });
+});
+
+describe("FrictionService sending frictions to the organisation's server", () => {
+  let directory: string;
+  let bed: FrictionUploadBed;
+  let open: FrictionUploadBed[];
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), "verdikt-friction-upload-"));
+    await writeFrictionScript(directory);
+    bed = await bootFrictionUploads({ directory, restartOf: null });
+    open = [bed];
+  });
+
+  afterEach(async () => {
+    await Promise.all(open.map(({ tasks }) => tasks.module.close()));
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it("sends the friction of an organisation task once, as the member signed in", async () => {
+    await bed.connect();
+    const member = await bed.member();
+    await bed.tasks.module.get(PreferenceService).attachOrganisation(member);
+    await createTaskInRepo(bed.tasks, {
+      taskId: TASK_ID,
+      root: "/code/platform",
+      originUrl: "git@github.com:northwind/platform.git",
+    });
+
+    await bed.frictions.handle(new FrictionReportedEvent(REPORTED));
+    await bed.settle();
+
+    expect(bed.api.batches).toEqual([
+      [
+        {
+          id: expect.stringMatching(/^01a24579-8b30-7/u),
+          reportedAt: "2026-12-05T09:12:03.120Z",
+          sentence: REPORTED.sentence,
+          taskId: TASK_ID,
+          sessionId: SESSION_ID,
+          repo: { name: "platform", remote: REMOTE },
+          model: "opus",
+          claudeCodeVersion: "2.4.1",
+        },
+      ],
+    ]);
+    expect(await bed.rows()).toMatchObject([
+      { ...member, offset: (await bed.log.readFrom(0, 100)).end },
+    ]);
+  });
+
+  it("never sends the friction of a solo task", async () => {
+    await bed.connect();
+    await createTaskInRepo(bed.tasks, {
+      taskId: TASK_ID,
+      root: "/code/platform",
+      originUrl: "git@github.com:northwind/platform.git",
+    });
+
+    await bed.frictions.handle(new FrictionReportedEvent(REPORTED));
+    await bed.settle();
+
+    expect(bed.log.frictions()).toHaveLength(1);
+    expect(bed.api.batches).toEqual([]);
+  });
+
+  it("keeps the frictions of another organisation or another member on this device", async () => {
+    await bed.connect();
+    const member = await bed.member();
+    await bed.keep({ ...member, orgId: ORG_ID }, 1);
+    await bed.keep({ ...member, owner: OWNER }, 1);
+    await bed.keep(member, 1);
+
+    await bed.settle();
+
+    expect(bed.sent()).toEqual(["friction 3"]);
+  });
+
+  it("sends nothing without a member signed in", async () => {
+    await bed.keep({ orgId: ORG_ID, owner: OWNER }, 1);
+
+    await bed.settle();
+
+    expect(bed.api.batches).toEqual([]);
+    expect(await bed.rows()).toEqual([]);
+  });
+
+  it("sends nothing to a server that does not offer frictions", async () => {
+    await bed.script({ features: [] });
+    await bed.connect();
+    await bed.keep(await bed.member(), 1);
+
+    await bed.settle();
+
+    expect(bed.api.batches).toEqual([]);
+  });
+
+  it("sends what waited once the server is back", async () => {
+    await bed.connect();
+    bed.api.answers.set(0, UNREACHABLE);
+    await bed.keep(await bed.member(), 2);
+    await bed.settle();
+    expect(bed.server.link()).toBe("unreachable");
+
+    await bed.server.check();
+    await bed.frictions.handle(new ServerStateChangedEvent(true));
+
+    expect(bed.sent()).toEqual([
+      "friction 1",
+      "friction 2",
+      "friction 1",
+      "friction 2",
+    ]);
+    expect(bed.api.batches).toHaveLength(2);
+  });
+
+  it("sends 250 frictions in batches of 100, 100 and 50", async () => {
+    await bed.connect();
+    await bed.keep(await bed.member(), 250);
+
+    await bed.settle();
+
+    expect(bed.api.batches.map((batch) => batch.length)).toEqual([
+      100, 100, 50,
+    ]);
+  });
+
+  it("keeps the first batch sent when the second fails, and goes on from there without sending it twice", async () => {
+    await bed.connect();
+    bed.api.answers.set(1, UNREACHABLE);
+    await bed.keep(await bed.member(), 150);
+    await bed.settle();
+
+    await bed.server.check();
+    await bed.frictions.handle(new ServerCheckedEvent());
+
+    expect(bed.api.batches.map((batch) => batch.length)).toEqual([100, 50, 50]);
+    expect(new Set(bed.sent()).size).toBe(150);
+  });
+
+  it("stops a round when another member signs in between two batches, and never sends a friction under their session", async () => {
+    await bed.connect();
+    await bed.keep(await bed.member(), 150);
+    const read = bed.log.readFrom.bind(bed.log);
+    let reads = 0;
+    vi.spyOn(bed.log, "readFrom").mockImplementation(async (offset, limit) => {
+      reads += 1;
+      if (reads === 2) {
+        await bed.server.connect({
+          server: "https://verdikt.northwind.dev",
+          email: "sam@northwind.dev",
+          password: "battery-staple",
+        });
+      }
+      return read(offset, limit);
+    });
+
+    await bed.settle();
+    await bed.settle();
+
+    expect(bed.api.batches.map((batch) => batch.length)).toEqual([100]);
+  });
+
+  it("sends nothing twice after the app restarts", async () => {
+    await bed.connect();
+    const member = await bed.member();
+    await bed.keep(member, 2);
+    await bed.settle();
+    await bed.tasks.module.close();
+    open = [];
+    const restarted = await bootFrictionUploads({ directory, restartOf: bed });
+    open.push(restarted);
+    await restarted.keep(member, 1);
+
+    await restarted.connect();
+    await restarted.frictions.handle(new ServerStateChangedEvent(true));
+
+    expect(restarted.sent()).toEqual([
+      "friction 1",
+      "friction 2",
+      "friction 3",
+    ]);
+  });
+
+  it("steps over a batch the server refuses, logs it, and sends the frictions after it", async () => {
+    await bed.connect();
+    bed.api.answers.set(0, REFUSED);
+    await bed.keep(await bed.member(), 150);
+
+    await bed.settle();
+    await bed.frictions.handle(new ServerCheckedEvent());
+
+    expect(bed.api.batches.map((batch) => batch.length)).toEqual([100, 50]);
+    expect(bed.tasks.logger.messages("warn")).toContain(
+      "the server refused a batch of frictions, which was skipped",
+    );
+    expect(bed.server.link()).toBe("reachable");
+  });
+
+  it("sends a repository with an empty remote as one with no remote, and steps over a friction the server would refuse, logging it", async () => {
+    await bed.connect();
+    const member = await bed.member();
+    await bed.log.append({
+      ...frictionOf(1, member),
+      repo: { name: "platform", remote: "" },
+    });
+    await bed.log.append({
+      ...frictionOf(2, member),
+      repo: { name: "", remote: null },
+    });
+    await bed.log.append({ ...frictionOf(3, member), model: "m".repeat(201) });
+    await bed.log.append(frictionOf(4, member));
+
+    await bed.settle();
+
+    expect(bed.sent()).toEqual(["friction 1", "friction 4"]);
+    expect(bed.api.batches[0]?.[0]?.repo).toEqual({
+      name: "platform",
+      remote: null,
+    });
+    expect(bed.tasks.logger.messages("warn")).toContain(
+      "a friction the server would refuse was skipped",
+    );
+    expect(await bed.rows()).toMatchObject([
+      { offset: (await bed.log.readFrom(0, 100)).end },
+    ]);
+  });
+
+  it("steps over an unreadable line, and logs it", async () => {
+    await bed.connect();
+    const member = await bed.member();
+    await bed.keep(member, 1);
+    bed.log.appendRaw("not json\n");
+    await bed.keep(member, 1);
+
+    await bed.settle();
+
+    expect(bed.sent()).toEqual(["friction 1", "friction 2"]);
+    expect(bed.tasks.logger.messages("warn")).toContain(
+      "an unreadable line of the friction log was skipped",
+    );
+  });
+
+  it("logs a round that failed for another reason than the server, and keeps the frictions", async () => {
+    await bed.connect();
+    await bed.keep(await bed.member(), 1);
+    vi.spyOn(bed.server, "putFrictions").mockRejectedValueOnce(
+      new Error("the batch could not be built"),
+    );
+
+    await bed.settle();
+
+    expect(bed.tasks.logger.messages("error")).toContain(
+      "a round of friction uploads failed",
+    );
+    expect(await bed.rows()).toEqual([]);
+  });
+
+  it("sends nothing once the app is shutting down", async () => {
+    await bed.connect();
+    await bed.keep(await bed.member(), 1);
+    await bed.frictions.beforeApplicationShutdown();
+
+    await bed.settle();
+
+    expect(bed.api.batches).toEqual([]);
+  });
+
+  describe("at shutdown", () => {
+    let blocked: PromiseWithResolvers<SentFrictions>;
+    let stopped: boolean;
+
+    async function blockARound(): Promise<void> {
+      await bed.connect();
+      await bed.keep(await bed.member(), 1);
+      blocked = Promise.withResolvers<SentFrictions>();
+      const put = vi
+        .spyOn(bed.server, "putFrictions")
+        .mockReturnValueOnce(blocked.promise);
+      void bed.settle();
+      await vi.waitFor(() => {
+        expect(put).toHaveBeenCalled();
+      });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      stopped = false;
+    }
+
+    async function shutDown(): Promise<void> {
+      await bed.frictions.beforeApplicationShutdown();
+      stopped = true;
+    }
+
+    afterEach(() => {
+      blocked.resolve({ stored: 0 });
+      vi.useRealTimers();
+    });
+
+    it("waits for the round under way to end", async () => {
+      await blockARound();
+      const shutdown = shutDown();
+
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(stopped).toBe(false);
+      blocked.resolve({ stored: 1 });
+      await shutdown;
+
+      expect(stopped).toBe(true);
+      expect(await bed.rows()).toHaveLength(1);
+    });
+
+    it("stops waiting after 5 seconds when the round does not end", async () => {
+      await blockARound();
+      const shutdown = shutDown();
+
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(stopped).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await shutdown;
+
+      expect(stopped).toBe(true);
+      expect(await bed.rows()).toEqual([]);
+    });
+  });
+});

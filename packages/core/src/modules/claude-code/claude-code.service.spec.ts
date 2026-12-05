@@ -485,7 +485,7 @@ describe("ClaudeCodeService", () => {
   });
 
   describe("accepted", () => {
-    it("starts the installation it finds, by its path", async () => {
+    it("starts the installation it finds, by its path and with its version", async () => {
       await expect(
         service(printing("2.4.1 (Claude Code)")).accepted({
           model: "opus",
@@ -494,6 +494,7 @@ describe("ClaudeCodeService", () => {
         }),
       ).resolves.toEqual({
         command: "/usr/bin/claude",
+        version: "2.4.1",
         effort: "high",
         fastMode: false,
         theme: null,
@@ -561,6 +562,7 @@ describe("ClaudeCodeService", () => {
         }),
       ).resolves.toEqual({
         command: "/usr/bin/claude",
+        version: "2.4.1",
         effort: "max",
         fastMode: false,
         theme: null,

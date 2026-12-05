@@ -43,6 +43,7 @@ const PLAIN_COMMAND = /^plain (\S+)$/;
 const WRITE_COMMAND = /^write (\S+)$/;
 const TOOL_WRITE_COMMAND = /^tool-write (\S+)$/;
 const COPY_COMMAND = /^copy (.+)$/;
+const SHELL_COMMAND = /^shell (.+)$/;
 const CLIPBOARD_READ_MS = 500;
 const BACKGROUND_READ_MS = 2000;
 const clipboardRead: { answer: string[] | null } = { answer: null };
@@ -558,6 +559,39 @@ function writeCommand(typed: string): boolean {
   return true;
 }
 
+function pluginDirs(): string[] {
+  return kinds.flatMap((kind, index) =>
+    kind === "--plugin-dir" && kinds[index + 1] !== undefined
+      ? [kinds[index + 1] ?? ""]
+      : [],
+  );
+}
+
+function relayShellOutput(chunk: Buffer): void {
+  process.stdout.write(chunk.toString("utf8").replaceAll("\n", "\r\n"));
+}
+
+function shellCommand(typed: string): boolean {
+  const command = SHELL_COMMAND.exec(typed)?.[1];
+  if (command === undefined) {
+    return false;
+  }
+  const path = [
+    ...pluginDirs().map((dir) => join(dir, "bin")),
+    process.env.PATH ?? "",
+  ].join(":");
+  const shell = spawn("/bin/sh", ["-c", command], {
+    env: { ...process.env, PATH: path },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  shell.stdout.on("data", relayShellOutput);
+  shell.stderr.on("data", relayShellOutput);
+  shell.on("close", (code) => {
+    process.stdout.write(`shell-exit:${String(code)}\r\n`);
+  });
+  return true;
+}
+
 function typedLine(line: string): void {
   if (statusProbeInput(line) || clipboardCommand(line)) {
     return;
@@ -573,6 +607,7 @@ function typedLine(line: string): void {
     typedHook(typed) ||
     statusCommand(typed) ||
     writeCommand(typed) ||
+    shellCommand(typed) ||
     bracketedCommand(typed)
   ) {
     return;

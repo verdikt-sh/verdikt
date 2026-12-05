@@ -8,14 +8,26 @@ import {
   MEMBER_REFUSALS,
   PUT_CONVERSATION_CHUNK_REFUSALS,
   PUT_DOCUMENT_REFUSALS,
+  PUT_FRICTIONS_REFUSALS,
   READ_DOCUMENT_REFUSALS,
   REVOKE_ACCESS_LINK_REFUSALS,
-  type RefusalRule,
   SIGN_IN_REFUSALS,
   SIGN_OUT_DEVICE_REFUSALS,
+  CALL_TIMEOUT_MS,
+  MIGRATING,
+  OUT_OF_ORDER,
+  outOfOrderSchema,
+  retryLaterSchema,
+  MS_PER_SECOND,
+  UNAUTHORIZED_STATUS,
+  SERVER_ERROR_STATUS,
+  UNREACHABLE,
+  UNAUTHORIZED,
+  type Translation,
 } from "@repo/core/modules/server/adapters/server-api/http-server-api.constants";
 import { HttpServerConversationsClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversations.client";
 import { HttpServerDocumentsClient } from "@repo/core/modules/server/adapters/server-api/http-server-documents.client";
+import { HttpServerFrictionsClient } from "@repo/core/modules/server/adapters/server-api/http-server-frictions.client";
 import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
@@ -26,6 +38,8 @@ import type {
   DocumentUpload,
   DevicesSignedOut,
   ForbiddenRefusal,
+  FrictionsStored,
+  FrictionUpload,
   InspectedAccessLink,
   InspectAccessLinkRefusal,
   IssuedAccessLink,
@@ -39,6 +53,7 @@ import type {
   PushBatch,
   PutConversationChunkRefusal,
   PutDocumentRefusal,
+  PutFrictionsRefusal,
   ReadDocumentRefusal,
   RevokeAccessLinkRefusal,
   ServerAnswer,
@@ -50,7 +65,6 @@ import type {
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
-  type HttpOutcome,
   ServerHttpClient,
   type ServerHttpClientOptions,
 } from "@repo/core/modules/server/adapters/server-api/server-http.client";
@@ -59,36 +73,6 @@ import type {
   ServerCompatibility,
   ServerIdentity,
 } from "@repo/core/modules/server/domain/server/server.types";
-import { z } from "zod";
-
-const CALL_TIMEOUT_MS = 10_000;
-
-const MIGRATING = "SERVER.MIGRATING";
-
-const OUT_OF_ORDER = "SYNC.MUTATION_OUT_OF_ORDER";
-
-const outOfOrderSchema = z.object({ lastMutationId: z.number().int() });
-
-const retryLaterSchema = z.object({
-  retryAfterSeconds: z.number().int().min(0),
-});
-
-const MS_PER_SECOND = 1_000;
-
-const UNAUTHORIZED_STATUS = 401;
-
-const SERVER_ERROR_STATUS = 500;
-
-const UNREACHABLE = { ok: false, failure: "unreachable" } as const;
-
-const UNAUTHORIZED = { ok: false, failure: "unauthorized" } as const;
-
-interface Translation<Payload, Value, Refusal extends string> {
-  procedure: string;
-  outcome: HttpOutcome<Payload>;
-  refusals: readonly RefusalRule<Refusal>[];
-  toValue: (payload: Payload) => Value;
-}
 
 export interface HttpServerApiOptions {
   logger: Pick<LoggerPort, "warn">;
@@ -101,6 +85,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
   private readonly pokes: WsPokeClient;
   private readonly documents: HttpServerDocumentsClient;
   private readonly conversations: HttpServerConversationsClient;
+  private readonly frictions: HttpServerFrictionsClient;
 
   public constructor(private readonly options: HttpServerApiOptions) {
     const timeoutMs = options.timeoutMs ?? CALL_TIMEOUT_MS;
@@ -112,6 +97,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
     });
     this.documents = new HttpServerDocumentsClient(this.http);
     this.conversations = new HttpServerConversationsClient(this.http);
+    this.frictions = new HttpServerFrictionsClient(this.http);
     this.pokes = new WsPokeClient({
       handshakeTimeoutMs: timeoutMs,
       logger: options.logger,
@@ -446,6 +432,18 @@ export class HttpServerApiAdapter implements ServerApiPort {
       outcome: await this.conversations.append(session, chunk),
       refusals: PUT_CONVERSATION_CHUNK_REFUSALS,
       toValue: () => null,
+    });
+  }
+
+  public async putFrictions(
+    session: SessionKey,
+    frictions: readonly FrictionUpload[],
+  ): Promise<ServerAnswer<FrictionsStored, PutFrictionsRefusal>> {
+    return this.answer({
+      procedure: "frictions.report",
+      outcome: await this.frictions.report(session, frictions),
+      refusals: PUT_FRICTIONS_REFUSALS,
+      toValue: ({ stored }) => ({ stored }),
     });
   }
 

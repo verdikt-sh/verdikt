@@ -51,7 +51,7 @@ describe("SessionStartDomainService", () => {
         hooksUrl: null,
         theme: null,
         lockedFolder: null,
-        pluginDir: null,
+        pluginDirs: [],
       }),
     ).toEqual([
       "--session-id",
@@ -67,14 +67,17 @@ describe("SessionStartDomainService", () => {
     ]);
   });
 
-  it("hands Claude Code the organisation plugin's clone, on a first start and on a resume", () => {
+  it("hands Claude Code each plugin folder in order, on a first start and on a resume", () => {
     const options = {
       effort: null,
       fastMode: false,
       hooksUrl: null,
       theme: null,
       lockedFolder: null,
-      pluginDir: "/data/organisation-plugins/northwind/agent-skills",
+      pluginDirs: [
+        "/data/organisation-plugins/northwind/agent-skills",
+        "/data/agent-plugin",
+      ],
     };
     const started = session();
     started.start(AT);
@@ -86,6 +89,8 @@ describe("SessionStartDomainService", () => {
       "opus",
       "--plugin-dir",
       "/data/organisation-plugins/northwind/agent-skills",
+      "--plugin-dir",
+      "/data/agent-plugin",
       "--append-system-prompt",
       AGENT_INSTRUCTION,
       "--",
@@ -98,6 +103,8 @@ describe("SessionStartDomainService", () => {
       "opus",
       "--plugin-dir",
       "/data/organisation-plugins/northwind/agent-skills",
+      "--plugin-dir",
+      "/data/agent-plugin",
       "--append-system-prompt",
       AGENT_INSTRUCTION,
     ]);
@@ -114,7 +121,7 @@ describe("SessionStartDomainService", () => {
         hooksUrl: null,
         theme: null,
         lockedFolder: null,
-        pluginDir: null,
+        pluginDirs: [],
       }),
     ).toEqual([
       "--resume",
@@ -147,7 +154,7 @@ describe("SessionStartDomainService", () => {
         hooksUrl: null,
         theme: null,
         lockedFolder: null,
-        pluginDir: null,
+        pluginDirs: [],
       });
 
       expect(args.slice(2, -6)).toEqual(flags);
@@ -161,7 +168,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: null,
-      pluginDir: null,
+      pluginDirs: [],
     });
 
     expect(args).not.toContain("--effort");
@@ -184,7 +191,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: null,
-      pluginDir: null,
+      pluginDirs: [],
     });
     const refused = builder.argumentsOf(session({ fastMode: true }), {
       effort: "high",
@@ -192,7 +199,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: null,
-      pluginDir: null,
+      pluginDirs: [],
     });
 
     expect(fast.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -207,7 +214,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: "auto",
       lockedFolder: null,
-      pluginDir: null,
+      pluginDirs: [],
     });
     const plain = builder.argumentsOf(session(), {
       effort: "high",
@@ -215,7 +222,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: null,
-      pluginDir: null,
+      pluginDirs: [],
     });
 
     expect(themed.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -234,7 +241,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: folder,
-      pluginDir: null,
+      pluginDirs: [],
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -263,7 +270,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: HOOKS,
       theme: null,
       lockedFolder: null,
-      pluginDir: null,
+      pluginDirs: [],
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -300,7 +307,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: HOOKS,
       theme: null,
       lockedFolder: null,
-      pluginDir: null,
+      pluginDirs: [],
     });
 
     const settings: unknown = JSON.parse(
@@ -317,7 +324,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: HOOKS,
       theme: null,
       lockedFolder: null,
-      pluginDir: null,
+      pluginDirs: [],
     } as const;
     const first = builder.argumentsOf(session(), options);
     const started = session();
@@ -351,7 +358,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: null,
-      pluginDir: null,
+      pluginDirs: [],
     });
 
     expect(args.slice(-2)).toEqual(["--", prompt]);
@@ -364,7 +371,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       theme: null,
       lockedFolder: null,
-      pluginDir: null,
+      pluginDirs: [],
     } as const;
     const step = {
       index: 1,

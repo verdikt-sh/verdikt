@@ -76,7 +76,7 @@ describe("the packaged app's build config", () => {
     expect(loadConfig).toThrow('unknown VERDIKT_CHANNEL "nightly"');
   });
 
-  it("keeps run-as-node on, because the process watchdog runs with it", () => {
+  it("keeps run-as-node on, because the process watchdog and the agent command run with it", () => {
     const fuses: unknown = Reflect.get(Object(loadConfig()), "electronFuses");
 
     expect(Reflect.get(Object(fuses), "runAsNode")).toBe(true);

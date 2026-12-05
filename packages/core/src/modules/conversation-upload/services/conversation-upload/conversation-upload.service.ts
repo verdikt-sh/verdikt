@@ -21,6 +21,7 @@ import {
 } from "@repo/core/modules/conversation-upload/domain/services/conversation-follow/conversation-follow.domain-service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import type { SentConversationChunk } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import {
@@ -30,10 +31,7 @@ import {
   ServerTooOldException,
   ServerUnreachableException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
-import {
-  type SentConversationChunk,
-  ServerService,
-} from "@repo/core/modules/server/server.service";
+import { ServerService } from "@repo/core/modules/server/server.service";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
 import { CONVERSATIONS_FEATURE } from "@repo/server-contract/protocol";
 

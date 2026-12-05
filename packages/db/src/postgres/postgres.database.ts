@@ -23,6 +23,10 @@ import {
   type ConversationCopyTable,
 } from "@repo/db/postgres/tables/conversation-copy.table";
 import {
+  FRICTION_COLUMNS,
+  type FrictionTable,
+} from "@repo/db/postgres/tables/friction.table";
+import {
   LINK_COLUMNS,
   type LinkTable,
 } from "@repo/db/postgres/tables/link.table";
@@ -71,6 +75,7 @@ export interface ServerTables {
   server_setting: ServerSettingTable;
   conversation_copy: ConversationCopyTable;
   conversation_chunk: ConversationChunkTable;
+  friction: FrictionTable;
 }
 
 export type PostgresDatabase = SyncedDatabase &
@@ -90,4 +95,5 @@ export const POSTGRES_COLUMNS = {
   server_setting: SERVER_SETTING_COLUMNS,
   conversation_copy: CONVERSATION_COPY_COLUMNS,
   conversation_chunk: CONVERSATION_CHUNK_COLUMNS,
+  friction: FRICTION_COLUMNS,
 } as const satisfies DatabaseColumns<PostgresDatabase>;

@@ -13,6 +13,7 @@ import { CoreDatabaseModule } from "@repo/core/modules/database/database.module"
 import { CoreDocumentModule } from "@repo/core/modules/document/document.module";
 import { CoreExportModule } from "@repo/core/modules/export/export.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
+import { CoreFrictionModule } from "@repo/core/modules/friction/friction.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
 import { CoreLoggingModule } from "@repo/core/modules/logging/logging.module";
 import { CoreNotificationModule } from "@repo/core/modules/notification/notification.module";
@@ -124,6 +125,7 @@ export class HostModule {
         CoreRepoModule.forRoot({ pickFolder: pickFolder ?? pickNoFolder }),
         CoreWorktreeModule,
         CoreTaskModule,
+        CoreFrictionModule,
         CoreTeamModule,
         CoreSessionModule,
         CoreSecretStoreModule.forRoot({ cipher }),

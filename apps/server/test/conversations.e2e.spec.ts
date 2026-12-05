@@ -391,7 +391,7 @@ describe("a conversation copied to the server chunk by chunk, read by no one", (
 
     it("still announces the copy, which an administrator can make room for", async () => {
       await expect(fullOwner.compatibility.get()).resolves.toMatchObject({
-        features: ["sync", "member-names", "conversations"],
+        features: ["sync", "member-names", "frictions", "conversations"],
       });
     });
   });
@@ -415,7 +415,7 @@ describe("a conversation copied to the server chunk by chunk, read by no one", (
 
     it("does not announce the copy of conversations", async () => {
       await expect(offClient.compatibility.get()).resolves.toMatchObject({
-        features: ["sync", "member-names"],
+        features: ["sync", "member-names", "frictions"],
       });
     });
   });

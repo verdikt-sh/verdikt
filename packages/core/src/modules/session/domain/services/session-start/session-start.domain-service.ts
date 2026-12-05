@@ -20,7 +20,7 @@ export interface StartOptions {
   hooksUrl: string | null;
   theme: string | null;
   lockedFolder: string | null;
-  pluginDir: string | null;
+  pluginDirs: readonly string[];
 }
 
 const PERMISSION_MODE_FLAGS: Readonly<
@@ -76,9 +76,7 @@ export class SessionStartDomainService {
       session.model,
       ...(options.effort === null ? [] : ["--effort", options.effort]),
       ...this.settingsOf(options),
-      ...(options.pluginDir === null
-        ? []
-        : ["--plugin-dir", options.pluginDir]),
+      ...options.pluginDirs.flatMap((dir) => ["--plugin-dir", dir]),
       "--append-system-prompt",
       session.stepInstruction === null
         ? AGENT_INSTRUCTION

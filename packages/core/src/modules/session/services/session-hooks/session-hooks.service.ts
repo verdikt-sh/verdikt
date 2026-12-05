@@ -11,16 +11,21 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
+  type FrictionArrival,
+  type FrictionVerdict,
   HOOK_RECEIVER_PORT,
   type HookReceiverPort,
   type HookReport,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
+import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import {
   HOOK_TOKEN_VARIABLE,
+  HOOK_URL_VARIABLE,
   type HookFacts,
   type SessionStatus,
 } from "@repo/core/modules/session/domain/session/session.types";
@@ -39,17 +44,17 @@ const TOKEN_BYTES = 32;
 
 const WRITING_TOOLS: readonly string[] = ["Write", "Edit", "MultiEdit"];
 
-const text = z.string().nullable().catch(null);
+const optionalText = z.string().nullable().catch(null);
 
 const hookBodySchema = z.object({
   session_id: z.uuid().nullable().catch(null),
-  transcript_path: text,
-  tool_use_id: text,
-  tool_name: text,
+  transcript_path: optionalText,
+  tool_use_id: optionalText,
+  tool_name: optionalText,
   tool_input: z.unknown().optional(),
-  notification_type: text,
+  notification_type: optionalText,
   is_interrupt: z.boolean().catch(false),
-  last_assistant_message: text,
+  last_assistant_message: optionalText,
 });
 
 const writtenFileSchema = z.object({ file_path: z.string() });
@@ -81,11 +86,11 @@ interface ReceivedReport {
 export interface HooksOwner {
   taskId: string;
   stepIndex: number | null;
+  model: string;
+  claudeCodeVersion: string | null;
 }
 
-interface StartHooks {
-  taskId: string;
-  stepIndex: number | null;
+interface StartHooks extends HooksOwner {
   token: string;
   lastN: number;
   reportedConversationId: string | null;
@@ -146,6 +151,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly reports: SessionStatusReportService,
     private readonly finishes: SessionReplyFinishService,
     private readonly asks: SessionAskDomainService,
+    private readonly sentences: FrictionSentenceDomainService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-hooks" });
@@ -153,12 +159,15 @@ export class SessionHooksService implements BeforeApplicationShutdown {
 
   public async open(
     sessionId: string,
-    { taskId, stepIndex }: HooksOwner,
+    owner: HooksOwner,
   ): Promise<SessionHooks | null> {
     let url: string;
     try {
-      url = await this.receiver.listen((report) => {
-        this.received(report);
+      url = await this.receiver.listen({
+        onReport: (report) => {
+          this.received(report);
+        },
+        onFriction: (arrival) => this.reported(arrival),
       });
     } catch (error) {
       this.logger.warn("the hook receiver could not listen", { err: error });
@@ -168,15 +177,17 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     const token = randomBytes(TOKEN_BYTES).toString("base64url");
     this.receiver.admit(token);
     this.starts.set(sessionId, {
-      taskId,
-      stepIndex,
+      ...owner,
       token,
       lastN: 0,
       reportedConversationId: null,
       conversationId: null,
     });
     this.sessionOfToken.set(token, sessionId);
-    return { url, env: { [HOOK_TOKEN_VARIABLE]: token } };
+    return {
+      url,
+      env: { [HOOK_TOKEN_VARIABLE]: token, [HOOK_URL_VARIABLE]: url },
+    };
   }
 
   public close(sessionId: string): void {
@@ -192,6 +203,30 @@ export class SessionHooksService implements BeforeApplicationShutdown {
 
   public async beforeApplicationShutdown(): Promise<void> {
     await this.receiver.close();
+  }
+
+  private reported({ token, text }: FrictionArrival): FrictionVerdict {
+    const sessionId = this.sessionOfToken.get(token) ?? null;
+    const start =
+      sessionId === null ? null : (this.starts.get(sessionId) ?? null);
+    if (sessionId === null || start === null) {
+      return { accepted: false, refusal: "This session has ended." };
+    }
+    const read = this.sentences.read(text);
+    if (read.sentence === null) {
+      return { accepted: false, refusal: read.refusal };
+    }
+    this.events.publish(
+      new FrictionReportedEvent({
+        taskId: start.taskId,
+        sessionId,
+        sentence: read.sentence,
+        reportedAt: this.clock.now(),
+        model: start.model,
+        claudeCodeVersion: start.claudeCodeVersion,
+      }),
+    );
+    return { accepted: true, refusal: null };
   }
 
   private received(report: HookReport): void {

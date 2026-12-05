@@ -12,17 +12,18 @@ import {
   type DirectoryMember,
   type DocumentContent,
   type DocumentUpload,
+  type FrictionUpload,
   type PokeListener,
   type PokeWatch,
   type PullResult,
   type PullWindow,
   type PushAnswer,
   type PushBatch,
-  type ReadDocumentRefusal,
   SERVER_API_PORT,
   type ServerAnswer,
   type ServerApiPort,
   type SentConversationChunk,
+  type SentFrictions,
   type ServerDocument,
   type SessionKey,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
@@ -51,6 +52,9 @@ import type {
 import { CompatibilityDomainService } from "@repo/core/modules/server/domain/services/compatibility/compatibility.domain-service";
 import {
   CONVERSATION_CHUNK_REFUSALS,
+  DOCUMENT_READ_REFUSALS,
+  DOCUMENT_UPLOAD_REFUSALS,
+  FRICTIONS_REFUSALS,
   type Refusals,
   ServerAnswerDomainService,
 } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
@@ -59,10 +63,6 @@ import { ServerFeaturesService } from "@repo/core/modules/server/services/server
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
 
 export type { Device, ServerIncompatibility, ServerLink, ServerSession };
-
-export type { Refusals, SentConversationChunk };
-
-const NOT_STORED = { value: false } as const;
 
 function keyOf({ origin, token }: ServerSession): SessionKey {
   return { origin, token };
@@ -176,13 +176,10 @@ export class ServerService {
   }
 
   public putDocument(upload: DocumentUpload): Promise<boolean> {
-    return this.call(
-      async (session) => {
-        const put = await this.api.putDocument(session, upload);
-        return put.ok ? { ok: true, value: true } : put;
-      },
-      { "hash-mismatch": () => NOT_STORED, "not-text": () => NOT_STORED },
-    );
+    return this.call(async (session) => {
+      const put = await this.api.putDocument(session, upload);
+      return put.ok ? { ok: true, value: true } : put;
+    }, DOCUMENT_UPLOAD_REFUSALS);
   }
 
   public listDocuments(taskId: string): Promise<ServerDocument[]> {
@@ -190,10 +187,13 @@ export class ServerService {
   }
 
   public readDocument(id: string): Promise<DocumentContent | null> {
-    return this.call<DocumentContent | null, ReadDocumentRefusal>(
-      (session) => this.api.readDocument(session, id),
-      { "document-gone": () => ({ value: null }) },
-    );
+    const read = (key: SessionKey) => this.api.readDocument(key, id);
+    return this.call(read, DOCUMENT_READ_REFUSALS);
+  }
+
+  public putFrictions(frictions: FrictionUpload[]): Promise<SentFrictions> {
+    const put = (key: SessionKey) => this.api.putFrictions(key, frictions);
+    return this.call(put, FRICTIONS_REFUSALS);
   }
 
   public offers(feature: string): boolean {

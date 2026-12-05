@@ -16,6 +16,7 @@ import * as createDocument from "@repo/db/postgres/migrations/0014-create-docume
 import * as createConversationCopy from "@repo/db/postgres/migrations/0015-create-conversation-copy";
 import * as addTaskRepoRemote from "@repo/db/postgres/migrations/0016-add-task-repo-remote";
 import * as addSyncDirectorySeq from "@repo/db/postgres/migrations/0017-add-sync-directory-seq";
+import * as createFriction from "@repo/db/postgres/migrations/0018-create-friction";
 
 export const postgresMigrations: Migrations = {
   "0001-create-auth-tables": createAuthTables,
@@ -35,4 +36,5 @@ export const postgresMigrations: Migrations = {
   "0015-create-conversation-copy": createConversationCopy,
   "0016-add-task-repo-remote": addTaskRepoRemote,
   "0017-add-sync-directory-seq": addSyncDirectorySeq,
+  "0018-create-friction": createFriction,
 };

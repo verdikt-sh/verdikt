@@ -117,6 +117,21 @@ describe("who may call what on the server", () => {
         },
         body: new File(["{}"], "chunk.gz"),
       }),
+    "frictions.report": () =>
+      anonymous.frictions.report({
+        frictions: [
+          {
+            id: SOMEONE,
+            reportedAt: "2026-12-05T09:30:00.000Z",
+            sentence: "The README skips a step.",
+            taskId: SOMEONE,
+            sessionId: SOMEONE,
+            repo: { name: "billing", remote: null },
+            model: "claude-opus-4-1",
+            claudeCodeVersion: null,
+          },
+        ],
+      }),
   };
 
   it("calls, below, every procedure of the contract that is not public", () => {
