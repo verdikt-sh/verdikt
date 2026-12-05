@@ -1,4 +1,5 @@
 import type { INestApplicationContext } from "@nestjs/common";
+import { CommandBus } from "@nestjs/cqrs";
 import { DETECTED_APPS_PORT } from "@repo/core/modules/open-in/adapters/detected-apps/detected-apps.port";
 import {
   FAKE_DETECTED_APPS,
@@ -8,11 +9,15 @@ import { FakeLauncherAdapter } from "@repo/core/modules/open-in/adapters/launche
 import { LAUNCHER_PORT } from "@repo/core/modules/open-in/adapters/launcher/launcher.port";
 import { InMemoryOpenInDiskAdapter } from "@repo/core/modules/open-in/adapters/open-in-disk/in-memory-open-in-disk.adapter";
 import { OPEN_IN_DISK_PORT } from "@repo/core/modules/open-in/adapters/open-in-disk/open-in-disk.port";
+import { SaveOpenInCommand } from "@repo/core/modules/open-in/commands/save-open-in/save-open-in.command";
 import {
   MACOS_CATALOG,
   OPEN_IN_CATALOG,
 } from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
-import type { OpenInCatalog } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
+import type {
+  OpenInCatalog,
+  OpenInItem,
+} from "@repo/core/modules/open-in/domain/open-in/open-in.types";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -52,6 +57,13 @@ export function fakeOpenInOf(app: INestApplicationContext): FakeOpenIn {
     );
   }
   return { launcher, folders };
+}
+
+export async function saveOpenInList(
+  app: INestApplicationContext,
+  items: OpenInItem[],
+): Promise<void> {
+  await app.get(CommandBus).execute(new SaveOpenInCommand({ items }));
 }
 
 export async function bootOpenIn({

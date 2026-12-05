@@ -4,5 +4,7 @@ export class SessionReplyEndedEvent {
     public readonly sessionId: string,
     public readonly conversationId: string | null,
     public readonly conversationFile: string | null,
+    public readonly lastAssistantMessage: string | null,
+    public readonly stepIndex: number | null,
   ) {}
 }

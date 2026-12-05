@@ -19,6 +19,9 @@ export function toAccount(account: GetAccountResponseDto): Account {
     organization: {
       id: account.organizationId,
       name: account.organizationName,
+      ...(account.pluginRepository === null
+        ? {}
+        : { pluginRepository: account.pluginRepository }),
     },
     server: { url: account.serverUrl },
     deviceId: account.deviceId,

@@ -58,7 +58,11 @@ function NewTaskForm() {
         prompt={prompt}
         onPromptChange={draft.change}
         skills={composer.skills.skills}
-        onSkillListOpen={composer.skills.reread}
+        flows={composer.flows.flows}
+        onSkillListOpen={() => {
+          composer.skills.reread();
+          composer.flows.reread();
+        }}
         pathOfFile={pathOfFile}
         onNoPath={() => {
           notify("DROP.NO_PATH");

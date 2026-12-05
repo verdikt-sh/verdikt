@@ -12,6 +12,7 @@ export const fakeServerScriptSchema = z.object({
   answers: z.enum(["ok", "unreachable", "busy"]),
   organisation: z.string(),
   organisationId: z.string().nullable().default(FAKE_ORGANISATION_ID),
+  pluginRepository: z.string().nullable().default(null),
   release: z.string(),
   protocol: z.number().int(),
   appFloor: z.object({ protocol: z.number().int(), release: z.string() }),
@@ -151,6 +152,7 @@ export function identityOf(
   return {
     organisation: script.organisation,
     organisationId: script.organisationId,
+    pluginRepository: script.pluginRepository,
     memberId: memberIdOf(account.email),
     email: account.email,
     role: account.role,

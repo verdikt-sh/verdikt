@@ -5,6 +5,7 @@ import type {
   SessionRetitling,
   SessionState,
   SessionStatus,
+  StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
 
 const TITLE_LENGTH = 120;
@@ -51,6 +52,9 @@ export interface SessionProps extends SessionChoices {
   markedUnread: boolean;
   started: boolean;
   conversationFile: string | null;
+  pendingPrompt: string | null;
+  stepInstruction: string | null;
+  stepIndex: number | null;
   lastActiveAt: Date;
   archivedAt: Date | null;
 }
@@ -77,6 +81,9 @@ export class SessionAggregate extends Entity<SessionProps> {
         markedUnread: false,
         started: false,
         conversationFile: null,
+        pendingPrompt: null,
+        stepInstruction: null,
+        stepIndex: null,
         model: input.model,
         effort: input.effort,
         permissionMode: input.permissionMode,
@@ -123,6 +130,18 @@ export class SessionAggregate extends Entity<SessionProps> {
 
   public get conversationFile(): string | null {
     return this.props.conversationFile;
+  }
+
+  public get pendingPrompt(): string | null {
+    return this.props.pendingPrompt;
+  }
+
+  public get stepInstruction(): string | null {
+    return this.props.stepInstruction;
+  }
+
+  public get stepIndex(): number | null {
+    return this.props.stepIndex;
   }
 
   public get model(): string {
@@ -188,6 +207,37 @@ export class SessionAggregate extends Entity<SessionProps> {
     this.props.started = true;
     this.props.lastActiveAt = at;
     this.touch(at);
+  }
+
+  public prepareStep(step: StepStart, at: Date): boolean {
+    if (this.props.stepIndex === step.index) {
+      return false;
+    }
+    this.props.stepIndex = step.index;
+    this.props.pendingPrompt = step.prompt;
+    this.props.stepInstruction = step.instruction;
+    this.props.model = step.model;
+    this.props.effort = step.effort;
+    this.touch(at);
+    return true;
+  }
+
+  public waitsForStepStart(): boolean {
+    return (
+      this.isOn() &&
+      this.props.started &&
+      this.props.stepIndex !== null &&
+      this.props.pendingPrompt !== null
+    );
+  }
+
+  public consumePrompt(at: Date): boolean {
+    if (this.props.pendingPrompt === null) {
+      return false;
+    }
+    this.props.pendingPrompt = null;
+    this.touch(at);
+    return true;
   }
 
   public mark(status: SessionStatus, at: Date): boolean {

@@ -18,6 +18,7 @@ import { chosenRepoOf } from "~/lib/chosen-repo";
 import { guardFirstLaunch } from "~/lib/first-launch";
 import {
   claudeModelsQuery,
+  flowListQuery,
   preferencesQuery,
   repoListQuery,
   skillListQuery,
@@ -108,7 +109,10 @@ export const Route = createFileRoute("/_app")({
         const repo = chosenRepoOf(list.repos, preferences.lastRepo);
         return repo === null
           ? null
-          : context.queryClient.query(skillListQuery(repo.id));
+          : Promise.all([
+              context.queryClient.query(skillListQuery(repo.id)),
+              context.queryClient.query(flowListQuery(repo.id)),
+            ]);
       })
       .catch(() => null);
   },

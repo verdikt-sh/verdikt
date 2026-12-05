@@ -170,6 +170,50 @@ test("New session from the sidebar starts a second claude in the same worktree, 
   });
 });
 
+test("New session with a flow token starts the flow's first step in the task's worktree, named after the argument", async () => {
+  const platform = keep(withSkill(repoWithoutLaunch()));
+  const flows = join(platform.root, ".verdikt", "flows");
+  mkdirSync(flows, { recursive: true });
+  writeFileSync(
+    join(flows, "check.yaml"),
+    "steps:\n  - skill: review-branch\n    model: sonnet\n",
+  );
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    const first = await startTask(app, page, {
+      platform,
+      text: FIRST_PROMPT,
+    });
+    await expectTerminalText(page, "fake claude");
+    await nextClaudeStart(0);
+
+    await page
+      .getByRole("tree", { name: "Tasks" })
+      .getByRole("treeitem", { level: 2, name: "New session" })
+      .click();
+    await expect(newSessionHeading(page)).toBeVisible();
+    const second = await submitSession(page, "/check the expiry");
+
+    expect(second.taskId).toBe(first.taskId);
+    await expectTerminalText(page, "fake claude");
+    const secondStart = await nextClaudeStart(1);
+    expect(secondStart.args[0]).toBe("--session-id");
+    expect(argumentAfter(secondStart.args, "--model")).toBe("sonnet");
+    expect(secondStart.args.slice(-2)).toEqual([
+      "--",
+      "/review-branch the expiry",
+    ]);
+    expect(secondStart.cwd).toBe(await worktreeOf(app, SLUG));
+    await expect(sessionRow(page, "the expiry")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(page.getByRole("region", { name: "Flow" })).toContainText(
+      "/check",
+    );
+  });
+});
+
 test("a draft typed halfway in New session comes back after a detour through Settings, and another task's draft is its own", async () => {
   const platform = keep(repoWithoutLaunch());
   await withApp(test.info().outputPath("user-data"), async (app) => {

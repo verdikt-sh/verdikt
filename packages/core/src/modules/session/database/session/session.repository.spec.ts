@@ -255,6 +255,35 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect((await sessions.getById(saved.id))?.title).toBe("Short title");
     });
 
+    it("writes a step start over the saved session, then the prompt it consumed", async () => {
+      const saved = session(1);
+      await sessions.save(saved);
+
+      saved.prepareStep(
+        {
+          index: 1,
+          prompt: "/implement add a button",
+          model: "sonnet",
+          effort: "low",
+          instruction: "End with the marker.",
+        },
+        LATER,
+      );
+      await sessions.save(saved);
+      const stepped = await sessions.getById(saved.id);
+      saved.consumePrompt(LATER);
+      await sessions.save(saved);
+
+      expect(stepped?.pendingPrompt).toBe("/implement add a button");
+      expect([
+        stepped?.model,
+        stepped?.effort,
+        stepped?.stepInstruction,
+        stepped?.stepIndex,
+      ]).toEqual(["sonnet", "low", "End with the marker.", 1]);
+      expect((await sessions.getById(saved.id))?.pendingPrompt).toBeNull();
+    });
+
     it("puts a session working or waiting for input back to idle when it turns them all off, and keeps unread and failed", async () => {
       const statuses = ["working", "needs-input", "unread", "failed"] as const;
       const saved = statuses.map((status, index) => {

@@ -78,6 +78,7 @@ docker compose up --detach --build --wait
 
 ## Documentation
 
+- [`docs/flows.md`](docs/flows.md): chain skills into a flow.
 - [`docs/self-hosting.md`](docs/self-hosting.md): run the server for your organization.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to report a bug, propose a change and send a pull request.
 - [`docs/agents/`](docs/agents/): how the repo is tested and linted, and how its domain is documented.

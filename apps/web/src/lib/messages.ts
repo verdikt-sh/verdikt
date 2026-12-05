@@ -25,7 +25,16 @@ const PICKED_UP_MESSAGES = {
   },
 } as const;
 
-export type MessageCode = ExceptionCode | PageCode | PickedUpCode;
+type FlowCode = "FLOWS.NOT_LOADED" | "FLOWS.EMPTY";
+
+const FLOW_MESSAGES = {
+  "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
+  "FLOWS.EMPTY": {
+    text: "No flow yet. Write one in .verdikt/flows/ of a repo or of your home folder.",
+  },
+} as const;
+
+export type MessageCode = ExceptionCode | PageCode | PickedUpCode | FlowCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
 
@@ -200,11 +209,13 @@ const EXCEPTION_MESSAGES = {
     text: "The worktree of this task is not ready.",
     detail: "Pick it up again once it is.",
   },
+  "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
 } as const satisfies Record<ExceptionCode, Message>;
 
 export const MESSAGES = {
   ...PAGE_MESSAGES,
   ...PICKED_UP_MESSAGES,
+  ...FLOW_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;
 

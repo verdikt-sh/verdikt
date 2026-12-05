@@ -2,11 +2,13 @@ import { getDesktopBridge } from "@repo/sdk/electron-client";
 
 import { ARCHIVE_MESSAGES, type ArchiveCode } from "~/lib/archive-messages";
 import { DOC_LINK_MESSAGES, type DocLinkCode } from "~/lib/doc-link-messages";
+import { READER_MESSAGES, type ReaderCode } from "~/lib/reader-messages";
 
 export type Message = { text: string; detail?: string; action?: string };
 
 export type PageCode =
   | ArchiveCode
+  | ReaderCode
   | "HOST.STARTING_SLOWLY"
   | "HOST.RECONNECTING"
   | "HOST.RESTARTING"
@@ -110,27 +112,10 @@ export type PageCode =
   | "SESSION.TASK_OFF"
   | "SESSION.HOOKS_OFF"
   | "SESSION.NO_STATUS"
+  | "FLOW.STEP_NOT_STARTED"
   | "SESSIONS.TASK_OFF"
   | "MODELS.NOT_LOADED"
   | "PROMPT.TOO_LONG"
-  | "READER.TOO_LARGE"
-  | "READER.NOT_RENDERED"
-  | "READER.CODE_COPIED"
-  | "READER.CODE_NOT_COPIED"
-  | "READER.NOT_IN_TASK"
-  | "READER.CANNOT_SHOW"
-  | "READER.MEMBER_DOCUMENT_UNAVAILABLE"
-  | "READER.DIAGRAM_NOT_DRAWN"
-  | "READER.DIAGRAM_LOADS_URL"
-  | "READER.DIAGRAM_TOO_LARGE"
-  | "READER.DIAGRAM_ENGINE_NOT_LOADED"
-  | "READER.DIAGRAM_AT_LINE"
-  | "READER.DIAGRAM_UNEXPECTED"
-  | "READER.DIAGRAM_ENDS_EARLY"
-  | "READER.DIAGRAM_LINE_ENDS_EARLY"
-  | "READER.DIAGRAM_UNRECOGNISED"
-  | "READER.DIAGRAM_EMPTY"
-  | "READER.DIAGRAM_UNKNOWN_TYPE"
   | "FILES.NOT_LOADED"
   | "AGENT_INSTRUCTION.NOT_LOADED"
   | "DOCUMENT.ADDED"
@@ -417,6 +402,7 @@ export const PAGE_MESSAGES = {
   "OPEN_IN.FILE_NOT_FOUND": { text: "{path} is not in this task" },
   "DOCUMENTS.NOT_LOADED": { text: "Documents could not be loaded." },
   "SESSION.NOT_RESUMED": { text: "The session could not be resumed." },
+  "FLOW.STEP_NOT_STARTED": { text: "The next step could not start." },
   "SESSION.WAKING": { text: "Waking…" },
   "SESSION.FAILED": {
     text: "Claude Code stopped with an error, so this session is off. Its conversation is kept.",
@@ -443,39 +429,6 @@ export const PAGE_MESSAGES = {
     text: "This prompt is too long to start Claude Code with.",
     detail: "Keep it under {limit} characters, or put the rest in a file.",
   },
-  "READER.TOO_LARGE": {
-    text: "This document is too large to render. Showing its source.",
-  },
-  "READER.NOT_RENDERED": {
-    text: "This document could not be rendered. Showing its source.",
-  },
-  "READER.CODE_COPIED": { text: "Code copied" },
-  "READER.CODE_NOT_COPIED": {
-    text: "Couldn't copy the code",
-    detail: "Select it in the block and copy it yourself.",
-  },
-  "READER.NOT_IN_TASK": { text: "{file} is not in this task" },
-  "READER.CANNOT_SHOW": { text: "{file} cannot be shown here" },
-  "READER.MEMBER_DOCUMENT_UNAVAILABLE": {
-    text: "{file} is not on this device yet",
-    detail:
-      "It comes from your organisation's server, which cannot be reached right now.",
-  },
-  "READER.DIAGRAM_NOT_DRAWN": { text: "This diagram could not be drawn." },
-  "READER.DIAGRAM_LOADS_URL": {
-    text: "A diagram cannot load anything from a URL.",
-  },
-  "READER.DIAGRAM_TOO_LARGE": { text: "Its source is too large to draw." },
-  "READER.DIAGRAM_ENGINE_NOT_LOADED": {
-    text: "Verdikt could not load its diagram engine.",
-  },
-  "READER.DIAGRAM_AT_LINE": { text: "Line {line}:" },
-  "READER.DIAGRAM_UNEXPECTED": { text: "Unexpected {text}." },
-  "READER.DIAGRAM_ENDS_EARLY": { text: "The diagram ends too early." },
-  "READER.DIAGRAM_LINE_ENDS_EARLY": { text: "The line ends too early." },
-  "READER.DIAGRAM_UNRECOGNISED": { text: "Unrecognised text." },
-  "READER.DIAGRAM_EMPTY": { text: "The diagram is empty." },
-  "READER.DIAGRAM_UNKNOWN_TYPE": { text: "Unknown diagram type {type}." },
   "FILES.NOT_LOADED": { text: "Files could not be loaded." },
   "AGENT_INSTRUCTION.NOT_LOADED": { text: "The text could not be loaded." },
   "DOCUMENT.ADDED": {
@@ -497,4 +450,5 @@ export const PAGE_MESSAGES = {
   "COMMENTS.NOT_COPIED": { text: "Couldn't copy the comments" },
   ...DOC_LINK_MESSAGES,
   ...ARCHIVE_MESSAGES,
+  ...READER_MESSAGES,
 } as const satisfies Record<PageCode, Message>;

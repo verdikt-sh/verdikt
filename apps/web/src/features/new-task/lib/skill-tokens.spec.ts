@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   matching,
+  menuOf,
   segmentsOf,
   tokenAt,
   withSkill,
@@ -184,5 +185,67 @@ describe("segmentsOf", () => {
       { kind: "skill", text: "/tdd", name: "tdd" },
       { kind: "text", text: "\n" },
     ]);
+  });
+});
+
+describe("menuOf", () => {
+  const SHIP = {
+    name: "ship",
+    description: "Research then build.",
+    stepCount: 2,
+    launchable: true,
+  };
+  const REVIEW_FLOW = {
+    name: "code-review",
+    description: null,
+    stepCount: 3,
+    launchable: true,
+  };
+  const BROKEN = {
+    name: "broken",
+    description: null,
+    stepCount: 1,
+    launchable: false,
+  };
+  const FLOWS = [SHIP, REVIEW_FLOW, BROKEN];
+
+  it("lists the flows the repo can launch before the skills, and a flow hides the skill of its name", () => {
+    expect(
+      menuOf({ flows: FLOWS, skills: SKILLS, token: tokenAt("/", 1) }),
+    ).toEqual([
+      {
+        kind: "flow",
+        name: "ship",
+        description: "Research then build.",
+        stepCount: 2,
+      },
+      { kind: "flow", name: "code-review", description: null, stepCount: 3 },
+      { kind: "skill", name: "create-plan", description: null },
+      { kind: "skill", name: "research-codebase", description: null },
+      { kind: "skill", name: "tdd", description: null },
+    ]);
+  });
+
+  it("filters flows and skills on what was typed", () => {
+    expect(
+      menuOf({ flows: FLOWS, skills: SKILLS, token: tokenAt("/re", 3) }),
+    ).toEqual([
+      { kind: "flow", name: "code-review", description: null, stepCount: 3 },
+      { kind: "skill", name: "research-codebase", description: null },
+      { kind: "skill", name: "create-plan", description: null },
+    ]);
+  });
+
+  it("offers flows only as the first word of the prompt, the only place a flow launches from", () => {
+    expect(
+      menuOf({ flows: FLOWS, skills: SKILLS, token: tokenAt("Then /sh", 8) }),
+    ).toEqual([]);
+    expect(
+      menuOf({ flows: FLOWS, skills: SKILLS, token: tokenAt("Then /td", 8) }),
+    ).toEqual([{ kind: "skill", name: "tdd", description: null }]);
+  });
+
+  it("lists nothing without a token", () => {
+    expect(menuOf({ flows: FLOWS, skills: SKILLS, token: null })).toEqual([]);
   });
 });

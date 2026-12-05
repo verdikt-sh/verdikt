@@ -384,7 +384,7 @@ test("solo mode leaves Board and Copy link out of the page", async () => {
     await expect(page.getByText("Copy link", { exact: true })).toHaveCount(0);
     expect(await page.content()).not.toMatch(/\bBoard\b|Copy link/);
     await expect(page.getByRole("navigation", { name: "Main" })).toHaveText(
-      "New taskArchived",
+      "New taskArchivedFlows",
     );
   });
 });

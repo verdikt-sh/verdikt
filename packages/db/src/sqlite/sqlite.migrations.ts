@@ -44,6 +44,8 @@ import * as pullMemberTaskState from "@repo/db/sqlite/migrations/0042-pull-membe
 import * as createNotifiedCommentCursor from "@repo/db/sqlite/migrations/0043-create-notified-comment-cursor";
 import * as createCommentReadMark from "@repo/db/sqlite/migrations/0044-create-comment-read-mark";
 import * as createTaskPanel from "@repo/db/sqlite/migrations/0045-create-task-panel";
+import * as createFlowRun from "@repo/db/sqlite/migrations/0046-create-flow-run";
+import * as addSessionStepStart from "@repo/db/sqlite/migrations/0047-add-session-step-start";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -91,4 +93,6 @@ export const sqliteMigrations: Migrations = {
   "0043-create-notified-comment-cursor": createNotifiedCommentCursor,
   "0044-create-comment-read-mark": createCommentReadMark,
   "0045-create-task-panel": createTaskPanel,
+  "0046-create-flow-run": createFlowRun,
+  "0047-add-session-step-start": addSessionStepStart,
 };

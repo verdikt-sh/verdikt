@@ -16,6 +16,7 @@ import { NewConversationLink } from "~/components/new-conversation-link";
 import { SessionFailedBar } from "~/components/session-failed-bar";
 import { WakingBar } from "~/components/waking-bar";
 import { ConversationNotFound } from "~/features/task-work/components/conversation-not-found";
+import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { SessionEndedBar } from "~/features/task-work/components/session-ended-bar";
 import { SessionOffBar } from "~/features/task-work/components/session-off-bar";
 import { SessionTitle } from "~/features/task-work/components/session-title";
@@ -222,6 +223,7 @@ function SessionWork({
       <HeaderPortal slot="actions">
         <TaskOpenIn taskId={taskId} />
       </HeaderPortal>
+      <FlowStrip sessionId={sessionId} />
       <WorkSwitch
         task={task}
         session={{

@@ -130,8 +130,8 @@ function PromptFieldListHeader({
   hint,
 }: {
   title: string;
-  source: string;
-  hint: React.ReactNode;
+  source?: string;
+  hint?: React.ReactNode;
 }) {
   return (
     <div
@@ -140,10 +140,14 @@ function PromptFieldListHeader({
       className="sticky top-0 z-10 flex items-center gap-1.5 bg-popover px-2 pt-1 pb-1.5 text-menu-label-muted shadow-[0_-4px_var(--popover)]"
     >
       <span>{title}</span>
-      <span className="font-mono font-normal">{source}</span>
-      <span className="ml-auto flex items-center gap-1.5 font-normal">
-        {hint}
-      </span>
+      {source === undefined ? null : (
+        <span className="font-mono font-normal">{source}</span>
+      )}
+      {hint === undefined ? null : (
+        <span className="ml-auto flex items-center gap-1.5 font-normal">
+          {hint}
+        </span>
+      )}
     </div>
   );
 }

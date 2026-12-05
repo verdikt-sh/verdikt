@@ -6,8 +6,9 @@ import type {
 } from "@repo/sdk";
 import { ShieldCheck, Sparkles } from "lucide-react";
 
-import { ChoiceMenu } from "~/features/new-task/components/choice-menu";
+import { ChoiceMenu } from "~/components/choice-menu";
 import { FastModeToggle } from "~/features/new-task/components/fast-mode-toggle";
+import type { MenuExtra } from "~/features/new-task/lib/composer";
 import {
   effortChoicesOf,
   effortUsedOf,
@@ -15,8 +16,7 @@ import {
   modelOf,
   olderModelChoicesOf,
   PERMISSION_CHOICES,
-} from "~/features/new-task/lib/choices";
-import type { MenuExtra } from "~/features/new-task/lib/composer";
+} from "~/lib/choices";
 
 const MORE_MODELS = "More models";
 

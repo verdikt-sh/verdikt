@@ -19,6 +19,7 @@ const NO_FACTS: HookFacts = {
   notificationType: null,
   interrupted: false,
   writtenFile: null,
+  lastAssistantMessage: null,
 };
 
 function fresh(status: SessionStatus = "idle"): LiveStatus {

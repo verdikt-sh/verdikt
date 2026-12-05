@@ -8,6 +8,10 @@ Who may use the organisation's server, and how a person gets in: the members, th
 The team that runs this server, with one owner.
 _Avoid_: tenant, workspace, company
 
+**Organisation plugin repository**:
+The GitHub repository, as `owner/name`, that the organisation sets for its skills and flows, which every member's app clones (ADR-0162).
+_Avoid_: org repo, skills repo, marketplace
+
 **Member**:
 A person with an account in the organization, signed in by email and password, under a name they choose on joining and alone may change.
 _Avoid_: user, account holder, seat

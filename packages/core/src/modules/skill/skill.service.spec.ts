@@ -1,5 +1,6 @@
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
+import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
 import {
   bootSkills,
   IN_MEMORY_HOME,
@@ -47,6 +48,44 @@ describe("SkillService", () => {
     await expect(
       bed.module.get(SkillService).list(bed.repoId),
     ).resolves.toEqual([{ name: "research", description: null }]);
+  });
+
+  it("lists the skills of the organisation plugin under its namespace", async () => {
+    bed = await bootSkills({ plugin: { namespace: "northwind" } });
+    bed.disk.put(`${PLUGIN_CLONE}/skills`, [
+      { folder: "review", text: "Review like Northwind.\n" },
+    ]);
+    bed.disk.put(`${SKILL_BED_ROOT}/.claude/skills`, [
+      { folder: "review", text: "Project review.\n" },
+    ]);
+
+    await expect(
+      bed.module.get(SkillService).list(bed.repoId),
+    ).resolves.toEqual([
+      { name: "northwind:review", description: "Review like Northwind." },
+      { name: "review", description: "Project review." },
+    ]);
+  });
+
+  it("gives the organisation plugin's skills alone", async () => {
+    bed = await bootSkills({ plugin: { namespace: "northwind" } });
+    bed.disk.put(`${PLUGIN_CLONE}/skills`, [{ folder: "review", text: "" }]);
+    bed.disk.put(`${IN_MEMORY_HOME}/.claude/skills`, [
+      { folder: "tdd", text: "" },
+    ]);
+
+    await expect(bed.module.get(SkillService).organisation()).resolves.toEqual([
+      { name: "northwind:review", description: null },
+    ]);
+  });
+
+  it("lists no organisation skill while the plugin is not cloned", async () => {
+    bed = await bootSkills();
+    bed.disk.put(`${PLUGIN_CLONE}/skills`, [{ folder: "review", text: "" }]);
+
+    await expect(
+      bed.module.get(SkillService).list(bed.repoId),
+    ).resolves.toEqual([]);
   });
 
   it("says a repo it does not know is gone", async () => {

@@ -1,0 +1,46 @@
+# Flows
+
+A flow runs Claude Code skills one after another, one per step, in a single session. You start it by typing its token, `/<name>`, in the New task bar, followed by the text every step receives.
+
+## Where a flow lives
+
+A flow is one YAML file; its file name is its name.
+
+| Flow         | File                                   | Shared with                            |
+| ------------ | -------------------------------------- | -------------------------------------- |
+| Project      | `<repo>/.verdikt/flows/<name>.yaml`    | everyone who clones the repo           |
+| Personal     | `~/.verdikt/flows/<name>.yaml`         | only you, in every repo                |
+| Organisation | `flows/<name>.yaml` of the plugin repo | every member, as `/<namespace>:<name>` |
+
+A personal flow wins over a project flow of the same name. Verdikt only reads flows: change one in its file, through a pull request for a shared one. The organisation's plugin repository is set by `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` (see [self-hosting](self-hosting.md)).
+
+## Example
+
+```yaml
+# .verdikt/flows/ship.yaml, started with: /ship add rate limiting to the API
+description: Plan, build and review a change.
+
+# Defaults for every step. Each is optional; without it, the New task bar's choice applies.
+model: sonnet
+effort: medium
+permissions: accept-edits # default, ask, accept-edits, auto or full-access
+
+steps:
+  - skill: plan # waits for you: the next step starts when you click Next step
+    model: opus # a step's own model or effort wins over the flow's
+
+  - skill: implement
+    then: goes-on # goes on by itself once the step is done
+    effort: high # low, medium, high, xhigh or max
+
+  - skill: code-review
+```
+
+Every step names a skill the repo offers: a project skill, one of yours, or an organisation skill as `<namespace>:<skill>`. A flow whose step names a missing skill stays listed in the Flows tab with its problem, and cannot start.
+
+## How a step ends
+
+- `then: waits`, the default: the session stops after the step's reply, and the next step starts when you click **Next step**.
+- `then: goes-on`: Claude is told to end its last reply of the step with a line holding exactly `<verdikt-step-done/>`, once the skill is done and nothing is left to ask you. The next step starts as soon as a reply ends with that line. If Claude asks you a question instead, the flow waits for your answer, and goes on after the reply that ends the step.
+
+Each next step resumes the same conversation, with its own model and effort. Settings are frozen when the flow starts, so editing the file never changes a run under way.

@@ -1,0 +1,80 @@
+import type { INestApplicationContext } from "@nestjs/common";
+import { FakeFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
+import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
+import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import type { SessionView } from "@repo/core/modules/session/session.service";
+import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
+import { SKILL_DISK_PORT } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
+import {
+  AddSessionCommand,
+  type AddSessionProps,
+} from "@repo/core/modules/task/commands/add-session/add-session.command";
+import {
+  CreateTaskCommand,
+  type CreateTaskProps,
+} from "@repo/core/modules/task/commands/create-task/create-task.command";
+import type { PluginBedOptions } from "@repo/core/test-utils/organisation-plugin-testing";
+import {
+  bootTaskCreation,
+  type TaskCreationBed,
+} from "@repo/core/test-utils/task-creation-testing";
+
+export { FAKE_HOME } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
+
+export const FLOW_BED_ROOT = "/code/platform";
+
+export interface FlowBed extends TaskCreationBed {
+  flowDisk: FakeFlowDiskAdapter;
+  skillDisk: InMemorySkillDiskAdapter;
+  receiver: FakeHookReceiverAdapter;
+  repoId: string;
+}
+
+export interface FlowBedOptions {
+  plugin?: PluginBedOptions;
+}
+
+export async function bootFlows(
+  options: FlowBedOptions = {},
+): Promise<FlowBed> {
+  const flowDisk = new FakeFlowDiskAdapter();
+  const skillDisk = new InMemorySkillDiskAdapter();
+  const receiver = new FakeHookReceiverAdapter();
+  const bed = await bootTaskCreation({
+    ...options,
+    overrides: [
+      { provide: FLOW_DISK_PORT, useValue: flowDisk },
+      { provide: SKILL_DISK_PORT, useValue: skillDisk },
+      { provide: HOOK_RECEIVER_PORT, useValue: receiver },
+    ],
+  });
+  const repo = await bed.addRepo({ root: FLOW_BED_ROOT, userName: "Ada" });
+  return { ...bed, flowDisk, skillDisk, receiver, repoId: repo.id };
+}
+
+export function fakeFlowDiskOf(
+  app: INestApplicationContext,
+): FakeFlowDiskAdapter {
+  const disk = app.get<symbol, unknown>(FLOW_DISK_PORT, { strict: false });
+  if (!(disk instanceof FakeFlowDiskAdapter)) {
+    throw new TypeError("the app does not run the fake flow disk");
+  }
+  return disk;
+}
+
+export async function createFlowTask(
+  bed: FlowBed,
+  props: Omit<CreateTaskProps, "repoId">,
+): Promise<void> {
+  await bed.commands.execute(
+    new CreateTaskCommand({ ...props, repoId: bed.repoId }),
+  );
+}
+
+export function addFlowSession(
+  bed: FlowBed,
+  props: AddSessionProps,
+): Promise<SessionView> {
+  return bed.commands.execute(new AddSessionCommand(props));
+}

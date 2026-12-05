@@ -23,7 +23,9 @@ import {
 } from "~/components/ui/prompt-field";
 import { pathsOf, withPaths } from "~/features/new-task/lib/dropped-paths";
 import {
-  matching,
+  type MenuFlow,
+  type MenuRow,
+  menuOf,
   type PromptEdit,
   type Segment,
   segmentsOf,
@@ -39,6 +41,7 @@ type PromptFieldProps = {
   value: string;
   onChange: (value: string) => void;
   skills: readonly Skill[];
+  flows: readonly MenuFlow[];
   onListOpen: () => void;
   pathOfFile: PathOfFile;
   onNoPath: () => void;
@@ -63,6 +66,14 @@ const INSERT_HINT = (
     to insert
   </>
 );
+
+function descriptionOf(row: MenuRow): string | null {
+  if (row.kind === "skill") {
+    return row.description;
+  }
+  const steps = `${row.stepCount} ${row.stepCount === 1 ? "step" : "steps"}`;
+  return row.description === null ? steps : `${row.description} · ${steps}`;
+}
 
 function carriesFiles(event: React.DragEvent): boolean {
   return event.dataTransfer.types.includes("Files");
@@ -115,6 +126,7 @@ export function PromptField({
   value,
   onChange,
   skills,
+  flows,
   onListOpen,
   pathOfFile,
   onNoPath,
@@ -130,12 +142,16 @@ export function PromptField({
 
   const token: SkillToken | null =
     caret.at === null ? null : tokenAt(value, caret.at);
-  const rows = token === null ? [] : matching(skills, token.typed);
+  const rows = menuOf({ flows, skills, token });
+  const flowRows = rows.filter((row) => row.kind === "flow").length;
   const open = caret.focused && rows.length > 0 && dismissedFor !== value;
   const active = rows.length === 0 ? 0 : highlighted % rows.length;
   const optionId = (index: number): string => `${listId}-option-${index}`;
   const segments = segmentsOf(value, {
-    names: new Set(skills.map((skill) => skill.name)),
+    names: new Set([
+      ...skills.map((skill) => skill.name),
+      ...flows.filter((flow) => flow.launchable).map((flow) => flow.name),
+    ]),
     token: open ? token : null,
   });
 
@@ -174,11 +190,11 @@ export function PromptField({
   };
 
   const insert = (index: number): void => {
-    const skill = rows[index];
-    if (token === null || skill === undefined) {
+    const row = rows[index];
+    if (token === null || row === undefined) {
       return;
     }
-    apply(withSkill(value, { token, name: skill.name }));
+    apply(withSkill(value, { token, name: row.name }));
   };
 
   const onDragOver = (event: React.DragEvent): void => {
@@ -271,29 +287,42 @@ export function PromptField({
         onKeyDown={onKeyDown}
       />
       {open ? (
-        <PromptFieldList id={listId} aria-label="Skills">
-          <PromptFieldListHeader
-            title="Skills"
-            source=".claude/skills/"
-            hint={INSERT_HINT}
-          />
-          {rows.map((skill, index) => (
-            <PromptFieldOption
-              key={skill.name}
-              id={optionId(index)}
-              label={`${SKILL_PREFIX}${skill.name}`}
-              description={skill.description}
-              selected={index === active}
-              onMouseMove={(event) => {
-                if (event.movementX !== 0 || event.movementY !== 0) {
-                  setHighlighted(index);
-                }
-              }}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                insert(index);
-              }}
-            />
+        <PromptFieldList
+          id={listId}
+          aria-label={flowRows > 0 ? "Flows and skills" : "Skills"}
+        >
+          {rows.map((row, index) => (
+            <Fragment key={`${row.kind}:${row.name}`}>
+              {index === 0 && row.kind === "flow" ? (
+                <PromptFieldListHeader title="Flows" hint={INSERT_HINT} />
+              ) : null}
+              {index === flowRows && row.kind === "skill" ? (
+                flowRows > 0 ? (
+                  <PromptFieldListHeader title="Skills" />
+                ) : (
+                  <PromptFieldListHeader
+                    title="Skills"
+                    source=".claude/skills/"
+                    hint={INSERT_HINT}
+                  />
+                )
+              ) : null}
+              <PromptFieldOption
+                id={optionId(index)}
+                label={`${SKILL_PREFIX}${row.name}`}
+                description={descriptionOf(row)}
+                selected={index === active}
+                onMouseMove={(event) => {
+                  if (event.movementX !== 0 || event.movementY !== 0) {
+                    setHighlighted(index);
+                  }
+                }}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  insert(index);
+                }}
+              />
+            </Fragment>
           ))}
         </PromptFieldList>
       ) : null}
