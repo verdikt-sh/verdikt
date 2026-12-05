@@ -38,6 +38,10 @@ const STORED: Preferences = {
   effort: "high",
   permissionMode: "ask",
   fastMode: false,
+  notifyReplyFinished: true,
+  notifyNeedsYou: true,
+  notifyComments: true,
+  notificationSound: true,
 };
 
 let queryClient: QueryClient;

@@ -1,0 +1,468 @@
+import type { TaskList } from "@repo/sdk";
+import type { Notification, NotificationTarget } from "@repo/sdk/notification";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { resetStores } from "~/__tests__/resettable-stores";
+import { BANNER_DURATION_MS } from "~/features/notifications/components/notification-banner";
+import { NotificationBannersContainer } from "~/features/notifications/notification-banners.container";
+import { useRequestedThread } from "~/hooks/use-comment-view";
+import { taskListQuery } from "~/lib/host-queries";
+
+const TASK = "0196a3c0-0000-7000-8000-000000000001";
+const SESSION = "0196a3c0-0000-7000-8000-000000000002";
+const OTHER_SESSION = "0196a3c0-0000-7000-8000-000000000003";
+const THREAD = "0196a3c0-0000-7000-8000-000000000004";
+const PATH = "docs/plan.md";
+
+const host = vi.hoisted(() => ({
+  listener: null as ((notification: Notification) => void) | null,
+}));
+
+const chime = vi.hoisted(() => ({ play: vi.fn<() => void>() }));
+
+vi.mock("zustand", () => import("~/__tests__/resettable-stores"));
+
+vi.mock("~/features/notifications/lib/chime", () => ({
+  playChime: chime.play,
+}));
+
+vi.mock("~/lib/host", async () => {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost(
+    {},
+    {
+      onNotification: (listener) => {
+        host.listener = listener;
+        return () => {
+          host.listener = null;
+        };
+      },
+    },
+  );
+});
+
+const SESSION_TARGET: NotificationTarget = {
+  kind: "session",
+  taskId: TASK,
+  sessionId: SESSION,
+};
+
+const THREAD_TARGET: NotificationTarget = {
+  kind: "thread",
+  taskId: TASK,
+  memberTask: false,
+  path: PATH,
+  threadId: THREAD,
+};
+
+let next = 0;
+
+function notification(overrides: Partial<Notification> = {}): Notification {
+  next += 1;
+  return {
+    id: `notification-${next}`,
+    kind: "reply-finished",
+    title: `Reply ${next} finished`,
+    subtitle: "Refactor the sync engine",
+    body: "",
+    target: SESSION_TARGET,
+    sound: true,
+    ...overrides,
+  };
+}
+
+function arrive(sent: Notification): void {
+  act(() => {
+    host.listener?.(sent);
+  });
+}
+
+function taskList(sessions: readonly string[]): TaskList {
+  return {
+    tasks: [
+      {
+        id: TASK,
+        title: "Sync",
+        pinned: false,
+        pickedUp: null,
+        sessions: sessions.map((id) => ({
+          id,
+          title: "Session",
+          status: "idle",
+          markedUnread: false,
+          state: "open",
+          lastActiveAt: "2026-12-01T10:00:00.000Z",
+        })),
+        repoName: "verdikt",
+        branch: null,
+        worktree: { status: "none" },
+        state: "open",
+      },
+    ],
+  } as unknown as TaskList;
+}
+
+function RequestedThread() {
+  return <output>{useRequestedThread(TASK, PATH) ?? "none"}</output>;
+}
+
+async function renderBanners(at = "/") {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const root = createRootRoute({
+    component: () => (
+      <>
+        <input aria-label="Prompt" />
+        <RequestedThread />
+        <NotificationBannersContainer />
+        <Outlet />
+      </>
+    ),
+  });
+  const page = (path: string) =>
+    createRoute({ getParentRoute: () => root, path, component: () => null });
+  const router = createRouter({
+    routeTree: root.addChildren([
+      page("/"),
+      page("/tasks/$taskId"),
+      page("/tasks/$taskId/sessions/$sessionId"),
+      page("/board/tasks/$taskId"),
+    ]),
+    history: createMemoryHistory({ initialEntries: [at] }),
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("textbox", { name: "Prompt" });
+  act(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  return { router, queryClient };
+}
+
+function banner(name: string) {
+  return screen.getByRole("group", { name });
+}
+
+function stack() {
+  return screen.getByRole("region", { name: "Notifications" });
+}
+
+function advance(ms: number): void {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+
+beforeEach(() => {
+  resetStores();
+  chime.play.mockReset();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it("shows the title, the subtitle and the action of each kind", async () => {
+  await renderBanners();
+
+  arrive(notification({ title: "Done", kind: "reply-finished" }));
+  arrive(notification({ title: "Needs you", kind: "needs-you" }));
+  arrive(
+    notification({ title: "Comment", kind: "comment", target: THREAD_TARGET }),
+  );
+  fireEvent.mouseEnter(stack());
+
+  expect(banner("Done")).toHaveTextContent("Refactor the sync engine");
+  expect(banner("Done")).toHaveTextContent("Open session");
+  expect(banner("Needs you")).toHaveTextContent("Review");
+  expect(banner("Comment")).toHaveTextContent("Open thread");
+});
+
+it("closes a banner after 5 seconds in a focused window", async () => {
+  await renderBanners();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+
+  arrive(notification({ title: "Done" }));
+  advance(BANNER_DURATION_MS - 1);
+  expect(banner("Done")).toBeInTheDocument();
+  advance(1);
+
+  expect(screen.queryByRole("group", { name: "Done" })).not.toBeInTheDocument();
+});
+
+it("holds the countdown while the window is in the background, then resumes where it stopped", async () => {
+  await renderBanners();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+
+  arrive(notification({ title: "Done" }));
+  advance(2000);
+  act(() => {
+    window.dispatchEvent(new Event("blur"));
+  });
+  advance(60_000);
+  expect(banner("Done")).toBeInTheDocument();
+
+  act(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  advance(BANNER_DURATION_MS - 2000 - 1);
+  expect(banner("Done")).toBeInTheDocument();
+  advance(1);
+  expect(screen.queryByRole("group", { name: "Done" })).not.toBeInTheDocument();
+});
+
+it("holds the countdown while the pointer rests on the banners", async () => {
+  await renderBanners();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+
+  arrive(notification({ title: "Done" }));
+  advance(3000);
+  fireEvent.mouseEnter(stack());
+  advance(60_000);
+  expect(banner("Done")).toBeInTheDocument();
+
+  fireEvent.mouseLeave(stack());
+  advance(BANNER_DURATION_MS - 3000);
+  expect(screen.queryByRole("group", { name: "Done" })).not.toBeInTheDocument();
+});
+
+it("piles at most three banners, shows only the newest until hovered, then all of them", async () => {
+  await renderBanners();
+
+  for (const title of ["First", "Second", "Third", "Fourth"]) {
+    arrive(notification({ title }));
+  }
+
+  expect(screen.getAllByRole("group")).toHaveLength(1);
+  expect(banner("Fourth")).toBeInTheDocument();
+
+  fireEvent.mouseEnter(stack());
+
+  expect(
+    screen
+      .getAllByRole("group")
+      .map((group) => group.getAttribute("aria-label")),
+  ).toEqual(["Fourth", "Third", "Second"]);
+});
+
+it("shows one banner per event, even for the same session", async () => {
+  await renderBanners();
+
+  arrive(notification({ title: "Done" }));
+  arrive(notification({ title: "Needs you", kind: "needs-you" }));
+  fireEvent.mouseEnter(stack());
+
+  expect(screen.getAllByRole("group")).toHaveLength(2);
+});
+
+it("closes a banner with its round × button without opening the session", async () => {
+  const { router } = await renderBanners();
+  arrive(notification({ title: "Done" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+  expect(screen.queryByRole("group", { name: "Done" })).not.toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/");
+});
+
+it("opens the session from the banner, and closes it", async () => {
+  const { router } = await renderBanners();
+  arrive(notification({ title: "Done" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Open session" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK}/sessions/${SESSION}`,
+    );
+  });
+  expect(screen.queryByRole("group", { name: "Done" })).not.toBeInTheDocument();
+});
+
+it("opens a thread's document in the task's panel and asks the reader for the thread", async () => {
+  const { router } = await renderBanners();
+  arrive(
+    notification({ title: "Comment", kind: "comment", target: THREAD_TARGET }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Open thread" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(`/tasks/${TASK}`);
+  });
+  expect(router.state.location.search).toMatchObject({ doc: PATH });
+  expect(screen.getByRole("status")).toHaveTextContent(THREAD);
+});
+
+it("opens a thread of a member's task on the board", async () => {
+  const { router } = await renderBanners();
+  arrive(
+    notification({
+      title: "Comment",
+      kind: "comment",
+      target: { ...THREAD_TARGET, memberTask: true },
+    }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Open thread" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(`/board/tasks/${TASK}`);
+  });
+  expect(router.state.location.search).toMatchObject({ doc: PATH });
+});
+
+it("never takes the focus from where the user types", async () => {
+  await renderBanners();
+  const prompt = screen.getByRole("textbox", { name: "Prompt" });
+  prompt.focus();
+
+  arrive(notification({ title: "Done" }));
+
+  expect(prompt).toHaveFocus();
+  expect(
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Open session" })),
+  ).toBe(false);
+  expect(
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Dismiss" })),
+  ).toBe(false);
+});
+
+it("closes on Escape only when the focus is inside it, and keeps the key from the page", async () => {
+  await renderBanners();
+  const pageEscape = vi.fn<(event: KeyboardEvent) => void>();
+  window.addEventListener("keydown", pageEscape);
+  arrive(notification({ title: "Done" }));
+
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Prompt" }), {
+    key: "Escape",
+  });
+  expect(banner("Done")).toBeInTheDocument();
+  expect(pageEscape).toHaveBeenCalledOnce();
+
+  fireEvent.keyDown(screen.getByRole("button", { name: "Open session" }), {
+    key: "Escape",
+  });
+
+  expect(screen.queryByRole("group", { name: "Done" })).not.toBeInTheDocument();
+  expect(pageEscape).toHaveBeenCalledOnce();
+  window.removeEventListener("keydown", pageEscape);
+});
+
+it("shows nothing and stays silent for the session on screen", async () => {
+  await renderBanners(`/tasks/${TASK}/sessions/${SESSION}`);
+
+  arrive(notification({ title: "Done" }));
+
+  expect(screen.queryByRole("group", { name: "Done" })).not.toBeInTheDocument();
+  expect(chime.play).not.toHaveBeenCalled();
+});
+
+it("still shows a banner for another session of the same task", async () => {
+  await renderBanners(`/tasks/${TASK}/sessions/${OTHER_SESSION}`);
+
+  arrive(notification({ title: "Done" }));
+
+  expect(banner("Done")).toBeInTheDocument();
+});
+
+it("shows nothing for a comment on the document open in the panel", async () => {
+  await renderBanners(
+    `/tasks/${TASK}/sessions/${SESSION}?doc=${encodeURIComponent(JSON.stringify(PATH))}`,
+  );
+
+  arrive(
+    notification({ title: "Comment", kind: "comment", target: THREAD_TARGET }),
+  );
+
+  expect(
+    screen.queryByRole("group", { name: "Comment" }),
+  ).not.toBeInTheDocument();
+});
+
+it("closes when its session is opened another way", async () => {
+  const { router } = await renderBanners();
+  arrive(notification({ title: "Done" }));
+
+  await act(() =>
+    router.navigate({
+      to: "/tasks/$taskId/sessions/$sessionId",
+      params: { taskId: TASK, sessionId: SESSION },
+    }),
+  );
+
+  expect(screen.queryByRole("group", { name: "Done" })).not.toBeInTheDocument();
+});
+
+it("closes when its session is archived or deleted", async () => {
+  const { queryClient } = await renderBanners();
+  act(() => {
+    queryClient.setQueryData(taskListQuery().queryKey, taskList([SESSION]));
+  });
+  arrive(notification({ title: "Done" }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(banner("Done")).toBeInTheDocument();
+
+  act(() => {
+    queryClient.setQueryData(
+      taskListQuery().queryKey,
+      taskList([OTHER_SESSION]),
+    );
+  });
+
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByRole("group", { name: "Done" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+it("closes a comment's banner when its task is archived or deleted", async () => {
+  const { queryClient } = await renderBanners();
+  arrive(
+    notification({ title: "Comment", kind: "comment", target: THREAD_TARGET }),
+  );
+
+  act(() => {
+    queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
+  });
+
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByRole("group", { name: "Comment" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+it("chimes for each notification main lets sound, and leaves the burst to main", async () => {
+  await renderBanners();
+
+  arrive(notification({ title: "First" }));
+  arrive(notification({ title: "Second", sound: false }));
+  arrive(notification({ title: "Third" }));
+
+  expect(chime.play).toHaveBeenCalledTimes(2);
+});
+
+it("stays silent when the notification asks for no sound", async () => {
+  await renderBanners();
+
+  arrive(notification({ title: "Done", sound: false }));
+
+  expect(banner("Done")).toBeInTheDocument();
+  expect(chime.play).not.toHaveBeenCalled();
+});

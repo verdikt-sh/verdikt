@@ -10,6 +10,7 @@ import {
   HOST_PORT_MESSAGE,
   HOST_PORT_REQUEST,
   HOST_RESTART_REQUEST,
+  NOTIFICATION_MESSAGE,
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
@@ -67,6 +68,10 @@ ipcRenderer.on(HOST_LOST_MESSAGE, () => {
 
 ipcRenderer.on(SHORTCUT_MESSAGE, (_event, shortcut: unknown) => {
   window.postMessage({ type: SHORTCUT_MESSAGE, shortcut }, "*");
+});
+
+ipcRenderer.on(NOTIFICATION_MESSAGE, (_event, notification: unknown) => {
+  window.postMessage({ type: NOTIFICATION_MESSAGE, notification }, "*");
 });
 
 ipcRenderer.on(APP_LINK_MESSAGE, (_event, link: unknown) => {

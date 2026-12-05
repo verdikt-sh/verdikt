@@ -27,6 +27,12 @@ export function taskListQuery() {
   return orpc.task.list.queryOptions();
 }
 
+export function notificationPermissionQuery() {
+  return orpc.notification.permission.queryOptions({
+    refetchOnWindowFocus: "always",
+  });
+}
+
 export function archivedQuery() {
   return orpc.task.archived.queryOptions({
     staleTime: Infinity,

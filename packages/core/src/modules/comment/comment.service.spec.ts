@@ -1,3 +1,4 @@
+import { ofType } from "@nestjs/cqrs";
 import {
   type SyncOutbox,
   syncOutboxNamed,
@@ -10,6 +11,7 @@ import {
   COMMENT_DB,
   type CommentDb,
 } from "@repo/core/modules/comment/database/comment.tables";
+import { CommentsPulledEvent } from "@repo/core/modules/comment/domain/comment-thread/comments-pulled.event";
 import {
   bootComments,
   COMMENT_TASK_ID,
@@ -186,6 +188,7 @@ describe("CommentService", () => {
     await comments.applyRemote({
       orgId: org,
       owner: "0190a3c2-7b1e-7c00-8000-0000000000e1",
+      reached: 0,
       threads: [pulledThread({ threadId: id(40), taskId: COMMENT_TASK_ID })],
       comments: [],
       places: sharedTasks([COMMENT_TASK_ID]),
@@ -220,8 +223,14 @@ describe("CommentService", () => {
       await comments.applyRemote({
         orgId: ORG,
         owner: ME,
+        reached: 0,
         threads: [pulledThread({ threadId: id(10), taskId: COMMENT_TASK_ID })],
-        comments: [pulledComment({ commentId: id(11), threadId: id(10) })],
+        comments: [
+          {
+            seq: 11,
+            row: pulledComment({ commentId: id(11), threadId: id(10) }),
+          },
+        ],
         places: sharedTasks([COMMENT_TASK_ID]),
       });
     }
@@ -328,6 +337,7 @@ describe("CommentService", () => {
         comments.applyRemote({
           orgId: "org",
           owner: "someone",
+          reached: 0,
           threads: [
             pulledThread({ threadId: id(10), taskId: COMMENT_TASK_ID }),
             pulledThread({ threadId: id(20), taskId: OTHER_TASK_ID }),
@@ -338,9 +348,15 @@ describe("CommentService", () => {
             }),
           ],
           comments: [
-            pulledComment({ commentId: id(11), threadId: id(10) }),
-            pulledComment({ commentId: id(21), threadId: id(20) }),
-            { id: id(12) },
+            {
+              seq: 11,
+              row: pulledComment({ commentId: id(11), threadId: id(10) }),
+            },
+            {
+              seq: 21,
+              row: pulledComment({ commentId: id(21), threadId: id(20) }),
+            },
+            { seq: 12, row: { id: id(12) } },
           ],
           places: sharedTasks([COMMENT_TASK_ID]),
         }),
@@ -353,8 +369,14 @@ describe("CommentService", () => {
       const remote = {
         orgId: "org",
         owner: "someone",
+        reached: 0,
         threads: [pulledThread({ threadId: id(10), taskId: COMMENT_TASK_ID })],
-        comments: [pulledComment({ commentId: id(11), threadId: id(10) })],
+        comments: [
+          {
+            seq: 11,
+            row: pulledComment({ commentId: id(11), threadId: id(10) }),
+          },
+        ],
         places: sharedTasks([COMMENT_TASK_ID]),
       };
       await comments.applyRemote(remote);
@@ -363,20 +385,75 @@ describe("CommentService", () => {
         ...remote,
         threads: [],
         comments: [
-          pulledComment({ commentId: id(12), threadId: id(10) }),
-          pulledComment({ commentId: id(41), threadId: id(40) }),
+          {
+            seq: 12,
+            row: pulledComment({ commentId: id(12), threadId: id(10) }),
+          },
+          {
+            seq: 41,
+            row: pulledComment({ commentId: id(41), threadId: id(40) }),
+          },
         ],
       });
 
       await expect(comments.count(BOTH_TASKS)).resolves.toBe(2);
     });
 
+    it("says which comments arrived on this device in the page, with the page's reached seq, and nothing again for a replayed page", async () => {
+      await outbox("comment.save").open("org");
+      const pulledPages: CommentsPulledEvent[] = [];
+      bed.events.pipe(ofType(CommentsPulledEvent)).subscribe((event) => {
+        pulledPages.push(event);
+      });
+      const page = {
+        orgId: "org",
+        owner: "me",
+        reached: 40,
+        threads: [pulledThread({ threadId: id(10), taskId: COMMENT_TASK_ID })],
+        comments: [
+          {
+            seq: 31,
+            row: pulledComment({ commentId: id(11), threadId: id(10) }),
+          },
+        ],
+        places: sharedTasks([COMMENT_TASK_ID]),
+      };
+
+      await comments.applyRemote(page);
+      await comments.applyRemote(page);
+
+      expect(pulledPages).toEqual([
+        new CommentsPulledEvent("org", 40, [
+          {
+            commentId: id(11),
+            threadId: id(10),
+            taskId: COMMENT_TASK_ID,
+            path: PATH,
+            author: "someone",
+            body: "Written on the other Mac",
+            isReply: false,
+            iWroteInThread: false,
+            documentMine: true,
+            memberTask: false,
+            seq: 31,
+          },
+        ]),
+        new CommentsPulledEvent("org", 40, []),
+      ]);
+    });
+
     it("says in the log each pulled row it skips because its task or its thread is not on this device", async () => {
       await comments.applyRemote({
         orgId: "org",
         owner: "someone",
+        reached: 0,
         threads: [pulledThread({ threadId: id(20), taskId: OTHER_TASK_ID })],
-        comments: [pulledComment({ commentId: id(41), threadId: id(40) })],
+        comments: [
+          {
+            seq: 41,
+            row: pulledComment({ commentId: id(41), threadId: id(40) }),
+          },
+        ],
         places: sharedTasks([COMMENT_TASK_ID]),
       });
 

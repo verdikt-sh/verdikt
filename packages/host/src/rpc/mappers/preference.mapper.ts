@@ -22,6 +22,10 @@ export function toPreferences(
     effort: preferences.effort,
     permissionMode: preferences.permissionMode,
     fastMode: preferences.fastMode,
+    notifyReplyFinished: preferences.notifyReplyFinished,
+    notifyNeedsYou: preferences.notifyNeedsYou,
+    notifyComments: preferences.notifyComments,
+    notificationSound: preferences.notificationSound,
   };
 }
 

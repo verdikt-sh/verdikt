@@ -1,0 +1,35 @@
+# Notification
+
+Notification is how the host tells the user, in the window or through the system, that a session finished a reply, that a session needs them, or that a member commented on their work, and which of these the user wants to hear about.
+
+`SessionNotificationService` handles the session module's `SessionReplyFinishedEvent` and `SessionInputNeededEvent`, and `CommentNotificationService` the comment module's `CommentsPulledEvent`. Each reads the user's toggles through `PreferenceService` (`notifyReplyFinished`, `notifyNeedsYou`, `notifyComments`, `notificationSound`) and says nothing for a kind turned off, so the host filters what reaches the main process (ADR-0155). `NotificationTextDomainService` writes the title, subtitle and body of each **Notification**, from the session's and the task's titles, which `SessionService.titleOf`, `TaskService.titleOf` and, for a **Member task**, `TeamService.titleOf` answer, and from the author's name in `ServerService.memberNames()`. `NotificationDeliveryService` hands each one to the **Notifier**, and logs a delivery that fails without failing the event. A **Finished reply** is announced only after the session stayed quiet after its Stop (ADR-0157). A comment is told once: `CommentNotificationService` keeps one **Notified comment cursor** per organisation and tells only the comments past it, of a document of the user or of a thread they wrote in, in the order the server numbered them; the first pull of an organisation only sets the cursor, and it never goes back (ADR-0154). The **Notifier** is the `NotifierPort`: `DelegatedNotifierAdapter` hands every call to the delegates the host passes to `CoreNotificationModule.forRoot`, which the host's `NotificationChannel` carries to the main process as `HOST_NOTIFY`, and `FakeNotifierAdapter` keeps them for the tests. `NotificationService` answers the **Notification permission**, sends a test notification and opens the system's notification settings on macOS, which `GetNotificationPermissionQuery`, `TestNotificationCommand` and `OpenNotificationSettingsCommand` expose to the page.
+
+## Language
+
+**Notification**:
+One message Verdikt gives the user for a finished reply, a session that needs them or a comment, with the **Notification target** a click opens: a **Notification banner** while the window is in front, else a **System notification**.
+_Avoid_: alert, poke
+
+**System notification**:
+How a **Notification** shows outside the window: through macOS's Notification Center, or through the desktop's notification server on Linux, a click on it bringing Verdikt to the front (ADR-0156).
+_Avoid_: native notification, OS notification, macOS notification
+
+**Notification banner**:
+How a **Notification** shows inside the window, at its top right, while the window is in front and its **Notification target** is not already on screen.
+_Avoid_: toast, in-app notification, snackbar
+
+**Notifier**:
+What shows a **Notification** on this device, as a **Notification banner** or a **System notification**, and tells the **Notification permission**; in the app, the main process, which also drops an id it already showed and keeps one sound per burst (ADR-0155).
+_Avoid_: notification center, push service
+
+**Notification permission**:
+Whether the system lets Verdikt show its **System notifications**: unknown until one was shown, allowed or blocked, blocked from the start on a Linux without libnotify (ADR-0156).
+_Avoid_: notification access, authorisation
+
+**Notification target**:
+The session, or the comment thread of a document, a click on a **Notification** opens.
+_Avoid_: deep link, destination, action
+
+**Notified comment cursor**:
+The highest number the server gave a comment this device already took into account for its notifications, one per organisation, which only moves forward (ADR-0154).
+_Avoid_: last notified comment, seen cursor, notification watermark

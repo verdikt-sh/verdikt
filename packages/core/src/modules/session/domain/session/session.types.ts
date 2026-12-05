@@ -61,6 +61,13 @@ export interface HookFacts {
   writtenFile: string | null;
 }
 
+export const SESSION_ASKS = ["permission", "answer"] as const;
+
+export interface SessionAsk {
+  ask: (typeof SESSION_ASKS)[number];
+  request: string;
+}
+
 export interface SessionExit {
   code: number | null;
   signal: string | null;

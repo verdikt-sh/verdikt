@@ -76,6 +76,10 @@ export interface PreferenceValues {
   effort: Effort;
   permissionMode: PermissionMode;
   fastMode: boolean;
+  notifyReplyFinished: boolean;
+  notifyNeedsYou: boolean;
+  notifyComments: boolean;
+  notificationSound: boolean;
 }
 
 export type PreferenceName = keyof PreferenceValues;
@@ -124,6 +128,10 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   effort: new PreferenceDefinition(effortSchema, "high"),
   permissionMode: new PreferenceDefinition(permissionModeSchema, "own"),
   fastMode: new PreferenceDefinition(z.boolean(), false),
+  notifyReplyFinished: new PreferenceDefinition(z.boolean(), true),
+  notifyNeedsYou: new PreferenceDefinition(z.boolean(), true),
+  notifyComments: new PreferenceDefinition(z.boolean(), true),
+  notificationSound: new PreferenceDefinition(z.boolean(), true),
 };
 
 export const PREFERENCE_NAMES: readonly PreferenceName[] =

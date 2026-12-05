@@ -9,6 +9,7 @@ import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { CommentThreadRepository } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository";
 import { COMMENT_THREAD_REPOSITORY } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
 import { COMMENT_DB } from "@repo/core/modules/comment/database/comment.tables";
+import { CommentArrivalDomainService } from "@repo/core/modules/comment/domain/services/comment-arrival/comment-arrival.domain-service";
 import { CountOpenCommentThreadsQueryHandler } from "@repo/core/modules/comment/queries/count-open-comment-threads/count-open-comment-threads.query-handler";
 import { GetCommentAuthorQueryHandler } from "@repo/core/modules/comment/queries/get-comment-author/get-comment-author.query-handler";
 import { ListCommentThreadsQueryHandler } from "@repo/core/modules/comment/queries/list-comment-threads/list-comment-threads.query-handler";
@@ -32,6 +33,7 @@ import { CorePreferenceModule } from "@repo/core/modules/preference/preference.m
     CommentOutboxService,
     CommentResolutionOutboxService,
     CommentCountService,
+    CommentArrivalDomainService,
     ListCommentThreadsQueryHandler,
     GetCommentAuthorQueryHandler,
     CreateCommentThreadCommandHandler,

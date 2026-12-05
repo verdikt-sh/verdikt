@@ -12,6 +12,7 @@ import {
   HOST_PORT_MESSAGE,
   HOST_PORT_REQUEST,
   HOST_RESTART_REQUEST,
+  NOTIFICATION_MESSAGE,
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
@@ -704,6 +705,65 @@ describe("ElectronHostConnection shortcuts", () => {
       { id: "toggle-sidebar", index: 0 },
       createFakeWindow().window,
     );
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+function postNotification(
+  fake: FakeWindow,
+  notification: unknown,
+  source: Window = fake.window,
+): void {
+  const event = toMessageEvent({
+    source,
+    data: { type: NOTIFICATION_MESSAGE, notification },
+    ports: [],
+  });
+  for (const listener of fake.listeners) {
+    listener(event);
+  }
+}
+
+const NOTIFICATION = {
+  id: "reply-finished:0190a6e0-0000-7000-8000-000000000002:1",
+  kind: "reply-finished",
+  title: "Fix login finished",
+  subtitle: "Sign-in flow",
+  body: "I changed the redirect after sign-in.",
+  target: {
+    kind: "session",
+    taskId: "0190a6e0-0000-7000-8000-000000000001",
+    sessionId: "0190a6e0-0000-7000-8000-000000000002",
+  },
+  sound: true,
+} as const;
+
+describe("ElectronHostConnection notifications", () => {
+  it("passes a notification the window was handed to its listeners until they unsubscribe", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    const listener = vi.fn();
+    const unsubscribe = connection.onNotification(listener);
+
+    postNotification(fake, NOTIFICATION);
+    unsubscribe();
+    postNotification(fake, NOTIFICATION);
+
+    expect(listener).toHaveBeenCalledExactlyOnceWith(NOTIFICATION);
+  });
+
+  it("refuses a malformed notification and one from another source", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    const listener = vi.fn();
+    connection.onNotification(listener);
+
+    postNotification(fake, { ...NOTIFICATION, kind: "launch-rockets" });
+    postNotification(fake, { ...NOTIFICATION, target: { kind: "session" } });
+    postNotification(fake, { ...NOTIFICATION, extra: true });
+    postNotification(fake, null);
+    postNotification(fake, NOTIFICATION, createFakeWindow().window);
 
     expect(listener).not.toHaveBeenCalled();
   });

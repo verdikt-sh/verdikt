@@ -2,6 +2,7 @@ import { claudeCodeContract } from "./claude-code.contract.js";
 import { commentContract } from "./comment.contract.js";
 import { documentContract } from "./document.contract.js";
 import { exportContract } from "./export.contract.js";
+import { notificationContract } from "./notification.contract.js";
 import { openInContract } from "./open-in.contract.js";
 import { preferenceContract } from "./preference.contract.js";
 import { releaseContract } from "./release.contract.js";
@@ -12,14 +13,6 @@ import { sessionContract } from "./session.contract.js";
 import { skillContract } from "./skill.contract.js";
 import { syncContract } from "./sync.contract.js";
 import { systemContract } from "./system.contract.js";
-
-export {
-  newerReleaseSchema,
-  publishedReleaseSchema,
-  releaseContract,
-  type NewerRelease,
-  type PublishedRelease,
-} from "./release.contract.js";
 import { taskContract } from "./task.contract.js";
 import { teamContract } from "./team.contract.js";
 import { terminalContract } from "./terminal.contract.js";
@@ -42,9 +35,18 @@ export const hostContract = {
   comment: commentContract,
   export: exportContract,
   team: teamContract,
+  notification: notificationContract,
 };
 
 export type HostContract = typeof hostContract;
+
+export {
+  newerReleaseSchema,
+  publishedReleaseSchema,
+  releaseContract,
+  type NewerRelease,
+  type PublishedRelease,
+} from "./release.contract.js";
 
 export {
   hostInfoSchema,

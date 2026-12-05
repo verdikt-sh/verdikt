@@ -11,6 +11,7 @@ import {
   dialog,
   Menu,
   MessageChannelMain,
+  Notification,
   powerMonitor,
   safeStorage,
   session,
@@ -40,6 +41,7 @@ import {
 import { applyLaunchOverrides } from "./launch-overrides.js";
 import { startLogging } from "./logger.js";
 import { createMainWindow, showWindow } from "./main-window.js";
+import { Notifier } from "./notifier.js";
 import { PtyChannel, runsPtyProcess } from "./pty-channel.js";
 import { QuitBroker } from "./quit-broker.js";
 import { captureRendererLogs } from "./renderer-log.js";
@@ -51,6 +53,7 @@ import {
   enableSandboxForAllRenderers,
   guardWebContents,
   hardenSession,
+  openSystemSettings,
 } from "./security.js";
 import { shellEnvironmentMode } from "./shell-environment-mode.js";
 import { ShortcutBroker } from "./shortcut-broker.js";
@@ -316,6 +319,47 @@ function start(): void {
       mainWindow.focus();
     }
   };
+
+  if (underTest) {
+    Notification.prototype.show = (): void => {
+      logger.info("a system notification is kept off the screen under test");
+    };
+  }
+  const notifier = new Notifier({
+    window: () => mainWindow,
+    create: (options) => new Notification(options),
+    open: (target) => {
+      revealMainWindow();
+      if (target !== null) {
+        deepLinks.offer({ kind: "notification", target });
+      }
+    },
+    permissionChanged: (permission) => {
+      supervisor.notificationPermission(permission);
+    },
+    openSystemSettings,
+    bundleId: channel.appId,
+    platform: process.platform,
+    supported: Notification.isSupported(),
+    now: Date.now,
+    logger,
+  });
+  supervisor.onReady(() => {
+    supervisor.notificationPermission(notifier.permission());
+  });
+  supervisor.onNotify((notification) => {
+    notifier.notify(notification);
+  });
+  supervisor.onTestNotification((requestId) => {
+    void notifier.test().then((permission) => {
+      supervisor.notificationTested(requestId, permission);
+    });
+  });
+  supervisor.onOpenNotificationSettings(() => {
+    void notifier.openSystemSettings().catch((error: unknown) => {
+      logger.warn("could not open the notification settings", { err: error });
+    });
+  });
 
   const receiveDeepLink = (raw: string): void => {
     const link = parseDeepLink(raw, channel.name);

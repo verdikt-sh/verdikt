@@ -211,6 +211,10 @@ export class SessionService implements OnApplicationBootstrap {
     return this.prompts.firstPromptOf(taskId);
   }
 
+  public async titleOf(sessionId: string): Promise<string | null> {
+    return (await this.sessions.getById(sessionId))?.title ?? null;
+  }
+
   public async archived(): Promise<ArchivedSessionView[]> {
     return (await this.sessions.findArchived()).flatMap((session) =>
       session.archivedAt === null

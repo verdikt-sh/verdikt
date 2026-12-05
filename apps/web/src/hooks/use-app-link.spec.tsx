@@ -138,13 +138,25 @@ function openApp() {
     path: "/board/tasks/$taskId",
     component: () => <p>A member's task</p>,
   });
+  const session = createRoute({
+    getParentRoute: () => root,
+    path: "/tasks/$taskId/sessions/$sessionId",
+    component: () => <p>My session</p>,
+  });
   const organization = createRoute({
     getParentRoute: () => root,
     path: "/settings/organization",
     component: () => <p>Settings › Organization</p>,
   });
   const router = createRouter({
-    routeTree: root.addChildren([app, join, task, memberTask, organization]),
+    routeTree: root.addChildren([
+      app,
+      join,
+      task,
+      session,
+      memberTask,
+      organization,
+    ]),
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   render(
@@ -293,5 +305,46 @@ describe("a document link", () => {
       expect(host.notify).toHaveBeenCalledExactlyOnceWith("DOC_LINK.NOT_FOUND");
     });
     expect(screen.getByText("The app")).toBeInTheDocument();
+  });
+});
+
+describe("a notification's link", () => {
+  const SESSION = "0192f0a1-7c3e-7b2a-9c1d-3e4f5a6b7c90";
+  const THREAD = "0192f0a1-7c3e-7b2a-9c1d-3e4f5a6b7c91";
+
+  it("opens the session a notification was about", async () => {
+    const { router } = openApp();
+    await screen.findByText("The app");
+
+    receive({
+      kind: "notification",
+      target: { kind: "session", taskId: MINE, sessionId: SESSION },
+    });
+
+    expect(await screen.findByText("My session")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${MINE}/sessions/${SESSION}`,
+    );
+    expect(host.openAccessLink).not.toHaveBeenCalled();
+  });
+
+  it("opens the document of a commented thread, in a member's task too", async () => {
+    const { router } = openApp();
+    await screen.findByText("The app");
+
+    receive({
+      kind: "notification",
+      target: {
+        kind: "thread",
+        taskId: ALANS,
+        memberTask: true,
+        path: PLAN,
+        threadId: THREAD,
+      },
+    });
+
+    expect(await screen.findByText("A member's task")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/board/tasks/${ALANS}`);
+    expect(router.state.location.search).toMatchObject({ doc: PLAN });
   });
 });

@@ -41,12 +41,6 @@ import {
   toSaveOpenInCommand,
 } from "@repo/host/rpc/mappers/open-in.mapper";
 import {
-  toGetPreferencesQuery,
-  toPreferenceDone,
-  toPreferences,
-  toSetPreferenceCommand,
-} from "@repo/host/rpc/mappers/preference.mapper";
-import {
   toFindNewerReleaseQuery,
   toNewerRelease,
 } from "@repo/host/rpc/mappers/release.mapper";
@@ -127,6 +121,8 @@ import {
   toResizeTerminalCommand,
   toTerminalDone,
 } from "@repo/host/rpc/mappers/terminal.mapper";
+import { notificationRouter } from "@repo/host/rpc/notification.router";
+import { preferenceRouter } from "@repo/host/rpc/preference.router";
 import { sessionRouter } from "@repo/host/rpc/session.router";
 import { syncRouter } from "@repo/host/rpc/sync.router";
 import { taskRestoreRouter } from "@repo/host/rpc/task-restore.router";
@@ -232,16 +228,8 @@ export const hostRouter = os.router({
     ),
   },
   sync: syncRouter,
-  preference: {
-    get: os.preference.get.handler(async ({ context }) =>
-      toPreferences(await context.queryBus.execute(toGetPreferencesQuery())),
-    ),
-    set: os.preference.set.handler(async ({ context, input }) =>
-      toPreferenceDone(
-        await context.commandBus.execute(toSetPreferenceCommand(input)),
-      ),
-    ),
-  },
+  notification: notificationRouter,
+  preference: preferenceRouter,
   openIn: {
     list: os.openIn.list.handler(async ({ context }) =>
       toOpenInList(await context.queryBus.execute(toListOpenInQuery())),

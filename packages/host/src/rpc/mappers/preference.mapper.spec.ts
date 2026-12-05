@@ -46,6 +46,10 @@ it("passes every preference through both ways", () => {
     effort: "max",
     permissionMode: "accept-edits",
     fastMode: true,
+    notifyReplyFinished: true,
+    notifyNeedsYou: false,
+    notifyComments: true,
+    notificationSound: false,
   } as const;
 
   expect(toPreferences(preferences)).toEqual(preferences);
@@ -58,6 +62,10 @@ it("passes every preference through both ways", () => {
     { name: "effort", value: "low" },
     { name: "permissionMode", value: "full-access" },
     { name: "fastMode", value: true },
+    { name: "notifyReplyFinished", value: false },
+    { name: "notifyNeedsYou", value: true },
+    { name: "notifyComments", value: false },
+    { name: "notificationSound", value: true },
   ] satisfies SetPreferenceInput[]) {
     expect(toSetPreferenceCommand(input).props).toEqual(input);
   }

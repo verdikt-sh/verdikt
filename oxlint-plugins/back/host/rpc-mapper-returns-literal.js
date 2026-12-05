@@ -7,6 +7,15 @@ const functionTypes = new Set([
 ]);
 const coreMessage =
   /^@repo\/core\/modules\/[^/]+\/(queries|commands)\/([^/]+)\/\2\.(query|command)$/;
+const sdkContract = /^@repo\/sdk(\/[a-z-]+)?$/;
+const sdkHelpers = new Set([
+  "@repo/sdk/electron-bridge",
+  "@repo/sdk/electron-client",
+  "@repo/sdk/exception-codes",
+  "@repo/sdk/task-title",
+  "@repo/sdk/terminal-channel",
+  "@repo/sdk/uuid-v7",
+]);
 const casts = new Set([
   "TSAsExpression",
   "TSSatisfiesExpression",
@@ -20,12 +29,12 @@ export const rpcMapperReturnsLiteral = {
     type: "problem",
     docs: {
       description:
-        "Require every function of an rpc/mappers/*.mapper.ts to be either an input mapper that returns one new core message built from an object literal, or a response mapper that returns the @repo/sdk output type as one object literal, or null, built field by field.",
+        "Require every function of an rpc/mappers/*.mapper.ts to be either an input mapper that returns one new core message built from an object literal, or a response mapper that returns the output type of @repo/sdk, or of one of its contract entries such as @repo/sdk/notification, as one object literal, or null, built field by field.",
     },
     schema: [],
     messages: {
       notTyped:
-        "Annotate `{{name}}` with the type `@repo/sdk` infers from the procedure's output schema, as in `(info: GetHostInfoResponseDto): HostInfo`, so the compiler checks every field against the contract.",
+        "Annotate `{{name}}` with the type `@repo/sdk` (or its contract entry, such as `@repo/sdk/notification`) infers from the procedure's output schema, as in `(info: GetHostInfoResponseDto): HostInfo`, so the compiler checks every field against the contract.",
       notALiteral:
         "`{{name}}` returns one object literal, or `null`, written in a single `return`, after at most an `if (param === null) return null;` for a nullable output: a literal built field by field is the only shape where the compiler rejects a field the contract does not have. For a union output, write one mapper per member and pick the member in the literal of the mapper that calls them; to reuse the projection of another module, re-export its mapper from this file under an alias, as in `export { toFileRead as toTeamDocument } from ...`.",
       spread:
@@ -197,7 +206,8 @@ function returnsSdkType(returnType, imports) {
     return false;
   const binding = imports.get(type.typeName.name);
   return (
-    binding?.source === "@repo/sdk" &&
+    sdkContract.test(binding?.source ?? "") &&
+    !sdkHelpers.has(binding.source) &&
     binding.named &&
     (type.typeArguments ?? type.typeParameters) === undefined
   );
