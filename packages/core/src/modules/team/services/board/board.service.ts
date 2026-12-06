@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { leftOf } from "@repo/core/libs/async/versioned-stream";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import type {
   Board,
@@ -69,6 +70,7 @@ export class BoardService {
     @Inject(BOARD) private readonly source: BoardPort,
     @Inject(BOARD_PULSE) private readonly pulses: BoardPulsePort | null,
     private readonly server: ServerService,
+    private readonly preferences: PreferenceService,
     clock: ClockService,
   ) {
     this.#version = clock.now().getTime() * VERSIONS_PER_LAUNCH_MS;
@@ -199,8 +201,15 @@ export class BoardService {
     }
   }
 
+  public async membership(): ReturnType<ServerService["membership"]> {
+    const orgId = await this.server.shown(
+      await this.preferences.get("currentOrganisation"),
+    );
+    return orgId === null ? null : this.server.membership(orgId);
+  }
+
   private async viewer(): Promise<BoardViewer | null> {
-    const membership = await this.server.membership();
+    const membership = await this.membership();
     const viewer =
       membership === null
         ? null

@@ -68,8 +68,13 @@ export class FakeSyncSessionService extends SyncSessionService {
     this.scriptFile = scriptFile;
   }
 
-  public override async status(): Promise<SyncSessionStatus> {
-    const [status, script] = await Promise.all([super.status(), this.script()]);
+  public override async status(
+    orgId: string | null,
+  ): Promise<SyncSessionStatus> {
+    const [status, script] = await Promise.all([
+      super.status(orgId),
+      this.script(),
+    ]);
     return { ...status, played: script === null ? null : playedOf(script) };
   }
 

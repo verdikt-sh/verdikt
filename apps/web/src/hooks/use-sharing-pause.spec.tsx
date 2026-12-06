@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { SHOWING_NORTHWIND, serverWith } from "~/__tests__/server-state";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 
 const CONNECTION = {
@@ -19,7 +20,10 @@ const host = vi.hoisted(() => ({ get: vi.fn<() => Promise<unknown>>() }));
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const client = { server: { get: () => host.get() } };
+  const client = {
+    server: { get: () => host.get() },
+    preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
+  };
   return { orpc: createTanstackQueryUtils(client as never) };
 });
 
@@ -47,7 +51,7 @@ it("is not paused while the host has not said whether it is connected", () => {
 });
 
 it("is not paused while the app is solo", async () => {
-  host.get.mockResolvedValue({ connection: null });
+  host.get.mockResolvedValue(serverWith(null));
 
   const { result } = renderPause();
 
@@ -58,7 +62,7 @@ it("is not paused while the app is solo", async () => {
 });
 
 it("is not paused while the versions go together", async () => {
-  host.get.mockResolvedValue({ connection: CONNECTION });
+  host.get.mockResolvedValue(serverWith(CONNECTION));
 
   const { result } = renderPause();
 
@@ -69,16 +73,16 @@ it("is not paused while the versions go together", async () => {
 });
 
 it("pauses sharing with the organisation while the versions do not go together", async () => {
-  host.get.mockResolvedValue({
-    connection: {
+  host.get.mockResolvedValue(
+    serverWith({
       ...CONNECTION,
       incompatibility: {
         outdated: "server",
         version: "0.2.3",
         neededVersion: "0.3.0",
       },
-    },
-  });
+    }),
+  );
 
   const { result } = renderPause();
 

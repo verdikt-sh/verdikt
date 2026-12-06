@@ -88,16 +88,16 @@ test(
 
       await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
         const samPage = await openApp(sam, "light");
+        await connectAs(sam, samPage, server, MEMBER);
         const shared = await createTask(sam, samPage, TITLE);
         writeTaskDocument(shared.taskFolder, "plan.md", PLAN);
-        await connectAs(sam, samPage, server, MEMBER);
 
         await withApp(
           test.info().outputPath("me", "user-data"),
           async (me) => {
             const page = await openApp(me, "light");
-            const { repo } = await createTask(me, page, "Throttle the tokens");
             await connectAs(me, page, server, OWNER);
+            const { repo } = await createTask(me, page, "Throttle the tokens");
             await openBoard(page);
             await boardColumns(page)
               .nth(1)

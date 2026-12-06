@@ -29,6 +29,8 @@ import {
   type OpenThreadCounts,
 } from "@repo/core/modules/comment/services/comment-count/comment-count.service";
 import { CommentOutboxService } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.service";
+import type { CommentWriter } from "@repo/core/modules/comment/services/comment-relabel/comment-relabel.service";
+import { CommentRelabelService } from "@repo/core/modules/comment/services/comment-relabel/comment-relabel.service";
 import { CommentResolutionOutboxService } from "@repo/core/modules/comment/services/comment-resolution-outbox/comment-resolution-outbox.service";
 import { CommentThreadOutboxService } from "@repo/core/modules/comment/services/comment-thread-outbox/comment-thread-outbox.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -93,6 +95,7 @@ export class CommentService {
     private readonly counts: CommentCountService,
     private readonly clock: ClockService,
     private readonly arrivals: CommentArrivalDomainService,
+    private readonly relabel: CommentRelabelService,
     private readonly events: EventBus,
     logging: LoggingService,
   ) {
@@ -194,6 +197,10 @@ export class CommentService {
     return this.threads.forgetMemberTasks([...taskIds]);
   }
 
+  public leaveOrganisation(orgId: string, to: CommentWriter): Promise<void> {
+    return this.relabel.leaveOrganisation(orgId, to);
+  }
+
   public syncOutboxes(): readonly SyncOutbox[] {
     return [this.threadOutbox, this.commentOutbox, this.resolutions];
   }
@@ -228,7 +235,7 @@ export class CommentService {
 
   public async threadsOf(taskId: string): Promise<CommentThreadResponseDto[]> {
     const [naming, threads] = await Promise.all([
-      this.authors.naming(this.clock.now()),
+      this.authors.namingOfTask({ at: this.clock.now(), taskId }),
       this.threads.findByTask(taskId),
     ]);
     return threads.map((thread) => this.#mapper.toResponse(thread, naming));

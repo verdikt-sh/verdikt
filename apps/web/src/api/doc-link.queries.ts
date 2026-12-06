@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { connectionOf } from "~/hooks/use-current-connection";
 import {
   type DocLink,
   type DocLinkOutcome,
@@ -16,6 +17,7 @@ import {
 import { orpc } from "~/lib/host";
 import {
   memberTaskQuery,
+  preferencesQuery,
   serverQuery,
   taskListQuery,
 } from "~/lib/host-queries";
@@ -103,7 +105,11 @@ async function resolve(
   queryClient: QueryClient,
   link: DocLink,
 ): Promise<DocLinkOutcome> {
-  const { connection } = await queryClient.query(serverQuery());
+  const [server, preferences] = await Promise.all([
+    queryClient.query(serverQuery()),
+    queryClient.query(preferencesQuery()),
+  ]);
+  const connection = connectionOf(server, preferences.currentOrganisation);
   return refusalIn(link, connection) ?? search(queryClient, link);
 }
 
@@ -131,14 +137,19 @@ export function useDocLinkTarget(link: DocLink | null): DocLinkTarget | null {
     staleTime: Infinity,
     enabled: link !== null,
   });
-  const connection = server.data?.connection ?? null;
-  const refusal =
-    link === null || server.data === undefined
-      ? null
-      : refusalIn(link, connection);
+  const preferences = useQuery({
+    ...preferencesQuery(),
+    enabled: link !== null,
+  });
+  const loaded = server.data !== undefined && preferences.data !== undefined;
+  const connection = connectionOf(
+    server.data,
+    preferences.data?.currentOrganisation,
+  );
+  const refusal = link === null || !loaded ? null : refusalIn(link, connection);
   const searched = useQuery({
     ...searchQuery(link, connection),
-    enabled: server.data !== undefined && refusal === null,
+    enabled: loaded && refusal === null,
   });
   if (link === null) {
     return null;
@@ -146,7 +157,7 @@ export function useDocLinkTarget(link: DocLink | null): DocLinkTarget | null {
   if (refusal !== null) {
     return refusal.kind === "other-organisation" ? null : refusal;
   }
-  if (server.isError || searched.isError) {
+  if (server.isError || preferences.isError || searched.isError) {
     return "unreadable";
   }
   return searched.data ?? "pending";

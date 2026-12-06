@@ -1,6 +1,7 @@
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import type {
   DocumentUpload,
+  PokeListener,
   PullWindow,
   PushBatch,
   PushedMutation,
@@ -10,11 +11,35 @@ import type {
   SyncProgress,
 } from "@repo/core/modules/sync/domain/sync-status/sync-status.types";
 
-export type SyncMode = "solo" | "organisation";
+export interface SyncWatchInput {
+  orgId: string;
+  listener: PokeListener;
+}
 
-export type SyncSnapshot =
-  | { mode: "solo"; identity: WriteIdentity }
-  | { mode: "organisation"; identity: WriteIdentity | null };
+export interface OrganisationPush {
+  orgId: string;
+  batch: PushBatch;
+}
+
+export interface OrganisationPull {
+  orgId: string;
+  window: PullWindow;
+}
+
+export interface OrganisationUpload {
+  orgId: string;
+  upload: DocumentUpload;
+}
+
+export interface OrganisationTask {
+  orgId: string;
+  taskId: string;
+}
+
+export interface OrganisationDocument {
+  orgId: string;
+  id: string;
+}
 
 export interface SyncPushInput {
   identity: WriteIdentity;

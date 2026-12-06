@@ -59,19 +59,11 @@ export function repoListQuery() {
   return orpc.repo.list.queryOptions({ staleTime: Infinity });
 }
 
-export function syncModeQuery() {
-  return orpc.sync.mode.queryOptions();
-}
-
 export function syncStatusQuery() {
   return orpc.sync.status.queryOptions({
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
-}
-
-export function syncAnnouncementQuery() {
-  return orpc.sync.announcement.queryOptions();
 }
 
 export function memberTaskQuery(taskId: string) {
@@ -94,38 +86,40 @@ export function accessLinkQuery() {
   return orpc.server.getAccessLink.queryOptions({ staleTime: Infinity });
 }
 
-export function devicesQuery(enabled = true) {
+export function devicesQuery(orgId: string | null) {
   return queryOptions({
-    queryKey: orpc.server.listDevices.queryKey(),
-    queryFn: ({ client }) =>
-      orpc.server.listDevices.call().finally(() => {
-        void invalidateServerState(client);
-      }),
-    enabled,
+    queryKey: orpc.server.listDevices.queryKey({
+      input: { orgId: orgId ?? "" },
+    }),
+    queryFn:
+      orgId === null
+        ? skipToken
+        : ({ client }) =>
+            orpc.server.listDevices.call({ orgId }).finally(() => {
+              void invalidateServerState(client);
+            }),
   });
 }
 
-export function membersQuery(enabled = true) {
+export function membersQuery(orgId: string | null) {
   return queryOptions({
-    queryKey: orpc.server.listMembers.queryKey(),
-    queryFn: ({ client }) =>
-      orpc.server.listMembers.call().finally(() => {
-        void invalidateServerState(client);
-      }),
-    enabled,
+    queryKey: orpc.server.listMembers.queryKey({
+      input: { orgId: orgId ?? "" },
+    }),
+    queryFn:
+      orgId === null
+        ? skipToken
+        : ({ client }) =>
+            orpc.server.listMembers.call({ orgId }).finally(() => {
+              void invalidateServerState(client);
+            }),
   });
 }
 
 export async function invalidateServerState(
   queryClient: QueryClient,
 ): Promise<void> {
-  await Promise.all([
-    queryClient.invalidateQueries({ queryKey: serverQuery().queryKey }),
-    queryClient.invalidateQueries({
-      queryKey: syncModeQuery().queryKey,
-      refetchType: "all",
-    }),
-  ]);
+  await queryClient.invalidateQueries({ queryKey: serverQuery().queryKey });
 }
 
 export function hostInfoQuery() {

@@ -89,6 +89,7 @@ function renderRow(
       {
         id: TASK_ID,
         title: "Fix the login",
+        orgId: null,
         pinned: false,
         pickedUp,
         sessions,

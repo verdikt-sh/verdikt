@@ -74,16 +74,16 @@ describe("DocumentScanService", () => {
   }
 
   async function connect(): Promise<void> {
-    await bed.module
-      .get(PreferenceService)
-      .attachOrganisation({ orgId: ORG_ID, owner: OWNER });
     await outbox(0).open(ORG_ID);
   }
 
   beforeEach(async () => {
     bed = await bootDocuments();
     folder = bed.taskFolderOf(SLUG);
-    await bed.createTask({ index: 1, title: "Fix the login" });
+    await bed.module
+      .get(PreferenceService)
+      .attachOrganisation({ orgId: ORG_ID, owner: OWNER });
+    await bed.createTask({ index: 1, title: "Fix the login", orgId: ORG_ID });
     write("task.md", "# Fix the login");
   });
 

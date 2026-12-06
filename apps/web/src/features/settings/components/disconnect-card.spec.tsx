@@ -8,7 +8,7 @@ it("says Disconnect brings the app back to solo, and asks for it on its button",
   render(<DisconnectCard onDisconnect={onDisconnect} />);
 
   expect(screen.getByRole("group", { name: "Disconnect" })).toHaveTextContent(
-    "Verdikt goes back to solo mode. What you made stays on this device.",
+    "Your tasks in this organization come back to Personal, on this device.",
   );
   fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
 

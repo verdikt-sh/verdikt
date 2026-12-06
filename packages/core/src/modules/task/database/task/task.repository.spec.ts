@@ -100,7 +100,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await module.close();
     });
 
-    const ORG_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
+    const ORG_ID = OWNERSHIP.orgId;
 
     async function entries(): Promise<unknown[]> {
       return db
@@ -324,7 +324,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         expect(seen).toEqual([task(1, 0).id]);
       });
 
-      it("puts one entry per task written in the outbox once it is open, under the organisation of the target", async () => {
+      it("puts one entry per task written in the outbox once it is open, under the organisation of the task", async () => {
         await opened();
 
         await tasks.save([task(1, 0), task(2, 1)]);

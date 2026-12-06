@@ -10,4 +10,5 @@ export interface MemberDocumentCopyRepositoryPort extends RepositoryPort<MemberD
   findStale(): Promise<MemberDocumentCopyAggregate[]>;
   findDropped(): Promise<MemberDocumentCopyAggregate[]>;
   removeByTask(taskId: string): Promise<void>;
+  removeByOrganisation(orgId: string): Promise<void>;
 }

@@ -74,6 +74,7 @@ describe("archiving a task over the host router", () => {
     tasks.picker.answer(ROOT);
     const repo = await client.repo.add();
     await client.task.create({
+      orgId: null,
       id,
       prompt,
       repoId: repo?.id ?? "",

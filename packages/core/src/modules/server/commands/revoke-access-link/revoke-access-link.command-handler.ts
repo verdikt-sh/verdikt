@@ -9,6 +9,6 @@ export class RevokeAccessLinkCommandHandler implements ICommandHandler<RevokeAcc
   public constructor(private readonly members: MemberService) {}
 
   public async execute({ props }: RevokeAccessLinkCommand): Promise<void> {
-    await this.members.revokeAccessLink(props.linkId);
+    await this.members.revokeAccessLink(props);
   }
 }

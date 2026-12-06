@@ -7,10 +7,15 @@ import type {
   OpenedAccessLink,
   RenameAccountInput,
   RevokeAccessLinkInput,
+  ServerConnected,
   SignOutDeviceInput,
 } from "@repo/sdk";
 import type { AccessAppLink } from "@repo/sdk/electron-bridge";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
 import { orpc } from "~/lib/host";
@@ -19,16 +24,34 @@ import {
   devicesQuery,
   invalidateServerState,
   membersQuery,
+  preferencesQuery,
 } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 
 type CheckOptions = { onError?: (error: unknown) => void };
+
+function showConnected(
+  queryClient: QueryClient,
+): (connected: ServerConnected) => void {
+  return ({ orgId }) => {
+    const { queryKey } = preferencesQuery();
+    queryClient.setQueryData(queryKey, (kept) =>
+      kept === undefined ? kept : { ...kept, currentOrganisation: orgId },
+    );
+    void orpc.preference.set
+      .call({ name: "currentOrganisation", value: orgId })
+      .finally(() => {
+        void queryClient.invalidateQueries({ queryKey });
+      });
+  };
+}
 
 export function useConnect() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.server.connect.mutationKey(),
     mutationFn: (input: ConnectServerInput) => orpc.server.connect.call(input),
+    onSuccess: showConnected(queryClient),
     onSettled: () => invalidateServerState(queryClient),
   });
 }
@@ -46,17 +69,21 @@ export function useCheckServer(showsChecking: boolean) {
   );
   const { mutate } = useMutation({
     mutationKey: orpc.server.check.mutationKey(),
-    mutationFn: () => orpc.server.check.call(),
+    mutationFn: (orgId: string) => orpc.server.check.call({ orgId }),
     onSettled: () =>
       Promise.all([
         invalidateServerState(queryClient),
-        queryClient.invalidateQueries({ queryKey: devicesQuery().queryKey }),
-        queryClient.invalidateQueries({ queryKey: membersQuery().queryKey }),
+        queryClient.invalidateQueries({
+          queryKey: orpc.server.listDevices.key(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: orpc.server.listMembers.key(),
+        }),
       ]),
   });
   return {
     checking,
-    check: (options?: CheckOptions): void => {
+    check: (orgId: string, options?: CheckOptions): void => {
       if (
         queryClient.isMutating({
           mutationKey: orpc.server.check.mutationKey(),
@@ -64,15 +91,15 @@ export function useCheckServer(showsChecking: boolean) {
       ) {
         return;
       }
-      mutate(undefined, options);
+      mutate(orgId, options);
     },
   };
 }
 
-export function useSignOutDevice() {
+export function useSignOutDevice(orgId: string | null) {
   const queryClient = useQueryClient();
   const write = optimisticMutation(queryClient, {
-    queryKey: devicesQuery().queryKey,
+    queryKey: devicesQuery(orgId).queryKey,
     mutationKey: orpc.server.signOutDevice.mutationKey(),
     call: (input: SignOutDeviceInput) => orpc.server.signOutDevice.call(input),
     apply: (list: DeviceList, input) => ({
@@ -116,7 +143,9 @@ export function useRenameAccount() {
     onSettled: () =>
       Promise.all([
         invalidateServerState(queryClient),
-        queryClient.invalidateQueries({ queryKey: membersQuery().queryKey }),
+        queryClient.invalidateQueries({
+          queryKey: orpc.server.listMembers.key(),
+        }),
       ]),
   });
 }
@@ -128,6 +157,7 @@ export function useAcceptAccessLink() {
     mutationFn: (input: AcceptAccessLinkInput) =>
       orpc.server.acceptAccessLink.call(input),
     gcTime: 0,
+    onSuccess: showConnected(queryClient),
     onSettled: () =>
       Promise.all([
         invalidateServerState(queryClient),
@@ -148,10 +178,10 @@ export function useDismissAccessLink() {
   });
 }
 
-export function useRemoveMember() {
+export function useRemoveMember(orgId: string | null) {
   const queryClient = useQueryClient();
   const write = optimisticMutation(queryClient, {
-    queryKey: membersQuery().queryKey,
+    queryKey: membersQuery(orgId).queryKey,
     mutationKey: orpc.server.removeMember.mutationKey(),
     call: (input: MemberInput) => orpc.server.removeMember.call(input),
     apply: (list: MemberList, input) => ({
@@ -182,7 +212,9 @@ export function useResetMemberPassword() {
     onSettled: () =>
       Promise.all([
         invalidateServerState(queryClient),
-        queryClient.invalidateQueries({ queryKey: membersQuery().queryKey }),
+        queryClient.invalidateQueries({
+          queryKey: orpc.server.listMembers.key(),
+        }),
       ]),
   });
 }
@@ -191,7 +223,8 @@ export function useCreateInvitationLink() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.server.createInvitationLink.mutationKey(),
-    mutationFn: () => orpc.server.createInvitationLink.call(),
+    mutationFn: (orgId: string) =>
+      orpc.server.createInvitationLink.call({ orgId }),
     gcTime: 0,
     onSettled: () => invalidateServerState(queryClient),
   });

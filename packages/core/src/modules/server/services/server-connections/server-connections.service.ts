@@ -1,0 +1,134 @@
+import { Injectable } from "@nestjs/common";
+import type { Turn } from "@repo/core/modules/server/domain/server/server-call.types";
+import type {
+  ServerIncompatibility,
+  ServerLink,
+  ServerSession,
+} from "@repo/core/modules/server/domain/server/server.types";
+import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
+
+export interface ConnectionState {
+  readonly orgId: string;
+  readonly generation: number;
+  session: ServerSession;
+  link: ServerLink;
+  incompatibility: ServerIncompatibility | null;
+  checking: Promise<void> | null;
+  checkedInThisLaunch: Promise<void> | null;
+}
+
+export interface PutConnection {
+  orgId: string;
+  session: ServerSession;
+  incompatibility: ServerIncompatibility | null;
+}
+
+@Injectable()
+export class ServerConnectionsService {
+  private readonly states = new Map<string, ConnectionState>();
+  private readonly touched = new Map<string, number>();
+  private changes = 0;
+  private loaded = false;
+  private loading: Promise<void> | null = null;
+
+  public constructor(private readonly kept: SessionSecretService) {}
+
+  public async all(): Promise<ConnectionState[]> {
+    await this.load();
+    return [...this.states.values()];
+  }
+
+  public async get(orgId: string): Promise<ConnectionState | null> {
+    await this.load();
+    return this.peek(orgId);
+  }
+
+  public peek(orgId: string): ConnectionState | null {
+    return this.states.get(orgId) ?? null;
+  }
+
+  public put({
+    orgId,
+    session,
+    incompatibility,
+  }: PutConnection): ConnectionState {
+    this.touch(orgId);
+    const state = this.stateOf({ orgId, session, incompatibility });
+    this.states.set(orgId, state);
+    return state;
+  }
+
+  public remove(orgId: string): ConnectionState | null {
+    const removed = this.peek(orgId);
+    this.touch(orgId);
+    this.states.delete(orgId);
+    return removed;
+  }
+
+  public mark(): number {
+    return this.changes;
+  }
+
+  public touchedSince(orgId: string, mark: number): boolean {
+    return (this.touched.get(orgId) ?? -1) > mark;
+  }
+
+  public turn(state: ConnectionState): Turn {
+    return {
+      orgId: state.orgId,
+      session: state.session,
+      generation: state.generation,
+    };
+  }
+
+  public isCurrent(turn: Turn): boolean {
+    return this.peek(turn.orgId)?.generation === turn.generation;
+  }
+
+  private touch(orgId: string): void {
+    this.changes += 1;
+    this.touched.set(orgId, this.changes);
+  }
+
+  private load(): Promise<void> {
+    if (this.loaded) {
+      return Promise.resolve();
+    }
+    this.loading ??= this.readKept().finally(() => {
+      this.loading = null;
+    });
+    return this.loading;
+  }
+
+  private async readKept(): Promise<void> {
+    const found = await this.kept.read();
+    if (found === null) {
+      return;
+    }
+    this.loaded = true;
+    for (const [orgId, { session, incompatibility }] of found) {
+      if (!this.touched.has(orgId)) {
+        this.states.set(
+          orgId,
+          this.stateOf({ orgId, session, incompatibility }),
+        );
+      }
+    }
+  }
+
+  private stateOf({
+    orgId,
+    session,
+    incompatibility,
+  }: PutConnection): ConnectionState {
+    return {
+      orgId,
+      generation: this.changes,
+      session,
+      link: "unchecked",
+      incompatibility,
+      checking: null,
+      checkedInThisLaunch: null,
+    };
+  }
+}

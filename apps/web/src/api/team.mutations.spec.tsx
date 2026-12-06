@@ -17,6 +17,8 @@ vi.mock("~/lib/host", async () => {
   const client = {
     task: { list: () => host.list() },
     team: { pickUp: (input: unknown) => host.pickUp(input) },
+    server: { get: () => new Promise(() => undefined) },
+    preference: { get: () => new Promise(() => undefined) },
   };
   return { orpc: createTanstackQueryUtils(client as never) };
 });
@@ -28,6 +30,7 @@ const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 const MINE: Task = {
   id: MINE_ID,
   title: "Dark mode",
+  orgId: null,
   pinned: false,
   pickedUp: null,
   sessions: [],

@@ -179,7 +179,10 @@ const probe: HostClientProbe = {
   },
   commentThreads,
   checkServer: async () => {
-    await connection.client.server.check();
+    const { connections } = await connection.client.server.get();
+    await Promise.all(
+      connections.map(({ orgId }) => connection.client.server.check({ orgId })),
+    );
   },
   teamBoard: () => connection.client.team.board(),
   teamTask: (taskId) => connection.client.team.task({ taskId }),

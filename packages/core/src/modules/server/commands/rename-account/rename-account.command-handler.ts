@@ -9,6 +9,6 @@ export class RenameAccountCommandHandler implements ICommandHandler<RenameAccoun
   public constructor(private readonly members: MemberService) {}
 
   public async execute({ props }: RenameAccountCommand): Promise<void> {
-    await this.members.rename(props.name);
+    await this.members.rename(props);
   }
 }

@@ -1,4 +1,4 @@
-import { Archive, Copy, Ellipsis, Pencil } from "lucide-react";
+import { Archive, Copy, Ellipsis, FolderInput, Pencil } from "lucide-react";
 import { useRef } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -7,6 +7,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import {
@@ -14,6 +17,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import type { MoveTarget } from "~/hooks/use-move-to-organisation";
 
 type TaskMenuProps = {
   branch: string | null;
@@ -21,7 +25,54 @@ type TaskMenuProps = {
   onRename: (() => void) | null;
   onCopyBranch: (branch: string) => void;
   onArchive: () => void;
+  moveTargets: readonly MoveTarget[];
+  onMoveToOrganisation: (target: MoveTarget) => void;
 };
+
+function MoveItems({
+  targets,
+  onMove,
+}: {
+  targets: readonly MoveTarget[];
+  onMove: (target: MoveTarget) => void;
+}) {
+  const [only] = targets;
+  if (only === undefined) {
+    return null;
+  }
+  if (targets.length === 1) {
+    return (
+      <DropdownMenuItem
+        onSelect={() => {
+          onMove(only);
+        }}
+      >
+        <FolderInput aria-hidden="true" />
+        Move to {only.name}
+      </DropdownMenuItem>
+    );
+  }
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <FolderInput aria-hidden="true" />
+        Move to organization
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        {targets.map((target) => (
+          <DropdownMenuItem
+            key={target.orgId}
+            onSelect={() => {
+              onMove(target);
+            }}
+          >
+            {target.name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
 
 export function TaskMenu({
   branch,
@@ -29,6 +80,8 @@ export function TaskMenu({
   onRename,
   onCopyBranch,
   onArchive,
+  moveTargets,
+  onMoveToOrganisation,
 }: TaskMenuProps) {
   const renaming = useRef(false);
   return (
@@ -77,6 +130,7 @@ export function TaskMenu({
           <Copy aria-hidden="true" />
           Copy branch name
         </DropdownMenuItem>
+        <MoveItems targets={moveTargets} onMove={onMoveToOrganisation} />
         {canArchive && (
           <>
             <DropdownMenuSeparator />

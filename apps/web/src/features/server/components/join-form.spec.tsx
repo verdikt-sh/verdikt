@@ -33,7 +33,6 @@ async function renderForm(props: Partial<Props> = {}) {
         suggestedName="Sam Rivera"
         pending={false}
         error={null}
-        announcement={null}
         onSubmit={onSubmit}
         onNotNow={onNotNow}
         {...props}
@@ -249,20 +248,4 @@ it("leaves for the app on Not now", async () => {
 
   expect(onNotNow).toHaveBeenCalledOnce();
   expect(await screen.findByText("The app")).toBeInTheDocument();
-});
-
-it("shows its announcement between the passwords and the join button", async () => {
-  await renderForm({ announcement: <p>What joining shares</p> });
-
-  const announcement = screen.getByText("What joining shares");
-  expect(
-    screen
-      .getByLabelText("Confirm password")
-      .compareDocumentPosition(announcement) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(
-    announcement.compareDocumentPosition(
-      screen.getByRole("button", { name: /Create password and join/ }),
-    ) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
 });

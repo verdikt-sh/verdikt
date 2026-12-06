@@ -7,6 +7,8 @@ import type {
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
 import { ShareableDocumentDomainService } from "@repo/core/modules/shareable-document/domain/services/shareable-document/shareable-document.domain-service";
 import { DocumentFactsService } from "@repo/core/modules/shareable-document/services/document-facts/document-facts.service";
+import type { DocumentWriter } from "@repo/core/modules/shareable-document/services/document-relabel/document-relabel.service";
+import { DocumentRelabelService } from "@repo/core/modules/shareable-document/services/document-relabel/document-relabel.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
 import {
   type DocumentSourceFile,
@@ -36,7 +38,12 @@ export class ShareableDocumentService {
     private readonly scans: DocumentScanService,
     private readonly shareable: ShareableDocumentDomainService,
     private readonly facts: DocumentFactsService,
+    private readonly relabel: DocumentRelabelService,
   ) {}
+
+  public leaveOrganisation(orgId: string, to: DocumentWriter): Promise<void> {
+    return this.relabel.returnToPersonal(orgId, to);
+  }
 
   public updatedAts(taskIds: readonly string[]): Promise<Map<string, Date[]>> {
     return this.facts.updatedAts(taskIds);

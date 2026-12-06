@@ -1,20 +1,19 @@
 import type { InjectionToken } from "@nestjs/common";
 import { FakeOrganisationPluginAdapter } from "@repo/core/modules/organisation-plugin/adapters/organisation-plugin/fake-organisation-plugin.adapter";
 import { ORGANISATION_PLUGIN_PORT } from "@repo/core/modules/organisation-plugin/adapters/organisation-plugin/organisation-plugin.port";
+import { FAKE_ORGANISATION_ID } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
+import type { ServerConnection } from "@repo/core/modules/server/server.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 
 export const PLUGIN_REPOSITORY = "northwind/agent-skills";
 
 export const PLUGIN_DATA_PATH = "/data/app.db";
 
-export const PLUGIN_CLONE = "/data/organisation-plugins/northwind/agent-skills";
+export const PLUGIN_ORGANISATION_ID = FAKE_ORGANISATION_ID;
+
+export const PLUGIN_CLONE = `/data/organisation-plugins/${PLUGIN_ORGANISATION_ID}/northwind/agent-skills`;
 
 export const PLUGIN_ORGANISATION = "Northwind";
-
-export interface PublishedIdentity {
-  organisation: string;
-  pluginRepository: string | null;
-}
 
 export interface PluginBedOptions {
   namespace: string | null;
@@ -24,15 +23,40 @@ export class PluginServerStub {
   public pluginRepository: string | null = PLUGIN_REPOSITORY;
   public signedIn = true;
 
-  public current(): Promise<PublishedIdentity | null> {
+  public connections(): Promise<ServerConnection[]> {
+    const connection = this.signedInConnection();
+    return Promise.resolve(connection === null ? [] : [connection]);
+  }
+
+  public connection(orgId: string): Promise<ServerConnection | null> {
     return Promise.resolve(
-      this.signedIn
-        ? {
-            organisation: PLUGIN_ORGANISATION,
-            pluginRepository: this.pluginRepository,
-          }
-        : null,
+      orgId === PLUGIN_ORGANISATION_ID ? this.signedInConnection() : null,
     );
+  }
+
+  public shown(): Promise<string | null> {
+    return Promise.resolve(this.signedIn ? PLUGIN_ORGANISATION_ID : null);
+  }
+
+  private signedInConnection(): ServerConnection | null {
+    return this.signedIn
+      ? {
+          orgId: PLUGIN_ORGANISATION_ID,
+          session: {
+            origin: "https://verdikt.northwind.dev",
+            host: "verdikt.northwind.dev",
+            token: "token",
+            organisation: PLUGIN_ORGANISATION,
+            organisationId: PLUGIN_ORGANISATION_ID,
+            pluginRepository: this.pluginRepository,
+            memberId: "0193f5a0-7c1e-7a00-8000-0000000000a1",
+            email: "alex@northwind.dev",
+            role: "member",
+          },
+          link: "reachable",
+          incompatibility: null,
+        }
+      : null;
   }
 }
 

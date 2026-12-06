@@ -36,7 +36,6 @@ export interface SyncOutboxImplementation {
   queues: boolean;
   writableWhenClosed: boolean;
   uploads: boolean;
-  restamps: boolean;
   boot: () => Promise<SyncOutboxBed>;
 }
 
@@ -201,7 +200,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
-    restamps: true,
     boot: () => bootWith(named("task.save"), writeTask),
   },
   {
@@ -209,7 +207,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
-    restamps: true,
     boot: () => bootWith(named("commentThread.save"), writeThread),
   },
   {
@@ -217,7 +214,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
-    restamps: true,
     boot: () => bootWith(named("comment.save"), writeComment),
   },
   {
@@ -225,7 +221,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: false,
     uploads: false,
-    restamps: false,
     boot: () => bootWith(named("commentThread.resolve"), resolveTheirs),
   },
   {
@@ -233,7 +228,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
-    restamps: true,
     boot: () => bootWith(documentAt(0), documentWriter(null, true)),
   },
   {
@@ -241,7 +235,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: false,
     writableWhenClosed: true,
     uploads: true,
-    restamps: false,
     boot: () => bootWith(documentAt(1), documentWriter(null, false)),
   },
   {
@@ -249,7 +242,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: false,
     writableWhenClosed: true,
     uploads: true,
-    restamps: false,
     boot: () => bootWith(documentAt(2), documentWriter("page.html", false)),
   },
 ];

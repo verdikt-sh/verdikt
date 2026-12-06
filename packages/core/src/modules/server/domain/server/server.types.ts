@@ -45,3 +45,10 @@ export interface ServerSession extends ServerIdentity {
 }
 
 export type ServerLink = "unchecked" | "reachable" | "unreachable";
+
+export interface ServerConnection {
+  orgId: string;
+  session: ServerSession;
+  link: ServerLink;
+  incompatibility: ServerIncompatibility | null;
+}

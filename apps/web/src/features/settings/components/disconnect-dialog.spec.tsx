@@ -41,20 +41,20 @@ function openDialog(busy = false) {
   return { onConfirm, opener, dialog: screen.getByRole("dialog") };
 }
 
-it("asks to disconnect from the organization and says what stays, what hides and what stops", async () => {
+it("asks to disconnect from the organization and says what comes back to Personal, what leaves this device and what stops", async () => {
   const { dialog } = openDialog();
 
   expect(
     screen.getByRole("heading", { name: "Disconnect from Northwind?" }),
   ).toBeInTheDocument();
   expect(dialog).toHaveTextContent(
-    "Verdikt goes back to solo mode on this device.",
+    "Your tasks in Northwind come back to Personal. Tasks and documents of other members are removed from this device.",
   );
   expect(
     screen.getAllByRole("listitem").map((item) => item.textContent),
   ).toEqual([
     "Your tasks, documents and comments stay on this device, and you keep working.",
-    "Board, Copy link and your colleagues' tasks are hidden until you connect again.",
+    "Board and Copy link are hidden until you connect again.",
     "Nothing new goes to the server. What is already there stays visible to the organization.",
   ]);
   await waitFor(() => {

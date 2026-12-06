@@ -11,12 +11,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const MINUTE_MS = 60_000;
 
+const ORG = "0193f5a0-7c1e-7a00-8000-000000000001";
+
 class ScriptedSockets {
   public readonly listeners: PokeListener[] = [];
   public closes = 0;
   public closeAtOnce: PokeClosure | null = null;
 
-  public watch(listener: PokeListener): { close(): void } {
+  public watch({ listener }: { listener: PokeListener }): { close(): void } {
     this.listeners.push(listener);
     if (this.closeAtOnce !== null) {
       listener.closed(this.closeAtOnce, null);
@@ -62,12 +64,12 @@ describe("SyncPokeService", () => {
   });
 
   afterEach(() => {
-    pokes.close();
+    pokes.closeAll();
     vi.useRealTimers();
   });
 
   function open(): void {
-    pokes.open(() => {
+    pokes.open(ORG, () => {
       wakes += 1;
     });
   }
@@ -80,7 +82,7 @@ describe("SyncPokeService", () => {
     sockets.last.poke(3);
 
     expect(sockets.listeners).toHaveLength(1);
-    expect([pokes.latestSeq, wakes]).toEqual([7, 2]);
+    expect([pokes.latestSeq(ORG), wakes]).toEqual([7, 2]);
   });
 
   it.each([
@@ -109,53 +111,53 @@ describe("SyncPokeService", () => {
     sockets.last.poke(7);
     const closedOne = sockets.last;
 
-    pokes.close();
+    pokes.close(ORG);
     closedOne.poke(9);
     closedOne.closed("lost", null);
 
-    expect([pokes.latestSeq, wakes, checks, sockets.closes]).toEqual([
+    expect([pokes.latestSeq(ORG), wakes, checks, sockets.closes]).toEqual([
       0, 1, 0, 1,
     ]);
   });
 
   it("asks for one pull after each socket it opens, even with no poke above the cursor", () => {
     open();
-    const first = pokes.behind(0);
-    pokes.pulled();
-    const after = pokes.behind(0);
+    const first = pokes.behind(ORG, 0);
+    pokes.pulled(ORG);
+    const after = pokes.behind(ORG, 0);
     sockets.last.closed("lost", null);
     open();
 
-    expect([first, after, pokes.behind(0)]).toEqual([true, false, true]);
+    expect([first, after, pokes.behind(ORG, 0)]).toEqual([true, false, true]);
   });
 
   it("asks for a pull when a poke goes past the cursor", () => {
     open();
-    pokes.pulled();
+    pokes.pulled(ORG);
 
     sockets.last.poke(4);
 
-    expect([pokes.behind(4), pokes.behind(3)]).toEqual([false, true]);
+    expect([pokes.behind(ORG, 4), pokes.behind(ORG, 3)]).toEqual([false, true]);
   });
 
   it("is behind before its first pull, and again once closed", () => {
-    const before = pokes.behind(0);
+    const before = pokes.behind(ORG, 0);
     open();
-    pokes.pulled();
-    const pulled = pokes.behind(0);
-    pokes.close();
+    pokes.pulled(ORG);
+    const pulled = pokes.behind(ORG, 0);
+    pokes.close(ORG);
 
-    expect([before, pulled, pokes.behind(0)]).toEqual([true, false, true]);
+    expect([before, pulled, pokes.behind(ORG, 0)]).toEqual([true, false, true]);
   });
 
   it("stays behind until its cursor reaches the highest number a push or a pull announced", () => {
     open();
-    pokes.pulled();
+    pokes.pulled(ORG);
 
-    pokes.announced(9);
-    pokes.announced(5);
+    pokes.announced(ORG, 9);
+    pokes.announced(ORG, 5);
 
-    expect([pokes.behind(5), pokes.behind(9)]).toEqual([true, false]);
+    expect([pokes.behind(ORG, 5), pokes.behind(ORG, 9)]).toEqual([true, false]);
   });
 
   it.each(["signed-out", "lost"] as const)(
@@ -183,7 +185,7 @@ describe("SyncPokeService", () => {
     open();
     sockets.last.closed("lost", null);
 
-    pokes.close();
+    pokes.close(ORG);
     open();
     sockets.last.closed("lost", null);
 
@@ -287,7 +289,7 @@ describe("SyncPokeService", () => {
     open();
     sockets.last.closed("lost", null);
 
-    pokes.close();
+    pokes.close(ORG);
     vi.advanceTimersByTime(10 * MINUTE_MS);
 
     expect(checks).toBe(1);

@@ -18,8 +18,9 @@ export class SyncProgressService {
     private readonly pokes: SyncPokeService,
   ) {}
 
-  public async progress(): Promise<SyncProgress> {
-    const attached = await this.organisations.findAttached();
+  public async progress(orgId: string | null): Promise<SyncProgress> {
+    const attached =
+      orgId === null ? null : await this.organisations.findAttachedTo(orgId);
     if (attached === null) {
       return {
         upload: null,
@@ -39,7 +40,7 @@ export class SyncProgressService {
             },
       waiting: await this.outboxes.waiting(attached.orgId),
       pending: await this.outboxes.pending(attached.orgId),
-      behind: this.pokes.behind(attached.cursor),
+      behind: this.pokes.behind(attached.orgId, attached.cursor),
       lastSyncedAt: attached.lastSyncedAt?.toISOString() ?? null,
     };
   }

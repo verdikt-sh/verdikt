@@ -18,6 +18,7 @@ interface SettableValues {
   notifyNeedsYou: boolean;
   notifyComments: boolean;
   notificationSound: boolean;
+  currentOrganisation: string | null;
 }
 
 type SettableName = keyof SettableValues;

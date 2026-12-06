@@ -12,6 +12,6 @@ export class RemoveMemberCommandHandler implements ICommandHandler<RemoveMemberC
   public execute({
     props,
   }: RemoveMemberCommand): Promise<RemoveMemberResponseDto> {
-    return this.members.remove(props.memberId);
+    return this.members.remove(props);
   }
 }

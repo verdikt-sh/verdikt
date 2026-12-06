@@ -1,4 +1,5 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import { TaskNotPersonalException } from "@repo/core/modules/task/domain/task/task.exceptions";
 import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import {
   readVisibility,
@@ -23,6 +24,12 @@ export interface TaskRetitling {
 export interface TaskOwnership {
   orgId: string;
   owner: string;
+}
+
+export interface TaskOrganisationMove {
+  to: TaskOwnership;
+  attached: ReadonlySet<string>;
+  at: Date;
 }
 
 export interface TaskProps extends TaskOwnership {
@@ -181,6 +188,21 @@ export class TaskAggregate extends Entity<TaskProps> {
       return;
     }
     this.props.position = position;
+    this.touch(at);
+  }
+
+  public isPersonal(attached: ReadonlySet<string>): boolean {
+    return !attached.has(this.props.orgId);
+  }
+
+  public moveToOrganisation({ to, attached, at }: TaskOrganisationMove): void {
+    if (!this.isPersonal(attached)) {
+      throw new TaskNotPersonalException(
+        `task ${this.id} already belongs to an organisation`,
+      );
+    }
+    this.props.orgId = to.orgId;
+    this.props.owner = to.owner;
     this.touch(at);
   }
 

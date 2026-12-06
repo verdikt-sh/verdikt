@@ -69,7 +69,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     });
 
     it("finds nothing attached on a Mac that never joined an organisation", async () => {
-      await expect(organisations.findAttached()).resolves.toBeNull();
+      await expect(organisations.findAttached()).resolves.toEqual([]);
       await expect(organisations.find(NORTHWIND)).resolves.toBeNull();
     });
 
@@ -77,7 +77,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       const attached = attach(NORTHWIND, "client-1");
       await organisations.save(attached);
 
-      const found = await organisations.findAttached();
+      const found = (await organisations.findAttached()).at(0);
 
       expect([found?.orgId, found?.owner]).toEqual([
         NORTHWIND.orgId,
@@ -101,7 +101,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         await organisations.save(again);
       }
 
-      const found = await organisations.findAttached();
+      const found = (await organisations.findAttached()).at(0);
       expect(found?.clientId).toBe("client-1");
       expect(found?.stage).toBe("restamping");
       expect(found?.detachedAt).toEqual(DETACHED_AT);
@@ -133,7 +133,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         });
         await organisations.save(organisation);
 
-        const found = await organisations.findAttached();
+        const found = (await organisations.findAttached()).at(0);
         expect(found?.upload).toEqual({
           since,
           phase: "threads",
@@ -144,10 +144,10 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         expect(found?.lastMutationId).toBe(42);
 
         found?.uploadFinished(DETACHED_AT);
-        if (found !== null) {
+        if (found !== undefined) {
           await organisations.save(found);
         }
-        const live = await organisations.findAttached();
+        const live = (await organisations.findAttached()).at(0);
         expect(live?.upload).toBeNull();
         expect(live?.stage).toBe("live");
       },
@@ -160,23 +160,27 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await organisations.save(attach(CONTOSO, "client-2"));
 
       await expect(organisations.findAll()).resolves.toHaveLength(2);
-      const found = await organisations.findAttached();
+      const found = (await organisations.findAttached()).at(0);
       expect(found?.orgId).toBe(CONTOSO.orgId);
       const kept = await organisations.find(NORTHWIND);
       expect(kept?.attached).toBe(false);
       expect(kept?.detachedAt).toEqual(DETACHED_AT);
     });
 
-    it("refuses a second attached organisation, and a client id two organisations share", async () => {
+    it("keeps several attached organisations, and refuses a client id two organisations share", async () => {
       await organisations.save(attach(NORTHWIND, "client-1"));
+      await organisations.save(attach(CONTOSO, "client-2"));
 
-      await expect(
-        organisations.save(attach(CONTOSO, "client-2")),
-      ).rejects.toThrow(/UNIQUE/);
-      const contoso = attach(CONTOSO, "client-1");
-      contoso.detach(DETACHED_AT);
-      await expect(organisations.save(contoso)).rejects.toThrow(/UNIQUE/);
-      await expect(organisations.findAll()).resolves.toHaveLength(1);
+      const attached = await organisations.findAttached();
+      expect(attached.map(({ orgId }) => orgId).toSorted()).toEqual(
+        [NORTHWIND.orgId, CONTOSO.orgId].toSorted(),
+      );
+      const shared = attach(
+        { ...CONTOSO, orgId: "0190a3c2-7b1e-7c00-8000-00000000c0ff" },
+        "client-1",
+      );
+      await expect(organisations.save(shared)).rejects.toThrow(/UNIQUE/);
+      await expect(organisations.findAll()).resolves.toHaveLength(2);
     });
 
     it("forgets an organisation it deletes", async () => {
@@ -186,6 +190,33 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(organisations.delete(attached)).resolves.toBe(true);
 
       await expect(organisations.findAll()).resolves.toEqual([]);
+    });
+
+    it("finds a leaving organisation only as leaving, and never lets a later save forget that it is leaving", async () => {
+      const leaving = attach(NORTHWIND, "client-1");
+      const stale = attach(NORTHWIND, "client-1");
+      await organisations.save([leaving, attach(CONTOSO, "client-2")]);
+      leaving.leave(DETACHED_AT);
+      await organisations.save(leaving);
+
+      await organisations.save(stale);
+
+      await expect(organisations.findLeaving()).resolves.toEqual([
+        expect.objectContaining({
+          orgId: NORTHWIND.orgId,
+          leavingAt: DETACHED_AT,
+        }),
+      ]);
+      expect(
+        (await organisations.findAttached()).map(({ orgId }) => orgId),
+      ).toEqual([CONTOSO.orgId]);
+      await expect(
+        organisations.findAttachedTo(NORTHWIND.orgId),
+      ).resolves.toBeNull();
+      await expect(organisations.find(NORTHWIND)).resolves.toBeNull();
+      await expect(
+        organisations.findOfOrganisation(NORTHWIND.orgId),
+      ).resolves.toEqual([expect.objectContaining({ clientId: "client-1" })]);
     });
   },
 );

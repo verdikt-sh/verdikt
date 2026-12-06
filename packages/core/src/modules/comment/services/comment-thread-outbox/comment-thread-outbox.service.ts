@@ -4,7 +4,6 @@ import type {
   SyncSent,
   SyncUploadPageInput,
   SyncUploadScope,
-  SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import {
   COMMENT_DB,
@@ -62,53 +61,12 @@ export class CommentThreadOutboxService implements SyncOutbox<CommentThreadSaveA
     return this.queue.open(orgId);
   }
 
-  public close(): Promise<void> {
-    return this.queue.close();
+  public close(orgId: string): Promise<void> {
+    return this.queue.close(orgId);
   }
 
   public waiting(orgId: string): Promise<number> {
     return this.queue.waiting({ orgId, kind: "thread" });
-  }
-
-  public async restamp(
-    { orgId, owner }: SyncWriter,
-    limit: number,
-  ): Promise<boolean> {
-    await this.db
-      .updateTable("comment_thread")
-      .set((eb) => ({
-        org_id: orgId,
-        owner,
-        resolved_by: eb
-          .case()
-          .when("resolved_by", "is", null)
-          .then(null)
-          .else(owner)
-          .end(),
-      }))
-      .where("id", "in", (eb) =>
-        eb
-          .selectFrom("comment_thread")
-          .select("id")
-          .where((where) =>
-            where.or([
-              where("org_id", "<>", orgId),
-              where("owner", "<>", owner),
-            ]),
-          )
-          .orderBy("id")
-          .limit(limit),
-      )
-      .execute();
-    const left = await this.db
-      .selectFrom("comment_thread")
-      .select("id")
-      .where((where) =>
-        where.or([where("org_id", "<>", orgId), where("owner", "<>", owner)]),
-      )
-      .limit(1)
-      .executeTakeFirst();
-    return left !== undefined;
   }
 
   public async uploadPage({

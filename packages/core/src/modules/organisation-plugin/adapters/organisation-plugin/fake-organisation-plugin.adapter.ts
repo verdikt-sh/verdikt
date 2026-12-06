@@ -1,4 +1,4 @@
-import { basename } from "node:path";
+import { basename, relative, sep } from "node:path";
 
 import type {
   OrganisationPluginPort,
@@ -56,5 +56,23 @@ export class FakeOrganisationPluginAdapter implements OrganisationPluginPort {
     return Promise.resolve(
       clone === null ? null : (clone.namespace ?? basename(folder)),
     );
+  }
+
+  public folders(parent: string): Promise<string[]> {
+    const names = [...this.clones.keys()]
+      .map((folder) => relative(parent, folder))
+      .filter((path) => path !== "" && !path.startsWith(".."))
+      .map((path) => path.split(sep)[0] ?? path);
+    return Promise.resolve([...new Set(names)]);
+  }
+
+  public remove(folder: string): Promise<void> {
+    for (const clone of this.clones.keys()) {
+      const path = relative(folder, clone);
+      if (!path.startsWith("..")) {
+        this.clones.delete(clone);
+      }
+    }
+    return Promise.resolve();
   }
 }

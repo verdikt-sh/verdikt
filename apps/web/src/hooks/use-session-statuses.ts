@@ -1,5 +1,6 @@
 import type { Session, SessionStatus, SessionStatusChange } from "@repo/sdk";
 import { create } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 
 import { SESSION_STATUS_LOOK } from "~/lib/session-status";
 
@@ -15,6 +16,8 @@ type ViewedSession = { sessionId: string; heard: boolean; opened: boolean };
 type MarkedStatus = Pick<Session, "status" | "markedUnread">;
 
 export type ListedSession = Pick<Session, "id" | "status" | "markedUnread">;
+
+type TaskWithSessions = { id: string; sessions: readonly ListedSession[] };
 
 type SessionStatusState = {
   statuses: ReadonlyMap<string, MarkedStatus>;
@@ -136,13 +139,29 @@ export function readSessionWorking(session: ListedSession): boolean {
   );
 }
 
+function waitsOnYou(
+  state: SessionStatusState,
+  session: ListedSession,
+): boolean {
+  const status = statusIn(state, session);
+  return status !== "failed" && SESSION_STATUS_LOOK[status].needsYou;
+}
+
 export function useSessionsWaitingOnYou(sessions: readonly Session[]): number {
   return useSessionStatusStore(
-    (state) =>
-      sessions.filter((session) => {
-        const status = statusIn(state, session);
-        return status !== "failed" && SESSION_STATUS_LOOK[status].needsYou;
-      }).length,
+    (state) => sessions.filter((session) => waitsOnYou(state, session)).length,
+  );
+}
+
+export function useTasksWaitingOnYou(
+  tasks: readonly TaskWithSessions[],
+): readonly string[] {
+  return useSessionStatusStore(
+    useShallow((state) =>
+      tasks.flatMap(({ id, sessions }) =>
+        sessions.some((session) => waitsOnYou(state, session)) ? [id] : [],
+      ),
+    ),
   );
 }
 

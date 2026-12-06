@@ -48,6 +48,9 @@ const SettingsScriptsLazyRouteImport = createFileRoute('/settings/scripts')()
 const SettingsShortcutsLazyRouteImport = createFileRoute(
   '/settings/shortcuts',
 )()
+const SettingsOrganizationConnectLazyRouteImport = createFileRoute(
+  '/settings/organization_/connect',
+)()
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -179,6 +182,14 @@ const AppFlowsFlowIdRoute = AppFlowsFlowIdRouteImport.update({
 } as any).lazy(() =>
   import('./routes/_app/flows/$flowId.lazy').then((d) => d.Route),
 )
+const SettingsOrganizationConnectLazyRoute =
+  SettingsOrganizationConnectLazyRouteImport.update({
+    id: '/organization_/connect',
+    path: '/organization/connect',
+    getParentRoute: () => SettingsRoute,
+  } as any).lazy(() =>
+    import('./routes/settings/organization_.connect.lazy').then((d) => d.Route),
+  )
 const AppBoardTasksTaskIdRoute = AppBoardTasksTaskIdRouteImport.update({
   id: '/board/tasks/$taskId',
   path: '/board/tasks/$taskId',
@@ -238,6 +249,7 @@ export interface FileRoutesByFullPath {
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/settings/': typeof SettingsIndexRoute
   '/flows/$flowId': typeof AppFlowsFlowIdRoute
+  '/settings/organization/connect': typeof SettingsOrganizationConnectLazyRoute
   '/board/': typeof AppBoardIndexRoute
   '/flows/': typeof AppFlowsIndexRoute
   '/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
@@ -264,6 +276,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/flows/$flowId': typeof AppFlowsFlowIdRoute
+  '/settings/organization/connect': typeof SettingsOrganizationConnectLazyRoute
   '/board': typeof AppBoardIndexRoute
   '/flows': typeof AppFlowsIndexRoute
   '/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
@@ -293,6 +306,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/_app/flows/$flowId': typeof AppFlowsFlowIdRoute
+  '/settings/organization_/connect': typeof SettingsOrganizationConnectLazyRoute
   '/_app/board/': typeof AppBoardIndexRoute
   '/_app/flows/': typeof AppFlowsIndexRoute
   '/_app/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
@@ -322,6 +336,7 @@ export interface FileRouteTypes {
     | '/settings/shortcuts'
     | '/settings/'
     | '/flows/$flowId'
+    | '/settings/organization/connect'
     | '/board/'
     | '/flows/'
     | '/board/tasks/$taskId'
@@ -348,6 +363,7 @@ export interface FileRouteTypes {
     | '/'
     | '/settings'
     | '/flows/$flowId'
+    | '/settings/organization/connect'
     | '/board'
     | '/flows'
     | '/board/tasks/$taskId'
@@ -376,6 +392,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/settings/'
     | '/_app/flows/$flowId'
+    | '/settings/organization_/connect'
     | '/_app/board/'
     | '/_app/flows/'
     | '/_app/board/tasks/$taskId'
@@ -541,6 +558,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFlowsFlowIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/settings/organization_/connect': {
+      id: '/settings/organization_/connect'
+      path: '/organization/connect'
+      fullPath: '/settings/organization/connect'
+      preLoaderRoute: typeof SettingsOrganizationConnectLazyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/_app/board/tasks/$taskId': {
       id: '/_app/board/tasks/$taskId'
       path: '/board/tasks/$taskId'
@@ -622,6 +646,7 @@ interface SettingsRouteChildren {
   SettingsScriptsLazyRoute: typeof SettingsScriptsLazyRoute
   SettingsShortcutsLazyRoute: typeof SettingsShortcutsLazyRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
+  SettingsOrganizationConnectLazyRoute: typeof SettingsOrganizationConnectLazyRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
@@ -635,6 +660,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsScriptsLazyRoute: SettingsScriptsLazyRoute,
   SettingsShortcutsLazyRoute: SettingsShortcutsLazyRoute,
   SettingsIndexRoute: SettingsIndexRoute,
+  SettingsOrganizationConnectLazyRoute: SettingsOrganizationConnectLazyRoute,
 }
 
 const SettingsRouteWithChildren = SettingsRoute._addFileChildren(

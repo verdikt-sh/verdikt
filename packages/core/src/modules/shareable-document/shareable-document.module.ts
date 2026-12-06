@@ -9,6 +9,7 @@ import { ShareableDocumentDomainService } from "@repo/core/modules/shareable-doc
 import { DocumentFactsService } from "@repo/core/modules/shareable-document/services/document-facts/document-facts.service";
 import { DocumentFilesService } from "@repo/core/modules/shareable-document/services/document-files/document-files.service";
 import { DocumentOutboxService } from "@repo/core/modules/shareable-document/services/document-outbox/document-outbox.service";
+import { DocumentRelabelService } from "@repo/core/modules/shareable-document/services/document-relabel/document-relabel.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
 import { DocumentSourceService } from "@repo/core/modules/shareable-document/services/document-source/document-source.service";
 import { DocumentSyncOutboxesService } from "@repo/core/modules/shareable-document/services/document-sync-outboxes/document-sync-outboxes.service";
@@ -26,6 +27,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
   providers: [
     CoreDatabaseModule.provideTables(SHAREABLE_DOCUMENT_DB),
     { provide: DOCUMENT_REPOSITORY, useClass: DocumentRepository },
+    DocumentRelabelService,
     ShareableDocumentDomainService,
     DocumentFilesService,
     DocumentFactsService,

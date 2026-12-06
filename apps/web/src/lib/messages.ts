@@ -93,6 +93,9 @@ const EXCEPTION_MESSAGES = {
   "SERVER.MEMBER_GONE": {
     text: "{name} is no longer a member of {organisation}.",
   },
+  "SERVER.ORIGIN_TAKEN": {
+    text: "{server} now answers for another organization. Disconnect it in Settings › Organization first.",
+  },
   "GIT.MISSING": {
     text: "Git is not installed on this device.",
     detail:
@@ -132,6 +135,12 @@ const EXCEPTION_MESSAGES = {
   },
   "TASK.OFF": {
     text: "This task is off. Its worktree and branch are kept.",
+  },
+  "TASK.NOT_PERSONAL": {
+    text: "This task already belongs to an organisation.",
+  },
+  "TASK.ORGANISATION_NOT_CONNECTED": {
+    text: "This organisation is no longer connected.",
   },
   "SESSION.OFF": {
     text: "This session is off. Its conversation is kept.",

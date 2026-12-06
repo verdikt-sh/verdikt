@@ -11,6 +11,7 @@ import {
 } from "@repo/core/modules/team/adapters/member-document-copies/member-document-copies.port";
 import type { MemberTaskView } from "@repo/core/modules/team/domain/board/board.types";
 import { GetMemberTaskQuery } from "@repo/core/modules/team/queries/get-member-task/get-member-task.query";
+import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import {
   bootTeam,
   holdBackgroundCopies,
@@ -340,7 +341,9 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
     await stream.next();
     await settle();
     const afterPull = reads.count();
-    bed.module.get(EventBus).publish(new ServerStateChangedEvent(true));
+    bed.module
+      .get(EventBus)
+      .publish(new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, true));
     await vi.waitFor(() => {
       expect(reads.count()).toBe(PATHS.length * 2);
     });

@@ -59,6 +59,16 @@ describe("SyncOrganisationAggregate", () => {
     expect(organisation.detachedAt).toEqual(LATER);
   });
 
+  it("detaches when it starts leaving, and keeps when the leave started", () => {
+    const organisation = attached();
+
+    organisation.leave(LATER);
+    organisation.leave(ATTACHED_AT);
+
+    expect(organisation.attached).toBe(false);
+    expect(organisation.leavingAt).toEqual(LATER);
+  });
+
   it("restamps again with the same client when it attaches again", () => {
     const organisation = attached();
     organisation.restamped(ATTACHED_AT, { tasks: 0, documents: 0 });

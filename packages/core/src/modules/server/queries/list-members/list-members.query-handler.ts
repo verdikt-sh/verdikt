@@ -9,9 +9,9 @@ import { MemberService } from "@repo/core/modules/server/services/member/member.
 export class ListMembersQueryHandler implements IQueryHandler<ListMembersQuery> {
   public constructor(private readonly members: MemberService) {}
 
-  public async execute(
-    _query: ListMembersQuery,
-  ): Promise<ListMembersResponseDto> {
-    return { members: await this.members.list() };
+  public async execute({
+    props,
+  }: ListMembersQuery): Promise<ListMembersResponseDto> {
+    return { members: await this.members.list(props.orgId) };
   }
 }

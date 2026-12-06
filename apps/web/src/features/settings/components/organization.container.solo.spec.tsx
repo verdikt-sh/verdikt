@@ -2,16 +2,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { NORTHWIND_ID, serverWith } from "~/__tests__/server-state";
 import { OrganizationContainer } from "~/features/settings/organization.container";
-import { syncAnnouncementQuery } from "~/lib/host-queries";
+import { orpc } from "~/lib/host";
 import { notify, notifyWithAction } from "~/lib/notify";
 
 const ANNOUNCED = "Connecting shares what is already on this device";
 
 const host = vi.hoisted(() => ({
-  announcement: vi.fn<() => Promise<unknown>>(),
   run: vi.fn<() => Promise<unknown>>(),
   reveal: vi.fn<(input: unknown) => Promise<unknown>>(),
+  get: vi.fn<() => Promise<unknown>>(),
+  setPreference: vi.fn<(input: unknown) => Promise<unknown>>(),
   never: () => new Promise(() => undefined),
 }));
 
@@ -20,7 +22,7 @@ vi.mock("~/lib/host", async () => {
   const { never } = host;
   const client = {
     server: {
-      get: () => Promise.resolve({ connection: null }),
+      get: () => host.get(),
       check: () => Promise.resolve(null),
       connect: never,
       listDevices: never,
@@ -32,10 +34,14 @@ vi.mock("~/lib/host", async () => {
       resetMemberPassword: never,
       revokeAccessLink: never,
     },
+    preference: {
+      get: () => Promise.resolve({ currentOrganisation: null }),
+      set: (input: unknown) => host.setPreference(input),
+    },
     sync: {
       mode: () => Promise.resolve("solo"),
       status: () => Promise.resolve({ status: { state: "solo" }, next: 1 }),
-      announcement: () => host.announcement(),
+      disconnect: never,
     },
     export: {
       run: () => host.run(),
@@ -51,9 +57,11 @@ vi.mock("~/lib/host", async () => {
 vi.mock("~/lib/notify", () => ({ notify: vi.fn(), notifyWithAction: vi.fn() }));
 
 beforeEach(() => {
-  host.announcement.mockReset();
-  host.announcement.mockResolvedValue({ tasks: 0, documents: 0, comments: 0 });
   host.run.mockReset();
+  host.get.mockReset();
+  host.get.mockResolvedValue({ connections: [] });
+  host.setPreference.mockReset();
+  host.setPreference.mockResolvedValue(null);
   host.reveal.mockReset();
   vi.mocked(notify).mockReset();
   vi.mocked(notifyWithAction).mockReset();
@@ -84,38 +92,20 @@ it("says this device holds the only copy, above the Connect form", async () => {
   ).toBeTruthy();
 });
 
-it("announces what connecting shares before and once the counts arrive, in the same box", async () => {
-  const counts = Promise.withResolvers<unknown>();
-  host.announcement.mockReturnValue(counts.promise);
+it("announces nothing of what is on this device, since connecting shares no Personal task", async () => {
   openOrganization();
 
-  const before = await screen.findByRole("note", { name: ANNOUNCED });
-  expect(before).toHaveTextContent(
-    "Your tasks, their documents and comments go to the server and become visible to everyone in the organization.",
-  );
-
-  counts.resolve({ tasks: 65, documents: 236, comments: 168 });
-
-  await waitFor(() => {
-    expect(screen.getByRole("note", { name: ANNOUNCED })).toHaveTextContent(
-      "Your 65 tasks, their 236 documents and 168 comments go to the server",
-    );
-  });
-  expect(screen.getByRole("note", { name: ANNOUNCED })).toBe(before);
-});
-
-it("keeps the announcement without numbers once the host fails to count", async () => {
-  host.announcement.mockRejectedValue(new Error("the disk failed"));
-  const queryClient = openOrganization();
-
-  await waitFor(() => {
-    expect(
-      queryClient.getQueryState(syncAnnouncementQuery().queryKey)?.status,
-    ).toBe("error");
-  });
-  expect(screen.getByRole("note", { name: ANNOUNCED })).toHaveTextContent(
-    "Your tasks, their documents and comments go to the server and become visible to everyone in the organization.",
-  );
+  expect(
+    await screen.findByRole("heading", {
+      name: "Connect with an existing account",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("note", { name: ANNOUNCED }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByText(/go to the server and become visible/u),
+  ).not.toBeInTheDocument();
 });
 
 it("exports a copy from the notice, then shows it in Finder from the toast", async () => {
@@ -155,4 +145,67 @@ it("says an export failed by its code", async () => {
     expect(notify).toHaveBeenCalledWith("UNEXPECTED");
   });
   expect(notifyWithAction).not.toHaveBeenCalled();
+});
+
+it("in Personal, lists the organizations above the Connect form and opens one in place", async () => {
+  host.get.mockResolvedValue(
+    serverWith({
+      organisation: { name: "Northwind" },
+      server: {
+        origin: "https://verdikt.northwind.dev",
+        host: "verdikt.northwind.dev",
+      },
+    }),
+  );
+  openOrganization();
+
+  const organizations = await screen.findByRole("region", {
+    name: "Your organizations",
+  });
+  expect(organizations).toHaveTextContent("verdikt.northwind.dev");
+  expect(
+    screen.getByRole("form", { name: "Connect with an existing account" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Disconnect" }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Open Northwind" }));
+
+  await waitFor(() => {
+    expect(host.setPreference).toHaveBeenCalledWith({
+      name: "currentOrganisation",
+      value: NORTHWIND_ID,
+    });
+  });
+});
+
+it("in Personal, shows an organization being left as Leaving…, with nothing to open", async () => {
+  host.get.mockResolvedValue(
+    serverWith({
+      organisation: { name: "Northwind" },
+      server: {
+        origin: "https://verdikt.northwind.dev",
+        host: "verdikt.northwind.dev",
+      },
+    }),
+  );
+  const queryClient = openOrganization();
+  void queryClient
+    .getMutationCache()
+    .build(queryClient, {
+      mutationKey: orpc.sync.disconnect.mutationKey(),
+      mutationFn: host.never,
+    })
+    .execute(NORTHWIND_ID);
+
+  const organizations = await screen.findByRole("region", {
+    name: "Your organizations",
+  });
+
+  await waitFor(() => {
+    expect(organizations).toHaveTextContent("Leaving…");
+  });
+  expect(organizations).not.toHaveTextContent("verdikt.northwind.dev");
+  expect(screen.getByRole("button", { name: "Open Northwind" })).toBeDisabled();
 });

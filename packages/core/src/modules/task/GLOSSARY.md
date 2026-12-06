@@ -59,3 +59,7 @@ _Avoid_: taken-over task, forked task, borrowed task, colleague task
 **Ended picked-up task**:
 A **Picked-up task** whose member archived or removed the member task it comes from, its sessions off and readable, none able to start (ADR-0145).
 _Avoid_: closed task, orphaned task
+
+**Move to an organisation**:
+The one-way change of a Personal task of mine, not picked up, into a task of one connected organisation, keeping its id, threads, comments and documents. Unlike a move of its **Position** in a **Section**, it changes the space the task is in (ADR-0165).
+_Avoid_: share, transfer, publish

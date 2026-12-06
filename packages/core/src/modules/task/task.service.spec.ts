@@ -50,6 +50,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
         repoId: repo.id,
@@ -68,6 +69,7 @@ describe("TaskService", () => {
     bed.git.removeRepository("/code/platform");
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
         repoId: repo.id,
@@ -84,6 +86,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
         repoId: repo.id,
@@ -106,6 +109,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
         repoId: repo.id,
@@ -128,6 +132,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
         repoId: repo.id,
@@ -160,6 +165,7 @@ describe("TaskService", () => {
     const tasks = await created();
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: OTHER_ID,
         prompt: "Add dark mode",
         repoId: (await bed.addRepo({ root: "/code/other" })).id,
@@ -207,6 +213,7 @@ describe("TaskService", () => {
       await tasks.archive(TASK_ID, { documents: 2 });
       await bed.commands.execute(
         new CreateTaskCommand({
+          orgId: null,
           id: OTHER_ID,
           prompt: "Add dark mode",
           repoId: (await bed.addRepo({ root: "/code/other" })).id,

@@ -25,12 +25,12 @@ import {
   type SyncOrganisationRepositoryPort,
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
 import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
-import { SYNC_UPLOAD_PHASES } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   resolveTheirThread,
   writeCommentThread,
@@ -40,10 +40,14 @@ import {
   type DocumentBed,
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
-import { withoutComputerName } from "@repo/core/test-utils/server-testing";
+import {
+  CONNECTED_ORGANISATION_ID,
+  withoutComputerName,
+} from "@repo/core/test-utils/server-testing";
 import {
   retitleTask,
   seedArchivedTasks,
+  writtenIn,
 } from "@repo/core/test-utils/sync-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -159,15 +163,15 @@ describe("SyncEngineService", () => {
     attempts = [];
     applied = [];
     const toServer = server.pushMutations.bind(server);
-    const recorded = async (batch: PushBatch): Promise<PushAnswer> => {
-      const answer = await toServer(batch);
-      if (answer.kind === "pushed") {
-        applied.push(batch);
-      }
-      return answer;
-    };
-    vi.spyOn(server, "pushMutations").mockImplementation((batch) => {
+    vi.spyOn(server, "pushMutations").mockImplementation(({ orgId, batch }) => {
       attempts.push(batch);
+      const recorded = async (sent: PushBatch): Promise<PushAnswer> => {
+        const answer = await toServer({ orgId, batch: sent });
+        if (answer.kind === "pushed") {
+          applied.push(sent);
+        }
+        return answer;
+      };
       return pusher === null ? recorded(batch) : pusher(batch, recorded);
     });
   });
@@ -177,25 +181,34 @@ describe("SyncEngineService", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
+  async function attachedRow(): Promise<SyncOrganisationAggregate | null> {
+    return (await organisations.findAttached()).at(0) ?? null;
+  }
+
   async function connect(): Promise<void> {
     await server.connect({
       server: "https://verdikt.northwind.dev",
       email: EMAIL,
       password: "pw",
     });
-    const membership = await server.membership();
+    const orgId = await server.shown(null);
+    const membership = orgId === null ? null : await server.membership(orgId);
     member = {
       orgId: membership?.organisationId ?? "",
       owner: membership?.memberId ?? "",
     };
-    await engine.wake();
+    await writtenIn(bed.module, member);
+    await engine.wake(null);
   }
 
   async function seedTasks(
     count: number,
     titleOf: (index: number) => string = (index) => `Task ${index}`,
   ): Promise<string[]> {
-    const { orgId, owner } = await preferences.writeIdentity(bed.clock.now());
+    const { orgId, owner } = await preferences.writeIdentity(
+      bed.clock.now(),
+      null,
+    );
     const start = bed.clock.now().getTime() - count;
     const ids = Array.from({ length: count }, (_id, index) =>
       seededTaskId(index),
@@ -220,11 +233,11 @@ describe("SyncEngineService", () => {
   }
 
   async function disconnect(): Promise<void> {
-    await server.disconnect();
-    await engine.wake();
+    await server.disconnect(member.orgId);
+    await engine.wake(null);
   }
 
-  it("attaches to the organisation once connected, restamps what was written solo and uploads it in order: tasks, threads, comments, documents", async () => {
+  it("attaches to the organisation once connected, and uploads what was written in it in order: tasks, threads, comments, documents", async () => {
     await bed.createTask({ index: 1, title: "Fix the login" });
     await bed.createTask({ index: 2, title: "Ship the export" });
     await writeCommentThread(bed.commands, {
@@ -236,16 +249,13 @@ describe("SyncEngineService", () => {
 
     await connect();
 
-    const attached = await organisations.findAttached();
+    const attached = await attachedRow();
     expect(identityOf(attached)).toEqual(member);
     expect(attached?.stage).toBe("live");
     expect(attached?.lastMutationId).toBe(7);
-    await expect(preferences.writeIdentity(bed.clock.now())).resolves.toEqual(
-      member,
-    );
-    for (const phase of SYNC_UPLOAD_PHASES) {
-      await expect(outboxes.of(phase).restamp(member, 1)).resolves.toBe(false);
-    }
+    await expect(
+      preferences.writeIdentity(bed.clock.now(), member.orgId),
+    ).resolves.toEqual(member);
     expect(
       applied.flatMap(({ mutations }) =>
         mutations.map(({ id, name, args }) => [id, name, args.id]),
@@ -262,6 +272,24 @@ describe("SyncEngineService", () => {
     await expect(shownState()).resolves.toBe("synced");
   });
 
+  it("keeps what was written in Personal out of the organisation it attaches to (ADR-0165)", async () => {
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    const personal = await preferences.writeIdentity(bed.clock.now(), null);
+
+    await server.connect({
+      server: "https://verdikt.northwind.dev",
+      email: EMAIL,
+      password: "pw",
+    });
+    await engine.wake(null);
+
+    expect((await attachedRow())?.stage).toBe("live");
+    expect(applied).toEqual([]);
+    await expect(
+      bed.module.get(TaskService).ownerOf(documentTaskId(1)),
+    ).resolves.toEqual(personal);
+  });
+
   it("sends each write once attached, and empties the outboxes on the server's answer", async () => {
     await bed.createTask({ index: 1, title: "Fix the login" });
     await bed.createTask({ index: 2, title: "Ship the export" });
@@ -275,7 +303,7 @@ describe("SyncEngineService", () => {
       path: ".verdikt/tasks/ship-the-export/plan.md",
       commentIds: [commentId(21)],
     });
-    await engine.wake();
+    await engine.wake(null);
 
     expect(rowsOf(applied, "task.save")).toContain(documentTaskId(1));
     expect(rowsOf(applied, "commentThread.save")).toEqual([commentId(20)]);
@@ -293,29 +321,29 @@ describe("SyncEngineService", () => {
     await connect();
     pusher = () => Promise.reject(new ServerUnreachableException("down"));
     await bed.turnTask({ index: 1, state: "off" });
-    await engine.wake();
+    await engine.wake(null);
 
     await disconnect();
     await bed.turnTask({ index: 2, state: "off" });
 
-    await expect(organisations.findAttached()).resolves.toBeNull();
+    await expect(attachedRow()).resolves.toBeNull();
     const kept = await organisations.find(member);
     expect(kept?.attached).toBe(false);
     expect(kept?.detachedAt).toEqual(bed.clock.now());
     await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(1);
     await expect(
-      preferences.writeIdentity(bed.clock.now()),
+      preferences.writeIdentity(bed.clock.now(), member.orgId),
     ).resolves.not.toEqual(member);
   });
 
   it("takes the same row back when it connects again to the same organisation", async () => {
     await connect();
-    const first = await organisations.findAttached();
+    const first = await attachedRow();
     await disconnect();
 
     await connect();
 
-    const again = await organisations.findAttached();
+    const again = await attachedRow();
     expect(again?.clientId).toBe(first?.clientId);
     expect(again?.attached).toBe(true);
     await expect(organisations.findAll()).resolves.toHaveLength(1);
@@ -323,13 +351,13 @@ describe("SyncEngineService", () => {
 
   it("makes a new row for another organisation", async () => {
     await connect();
-    const first = await organisations.findAttached();
+    const first = await attachedRow();
     await disconnect();
     await writeFile(scriptFile, scriptOf(CONTOSO_ID));
 
     await connect();
 
-    const other = await organisations.findAttached();
+    const other = await attachedRow();
     expect(identityOf(other)).toEqual({
       orgId: CONTOSO_ID,
       owner: member.owner,
@@ -338,28 +366,20 @@ describe("SyncEngineService", () => {
     await expect(organisations.findAll()).resolves.toHaveLength(2);
   });
 
-  it("detaches from one organisation before it attaches to the one the server now names", async () => {
+  it("detaches from an organisation whose server now answers for another one", async () => {
     await connect();
     const first = member;
     await writeFile(scriptFile, scriptOf(CONTOSO_ID));
 
-    await server.check();
-    await engine.wake();
+    await server.check(CONNECTED_ORGANISATION_ID);
+    await engine.wake(null);
 
-    const attached = await organisations.findAttached();
-    expect(identityOf(attached)).toEqual({
-      orgId: CONTOSO_ID,
-      owner: first.owner,
-    });
+    await expect(attachedRow()).resolves.toBeNull();
     const left = await organisations.find(first);
     expect(left?.attached).toBe(false);
-    await expect(preferences.writeIdentity(bed.clock.now())).resolves.toEqual({
-      orgId: CONTOSO_ID,
-      owner: first.owner,
-    });
   });
 
-  it("says synced once it pulled another organisation whose server is behind the one it left, and pulls no more on the next wake", async () => {
+  it("says synced once it pulled an organisation whose server is behind the one it left, and pulls no more on the next wake", async () => {
     let reached = 96;
     const pulls = vi.spyOn(server, "pullChanges").mockImplementation(() =>
       Promise.resolve({
@@ -371,17 +391,17 @@ describe("SyncEngineService", () => {
       }),
     );
     await connect();
+    await disconnect();
     await writeFile(scriptFile, scriptOf(CONTOSO_ID));
     reached = 33;
 
-    await server.check();
-    await engine.wake();
+    await connect();
 
-    const attached = await organisations.findAttached();
+    const attached = await attachedRow();
     expect([attached?.orgId, attached?.cursor]).toEqual([CONTOSO_ID, 33]);
     await expect(shownState()).resolves.toBe("synced");
     const pulled = pulls.mock.calls.length;
-    await engine.wake();
+    await engine.wake(null);
     expect(pulls).toHaveBeenCalledTimes(pulled);
   });
 
@@ -390,29 +410,28 @@ describe("SyncEngineService", () => {
       .spyOn(organisations, "findAttached")
       .mockRejectedValue(new Error("the disk is full"));
 
-    await engine.wake();
+    await engine.wake(null);
 
     expect(bed.logger.messages("warn")).toContain(
       "the sync engine could not run",
     );
     failing.mockRestore();
     await connect();
-    await expect(organisations.findAttached()).resolves.not.toBeNull();
+    await expect(attachedRow()).resolves.not.toBeNull();
   });
 
-  it("attaches nothing and says why while the server names no organisation id", async () => {
+  it("attaches nothing while the server names no organisation id", async () => {
     await writeFile(scriptFile, scriptOf(null));
 
-    await connect();
-
-    await expect(organisations.findAttached()).resolves.toBeNull();
-    expect(bed.logger.messages("warn")).toContain(
-      "the server named no organisation or member id, so nothing is shared",
+    await expect(connect()).rejects.toThrow(
+      "The server did not name its organisation",
     );
+
+    await expect(attachedRow()).resolves.toBeNull();
   });
 
   it("stays solo while no server is connected", async () => {
-    await engine.wake();
+    await engine.wake(null);
 
     await expect(organisations.findAll()).resolves.toEqual([]);
   });
@@ -427,7 +446,7 @@ describe("SyncEngineService", () => {
 
       await connect();
 
-      const stopped = await organisations.findAttached();
+      const stopped = await attachedRow();
       expect(stopped?.stage).toBe("uploading");
       expect(stopped?.upload).toMatchObject({
         phase: "tasks",
@@ -441,7 +460,7 @@ describe("SyncEngineService", () => {
       });
 
       pusher = null;
-      await engine.wake();
+      await engine.wake(null);
 
       expect(applied.map(({ mutations }) => mutations.length)).toEqual([
         100, 50,
@@ -450,7 +469,7 @@ describe("SyncEngineService", () => {
       expect(idsOf(applied).flat()).toEqual(
         Array.from({ length: 150 }, (_id, index) => index + 1),
       );
-      await expect(organisations.findAttached()).resolves.toMatchObject({
+      await expect(attachedRow()).resolves.toMatchObject({
         stage: "live",
         upload: null,
         lastSyncedAt: bed.clock.now(),
@@ -475,7 +494,7 @@ describe("SyncEngineService", () => {
         [1, 2],
       ]);
       expect(rowsOf(attempts.slice(1), "task.save")).toEqual(seeded);
-      await expect(organisations.findAttached()).resolves.toMatchObject({
+      await expect(attachedRow()).resolves.toMatchObject({
         stage: "live",
         lastMutationId: 2,
       });
@@ -495,7 +514,7 @@ describe("SyncEngineService", () => {
     it("sends nothing while solo", async () => {
       await seedTasks(2);
 
-      await engine.wake();
+      await engine.wake(null);
 
       expect(attempts).toEqual([]);
     });
@@ -526,7 +545,7 @@ describe("SyncEngineService", () => {
           ? Promise.reject(new ServerUnreachableException("down"))
           : toServer(batch);
       await connect();
-      const stopped = await organisations.findAttached();
+      const stopped = await attachedRow();
       expect(stopped?.upload?.phase).toBe("threads");
       await disconnect();
       bed.clock.advance(1_000);
@@ -565,7 +584,7 @@ describe("SyncEngineService", () => {
         attempts = [];
 
         await bed.turnTask({ index: 1, state: "off" });
-        await engine.wake();
+        await engine.wake(null);
 
         expect(attempts).toHaveLength(2);
         await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(
@@ -573,7 +592,7 @@ describe("SyncEngineService", () => {
         );
 
         pusher = null;
-        await engine.wake();
+        await engine.wake(null);
 
         await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(
           0,
@@ -588,12 +607,12 @@ describe("SyncEngineService", () => {
 
       pusher = () => Promise.reject(new ServerUnreachableException("down"));
       await bed.turnTask({ index: 1, state: "off" });
-      await engine.wake();
+      await engine.wake(null);
       expect(refused).not.toHaveBeenCalled();
 
       pusher = () =>
         Promise.reject(new ServerTooManyAttemptsException("slow", 3_000));
-      await engine.wake();
+      await engine.wake(null);
       expect(refused).toHaveBeenCalledWith(3_000);
       refused.mockRestore();
     });
@@ -616,7 +635,7 @@ describe("SyncEngineService", () => {
 
       await bed.turnTask({ index: 1, state: "off" });
       await bed.turnTask({ index: 2, state: "off" });
-      await engine.wake();
+      await engine.wake(null);
 
       await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
       expect(bed.logger.messages("warn")).toContain(
@@ -641,7 +660,7 @@ describe("SyncEngineService", () => {
         pusher = answeredEach(() => outcome);
         attempts = [];
 
-        await engine.wake();
+        await engine.wake(null);
 
         expect(rowsOf(attempts, "commentThread.resolve")).toEqual([threadId]);
         await expect(
@@ -656,7 +675,7 @@ describe("SyncEngineService", () => {
     it("realigns on the number the server gives back after a gap, and tries once more", async () => {
       await bed.createTask({ index: 1, title: "Fix the login" });
       await connect();
-      const ahead = await organisations.findAttached();
+      const ahead = await attachedRow();
       ahead?.realign(10);
       if (ahead !== null) {
         await organisations.save(ahead);
@@ -664,7 +683,7 @@ describe("SyncEngineService", () => {
       attempts = [];
 
       await bed.turnTask({ index: 1, state: "off" });
-      await engine.wake();
+      await engine.wake(null);
 
       expect(idsOf(attempts)).toEqual([[11], [3]]);
       await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
@@ -678,7 +697,7 @@ describe("SyncEngineService", () => {
       attempts = [];
 
       await bed.turnTask({ index: 1, state: "off" });
-      await engine.wake();
+      await engine.wake(null);
 
       expect(attempts).toHaveLength(4);
       await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(1);
@@ -693,10 +712,10 @@ describe("SyncEngineService", () => {
       };
       attempts = [];
       await bed.turnTask({ index: 1, state: "off" });
-      await engine.wake();
+      await engine.wake(null);
       pusher = null;
 
-      await engine.wake();
+      await engine.wake(null);
 
       expect(idsOf(attempts)).toEqual([[3], [3], [3]]);
       await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
@@ -712,7 +731,7 @@ describe("SyncEngineService", () => {
         most = Math.max(most, inFlight);
         if (attempts.length === 1) {
           await bed.turnTask({ index: 1, state: "on" });
-          void engine.wake();
+          void engine.wake(null);
         }
         const answer = await toServer(batch);
         inFlight -= 1;
@@ -722,7 +741,7 @@ describe("SyncEngineService", () => {
       applied = [];
 
       await bed.turnTask({ index: 1, state: "off" });
-      await engine.wake();
+      await engine.wake(null);
 
       expect(most).toBe(1);
       expect(
@@ -744,7 +763,7 @@ describe("SyncEngineService", () => {
 
       await bed.turnTask({ index: 1, state: "off" });
       await bed.turnTask({ index: 2, state: "off" });
-      await engine.wake();
+      await engine.wake(null);
 
       expect(rowsOf(attempts, "task.save")).toHaveLength(2);
       await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
@@ -758,9 +777,9 @@ describe("SyncEngineService", () => {
       pusher = answeredEach(() => "already-applied");
 
       await bed.turnTask({ index: 1, state: "off" });
-      await engine.wake();
+      await engine.wake(null);
 
-      await expect(organisations.findAttached()).resolves.toMatchObject({
+      await expect(attachedRow()).resolves.toMatchObject({
         lastMutationId: 3,
         lastSyncedAt: syncedAt,
       });
@@ -781,10 +800,10 @@ describe("SyncEngineService", () => {
 
       await bed.turnTask({ index: 1, state: "off" });
       await bed.turnTask({ index: 2, state: "off" });
-      await engine.wake();
+      await engine.wake(null);
 
       await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(2);
-      await expect(organisations.findAttached()).resolves.toMatchObject({
+      await expect(attachedRow()).resolves.toMatchObject({
         lastMutationId: 4,
       });
       expect(bed.logger.messages("warn")).toContain(
@@ -824,16 +843,16 @@ describe("SyncEngineService", () => {
       await connect();
 
       expect(rowsOf(attempts, "document.save")).toEqual([]);
-      const waiting = await organisations.findAttached();
+      const waiting = await attachedRow();
       expect(waiting?.stage).toBe("uploading");
       expect(waiting?.upload).toMatchObject({
         tasks: { sent: 1, total: 1 },
         documents: { sent: 0, total: 2 },
       });
       putDocument.mockImplementation(put);
-      await engine.wake();
+      await engine.wake(null);
       expect(rowsOf(attempts, "document.save")).toHaveLength(2);
-      await expect(organisations.findAttached()).resolves.toMatchObject({
+      await expect(attachedRow()).resolves.toMatchObject({
         stage: "live",
       });
     });
@@ -851,7 +870,7 @@ describe("SyncEngineService", () => {
       });
       attempts = [];
 
-      await engine.wake();
+      await engine.wake(null);
 
       const sent = attempts.flatMap(({ mutations }) =>
         mutations.map(({ args }) => args.contentHash),
@@ -884,7 +903,7 @@ describe("SyncEngineService", () => {
       await connect();
       putDocument.mockImplementation(put);
       await bed.shareable.scan(documentTaskId(1));
-      await engine.wake();
+      await engine.wake(null);
       const unchanged = rowsOf(attempts, "document.save");
       bed.disk.writeFile({
         path: plan,
@@ -892,7 +911,7 @@ describe("SyncEngineService", () => {
         at: new Date(bed.clock.now().getTime() + 1000),
       });
       await bed.shareable.scan(documentTaskId(1));
-      await engine.wake();
+      await engine.wake(null);
 
       expect(progress).toContainEqual({ sent: 2, total: 2 });
       expect(unchanged).toEqual([]);
@@ -907,13 +926,13 @@ describe("SyncEngineService", () => {
           : toServer(batch);
       await connect();
       await bed.shareable.scan(documentTaskId(1));
-      await engine.wake();
+      await engine.wake(null);
       const refused = rowsOf(attempts, "document.save");
       pusher = null;
       applied = [];
 
       await bed.shareable.scan(documentTaskId(1));
-      await engine.wake();
+      await engine.wake(null);
 
       expect(refused).toHaveLength(2);
       expect(rowsOf(applied, "document.save")).toEqual([refused[0]]);
@@ -930,7 +949,7 @@ describe("SyncEngineService", () => {
       await connect();
 
       expect(rowsOf(applied, "task.save")).toEqual([seeded[1]]);
-      await expect(organisations.findAttached()).resolves.toMatchObject({
+      await expect(attachedRow()).resolves.toMatchObject({
         stage: "live",
         upload: null,
       });
@@ -953,7 +972,7 @@ describe("SyncEngineService", () => {
       pusher = null;
       applied = [];
 
-      await engine.wake();
+      await engine.wake(null);
 
       expect(rowsOf(applied, "task.save")).toEqual([documentTaskId(2)]);
       await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
@@ -974,10 +993,10 @@ describe("SyncEngineService", () => {
         }),
       );
       await bed.turnTask({ index: 1, state: "off" });
-      await engine.wake();
+      await engine.wake(null);
 
       await bed.turnTask({ index: 2, state: "off" });
-      await engine.wake();
+      await engine.wake(null);
 
       await expect(statuses.current()).resolves.toMatchObject({
         status: { state: "offline", waiting: 2 },
@@ -989,7 +1008,7 @@ describe("SyncEngineService", () => {
       pusher = async (batch, toServer) => {
         const answer = await toServer(batch);
         await writeFile(scriptFile, scriptOf(CONTOSO_ID));
-        await server.check();
+        await server.check(CONNECTED_ORGANISATION_ID);
         return answer;
       };
       const northwind = { orgId: NORTHWIND_ID, owner: "" };
@@ -1020,10 +1039,10 @@ describe("SyncEngineService", () => {
       const closing = engine.beforeApplicationShutdown();
       release();
       await Promise.all([connecting, closing]);
-      await engine.wake();
+      await engine.wake(null);
 
       expect(attempts).toHaveLength(1);
-      await expect(organisations.findAttached()).resolves.toMatchObject({
+      await expect(attachedRow()).resolves.toMatchObject({
         stage: "uploading",
         upload: { after: { id: seeded[99] } },
       });

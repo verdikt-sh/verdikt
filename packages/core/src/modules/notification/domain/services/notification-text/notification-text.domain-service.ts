@@ -29,6 +29,7 @@ export interface InputNeededText {
 export interface CommentText {
   commentId: string;
   threadId: string;
+  orgId: string;
   taskId: string;
   memberTask: boolean;
   path: string;
@@ -95,6 +96,7 @@ export class NotificationTextDomainService {
       body: startOf(text.body),
       target: {
         kind: "thread",
+        orgId: text.orgId,
         taskId: text.taskId,
         memberTask: text.memberTask,
         path: text.path,

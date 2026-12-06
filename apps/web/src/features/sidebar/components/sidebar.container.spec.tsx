@@ -21,7 +21,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { settleWithoutAct } from "~/__tests__/settle-without-act";
 import type { SessionRename } from "~/api/session-title.mutations";
-import { useSyncMode } from "~/api/sync.queries";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { SidebarContainer } from "~/features/sidebar/sidebar.container";
@@ -36,6 +35,7 @@ import { rememberLastSession } from "~/lib/task-panels";
 const FIRST = "0190a4c0-0000-7000-8000-000000000001";
 const SECOND = "0190a4c0-0000-7000-8000-000000000002";
 const SESSION = "0190a4c0-0000-7000-9000-000000000001";
+const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
 const OTHER_SESSION = "0190a4c0-0000-7000-9000-000000000002";
 
 const host = vi.hoisted(() => ({
@@ -43,8 +43,9 @@ const host = vi.hoisted(() => ({
   move: vi.fn<(input: unknown) => Promise<null>>(),
   find: vi.fn<() => Promise<unknown>>(),
   newer: vi.fn<() => Promise<unknown>>(),
-  syncMode: vi.fn<() => Promise<unknown>>(),
+  preferences: vi.fn<() => Promise<unknown>>(),
   server: vi.fn<() => Promise<unknown>>(),
+  moveToOrganisation: vi.fn<(input: unknown) => Promise<unknown>>(),
   rename: vi.fn<(input: unknown) => Promise<null>>(),
   renameTask: vi.fn<(input: unknown) => Promise<null>>(),
   turnTask: vi.fn<(input: unknown) => Promise<null>>(),
@@ -70,6 +71,7 @@ vi.mock("~/lib/host", async () => {
       restoreWorktree: () => new Promise(() => undefined),
       list: () => host.list(),
       move: (input: unknown) => host.move(input),
+      moveToOrganisation: (input: unknown) => host.moveToOrganisation(input),
       create: (input: unknown) => host.move(input),
       rename: (input: unknown) => host.renameTask(input),
       turn: (input: unknown) => host.turnTask(input),
@@ -85,7 +87,10 @@ vi.mock("~/lib/host", async () => {
       turn: (input: unknown) => host.turnTask(input),
       markUnread: (input: unknown) => host.markUnread(input),
     },
-    sync: { mode: () => host.syncMode() },
+    preference: {
+      get: () => host.preferences(),
+      set: () => new Promise(() => undefined),
+    },
     server: { get: () => host.server() },
     claudeCode: { find: () => host.find() },
     release: { newer: () => host.newer() },
@@ -266,6 +271,7 @@ function task(id: string, title: string) {
   return {
     id,
     title,
+    orgId: null as string | null,
     pinned: false,
     pickedUp: null,
     sessions: [],
@@ -293,13 +299,14 @@ beforeEach(() => {
   host.find.mockReturnValue(new Promise(() => undefined));
   host.newer.mockReset();
   host.newer.mockResolvedValue(null);
-  host.syncMode.mockReset();
-  host.syncMode.mockResolvedValue({ mode: "solo" });
+  host.preferences.mockReset();
+  host.preferences.mockResolvedValue({ currentOrganisation: null });
   host.server.mockReset();
+  host.moveToOrganisation.mockReset();
   host.rename.mockReset();
   host.markUnread.mockReset();
   host.markUnread.mockResolvedValue(null);
-  host.server.mockResolvedValue({ connection: null });
+  host.server.mockResolvedValue({ connections: [] });
 });
 
 afterEach(() => {
@@ -307,9 +314,11 @@ afterEach(() => {
   takeWake(SESSION);
 });
 
-function SyncModeProbe() {
-  const syncMode = useSyncMode();
-  return <output>{syncMode.data?.mode ?? "unknown"} sync mode</output>;
+function inNorthwind(): void {
+  host.server.mockResolvedValue({
+    connections: [{ orgId: NORTHWIND, organisation: { name: "Northwind" } }],
+  });
+  host.preferences.mockResolvedValue({ currentOrganisation: NORTHWIND });
 }
 
 function renderSidebar(probe?: ReactNode, path = "/") {
@@ -803,24 +812,43 @@ it("tells of no release while none is newer", async () => {
   expect(screen.queryByText(/^Verdikt .* is out$/)).not.toBeInTheDocument();
 });
 
-it("offers Board as a link with an organisation", async () => {
+it("offers Board as a link in an organisation", async () => {
   host.list.mockResolvedValue({ tasks: [] });
-  host.syncMode.mockResolvedValue({ mode: "organisation" });
-  renderSidebar(<SyncModeProbe />);
+  inNorthwind();
+  renderSidebar();
 
-  expect(await screen.findByText("organisation sync mode")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Board" })).toHaveAttribute(
+  expect(await screen.findByRole("link", { name: "Board" })).toHaveAttribute(
     "href",
     "/board",
   );
 });
 
-it("leaves Board out of the page once the host says the app is solo", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
-  renderSidebar(<SyncModeProbe />);
+it("leaves Board out of Personal, even with an organisation connected", async () => {
+  host.list.mockResolvedValue({ tasks: [task(FIRST, "First")] });
+  inNorthwind();
+  host.preferences.mockResolvedValue({ currentOrganisation: null });
+  renderSidebar();
 
-  expect(await screen.findByText("solo sync mode")).toBeInTheDocument();
+  expect(await screen.findByLabelText("Rows")).toHaveTextContent(
+    `task:${FIRST}`,
+  );
   expect(screen.queryByText("Board")).not.toBeInTheDocument();
+});
+
+it("lists only the tasks of the space shown", async () => {
+  host.list.mockResolvedValue({
+    tasks: [
+      task(FIRST, "First"),
+      { ...task(SECOND, "Second"), orgId: NORTHWIND },
+    ],
+  });
+  inNorthwind();
+  renderSidebar();
+
+  await vi.waitFor(() => {
+    expect(screen.getByLabelText("Rows")).toHaveTextContent(`task:${SECOND}`);
+  });
+  expect(screen.getByLabelText("Rows")).not.toHaveTextContent(`task:${FIRST}`);
 });
 
 it("puts the foot it is given at the bottom of the sidebar", async () => {
@@ -836,6 +864,26 @@ async function openTheSessionMenu() {
   );
   return screen.findByRole("menu");
 }
+
+it("offers to move a Personal task to the organisation connected, from its menu", async () => {
+  host.list.mockResolvedValue({ tasks: [task(FIRST, "First")] });
+  inNorthwind();
+  host.preferences.mockResolvedValue({ currentOrganisation: null });
+  host.moveToOrganisation.mockReturnValue(new Promise(() => undefined));
+  renderSidebar();
+
+  await openTheMenu();
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Move to Northwind" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.moveToOrganisation).toHaveBeenCalledWith({
+      taskId: FIRST,
+      orgId: NORTHWIND,
+    });
+  });
+});
 
 async function openTheMenu() {
   fireEvent.click(

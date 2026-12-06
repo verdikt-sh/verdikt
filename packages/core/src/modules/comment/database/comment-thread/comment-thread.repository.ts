@@ -26,8 +26,6 @@ interface ThreadFilter {
   path: string | null;
 }
 
-type OutboxKind = "thread" | "comment";
-
 function byPathThenId(
   left: Selectable<CommentThreadTable>,
   right: Selectable<CommentThreadTable>,
@@ -108,10 +106,14 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
       return;
     }
     await this.db.transaction().execute(async (trx) => {
-      const target = await trx
-        .selectFrom("comment_outbox_target")
-        .select("org_id")
-        .executeTakeFirst();
+      const targets = new Set(
+        (
+          await trx
+            .selectFrom("comment_outbox_target")
+            .select("org_id")
+            .execute()
+        ).map(({ org_id }) => org_id),
+      );
       const held = await trx
         .selectFrom("member_comment_thread")
         .select("id")
@@ -176,12 +178,13 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
           .where("id", "=", row.id)
           .execute();
       }
-      if (target !== undefined && resolutions.length > 0) {
+      const resolved = resolutions.filter(({ org_id }) => targets.has(org_id));
+      if (resolved.length > 0) {
         await trx
           .insertInto("comment_resolution_outbox")
           .values(
-            resolutions.map((row) => ({
-              org_id: target.org_id,
+            resolved.map((row) => ({
+              org_id: row.org_id,
               thread_id: row.id,
               resolved_at: row.resolved_at,
               updated_at: row.updated_at,
@@ -197,18 +200,18 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
           )
           .execute();
       }
-      const entries: { kind: OutboxKind; id: string }[] = [
-        ...mine.map(({ id }) => ({ kind: "thread" as const, id })),
-        ...commentRows.map(({ id }) => ({ kind: "comment" as const, id })),
-      ];
-      if (target !== undefined && entries.length > 0) {
+      const entries = [
+        ...mine.map((row) => ({ kind: "thread" as const, row })),
+        ...commentRows.map((row) => ({ kind: "comment" as const, row })),
+      ].filter(({ row }) => targets.has(row.org_id));
+      if (entries.length > 0) {
         await trx
           .insertInto("comment_outbox")
           .values(
-            entries.map(({ kind, id }) => ({
-              org_id: target.org_id,
+            entries.map(({ kind, row }) => ({
+              org_id: row.org_id,
               kind,
-              row_id: id,
+              row_id: row.id,
               revision: 1,
             })),
           )
@@ -370,6 +373,7 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
               sql<string>`${thread.id}`.as("row_id"),
               sql.lit(1).as("revision"),
             ])
+            .where("org_id", "=", thread.orgId)
             .where((where) =>
               where.exists(
                 where

@@ -106,13 +106,6 @@ test("a rename and a reply pushed by another Mac of the same member reach the sc
 
     await withApp(userData, async (app) => {
       const page = await openApp(app, "light");
-      const created = await createTask(app, page, TITLE);
-      writeTaskDocument(created.taskFolder, "plan.md", PLAN);
-      await commentOnDocument(page, {
-        taskId: created.taskId,
-        name: "plan.md",
-        quotes: [QUOTE],
-      });
       await openOrganization(app, page);
       await connectTo(page, server, OWNER);
       await expect(
@@ -120,6 +113,16 @@ test("a rename and a reply pushed by another Mac of the same member reach the sc
       ).toBeVisible();
       await leaveSettings(page);
       await expect(syncStatus(page)).toHaveText("Synced");
+      const created = await createTask(app, page, TITLE);
+      writeTaskDocument(created.taskFolder, "plan.md", PLAN);
+      await commentOnDocument(page, {
+        taskId: created.taskId,
+        name: "plan.md",
+        quotes: [QUOTE],
+      });
+      await expect
+        .poll(async () => rowsOf(await server.dump(), "comment_thread").length)
+        .toBe(1);
       await expect(taskTitled(page, TITLE)).toBeVisible();
       await openSessionView(page, created, TITLE);
       await taskDocumentRow(page, "plan.md").getByRole("link").click();

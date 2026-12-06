@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
@@ -9,6 +9,7 @@ import {
   ORGANISATION_PLUGIN_PORT,
   type OrganisationPluginPort,
 } from "@repo/core/modules/organisation-plugin/adapters/organisation-plugin/organisation-plugin.port";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 
 export interface OrganisationPluginFolder {
@@ -19,8 +20,14 @@ export interface OrganisationPluginFolder {
 }
 
 interface Published {
+  orgId: string;
   repository: string;
   organisation: string;
+}
+
+interface Fetch {
+  repository: string;
+  folder: string;
 }
 
 const CLONES_FOLDER = "organisation-plugins";
@@ -44,6 +51,7 @@ export class OrganisationPluginService {
     @Inject(ORGANISATION_PLUGIN_PORT)
     private readonly port: OrganisationPluginPort,
     private readonly server: ServerService,
+    private readonly preferences: PreferenceService,
     private readonly config: CoreConfigService,
     private readonly clock: ClockService,
     logging: LoggingService,
@@ -51,36 +59,90 @@ export class OrganisationPluginService {
     this.logger = logging.child({ context: "organisation-plugin" });
   }
 
-  public async folder(): Promise<OrganisationPluginFolder | null> {
-    const published = await this.published();
+  public async folder(orgId: string): Promise<OrganisationPluginFolder | null> {
+    const published = await this.published(orgId);
     if (published === null) {
       return null;
     }
-    const path = this.cloneOf(published.repository);
+    const path = this.cloneOf(published);
     const namespace = await this.port.namespace(path);
-    return namespace === null ? null : { path, namespace, ...published };
+    return namespace === null
+      ? null
+      : {
+          path,
+          namespace,
+          repository: published.repository,
+          organisation: published.organisation,
+        };
+  }
+
+  public async currentFolder(): Promise<OrganisationPluginFolder | null> {
+    const orgId = await this.server.shown(
+      await this.preferences.get("currentOrganisation"),
+    );
+    return orgId === null ? null : this.folder(orgId);
   }
 
   public async refresh(): Promise<void> {
-    const repository = (await this.published())?.repository ?? null;
-    if (repository === null) {
+    const connections = await this.server.connections();
+    await Promise.all(
+      connections.map(({ orgId }) => this.refreshOrganisation(orgId)),
+    );
+  }
+
+  public async forget(orgId: string): Promise<void> {
+    const folder = join(this.clones(), orgId);
+    const inside = (path: string) => path.startsWith(`${folder}${sep}`);
+    await Promise.allSettled(
+      [...this.running].filter(([path]) => inside(path)).map(([, run]) => run),
+    );
+    for (const path of [...this.fetches.keys()].filter(inside)) {
+      this.fetches.delete(path);
+    }
+    await this.port.remove(folder);
+  }
+
+  public async sweep(): Promise<void> {
+    const database = this.config.findSqlitePath();
+    if (database === null) {
       return;
     }
-    const running = this.running.get(repository);
+    const connected = new Set(
+      (await this.server.connections()).map(({ orgId }) => orgId),
+    );
+    const clones = join(dirname(database), CLONES_FOLDER);
+    for (const orgId of await this.port.folders(clones)) {
+      if (!connected.has(orgId)) {
+        await this.port.remove(join(clones, orgId));
+      }
+    }
+  }
+
+  private async refreshOrganisation(orgId: string): Promise<void> {
+    const published = await this.published(orgId);
+    if (published === null) {
+      return;
+    }
+    const repository = published.repository;
+    const folder = this.cloneOf(published);
+    const running = this.running.get(folder);
     if (running !== undefined) {
       return running;
     }
     const now = this.clock.now().getTime();
-    const times = this.fetches.get(repository) ?? { next: now, failures: 0 };
+    const times = this.fetches.get(folder) ?? { next: now, failures: 0 };
     if (now < times.next) {
       return;
     }
-    const fetching = this.fetchCounted({ repository, now, ...times }).finally(
-      () => {
-        this.running.delete(repository);
-      },
-    );
-    this.running.set(repository, fetching);
+    const fetching = this.fetchCounted({
+      repository,
+      folder,
+      now,
+      ...times,
+    }).finally(() => {
+      this.running.delete(folder);
+    });
+    this.running.set(folder, fetching);
     return fetching;
   }
 
@@ -100,16 +162,17 @@ export class OrganisationPluginService {
 
   private async fetchCounted({
     repository,
+    folder,
     now,
     failures,
-  }: FetchTimes & { repository: string; now: number }): Promise<void> {
-    this.fetches.set(repository, { next: now + FETCH_EVERY_MS, failures: 0 });
+  }: FetchTimes & Fetch & { now: number }): Promise<void> {
+    this.fetches.set(folder, { next: now + FETCH_EVERY_MS, failures: 0 });
     let fetched = false;
     try {
-      fetched = await this.fetch(repository);
+      fetched = await this.fetch({ repository, folder });
     } finally {
       if (!fetched) {
-        this.failed({ repository, failures });
+        this.failed({ folder, failures });
       }
     }
     if (fetched) {
@@ -120,14 +183,14 @@ export class OrganisationPluginService {
   }
 
   private failed({
-    repository,
+    folder,
     failures,
   }: {
-    repository: string;
+    folder: string;
     failures: number;
   }): void {
     const retryInMs = Math.min(FETCH_RETRY_MS * 2 ** failures, FETCH_EVERY_MS);
-    this.fetches.set(repository, {
+    this.fetches.set(folder, {
       next: this.clock.now().getTime() + retryInMs,
       failures: failures + 1,
     });
@@ -136,8 +199,7 @@ export class OrganisationPluginService {
     }
   }
 
-  private async fetch(repository: string): Promise<boolean> {
-    const folder = this.cloneOf(repository);
+  private async fetch({ repository, folder }: Fetch): Promise<boolean> {
     const fetched =
       (await this.port.namespace(folder)) === null
         ? await this.port.clone({ repository, folder })
@@ -150,21 +212,25 @@ export class OrganisationPluginService {
     return fetched;
   }
 
-  private async published(): Promise<Published | null> {
-    const identity = await this.server.current();
-    return identity?.pluginRepository === null || identity === null
+  private async published(orgId: string): Promise<Published | null> {
+    const session = (await this.server.connection(orgId))?.session ?? null;
+    if (session === null) {
+      return null;
+    }
+    return session.pluginRepository === null
       ? null
       : {
-          repository: identity.pluginRepository,
-          organisation: identity.organisation,
+          orgId,
+          repository: session.pluginRepository,
+          organisation: session.organisation,
         };
   }
 
-  private cloneOf(repository: string): string {
-    return join(
-      dirname(this.config.getSqlitePath()),
-      CLONES_FOLDER,
-      ...repository.split("/"),
-    );
+  private cloneOf({ orgId, repository }: Published): string {
+    return join(this.clones(), orgId, ...repository.split("/"));
+  }
+
+  private clones(): string {
+    return join(dirname(this.config.getSqlitePath()), CLONES_FOLDER);
   }
 }

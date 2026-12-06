@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
-import { ServerService } from "@repo/core/modules/server/server.service";
 import {
   type TaskResponseDto,
   TaskService,
@@ -21,7 +20,6 @@ import { LockedCopiesFilesService } from "@repo/core/modules/team/services/locke
 export class PickUpMemberTaskCommandHandler implements ICommandHandler<PickUpMemberTaskCommand> {
   public constructor(
     private readonly board: BoardService,
-    private readonly server: ServerService,
     private readonly repos: RepoService,
     private readonly content: LockedCopiesContentService,
     private readonly tasks: TaskService,
@@ -34,7 +32,7 @@ export class PickUpMemberTaskCommandHandler implements ICommandHandler<PickUpMem
     const { taskId } = props;
     const [detail, membership] = await Promise.all([
       this.board.task(taskId),
-      this.server.membership(),
+      this.board.membership(),
     ]);
     if (detail?.task.archivedAt !== null || membership === null) {
       throw new MemberTaskGoneException(

@@ -49,6 +49,7 @@ function task([id, title]: [string, string], sessions: Task["sessions"]): Task {
   return {
     id,
     title,
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions,

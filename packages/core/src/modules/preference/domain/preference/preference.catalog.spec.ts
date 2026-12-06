@@ -8,13 +8,14 @@ import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 
 describe("PREFERENCE_CATALOG", () => {
-  it("lists the theme, System by default, the Open in list, empty by default, the first launch, pending by default, the local identity, none until minted, the organisation identity, none until attached, and every notification kind and its sound, on by default", () => {
+  it("lists the theme, System by default, the Open in list, empty by default, the first launch, pending by default, the local identity, none until minted, the identity of each attached organisation, none until attached, the current organisation, Personal by default, and every notification kind and its sound, on by default", () => {
     expect(PREFERENCE_NAMES).toEqual([
       "theme",
       "openIn",
       "firstLaunch",
       "localIdentity",
-      "organisationIdentity",
+      "organisationIdentities",
+      "currentOrganisation",
       "lastRepo",
       "model",
       "effort",
@@ -26,7 +27,8 @@ describe("PREFERENCE_CATALOG", () => {
       "notificationSound",
     ]);
     expect(PREFERENCE_CATALOG.localIdentity.defaultValue).toBeNull();
-    expect(PREFERENCE_CATALOG.organisationIdentity.defaultValue).toBeNull();
+    expect(PREFERENCE_CATALOG.organisationIdentities.defaultValue).toEqual({});
+    expect(PREFERENCE_CATALOG.currentOrganisation.defaultValue).toBeNull();
     expect(PREFERENCE_CATALOG.theme.defaultValue).toBe("system");
     expect(PREFERENCE_CATALOG.openIn.defaultValue).toEqual([]);
     expect(PREFERENCE_CATALOG.firstLaunch.defaultValue).toBe("pending");

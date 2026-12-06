@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { SHOWING_NORTHWIND, serverWith } from "~/__tests__/server-state";
 import { ServerBannerContainer } from "~/features/server/server-banner.container";
 
 const CONNECTION = {
@@ -23,6 +24,7 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
     server: {
       get: () => host.get(),
       check: () => host.check(),
@@ -40,7 +42,7 @@ vi.mock("~/lib/host", async () => {
 
 beforeEach(() => {
   host.get.mockReset();
-  host.get.mockResolvedValue({ connection: CONNECTION });
+  host.get.mockResolvedValue(serverWith(CONNECTION));
   host.check.mockReset();
   host.check.mockResolvedValue(null);
   host.status.mockReset();
@@ -72,9 +74,7 @@ it("says the server cannot be reached, and retries on Retry", async () => {
 });
 
 it("says nothing while the server answers", async () => {
-  host.get.mockResolvedValue({
-    connection: { ...CONNECTION, link: "reachable" },
-  });
+  host.get.mockResolvedValue(serverWith({ ...CONNECTION, link: "reachable" }));
   renderBanner();
   await waitFor(() => {
     expect(host.get).toHaveBeenCalled();
@@ -84,7 +84,7 @@ it("says nothing while the server answers", async () => {
 });
 
 it("says nothing while the app is solo", async () => {
-  host.get.mockResolvedValue({ connection: null });
+  host.get.mockResolvedValue(serverWith(null));
   renderBanner();
   await waitFor(() => {
     expect(host.get).toHaveBeenCalled();

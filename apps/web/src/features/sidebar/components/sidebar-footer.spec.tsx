@@ -7,12 +7,14 @@ import {
 } from "@tanstack/react-router";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import {
   SidebarFooter,
   type SidebarFooterStatus,
 } from "~/features/sidebar/components/sidebar-footer";
+
+const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
 
 async function renderFooter(props: ComponentProps<typeof SidebarFooter>) {
   const rootRoute = createRootRoute();
@@ -37,9 +39,17 @@ async function renderFooter(props: ComponentProps<typeof SidebarFooter>) {
 function connected(status: SidebarFooterStatus | null) {
   return renderFooter({
     mode: "connected",
-    organisation: "Northwind",
-    server: "verdikt.northwind.dev",
-    status,
+    organisations: [
+      { orgId: NORTHWIND, name: "Northwind", unread: false, leaving: false },
+    ],
+    personalUnread: false,
+    shown: {
+      orgId: NORTHWIND,
+      name: "Northwind",
+      server: "verdikt.northwind.dev",
+      status,
+    },
+    onSwitch: vi.fn(),
   });
 }
 
@@ -61,12 +71,35 @@ it("shows the organisation's tile and name once connected", async () => {
   expect(screen.getByText("Northwind")).toBeInTheDocument();
 });
 
-it("leads to the organization's settings", async () => {
+it("opens the organisation menu from the footer, then leads to the organization's settings", async () => {
   await connected({ state: "synced" });
 
-  fireEvent.click(screen.getByRole("link", { name: /Northwind/ }));
+  fireEvent.pointerDown(screen.getByRole("button", { name: /Northwind/ }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Organization settings" }),
+  );
 
   expect(await screen.findByText("Organization settings")).toBeInTheDocument();
+});
+
+it("says Personal when no organisation is shown", async () => {
+  await renderFooter({
+    mode: "connected",
+    organisations: [
+      { orgId: NORTHWIND, name: "Northwind", unread: false, leaving: false },
+    ],
+    personalUnread: false,
+    shown: null,
+    onSwitch: vi.fn(),
+  });
+
+  expect(screen.getByRole("button", { name: "Personal" })).toBeInTheDocument();
+  expect(
+    screen.queryByTitle("Connected to verdikt.northwind.dev"),
+  ).not.toBeInTheDocument();
 });
 
 it.each([

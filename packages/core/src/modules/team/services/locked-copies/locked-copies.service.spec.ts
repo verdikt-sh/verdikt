@@ -14,6 +14,7 @@ import { PutDownMemberTaskCommand } from "@repo/core/modules/team/commands/put-d
 import { LockedCopiesService } from "@repo/core/modules/team/services/locked-copies/locked-copies.service";
 import { MemberDocumentService } from "@repo/core/modules/team/services/member-document/member-document.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import {
   fakeLockedCopiesDiskOf,
   realDisks,
@@ -321,7 +322,9 @@ describe("LockedCopiesService", () => {
     });
 
     unavailable.mockRestore();
-    bed.module.get(EventBus).publish(new ServerStateChangedEvent(true));
+    bed.module
+      .get(EventBus)
+      .publish(new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, true));
     await settled();
 
     expect(writes()).toHaveLength(3);
@@ -337,7 +340,9 @@ describe("LockedCopiesService", () => {
       "bytesOfDocument",
     );
 
-    bed.module.get(EventBus).publish(new ServerStateChangedEvent(true));
+    bed.module
+      .get(EventBus)
+      .publish(new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, true));
     await settled();
 
     expect(reads).not.toHaveBeenCalled();
@@ -370,7 +375,9 @@ describe("LockedCopiesService", () => {
     await pulled([await shelved({ text: "a new plan" })]);
     reads.mockClear();
 
-    bed.module.get(EventBus).publish(new ServerStateChangedEvent(false));
+    bed.module
+      .get(EventBus)
+      .publish(new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, false));
     await settled();
 
     expect(reads).not.toHaveBeenCalled();
@@ -388,11 +395,15 @@ describe("LockedCopiesService", () => {
     pickedUpReads().mockRejectedValueOnce(new Error("locked"));
     const events = bed.module.get(EventBus);
 
-    events.publish(new ServerStateChangedEvent(true));
+    events.publish(
+      new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, true),
+    );
     await settled();
     expect(writes()).toHaveLength(2);
 
-    events.publish(new ServerStateChangedEvent(true));
+    events.publish(
+      new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, true),
+    );
     await settled();
     expect(texts(2)).toEqual({ "plan.md": "a new plan" });
   });
@@ -412,7 +423,9 @@ describe("LockedCopiesService", () => {
     await settled();
     const lookups = pickedUpReads();
 
-    bed.module.get(EventBus).publish(new ServerStateChangedEvent(true));
+    bed.module
+      .get(EventBus)
+      .publish(new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, true));
     await settled();
 
     expect(lookups).not.toHaveBeenCalled();

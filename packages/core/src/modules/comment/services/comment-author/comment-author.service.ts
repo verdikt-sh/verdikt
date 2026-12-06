@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 
 const NAMELESS_AUTHOR = "You";
 
@@ -15,18 +16,30 @@ export interface CommentNaming {
   memberNames: ReadonlyMap<string, string>;
 }
 
+export interface AuthorNamingInput {
+  at: Date;
+  orgId: string | null;
+}
+
+export interface TaskNamingInput {
+  at: Date;
+  taskId: string;
+}
+
 @Injectable()
 export class CommentAuthorService {
   public constructor(
     private readonly preferences: PreferenceService,
     private readonly server: ServerService,
+    private readonly tasks: TaskService,
   ) {}
 
-  public async naming(at: Date): Promise<CommentNaming> {
-    const [identity, memberNames] = await Promise.all([
-      this.preferences.writeIdentity(at),
-      this.server.memberNames(),
-    ]);
+  public async naming({
+    at,
+    orgId,
+  }: AuthorNamingInput): Promise<CommentNaming> {
+    const identity = await this.preferences.writeIdentity(at, orgId);
+    const memberNames = await this.server.memberNames(identity.orgId);
     const author = {
       id: identity.owner,
       orgId: identity.orgId,
@@ -35,7 +48,17 @@ export class CommentAuthorService {
     return { author, memberNames };
   }
 
+  public async namingOfTask({
+    at,
+    taskId,
+  }: TaskNamingInput): Promise<CommentNaming> {
+    const owner = await this.tasks.ownerOf(taskId);
+    const orgId = owner?.orgId ?? (await this.preferences.shownOrganisation());
+    return this.naming({ at, orgId });
+  }
+
   public async current(at: Date): Promise<CommentAuthor> {
-    return (await this.naming(at)).author;
+    const orgId = await this.preferences.shownOrganisation();
+    return (await this.naming({ at, orgId })).author;
   }
 }

@@ -2,7 +2,7 @@ import type { MemberDocument } from "@repo/sdk";
 
 import { useUnreadCommentsByPath } from "~/api/comment.queries";
 import { useMemberTask } from "~/api/member-task.queries";
-import { useSyncMode } from "~/api/sync.queries";
+import { useAnyConnection } from "~/api/server.queries";
 import { useTaskList } from "~/api/task.queries";
 import { PanelPortal } from "~/components/app-shell/panel-slot";
 import { SharingPaused } from "~/components/sharing-paused";
@@ -83,7 +83,7 @@ function MemberTaskPanel({
 }) {
   const actions = usePanelActions();
   const { taskId } = state;
-  const organisation = useSyncMode().data?.mode === "organisation";
+  const organisation = useAnyConnection() === true;
   const pause = useSharingPause();
   const memberTask = useMemberTask(taskId, {
     follow: organisation && pause === null,

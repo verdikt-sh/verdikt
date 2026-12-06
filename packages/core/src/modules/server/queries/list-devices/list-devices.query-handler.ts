@@ -9,9 +9,9 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 export class ListDevicesQueryHandler implements IQueryHandler<ListDevicesQuery> {
   public constructor(private readonly server: ServerService) {}
 
-  public async execute(
-    _query: ListDevicesQuery,
-  ): Promise<ListDevicesResponseDto> {
-    return { devices: await this.server.listDevices() };
+  public async execute({
+    props,
+  }: ListDevicesQuery): Promise<ListDevicesResponseDto> {
+    return { devices: await this.server.listDevices(props.orgId) };
   }
 }

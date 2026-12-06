@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { SHOWING_NORTHWIND, serverWith } from "~/__tests__/server-state";
 import { OrganizationContainer } from "~/features/settings/organization.container";
 
 const CONNECTION = {
@@ -34,6 +35,8 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const { never } = host;
   const client = {
+    preference: { get: () => Promise.resolve(SHOWING_NORTHWIND), set: never },
+    task: { list: never },
     server: {
       get: () => host.get(),
       check: () => Promise.resolve(null),
@@ -46,7 +49,6 @@ vi.mock("~/lib/host", async () => {
     sync: {
       mode: () => Promise.resolve({ mode: "organisation" }),
       status: () => host.syncStatus(),
-      announcement: never,
       disconnect: () => host.disconnect(),
     },
     export: { run: never, reveal: never },
@@ -61,7 +63,7 @@ vi.mock("~/lib/notify", () => ({ notify: host.notify }));
 
 beforeEach(() => {
   host.get.mockReset();
-  host.get.mockResolvedValue({ connection: CONNECTION });
+  host.get.mockResolvedValue(serverWith(CONNECTION));
   host.disconnect.mockReset();
   host.syncStatus.mockReset();
   host.syncStatus.mockResolvedValue({ status: { state: "synced" }, next: 1 });
@@ -108,7 +110,7 @@ it.each([
 ])(
   "offers Disconnect at the bottom of the page while $state",
   async ({ connection, status }) => {
-    host.get.mockResolvedValue({ connection });
+    host.get.mockResolvedValue(serverWith(connection));
     host.syncStatus.mockResolvedValue({ status, next: 1 });
     openOrganization();
 
@@ -118,9 +120,9 @@ it.each([
   },
 );
 
-it("goes back to solo on ⌘↵, closes the dialog, says so and stays on the page", async () => {
+it("gives the tasks back to Personal on ⌘↵, closes the dialog, says so and stays on the page", async () => {
   host.disconnect.mockImplementation(() => {
-    host.get.mockResolvedValue({ connection: null });
+    host.get.mockResolvedValue(serverWith(null));
     return Promise.resolve(null);
   });
   const dialog = await askToDisconnect();
@@ -135,6 +137,14 @@ it("goes back to solo on ⌘↵, closes the dialog, says so and stays on the pag
   expect(
     screen.getByRole("heading", { name: "Connect with an existing account" }),
   ).toBeInTheDocument();
+});
+
+it("says in the dialog what comes back to Personal and what leaves this device", async () => {
+  const dialog = await askToDisconnect();
+
+  expect(dialog).toHaveTextContent(
+    "Your tasks in Northwind come back to Personal. Tasks and documents of other members are removed from this device.",
+  );
 });
 
 it("holds the dialog while the host disconnects", async () => {

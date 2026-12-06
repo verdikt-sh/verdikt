@@ -39,6 +39,7 @@ function task(id: string, worktree: Task["worktree"]): Task {
   return {
     id,
     title: id,
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions: [],
@@ -117,6 +118,7 @@ it("does not read the tasks again while the page itself is creating one", async 
       prompt: "Fix",
       repoId: "0190a4c0-0000-7000-8000-0000000000aa",
       repoName: "platform",
+      orgId: null,
       session: {
         id: "0190a4c0-0000-7000-9000-000000000001",
         model: "opus",

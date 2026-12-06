@@ -4,10 +4,12 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { AddSessionCommandHandler } from "@repo/core/modules/task/commands/add-session/add-session.command-handler";
 import { CreateTaskCommandHandler } from "@repo/core/modules/task/commands/create-task/create-task.command-handler";
+import { MoveTaskToOrganisationCommandHandler } from "@repo/core/modules/task/commands/move-task-to-organisation/move-task-to-organisation.command-handler";
 import { MoveTaskCommandHandler } from "@repo/core/modules/task/commands/move-task/move-task.command-handler";
 import { PinTaskCommandHandler } from "@repo/core/modules/task/commands/pin-task/pin-task.command-handler";
 import { RenameTaskCommandHandler } from "@repo/core/modules/task/commands/rename-task/rename-task.command-handler";
@@ -33,6 +35,7 @@ import {
   TASK_LIST,
   type TaskListPort,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
+import { TaskOrganisationService } from "@repo/core/modules/task/services/task-organisation/task-organisation.service";
 import { TaskOutboxService } from "@repo/core/modules/task/services/task-outbox/task-outbox.service";
 import { TaskPickUpService } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
 import { TaskSessionTitleService } from "@repo/core/modules/task/services/task-session-title/task-session-title.service";
@@ -63,6 +66,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
         events: EventBus,
         pickedUp: PickedUpTaskRepositoryPort,
         pickUps: TaskPickUpService,
+        preferences: PreferenceService,
       ): TaskListPort =>
         new StoredTaskListService(
           tasks,
@@ -73,6 +77,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
           events,
           pickedUp,
           pickUps,
+          preferences,
         ),
       inject: [
         TASK_REPOSITORY,
@@ -83,12 +88,14 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
         EventBus,
         PICKED_UP_TASK_REPOSITORY,
         TaskPickUpService,
+        PreferenceService,
       ],
     },
     TaskOrderDomainService,
     TaskOutboxService,
     TaskCreationService,
     TaskPickUpService,
+    TaskOrganisationService,
     TaskService,
     ListTasksQueryHandler,
     ListArchivedQueryHandler,
@@ -96,6 +103,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     CreateTaskCommandHandler,
     AddSessionCommandHandler,
     RenameTaskCommandHandler,
+    MoveTaskToOrganisationCommandHandler,
     TurnTaskCommandHandler,
     PinTaskCommandHandler,
     UnpinTaskCommandHandler,

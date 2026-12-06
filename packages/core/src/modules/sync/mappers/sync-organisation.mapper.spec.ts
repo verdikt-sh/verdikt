@@ -23,6 +23,7 @@ function rowWith(
     cursor: 0,
     last_synced_at: null,
     detached_at: null,
+    leaving_at: null,
     created_at: AT,
     updated_at: AT,
     ...upload,

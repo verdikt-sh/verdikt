@@ -11,6 +11,7 @@ import { GetMemberTaskQuery } from "@repo/core/modules/team/queries/get-member-t
 import type { BoardChangeView as BoardChange } from "@repo/core/modules/team/team.service";
 import { writeCommentThread } from "@repo/core/test-utils/comment-testing";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
+import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import {
   bootTeam,
   breakMemberTaskReads,
@@ -243,7 +244,7 @@ describe("StoredBoardService, through TeamService", () => {
     await pull([theirTask(1)]);
     const reader = read((await board()).next);
 
-    await bed.server.disconnect();
+    await bed.server.disconnect(CONNECTED_ORGANISATION_ID);
     const emptied = await reader.next();
     await bed.connect();
     let whole = await reader.next();
@@ -279,7 +280,10 @@ describe("StoredBoardService, through TeamService", () => {
       ...scriptedMember(GRACE, "Grace"),
       ...scriptedMember(NEWCOMER, "Ada"),
     ]);
-    await bed.server.learnMembers(new Set([NEWCOMER]));
+    await bed.server.learnMembers({
+      orgId: CONNECTED_ORGANISATION_ID,
+      owners: new Set([NEWCOMER]),
+    });
     let learnt = await reader.next();
     while (learnt.members === null) {
       learnt = await reader.next();

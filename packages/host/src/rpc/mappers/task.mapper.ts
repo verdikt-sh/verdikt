@@ -20,6 +20,7 @@ import type {
 } from "@repo/core/modules/archive/queries/list-uncommitted/list-uncommitted.response.dto";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
+import { MoveTaskToOrganisationCommand } from "@repo/core/modules/task/commands/move-task-to-organisation/move-task-to-organisation.command";
 import { MoveTaskCommand } from "@repo/core/modules/task/commands/move-task/move-task.command";
 import { PinTaskCommand } from "@repo/core/modules/task/commands/pin-task/pin-task.command";
 import { RenameTaskCommand } from "@repo/core/modules/task/commands/rename-task/rename-task.command";
@@ -41,6 +42,7 @@ import type {
   ArchivedTask,
   CreateTaskInput,
   MoveTaskInput,
+  MoveTaskToOrganisationInput,
   PinTaskInput,
   RenameTaskInput,
   RestoreOutcome,
@@ -93,6 +95,7 @@ export function toTask(task: CreateTaskResponseDto): Task {
   return {
     id: task.id,
     title: task.title,
+    orgId: task.orgId,
     pinned: task.pinned,
     pickedUp: task.pickedUp,
     sessions: task.sessions.map((session) => toTaskSession(session)),
@@ -149,6 +152,7 @@ export function toMoveTaskCommand(input: MoveTaskInput): MoveTaskCommand {
 
 export function toCreateTaskCommand(input: CreateTaskInput): CreateTaskCommand {
   return new CreateTaskCommand({
+    orgId: input.orgId,
     id: input.id,
     prompt: input.prompt,
     repoId: input.repoId,
@@ -179,6 +183,15 @@ export function toTurnTaskCommand(input: TurnTaskInput): TurnTaskCommand {
 export function toPinTaskCommand(input: PinTaskInput): PinTaskCommand {
   return new PinTaskCommand({
     taskId: input.taskId,
+  });
+}
+
+export function toMoveTaskToOrganisationCommand(
+  input: MoveTaskToOrganisationInput,
+): MoveTaskToOrganisationCommand {
+  return new MoveTaskToOrganisationCommand({
+    taskId: input.taskId,
+    orgId: input.orgId,
   });
 }
 

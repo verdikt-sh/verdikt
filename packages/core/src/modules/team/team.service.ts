@@ -30,6 +30,7 @@ import {
   type WatchBoardInput,
   type WatchBoardOptions,
 } from "@repo/core/modules/team/services/board/board.service";
+import { MemberDocumentCopyService } from "@repo/core/modules/team/services/member-document-copy/member-document-copy.service";
 import {
   MemberTaskService,
   type WatchMemberTaskInput,
@@ -102,6 +103,7 @@ export class TeamService {
     private readonly views: BoardViewDomainService,
     private readonly board: BoardService,
     private readonly memberTaskViews: MemberTaskService,
+    private readonly copies: MemberDocumentCopyService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -194,6 +196,11 @@ export class TeamService {
       mirrored: new Set(mirrored.map(({ id }) => id)),
       outside: new Set(outside.map(({ task_id }) => task_id)),
     };
+  }
+
+  public async leaveOrganisation(orgId: string): Promise<void> {
+    await this.copies.leaveOrganisation(orgId);
+    await this.memberTasks.leaveOrganisation(orgId);
   }
 
   public touched(taskIds: Iterable<string>): void {

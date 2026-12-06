@@ -57,9 +57,16 @@ const host = vi.hoisted(() => ({
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { serverWith, SHOWING_NORTHWIND } =
+    await import("~/__tests__/server-state");
   const client = {
+    preference: {
+      get: () => Promise.resolve(SHOWING_NORTHWIND),
+      set: () => new Promise(() => undefined),
+    },
     task: {
       list: () => host.list(),
+      moveToOrganisation: () => new Promise(() => undefined),
       create: () => host.list(),
       rename: (input: unknown) => host.rename(input),
       turn: (input: unknown) => host.turn(input),
@@ -69,12 +76,12 @@ vi.mock("~/lib/host", async () => {
     claudeCode: { find: () => host.find() },
     server: {
       get: () =>
-        Promise.resolve({
-          connection: {
+        Promise.resolve(
+          serverWith({
             organisation: { name: "Northwind" },
             incompatibility: null,
-          },
-        }),
+          }),
+        ),
     },
     sync: { mode: () => Promise.resolve({ mode: "organisation" }) },
     team: {
@@ -173,6 +180,7 @@ function task(worktree: Task["worktree"], overrides: Partial<Task> = {}): Task {
   return {
     id: TASK_ID,
     title: "Fix the login",
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions: [],

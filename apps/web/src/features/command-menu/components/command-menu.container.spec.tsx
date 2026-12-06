@@ -27,24 +27,23 @@ import {
   vi,
 } from "vitest";
 
+import { seedCurrentConnection } from "~/__tests__/current-connection";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { NORTHWIND_ID } from "~/__tests__/server-state";
 import { Button } from "~/components/ui/button";
 import { CommandMenuContainer } from "~/features/command-menu/command-menu.container";
 import {
   sessionsSource,
   tasksSource,
 } from "~/features/command-menu/lib/sources";
-import {
-  documentListQuery,
-  serverQuery,
-  taskListQuery,
-} from "~/lib/host-queries";
+import { documentListQuery, taskListQuery } from "~/lib/host-queries";
 import { search } from "~/lib/match";
 import type { RowContext } from "~/lib/row-actions";
 
 const TASK: Task = {
   id: "t1",
   title: "Rate limiting on the public API",
+  orgId: null,
   pinned: false,
   pickedUp: null,
   sessions: ["s1", "s2"].map((id) => ({
@@ -127,6 +126,7 @@ function workOn(tasks: readonly Task[]): number {
     recent: [],
     rowContext: ROW_CONTEXT,
     shownDocument: null,
+    spaces: { organisations: [], current: null },
   };
   return (
     search(tasksSource(context), "rate").work +
@@ -402,6 +402,7 @@ const IN_WORKTREE: Task = {
 };
 
 const CONNECTION = {
+  orgId: NORTHWIND_ID,
   organisation: { name: "Northwind" },
   server: {
     origin: "https://verdikt.northwind.dev",
@@ -424,7 +425,7 @@ const PLAN_DOCUMENT = {
 } as const;
 
 function connectedWithPlan(queryClient: QueryClient): void {
-  queryClient.setQueryData(serverQuery().queryKey, { connection: CONNECTION });
+  seedCurrentConnection(queryClient, CONNECTION);
   queryClient.setQueryData(documentListQuery(TASK.id).queryKey, {
     documents: [PLAN_DOCUMENT],
     offers: [],

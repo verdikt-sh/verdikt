@@ -175,21 +175,54 @@ describe("PreferenceService", () => {
     await expect(preferences.get("localIdentity")).resolves.toEqual(identity);
   });
 
-  it("writes under the local identity alone, under the organisation's once attached, then the local one again, never replaced", async () => {
-    const organisation = {
+  describe("the write identity of a row, by its organisation", () => {
+    const NORTHWIND = {
       orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
       owner: "0193f5a0-7c1e-7a00-8000-000000000002",
     };
-    const local = await preferences.writeIdentity(LATER);
+    const CONTOSO = {
+      orgId: "0193f5a0-7c1e-7a00-8000-000000000003",
+      owner: "0193f5a0-7c1e-7a00-8000-000000000004",
+    };
 
-    await preferences.attachOrganisation(organisation);
-    const attached = await preferences.writeIdentity(LATER);
-    await preferences.detachOrganisation();
+    it("writes a Personal row under the local identity, even with organisations attached", async () => {
+      await preferences.attachOrganisation(NORTHWIND);
 
-    expect(attached).toEqual(organisation);
-    await expect(preferences.writeIdentity(LATER)).resolves.toEqual(local);
-    await expect(preferences.get("localIdentity")).resolves.toEqual(local);
-    await expect(preferences.get("organisationIdentity")).resolves.toBeNull();
+      const personal = await preferences.writeIdentity(LATER, null);
+
+      await expect(preferences.get("localIdentity")).resolves.toEqual(personal);
+      expect(personal).not.toEqual(NORTHWIND);
+    });
+
+    it("writes a row of each attached organisation under that organisation's identity", async () => {
+      await Promise.all([
+        preferences.attachOrganisation(NORTHWIND),
+        preferences.attachOrganisation(CONTOSO),
+      ]);
+
+      await expect(
+        preferences.writeIdentity(LATER, NORTHWIND.orgId),
+      ).resolves.toEqual(NORTHWIND);
+      await expect(
+        preferences.writeIdentity(LATER, CONTOSO.orgId),
+      ).resolves.toEqual(CONTOSO);
+    });
+
+    it("writes under the local identity for an organisation not attached, or detached", async () => {
+      await preferences.attachOrganisation(NORTHWIND);
+      await preferences.attachOrganisation(CONTOSO);
+      const local = await preferences.localIdentity(LATER);
+
+      await preferences.detachOrganisation(NORTHWIND.orgId);
+
+      await expect(
+        preferences.writeIdentity(LATER, NORTHWIND.orgId),
+      ).resolves.toEqual(local);
+      await expect(
+        preferences.writeIdentity(LATER, CONTOSO.orgId),
+      ).resolves.toEqual(CONTOSO);
+      await expect(preferences.get("localIdentity")).resolves.toEqual(local);
+    });
   });
 });
 

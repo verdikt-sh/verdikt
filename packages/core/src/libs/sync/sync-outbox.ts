@@ -33,9 +33,8 @@ export interface SyncSent {
 export interface SyncOutbox<Args extends SyncRow = SyncRow> {
   readonly name: SyncMutationName;
   open(orgId: string): Promise<void>;
-  close(): Promise<void>;
+  close(orgId: string): Promise<void>;
   waiting(orgId: string): Promise<number>;
-  restamp(writer: SyncWriter, limit: number): Promise<boolean>;
   uploadPage(input: SyncUploadPageInput): Promise<readonly Args[]>;
   uploadCount(scope: SyncUploadScope): Promise<number>;
   outboxPage(

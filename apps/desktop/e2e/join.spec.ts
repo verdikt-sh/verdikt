@@ -135,10 +135,8 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
       ).toBeVisible();
       await expect(page.getByRole("link", { name: "Not now" })).toBeVisible();
       await expect(
-        screen.getByRole("note", {
-          name: "Connecting shares what is already on this device",
-        }),
-      ).toContainText("visible to everyone in Northwind.");
+        screen.getByText("Connecting shares what is already on this device"),
+      ).toHaveCount(0);
 
       await expect(screen.locator("> div")).toHaveCSS("max-width", "460px");
       const tile = screen.getByText("N", { exact: true });

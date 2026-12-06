@@ -50,8 +50,9 @@ export class TaskCreationService {
   ): Promise<CreateTaskResponseDto> {
     const at = this.clock.now();
     const repo = await this.repos.get(props.repoId);
-    const [ownership, repoRemote, launch] = await Promise.all([
-      this.preferences.writeIdentity(at),
+    const [ownership, attached, repoRemote, launch] = await Promise.all([
+      this.preferences.writeIdentity(at, props.orgId),
+      this.preferences.attachedOrganisations(),
       this.repos.remoteOf(repo),
       this.flows.expand({
         repoId: repo.id,
@@ -100,7 +101,11 @@ export class TaskCreationService {
       worktree.branch === null
         ? task
         : await this.keptOnBranch(task, { branch: worktree.branch, at });
-    return this.#mapper.toResponse(kept, { worktree, sessions: [session] });
+    return this.#mapper.toResponse(kept, {
+      orgId: attached.has(kept.orgId) ? kept.orgId : null,
+      worktree,
+      sessions: [session],
+    });
   }
 
   private async keptOnBranch(

@@ -75,6 +75,7 @@ function task(id: string, pinned: boolean): Task {
   return {
     id,
     title: `Task ${id.slice(-1)}`,
+    orgId: null,
     pinned,
     pickedUp: null,
     sessions:

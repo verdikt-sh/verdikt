@@ -1,6 +1,6 @@
 import { accessLinkPasswordSchema, memberNameSchema } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { PageHeader } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
@@ -31,7 +31,6 @@ type JoinFormProps = {
   suggestedName: string | null;
   pending: boolean;
   error: JoinError | null;
-  announcement: ReactNode;
   onSubmit: (values: JoinValues) => void;
   onNotNow: () => void;
 };
@@ -170,7 +169,6 @@ export function JoinForm({
   suggestedName,
   pending,
   error,
-  announcement,
   onSubmit,
   onNotNow,
 }: JoinFormProps) {
@@ -285,7 +283,6 @@ export function JoinForm({
             onChange={setConfirm}
           />
         </div>
-        <div className="pt-1">{announcement}</div>
         {formError !== null && (
           <ErrorLine
             id={FORM_ERROR_ID}

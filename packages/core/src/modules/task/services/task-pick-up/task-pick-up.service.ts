@@ -110,7 +110,11 @@ export class TaskPickUpService implements OnModuleInit {
       },
       () => this.pickedUp.save(task),
     );
-    return this.#mapper.toPickedUpResponse(task, { worktree, sessions: [] });
+    return this.#mapper.toPickedUpResponse(task, {
+      orgId: task.orgId,
+      worktree,
+      sessions: [],
+    });
   }
 
   private async pickedUpAgain(
@@ -154,6 +158,7 @@ export class TaskPickUpService implements OnModuleInit {
       throw new Error(`no worktree view was given for task ${taskId}`);
     }
     return this.#mapper.toPickedUpResponse(task, {
+      orgId: task.orgId,
       worktree,
       sessions: sessions.get(taskId) ?? [],
     });
@@ -180,6 +185,17 @@ export class TaskPickUpService implements OnModuleInit {
     task.putDown(this.clock.now());
     await this.pickedUp.save(task);
     return true;
+  }
+
+  public async leaveOrganisation(orgId: string): Promise<void> {
+    const left = (await this.pickedUp.findAll()).filter(
+      (task) => task.orgId === orgId,
+    );
+    for (const task of left) {
+      await this.sessions.turnOffAll(task.id);
+      await this.pickedUp.delete(task);
+      this.events.publish(new PickedUpTaskChangedEvent(task.id));
+    }
   }
 
   public async isPickedUp(taskId: string): Promise<boolean> {

@@ -237,6 +237,34 @@ describe.each([
 
     expect(await world.port.namespace(world.folder("never-cloned"))).toBeNull();
   });
+
+  it("lists the folders that hold clones, and removes one with its clones", async () => {
+    world = await create();
+    await world.publish("northwind/agent-skills", { namespace: "northwind" });
+    const parent = world.folder("organisations");
+    const northwind = join(parent, "northwind", "agent-skills");
+    const contoso = join(parent, "contoso", "agent-skills");
+    for (const folder of [northwind, contoso]) {
+      await world.port.clone({ repository: "northwind/agent-skills", folder });
+    }
+
+    const listed = await world.port.folders(parent);
+    await world.port.remove(join(parent, "northwind"));
+
+    expect(listed.toSorted()).toEqual(["contoso", "northwind"]);
+    expect(await world.port.folders(parent)).toEqual(["contoso"]);
+    expect(await world.port.namespace(northwind)).toBeNull();
+    expect(await world.port.namespace(contoso)).toBe("northwind");
+  });
+
+  it("lists no folder, and removes nothing, where nothing was cloned", async () => {
+    world = await create();
+    const parent = world.folder("organisations");
+
+    await world.port.remove(join(parent, "northwind"));
+
+    expect(await world.port.folders(parent)).toEqual([]);
+  });
 });
 
 describe("GitOrganisationPluginAdapter when the plugin origin changes", () => {

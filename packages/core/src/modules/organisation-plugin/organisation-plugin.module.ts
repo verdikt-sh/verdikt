@@ -10,10 +10,12 @@ import {
 import { RefreshOrganisationPluginCommandHandler } from "@repo/core/modules/organisation-plugin/commands/refresh-organisation-plugin/refresh-organisation-plugin.command-handler";
 import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { PluginRefreshService } from "@repo/core/modules/organisation-plugin/services/plugin-refresh/plugin-refresh.service";
+import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 @Module({
+  imports: [CorePreferenceModule],
   providers: [
     {
       provide: ORGANISATION_PLUGIN_PORT,

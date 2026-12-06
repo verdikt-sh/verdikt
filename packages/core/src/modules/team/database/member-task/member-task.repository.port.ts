@@ -14,4 +14,5 @@ export interface MemberTaskRepositoryPort extends RepositoryPort<MemberTaskAggre
     documentIds: readonly string[],
   ): Promise<MemberTaskAggregate[]>;
   applyRemote(page: MemberTaskPage): Promise<void>;
+  leaveOrganisation(orgId: string): Promise<void>;
 }

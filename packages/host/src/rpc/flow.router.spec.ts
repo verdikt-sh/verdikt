@@ -132,6 +132,7 @@ describe("the flow routes", () => {
     const changes = stream[Symbol.asyncIterator]();
 
     await client.task.create({
+      orgId: null,
       id: TASK,
       prompt: "/ship add a button",
       repoId,
@@ -163,6 +164,7 @@ describe("the flow routes", () => {
 
   it("adds a session that runs a flow when session.create names one", async () => {
     await client.task.create({
+      orgId: null,
       id: TASK,
       prompt: "Fix the login",
       repoId,

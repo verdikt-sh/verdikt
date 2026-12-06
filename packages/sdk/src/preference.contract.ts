@@ -34,6 +34,7 @@ export const preferencesSchema = z.strictObject({
   notifyNeedsYou: z.boolean(),
   notifyComments: z.boolean(),
   notificationSound: z.boolean(),
+  currentOrganisation: z.uuid().nullable(),
 });
 
 export const setPreferenceInputSchema = z.discriminatedUnion("name", [
@@ -48,6 +49,10 @@ export const setPreferenceInputSchema = z.discriminatedUnion("name", [
   z.object({ name: z.literal("notifyNeedsYou"), value: z.boolean() }),
   z.object({ name: z.literal("notifyComments"), value: z.boolean() }),
   z.object({ name: z.literal("notificationSound"), value: z.boolean() }),
+  z.object({
+    name: z.literal("currentOrganisation"),
+    value: z.uuid().nullable(),
+  }),
 ]);
 
 export const preferenceDoneSchema = z.null();

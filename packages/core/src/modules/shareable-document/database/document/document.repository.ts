@@ -84,7 +84,12 @@ export class DocumentRepository implements DocumentRepositoryPort {
         .columns(["org_id", "document_id", "revision"])
         .expression(
           trx
-            .selectFrom(["document_outbox_target", "document"])
+            .selectFrom("document")
+            .innerJoin(
+              "document_outbox_target",
+              "document_outbox_target.org_id",
+              "document.org_id",
+            )
             .select([
               "document_outbox_target.org_id",
               "document.id",

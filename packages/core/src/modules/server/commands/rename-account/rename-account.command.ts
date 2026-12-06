@@ -1,6 +1,7 @@
 import { Command } from "@nestjs/cqrs";
 
 export interface RenameAccountProps {
+  orgId: string;
   name: string;
 }
 

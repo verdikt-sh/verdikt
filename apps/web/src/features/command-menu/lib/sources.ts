@@ -15,6 +15,7 @@ import {
   SquareTerminal,
 } from "lucide-react";
 
+import type { SpaceChoices } from "~/features/command-menu/lib/switch-source";
 import type { CopyChoice } from "~/hooks/use-document-copy";
 import type { RunRowAction } from "~/hooks/use-row-actions";
 import {
@@ -39,6 +40,7 @@ export type MenuEffects = {
     destination: NavigateOptions<RegisteredRouter, string, To>,
   ) => Promise<RunOutcome>;
   runRowAction: RunRowAction<Promise<RunOutcome>>;
+  switchTo: (space: string | null) => Promise<RunOutcome>;
 };
 
 export type RunOutcome = "navigated" | "stayed";
@@ -86,6 +88,7 @@ export type MenuContext = {
   recent: readonly Place[];
   rowContext: RowContext;
   shownDocument: ShownDocument | null;
+  spaces: SpaceChoices;
 };
 
 type PageRow = {

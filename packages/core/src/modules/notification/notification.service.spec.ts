@@ -17,6 +17,7 @@ import {
   bootNotifications,
   type NotificationBed,
 } from "@repo/core/test-utils/notification-testing";
+import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import { firstSessionIdOf } from "@repo/core/test-utils/task-creation-testing";
 import {
   connectTeam,
@@ -27,7 +28,7 @@ import {
 } from "@repo/core/test-utils/team-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const ORG = "0193f5a0-7c1e-7a00-8000-0000000000c1";
+const ORG = CONNECTED_ORGANISATION_ID;
 const THREAD = "0190a3c2-7b1e-7c00-8000-0000000000d1";
 const STRANGER = "0190a3c2-7b1e-7c00-8000-0000000000f9";
 
@@ -269,6 +270,7 @@ describe("the notifications", () => {
           body: "Can we split this?",
           target: {
             kind: "thread",
+            orgId: ORG,
             taskId: theirTaskId(1),
             memberTask: true,
             path: "docs/plan.md",

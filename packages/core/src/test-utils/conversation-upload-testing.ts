@@ -1,7 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import type { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
 import {
@@ -18,8 +17,12 @@ import type { ConversationUploadAggregate } from "@repo/core/modules/conversatio
 import { ConversationUploadService } from "@repo/core/modules/conversation-upload/services/conversation-upload/conversation-upload.service";
 import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
 import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
-import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
+import {
+  FAKE_ORGANISATION_ID,
+  type FakeServerScriptInput,
+} from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import {
   type ConversationChunkUpload,
   type PutConversationChunkRefusal,
@@ -30,13 +33,23 @@ import {
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { ServerService } from "@repo/core/modules/server/server.service";
+import {
+  SESSION_REPOSITORY,
+  type SessionRepositoryPort,
+} from "@repo/core/modules/session/database/session/session.repository.port";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
-import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
+import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
+import { MoveTaskToOrganisationCommand } from "@repo/core/modules/task/commands/move-task-to-organisation/move-task-to-organisation.command";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   RecordingServer,
   withoutComputerName,
 } from "@repo/core/test-utils/server-testing";
-import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
+import {
+  bootTaskCreation,
+  firstSessionIdOf,
+  firstSessionOf,
+} from "@repo/core/test-utils/task-creation-testing";
 
 export const MIB = 1024 * 1024;
 
@@ -47,6 +60,10 @@ export const UPLOAD_SESSION = "0190a3c2-7b1e-7c00-9000-0000000000b1";
 export const UPLOAD_CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
 
 export const UPLOAD_FILE = "/conversations/4b1f6c1e.jsonl";
+
+export const NORTHWIND_SERVER = "https://verdikt.northwind.dev";
+
+const UPLOAD_REPO = "/code/platform";
 
 const ACCOUNTS = [
   { email: "alex@northwind.dev", password: "correct-horse", role: "member" },
@@ -67,6 +84,7 @@ type ChunkAnswer = ServerAnswer<null, PutConversationChunkRefusal>;
 
 export class ChunkServer extends RecordingServer {
   public readonly chunks: ConversationChunkUpload[] = [];
+  public readonly origins: string[] = [];
   public readonly answers = new Map<number, ChunkAnswer>();
   public mostInFlight = 0;
   private inFlight = 0;
@@ -83,6 +101,7 @@ export class ChunkServer extends RecordingServer {
     chunk: ConversationChunkUpload,
   ): Promise<ChunkAnswer> {
     const index = this.chunks.push(chunk) - 1;
+    this.origins.push(session.origin);
     this.inFlight += 1;
     this.mostInFlight = Math.max(this.mostInFlight, this.inFlight);
     try {
@@ -157,8 +176,16 @@ export interface UploadBed {
   uploads: ConversationUploadService;
   rows: () => Promise<ConversationUploadAggregate[]>;
   script: (changes: Partial<FakeServerScriptInput>) => Promise<void>;
-  connect: (email?: string) => Promise<void>;
+  connect: (email?: string, server?: string) => Promise<void>;
+  task: (taskId: string, orgId: string | null) => Promise<void>;
+  converse: (input: { taskId: string; file: string }) => Promise<string>;
+  move: (input: { taskId: string; orgId: string }) => Promise<void>;
   kept: (file?: string, conversationId?: string) => Promise<void>;
+  keptOn: (input: {
+    taskId: string;
+    file: string;
+    conversationId: string;
+  }) => Promise<void>;
   settle: () => Promise<void>;
 }
 
@@ -184,18 +211,16 @@ export async function bootUploads({
   const scriptFile = join(directory, "test-server.json");
   const server = api ?? new ChunkServer(scriptFile);
   const conversationFiles = files ?? new SizedConversationFile();
-  const { module, logger, clock } = await createCoreTestingModule({
+  const { module, logger, clock, commands, addRepo } = await bootTaskCreation({
     dialect: new SqliteDatabaseDialectAdapter({
       filename: join(directory, "app.db"),
     }),
-    migrations: sqliteMigrations,
     env: {
       VERDIKT_HOST_ADAPTERS: "native",
       VERDIKT_APP_VERSION: "0.1.0",
       VERDIKT_DB_PATH: join(directory, "app.db"),
     },
     imports: [
-      CqrsModule.forRoot(),
       CoreSecretStoreModule.forRoot({
         cipher: {
           encrypt: (plain: string) => Promise.resolve(plain),
@@ -211,13 +236,58 @@ export async function bootUploads({
       ...withoutComputerName(),
     ],
   });
-  await module.init();
   const uploads = module.get(ConversationUploadService);
   const service = module.get(ServerService);
-  const settle = () => uploads.handle(new ServerCheckedEvent());
+  const settle = () =>
+    uploads.handle(new ServerCheckedEvent(FAKE_ORGANISATION_ID));
   const repository = module.get<symbol, ConversationUploadRepositoryPort>(
     CONVERSATION_UPLOAD_REPOSITORY,
   );
+  const tasks = module.get(TaskService);
+  let repo: Promise<string> | null = null;
+  const task = async (taskId: string, orgId: string | null) => {
+    if ((await tasks.ownerOf(taskId)) !== null) {
+      return;
+    }
+    const membership = orgId === null ? null : await service.membership(orgId);
+    if (membership !== null) {
+      await module.get(PreferenceService).attachOrganisation({
+        orgId: membership.organisationId,
+        owner: membership.memberId,
+      });
+    }
+    repo ??= addRepo({ root: UPLOAD_REPO, userName: "Ada Lovelace" }).then(
+      ({ id }) => id,
+    );
+    const repoId = await repo;
+    await commands.execute(
+      new CreateTaskCommand({
+        orgId,
+        id: taskId,
+        prompt: "Fix the login",
+        repoId,
+        session: firstSessionOf(taskId),
+      }),
+    );
+  };
+  const sessions = module.get<symbol, SessionRepositoryPort>(
+    SESSION_REPOSITORY,
+  );
+  const converse = async ({
+    taskId,
+    file,
+  }: {
+    taskId: string;
+    file: string;
+  }): Promise<string> => {
+    const session = await sessions.getById(firstSessionIdOf(taskId));
+    if (session === null) {
+      throw new Error(`no session for task ${taskId}`);
+    }
+    session.locate(file, clock.now());
+    await sessions.save(session);
+    return session.conversationId;
+  };
   return {
     module,
     logger,
@@ -229,16 +299,24 @@ export async function bootUploads({
     uploads,
     rows: () => repository.findAll(),
     script: (changes) => writeUploadScript(directory, changes),
-    connect: async (email = "alex@northwind.dev") => {
+    connect: async (
+      email = "alex@northwind.dev",
+      origin = NORTHWIND_SERVER,
+    ) => {
       const account = ACCOUNTS.find((each) => each.email === email);
-      await service.connect({
-        server: "https://verdikt.northwind.dev",
+      const { orgId } = await service.connect({
+        server: origin,
         email,
         password: account?.password ?? "",
       });
-      await service.check();
+      await service.check(orgId);
+      await task(UPLOAD_TASK, orgId);
       await settle();
     },
+    task,
+    converse,
+    move: ({ taskId, orgId }) =>
+      commands.execute(new MoveTaskToOrganisationCommand({ taskId, orgId })),
     kept: (file = UPLOAD_FILE, conversationId = UPLOAD_CONVERSATION) =>
       uploads.handle(
         new ConversationKeptEvent(
@@ -247,6 +325,10 @@ export async function bootUploads({
           conversationId,
           file,
         ),
+      ),
+    keptOn: ({ taskId, file, conversationId }) =>
+      uploads.handle(
+        new ConversationKeptEvent(taskId, UPLOAD_SESSION, conversationId, file),
       ),
     settle,
   };

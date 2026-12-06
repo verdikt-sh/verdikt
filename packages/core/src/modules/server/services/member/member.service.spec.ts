@@ -9,6 +9,7 @@ import { ACCOUNT_NAME_PORT } from "@repo/core/modules/server/adapters/account-na
 import { FakeAccountNameAdapter } from "@repo/core/modules/server/adapters/account-name/fake-account-name.adapter";
 import { DEVICE_NAME_PORT } from "@repo/core/modules/server/adapters/device-name/device-name.port";
 import { FakeDeviceNameAdapter } from "@repo/core/modules/server/adapters/device-name/fake-device-name.adapter";
+import { FAKE_ORGANISATION_ID } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import {
   ServerMemberGoneException,
@@ -23,6 +24,8 @@ import { MemberService } from "@repo/core/modules/server/services/member/member.
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapters";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const ORG = FAKE_ORGANISATION_ID;
 
 const SERVER = "https://verdikt.northwind.dev";
 
@@ -126,16 +129,18 @@ describe("MemberService", () => {
   });
 
   it("says the session ended while the app is solo", async () => {
-    await expect(members.list()).rejects.toThrow(ServerSessionEndedException);
+    await expect(members.list(ORG)).rejects.toThrow(
+      ServerSessionEndedException,
+    );
   });
 
   it("lists the members in the server's order, and says which one is you", async () => {
     await connect();
 
-    await expect(members.list()).resolves.toEqual(
+    await expect(members.list(ORG)).resolves.toEqual(
       MEMBERS.map((member) => ({ ...member, you: member.id === "alex" })),
     );
-    expect(server.link()).toBe("reachable");
+    expect((await server.connection(ORG))?.link).toBe("reachable");
   });
 
   it("says a role that may no longer manage members is not allowed, and the server stays reachable", async () => {
@@ -150,46 +155,50 @@ describe("MemberService", () => {
       ],
     });
 
-    await expect(members.list()).rejects.toThrow(ServerNotAllowedException);
-    await expect(members.createInvitationLink()).rejects.toThrow(
+    await expect(members.list(ORG)).rejects.toThrow(ServerNotAllowedException);
+    await expect(members.createInvitationLink(ORG)).rejects.toThrow(
       ServerNotAllowedException,
     );
-    expect(server.link()).toBe("reachable");
+    expect((await server.connection(ORG))?.link).toBe("reachable");
   });
 
   it("removes a member and says how many devices were signed out, then says they are gone", async () => {
     await connect();
 
-    await expect(members.remove("thomas")).resolves.toEqual({
+    await expect(
+      members.remove({ orgId: ORG, memberId: "thomas" }),
+    ).resolves.toEqual({
       devicesSignedOut: 2,
     });
-    await expect(members.remove("thomas")).rejects.toThrow(
-      ServerMemberGoneException,
-    );
-    await expect(members.resetPassword("thomas")).rejects.toThrow(
-      ServerMemberGoneException,
-    );
-    await expect(members.createResetLink("thomas")).rejects.toThrow(
-      ServerMemberGoneException,
-    );
-    expect(server.link()).toBe("reachable");
+    await expect(
+      members.remove({ orgId: ORG, memberId: "thomas" }),
+    ).rejects.toThrow(ServerMemberGoneException);
+    await expect(
+      members.resetPassword({ orgId: ORG, memberId: "thomas" }),
+    ).rejects.toThrow(ServerMemberGoneException);
+    await expect(
+      members.createResetLink({ orgId: ORG, memberId: "thomas" }),
+    ).rejects.toThrow(ServerMemberGoneException);
+    expect((await server.connection(ORG))?.link).toBe("reachable");
   });
 
   it("is not allowed to act on the owner", async () => {
     await connect();
 
-    await expect(members.remove("marie")).rejects.toThrow(
-      ServerNotAllowedException,
-    );
-    await expect(members.resetPassword("marie")).rejects.toThrow(
-      ServerNotAllowedException,
-    );
+    await expect(
+      members.remove({ orgId: ORG, memberId: "marie" }),
+    ).rejects.toThrow(ServerNotAllowedException);
+    await expect(
+      members.resetPassword({ orgId: ORG, memberId: "marie" }),
+    ).rejects.toThrow(ServerNotAllowedException);
   });
 
   it("resets a member's password, which signs out their devices", async () => {
     await connect();
 
-    await expect(members.resetPassword("thomas")).resolves.toEqual({
+    await expect(
+      members.resetPassword({ orgId: ORG, memberId: "thomas" }),
+    ).resolves.toEqual({
       devicesSignedOut: 2,
     });
   });
@@ -197,11 +206,13 @@ describe("MemberService", () => {
   it("issues an invitation and a reset link", async () => {
     await connect();
 
-    await expect(members.createInvitationLink()).resolves.toEqual({
+    await expect(members.createInvitationLink(ORG)).resolves.toEqual({
       id: "invitation-1",
       url: `${SERVER}/invite/k7Qm2x9RtVbA4nLp`,
     });
-    await expect(members.createResetLink("thomas")).resolves.toEqual({
+    await expect(
+      members.createResetLink({ orgId: ORG, memberId: "thomas" }),
+    ).resolves.toEqual({
       id: "reset-2",
       url: `${SERVER}/reset/Zp4cW8sJ1uYd6HqE`,
     });
@@ -209,24 +220,30 @@ describe("MemberService", () => {
 
   it("revokes an issued link, and takes a link it does not know as revoked", async () => {
     await connect();
-    const { id } = await members.createInvitationLink();
+    const { id } = await members.createInvitationLink(ORG);
 
-    await expect(members.revokeAccessLink(id)).resolves.toBeUndefined();
-    await expect(members.revokeAccessLink(id)).resolves.toBeUndefined();
-    await expect(members.revokeAccessLink("unknown")).resolves.toBeUndefined();
+    await expect(
+      members.revokeAccessLink({ orgId: ORG, linkId: id }),
+    ).resolves.toBeUndefined();
+    await expect(
+      members.revokeAccessLink({ orgId: ORG, linkId: id }),
+    ).resolves.toBeUndefined();
+    await expect(
+      members.revokeAccessLink({ orgId: ORG, linkId: "unknown" }),
+    ).resolves.toBeUndefined();
   });
 
   it("says the server is unreachable or busy", async () => {
     await connect();
     await script({ answers: "busy" });
-    await expect(members.list()).rejects.toThrow(
+    await expect(members.list(ORG)).rejects.toThrow(
       ServerTooManyAttemptsException,
     );
 
     await script({ answers: "unreachable" });
-    await expect(members.remove("thomas")).rejects.toThrow(
-      ServerUnreachableException,
-    );
-    expect(server.link()).toBe("unreachable");
+    await expect(
+      members.remove({ orgId: ORG, memberId: "thomas" }),
+    ).rejects.toThrow(ServerUnreachableException);
+    expect((await server.connection(ORG))?.link).toBe("unreachable");
   });
 });

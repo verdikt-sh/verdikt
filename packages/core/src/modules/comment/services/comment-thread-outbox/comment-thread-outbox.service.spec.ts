@@ -106,43 +106,17 @@ describe("CommentThreadOutboxService", () => {
     return rows.map((row) => row.org_id);
   }
 
-  it("opens the outbox of one organisation, twice without harm, and another one in its place", async () => {
+  it("opens the outbox of each organisation beside the others, twice without harm, and closes one alone", async () => {
     await outbox.open(ORGANISATION.orgId);
     await outbox.open(ORGANISATION.orgId);
-    await expect(targets()).resolves.toEqual([ORGANISATION.orgId]);
-
     await outbox.open(LOCAL.orgId);
+    expect((await targets()).toSorted()).toEqual(
+      [ORGANISATION.orgId, LOCAL.orgId].toSorted(),
+    );
+
+    await outbox.close(ORGANISATION.orgId);
 
     await expect(targets()).resolves.toEqual([LOCAL.orgId]);
-  });
-
-  it("restamps the threads by pages, keeping their ids and their dates, and hands their resolution to the member", async () => {
-    const resolved = opened();
-    resolved.resolve(LOCAL.owner, OPENED);
-    await threads.save([resolved, opened(), opened()]);
-    const before = await db
-      .selectFrom("comment_thread")
-      .select(["id", "updated_at"])
-      .orderBy("id")
-      .execute();
-
-    await expect(outbox.restamp(ORGANISATION, 2)).resolves.toBe(true);
-    await expect(outbox.restamp(ORGANISATION, 2)).resolves.toBe(false);
-
-    await expect(
-      db
-        .selectFrom("comment_thread")
-        .select(["id", "updated_at", "org_id", "owner", "resolved_by"])
-        .orderBy("id")
-        .execute(),
-    ).resolves.toEqual(
-      before.map((row, index) => ({
-        ...row,
-        org_id: ORGANISATION.orgId,
-        owner: ORGANISATION.owner,
-        resolved_by: index === 0 ? ORGANISATION.owner : null,
-      })),
-    );
   });
 
   describe("first upload and outbox", () => {
