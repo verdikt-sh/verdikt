@@ -210,6 +210,20 @@ test("the layout toggle stays visible beside the sessions, panel closed or open,
   });
 });
 
+test("the Documents and Sessions titles sit on the same line at 1440 px wide", async () => {
+  await withCreatedTask(async (_app, page) => {
+    await atWideWindow(page, async () => {
+      const top = (name: string) =>
+        page
+          .getByRole("heading", { level: 2, name, exact: true })
+          .evaluate((heading) => heading.getBoundingClientRect().y);
+      const sessions = await top("Sessions");
+      const documents = await top("Documents");
+      expect(Math.abs(documents - sessions)).toBeLessThan(1);
+    });
+  });
+});
+
 test("the view lists the task's sessions beside its documents, a session opens its own screen, New session opens New session, and the section meets WCAG 2.2 AA", async () => {
   await withCreatedTask(async (_app, page) => {
     const section = page.getByRole("region", { name: "Sessions" });
