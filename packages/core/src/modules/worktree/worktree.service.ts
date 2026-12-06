@@ -20,6 +20,7 @@ import {
   type KeptDocumentReadInput,
   type KeptDocuments,
   type PutBackDocuments,
+  type TaskFileDeletion,
   WORKTREE_DISK_PORT,
   type WorktreeDiskPort,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
@@ -51,7 +52,6 @@ import {
 } from "@repo/core/modules/worktree/services/worktree-documents/worktree-documents.service";
 import {
   type LocatedWorktreeFile,
-  type TaskFileDeletion,
   type TaskFolderEntry,
   type TaskFolderNamesRequest,
   type TaskFolderRequest,

@@ -19,6 +19,10 @@ import { documentListQuery } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 
 type Refused = { onError: (error: unknown) => void };
+type DeleteOutcome = {
+  onDeleted: (path: string) => void;
+  onFailed: (path: string, error: unknown) => void;
+};
 
 type TakenOffers = Map<string, DocumentOffer>;
 
@@ -126,11 +130,20 @@ function deleteWrite(queryClient: QueryClient, taskId: string) {
 
 export function useDocumentDelete(
   taskId: string,
-): (path: string, refused: Refused) => void {
+  { onDeleted, onFailed }: DeleteOutcome,
+): (path: string) => void {
   const queryClient = useQueryClient();
-  const { mutate } = useMutation(deleteWrite(queryClient, taskId));
-  return (path, refused) => {
-    mutate(path, refused);
+  const { mutate } = useMutation({
+    ...deleteWrite(queryClient, taskId),
+    onSuccess: (_output: unknown, path: string) => {
+      onDeleted(path);
+    },
+    onError: (error: unknown, path: string) => {
+      onFailed(path, error);
+    },
+  });
+  return (path) => {
+    mutate(path);
   };
 }
 
