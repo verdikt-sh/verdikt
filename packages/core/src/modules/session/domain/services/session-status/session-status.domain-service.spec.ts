@@ -16,6 +16,7 @@ const NO_FACTS: HookFacts = {
   toolUseId: null,
   toolName: null,
   toolInputDigest: null,
+  agentId: null,
   notificationType: null,
   interrupted: false,
   writtenFile: null,
@@ -44,7 +45,12 @@ function report(
 }
 
 function tool(id: string, name = "Bash") {
-  return { toolUseId: id, toolName: name, toolInputDigest: `input-${id}` };
+  return {
+    toolUseId: id,
+    toolName: name,
+    toolInputDigest: `input-${id}`,
+    agentId: null,
+  };
 }
 
 function replay(
@@ -68,7 +74,7 @@ describe("SessionStatusDomainService", () => {
       (status) => {
         const after = replay([report("UserPromptSubmit")], {
           ...fresh(status),
-          pending: [{ toolUseId: null }],
+          pending: [{ toolUseId: null, agentId: null }],
         });
 
         expect(after.status).toBe("working");
@@ -107,7 +113,7 @@ describe("SessionStatusDomainService", () => {
       ]);
 
       expect(asked.status).toBe("needs-input");
-      expect(asked.pending).toEqual([{ toolUseId: "q" }]);
+      expect(asked.pending).toEqual([{ toolUseId: "q", agentId: null }]);
       expect(
         statusAfter([report("PostToolUse", { toolUseId: "q" })], asked),
       ).toBe("working");
@@ -122,6 +128,163 @@ describe("SessionStatusDomainService", () => {
     });
   });
 
+  describe("the requests of several agents", () => {
+    it("keeps a question waiting while a subagent runs a tool", () => {
+      const after = replay([
+        report("UserPromptSubmit"),
+        report("PreToolUse", tool("s1", "Task")),
+        report("PreToolUse", tool("q", "AskUserQuestion")),
+        report("PreToolUse", { ...tool("b", "Bash"), agentId: "sub" }),
+        report("PostToolUse", { toolUseId: "b", agentId: "sub" }),
+      ]);
+
+      expect(after.status).toBe("needs-input");
+      expect(after.pending).toEqual([{ toolUseId: "q", agentId: null }]);
+    });
+
+    it("adds a question to a subagent's permission request instead of replacing it", () => {
+      const after = replay([
+        report("UserPromptSubmit"),
+        report("PreToolUse", { ...tool("b", "Bash"), agentId: "sub" }),
+        report("PermissionRequest", {
+          toolName: "Bash",
+          toolInputDigest: "input-b",
+          agentId: "sub",
+        }),
+        report("PreToolUse", tool("q", "AskUserQuestion")),
+      ]);
+
+      expect(after.status).toBe("needs-input");
+      expect(after.pending).toEqual([
+        { toolUseId: "b", agentId: "sub" },
+        { toolUseId: "q", agentId: null },
+      ]);
+    });
+
+    it("needs input until the last request is answered", () => {
+      const asked = replay([
+        report("UserPromptSubmit"),
+        report("PreToolUse", { ...tool("b", "Bash"), agentId: "sub" }),
+        report("PermissionRequest", {
+          toolName: "Bash",
+          toolInputDigest: "input-b",
+          agentId: "sub",
+        }),
+        report("PreToolUse", tool("q", "AskUserQuestion")),
+      ]);
+      const answered = replay(
+        [report("PostToolUse", { toolUseId: "q" })],
+        asked,
+      );
+
+      expect(answered.status).toBe("needs-input");
+      expect(
+        statusAfter(
+          [report("PostToolUse", { toolUseId: "b", agentId: "sub" })],
+          answered,
+        ),
+      ).toBe("working");
+    });
+
+    it("clears only the requests of the agent whose next tool starts", () => {
+      const after = replay([
+        report("UserPromptSubmit"),
+        report("Elicitation"),
+        report("PreToolUse", { ...tool("c", "Bash"), agentId: "other" }),
+        report("PermissionRequest", {
+          toolName: "Write",
+          toolInputDigest: "x",
+          agentId: "sub",
+        }),
+        report("PreToolUse", { ...tool("d", "Read"), agentId: "sub" }),
+      ]);
+
+      expect(after.status).toBe("needs-input");
+      expect(after.pending).toEqual([{ toolUseId: null, agentId: null }]);
+      expect(
+        statusAfter([report("PreToolUse", tool("e", "Read"))], after),
+      ).toBe("working");
+    });
+
+    it("keeps another agent's unpaired request when a subagent's tool ends", () => {
+      expect(
+        statusAfter([
+          report("UserPromptSubmit"),
+          report("PreToolUse", { ...tool("b", "Bash"), agentId: "sub" }),
+          report("Elicitation"),
+          report("PostToolUseFailure", { toolUseId: "b", agentId: "sub" }),
+        ]),
+      ).toBe("needs-input");
+    });
+
+    it("works again once a subagent whose request was refused stops", () => {
+      const after = replay([
+        report("UserPromptSubmit"),
+        report("PreToolUse", { ...tool("b", "Bash"), agentId: "sub" }),
+        report("PermissionRequest", {
+          toolName: "Bash",
+          toolInputDigest: "input-b",
+          agentId: "sub",
+        }),
+        report("SubagentStop", { agentId: "sub" }),
+      ]);
+
+      expect(after.status).toBe("working");
+      expect(after.pending).toEqual([]);
+    });
+
+    it("keeps the requests of the other agents when a subagent stops", () => {
+      const after = replay([
+        report("UserPromptSubmit"),
+        report("PreToolUse", tool("q", "AskUserQuestion")),
+        report("PreToolUse", { ...tool("b", "Bash"), agentId: "sub" }),
+        report("SubagentStop", { agentId: "sub" }),
+      ]);
+
+      expect(after.status).toBe("needs-input");
+      expect(after.pending).toEqual([{ toolUseId: "q", agentId: null }]);
+    });
+
+    it("keeps the main agent's requests on a SubagentStop that names no agent", () => {
+      expect(
+        statusAfter([
+          report("UserPromptSubmit"),
+          report("PreToolUse", tool("q", "AskUserQuestion")),
+          report("SubagentStop"),
+        ]),
+      ).toBe("needs-input");
+    });
+
+    it.each(["idle", "unread", "failed"] as const)(
+      "leaves a session %s as it is when a subagent stops",
+      (status) => {
+        expect(
+          statusAfter(
+            [report("SubagentStop", { agentId: "sub" })],
+            fresh(status),
+          ),
+        ).toBe(status);
+      },
+    );
+
+    it("pairs a permission request with a tool of the same agent", () => {
+      const after = replay([
+        report("PreToolUse", { ...tool("a", "Bash"), agentId: "sub" }),
+        report("PreToolUse", {
+          ...tool("m"),
+          toolInputDigest: "input-a",
+        }),
+        report("PermissionRequest", {
+          toolName: "Bash",
+          toolInputDigest: "input-a",
+          agentId: "sub",
+        }),
+      ]);
+
+      expect(after.pending).toEqual([{ toolUseId: "a", agentId: "sub" }]);
+    });
+  });
+
   describe("a permission request", () => {
     it("needs input, paired with the last tool of the same name and input", () => {
       const after = replay([
@@ -133,7 +296,7 @@ describe("SessionStatusDomainService", () => {
       ]);
 
       expect(after.status).toBe("needs-input");
-      expect(after.pending).toEqual([{ toolUseId: "a" }]);
+      expect(after.pending).toEqual([{ toolUseId: "a", agentId: null }]);
     });
 
     it("needs input, unpaired, when no tool matches it", () => {
@@ -146,7 +309,7 @@ describe("SessionStatusDomainService", () => {
       ]);
 
       expect(after.status).toBe("needs-input");
-      expect(after.pending).toEqual([{ toolUseId: null }]);
+      expect(after.pending).toEqual([{ toolUseId: null, agentId: null }]);
     });
 
     it("keeps needing input when another tool started in parallel ends first", () => {
@@ -402,7 +565,7 @@ describe("SessionStatusDomainService", () => {
       const failed: LiveStatus = {
         status: "failed",
         markedUnread: false,
-        pending: [{ toolUseId: null }],
+        pending: [{ toolUseId: null, agentId: null }],
         tools: [tool("a")],
         endAnnounced: true,
       };
@@ -516,7 +679,7 @@ describe("SessionStatusDomainService", () => {
       (status) => {
         const live: LiveStatus = {
           ...fresh(status),
-          pending: [{ toolUseId: "a" }],
+          pending: [{ toolUseId: "a", agentId: null }],
           tools: [tool("a")],
           endAnnounced: true,
         };
@@ -668,7 +831,7 @@ describe("SessionStatusDomainService", () => {
       (status) => {
         const after = replay([{ kind: "interrupted" }], {
           ...fresh(status),
-          pending: [{ toolUseId: null }],
+          pending: [{ toolUseId: null, agentId: null }],
         });
 
         expect(after.status).toBe("idle");

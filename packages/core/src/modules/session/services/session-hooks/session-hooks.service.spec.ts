@@ -376,6 +376,18 @@ describe("SessionHooksService, with the real receiver", () => {
       });
     });
 
+    it("says a reply finished even when a subagent stops right after its Stop", async () => {
+      await settled("UserPromptSubmit", {});
+      await post("Stop", { last_assistant_message: "Fixed the login." });
+      await settled("SubagentStop", { agent_id: "a1b2c3" });
+
+      await vi.waitFor(() => {
+        expect(finished).toEqual([
+          new SessionReplyFinishedEvent(TASK, SESSION, "Fixed the login."),
+        ]);
+      });
+    });
+
     it("says nothing for a Stop a later hook follows at once", async () => {
       await settled("UserPromptSubmit", {});
       await post("Stop", { last_assistant_message: "Done." });
@@ -469,6 +481,27 @@ describe("SessionHooksService, with the real receiver", () => {
       expect(needed).toEqual([
         new SessionInputNeededEvent(TASK, SESSION, "answer", "Which database?"),
       ]);
+    });
+
+    it("keeps needing the person, without saying it again, while a subagent runs a tool during a question", async () => {
+      await settled("UserPromptSubmit", {});
+      await settled("PreToolUse", {
+        tool_name: "AskUserQuestion",
+        tool_use_id: "q1",
+        tool_input: { questions: [{ question: "Which database?" }] },
+      });
+      await settled("PreToolUse", {
+        tool_name: "Bash",
+        tool_use_id: "b1",
+        agent_id: "a1b2c3",
+      });
+      await settled("PermissionRequest", {
+        tool_name: "Write",
+        agent_id: "a1b2c3",
+      });
+
+      await expect(storedStatus()).resolves.toBe("needs-input");
+      expect(needed).toHaveLength(1);
     });
   });
 
