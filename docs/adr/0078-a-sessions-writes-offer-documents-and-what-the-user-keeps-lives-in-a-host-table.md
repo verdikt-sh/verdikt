@@ -1,5 +1,5 @@
 ---
-status: superseded by ADR-0166
+status: superseded by ADR-0167
 ---
 
 # 0078 — A session's writes offer documents, and what the user keeps lives in a host table
