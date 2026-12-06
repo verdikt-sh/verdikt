@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796599877937,
+  "lastUpdate": 1796600040903,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -25582,6 +25582,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 608.654657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "63a06135555ecd0442b181fb11eb241868d04fea",
+          "message": "fix(session): keep each agent's pending requests while a subagent runs a tool (#178)\n\nCloses #169\n\n## Summary\n\n**Before**: when an agent asked a question and one of its subagents then\nran a tool, the session went back to `working` and the question left its\npending requests, although the agent still waited. A question also\nreplaced a subagent's pending permission request.\n**After**: a session needs input as long as one request of any agent\nwaits. A subagent's tool clears only that subagent's requests, a new\nrequest adds to the others, and a subagent that stops takes its own\nrequests with it. Notifications are unchanged: one when the session\nstarts waiting.\n\n## File map\n\n> [!IMPORTANT]\n> **Review 4 files, ~80 lines, top to bottom.** The tests, the glossary\nand the field added to the test fixtures are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`domain/services/session-status/session-status.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/178/files#diff-f3dec2a3759f3b58e13099a18c395bf707c5669360d4a98f9f7721e1cfe87a86)**\n| +50 −14 | The rule: requests and tools carry their agent; a tool start\nor end clears only its agent's requests; a question adds; `SubagentStop`\nclears the stopped subagent's |\n| 🟡 |\n**[`domain/session/session.types.ts`](https://github.com/verdikt-sh/verdikt/pull/178/files#diff-f7b0360bebca44f4cd42b09e93b7866a327929221e0531aa3b506447abf7c006)**\n| +4 −0 | `agentId` on the hook facts, a pending request and a tool in\nflight; `SubagentStop` joins the hook events |\n| 🟡 |\n**[`services/session-hooks/session-hooks.service.ts`](https://github.com/verdikt-sh/verdikt/pull/178/files#diff-bd5ee45aca998978ad25d0f6c9a45283227df6828ce1c5c661b37422e76beb60)**\n| +8 −1 | Reads `agent_id`; a `SubagentStop` does not count as a report\nafter `Stop` for the finished reply |\n| 🟢 |\n**[`docs/adr/0165-a-pending-request-belongs-to-the-agent-that-made-it.md`](https://github.com/verdikt-sh/verdikt/pull/178/files#diff-17f7b3a14cc4d4c8c3415d1d67a478c8b48bd67bf5c66835a51dea0b4ce66d59)**\n| +19 −0 | The decision; amends ADR-0054's rule and ADR-0053's hook list\n|\n\n<sub>Paths under `packages/core/src/modules/session/` unless they start\nwith `docs/` · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 5 files, +208 −9</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`domain/services/session-status/session-status.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/178/files#diff-efa3300d4ef7d1d8623ac7197d2faa29ec1dbeff3cd991a8a77f3b3485c8a6cd)\n| +171 −8 | The issue's sequence; a question beside a subagent's\npermission; needs input until the last request goes; only the starting\nagent's requests clear; a subagent's tool end keeps others' unpaired\nrequests; pairing within one agent; `SubagentStop` clears its own\nrequests only, and none when it names no agent |\n| 🟡 |\n[`services/session-hooks/session-hooks.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/178/files#diff-ecbb02ac4c2761d534cabed0b083fd90588e8af7c96b09a2581e8f31d54e5c39)\n| +33 −0 | Through the real receiver: `agent_id` is read, the stored\nstatus stays `needs-input`, one input-needed event only; a\n`SubagentStop` after `Stop` does not hold back the finished reply |\n| 🟡 |\n[`domain/services/session-start/session-start.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/178/files#diff-ecb447a4279abd26e5e791e0c5ae235a052acc2d485ae5e4a75ee68d074d24ea)\n| +2 −1 | Eleven hooks in `--settings`, `SubagentStop` among them |\n| 🟡 |\n[`commands/mark-session-unread/mark-session-unread.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/178/files#diff-178441c86895396e9de33ae40eb658de064263a28b000353e1bcdab45e928c62)\n| +1 −0 | `agentId: null` in its fixture |\n| 🟡 |\n[`services/session-status/session-status.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/178/files#diff-fd2f4206843b0677c9577054ca990ca52b1fbc6654d85df11a5948a885fe341a)\n| +1 −0 | `agentId: null` in its fixture |\n\n</details>\n\n<details><summary>Plumbing: 1 file, +2 −2</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/178/files#diff-055bca0fd84dd436528238fa14556c6197f0df553e0a78b7d278e9c3bcc1002f)\n| +2 −2 | **Pending request** now says it belongs to the agent that made\nit; the module paragraph cites ADR-0165 |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| Pending request (`session.types.ts`) | `{ toolUseId }` | `{ toolUseId,\nagentId }`, `null` for the main agent |\n| Session status rule, a tool that starts\n(`session-status.domain-service.ts`) | clears every request; a question\nreplaces them | clears the requests of its own agent; a question adds to\nthe others; needs input while one is left |\n| Session status rule, a tool that ends | clears its paired request and\nevery unpaired one | clears its paired request and the unpaired ones of\nits own agent |\n| Session status rule, `SubagentStop` | — (not received) | clears the\nrequests of the subagent that stopped |\n\n```mermaid\nstateDiagram-v2\n  working --> needs_input: any agent asks\n  needs_input --> needs_input: other agent's tool\n  needs_input --> working: last request cleared\n```\n\n## Glossary\n\n- **Pending request** (`session/GLOSSARY.md`): \"A permission or a\nquestion Claude Code, or one of its subagents, waits on the user for; it\nbelongs to the agent that made it (ADR-0165).\" The term already existed;\nits meaning moves to name its agent. \"Subagent\" is Claude Code's own\nword and stays undefined in the glossary while only this term relies on\nit.\n\n## Technical decisions\n\n- **The agent is Claude Code's `agent_id`, `null` for the main agent.**\nIt is a common hook input field, sent whenever a hook fires inside a\nsubagent. *Set aside*: `agent_type` (a kind of agent, two subagents of\none type would share it) and a named type for the main agent (one `null`\ncheck in one rule; a hook body without `agent_id` falls back to the old\nbehaviour).\n- **A new eleventh hook, `SubagentStop`.** Claude Code runs no hook\nafter a permission the user refuses, and the main agent's next tool no\nlonger clears a subagent's request: without it, a refused request of a\nsubagent that then ends would keep the session at `needs input` until\nthe reply ends. *Set aside*: letting the main agent's tools clear\nsubagents' requests too, which brings back the issue's second case.\n- **`SubagentStop` does not count for the finished reply (ADR-0157).**\nClaude Code sends it for its own small agents too, such as the prompt\nsuggestion after `Stop`, which would cancel the \"reply finished\"\nnotification. A `SubagentStop` that names no agent changes nothing.\n- **A prompt, the end of a reply (`Stop`, `idle_prompt`) and an\ninterruption still clear every agent's requests**, as ADR-0054 says.\n*Set aside*: keeping a background subagent's request past the main\nagent's `Stop`, which changes what a session shows once its reply ended;\nleft for a follow-up if it shows up in practice.\n- **Two tools of the same agent in parallel**: one starting still clears\nthe other's permission request, as before this change. Claude Code\nnumbers no agent finer than `agent_id`; not in the issue.\n- **A request from a `Notification` takes the notification's\n`agent_id`.** It only applies while the session is `working`, so a\npermission notification rarely adds a request of its own.\n- **Places this change reaches, and how each is covered**: the domain\nrule (unit spec); the hook adapter reading `agent_id` and the\n`--settings` hook list (hooks service and session-start specs);\n`SessionInputNeededEvent` published once per wait (hooks spec); the\nfinished reply of ADR-0157 (hooks spec); the session event log, which\nrecords `SubagentStop` reports like any other (no change needed);\n`packages/sdk` and the page, which only see the status (no change);\nADR-0053 and ADR-0054, amended by ADR-0165 and left `accepted`.\n- **No screenshots**: nothing new shows on screen; the existing statuses\nshow in the subagent case.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] `pnpm test:e2e:all --filter=desktop -- e2e/session-status.spec.ts\ne2e/session-status-transitions.spec.ts e2e/notifications.spec.ts` passes\n(25 tests).\n- [x] The docs this change makes wrong are updated: ADR-0165 amends\nADR-0053 and ADR-0054, session glossary updated.\n- [ ] Not checked with a live agent: the sequences are replayed from\nhook reports, as in the issue.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>\nCo-authored-by: verdikt-adr-bot[bot] <363025342+verdikt-adr-bot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-06T23:09:19+01:00",
+          "tree_id": "f9a97265a878dc46f6d28ba2b9f5a3cfc68665f2",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/63a06135555ecd0442b181fb11eb241868d04fea"
+        },
+        "date": 1796600039867,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20937,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267656,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 16.79999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 142,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 405.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 349.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 94,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 310,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 795.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 15.949332999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 2055.622459,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 69,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 240.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 186.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 189.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 40.92858400000023,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.21512500000000045,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6140419999999835,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.312708999999984,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.36908299999998917,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.25604199999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2569169999999872,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7577909999999974,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.49079100000000153,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 2.1178750000000264,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 7.837040999999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.8962500000000091,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.5350420000000327,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 6.314084000000037,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 7.8106249999999875,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.1516249999999673,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.46908399999995254,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.2999580000000037,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 68.43450000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 123.39999999996508,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 10,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 86,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 114,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 543.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 331.79999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 38.4000000001397,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 36.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 68.30000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 85,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 244.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 0.9110700000000049,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 283.486328125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 5.900000000023283,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 44.60000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 296,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 428,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 461.70950500000026,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
