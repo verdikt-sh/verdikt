@@ -1,3 +1,4 @@
+import type { Task } from "@repo/sdk";
 import { type Query, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
@@ -6,11 +7,22 @@ import {
   missingWorktreeTaskIds,
   worktreePresenceQuery,
 } from "~/lib/host-queries";
+import { isMissing, type MissingPresence } from "~/lib/missing-worktree";
 
 const TASK_ID_SEPARATOR = " ";
 
 export function useWorktreePresence(taskId: string, enabled: boolean) {
   return useQuery({ ...worktreePresenceQuery(taskId), enabled });
+}
+
+export function useMissingWorktree(
+  task: Pick<Task, "id" | "worktree">,
+): MissingPresence | null {
+  const presence = useWorktreePresence(
+    task.id,
+    task.worktree.status === "ready",
+  ).data;
+  return isMissing(presence) ? presence : null;
 }
 
 export function useMissingWorktrees(): ReadonlySet<string> {

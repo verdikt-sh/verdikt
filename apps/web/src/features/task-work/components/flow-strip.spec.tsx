@@ -47,7 +47,7 @@ function renderStrip() {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <FlowStrip sessionId={SESSION_ID} />
+      <FlowStrip sessionId={SESSION_ID} offersNextStep />
       <ToasterMount />
     </QueryClientProvider>,
   );
