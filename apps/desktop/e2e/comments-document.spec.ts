@@ -405,7 +405,7 @@ test("Resolve hides the thread, its highlight and its counter, and Undo brings t
   );
 });
 
-test("Approve leaves a resolved Looks good on the passage, with no card, highlight or counter", async () => {
+test("Approve leaves an open Looks good, counted and highlighted on the passage, with no card", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -425,24 +425,27 @@ test("Approve leaves a resolved Looks good on the passage, with no card, highlig
 
       await expect(approveBubble(page)).toBeHidden();
       await expect(commentComposer(page)).toBeHidden();
+      await expect(commentThread(page, "throttle every token")).toBeHidden();
       await expect(
-        first.getByRole("button", { name: /comments? on this passage$/u }),
-      ).toBeHidden();
-      await expect.poll(() => highlightedPassages(page)).toEqual([]);
+        first.getByRole("button", { name: "1 comment on this passage" }),
+      ).toBeVisible();
+      await expect
+        .poll(async () =>
+          (await highlightedPassages(page)).map(({ text }) => text),
+        )
+        .toEqual(["throttle every token"]);
       await expect(commentsButton(page)).toHaveAccessibleName(
-        "Comments, 0 open",
+        "Comments, 1 open",
       );
 
       const menu = await openCommentsMenu(page);
-      const resolved = menu.getByRole("list", { name: "Resolved comments" });
-      await expect(resolved.getByRole("listitem")).toHaveCount(1);
-      await expect(resolved).toContainText("throttle every token");
-      await expect(resolved).toContainText("Looks good");
+      const open = menu.getByRole("list", { name: "Open comments" });
+      await expect(open.getByRole("listitem")).toHaveCount(1);
+      await expect(open).toContainText("throttle every token");
+      await expect(open).toContainText("Looks good");
       await expect(
-        resolved.getByRole("button", {
-          name: 'Reopen the thread on "throttle every token"',
-        }),
-      ).toBeVisible();
+        menu.getByRole("list", { name: "Resolved comments" }),
+      ).toBeHidden();
     },
     { env: fakeClaude() },
   );

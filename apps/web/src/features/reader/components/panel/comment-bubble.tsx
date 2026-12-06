@@ -57,7 +57,7 @@ export function CommentBubble({
             icon={Check}
             onPress={() => {
               if (bubble.capture === null) return;
-              writes.createResolved(
+              writes.create(
                 { anchor: bubble.capture.anchor, body: "Looks good", author },
                 { onError: refuse },
               );
