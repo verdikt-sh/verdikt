@@ -22,6 +22,7 @@ import {
   isGone,
   isMissing,
   isOutOfReach,
+  isReadOnly,
   isTaken,
 } from "@repo/core/libs/fs/fs-errors";
 import { KeptDocumentsClient } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.client";
@@ -37,6 +38,7 @@ import {
   type PutBackFilesInput,
   type RemovalFactsInput,
   type TaskFileInput,
+  type TaskFileDeletion,
   type TaskFolderHead,
   type TaskFolderFileInput,
   type TaskFolderInput,
@@ -189,18 +191,21 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
     worktree,
     slug,
     name,
-  }: TaskFolderFileInput): Promise<boolean> {
+  }: TaskFolderFileInput): Promise<Exclude<TaskFileDeletion, "refused">> {
     const path = join(worktree, TASKS_FOLDER, slug, name);
     const entry = await entryAt(path);
     if (entry === "missing" || entry === null || !entry.isFile()) {
-      return false;
+      return "missing";
     }
     try {
       await unlink(path);
-      return true;
+      return "deleted";
     } catch (error) {
       if (isMissing(error)) {
-        return false;
+        return "missing";
+      }
+      if (isReadOnly(error)) {
+        return "read-only";
       }
       throw error;
     }

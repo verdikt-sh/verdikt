@@ -175,6 +175,10 @@ const EXCEPTION_MESSAGES = {
   },
   "DOCUMENT.NOT_IN_TASK": { text: "{file} is not in this task" },
   "DOCUMENT.NOT_DELETABLE": { text: "{file} can't be deleted" },
+  "DOCUMENT.TASK_FOLDER_READ_ONLY": {
+    text: "Couldn't delete {file}",
+    detail: "The folder is read-only",
+  },
   "COMMENT.THREAD_NOT_FOUND": {
     text: "This comment thread is no longer here.",
   },

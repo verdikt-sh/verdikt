@@ -9,6 +9,7 @@ import { FileWatcherService } from "@repo/core/modules/file-watcher/file-watcher
 import {
   type FolderPresence,
   INITIAL_PROMPT_FILE,
+  type TaskFileDeletion,
   type TaskFolderHead,
   WORKTREE_DISK_PORT,
   type WorktreeDiskPort,
@@ -42,8 +43,6 @@ export interface TaskFolderEntry extends TaskFolderHead {
   initialPrompt: boolean;
   path: string;
 }
-
-export type TaskFileDeletion = "deleted" | "missing" | "refused";
 
 export type WorktreeFileTarget = { document: string } | { path: string };
 
@@ -133,12 +132,11 @@ export class WorktreeFileService {
     ) {
       return "refused";
     }
-    const deleted = await this.disk.deleteTaskFile({
+    return this.disk.deleteTaskFile({
       worktree,
       slug: basename(worktree),
       name,
     });
-    return deleted ? "deleted" : "missing";
   }
 
   public async listFiles(taskId: string): Promise<WorktreeFileListing | null> {
