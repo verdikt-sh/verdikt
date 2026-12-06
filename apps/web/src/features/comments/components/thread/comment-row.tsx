@@ -1,6 +1,6 @@
 import type { Comment } from "@repo/sdk";
-import { Ellipsis, Pencil, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { ChevronDown, ChevronUp, Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { MemberAvatar } from "~/components/member-avatar";
 import { Button } from "~/components/ui/button";
@@ -29,6 +29,11 @@ type MenuProps = {
   onEdit: () => void;
   onAskDelete: (opener: HTMLElement | null) => void;
 };
+
+const COMMENT_TEXT = "mt-0.5 pl-7 text-body wrap-anywhere whitespace-pre-wrap";
+
+const FADE_LAST_LINES =
+  "[mask-image:linear-gradient(to_bottom,black_calc(100%-1.5lh),transparent)]";
 
 function CommentMenu({ onEdit, onAskDelete }: MenuProps) {
   const editing = useRef(false);
@@ -76,6 +81,64 @@ function CommentMenu({ onEdit, onAskDelete }: MenuProps) {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function FoldableText({ body }: { body: string }) {
+  const paragraph = useRef<HTMLParagraphElement>(null);
+  const [unfolded, setUnfolded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    const element = paragraph.current;
+    if (element === null || unfolded) return;
+    const measure = () => {
+      setOverflows(element.scrollHeight > element.clientHeight);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const resizes = new ResizeObserver(measure);
+    resizes.observe(element);
+    return () => {
+      resizes.disconnect();
+    };
+  }, [unfolded]);
+  const folded = overflows && !unfolded;
+  return (
+    <>
+      <p
+        ref={paragraph}
+        className={`${COMMENT_TEXT} ${unfolded ? "" : "max-h-[6lh] overflow-hidden"} ${folded ? FADE_LAST_LINES : ""}`}
+      >
+        <CommentBody body={body} links />
+      </p>
+      {overflows ? (
+        <div className="pl-5.5">
+          <Button
+            variant="ghost-muted"
+            size="xs"
+            onClick={() => {
+              setUnfolded(!unfolded);
+            }}
+          >
+            {unfolded ? (
+              <ChevronUp aria-hidden="true" data-icon="inline-start" />
+            ) : (
+              <ChevronDown aria-hidden="true" data-icon="inline-start" />
+            )}
+            {unfolded ? "Show less" : "Show more"}
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function CommentText({ body, expanded }: { body: string; expanded: boolean }) {
+  if (expanded) return <FoldableText body={body} />;
+  return (
+    <p className={`${COMMENT_TEXT} line-clamp-3`}>
+      <CommentBody body={body} />
+    </p>
   );
 }
 
@@ -141,11 +204,7 @@ export function CommentRow({
           />
         </div>
       ) : (
-        <p
-          className={`mt-0.5 pl-7 text-body whitespace-pre-wrap ${expanded ? "" : "line-clamp-3"}`}
-        >
-          <CommentBody body={comment.body} links={expanded} />
-        </p>
+        <CommentText body={comment.body} expanded={expanded} />
       )}
     </div>
   );
