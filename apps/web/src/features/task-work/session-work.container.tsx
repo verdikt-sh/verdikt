@@ -8,6 +8,7 @@ import {
 } from "~/api/claude-code.queries";
 import { useTurnSession } from "~/api/session.mutations";
 import { useTaskList } from "~/api/task.queries";
+import { useMissingWorktree } from "~/api/worktree-presence.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
@@ -173,6 +174,7 @@ function SessionWork({
     : null;
   const off = session.state === "off";
   const ending = pickedUpEndingOf(task);
+  const worktreeMissing = useMissingWorktree(task) !== null;
   const resume = (): void => {
     turnSession.mutate({ taskId, sessionId, state: "on" });
   };
@@ -223,7 +225,7 @@ function SessionWork({
       <HeaderPortal slot="actions">
         <TaskOpenIn taskId={taskId} />
       </HeaderPortal>
-      <FlowStrip sessionId={sessionId} />
+      <FlowStrip sessionId={sessionId} offersNextStep={!worktreeMissing} />
       <WorkSwitch
         task={task}
         session={{
