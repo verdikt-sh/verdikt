@@ -106,7 +106,6 @@ describe("ArchiveRunService on this device's git and disk", () => {
     await mkdir(join(archived, "docs"));
     await writeFile(join(archived, OUTSIDE), "# Rate limits\n");
     await writeFile(join(archived, "notes.txt"), "uncommitted\n");
-    await bed.addDocument({ index: 1, path: OUTSIDE });
 
     await bed.archive(1);
 
@@ -124,7 +123,6 @@ describe("ArchiveRunService on this device's git and disk", () => {
     ).resolves.toEqual([
       `.verdikt/tasks/${SLUG}/plan.md`,
       `.verdikt/tasks/${SLUG}/task.md`,
-      OUTSIDE,
     ]);
   });
 });

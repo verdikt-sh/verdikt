@@ -25,7 +25,6 @@ function toDocument(document: MemberDocument): Document {
     title: document.title ?? name,
     excerpt: document.excerpt ?? "",
     modifiedAt: document.updatedAt,
-    addedAt: null,
     initialPrompt: isInitialPrompt(document.path),
   };
 }

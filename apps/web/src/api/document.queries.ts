@@ -22,19 +22,12 @@ async function follow({ queryClient, taskId, signal }: Follow): Promise<void> {
     { signal },
   );
   for await (const change of changes) {
-    queryClient.setQueryData(queryKey, {
-      documents: change.documents,
-      offers: change.offers,
-    });
+    queryClient.setQueryData(queryKey, { documents: change.documents });
   }
 }
 
 function documentsOf(list: DocumentList) {
   return list.documents;
-}
-
-function offersOf(list: DocumentList) {
-  return list.offers;
 }
 
 export function useDocumentList(taskId: string, ready: boolean) {
@@ -75,14 +68,6 @@ export function useCachedDocumentListed(
       list.documents.some((document) => document.path === path),
   });
   return taskId !== null && data === true;
-}
-
-export function useDocumentOffers(taskId: string, ready: boolean) {
-  return useQuery({
-    ...documentListQuery(taskId),
-    enabled: ready,
-    select: offersOf,
-  });
 }
 
 export function useDocumentListReadAt(taskId: string, read: unknown): Date {

@@ -118,7 +118,6 @@ export type PageCode =
   | "PROMPT.TOO_LONG"
   | "FILES.NOT_LOADED"
   | "AGENT_INSTRUCTION.NOT_LOADED"
-  | "DOCUMENT.ADDED"
   | "COMMENT.RESOLVED"
   | "COMMENT.DELETED"
   | "COMMENTS.COPIED"
@@ -431,11 +430,6 @@ export const PAGE_MESSAGES = {
   },
   "FILES.NOT_LOADED": { text: "Files could not be loaded." },
   "AGENT_INSTRUCTION.NOT_LOADED": { text: "The text could not be loaded." },
-  "DOCUMENT.ADDED": {
-    text: "Added to artifacts",
-    detail: "{path} stays where it is",
-    action: "Undo",
-  },
   "COMMENT.RESOLVED": {
     text: "Thread resolved",
     action: "Undo",

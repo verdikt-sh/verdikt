@@ -1,6 +1,5 @@
 import { Activity, useEffect, useSyncExternalStore } from "react";
 
-import type { DocumentListing } from "~/features/reader/components/header/reader-header";
 import type { TabReader } from "~/features/reader/components/panel/tab-reader";
 import type { DocumentDeletion } from "~/features/reader/hooks/use-document-deletion";
 import type { PanelActions } from "~/features/reader/hooks/use-panel-actions";
@@ -19,8 +18,6 @@ import { recalledTab } from "~/lib/task-panels";
 type TabStackProps = {
   state: PanelState & { taskId: string };
   source: ReaderSource;
-  listings: ReadonlyMap<string, DocumentListing> | null;
-  onAddDocument?: (path: string) => void;
   deletion?: DocumentDeletion | undefined;
   focusOnShow: string | null;
   links: ReaderLinks;
@@ -48,8 +45,6 @@ function useTabReader(): typeof TabReader | null {
 export function TabStack({
   state,
   source,
-  listings,
-  onAddDocument,
   deletion,
   focusOnShow,
   links,
@@ -68,10 +63,6 @@ export function TabStack({
               taskId={taskId}
               path={path}
               source={source}
-              listing={
-                listings === null ? null : (listings.get(path) ?? "worktree")
-              }
-              onAddDocument={onAddDocument}
               onDelete={
                 deletion?.deletable(path) === true
                   ? (opener: HTMLElement | null) => {

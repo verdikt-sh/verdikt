@@ -109,12 +109,7 @@ describe("the stream of a task's documents", () => {
     title: "Plan",
     excerpt: "A bucket per key.",
     modifiedAt: "2026-11-10T08:00:00.000Z",
-    addedAt: null,
     initialPrompt: false,
-  } as const;
-  const OFFER = {
-    path: "docs/rate-limits.md",
-    modifiedAt: "2026-11-10T08:00:00.000Z",
   } as const;
 
   it("starts after a cursor that is a whole number from 0", () => {
@@ -128,14 +123,12 @@ describe("the stream of a task's documents", () => {
     expect(
       documentListChangeSchema.safeParse({
         documents: [DOCUMENT],
-        offers: [OFFER],
         next: 3,
       }).success,
     ).toBe(true);
     expect(
       documentListChangeSchema.safeParse({
         documents: [DOCUMENT],
-        offers: [],
         next: 3,
         folder: "/Users/someone/platform/.verdikt/tasks/plan",
       }).success,
@@ -144,49 +137,40 @@ describe("the stream of a task's documents", () => {
 });
 
 describe("the list of a task's documents", () => {
-  const ADDED = {
-    name: "docs/rate-limits.md",
-    path: "docs/rate-limits.md",
+  const PLAN = {
+    name: "plan.md",
+    path: ".verdikt/tasks/plan/plan.md",
     kind: "markdown",
-    title: "Rate limits",
+    title: "Plan",
     excerpt: "",
     modifiedAt: "2026-11-10T08:00:00.000Z",
-    addedAt: "2026-11-12T08:00:00.000Z",
     initialPrompt: false,
   } as const;
 
-  it("carries each document with its path and when it was added, and the offers", () => {
-    expect(
-      documentListSchema.safeParse({
-        documents: [ADDED],
-        offers: [{ path: "docs/b.md", modifiedAt: ADDED.modifiedAt }],
-      }).success,
-    ).toBe(true);
+  it("carries each document of the task folder with its path", () => {
+    expect(documentListSchema.safeParse({ documents: [PLAN] }).success).toBe(
+      true,
+    );
   });
 
-  it("refuses a document without a path, and an offer with a field it does not name", () => {
-    const { path: _path, ...withoutPath } = ADDED;
+  it("refuses a document without a path, and a list or a document with a field it does not name", () => {
+    const { path: _path, ...withoutPath } = PLAN;
 
     expect(
-      documentListSchema.safeParse({ documents: [withoutPath], offers: [] })
-        .success,
+      documentListSchema.safeParse({ documents: [withoutPath] }).success,
     ).toBe(false);
     expect(
       documentListSchema.safeParse({
-        documents: [],
-        offers: [
-          {
-            path: "docs/b.md",
-            modifiedAt: ADDED.modifiedAt,
-            file: "/Users/someone/platform/docs/b.md",
-          },
-        ],
+        documents: [{ ...PLAN, addedAt: "2026-11-12T08:00:00.000Z" }],
       }).success,
+    ).toBe(false);
+    expect(
+      documentListSchema.safeParse({ documents: [PLAN], offers: [] }).success,
     ).toBe(false);
   });
 });
 
-describe("the input that adds a file or undoes it", () => {
+describe("the input that names a document of a task", () => {
   it("names a task and a path of at most 1024 characters", () => {
     expect(
       documentPathInputSchema.safeParse({

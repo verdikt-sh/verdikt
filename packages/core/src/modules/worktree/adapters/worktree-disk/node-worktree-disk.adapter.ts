@@ -11,7 +11,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, sep } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
 import {
@@ -304,25 +304,6 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
     try {
       const real = await this.realInside({ worktree, path });
       return real !== null && (await stat(real)).isDirectory() ? real : null;
-    } catch (error) {
-      if (isOutOfReach(error)) {
-        return null;
-      }
-      throw error;
-    }
-  }
-
-  public async locateFile({
-    worktree,
-    path,
-  }: WorktreeResolveInput): Promise<string | null> {
-    try {
-      const root = await realpath(worktree);
-      const real = await this.realInside({ worktree: root, path });
-      if (real === null || real === root || !(await stat(real)).isFile()) {
-        return null;
-      }
-      return relative(root, real).split(sep).join("/");
     } catch (error) {
       if (isOutOfReach(error)) {
         return null;

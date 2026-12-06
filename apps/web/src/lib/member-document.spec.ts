@@ -41,7 +41,6 @@ describe("toDocuments", () => {
         title: "Plan",
         excerpt: "Two phases.",
         modifiedAt: "2026-11-23T08:00:00.000Z",
-        addedAt: null,
         initialPrompt: false,
       },
     ]);

@@ -330,7 +330,6 @@ describe("the repos and the real tasks over the host router", () => {
         title: "Fix the login",
         excerpt: "It fails on Safari.",
         modifiedAt: expect.any(String),
-        addedAt: null,
         initialPrompt: true,
       },
       {
@@ -340,7 +339,6 @@ describe("the repos and the real tasks over the host router", () => {
         title: "Plan",
         excerpt: "Reproduce on Safari first.",
         modifiedAt: "2099-01-01T00:00:00.000Z",
-        addedAt: null,
         initialPrompt: false,
       },
       {
@@ -350,7 +348,6 @@ describe("the repos and the real tasks over the host router", () => {
         title: "Notes",
         excerpt: "Cookies",
         modifiedAt: "2098-01-01T00:00:00.000Z",
-        addedAt: null,
         initialPrompt: false,
       },
     ]);
@@ -359,7 +356,6 @@ describe("the repos and the real tasks over the host router", () => {
   it("lists no document for a task it does not know, and refuses an id that is not one", async () => {
     await expect(client.document.list({ taskId: TASK_ID })).resolves.toEqual({
       documents: [],
-      offers: [],
     });
 
     const malformed = await safe(

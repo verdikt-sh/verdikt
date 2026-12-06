@@ -98,14 +98,6 @@ it("says the text given to agents could not be loaded", () => {
   });
 });
 
-it("says a file was added to the artifacts where it is, and offers to undo it", () => {
-  expect(PAGE_MESSAGES["DOCUMENT.ADDED"]).toEqual({
-    text: "Added to artifacts",
-    detail: "{path} stays where it is",
-    action: "Undo",
-  });
-});
-
 it("says a path is not in the task", () => {
   expect(PAGE_MESSAGES["OPEN_IN.FILE_NOT_FOUND"]).toEqual({
     text: "{path} is not in this task",

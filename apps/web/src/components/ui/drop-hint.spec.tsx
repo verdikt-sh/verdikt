@@ -11,16 +11,14 @@ it.each(["card", "page"] as const)(
       <DropHint
         data-testid="hint"
         tone={tone}
-        title="Drop to add to artifacts"
+        title="Drop to attach files"
         detail="It stays where it is."
       />,
     );
 
     const hint = screen.getByTestId("hint");
     expect(hint).toHaveAttribute("data-tone", tone);
-    expect(hint).toHaveTextContent(
-      "Drop to add to artifactsIt stays where it is.",
-    );
+    expect(hint).toHaveTextContent("Drop to attach filesIt stays where it is.");
     expect(hint.innerHTML).not.toContain("<svg");
   },
 );
@@ -31,7 +29,7 @@ it("shows its icon, hidden from assistive technologies", () => {
       data-testid="hint"
       tone="page"
       icon={FilePlusCorner}
-      title="Drop to add to artifacts"
+      title="Drop to attach files"
       detail="It stays where it is."
     />,
   );

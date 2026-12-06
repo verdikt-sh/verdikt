@@ -58,7 +58,6 @@ vi.mock("~/lib/host", async () => {
       list: () =>
         Promise.resolve({
           documents: host.listed.map((path) => ({ path })),
-          offers: [],
         }),
     },
     task: {

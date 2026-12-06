@@ -10,7 +10,6 @@ function file(name: string, head: string): DocumentHead {
     path: `.verdikt/tasks/fix/${name}`,
     head,
     modifiedAt: AT,
-    addedAt: null,
     initialPrompt: false,
   };
 }
@@ -211,7 +210,6 @@ describe("DocumentListDomainService", () => {
         title: "Rate limit the public API",
         excerpt: "Use a token bucket.",
         modifiedAt: AT,
-        addedAt: null,
         initialPrompt: true,
       });
     });
@@ -246,37 +244,5 @@ describe("DocumentListDomainService", () => {
         ])
         .map((document) => document.name),
     ).toEqual(["task.md", "z.md", "a.md", "b.md"]);
-  });
-
-  it("puts an added document by the later of when it was written and when it was added, after the initial prompt", () => {
-    const older = new Date("2026-11-01T08:00:00.000Z");
-    const newer = new Date("2026-11-12T08:00:00.000Z");
-    const added = {
-      ...file("docs/rate-limits.md", "# Rate limits"),
-      path: "docs/rate-limits.md",
-      modifiedAt: older,
-    };
-
-    expect(
-      list
-        .of([
-          { ...file("z.md", ""), modifiedAt: newer },
-          { ...added, addedAt: new Date("2026-11-13T08:00:00.000Z") },
-          { ...file("task.md", ""), modifiedAt: older, initialPrompt: true },
-        ])
-        .map((document) => [document.path, document.addedAt]),
-    ).toEqual([
-      [".verdikt/tasks/fix/task.md", null],
-      ["docs/rate-limits.md", new Date("2026-11-13T08:00:00.000Z")],
-      [".verdikt/tasks/fix/z.md", null],
-    ]);
-    expect(
-      list
-        .of([
-          { ...file("z.md", ""), modifiedAt: newer },
-          { ...added, addedAt: new Date("2026-11-05T08:00:00.000Z") },
-        ])
-        .map((document) => document.path),
-    ).toEqual([".verdikt/tasks/fix/z.md", "docs/rate-limits.md"]);
   });
 });

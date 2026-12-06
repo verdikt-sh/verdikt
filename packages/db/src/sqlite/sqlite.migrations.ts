@@ -46,6 +46,7 @@ import * as createCommentReadMark from "@repo/db/sqlite/migrations/0044-create-c
 import * as createTaskPanel from "@repo/db/sqlite/migrations/0045-create-task-panel";
 import * as createFlowRun from "@repo/db/sqlite/migrations/0046-create-flow-run";
 import * as addSessionStepStart from "@repo/db/sqlite/migrations/0047-add-session-step-start";
+import * as dropOutsideDocument from "@repo/db/sqlite/migrations/0048-drop-outside-document";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -95,4 +96,5 @@ export const sqliteMigrations: Migrations = {
   "0045-create-task-panel": createTaskPanel,
   "0046-create-flow-run": createFlowRun,
   "0047-add-session-step-start": addSessionStepStart,
+  "0048-drop-outside-document": dropOutsideDocument,
 };

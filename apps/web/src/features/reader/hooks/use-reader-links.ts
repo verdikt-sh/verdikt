@@ -4,7 +4,6 @@ import { useCheckPaths } from "~/features/reader/api/file.queries";
 import { useOpenFile } from "~/features/reader/hooks/use-open-file";
 import { lineRangeText } from "~/features/reader/lib/line-range";
 import { editorLabel, targetOfKind } from "~/features/reader/lib/opens-where";
-import { isAdded } from "~/features/reader/lib/outside-documents";
 import type {
   ReaderLinks,
   ResolvedPath,
@@ -26,9 +25,7 @@ export function useReaderLinks({
   const editorName = editorLabel(useOpenInEditor(taskId).name);
 
   const documentPath = (written: string): string | null =>
-    documents.find(
-      (document) => !isAdded(document) && document.name === written,
-    )?.path ?? null;
+    documents.find((document) => document.name === written)?.path ?? null;
 
   return {
     resolvePaths: async (paths) => {

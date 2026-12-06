@@ -6,13 +6,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import {
-  createEvent,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -79,7 +73,6 @@ function document(name: string, minutesAgo: number): Document {
     title: name,
     excerpt: "",
     modifiedAt: new Date(READ_AT.getTime() - minutesAgo * 60_000).toISOString(),
-    addedAt: null,
     initialPrompt: name === "task.md",
   };
 }
@@ -95,8 +88,6 @@ function show(
     openTabs?: readonly string[];
     onOpened?: () => void;
     documents?: readonly Document[];
-    offers?: { add: (path: string) => void; dismiss: (path: string) => void };
-    onDropFiles?: (files: readonly File[]) => void;
     keepsQuery?: boolean;
   } = {},
 ) {
@@ -115,10 +106,6 @@ function show(
             {...(props.onOpened === undefined
               ? {}
               : { onOpened: props.onOpened })}
-            {...(props.offers === undefined ? {} : { offers: props.offers })}
-            {...(props.onDropFiles === undefined
-              ? {}
-              : { onDropFiles: props.onDropFiles })}
             keepsQuery={props.keepsQuery === true}
           />
         </TooltipProvider>
@@ -160,7 +147,7 @@ beforeEach(() => {
   host.openFile.mockResolvedValue({ name: "Zed" });
   host.notify.mockReset();
   host.list.mockReset();
-  host.list.mockResolvedValue({ documents: DOCUMENTS, offers: [] });
+  host.list.mockResolvedValue({ documents: DOCUMENTS });
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(32);
@@ -188,34 +175,6 @@ it("lists the artifacts newest first, leaves the initial prompt out of the list 
   ).toBeInTheDocument();
   expect(field()).toHaveAttribute("placeholder", "Search files by name");
   expect(field()).toHaveAttribute("aria-expanded", "false");
-});
-
-it("lists an added file by its name and its folder, aged from when it was added, and finds it by its path", async () => {
-  const added: Document = {
-    ...document("docs/rate-limits.md", 3 * 24 * 60),
-    path: "docs/rate-limits.md",
-    addedAt: new Date(READ_AT.getTime() - 60_000).toISOString(),
-  };
-  show({ documents: [DOCUMENTS[0] ?? added, added, ...DOCUMENTS.slice(1)] });
-
-  const list = await screen.findByRole("list", { name: "Artifacts" });
-  expect(
-    within(list)
-      .getAllByRole("listitem")
-      .map((item) => item.textContent),
-  ).toEqual(["rate-limits.mddocs1m", "notes.md5m", "plan.md31m"]);
-  expect(screen.getByText("3", { exact: true })).toBeInTheDocument();
-  expect(within(list).getByTitle("docs/rate-limits.md")).toHaveTextContent(
-    "docs",
-  );
-
-  const results = await type("docs/rate");
-
-  expect(
-    within(results)
-      .getAllByRole("option")
-      .map((option) => option.textContent),
-  ).toEqual(["rate-limits.mddocs1m"]);
 });
 
 it("truncates a long name before its age, and shows the whole path on hover", async () => {
@@ -484,119 +443,7 @@ function droppedZone(): HTMLElement {
   return screen.getByRole("list", { name: "Artifacts" });
 }
 
-it("shows what a session wrote outside the task folder under the artifacts, with its count, and hides it during a search", async () => {
-  const add = vi.fn<(path: string) => void>();
-  const dismiss = vi.fn<(path: string) => void>();
-  host.list.mockResolvedValue({
-    documents: DOCUMENTS,
-    offers: [
-      {
-        path: "docs/rate-limits.md",
-        modifiedAt: new Date(Date.now() - 2 * 60_000).toISOString(),
-      },
-      {
-        path: "NOTES.md",
-        modifiedAt: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
-      },
-    ],
-  });
-  show({ offers: { add, dismiss } });
-
-  const offers = await screen.findByRole("list", {
-    name: "Written outside the task folder",
-  });
-  expect(
-    within(offers)
-      .getAllByRole("link")
-      .map((link) => link.textContent),
-  ).toEqual(["rate-limits.mddocs2m", "NOTES.md3h"]);
-  expect(
-    screen.getByText("Written outside the task folder"),
-  ).toBeInTheDocument();
-  expect(screen.getAllByText("2", { exact: true })).toHaveLength(2);
-  fireEvent.click(
-    within(
-      within(offers).getByRole("listitem", { name: "NOTES.md" }),
-    ).getByRole("button", { name: "Add to artifacts" }),
-  );
-  fireEvent.click(
-    within(
-      within(offers).getByRole("listitem", { name: "docs/rate-limits.md" }),
-    ).getByRole("button", { name: "Dismiss" }),
-  );
-  expect(add).toHaveBeenCalledWith("NOTES.md");
-  expect(dismiss).toHaveBeenCalledWith("docs/rate-limits.md");
-
-  await type("rate");
-
-  expect(
-    screen.queryByRole("list", { name: "Written outside the task folder" }),
-  ).not.toBeInTheDocument();
-});
-
-it("shows no group when no session wrote outside the task folder", async () => {
-  show({ offers: { add: vi.fn(), dismiss: vi.fn() } });
-
-  await screen.findByRole("list", { name: "Artifacts" });
-  await vi.waitFor(() => {
-    expect(host.list).toHaveBeenCalled();
-  });
-  expect(
-    screen.queryByText("Written outside the task folder"),
-  ).not.toBeInTheDocument();
-});
-
-it("shows the drop hint while files are dragged over the list, until they leave it", async () => {
-  show({ onDropFiles: vi.fn() });
-  await screen.findByRole("list", { name: "Artifacts" });
-  const zone = droppedZone();
-
-  fireEvent.dragEnter(zone, dragged(["Files"]));
-
-  expect(screen.getByText("Drop to add to artifacts")).toBeInTheDocument();
-  expect(
-    screen.getByText(
-      "A .md or an .html. It stays where it is, and is listed here like the others.",
-    ),
-  ).toBeInTheDocument();
-
-  const inside = createEvent.dragLeave(zone, dragged(["Files"]));
-  Object.defineProperty(inside, "relatedTarget", { value: field() });
-  fireEvent(zone, inside);
-  expect(screen.getByText("Drop to add to artifacts")).toBeInTheDocument();
-
-  const out = createEvent.dragLeave(zone, dragged(["Files"]));
-  Object.defineProperty(out, "relatedTarget", { value: window.document.body });
-  fireEvent(zone, out);
-  expect(
-    screen.queryByText("Drop to add to artifacts"),
-  ).not.toBeInTheDocument();
-});
-
-it("shows nothing for a drag that carries no file, and hands the dropped files over", async () => {
-  const onDropFiles = vi.fn<(files: readonly File[]) => void>();
-  show({ onDropFiles });
-  await screen.findByRole("list", { name: "Artifacts" });
-  const zone = droppedZone();
-
-  fireEvent.dragOver(zone, dragged(["text/plain"]));
-  fireEvent.drop(zone, dragged(["text/plain"]));
-  expect(
-    screen.queryByText("Drop to add to artifacts"),
-  ).not.toBeInTheDocument();
-  expect(onDropFiles).not.toHaveBeenCalled();
-
-  const notes = new File(["x"], "notes.md");
-  fireEvent.dragOver(zone, dragged(["Files"], [notes]));
-  fireEvent.drop(zone, dragged(["Files"], [notes]));
-
-  expect(onDropFiles).toHaveBeenCalledWith([notes]);
-  expect(
-    screen.queryByText("Drop to add to artifacts"),
-  ).not.toBeInTheDocument();
-});
-
-it("takes no drop when nothing is asked to receive one", async () => {
+it("shows no drop hint while files are dragged over the list: a file is added by writing it in the task folder", async () => {
   show();
   await screen.findByRole("list", { name: "Artifacts" });
 

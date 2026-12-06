@@ -203,9 +203,6 @@ test("a colleague's document opens in the reader read only, in the panel and in 
     await expect(
       panel.getByRole("img", { name: /^From .+'s session · Read only$/u }),
     ).toBeVisible();
-    await expect(
-      panel.getByRole("button", { name: /Add to artifacts/u }),
-    ).toHaveCount(0);
     await expect(panel.getByRole("button", { name: /^Open in/u })).toHaveCount(
       0,
     );
