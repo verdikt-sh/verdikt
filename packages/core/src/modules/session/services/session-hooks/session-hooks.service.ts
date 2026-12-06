@@ -37,6 +37,8 @@ import { z } from "zod";
 
 const TOKEN_BYTES = 32;
 
+const SUBAGENT_STOP = "SubagentStop";
+
 const WRITING_TOOLS: readonly string[] = ["Write", "Edit", "MultiEdit"];
 
 const text = z.string().nullable().catch(null);
@@ -47,6 +49,7 @@ const hookBodySchema = z.object({
   tool_use_id: text,
   tool_name: text,
   tool_input: z.unknown().optional(),
+  agent_id: text,
   notification_type: text,
   is_interrupt: z.boolean().catch(false),
   last_assistant_message: text,
@@ -60,6 +63,7 @@ const NO_FACTS: HookFacts = {
   toolUseId: null,
   toolName: null,
   toolInputDigest: null,
+  agentId: null,
   notificationType: null,
   interrupted: false,
   writtenFile: null,
@@ -122,6 +126,7 @@ function factsOf(body: unknown): HookFacts {
         : createHash("sha256")
             .update(JSON.stringify(data.tool_input))
             .digest("hex"),
+    agentId: data.agent_id,
     notificationType: data.notification_type,
     interrupted: data.is_interrupt,
     writtenFile: writtenFileOf(data.tool_name, data.tool_input),
@@ -210,7 +215,9 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       if (startsWork) {
         this.reports.forget(sessionId);
       }
-      this.finishes.heard(sessionId, { n: report.n, startsWork });
+      if (report.event !== SUBAGENT_STOP) {
+        this.finishes.heard(sessionId, { n: report.n, startsWork });
+      }
     }
     this.writer
       .run(sessionId, (queued) =>

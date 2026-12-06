@@ -54,6 +54,7 @@ export const HOOK_EVENTS = [
   "Stop",
   "StopFailure",
   "SessionEnd",
+  "SubagentStop",
 ] as const;
 
 export const HOOK_TOKEN_VARIABLE = "VERDIKT_HOOK_TOKEN";
@@ -64,6 +65,7 @@ export interface HookFacts {
   toolUseId: string | null;
   toolName: string | null;
   toolInputDigest: string | null;
+  agentId: string | null;
   notificationType: string | null;
   interrupted: boolean;
   writtenFile: string | null;
@@ -85,12 +87,14 @@ export interface SessionExit {
 
 export interface PendingRequest {
   toolUseId: string | null;
+  agentId: string | null;
 }
 
 export interface ToolInFlight {
   toolUseId: string | null;
   toolName: string | null;
   toolInputDigest: string | null;
+  agentId: string | null;
 }
 
 export interface MarkedStatus {
