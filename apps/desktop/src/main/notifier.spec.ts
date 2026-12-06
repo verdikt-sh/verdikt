@@ -20,8 +20,23 @@ const TASK_ID = "0190a6e0-0000-7000-8000-000000000001";
 const SESSION_ID = "0190a6e0-0000-7000-8000-000000000002";
 const OTHER_SESSION_ID = "0190a6e0-0000-7000-8000-000000000003";
 
+function sessionTarget(sessionId: string): NotificationTarget {
+  return { kind: "session", taskId: TASK_ID, sessionId };
+}
+
+function commentTarget(threadId: string): NotificationTarget {
+  return {
+    kind: "thread",
+    taskId: TASK_ID,
+    memberTask: false,
+    path: "docs/plan.md",
+    threadId,
+  };
+}
+
 class FakeShown extends EventEmitter {
   public readonly show = vi.fn();
+  public readonly close = vi.fn();
 
   public constructor(public readonly options: ShownNotificationOptions) {
     super();
@@ -32,8 +47,8 @@ function notification(overrides: Partial<Notification> = {}): Notification {
   return {
     id: "n1",
     kind: "reply-finished",
-    title: "Fix login finished",
-    subtitle: "Sign-in flow",
+    title: "Fix login",
+    subtitle: "Finished · in Sign-in flow",
     body: "I changed the redirect after sign-in.",
     target: { kind: "session", taskId: TASK_ID, sessionId: SESSION_ID },
     sound: true,
@@ -140,8 +155,8 @@ describe("Notifier", () => {
       expect(send).not.toHaveBeenCalled();
       expect(shown.map((one) => one.options)).toEqual([
         {
-          title: "Fix login finished",
-          subtitle: "Sign-in flow",
+          title: "Fix login",
+          subtitle: "Finished · in Sign-in flow",
           body: "I changed the redirect after sign-in.",
           silent: false,
         },
@@ -269,7 +284,9 @@ describe("Notifier", () => {
     const { notifier, shown } = setup();
 
     notifier.notify(notification({ id: "n1" }));
-    notifier.notify(notification({ id: "n2" }));
+    notifier.notify(
+      notification({ id: "n2", target: sessionTarget(OTHER_SESSION_ID) }),
+    );
     expect(notifier.held()).toBe(2);
 
     shown[0]?.emit("click");
@@ -282,10 +299,123 @@ describe("Notifier", () => {
     const { notifier } = setup();
 
     for (let index = 0; index < 80; index += 1) {
-      notifier.notify(notification({ id: `n${index}` }));
+      notifier.notify(
+        notification({ id: `n${index}`, target: commentTarget(`t${index}`) }),
+      );
     }
 
     expect(notifier.held()).toBe(50);
+  });
+
+  describe("one system notification per session", () => {
+    it("replaces the one a session already shows with its newer one", () => {
+      const { notifier, shown } = setup();
+
+      notifier.notify(notification({ id: "n1" }));
+      notifier.notify(notification({ id: "n2", kind: "needs-you" }));
+
+      expect(shown[0]?.close).toHaveBeenCalledOnce();
+      expect(shown[1]?.show).toHaveBeenCalledOnce();
+      expect(shown[1]?.close).not.toHaveBeenCalled();
+      expect(notifier.held()).toBe(1);
+    });
+
+    it("still replaces a session's one after more recent ones pushed it out of those held", () => {
+      const { notifier, shown } = setup();
+
+      notifier.notify(notification({ id: "n1" }));
+      for (let index = 0; index < 60; index += 1) {
+        notifier.notify(
+          notification({ id: `c${index}`, target: commentTarget(`t${index}`) }),
+        );
+      }
+      notifier.notify(notification({ id: "n2" }));
+
+      expect(shown[0]?.close).toHaveBeenCalledOnce();
+    });
+
+    it("lets a newer request of the user replace the one before it", () => {
+      const { notifier, shown } = setup();
+
+      notifier.notify(notification({ id: "n1", kind: "needs-you" }));
+      notifier.notify(notification({ id: "n2", kind: "needs-you" }));
+
+      expect(shown[0]?.close).toHaveBeenCalledOnce();
+      expect(shown).toHaveLength(2);
+    });
+
+    it("keeps the one that needs the user: a finished reply of its session shows nothing and plays nothing", () => {
+      const { notifier, shown, later } = setup();
+
+      notifier.notify(notification({ id: "n1", kind: "needs-you" }));
+      later(NOTIFICATION_BURST_MS);
+      notifier.notify(notification({ id: "n2" }));
+      later(100);
+      notifier.notify(
+        notification({ id: "n3", target: sessionTarget(OTHER_SESSION_ID) }),
+      );
+
+      expect(shown.map((one) => one.options.silent)).toEqual([false, false]);
+      expect(shown[0]?.close).not.toHaveBeenCalled();
+    });
+
+    it("shows a finished reply again once the one that needed the user is gone", () => {
+      const { notifier, shown } = setup();
+
+      notifier.notify(notification({ id: "n1", kind: "needs-you" }));
+      shown[0]?.emit("close");
+      notifier.notify(notification({ id: "n2" }));
+
+      expect(shown).toHaveLength(2);
+    });
+
+    it("keeps the notifications of other sessions and of comments", () => {
+      const { notifier, shown } = setup();
+
+      notifier.notify(notification({ id: "n1" }));
+      notifier.notify(
+        notification({ id: "n2", target: sessionTarget(OTHER_SESSION_ID) }),
+      );
+      notifier.notify(
+        notification({ id: "n3", kind: "comment", target: commentTarget("t") }),
+      );
+      notifier.notify(
+        notification({ id: "n4", kind: "comment", target: commentTarget("t") }),
+      );
+
+      expect(shown.map((one) => one.close.mock.calls.length)).toEqual([
+        0, 0, 0, 0,
+      ]);
+      expect(notifier.held()).toBe(4);
+    });
+
+    it("leaves the system's notification of a session alone when the page shows a banner for it", () => {
+      const { notifier, state, send, shown } = setup();
+
+      notifier.notify(notification({ id: "n1", kind: "needs-you" }));
+      if (state !== null) state.focused = true;
+      notifier.notify(notification({ id: "n2", kind: "needs-you" }));
+
+      expect(send).toHaveBeenCalledOnce();
+      expect(shown[0]?.close).not.toHaveBeenCalled();
+    });
+
+    it("clears what a session shows once the user opens it, and only that session", () => {
+      const { notifier, shown } = setup();
+
+      notifier.notify(notification({ id: "n1", kind: "needs-you" }));
+      notifier.notify(
+        notification({ id: "n2", target: sessionTarget(OTHER_SESSION_ID) }),
+      );
+      notifier.clearSession(SESSION_ID);
+      notifier.clearSession(SESSION_ID);
+      notifier.notify(notification({ id: "n3" }));
+
+      expect(shown[0]?.close).toHaveBeenCalledOnce();
+      expect(shown[1]?.close).not.toHaveBeenCalled();
+      expect(shown).toHaveLength(3);
+      expect(notifier.held()).toBe(2);
+    });
   });
 
   it("learns that macOS allows notifications once one shows", () => {
@@ -381,9 +511,9 @@ describe("Notifier", () => {
       notifier.notify(notification());
 
       expect(shown[0]?.options).toEqual({
-        title: "Fix login finished",
+        title: "Fix login",
         subtitle: "",
-        body: "Sign-in flow\nI changed the redirect after sign-in.",
+        body: "Finished · in Sign-in flow\nI changed the redirect after sign-in.",
         silent: false,
       });
     });

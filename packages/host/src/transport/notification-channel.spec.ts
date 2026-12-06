@@ -1,5 +1,6 @@
 import {
   HOST_NOTIFY,
+  HOST_CLEAR_SESSION_NOTIFICATIONS,
   HOST_OPEN_NOTIFICATION_SETTINGS,
   HOST_TEST_NOTIFICATION,
   type HostToParentMessage,
@@ -84,6 +85,16 @@ describe("NotificationChannel", () => {
     await channel.openSystemSettings();
 
     expect(sent).toEqual([{ type: HOST_OPEN_NOTIFICATION_SETTINGS }]);
+  });
+
+  it("asks the parent to clear the system notifications of a session, and sends nothing once it is lost", async () => {
+    await channel.clearSession("session-1");
+    channel.parentLost();
+    await channel.clearSession("session-2");
+
+    expect(sent).toEqual([
+      { type: HOST_CLEAR_SESSION_NOTIFICATIONS, sessionId: "session-1" },
+    ]);
   });
 
   it("answers a waiting test with the last known permission once the parent is lost, and sends nothing more", async () => {

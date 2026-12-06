@@ -14,6 +14,7 @@ interface Notifier {
   port: NotifierPort;
   shown: () => readonly Notification[];
   settingsOpened: () => number;
+  sessionsCleared: () => readonly string[];
   willAnswerTest: (permission: NotificationPermission) => void;
 }
 
@@ -22,6 +23,7 @@ function delegated(): Notifier {
   let known: NotificationPermission = "unknown";
   let answer: NotificationPermission = "allowed";
   let opened = 0;
+  const cleared: string[] = [];
   const delegates: NotifierDelegates = {
     notify: (notification) => {
       shown.push(notification);
@@ -35,12 +37,17 @@ function delegated(): Notifier {
       opened += 1;
       return Promise.resolve();
     },
+    clearSession: (sessionId) => {
+      cleared.push(sessionId);
+      return Promise.resolve();
+    },
     permission: () => known,
   };
   return {
     port: new DelegatedNotifierAdapter(delegates),
     shown: () => shown,
     settingsOpened: () => opened,
+    sessionsCleared: () => cleared,
     willAnswerTest: (permission) => {
       answer = permission;
     },
@@ -53,6 +60,7 @@ function fake(): Notifier {
     port,
     shown: () => port.notified,
     settingsOpened: () => port.settingsOpened,
+    sessionsCleared: () => port.sessionsCleared,
     willAnswerTest: (permission) => port.answerTestWith(permission),
   };
 }
@@ -99,5 +107,13 @@ describe.each([
     await port.openSystemSettings();
 
     expect(settingsOpened()).toBe(2);
+  });
+
+  it("hands on each session whose notifications to clear", async () => {
+    const { port, sessionsCleared } = make();
+
+    await port.clearSession("0190a3c2-7b1e-7c00-9000-000000000001");
+
+    expect(sessionsCleared()).toEqual(["0190a3c2-7b1e-7c00-9000-000000000001"]);
   });
 });

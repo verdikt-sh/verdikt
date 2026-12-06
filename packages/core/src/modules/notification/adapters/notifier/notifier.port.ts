@@ -32,5 +32,6 @@ export interface NotifierPort {
   notify(notification: Notification): Promise<void>;
   test(): Promise<NotificationPermission>;
   openSystemSettings(): Promise<void>;
+  clearSession(sessionId: string): Promise<void>;
   permission(): NotificationPermission;
 }

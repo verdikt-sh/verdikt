@@ -1,4 +1,5 @@
 import {
+  HOST_CLEAR_SESSION_NOTIFICATIONS,
   HOST_CONNECT,
   HOST_FOLDER_PICKED,
   HOST_PICK_FOLDER,
@@ -67,5 +68,22 @@ describe("the host protocol", () => {
     expect(isHostToParentMessage({ type: HOST_READY, bootMs: 1, pid: 1 })).toBe(
       true,
     );
+  });
+
+  it("asks the parent to clear the notifications of a session, and of no session without one", () => {
+    expect(
+      isHostToParentMessage({
+        type: HOST_CLEAR_SESSION_NOTIFICATIONS,
+        sessionId: "session-1",
+      }),
+    ).toBe(true);
+    for (const sessionId of [undefined, "", 1]) {
+      expect(
+        isHostToParentMessage({
+          type: HOST_CLEAR_SESSION_NOTIFICATIONS,
+          sessionId,
+        }),
+      ).toBe(false);
+    }
   });
 });

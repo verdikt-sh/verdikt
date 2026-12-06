@@ -10,6 +10,7 @@ import {
   HOST_NOTIFICATION_PERMISSION,
   HOST_NOTIFICATION_TESTED,
   HOST_NOTIFY,
+  HOST_CLEAR_SESSION_NOTIFICATIONS,
   HOST_OPEN_NOTIFICATION_SETTINGS,
   HOST_PAGE_GONE,
   HOST_TEST_NOTIFICATION,
@@ -476,7 +477,11 @@ describe("HostSupervisor", () => {
     const shown: unknown[] = [];
     const tests: string[] = [];
     let settingsOpened = 0;
+    const cleared: string[] = [];
     const supervisor = supervisorWith({});
+    supervisor.onClearSessionNotifications((sessionId) =>
+      cleared.push(sessionId),
+    );
     supervisor.onNotify((notification) => shown.push(notification));
     supervisor.onTestNotification((requestId) => tests.push(requestId));
     supervisor.onOpenNotificationSettings(() => {
@@ -486,8 +491,8 @@ describe("HostSupervisor", () => {
     const notification = {
       id: "n1",
       kind: "reply-finished",
-      title: "Fix login finished",
-      subtitle: "Sign-in flow",
+      title: "Fix login",
+      subtitle: "Finished · in Sign-in flow",
       body: "Done.",
       target: {
         kind: "session",
@@ -503,6 +508,10 @@ describe("HostSupervisor", () => {
       requestId: "t1",
     });
     forked[0]?.emit("message", { type: HOST_OPEN_NOTIFICATION_SETTINGS });
+    forked[0]?.emit("message", {
+      type: HOST_CLEAR_SESSION_NOTIFICATIONS,
+      sessionId: "0190a6e0-0000-7000-8000-000000000002",
+    });
     supervisor.notificationTested("t1", "allowed");
     supervisor.notificationPermission("blocked");
     await vi.advanceTimersByTimeAsync(DEFAULT_RESTART_POLICY.bootDeadlineMs);
@@ -510,6 +519,7 @@ describe("HostSupervisor", () => {
     expect(shown).toEqual([notification]);
     expect(tests).toEqual(["t1"]);
     expect(settingsOpened).toBe(1);
+    expect(cleared).toEqual(["0190a6e0-0000-7000-8000-000000000002"]);
     expect(forked[0]?.postMessage).toHaveBeenCalledWith(
       {
         type: HOST_NOTIFICATION_TESTED,

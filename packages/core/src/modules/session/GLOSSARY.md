@@ -101,7 +101,7 @@ A permission or a question Claude Code, or one of its subagents, waits on the us
 _Avoid_: blocker, pending question
 
 **Viewed session**:
-The session the page shows in a focused window.
+The session the page shows in a focused window; `ViewSessionCommand` publishes `SessionViewedEvent` for a session it shows, for the notification module (ADR-0168).
 _Avoid_: active session, selected session, seen
 
 **Session event**:

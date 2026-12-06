@@ -11,6 +11,7 @@ import { SessionNotificationService } from "@repo/core/modules/notification/serv
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
+import { SessionViewedEvent } from "@repo/core/modules/session/domain/session/session-viewed.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
 import {
@@ -131,8 +132,8 @@ describe("the notifications", () => {
             new RegExp(`^reply-finished:${SESSION_TWO}:`),
           ),
           kind: "reply-finished",
-          title: "Board fix finished",
-          subtitle: expect.any(String),
+          title: "Board fix",
+          subtitle: "Finished · in Fix the board",
           body: "The board loads again.",
           target: {
             kind: "session",
@@ -167,7 +168,8 @@ describe("the notifications", () => {
       expect(notifier.notified).toEqual([
         expect.objectContaining({
           kind: "needs-you",
-          title: "Board fix needs your permission",
+          title: "Board fix",
+          subtitle: "Needs your permission · in Fix the board",
           body: "Run pnpm test",
           target: {
             kind: "session",
@@ -222,6 +224,15 @@ describe("the notifications", () => {
       expect(notifier.notified.map(({ sound }) => sound)).toEqual([false]);
     });
 
+    it("clears the system notification of a session once the user views it", async () => {
+      await bed.module
+        .get(SessionNotificationService)
+        .handle(new SessionViewedEvent(SESSION_TWO));
+
+      expect(notifier.sessionsCleared).toEqual([SESSION_TWO]);
+      expect(notifier.notified).toEqual([]);
+    });
+
     it("reaches the notifier through the event bus", async () => {
       bed.module
         .get(EventBus)
@@ -265,7 +276,7 @@ describe("the notifications", () => {
           id: `comment:${commentId(6)}`,
           kind: "comment",
           title: "Grace commented on plan.md",
-          subtitle: "Their task 1",
+          subtitle: "in Their task 1",
           body: "Can we split this?",
           target: {
             kind: "thread",

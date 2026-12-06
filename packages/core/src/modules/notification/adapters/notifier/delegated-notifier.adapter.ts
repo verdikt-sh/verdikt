@@ -8,6 +8,7 @@ export interface NotifierDelegates {
   notify: (notification: Notification) => Promise<void>;
   test: () => Promise<NotificationPermission>;
   openSystemSettings: () => Promise<void>;
+  clearSession: (sessionId: string) => Promise<void>;
   permission: () => NotificationPermission;
 }
 
@@ -24,6 +25,10 @@ export class DelegatedNotifierAdapter implements NotifierPort {
 
   public async openSystemSettings(): Promise<void> {
     await this.delegates.openSystemSettings();
+  }
+
+  public async clearSession(sessionId: string): Promise<void> {
+    await this.delegates.clearSession(sessionId);
   }
 
   public permission(): NotificationPermission {

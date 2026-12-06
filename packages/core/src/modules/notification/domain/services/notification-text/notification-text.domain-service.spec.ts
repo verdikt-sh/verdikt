@@ -1,4 +1,5 @@
 import {
+  REPLY_WITHOUT_MESSAGE,
   NOTIFICATION_BODY_LIMIT,
   NotificationTextDomainService,
 } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
@@ -11,106 +12,238 @@ const COMMENT = "0190a3c2-7b1e-7c00-b000-000000000001";
 
 const texts = new NotificationTextDomainService();
 
+function finished(
+  lastMessage: string | null,
+  names: { task: string; session: string } = {
+    task: "Auth rework",
+    session: "Fix the login",
+  },
+) {
+  return texts.replyFinished({
+    id: "reply-finished:1",
+    taskId: TASK,
+    sessionId: SESSION,
+    ...names,
+    lastMessage,
+    sound: true,
+  });
+}
+
+function bodyOf(lastMessage: string): string {
+  return finished(lastMessage).body;
+}
+
 describe("NotificationTextDomainService", () => {
-  it("says which session finished, under its task, with the start of its last answer, and opens that exact session", () => {
-    expect(
-      texts.replyFinished({
-        id: "reply-finished:1",
-        taskId: TASK,
-        sessionId: SESSION,
-        task: "Rate limit the public API",
-        session: "Add the limiter",
-        lastMessage: "The limiter is in place.\n\nTests pass.",
-        sound: true,
-      }),
-    ).toEqual({
+  it("names the session in the title and says it finished under it, in its task, with its last message, and opens that exact session", () => {
+    expect(finished("The limiter is in place.\n\nTests pass.")).toEqual({
       id: "reply-finished:1",
       kind: "reply-finished",
-      title: "Add the limiter finished",
-      subtitle: "Rate limit the public API",
+      title: "Fix the login",
+      subtitle: "Finished · in Auth rework",
       body: "The limiter is in place. Tests pass.",
       target: { kind: "session", taskId: TASK, sessionId: SESSION },
       sound: true,
     });
   });
 
-  it("leaves the body empty when the last answer is unknown", () => {
-    expect(
-      texts.replyFinished({
-        id: "reply-finished:1",
-        taskId: TASK,
-        sessionId: SESSION,
-        task: "Rate limit the public API",
-        session: "Add the limiter",
-        lastMessage: null,
-        sound: false,
-      }).body,
-    ).toBe("");
+  it.each([
+    ["the same name", "Fix the login"],
+    [
+      "the same name in another case and with spaces around",
+      "  fix THE login ",
+    ],
+    ["no title", ""],
+  ])("leaves the task out when it has %s as the session", (_case, task) => {
+    expect(finished("Done.", { task, session: "Fix the login" }).subtitle).toBe(
+      "Finished",
+    );
   });
 
-  it("cuts a long answer and marks the cut", () => {
-    const body = texts.replyFinished({
-      id: "reply-finished:1",
-      taskId: TASK,
-      sessionId: SESSION,
-      task: "Rate limit the public API",
-      session: "Add the limiter",
-      lastMessage: "word ".repeat(200),
-      sound: true,
-    }).body;
+  it("never cuts what happens, whatever the length of the session's title", () => {
+    const session = "Migrate the session store to the new SQLite schema first";
+
+    const shown = finished("Done.", { task: "Auth rework", session });
+
+    expect(shown.title).toBe(session);
+    expect(shown.subtitle).toBe("Finished · in Auth rework");
+  });
+
+  it.each([null, "", "  \n "])(
+    "says the agent finished its reply without a message when its last message is %j",
+    (lastMessage) => {
+      expect(finished(lastMessage).body).toBe(REPLY_WITHOUT_MESSAGE);
+    },
+  );
+
+  describe("shows the agent's Markdown as plain text", () => {
+    it.each([
+      {
+        case: "bold and italic, their text kept",
+        markdown: "I fixed the **redirect** and *one* __more__ _thing_.",
+        plain: "I fixed the redirect and one more thing.",
+      },
+      {
+        case: "backticks, their text kept",
+        markdown: "Run `pnpm test` in `src/auth`.",
+        plain: "Run pnpm test in src/auth.",
+      },
+      {
+        case: "struck text, kept",
+        markdown: "It was ~~broken~~ fine.",
+        plain: "It was broken fine.",
+      },
+      {
+        case: "a link, its label kept",
+        markdown: "See [the migration notes](docs/migration.md) for details.",
+        plain: "See the migration notes for details.",
+      },
+      {
+        case: "an image, its alt text kept",
+        markdown: "Look: ![the chart](chart.png)",
+        plain: "Look: the chart",
+      },
+      {
+        case: "headings",
+        markdown: "## Summary\nAll good.",
+        plain: "Summary All good.",
+      },
+      {
+        case: "quote marks",
+        markdown: "> It works.\n> Really.",
+        plain: "It works. Really.",
+      },
+      {
+        case: "list items, as bullets",
+        markdown:
+          "Changes:\n- moved the check into `useSession`\n- added **two** tests",
+        plain: "Changes: • moved the check into useSession • added two tests",
+      },
+      {
+        case: "numbered and starred items, as bullets",
+        markdown: "1. first\n2) second\n* third\n+ fourth",
+        plain: "• first • second • third • fourth",
+      },
+      {
+        case: "a fenced code block, as [code]",
+        markdown:
+          "Done. Run:\n```sql\nALTER TABLE sessions ADD COLUMN x;\n```\nThen restart.",
+        plain: "Done. Run: [code] Then restart.",
+      },
+      {
+        case: "a code block never closed, as [code]",
+        markdown: "Done:\n~~~\nlet x = 1;",
+        plain: "Done: [code]",
+      },
+      {
+        case: "an underscore inside a word, kept",
+        markdown: "Set snake_case_name and 2*3*4.",
+        plain: "Set snake_case_name and 2*3*4.",
+      },
+      {
+        case: "a bare URL, kept",
+        markdown: "Open https://example.com/a_b_c now.",
+        plain: "Open https://example.com/a_b_c now.",
+      },
+    ])("removes $case", ({ markdown, plain }) => {
+      expect(bodyOf(markdown)).toBe(plain);
+    });
+  });
+
+  it("cuts a long message on a word near the limit and marks the cut", () => {
+    const body = bodyOf(`${"word ".repeat(60)}end`);
 
     expect(body.length).toBeLessThanOrEqual(NOTIFICATION_BODY_LIMIT);
-    expect(body.endsWith("…")).toBe(true);
+    expect(body.length).toBeGreaterThan(NOTIFICATION_BODY_LIMIT - 10);
+    expect(body).toMatch(/ word…$/u);
   });
 
-  it("says a session needs a permission or an answer, under its task and session, with what it asks", () => {
+  it("cuts a long word that leaves no space to cut on", () => {
+    const body = bodyOf("x".repeat(400));
+
+    expect(body).toBe(`${"x".repeat(NOTIFICATION_BODY_LIMIT - 1)}…`);
+  });
+
+  it("names the session, says it needs a permission or has a question, and shows what it asks", () => {
     const asked = (ask: "permission" | "answer", request: string) =>
       texts.inputNeeded({
         id: "needs-you:1",
         taskId: TASK,
         sessionId: SESSION,
-        task: "Rate limit the public API",
-        session: "Add the limiter",
+        task: "Fix the login",
+        session: "Fix the login",
         ask,
         request,
         sound: true,
       });
 
-    expect(asked("permission", "Bash: pnpm test")).toEqual({
+    expect(asked("permission", "Bash: pnpm test --filter auth")).toEqual({
       id: "needs-you:1",
       kind: "needs-you",
-      title: "Add the limiter needs your permission",
-      subtitle: "Rate limit the public API · Add the limiter",
-      body: "Bash: pnpm test",
+      title: "Fix the login",
+      subtitle: "Needs your permission",
+      body: "Bash: pnpm test --filter auth",
       target: { kind: "session", taskId: TASK, sessionId: SESSION },
       sound: true,
     });
-    expect(asked("answer", "Which limit per minute?").title).toBe(
-      "Add the limiter needs your answer",
-    );
+    expect(
+      asked("answer", "Which database should the **session store** use?"),
+    ).toMatchObject({
+      subtitle: "Has a question",
+      body: "Which database should the session store use?",
+    });
   });
 
-  it("says who commented or replied on which document, and opens the thread", () => {
-    const written = (isReply: boolean) =>
+  it("shows the tool's input of a permission as it is, never as Markdown", () => {
+    expect(
+      texts.inputNeeded({
+        id: "needs-you:1",
+        taskId: TASK,
+        sessionId: SESSION,
+        task: "",
+        session: "Fix the login",
+        ask: "permission",
+        request: "Bash: ls src/*/index.ts lib/*/x_y_ `a`",
+        sound: true,
+      }).body,
+    ).toBe("Bash: ls src/*/index.ts lib/*/x_y_ `a`");
+  });
+
+  it("adds the task under a session that needs the user when they differ", () => {
+    expect(
+      texts.inputNeeded({
+        id: "needs-you:1",
+        taskId: TASK,
+        sessionId: SESSION,
+        task: "Auth rework",
+        session: "Fix the login",
+        ask: "permission",
+        request: "Bash: pnpm test",
+        sound: true,
+      }).subtitle,
+    ).toBe("Needs your permission · in Auth rework");
+  });
+
+  it("says who commented or replied on which document, in which task, and opens the thread", () => {
+    const written = (isReply: boolean, task = "Fix the login") =>
       texts.comment({
         commentId: COMMENT,
         threadId: THREAD,
         taskId: TASK,
         memberTask: true,
         path: "docs/plan.md",
-        task: "Their task",
-        author: "Grace",
+        task,
+        author: "Alex",
         isReply,
-        body: "Why now?",
+        body: "Can we keep `useSession` **pure**? See [this](https://example.com).",
         sound: true,
       });
 
     expect(written(true)).toEqual({
       id: `comment:${COMMENT}`,
       kind: "comment",
-      title: "Grace replied on plan.md",
-      subtitle: "Their task",
-      body: "Why now?",
+      title: "Alex replied on plan.md",
+      subtitle: "in Fix the login",
+      body: "Can we keep useSession pure? See this.",
       target: {
         kind: "thread",
         taskId: TASK,
@@ -120,6 +253,7 @@ describe("NotificationTextDomainService", () => {
       },
       sound: true,
     });
-    expect(written(false).title).toBe("Grace commented on plan.md");
+    expect(written(false).title).toBe("Alex commented on plan.md");
+    expect(written(false, "").subtitle).toBe("");
   });
 });
