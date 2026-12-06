@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0165 — A task's sidebar row opens its task view
+# 0166 — A task's sidebar row opens its task view
 
 This partly replaces ADR-0159, at one path of its rule on the Last session: "its row in the sidebar" no longer leads to that session. The rest of ADR-0159 stands, the Last session included. Used every day, leading the row to the Last session made the sidebar read as a broken link: a task's row and the sessions listed under it all led to a session, and nothing in the sidebar led to the task view, which the user could only reach through a session's header or Back.
 
