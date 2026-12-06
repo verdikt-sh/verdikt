@@ -57,20 +57,11 @@ function document(name: string): Document {
     title: name,
     excerpt: "",
     modifiedAt: "2026-11-15T09:00:00.000Z",
-    addedAt: null,
     initialPrompt: false,
   };
 }
 
-const DOCUMENTS = [
-  document("plan.md"),
-  document("notes.md"),
-  {
-    ...document("docs/guide.md"),
-    path: "docs/guide.md",
-    addedAt: "2026-11-15T10:00:00.000Z",
-  },
-];
+const DOCUMENTS = [document("plan.md"), document("notes.md")];
 
 function Reader() {
   links = useReaderLinks({
@@ -134,14 +125,6 @@ it("resolves a path of the worktree before a document of the task, and leaves a 
     ["src/api/router.ts", { path: "src/api/router.ts", target: "tab" }],
     ["src/ui/logo.png", { path: "src/ui/logo.png", target: "editor" }],
   ]);
-});
-
-it("resolves a name only among the documents of the task folder, not the added ones", async () => {
-  await mount();
-
-  const resolved = await current().resolvePaths(["docs/guide.md"]);
-
-  expect([...resolved]).toEqual([]);
 });
 
 it("opens a document of the task by its path in the task folder, with its lines", async () => {

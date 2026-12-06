@@ -55,15 +55,6 @@ it("says a session that is off or still running the way the mockup does", () => 
   );
 });
 
-it("says why a file cannot be added to the artifacts", () => {
-  expect(MESSAGES["DOCUMENT.KIND_REFUSED"]).toEqual({
-    text: "Only .md and .html files can be artifacts",
-  });
-  expect(messageOf("DOCUMENT.NOT_IN_TASK", { file: "notes.md" }).text).toBe(
-    "notes.md is not in this task",
-  );
-});
-
 it("fills the values of a page message and of an exception message alike", () => {
   expect(messageOf("PROMPT.TOO_LONG", { limit: "100,000" }).detail).toBe(
     "Keep it under 100,000 characters, or put the rest in a file.",

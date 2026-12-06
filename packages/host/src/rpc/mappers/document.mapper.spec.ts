@@ -1,7 +1,4 @@
-import { AddDocumentCommand } from "@repo/core/modules/document/commands/add-document/add-document.command";
 import { DeleteDocumentCommand } from "@repo/core/modules/document/commands/delete-document/delete-document.command";
-import { DismissDocumentOfferCommand } from "@repo/core/modules/document/commands/dismiss-document-offer/dismiss-document-offer.command";
-import { RemoveAddedDocumentCommand } from "@repo/core/modules/document/commands/remove-added-document/remove-added-document.command";
 import { CheckPathsQuery } from "@repo/core/modules/document/queries/check-paths/check-paths.query";
 import type { CheckPathsResponseDto } from "@repo/core/modules/document/queries/check-paths/check-paths.response.dto";
 import type { ListDocumentsResponseDto } from "@repo/core/modules/document/queries/list-documents/list-documents.response.dto";
@@ -11,7 +8,6 @@ import { ReadDocumentQuery } from "@repo/core/modules/document/queries/read-docu
 import type { FileContentResponseDto } from "@repo/core/modules/document/queries/read-document/read-document.response.dto";
 import { ReadWorktreeFileQuery } from "@repo/core/modules/document/queries/read-worktree-file/read-worktree-file.query";
 import {
-  toAddDocumentCommand,
   toCheckedPaths,
   toCheckPathsQuery,
   toDeleteDocumentCommand,
@@ -21,8 +17,6 @@ import {
   toListWorktreeFilesQuery,
   toReadDocumentQuery,
   toReadWorktreeFileQuery,
-  toRemoveAddedDocumentCommand,
-  toDismissDocumentOfferCommand,
   toWorktreeFileList,
 } from "@repo/host/rpc/mappers/document.mapper";
 import type {
@@ -86,38 +80,26 @@ it("asks for a worktree's files and passes the list through", () => {
   expect(toWorktreeFileList(list)).toEqual(list);
 });
 
-it("passes the documents with their paths, and the offers, through", () => {
+it("passes the documents with their paths through", () => {
   expectTypeOf<DocumentList>().toEqualTypeOf<ListDocumentsResponseDto>();
   const list: ListDocumentsResponseDto = {
     documents: [
       {
-        name: "docs/rate-limits.md",
-        path: "docs/rate-limits.md",
+        name: "plan.md",
+        path: ".verdikt/tasks/fix-the-login/plan.md",
         kind: "markdown",
-        title: "Rate limits",
+        title: "Plan",
         excerpt: "",
         modifiedAt: "2026-11-10T08:00:00.000Z",
-        addedAt: "2026-11-12T08:00:00.000Z",
         initialPrompt: false,
       },
     ],
-    offers: [{ path: "docs/b.md", modifiedAt: "2026-11-10T08:00:00.000Z" }],
   };
 
   expect(toDocumentList(list)).toEqual(list);
 });
 
-it("asks to dismiss an offer", () => {
-  const dismiss = toDismissDocumentOfferCommand({
-    taskId: TASK_ID,
-    path: "docs/a.md",
-  });
-
-  expect(dismiss).toBeInstanceOf(DismissDocumentOfferCommand);
-  expect(dismiss.props).toEqual({ taskId: TASK_ID, path: "docs/a.md" });
-});
-
-it("asks to delete a document of the task folder", () => {
+it("asks to delete a document of the task folder, and answers nothing", () => {
   const command = toDeleteDocumentCommand({
     taskId: TASK_ID,
     path: ".verdikt/tasks/fix-the-login/plan.md",
@@ -128,18 +110,5 @@ it("asks to delete a document of the task folder", () => {
     taskId: TASK_ID,
     path: ".verdikt/tasks/fix-the-login/plan.md",
   });
-});
-
-it("asks to add a file or to undo it, and answers nothing", () => {
-  const add = toAddDocumentCommand({ taskId: TASK_ID, path: "docs/a.md" });
-  const undo = toRemoveAddedDocumentCommand({
-    taskId: TASK_ID,
-    path: "docs/a.md",
-  });
-
-  expect(add).toBeInstanceOf(AddDocumentCommand);
-  expect(add.props).toEqual({ taskId: TASK_ID, path: "docs/a.md" });
-  expect(undo).toBeInstanceOf(RemoveAddedDocumentCommand);
-  expect(undo.props).toEqual({ taskId: TASK_ID, path: "docs/a.md" });
   expect(toDocumentDone(undefined)).toBeNull();
 });

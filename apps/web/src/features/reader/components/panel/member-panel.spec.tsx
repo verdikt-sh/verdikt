@@ -603,9 +603,6 @@ it("reads the tabs of a task I picked up from the team, read only, as its board 
   expect(
     screen.getByRole("img", { name: "From Léa's session · Read only" }),
   ).toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: /Add to artifacts/u }),
-  ).not.toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 
   fireEvent.click(within(row()).getByRole("button", { name: "Open a file" }));

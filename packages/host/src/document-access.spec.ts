@@ -15,15 +15,14 @@ import { MessageChannel } from "node:worker_threads";
 
 import type { INestApplicationContext } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
-import { CommandBus, EventBus, QueryBus } from "@nestjs/cqrs";
-import { createORPCClient, ORPCError, safe } from "@orpc/client";
+import { CommandBus, QueryBus } from "@nestjs/cqrs";
+import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
-import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
@@ -33,7 +32,7 @@ import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
 import type { DocumentListChange, HostContract } from "@repo/sdk";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SILENT_KEYCHAIN = {
   encrypt: () => Promise.resolve(null),
@@ -43,8 +42,6 @@ const TASK_ID = "0190a3c2-7b1e-7c00-8000-0000000000d1";
 const PROMPT = "Fix the login\n\nIt fails on Safari.";
 const TEST_TIMEOUT_MS = 30_000;
 const FOLDER_AGE_MS = 600;
-const SESSION_ID = "0190a3c2-7b1e-7c00-9000-0000000000d1";
-const OFFER_SETTLES_MS = 100;
 
 let directory: string;
 let repoRoot: string;
@@ -62,10 +59,6 @@ async function take(
     throw new Error("the stream of documents ended");
   }
   return value.documents.map((document) => document.name);
-}
-
-function codeOf(value: unknown): string {
-  return value instanceof ORPCError ? value.code : "none";
 }
 
 function git(args: string[]): void {
@@ -185,59 +178,6 @@ describe("the documents and files of a real worktree", () => {
   );
 
   it(
-    "adds a Markdown file of the worktree to the documents, read by its path",
-    async () => {
-      await mkdir(join(worktree, "docs"), { recursive: true });
-      await writeFile(
-        join(worktree, "docs", "x.md"),
-        "# Rate limits\n\nOne bucket per key.",
-      );
-
-      await client.document.add({ taskId: TASK_ID, path: "docs/x.md" });
-
-      const { documents } = await client.document.list({ taskId: TASK_ID });
-      expect(documents[1]).toMatchObject({
-        name: "docs/x.md",
-        path: "docs/x.md",
-        title: "Rate limits",
-        excerpt: "One bucket per key.",
-        addedAt: expect.any(String),
-      });
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "refuses to add a link that leaves the worktree, a file named by its absolute path, and a file that is not a document",
-    async () => {
-      await writeFile(join(directory, "secret.md"), "secret");
-      await symlink(join(directory, "secret.md"), join(worktree, "secret.md"));
-
-      const outside = await safe(
-        client.document.add({ taskId: TASK_ID, path: "secret.md" }),
-      );
-      const kind = await safe(
-        client.document.add({ taskId: TASK_ID, path: "src/app.ts" }),
-      );
-      await writeFile(join(worktree, "notes.md"), "# Notes");
-      const absolute = await safe(
-        client.document.add({
-          taskId: TASK_ID,
-          path: join(worktree, "notes.md"),
-        }),
-      );
-
-      expect(codeOf(outside.error)).toBe("DOCUMENT.NOT_IN_TASK");
-      expect(codeOf(absolute.error)).toBe("DOCUMENT.NOT_IN_TASK");
-      expect(codeOf(kind.error)).toBe("DOCUMENT.KIND_REFUSED");
-      await expect(
-        client.document.list({ taskId: TASK_ID }),
-      ).resolves.toMatchObject({ documents: [{ name: "task.md" }] });
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
     "opens a file with the custom command at the top of the Open in list",
     async () => {
       const witness = join(directory, "opened.txt");
@@ -331,45 +271,6 @@ describe("the documents and files of a real worktree", () => {
         },
       });
       controller.abort();
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "offers a file a session wrote by its real absolute path, and nothing from a sibling folder whose name starts like the worktree",
-    async () => {
-      await mkdir(join(worktree, "docs"));
-      await writeFile(join(worktree, "docs", "rate-limits.md"), "# Limits");
-      await mkdir(join(`${worktree}2`, "docs"), { recursive: true });
-      await writeFile(join(`${worktree}2`, "docs", "notes.md"), "# Notes");
-      const events = app.get(EventBus);
-
-      events.publish(
-        new SessionFileWrittenEvent(
-          TASK_ID,
-          SESSION_ID,
-          join(`${worktree}2`, "docs", "notes.md"),
-        ),
-      );
-      events.publish(
-        new SessionFileWrittenEvent(
-          TASK_ID,
-          SESSION_ID,
-          join(worktree, "docs", "rate-limits.md"),
-        ),
-      );
-
-      await vi.waitFor(async () => {
-        const { offers } = await client.document.list({ taskId: TASK_ID });
-        expect(offers.map((offer) => offer.path)).toEqual([
-          "docs/rate-limits.md",
-        ]);
-      });
-      await delay(OFFER_SETTLES_MS);
-      const { offers } = await client.document.list({ taskId: TASK_ID });
-      expect(offers.map((offer) => offer.path)).toEqual([
-        "docs/rate-limits.md",
-      ]);
     },
     TEST_TIMEOUT_MS,
   );

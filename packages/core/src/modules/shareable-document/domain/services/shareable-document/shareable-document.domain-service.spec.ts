@@ -11,33 +11,27 @@ function bytesOf(text: string): Uint8Array {
 
 describe("ShareableDocumentDomainService", () => {
   const shareable = new ShareableDocumentDomainService();
-  const scope = { folder: FOLDER, added: new Set(["docs/notes.md"]) };
-
   it("takes a Markdown or HTML file named directly in the task folder", () => {
-    expect(shareable.isTaskDocument(scope, `${FOLDER}/plan.md`)).toBe(true);
-    expect(shareable.isTaskDocument(scope, `${FOLDER}/review.html`)).toBe(true);
+    expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/plan.md`)).toBe(true);
+    expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/review.html`)).toBe(
+      true,
+    );
   });
 
-  it("takes an added document outside the task folder", () => {
-    expect(shareable.isTaskDocument(scope, "docs/notes.md")).toBe(true);
-  });
-
-  it("refuses a nested file, another task's folder, a path not added, or a file of no document kind", () => {
-    expect(shareable.isTaskDocument(scope, `${FOLDER}/deep/inner.md`)).toBe(
+  it("refuses a file outside the task folder, a nested file, another task's folder, or a file of no document kind", () => {
+    expect(shareable.isTaskDocument(FOLDER, "docs/notes.md")).toBe(false);
+    expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/deep/inner.md`)).toBe(
       false,
     );
     expect(
-      shareable.isTaskDocument(scope, ".verdikt/tasks/other/plan.md"),
+      shareable.isTaskDocument(FOLDER, ".verdikt/tasks/other/plan.md"),
     ).toBe(false);
-    expect(shareable.isTaskDocument(scope, "README.md")).toBe(false);
-    expect(shareable.isTaskDocument(scope, `${FOLDER}/notes.txt`)).toBe(false);
+    expect(shareable.isTaskDocument(FOLDER, "README.md")).toBe(false);
+    expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/notes.txt`)).toBe(false);
   });
 
-  it("refuses a path the shared refusal list refuses, even when added", () => {
-    const added = { folder: FOLDER, added: new Set(["docs/../escape.md"]) };
-
-    expect(shareable.isTaskDocument(added, "docs/../escape.md")).toBe(false);
-    expect(shareable.isTaskDocument(scope, `${FOLDER}/%2e%2e.md`)).toBe(false);
+  it("refuses a path the shared refusal list refuses", () => {
+    expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/%2e%2e.md`)).toBe(false);
   });
 
   it("caps the bytes read by the document kind of the path", () => {

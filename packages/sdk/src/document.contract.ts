@@ -10,18 +10,11 @@ export const documentSchema = z.strictObject({
   title: z.string(),
   excerpt: z.string(),
   modifiedAt: z.iso.datetime(),
-  addedAt: z.iso.datetime().nullable(),
   initialPrompt: z.boolean(),
-});
-
-export const documentOfferSchema = z.strictObject({
-  path: z.string(),
-  modifiedAt: z.iso.datetime(),
 });
 
 export const documentListSchema = z.strictObject({
   documents: z.array(documentSchema),
-  offers: z.array(documentOfferSchema),
 });
 
 export const listDocumentsInputSchema = z.object({
@@ -35,7 +28,6 @@ export const watchDocumentListInputSchema = z.object({
 
 export const documentListChangeSchema = z.strictObject({
   documents: z.array(documentSchema),
-  offers: z.array(documentOfferSchema),
   next: z.number().int(),
 });
 
@@ -112,15 +104,11 @@ export const documentContract = {
   watchFiles: oc
     .input(watchWorktreeFilesInputSchema)
     .output(eventIterator(worktreeFileListSchema)),
-  add: oc.input(documentPathInputSchema).output(documentDoneSchema),
-  removeAdded: oc.input(documentPathInputSchema).output(documentDoneSchema),
-  dismissOffer: oc.input(documentPathInputSchema).output(documentDoneSchema),
   delete: oc.input(documentPathInputSchema).output(documentDoneSchema),
 };
 
 export type DocumentKind = z.infer<typeof documentKindSchema>;
 export type Document = z.infer<typeof documentSchema>;
-export type DocumentOffer = z.infer<typeof documentOfferSchema>;
 export type DocumentList = z.infer<typeof documentListSchema>;
 export type ListDocumentsInput = z.infer<typeof listDocumentsInputSchema>;
 export type WatchDocumentListInput = z.infer<

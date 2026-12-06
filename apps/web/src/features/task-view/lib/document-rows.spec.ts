@@ -14,7 +14,6 @@ function document(name: string): Document {
     title: name,
     excerpt: "",
     modifiedAt: "2026-11-15T10:00:00.000Z",
-    addedAt: null,
     initialPrompt: false,
   };
 }

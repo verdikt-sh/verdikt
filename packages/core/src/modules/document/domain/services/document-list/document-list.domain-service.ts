@@ -95,7 +95,6 @@ export class DocumentListDomainService {
         path: file.path,
         ...reading,
         modifiedAt: file.modifiedAt,
-        addedAt: file.addedAt,
         initialPrompt: file.initialPrompt,
       },
     ];
@@ -110,7 +109,7 @@ export class DocumentListDomainService {
     if (one.initialPrompt !== other.initialPrompt) {
       return one.initialPrompt ? -1 : 1;
     }
-    const age = this.listedAt(other) - this.listedAt(one);
+    const age = other.modifiedAt.getTime() - one.modifiedAt.getTime();
     if (age !== 0) {
       return age;
     }
@@ -118,13 +117,6 @@ export class DocumentListDomainService {
       return 0;
     }
     return one.name < other.name ? -1 : 1;
-  }
-
-  private listedAt(document: Document): number {
-    return Math.max(
-      document.modifiedAt.getTime(),
-      document.addedAt?.getTime() ?? 0,
-    );
   }
 
   private readMarkdown(head: string, initialPrompt: boolean): Reading {

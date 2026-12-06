@@ -1,11 +1,9 @@
 import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
-  toAddDocumentCommand,
   toCheckedPaths,
   toCheckPathsQuery,
   toDeleteDocumentCommand,
-  toDismissDocumentOfferCommand,
   toDocumentDone,
   toDocumentList,
   toFileRead,
@@ -13,7 +11,6 @@ import {
   toListWorktreeFilesQuery,
   toReadDocumentQuery,
   toReadWorktreeFileQuery,
-  toRemoveAddedDocumentCommand,
   toWorktreeFileList,
 } from "@repo/host/rpc/mappers/document.mapper";
 import { hostContract } from "@repo/sdk";
@@ -43,21 +40,6 @@ export const documentRouter = {
   ),
   watchFiles: os.document.watchFiles.handler(({ context, input, signal }) =>
     context.documents.watchFiles(input, { signal }),
-  ),
-  add: os.document.add.handler(async ({ context, input }) =>
-    toDocumentDone(
-      await context.commandBus.execute(toAddDocumentCommand(input)),
-    ),
-  ),
-  removeAdded: os.document.removeAdded.handler(async ({ context, input }) =>
-    toDocumentDone(
-      await context.commandBus.execute(toRemoveAddedDocumentCommand(input)),
-    ),
-  ),
-  dismissOffer: os.document.dismissOffer.handler(async ({ context, input }) =>
-    toDocumentDone(
-      await context.commandBus.execute(toDismissDocumentOfferCommand(input)),
-    ),
   ),
   delete: os.document.delete.handler(async ({ context, input }) =>
     toDocumentDone(

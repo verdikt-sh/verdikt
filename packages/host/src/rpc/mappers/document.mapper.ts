@@ -1,7 +1,4 @@
-import { AddDocumentCommand } from "@repo/core/modules/document/commands/add-document/add-document.command";
 import { DeleteDocumentCommand } from "@repo/core/modules/document/commands/delete-document/delete-document.command";
-import { DismissDocumentOfferCommand } from "@repo/core/modules/document/commands/dismiss-document-offer/dismiss-document-offer.command";
-import { RemoveAddedDocumentCommand } from "@repo/core/modules/document/commands/remove-added-document/remove-added-document.command";
 import { CheckPathsQuery } from "@repo/core/modules/document/queries/check-paths/check-paths.query";
 import type { CheckPathsResponseDto } from "@repo/core/modules/document/queries/check-paths/check-paths.response.dto";
 import { ListDocumentsQuery } from "@repo/core/modules/document/queries/list-documents/list-documents.query";
@@ -40,44 +37,15 @@ export function toDocumentList(list: ListDocumentsResponseDto): DocumentList {
       title: document.title,
       excerpt: document.excerpt,
       modifiedAt: document.modifiedAt,
-      addedAt: document.addedAt,
       initialPrompt: document.initialPrompt,
     })),
-    offers: list.offers.map((offer) => ({
-      path: offer.path,
-      modifiedAt: offer.modifiedAt,
-    })),
   };
-}
-
-export function toAddDocumentCommand(
-  input: DocumentPathInput,
-): AddDocumentCommand {
-  return new AddDocumentCommand({ taskId: input.taskId, path: input.path });
 }
 
 export function toDeleteDocumentCommand(
   input: DocumentPathInput,
 ): DeleteDocumentCommand {
   return new DeleteDocumentCommand({ taskId: input.taskId, path: input.path });
-}
-
-export function toRemoveAddedDocumentCommand(
-  input: DocumentPathInput,
-): RemoveAddedDocumentCommand {
-  return new RemoveAddedDocumentCommand({
-    taskId: input.taskId,
-    path: input.path,
-  });
-}
-
-export function toDismissDocumentOfferCommand(
-  input: DocumentPathInput,
-): DismissDocumentOfferCommand {
-  return new DismissDocumentOfferCommand({
-    taskId: input.taskId,
-    path: input.path,
-  });
 }
 
 export function toDocumentDone(_done: void): DocumentDone {

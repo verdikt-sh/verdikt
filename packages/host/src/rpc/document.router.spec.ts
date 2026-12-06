@@ -2,7 +2,7 @@ import { MessageChannel } from "node:worker_threads";
 
 import type { INestApplicationContext } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
-import { CommandBus, EventBus, QueryBus } from "@nestjs/cqrs";
+import { CommandBus, QueryBus } from "@nestjs/cqrs";
 import { createORPCClient, ORPCError, safe } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
@@ -10,7 +10,6 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
-import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
@@ -151,84 +150,17 @@ describe("the documents and files of a task over the host router", () => {
     });
   });
 
-  it("adds a Markdown file of the worktree to the documents by its path, and undoes it", async () => {
+  it("lists only the documents of the task folder, not a Markdown file elsewhere in the worktree", async () => {
     fakes.disk.writeFile({
       path: `${WORKTREE}/docs/rate-limits.md`,
       content: "# Rate limits",
     });
 
-    await expect(
-      client.document.add({ taskId: TASK_ID, path: "docs/rate-limits.md" }),
-    ).resolves.toBeNull();
     const { documents } = await client.document.list({ taskId: TASK_ID });
+
     expect(documents.map((document) => document.path)).toEqual([
       ".verdikt/tasks/fix-the-login/task.md",
-      "docs/rate-limits.md",
     ]);
-
-    await expect(
-      client.document.removeAdded({
-        taskId: TASK_ID,
-        path: "docs/rate-limits.md",
-      }),
-    ).resolves.toBeNull();
-    await expect(
-      client.document.list({ taskId: TASK_ID }),
-    ).resolves.toMatchObject({ documents: [{ name: "task.md" }], offers: [] });
-  });
-
-  it("offers a file a session wrote, and dismisses the offer", async () => {
-    fakes.disk.writeFile({
-      path: `${WORKTREE}/docs/rate-limits.md`,
-      content: "# Rate limits",
-      at: AT,
-    });
-    app
-      .get(EventBus)
-      .publish(
-        new SessionFileWrittenEvent(
-          TASK_ID,
-          "0190a3c2-7b1e-7c00-9000-000000000001",
-          `${WORKTREE}/docs/rate-limits.md`,
-        ),
-      );
-    await vi.waitFor(async () => {
-      await expect(
-        client.document.list({ taskId: TASK_ID }),
-      ).resolves.toMatchObject({
-        offers: [{ path: "docs/rate-limits.md" }],
-      });
-    });
-
-    await expect(
-      client.document.dismissOffer({
-        taskId: TASK_ID,
-        path: "docs/rate-limits.md",
-      }),
-    ).resolves.toBeNull();
-
-    await expect(
-      client.document.list({ taskId: TASK_ID }),
-    ).resolves.toMatchObject({ offers: [] });
-  });
-
-  it("refuses to add a file that is not Markdown or HTML, not in the task, or named by an absolute path", async () => {
-    fakes.disk.writeFile({ path: `${WORKTREE}/src/app.ts`, content: "a" });
-    fakes.disk.writeFile({ path: `${WORKTREE}/docs/a.md`, content: "# A" });
-
-    const kind = await safe(
-      client.document.add({ taskId: TASK_ID, path: "src/app.ts" }),
-    );
-    const outside = await safe(
-      client.document.add({ taskId: TASK_ID, path: "../../notes.md" }),
-    );
-    const absolute = await safe(
-      client.document.add({ taskId: TASK_ID, path: `${WORKTREE}/docs/a.md` }),
-    );
-
-    expect(codeOf(kind.error)).toBe("DOCUMENT.KIND_REFUSED");
-    expect(codeOf(outside.error)).toBe("DOCUMENT.NOT_IN_TASK");
-    expect(codeOf(absolute.error)).toBe("DOCUMENT.NOT_IN_TASK");
   });
 
   it("deletes a document of the task folder, never the initial prompt", async () => {

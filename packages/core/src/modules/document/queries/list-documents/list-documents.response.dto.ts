@@ -7,16 +7,9 @@ export interface DocumentResponseDto {
   title: string;
   excerpt: string;
   modifiedAt: string;
-  addedAt: string | null;
   initialPrompt: boolean;
-}
-
-export interface DocumentOfferResponseDto {
-  path: string;
-  modifiedAt: string;
 }
 
 export interface ListDocumentsResponseDto {
   documents: DocumentResponseDto[];
-  offers: DocumentOfferResponseDto[];
 }
