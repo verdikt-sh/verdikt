@@ -170,7 +170,7 @@ it("links its title to the task's view, out of the tab order and not draggable, 
   expect(link).toHaveTextContent(/^Fix the login$/);
 });
 
-it("links its title to the session the task was last on", async () => {
+it("links its title to the task's view even when the task was last on a session", async () => {
   memory.rememberLastSession(TASK_ID, SESSION_ID);
   renderRow(
     { status: "ready", path: "/work/fix-the-login", failure: null },
@@ -180,7 +180,7 @@ it("links its title to the session the task was last on", async () => {
   const row = await screen.findByRole("treeitem", { name: /^Fix the login/ });
   expect(
     within(row).getByRole("link", { name: "Fix the login" }),
-  ).toHaveAttribute("href", `/tasks/${TASK_ID}/sessions/${SESSION_ID}`);
+  ).toHaveAttribute("href", `/tasks/${TASK_ID}`);
 });
 
 it("names a task that is off as such, and marks its row off", async () => {
