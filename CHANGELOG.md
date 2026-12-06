@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.5.0](https://github.com/verdikt-sh/verdikt/compare/v0.4.0...v0.5.0) (2026-12-06)
+
+
+### Features
+
+* **comments:** approve leaves an open Looks good thread ([#179](https://github.com/verdikt-sh/verdikt/issues/179)) ([4e68cbd](https://github.com/verdikt-sh/verdikt/commit/4e68cbdc8f90b8170845f77258d3ee76bd0e780d))
+* **document:** a task's documents are the files of its task folder only ([#193](https://github.com/verdikt-sh/verdikt/issues/193)) ([09f58ee](https://github.com/verdikt-sh/verdikt/commit/09f58ee662d1a529f2a73e13d369735766b03b66))
+* **notification:** a system notification names the session, says what happens and shows plain text ([#184](https://github.com/verdikt-sh/verdikt/issues/184)) ([d3caa8e](https://github.com/verdikt-sh/verdikt/commit/d3caa8eeb64bb8e2a6652572c9d4e94046a18066))
+* **notifications:** a session keeps one banner, and the one that needs the user wins ([#182](https://github.com/verdikt-sh/verdikt/issues/182)) ([72046d1](https://github.com/verdikt-sh/verdikt/commit/72046d1211a16315dc73c1e0de7f67d5011eb02b))
+* **sidebar:** a task's row opens its task view ([#180](https://github.com/verdikt-sh/verdikt/issues/180)) ([ca7f604](https://github.com/verdikt-sh/verdikt/commit/ca7f604239ca920bc67a0325bfcbc6b428b98014))
+* **task-view:** come back to a task's view where it was left ([#183](https://github.com/verdikt-sh/verdikt/issues/183)) ([d62702a](https://github.com/verdikt-sh/verdikt/commit/d62702afe0d017a7a8d3ed6255e466fe43484709))
+
+
+### Bug Fixes
+
+* **comments:** wrap long words and fold comments longer than six lines ([#173](https://github.com/verdikt-sh/verdikt/issues/173)) ([82b9098](https://github.com/verdikt-sh/verdikt/commit/82b90980b77810d34a53c499059a63d78b13edc2))
+* **deps:** bump transitive minimatch 11.0.9 to 11.0.10 ([#156](https://github.com/verdikt-sh/verdikt/issues/156)) ([809d70b](https://github.com/verdikt-sh/verdikt/commit/809d70b2e5834d53116f8d0b88c04842a76f5ab2))
+* **flow:** a flow file may end in .yml and its flow problem shows where in the file it lies ([#177](https://github.com/verdikt-sh/verdikt/issues/177)) ([ac46414](https://github.com/verdikt-sh/verdikt/commit/ac464143748c18015406178b48e3e8dc1b3f291e))
+* **reader:** keep a document's tab open when its deletion fails, and say why ([#176](https://github.com/verdikt-sh/verdikt/issues/176)) ([1703c77](https://github.com/verdikt-sh/verdikt/commit/1703c7794cef427ffeefae8e24e08827391ddec7))
+* **session:** keep each agent's pending requests while a subagent runs a tool ([#178](https://github.com/verdikt-sh/verdikt/issues/178)) ([63a0613](https://github.com/verdikt-sh/verdikt/commit/63a06135555ecd0442b181fb11eb241868d04fea))
+* **task-work:** hide the flow's Next step while the task's worktree is missing ([#174](https://github.com/verdikt-sh/verdikt/issues/174)) ([4eb291a](https://github.com/verdikt-sh/verdikt/commit/4eb291a57da5cf705ef4894721266ec1f6d0e085))
+* **web:** keep a section title on its line when the section has an action ([#175](https://github.com/verdikt-sh/verdikt/issues/175)) ([41ca3ff](https://github.com/verdikt-sh/verdikt/commit/41ca3ff57e88b7f196180326fa50064236a12e24))
+
 ## [0.4.0](https://github.com/verdikt-sh/verdikt/compare/v0.3.0...v0.4.0) (2026-12-05)
 
 
