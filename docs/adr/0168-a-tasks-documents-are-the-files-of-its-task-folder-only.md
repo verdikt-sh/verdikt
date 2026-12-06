@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0167 — A task's documents are the files of its task folder only
+# 0168 — A task's documents are the files of its task folder only
 
 [ADR-0078](0078-a-sessions-writes-offer-documents-and-what-the-user-keeps-lives-in-a-host-table.md) let a Markdown or HTML file of the worktree, outside the task folder, join a task's documents: a session's write offered it, and the user added it from the offer, from the reader's header or by dropping it on the list. Such an added document behaved like neither a repo file nor a task document. It could not be deleted from the app, since deleting it would delete repo code; once the Undo toast was gone nothing took it back out of the list; and it looked like every other document, so the user could not tell why two documents of the list did not behave the same. Its value was narrow: code and repo docs reach reviewers through the branch and its pull request, and a document the organisation must review first can be written in the task folder, by the agent or by a skill or flow step.
 
