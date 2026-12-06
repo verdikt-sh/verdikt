@@ -7,12 +7,16 @@ import {
   within,
 } from "@testing-library/react";
 import { useState } from "react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { ThreadCard } from "~/features/comments/components/thread/thread-card";
 
 vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const NOW = new Date("2026-11-20T12:00:00.000Z");
 const ADA_ID = "0190a4c0-0000-7000-8000-0000000000c1";
@@ -145,6 +149,52 @@ it("shows every comment and a reply field when expanded", () => {
   expect(
     within(card).getByRole("textbox", { name: "Reply" }),
   ).toBeInTheDocument();
+});
+
+it("wraps a long word inside the card", () => {
+  const url = `https://auth.example/callback?state=${"a1b2c3d4e5f6".repeat(8)}`;
+  render(
+    cardOf({
+      expanded: true,
+      thread: threadOf([commentOf({ id: "c1", name: "Ada", body: url })]),
+    }),
+  );
+
+  expect(screen.getByText(url)).toHaveClass("wrap-anywhere");
+});
+
+const LONG_BODY = Array.from(
+  { length: 14 },
+  (_, index) => `Point ${index + 1}: the redirect must survive a refresh.`,
+).join("\n");
+
+it("folds a comment longer than six lines, with Show more and Show less", () => {
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(420);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(120);
+  render(
+    cardOf({
+      expanded: true,
+      thread: threadOf([commentOf({ id: "c1", name: "Ada", body: LONG_BODY })]),
+    }),
+  );
+
+  const body = screen.getByText(/Point 14:/);
+  expect(body).toHaveClass("max-h-[6lh]");
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+  expect(body).not.toHaveClass("max-h-[6lh]");
+  fireEvent.click(screen.getByRole("button", { name: "Show less" }));
+  expect(body).toHaveClass("max-h-[6lh]");
+  expect(screen.getByRole("button", { name: "Show more" })).toBeInTheDocument();
+});
+
+it("offers no Show more on a comment that fits in six lines", () => {
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(120);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(120);
+  render(cardOf({ expanded: true }));
+
+  expect(
+    screen.queryByRole("button", { name: "Show more" }),
+  ).not.toBeInTheDocument();
 });
 
 it("sends the trimmed reply with ⌘ ↵ and empties the field", () => {
