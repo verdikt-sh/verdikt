@@ -1,5 +1,12 @@
 import { ORPCError } from "@orpc/client";
-import type { ScriptRun, Session, Task, TaskList } from "@repo/sdk";
+import type {
+  FlowRun,
+  ScriptRun,
+  Session,
+  Task,
+  TaskList,
+  WorktreePresence,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -21,7 +28,11 @@ import {
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { SessionWorkContainer } from "~/features/task-work/session-work.container";
 import { endWaking } from "~/hooks/use-session-waking";
-import { scriptRunQuery, taskListQuery } from "~/lib/host-queries";
+import {
+  invalidatePresence,
+  scriptRunQuery,
+  taskListQuery,
+} from "~/lib/host-queries";
 import { askWake, takeWake } from "~/lib/session-wake";
 
 const host = vi.hoisted(() => ({
@@ -34,6 +45,8 @@ const host = vi.hoisted(() => ({
   notify: vi.fn<(code: string) => void>(),
   run: vi.fn<(input: unknown) => Promise<unknown>>(),
   openTask: vi.fn<(input: unknown) => Promise<unknown>>(),
+  worktreePresence: vi.fn<(input: unknown) => Promise<unknown>>(),
+  flowRun: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/notify", () => ({ notify: host.notify }));
@@ -48,8 +61,9 @@ vi.mock("~/lib/host", async () => {
       restore: () => new Promise(() => undefined),
       restoreSettled: () => new Promise(() => undefined),
       restoreWorktree: () => new Promise(() => undefined),
-      worktreePresence: () => new Promise(() => undefined),
+      worktreePresence: (input: unknown) => host.worktreePresence(input),
     },
+    flow: { run: (input: unknown) => host.flowRun(input) },
     session: {
       turn: (input: unknown) => host.turnSession(input),
       restore: () => new Promise(() => undefined),
@@ -87,6 +101,28 @@ const READY = {
   path: "/Users/me/Verdikt/worktrees/platform/fix-the-login",
   failure: null,
 };
+
+const SHIP_AT_FIRST_STEP = {
+  flowName: "ship",
+  steps: [
+    { skill: "research", transition: "waits" },
+    { skill: "implement", transition: "waits" },
+  ],
+  stepIndex: 0,
+  done: false,
+} satisfies FlowRun;
+
+const PRESENT = {
+  kind: "present",
+  shown: null,
+  branch: null,
+} satisfies WorktreePresence;
+
+const MISSING = {
+  kind: "missing",
+  shown: "~/Verdikt/worktrees/platform/fix-the-login",
+  branch: { name: "ada/fix-the-login", state: "kept", base: "main" },
+} satisfies WorktreePresence;
 
 function session(state: Session["state"] = "on"): Session {
   return {
@@ -142,6 +178,8 @@ beforeEach(() => {
   host.watchRun.mockResolvedValue(noChange());
   host.turnSession.mockResolvedValue(null);
   host.run.mockResolvedValue(scriptRun("running"));
+  host.worktreePresence.mockReturnValue(new Promise(() => undefined));
+  host.flowRun.mockResolvedValue(null);
   takeWake(SESSION_ID);
   endWaking(SESSION_ID);
   host.find.mockResolvedValue({
@@ -337,6 +375,39 @@ it("says the worktree is being created, and shows no terminal", async () => {
 
   expect(await screen.findByText("Creating the worktree…")).toBeInTheDocument();
   expect(screen.queryByText("The session terminal")).not.toBeInTheDocument();
+});
+
+it("offers the flow's Next step while the task's worktree is there", async () => {
+  host.flowRun.mockResolvedValue(SHIP_AT_FIRST_STEP);
+  host.worktreePresence.mockResolvedValue(PRESENT);
+  openSession({ tasks: [task()] });
+
+  expect(
+    await screen.findByRole("button", { name: "Next step: /implement" }),
+  ).toBeInTheDocument();
+});
+
+it("offers no Next step while the task's worktree is missing, and offers it again once it is back", async () => {
+  host.flowRun.mockResolvedValue(SHIP_AT_FIRST_STEP);
+  host.worktreePresence.mockResolvedValue(MISSING);
+  const queryClient = openSession({ tasks: [task()] });
+
+  expect(
+    await screen.findByRole("alert", { name: "Missing worktree" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Flow" })).toHaveTextContent(
+    "Step 1 of 2",
+  );
+  expect(
+    screen.queryByRole("button", { name: /Next step/u }),
+  ).not.toBeInTheDocument();
+
+  host.worktreePresence.mockResolvedValue(PRESENT);
+  await act(() => invalidatePresence(queryClient, TASK_ID));
+
+  expect(
+    await screen.findByRole("button", { name: "Next step: /implement" }),
+  ).toBeInTheDocument();
 });
 
 it("says a session it does not know is not found", async () => {

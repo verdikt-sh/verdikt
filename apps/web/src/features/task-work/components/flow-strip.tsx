@@ -6,9 +6,12 @@ import { useFlowRun } from "~/api/flow.queries";
 import { Button } from "~/components/ui/button";
 import { notify } from "~/lib/notify";
 
-type FlowStripProps = { sessionId: string };
+type FlowStripProps = {
+  sessionId: string;
+  offersNextStep: boolean;
+};
 
-export function FlowStrip({ sessionId }: FlowStripProps) {
+export function FlowStrip({ sessionId, offersNextStep }: FlowStripProps) {
   const run = useFlowRun(sessionId);
   const nextStep = useNextStep();
   if (run === null) {
@@ -23,6 +26,7 @@ export function FlowStrip({ sessionId }: FlowStripProps) {
       <span className="min-w-0 flex-1 truncate font-mono">/{run.flowName}</span>
       <FlowProgress
         run={run}
+        offersNextStep={offersNextStep}
         advancing={nextStep.isPending}
         onNext={() => {
           nextStep.mutate(
@@ -41,10 +45,12 @@ export function FlowStrip({ sessionId }: FlowStripProps) {
 
 function FlowProgress({
   run,
+  offersNextStep,
   advancing,
   onNext,
 }: {
   run: FlowRun;
+  offersNextStep: boolean;
   advancing: boolean;
   onNext: () => void;
 }) {
@@ -64,18 +70,20 @@ function FlowProgress({
           Goes on by itself
         </span>
       ) : null}
-      <Button
-        size="sm"
-        variant="outline"
-        aria-disabled={advancing ? true : undefined}
-        onClick={() => {
-          if (!advancing) {
-            onNext();
-          }
-        }}
-      >
-        Next step: /{next.skill}
-      </Button>
+      {offersNextStep ? (
+        <Button
+          size="sm"
+          variant="outline"
+          aria-disabled={advancing ? true : undefined}
+          onClick={() => {
+            if (!advancing) {
+              onNext();
+            }
+          }}
+        >
+          Next step: /{next.skill}
+        </Button>
+      ) : null}
     </>
   );
 }
