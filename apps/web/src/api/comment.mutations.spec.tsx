@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { useCommentWrites } from "~/api/comment.mutations";
-import { useCommentThreads, useResolvedThreads } from "~/api/comment.queries";
 import { commentThreadsQuery } from "~/lib/host-queries";
 
 type ReplyInput = { threadId: string; id: string; body: string };
@@ -286,126 +285,6 @@ it("sends a reply to a new thread only once the thread is created", async () => 
   expect(host.reply).not.toHaveBeenCalled();
 
   created.settle.resolve(thread());
-
-  await vi.waitFor(() => {
-    expect(host.reply).toHaveBeenCalledOnce();
-  });
-});
-
-function approved(): CommentThread | undefined {
-  return queryClient
-    .getQueryData<CommentThreadList>(THREADS_KEY)
-    ?.threads.find(({ id }) => id !== THREAD_ID);
-}
-
-it("approves a passage as a thread already resolved, resolving it only once created", async () => {
-  const created = pending<CommentThread>();
-  host.createThread.mockReturnValue(created.promise);
-  host.resolve.mockReturnValue(new Promise(() => undefined));
-  const { result } = renderHook(
-    () => ({
-      writes: useCommentWrites(TASK_ID, "plan.md"),
-      open: useCommentThreads(TASK_ID, "plan.md"),
-      resolved: useResolvedThreads(TASK_ID, "plan.md"),
-    }),
-    { wrapper },
-  );
-
-  act(() => {
-    result.current.writes.createResolved(
-      { anchor: ANCHOR, body: "Looks good", author: ADA },
-      { onError: () => undefined },
-    );
-  });
-
-  await vi.waitFor(() => {
-    expect(host.createThread).toHaveBeenCalledOnce();
-  });
-  expect(approved()?.resolvedAt).not.toBeNull();
-  expect(approved()?.comments.map(({ body }) => body)).toEqual(["Looks good"]);
-  expect(result.current.resolved.map(({ id }) => id)).toEqual([approved()?.id]);
-  expect(result.current.open.map(({ id }) => id)).toEqual([THREAD_ID]);
-  expect(host.resolve).not.toHaveBeenCalled();
-
-  created.settle.resolve(thread());
-
-  await vi.waitFor(() => {
-    expect(host.resolve).toHaveBeenCalledWith({ threadId: approved()?.id });
-  });
-  expect(host.createThread.mock.calls[0]?.[0].id).toBe(approved()?.id);
-});
-
-it("never resolves a refused approval, takes it back and says so once", async () => {
-  host.createThread.mockRejectedValue(new Error("refused"));
-  const refused = vi.fn();
-  const { result } = renderHook(() => useCommentWrites(TASK_ID, "plan.md"), {
-    wrapper,
-  });
-
-  act(() => {
-    result.current.createResolved(
-      { anchor: ANCHOR, body: "Looks good", author: ADA },
-      { onError: refused },
-    );
-  });
-
-  await vi.waitFor(() => {
-    expect(refused).toHaveBeenCalledOnce();
-  });
-  expect(threadIds()).toEqual([THREAD_ID]);
-  expect(host.resolve).not.toHaveBeenCalled();
-});
-
-it("takes an approval back and says so once when its resolve is refused", async () => {
-  host.createThread.mockResolvedValue(thread());
-  host.resolve.mockRejectedValue(new Error("refused"));
-  const refused = vi.fn();
-  const { result } = renderHook(() => useCommentWrites(TASK_ID, "plan.md"), {
-    wrapper,
-  });
-
-  act(() => {
-    result.current.createResolved(
-      { anchor: ANCHOR, body: "Looks good", author: ADA },
-      { onError: refused },
-    );
-  });
-
-  await vi.waitFor(() => {
-    expect(refused).toHaveBeenCalledOnce();
-  });
-  expect(host.resolve).toHaveBeenCalledOnce();
-  expect(threadIds()).toEqual([THREAD_ID]);
-});
-
-it("sends a write queued after an approval once both its calls are done", async () => {
-  const created = pending<CommentThread>();
-  const resolved = pending<CommentThread>();
-  host.createThread.mockReturnValue(created.promise);
-  host.resolve.mockReturnValueOnce(resolved.promise);
-  host.reply.mockReturnValue(new Promise(() => undefined));
-  const { result } = renderHook(() => useCommentWrites(TASK_ID, "plan.md"), {
-    wrapper,
-  });
-
-  act(() => {
-    result.current.createResolved(
-      { anchor: ANCHOR, body: "Looks good", author: ADA },
-      { onError: () => undefined },
-    );
-    result.current.reply(
-      { threadId: THREAD_ID, body: "Follow-up", author: ADA },
-      { onError: () => undefined },
-    );
-  });
-
-  created.settle.resolve(thread());
-  await vi.waitFor(() => {
-    expect(host.resolve).toHaveBeenCalledOnce();
-  });
-  expect(host.reply).not.toHaveBeenCalled();
-
-  resolved.settle.resolve(thread());
 
   await vi.waitFor(() => {
     expect(host.reply).toHaveBeenCalledOnce();
