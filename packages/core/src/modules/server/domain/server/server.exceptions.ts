@@ -1,3 +1,4 @@
+import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 
@@ -59,3 +60,5 @@ export class ServerNotAllowedException extends ExceptionBase {
 export class ServerMemberGoneException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SERVER_MEMBER_GONE;
 }
+
+export class ServerSkillUsesRefusedException extends ArgumentInvalidException {}

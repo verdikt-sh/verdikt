@@ -1,6 +1,7 @@
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import {
   ACCEPT_ACCESS_LINK_REFUSALS,
+  APPEND_SKILL_USES_REFUSALS,
   BUSY,
   FORBIDDEN_REFUSALS,
   INSPECT_ACCESS_LINK_REFUSALS,
@@ -16,9 +17,12 @@ import {
 } from "@repo/core/modules/server/adapters/server-api/http-server-api.constants";
 import { HttpServerConversationsClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversations.client";
 import { HttpServerDocumentsClient } from "@repo/core/modules/server/adapters/server-api/http-server-documents.client";
+import { HttpServerSkillUsesClient } from "@repo/core/modules/server/adapters/server-api/http-server-skill-uses.client";
+import { HttpServerSyncClient } from "@repo/core/modules/server/adapters/server-api/http-server-sync.client";
 import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
+  AppendSkillUsesRefusal,
   Device,
   DirectoryMember,
   ConversationChunkUpload,
@@ -48,6 +52,7 @@ import type {
   SignInInput,
   SignInRefusal,
   SignOutDeviceRefusal,
+  SharedSkillUse,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   type HttpOutcome,
@@ -64,10 +69,6 @@ import { z } from "zod";
 const CALL_TIMEOUT_MS = 10_000;
 
 const MIGRATING = "SERVER.MIGRATING";
-
-const OUT_OF_ORDER = "SYNC.MUTATION_OUT_OF_ORDER";
-
-const outOfOrderSchema = z.object({ lastMutationId: z.number().int() });
 
 const retryLaterSchema = z.object({
   retryAfterSeconds: z.number().int().min(0),
@@ -101,6 +102,8 @@ export class HttpServerApiAdapter implements ServerApiPort {
   private readonly pokes: WsPokeClient;
   private readonly documents: HttpServerDocumentsClient;
   private readonly conversations: HttpServerConversationsClient;
+  private readonly sync: HttpServerSyncClient;
+  private readonly skillUses: HttpServerSkillUsesClient;
 
   public constructor(private readonly options: HttpServerApiOptions) {
     const timeoutMs = options.timeoutMs ?? CALL_TIMEOUT_MS;
@@ -112,6 +115,8 @@ export class HttpServerApiAdapter implements ServerApiPort {
     });
     this.documents = new HttpServerDocumentsClient(this.http);
     this.conversations = new HttpServerConversationsClient(this.http);
+    this.sync = new HttpServerSyncClient(this.http);
+    this.skillUses = new HttpServerSkillUsesClient(this.http);
     this.pokes = new WsPokeClient({
       handshakeTimeoutMs: timeoutMs,
       logger: options.logger,
@@ -348,40 +353,11 @@ export class HttpServerApiAdapter implements ServerApiPort {
     session: SessionKey,
     batch: PushBatch,
   ): Promise<ServerAnswer<PushAnswer>> {
-    const outcome = await this.http.push(session, {
-      clientId: batch.clientId,
-      mutations: batch.mutations.map(({ id, name, args }) => ({
-        id,
-        name,
-        args: { ...args },
-      })),
-    });
-    if (outcome.kind === "error" && outcome.code === OUT_OF_ORDER) {
-      const known = outOfOrderSchema.safeParse(outcome.data);
-      if (known.success) {
-        return {
-          ok: true,
-          value: {
-            kind: "out-of-order",
-            lastMutationId: known.data.lastMutationId,
-          },
-        };
-      }
-    }
     return this.answer({
       procedure: "sync.push",
-      outcome,
+      outcome: await this.sync.push(session, batch),
       refusals: [],
-      toValue: ({ lastMutationId, results, reached }) => ({
-        kind: "pushed",
-        lastMutationId,
-        reached,
-        results: results.map(({ id, status, code }) => ({
-          id,
-          outcome: status,
-          code,
-        })),
-      }),
+      toValue: (pushed) => pushed,
     });
   }
 
@@ -391,7 +367,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
   ): Promise<ServerAnswer<PullResult>> {
     return this.answer({
       procedure: "sync.pull",
-      outcome: await this.http.pull(session, window),
+      outcome: await this.sync.pull(session, window),
       refusals: [],
       toValue: (pulled) => pulled,
     });
@@ -446,6 +422,18 @@ export class HttpServerApiAdapter implements ServerApiPort {
       outcome: await this.conversations.append(session, chunk),
       refusals: PUT_CONVERSATION_CHUNK_REFUSALS,
       toValue: () => null,
+    });
+  }
+
+  public async appendSkillUses(
+    session: SessionKey,
+    uses: readonly SharedSkillUse[],
+  ): Promise<ServerAnswer<number, AppendSkillUsesRefusal>> {
+    return this.answer({
+      procedure: "skillUses.append",
+      outcome: await this.skillUses.append(session, uses),
+      refusals: APPEND_SKILL_USES_REFUSALS,
+      toValue: ({ stored }) => stored,
     });
   }
 

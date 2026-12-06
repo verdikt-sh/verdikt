@@ -24,6 +24,10 @@ const NO_FACTS: HookFacts = {
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
+  promptId: null,
+  skillCall: null,
+  switchedModel: null,
+  effortLevel: null,
 };
 
 describe("SessionStatusService", () => {

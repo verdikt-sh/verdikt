@@ -499,6 +499,24 @@ describe("FlowService", () => {
     await expect(runOf()).resolves.toMatchObject({ stepIndex: 0 });
   });
 
+  it("names the flow, its level, its run and the skill of a step a session of the run is in", async () => {
+    await createTask("/ship add a button");
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.not.toBeNull();
+    });
+    const flows = bed.module.get(FlowService);
+
+    await expect(flows.stepOf(SESSION_ID, 1)).resolves.toEqual({
+      flow: "ship",
+      level: "project",
+      run: SESSION_ID,
+      step: 1,
+      skill: "implement",
+    });
+    await expect(flows.stepOf(SESSION_ID, 3)).resolves.toBeNull();
+    await expect(flows.stepOf(ADDED_ID, 0)).resolves.toBeNull();
+  });
+
   it("creates a plain task when the prompt names no flow", async () => {
     await createTask("/research the login");
 
@@ -606,6 +624,26 @@ describe("FlowService with the organisation plugin", () => {
         .map(offeredAs)
         .toSorted((a, b) => a.token.localeCompare(b.token, "en")),
     ).toEqual(offered);
+  });
+
+  it("names an organisation flow by its namespace and name in the step a session is in", async () => {
+    await createFlowTask(bed, {
+      id: TASK_ID,
+      prompt: "/northwind:check the login",
+      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+    });
+
+    await vi.waitFor(async () => {
+      await expect(
+        bed.module.get(FlowService).stepOf(SESSION_ID, 0),
+      ).resolves.toEqual({
+        flow: "northwind:check",
+        level: "organisation",
+        run: SESSION_ID,
+        step: 0,
+        skill: "northwind:review",
+      });
+    });
   });
 
   it("starts an organisation flow's first step with the plugin folder", async () => {

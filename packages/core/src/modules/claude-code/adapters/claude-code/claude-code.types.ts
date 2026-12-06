@@ -24,7 +24,12 @@ export interface AcceptedOptions {
   effort: ClaudeEffort | null;
   fastMode: boolean;
   theme: string | null;
+  hookEvents: readonly ClaudeVersionedHookEvent[];
 }
+
+export type ClaudeVersionedHookEvent =
+  | "UserPromptExpansion"
+  | "PostModelSwitch";
 
 export interface OwnSettings {
   theme: string | null;

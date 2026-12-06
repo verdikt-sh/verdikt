@@ -18,6 +18,7 @@ export interface StartOptions {
   effort: SessionEffort | null;
   fastMode: boolean;
   hooksUrl: string | null;
+  hookEvents: readonly string[];
   theme: string | null;
   lockedFolder: string | null;
   pluginDir: string | null;
@@ -112,6 +113,7 @@ export class SessionStartDomainService {
   private settingsOf({
     fastMode,
     hooksUrl,
+    hookEvents,
     theme,
     lockedFolder,
   }: StartOptions): string[] {
@@ -126,7 +128,9 @@ export class SessionStartDomainService {
     const settings = {
       ...(fastMode ? { fastMode: true } : {}),
       ...(theme === null ? {} : { theme }),
-      ...(hooksUrl === null ? {} : { hooks: this.hooksOf(hooksUrl) }),
+      ...(hooksUrl === null
+        ? {}
+        : { hooks: this.hooksOf(hooksUrl, hookEvents) }),
       ...(lockedFolder === null ? {} : this.lockOf(lockedFolder)),
     };
     return ["--settings", JSON.stringify(settings)];
@@ -147,9 +151,12 @@ export class SessionStartDomainService {
     };
   }
 
-  private hooksOf(hooksUrl: string): Record<string, unknown[]> {
+  private hooksOf(
+    hooksUrl: string,
+    hookEvents: readonly string[],
+  ): Record<string, unknown[]> {
     return Object.fromEntries(
-      HOOK_EVENTS.map((event) => [
+      [...HOOK_EVENTS, ...hookEvents].map((event) => [
         event,
         [
           {

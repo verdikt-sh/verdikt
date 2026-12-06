@@ -17,6 +17,7 @@ import {
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
+import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { REPLY_FINISH_TIMINGS } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.config";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
@@ -469,6 +470,219 @@ describe("SessionHooksService, with the real receiver", () => {
       expect(needed).toEqual([
         new SessionInputNeededEvent(TASK, SESSION, "answer", "Which database?"),
       ]);
+    });
+  });
+
+  describe("the skills a session calls", () => {
+    const CONVERSATION = "401cbf4b-03df-48ae-84af-625937e0eec1";
+    const STEP_PROMPT = "a14ae62f-be25-4519-bf91-505f279f60ca";
+    const LATER_PROMPT = "7486d141-b3ee-4f50-8d09-ef94310dcf6a";
+    const COMMON = {
+      session_id: CONVERSATION,
+      cwd: "/work/app",
+      permission_mode: "default",
+    };
+    const submitted = (promptId: string, prompt: string): object => ({
+      ...COMMON,
+      prompt_id: promptId,
+      hook_event_name: "UserPromptSubmit",
+      prompt,
+    });
+    const expanded = ({
+      promptId,
+      commandName,
+      commandSource = "projectSettings",
+    }: {
+      promptId: string;
+      commandName: string;
+      commandSource?: string;
+    }): object => ({
+      ...COMMON,
+      prompt_id: promptId,
+      hook_event_name: "UserPromptExpansion",
+      expansion_type: "slash_command",
+      command_name: commandName,
+      command_args: "",
+      command_source: commandSource,
+      prompt: `/${commandName}`,
+    });
+    const skillTool = (skill: string, effort: string | null): object => ({
+      ...COMMON,
+      prompt_id: LATER_PROMPT,
+      ...(effort === null ? {} : { effort: { level: effort } }),
+      hook_event_name: "PreToolUse",
+      tool_name: "Skill",
+      tool_input: { skill },
+      tool_use_id: "toolu_01Xuh7CgxU4CD39PMarYbuJu",
+    });
+    const modelSwitch = {
+      ...COMMON,
+      prompt_id: LATER_PROMPT,
+      hook_event_name: "PostModelSwitch",
+      from_model: "claude-opus-5-5",
+      to_model: "claude-sonnet-5-5",
+      requested_model: "sonnet",
+      source: "command",
+    };
+    let called: SessionSkillCalledEvent[];
+
+    async function started(): Promise<void> {
+      called = [];
+      bed.events.pipe(ofType(SessionSkillCalledEvent)).subscribe((event) => {
+        called.push(event);
+      });
+      await sessions.start({ sessionId: SESSION }, (given) => {
+        start = given;
+        return Promise.resolve(null);
+      });
+    }
+
+    function call(
+      props: Partial<SessionSkillCalledEvent["props"]>,
+    ): SessionSkillCalledEvent["props"] {
+      return {
+        taskId: TASK,
+        sessionId: SESSION,
+        conversationId: CONVERSATION,
+        skill: "zebra-note",
+        caller: "person",
+        stepIndex: null,
+        model: "opus",
+        effort: "high",
+        at: expect.any(Date) as Date,
+        ...props,
+      };
+    }
+
+    it("says the person called the skill they typed, once its prompt expands", async () => {
+      await boot(new NodeHttpHookReceiverAdapter());
+      await started();
+
+      await post("UserPromptSubmit", submitted(LATER_PROMPT, "/zebra-note"));
+      await post(
+        "UserPromptExpansion",
+        expanded({ promptId: LATER_PROMPT, commandName: "zebra-note" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(called.map((event) => event.props)).toEqual([call({})]);
+      });
+    });
+
+    it("says the agent called the skill it ran through the Skill tool, with the effort of the report", async () => {
+      await boot(new NodeHttpHookReceiverAdapter());
+      await started();
+
+      await post("PreToolUse", skillTool("zebra-note", "medium"));
+      await post("PostToolUse", {
+        ...skillTool("zebra-note", "medium"),
+        hook_event_name: "PostToolUse",
+      });
+
+      await vi.waitFor(() => {
+        expect(called.map((event) => event.props)).toEqual([
+          call({ caller: "agent", effort: "medium" }),
+        ]);
+      });
+    });
+
+    it("says a step's flow called the skill of the step's prompt, and the person the next one", async () => {
+      await boot(new NodeHttpHookReceiverAdapter());
+      await sessions.startStep(SESSION, {
+        index: 1,
+        prompt: "/review",
+        model: "sonnet",
+        effort: "low",
+        instruction: null,
+      });
+      await started();
+
+      await post("UserPromptSubmit", submitted(STEP_PROMPT, "/review"));
+      await post(
+        "UserPromptExpansion",
+        expanded({ promptId: STEP_PROMPT, commandName: "review" }),
+      );
+      await post("UserPromptSubmit", submitted(LATER_PROMPT, "/review"));
+      await post(
+        "UserPromptExpansion",
+        expanded({ promptId: LATER_PROMPT, commandName: "review" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(called.map((event) => event.props)).toEqual([
+          call({
+            skill: "review",
+            caller: "flow",
+            stepIndex: 1,
+            model: "sonnet",
+            effort: "low",
+          }),
+          call({
+            skill: "review",
+            caller: "person",
+            stepIndex: 1,
+            model: "sonnet",
+            effort: "low",
+          }),
+        ]);
+      });
+    });
+
+    it("gives the calls after a model switch the model the person asked for", async () => {
+      await boot(new NodeHttpHookReceiverAdapter());
+      await started();
+
+      await post("PostModelSwitch", modelSwitch);
+      await post("PreToolUse", skillTool("zebra-note", null));
+
+      await vi.waitFor(() => {
+        expect(called.map((event) => event.props)).toEqual([
+          call({ caller: "agent", model: "sonnet" }),
+        ]);
+      });
+    });
+
+    it("takes the switched model's id when the report does not say which was asked for", async () => {
+      await boot(new NodeHttpHookReceiverAdapter());
+      await started();
+
+      await post("PostModelSwitch", {
+        ...modelSwitch,
+        requested_model: null,
+      });
+      await post("PreToolUse", skillTool("zebra-note", null));
+
+      await vi.waitFor(() => {
+        expect(called.map((event) => event.props)).toEqual([
+          call({ caller: "agent", model: "claude-sonnet-5-5" }),
+        ]);
+      });
+    });
+
+    it("says nothing for a built-in command, another tool, or a body it cannot read", async () => {
+      await boot(new NodeHttpHookReceiverAdapter());
+      await started();
+
+      await post(
+        "UserPromptExpansion",
+        expanded({
+          promptId: LATER_PROMPT,
+          commandName: "model",
+          commandSource: "builtin",
+        }),
+      );
+      await post("PreToolUse", {
+        ...skillTool("zebra-note", null),
+        tool_name: "Read",
+      });
+      await post("UserPromptExpansion", { command_name: 7 });
+      await post("PreToolUse", skillTool("zebra-note", null));
+
+      await vi.waitFor(() => {
+        expect(called.map((event) => event.props)).toEqual([
+          call({ caller: "agent" }),
+        ]);
+      });
     });
   });
 

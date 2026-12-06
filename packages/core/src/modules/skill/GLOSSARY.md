@@ -1,6 +1,6 @@
 # Skill
 
-A skill is a named set of instructions of Claude Code that a prompt calls with `/` and its name. `ListSkillsQuery` lists the skills offered for a repo from three sources: `SkillService` reads the project skills under the repo's root, the personal skills under the user's Claude Code folder and the organisation skills in the plugin clone `OrganisationPluginService` gives, through `SkillDiskPort`, which only reads files, and `SkillCatalogDomainService` holds the rules: which name a skill takes, which ones are left out, and which one wins when two share a name (ADR-0047).
+A skill is a named set of instructions of Claude Code that a prompt calls with `/` and its name. `ListSkillsQuery` lists the skills offered for a repo from three sources: `SkillService` reads the project skills under the repo's root, the personal skills under the user's Claude Code folder and the organisation skills in the plugin clone `OrganisationPluginService` gives, through `SkillDiskPort`, which only reads files, and `SkillCatalogDomainService` holds the rules: which name a skill takes, which ones are left out, and which one wins when two share a name (ADR-0047). `SkillService.levelOf` tells a called skill's level from the same folders and from Claude Code's plugin files, which `ClaudePluginsPort` reads, through the rule of `SkillLevelDomainService` (ADR-0166).
 
 ## Language
 
@@ -19,3 +19,11 @@ _Avoid_: user skill, global skill
 **Organisation skill**:
 A skill of the organisation plugin, offered in every repo under the plugin's namespace, as `/<namespace>:<skill>` (ADR-0162).
 _Avoid_: team skill, shared skill, plugin skill
+
+**Installed plugin**:
+A Claude Code plugin the user installed from a marketplace, whose skills a session may call beside Verdikt's own (ADR-0166).
+_Avoid_: marketplace plugin, third-party plugin, extension
+
+**Skill level**:
+Where a called skill comes from, organisation, project or personal, which decides whether its use may leave the device (ADR-0166).
+_Avoid_: skill scope, skill source, tier

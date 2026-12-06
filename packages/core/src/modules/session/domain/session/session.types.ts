@@ -68,6 +68,24 @@ export interface HookFacts {
   interrupted: boolean;
   writtenFile: string | null;
   lastAssistantMessage: string | null;
+  promptId: string | null;
+  skillCall: SkillCallFacts | null;
+  switchedModel: string | null;
+  effortLevel: string | null;
+}
+
+export interface SkillCallFacts {
+  expansionType: string | null;
+  commandName: string | null;
+  commandSource: string | null;
+  toolSkill: string | null;
+}
+
+export type SkillCaller = "person" | "flow" | "agent";
+
+export interface SkillCall {
+  skill: string;
+  caller: SkillCaller;
 }
 
 export const SESSION_ASKS = ["permission", "answer"] as const;

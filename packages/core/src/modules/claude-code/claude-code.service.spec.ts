@@ -497,8 +497,32 @@ describe("ClaudeCodeService", () => {
         effort: "high",
         fastMode: false,
         theme: null,
+        hookEvents: ["UserPromptExpansion", "PostModelSwitch"],
       });
     });
+
+    it.each([
+      { prints: null, hookEvents: [] },
+      { prints: "not a version", hookEvents: [] },
+      { prints: "2.1.115 (Claude Code)", hookEvents: [] },
+      { prints: "2.1.116 (Claude Code)", hookEvents: ["UserPromptExpansion"] },
+      { prints: "2.1.250 (Claude Code)", hookEvents: ["UserPromptExpansion"] },
+      {
+        prints: "2.1.251 (Claude Code)",
+        hookEvents: ["UserPromptExpansion", "PostModelSwitch"],
+      },
+    ])(
+      "declares with version $prints the versioned hooks $hookEvents",
+      async ({ prints, hookEvents }) => {
+        await expect(
+          service(printing(prints)).accepted({
+            model: "opus",
+            effort: "high",
+            fastMode: false,
+          }),
+        ).resolves.toHaveProperty("hookEvents", hookEvents);
+      },
+    );
 
     it.each([
       { prints: null, effort: "max", accepted: "max" },
@@ -564,6 +588,7 @@ describe("ClaudeCodeService", () => {
         effort: "max",
         fastMode: false,
         theme: null,
+        hookEvents: ["UserPromptExpansion", "PostModelSwitch"],
       });
     });
 

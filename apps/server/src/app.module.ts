@@ -18,6 +18,7 @@ import { HealthModule } from "~/health/health.module";
 import { HttpLoggingModule } from "~/http-logging/http-logging.module";
 import { LinkPageModule } from "~/link-page/link-page.module";
 import { RpcModule } from "~/rpc/rpc.module";
+import { SkillUsesModule } from "~/skill-uses/skill-uses.module";
 import { StartupModule } from "~/startup/startup.module";
 import { SyncModule } from "~/sync/sync.module";
 
@@ -56,6 +57,7 @@ export class AppModule {
         AccountsModule,
         SyncModule,
         ConversationsModule,
+        SkillUsesModule,
         HealthModule,
         CompatibilityModule,
         LinkPageModule,

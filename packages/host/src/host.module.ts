@@ -30,6 +30,7 @@ import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-st
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreShareableDocumentModule } from "@repo/core/modules/shareable-document/shareable-document.module";
+import { CoreSkillUseModule } from "@repo/core/modules/skill-use/skill-use.module";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import { CoreSystemModule } from "@repo/core/modules/system/system.module";
@@ -140,6 +141,7 @@ export class HostModule {
         CoreShareableDocumentModule,
         CoreSkillModule,
         CoreFlowModule,
+        CoreSkillUseModule,
         CoreCommentModule,
         CoreArchiveModule,
         CoreExportModule,

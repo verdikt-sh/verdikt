@@ -5,6 +5,10 @@ import { OrganisationPluginService } from "@repo/core/modules/organisation-plugi
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import {
+  CLAUDE_PLUGINS_PORT,
+  type ClaudePluginsPort,
+} from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
+import {
   SKILL_DISK_PORT,
   type SkillDiskPort,
 } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
@@ -12,9 +16,18 @@ import {
   type OrganisationSkillFiles,
   SkillCatalogDomainService,
 } from "@repo/core/modules/skill/domain/services/skill-catalog/skill-catalog.domain-service";
-import type { Skill } from "@repo/core/modules/skill/domain/skill/skill.types";
+import { SkillLevelDomainService } from "@repo/core/modules/skill/domain/services/skill-level/skill-level.domain-service";
+import type {
+  InstalledClaudePlugin,
+  OrganisationPluginFacts,
+  Skill,
+  SkillLevel,
+} from "@repo/core/modules/skill/domain/skill/skill.types";
 
-export type { Skill } from "@repo/core/modules/skill/domain/skill/skill.types";
+export type {
+  Skill,
+  SkillLevel,
+} from "@repo/core/modules/skill/domain/skill/skill.types";
 
 const CLAUDE_FOLDER = ".claude";
 const SKILLS_FOLDER = "skills";
@@ -27,7 +40,35 @@ export class SkillService {
     private readonly shellEnvironment: ShellEnvironmentService,
     private readonly catalog: SkillCatalogDomainService,
     private readonly plugins: OrganisationPluginService,
+    private readonly levels: SkillLevelDomainService,
+    @Inject(CLAUDE_PLUGINS_PORT)
+    private readonly claudePlugins: ClaudePluginsPort,
   ) {}
+
+  public async levelOf(
+    repoId: string | null,
+    name: string,
+  ): Promise<SkillLevel> {
+    const root = repoId === null ? null : (await this.repos.get(repoId)).root;
+    const [personal, project, organisation, installed, enabled] =
+      await Promise.all([
+        this.personal(),
+        root === null ? Promise.resolve([]) : this.projectAt(root),
+        this.organisationFacts(),
+        this.installedPlugins(),
+        root === null
+          ? Promise.resolve(new Set<string>())
+          : this.claudePlugins.enabled(root),
+      ]);
+    return this.levels.levelOf({
+      name,
+      personal: personal.map((skill) => skill.name),
+      project: project.map((skill) => skill.name),
+      organisation,
+      installed,
+      enabled,
+    });
+  }
 
   public async list(repoId: string): Promise<Skill[]> {
     const { root } = await this.repos.get(repoId);
@@ -42,11 +83,7 @@ export class SkillService {
 
   public async project(repoId: string): Promise<Skill[]> {
     const { root } = await this.repos.get(repoId);
-    return this.catalog.listed({
-      project: await this.disk.files(join(root, CLAUDE_FOLDER, SKILLS_FOLDER)),
-      personal: [],
-      organisation: null,
-    });
+    return this.projectAt(root);
   }
 
   public async personal(): Promise<Skill[]> {
@@ -74,6 +111,36 @@ export class SkillService {
           namespace: plugin.namespace,
           files: await this.disk.files(join(plugin.path, SKILLS_FOLDER)),
         };
+  }
+
+  private async projectAt(root: string): Promise<Skill[]> {
+    return this.catalog.listed({
+      project: await this.disk.files(join(root, CLAUDE_FOLDER, SKILLS_FOLDER)),
+      personal: [],
+      organisation: null,
+    });
+  }
+
+  private async organisationFacts(): Promise<OrganisationPluginFacts | null> {
+    const plugin = await this.plugins.folder();
+    if (plugin === null) {
+      return null;
+    }
+    const skills = this.catalog.listed({
+      project: await this.disk.files(join(plugin.path, SKILLS_FOLDER)),
+      personal: [],
+      organisation: null,
+    });
+    return {
+      namespace: plugin.namespace,
+      repository: plugin.repository,
+      skills: skills.map((skill) => skill.name),
+    };
+  }
+
+  private async installedPlugins(): Promise<readonly InstalledClaudePlugin[]> {
+    await this.shellEnvironment.whenUsable();
+    return this.claudePlugins.installed(this.configFolder());
   }
 
   private configFolder(): string {

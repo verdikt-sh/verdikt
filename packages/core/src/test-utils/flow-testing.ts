@@ -4,6 +4,8 @@ import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import type { SessionView } from "@repo/core/modules/session/session.service";
+import { CLAUDE_PLUGINS_PORT } from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
+import { InMemoryClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter";
 import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
 import { SKILL_DISK_PORT } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
 import {
@@ -18,6 +20,7 @@ import type { PluginBedOptions } from "@repo/core/test-utils/organisation-plugin
 import {
   bootTaskCreation,
   type TaskCreationBed,
+  type TaskCreationBedOptions,
 } from "@repo/core/test-utils/task-creation-testing";
 
 export { FAKE_HOME } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
@@ -27,12 +30,14 @@ export const FLOW_BED_ROOT = "/code/platform";
 export interface FlowBed extends TaskCreationBed {
   flowDisk: FakeFlowDiskAdapter;
   skillDisk: InMemorySkillDiskAdapter;
+  claudePlugins: InMemoryClaudePluginsAdapter;
   receiver: FakeHookReceiverAdapter;
   repoId: string;
 }
 
 export interface FlowBedOptions {
   plugin?: PluginBedOptions;
+  imports?: NonNullable<TaskCreationBedOptions["imports"]>;
 }
 
 export async function bootFlows(
@@ -40,17 +45,26 @@ export async function bootFlows(
 ): Promise<FlowBed> {
   const flowDisk = new FakeFlowDiskAdapter();
   const skillDisk = new InMemorySkillDiskAdapter();
+  const claudePlugins = new InMemoryClaudePluginsAdapter();
   const receiver = new FakeHookReceiverAdapter();
   const bed = await bootTaskCreation({
     ...options,
     overrides: [
       { provide: FLOW_DISK_PORT, useValue: flowDisk },
       { provide: SKILL_DISK_PORT, useValue: skillDisk },
+      { provide: CLAUDE_PLUGINS_PORT, useValue: claudePlugins },
       { provide: HOOK_RECEIVER_PORT, useValue: receiver },
     ],
   });
   const repo = await bed.addRepo({ root: FLOW_BED_ROOT, userName: "Ada" });
-  return { ...bed, flowDisk, skillDisk, receiver, repoId: repo.id };
+  return {
+    ...bed,
+    flowDisk,
+    skillDisk,
+    claudePlugins,
+    receiver,
+    repoId: repo.id,
+  };
 }
 
 export function fakeFlowDiskOf(

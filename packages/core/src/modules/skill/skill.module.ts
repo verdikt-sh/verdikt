@@ -2,6 +2,12 @@ import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
+import {
+  CLAUDE_PLUGINS_PORT,
+  type ClaudePluginsPort,
+} from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
+import { InMemoryClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter";
+import { NodeClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/node-claude-plugins.adapter";
 import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
 import { NodeSkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/node-skill-disk.adapter";
 import {
@@ -9,6 +15,7 @@ import {
   type SkillDiskPort,
 } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
 import { SkillCatalogDomainService } from "@repo/core/modules/skill/domain/services/skill-catalog/skill-catalog.domain-service";
+import { SkillLevelDomainService } from "@repo/core/modules/skill/domain/services/skill-level/skill-level.domain-service";
 import { ListSkillsQueryHandler } from "@repo/core/modules/skill/queries/list-skills/list-skills.query-handler";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
 
@@ -26,7 +33,19 @@ import { SkillService } from "@repo/core/modules/skill/skill.service";
           : new NodeSkillDiskAdapter(logging.child({ context: "skill" })),
       inject: [CoreConfigService, LoggingService],
     },
+    {
+      provide: CLAUDE_PLUGINS_PORT,
+      useFactory: (
+        config: CoreConfigService,
+        logging: LoggingService,
+      ): ClaudePluginsPort =>
+        config.getAdapterMode() === "fake"
+          ? new InMemoryClaudePluginsAdapter()
+          : new NodeClaudePluginsAdapter(logging.child({ context: "skill" })),
+      inject: [CoreConfigService, LoggingService],
+    },
     SkillCatalogDomainService,
+    SkillLevelDomainService,
     SkillService,
     ListSkillsQueryHandler,
   ],

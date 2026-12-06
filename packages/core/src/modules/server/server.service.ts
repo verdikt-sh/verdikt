@@ -25,12 +25,14 @@ import {
   type SentConversationChunk,
   type ServerDocument,
   type SessionKey,
+  type SharedSkillUse,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerOriginVO } from "@repo/core/modules/server/domain/server-origin/server-origin.vo";
-import type {
-  ConnectInput,
-  OriginCall,
-  Turn,
+import {
+  type ConnectInput,
+  keyOf,
+  type OriginCall,
+  type Turn,
 } from "@repo/core/modules/server/domain/server/server-call.types";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
@@ -50,7 +52,9 @@ import type {
 } from "@repo/core/modules/server/domain/server/server.types";
 import { CompatibilityDomainService } from "@repo/core/modules/server/domain/services/compatibility/compatibility.domain-service";
 import {
+  APPEND_SKILL_USES_REFUSALS,
   CONVERSATION_CHUNK_REFUSALS,
+  PUT_DOCUMENT_REFUSALS,
   type Refusals,
   ServerAnswerDomainService,
 } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
@@ -61,12 +65,6 @@ import { SessionSecretService } from "@repo/core/modules/server/services/session
 export type { Device, ServerIncompatibility, ServerLink, ServerSession };
 
 export type { Refusals, SentConversationChunk };
-
-const NOT_STORED = { value: false } as const;
-
-function keyOf({ origin, token }: ServerSession): SessionKey {
-  return { origin, token };
-}
 
 @Injectable()
 export class ServerService {
@@ -176,13 +174,10 @@ export class ServerService {
   }
 
   public putDocument(upload: DocumentUpload): Promise<boolean> {
-    return this.call(
-      async (session) => {
-        const put = await this.api.putDocument(session, upload);
-        return put.ok ? { ok: true, value: true } : put;
-      },
-      { "hash-mismatch": () => NOT_STORED, "not-text": () => NOT_STORED },
-    );
+    return this.call(async (session) => {
+      const put = await this.api.putDocument(session, upload);
+      return put.ok ? { ok: true, value: true } : put;
+    }, PUT_DOCUMENT_REFUSALS);
   }
 
   public listDocuments(taskId: string): Promise<ServerDocument[]> {
@@ -194,6 +189,11 @@ export class ServerService {
       (session) => this.api.readDocument(session, id),
       { "document-gone": () => ({ value: null }) },
     );
+  }
+
+  public appendSkillUses(uses: readonly SharedSkillUse[]): Promise<number> {
+    const send = (key: SessionKey) => this.api.appendSkillUses(key, uses);
+    return this.call(send, APPEND_SKILL_USES_REFUSALS);
   }
 
   public offers(feature: string): boolean {

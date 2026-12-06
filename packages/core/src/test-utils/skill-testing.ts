@@ -13,7 +13,12 @@ import { RepoAggregate } from "@repo/core/modules/repo/domain/repo/repo.aggregat
 import { CoreRepoModule } from "@repo/core/modules/repo/repo.module";
 import { FakeShellEnvironmentAdapter } from "@repo/core/modules/shell-environment/adapters/shell-environment/fake-shell-environment.adapter";
 import { SHELL_ENVIRONMENT_PORT } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
-import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
+import { CLAUDE_PLUGINS_PORT } from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
+import { InMemoryClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter";
+import {
+  IN_MEMORY_HOME,
+  InMemorySkillDiskAdapter,
+} from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
 import { SKILL_DISK_PORT } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
@@ -24,13 +29,14 @@ import {
 import { soloServerModules } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 
-export { IN_MEMORY_HOME } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
+export { IN_MEMORY_HOME };
 
 export const SKILL_BED_ROOT = "/code/platform";
 
 export interface SkillBed {
   module: TestingModule;
   disk: InMemorySkillDiskAdapter;
+  claudePlugins: InMemoryClaudePluginsAdapter;
   queries: QueryBus;
   repoId: string;
 }
@@ -44,6 +50,7 @@ export async function bootSkills(
   options: SkillBedOptions = {},
 ): Promise<SkillBed> {
   const disk = new InMemorySkillDiskAdapter();
+  const claudePlugins = new InMemoryClaudePluginsAdapter();
   const shell = new FakeShellEnvironmentAdapter();
   shell.launchEnv = { PATH: "/usr/bin", ...options.launchEnv };
   const picker = new FakeFolderPickerAdapter();
@@ -62,6 +69,7 @@ export async function bootSkills(
     overrides: [
       { provide: SHELL_ENVIRONMENT_PORT, useValue: shell },
       { provide: SKILL_DISK_PORT, useValue: disk },
+      { provide: CLAUDE_PLUGINS_PORT, useValue: claudePlugins },
       ...plugin.overrides,
     ],
   });
@@ -73,7 +81,13 @@ export async function bootSkills(
     at: clock.now(),
   });
   await module.get<symbol, RepoRepositoryPort>(REPO_REPOSITORY).save(repo);
-  return { module, disk, queries: module.get(QueryBus), repoId: repo.id };
+  return {
+    module,
+    disk,
+    claudePlugins,
+    queries: module.get(QueryBus),
+    repoId: repo.id,
+  };
 }
 
 export function fakeSkillDiskOf(
@@ -84,4 +98,60 @@ export function fakeSkillDiskOf(
     throw new TypeError("the app does not run the in-memory skill disk");
   }
   return disk;
+}
+
+export interface ClaudePluginOnDisk {
+  key: string;
+  name: string;
+  githubRepository: string | null;
+  skills: readonly string[];
+}
+
+export function installClaudePlugins(
+  adapter: InMemoryClaudePluginsAdapter,
+  {
+    configFolder = `${IN_MEMORY_HOME}/.claude`,
+    plugins,
+  }: { configFolder?: string; plugins: readonly ClaudePluginOnDisk[] },
+): void {
+  const marketplaces: Record<string, unknown> = {};
+  const installed: Record<string, unknown> = {};
+  for (const { key, name, githubRepository, skills } of plugins) {
+    const [, marketplace = ""] = key.split("@");
+    const installPath = `${configFolder}/plugins/cache/${key}`;
+    marketplaces[marketplace] = {
+      source:
+        githubRepository === null
+          ? { source: "directory", path: `/elsewhere/${marketplace}` }
+          : { source: "github", repo: githubRepository },
+    };
+    installed[key] = [{ scope: "user", installPath }];
+    adapter.put(
+      `${installPath}/.claude-plugin/plugin.json`,
+      JSON.stringify({ name }),
+    );
+    for (const skill of skills) {
+      adapter.put(`${installPath}/skills/${skill}/SKILL.md`, "");
+    }
+  }
+  adapter.put(
+    `${configFolder}/plugins/known_marketplaces.json`,
+    JSON.stringify(marketplaces),
+  );
+  adapter.put(
+    `${configFolder}/plugins/installed_plugins.json`,
+    JSON.stringify({ version: 2, plugins: installed }),
+  );
+}
+
+export function enableClaudePlugins(
+  adapter: InMemoryClaudePluginsAdapter,
+  { repoRoot, keys }: { repoRoot: string; keys: readonly string[] },
+): void {
+  adapter.put(
+    `${repoRoot}/.claude/settings.json`,
+    JSON.stringify({
+      enabledPlugins: Object.fromEntries(keys.map((key) => [key, true])),
+    }),
+  );
 }

@@ -1,6 +1,7 @@
 import type {
   ClaudeEffort,
   ClaudeModel,
+  ClaudeVersionedHookEvent,
 } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.types";
 
 export const CLAUDE_EFFORTS: readonly ClaudeEffort[] = [
@@ -19,6 +20,16 @@ export const CLAUDE_EFFORT_SINCE: Readonly<
   high: [2, 1, 38],
   max: [2, 1, 72],
   xhigh: [2, 1, 111],
+};
+
+export const CLAUDE_VERSIONED_HOOK_EVENTS: readonly ClaudeVersionedHookEvent[] =
+  ["UserPromptExpansion", "PostModelSwitch"];
+
+export const CLAUDE_HOOK_EVENT_SINCE: Readonly<
+  Record<ClaudeVersionedHookEvent, readonly [number, number, number]>
+> = {
+  UserPromptExpansion: [2, 1, 116],
+  PostModelSwitch: [2, 1, 251],
 };
 
 export const CLAUDE_HAIKU = "haiku";

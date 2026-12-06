@@ -1,0 +1,21 @@
+# Skill use
+
+Writing down, on this device, each skill a session calls. `SkillUseService` hears `SessionSkillCalledEvent`, which the session module publishes for each **Skill call** its hook reports carry, and appends one line to `skill-uses.jsonl`, next to the host's database: who called it, which skill and at which **Skill level**, in which flow step, repo, task, session and conversation, with which model and effort. Nothing waits for it: the hook report that carried the call answers at once, and a line that cannot be written is logged and lost. `SkillUseLineDomainService` turns a skill use into its line and reads a line back, versioned from its first field, and `SkillUseFilePort` appends a line and reads the complete lines from a byte offset; a line a stop cut short stays a line of its own, which no reader takes for a skill use. `SkillUseUploadService` then sends the shared skill uses to the organisation's server when it offers the `skill-uses` feature, in batches of 500 read from the offset the **Skill use upload** of that organisation reached, which moves only once the server took the batch or refused it as invalid, a refusal it logs and skips. It reads nothing before the sync engine has attached this device to that organisation and moved its tasks under it, which `SyncService.attachedOrganisation` tells, and tries again on `SyncOrganisationAttachedEvent`, so a use is never judged against the organisation its task is about to leave. `SkillUseSharingDomainService` says which uses are shared, and whether each one fits the schema of `@repo/server-contract/shared-skill-use`; a use that does not fit stays on the device with a warning that names it (ADR-0165).
+
+## Language
+
+**Skill use**:
+One call of a skill by a session, as the device records it, with who called it and where (ADR-0165).
+_Avoid_: skill event, usage record, telemetry
+
+**Caller**:
+Who made a session call a skill: a person who typed it, the flow whose step prompt named it, or the agent that called it on its own.
+_Avoid_: source, origin, trigger
+
+**Shared skill use**:
+A skill use of an organisation task, at the organisation or project level, as it leaves the device for that organisation's server (ADR-0165).
+_Avoid_: exported skill use, public skill use
+
+**Skill use upload**:
+How far the device has sent its skill uses to one organisation's server, which only moves forward (ADR-0165).
+_Avoid_: skill use cursor, sync position

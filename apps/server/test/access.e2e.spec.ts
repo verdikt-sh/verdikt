@@ -117,6 +117,7 @@ describe("who may call what on the server", () => {
         },
         body: new File(["{}"], "chunk.gz"),
       }),
+    "skillUses.append": () => anonymous.skillUses.append({ uses: [] }),
   };
 
   it("calls, below, every procedure of the contract that is not public", () => {
