@@ -70,6 +70,93 @@ describe("GetFlowQuery", () => {
     await expect(editUrlOf("personal::solo")).resolves.toBeNull();
   });
 
+  async function detailOf(id: string) {
+    return bed.queries.execute(new GetFlowQuery({ id }));
+  }
+
+  it("shows the problem of a flow whose file is not valid, with its line and the lines around it, in place of its steps", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "typo", text: "effort: high\nstpes:\n  - skill: research\n" },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:typo`);
+
+    expect(flow).toMatchObject({
+      launchable: false,
+      problem: "Line 2: unknown key stpes. Did you mean steps?",
+      steps: [],
+      problemDetail: {
+        reason: "Unknown key `stpes`. Did you mean `steps`?",
+        file: "typo.yaml",
+        place: {
+          line: 2,
+          column: null,
+          excerpt: [
+            { number: 1, text: "effort: high", mark: null },
+            { number: 2, text: "stpes:", mark: { start: 0, end: 5 } },
+            { number: 3, text: "  - skill: research", mark: null },
+          ],
+        },
+      },
+    });
+  });
+
+  it("shows the parser's words for a YAML that is not valid, and only the line in the list", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "broken",
+        text: "steps:\n  - skill: research\n    then: waits: true\n",
+      },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:broken`);
+
+    expect(flow?.problem).toBe("Line 3: the YAML is not valid.");
+    expect(flow?.problemDetail).toMatchObject({
+      reason:
+        "The YAML is not valid: nested mappings are not allowed in compact mappings.",
+      place: { line: 3, column: 11 },
+    });
+  });
+
+  it("shows the problem of a flow whose name has a space, though its steps can be read", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "my flow", text: SHIP },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:my flow`);
+
+    expect(flow?.problemDetail).toEqual({
+      reason:
+        "The name has a space and cannot be typed after /. Rename the file, for instance `my-flow.yaml`.",
+      file: "my flow.yaml",
+      place: null,
+    });
+  });
+
+  it("leaves the problem of a missing skill to its step, with no problem shown in place of the steps", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "ship", text: "steps:\n  - skill: nowhere\n" },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:ship`);
+
+    expect(flow?.problemDetail).toBeNull();
+    expect(flow?.steps.map((step) => step.problem)).toEqual([
+      "Step 1 calls /nowhere, a skill this repo does not have.",
+    ]);
+  });
+
+  it("reads a flow from its .yml file and shows that file", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "ship", text: SHIP, extension: ".yml" },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:ship`);
+
+    expect(flow?.path).toBe(".verdikt/flows/ship.yml");
+  });
+
   it("edits an organisation flow in the repository of the organisation plugin", async () => {
     bed.flowDisk.put(`${PLUGIN_CLONE}/flows`, [{ name: "review", text: SHIP }]);
 

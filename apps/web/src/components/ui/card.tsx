@@ -11,7 +11,7 @@ function Card({
   ...props
 }: React.ComponentProps<"div"> & {
   size?: "default" | "sm" | "list" | "snippet" | "figure" | "tile";
-  tone?: "default" | "warning" | "info" | "code";
+  tone?: "default" | "warning" | "info" | "destructive" | "code";
   edge?: "ring" | "border" | "dashed";
   lift?: "flat" | "raised" | "hover";
 }) {
@@ -24,7 +24,7 @@ function Card({
       data-edge={drawnEdge}
       data-lift={lift}
       className={cn(
-        "group/card data-[edge=border]:border data-[edge=border]:ring-0 data-[edge=dashed]:divide-y data-[edge=dashed]:divide-dashed data-[edge=dashed]:border data-[edge=dashed]:border-dashed data-[edge=dashed]:bg-transparent data-[edge=dashed]:ring-0 data-[tone=code]:bg-code data-[tone=warning]:border-warning/30 data-[tone=warning]:bg-warning/8 data-[tone=warning]:ring-warning/30 data-[tone=info]:border-info/25 data-[tone=info]:bg-info/6 data-[lift=raised]:shadow-md data-[lift=raised]:ring-foreground/15 data-[lift=hover]:shadow-xs data-[lift=hover]:hover:border-foreground/20 data-[lift=hover]:hover:shadow-sm flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 data-[size=list]:divide-y data-[size=list]:rounded-lg data-[size=list]:[--card-spacing:0] data-[size=snippet]:rounded-md data-[size=snippet]:[--card-spacing:0] data-[size=figure]:rounded-[10px] data-[size=figure]:[--card-spacing:0] data-[size=tile]:gap-1 data-[size=tile]:rounded-lg data-[size=tile]:px-3 data-[size=tile]:py-2.5 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        "group/card data-[edge=border]:border data-[edge=border]:ring-0 data-[edge=dashed]:divide-y data-[edge=dashed]:divide-dashed data-[edge=dashed]:border data-[edge=dashed]:border-dashed data-[edge=dashed]:bg-transparent data-[edge=dashed]:ring-0 data-[tone=code]:bg-code data-[tone=warning]:border-warning/30 data-[tone=warning]:bg-warning/8 data-[tone=warning]:ring-warning/30 data-[tone=info]:border-info/25 data-[tone=info]:bg-info/6 data-[tone=destructive]:border-destructive/30 data-[tone=destructive]:bg-destructive/5 data-[tone=destructive]:ring-destructive/30 data-[lift=raised]:shadow-md data-[lift=raised]:ring-foreground/15 data-[lift=hover]:shadow-xs data-[lift=hover]:hover:border-foreground/20 data-[lift=hover]:hover:shadow-sm flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 data-[size=list]:divide-y data-[size=list]:rounded-lg data-[size=list]:[--card-spacing:0] data-[size=snippet]:rounded-md data-[size=snippet]:[--card-spacing:0] data-[size=figure]:rounded-[10px] data-[size=figure]:[--card-spacing:0] data-[size=tile]:gap-1 data-[size=tile]:rounded-lg data-[size=tile]:px-3 data-[size=tile]:py-2.5 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
         className,
       )}
       {...props}

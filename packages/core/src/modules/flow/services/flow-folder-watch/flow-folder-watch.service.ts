@@ -4,7 +4,7 @@ import type {
   FileWatchSignal,
 } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
 import { FileWatcherService } from "@repo/core/modules/file-watcher/file-watcher.service";
-import { FLOW_FILE_EXTENSION } from "@repo/core/modules/flow/domain/flow/flow.catalog";
+import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
@@ -13,7 +13,7 @@ export const ABSENT_FOLDER_RETRY_MS = 2000;
 export type FlowFolderPlan = () => Promise<readonly string[]>;
 
 function isFlowFile(name: string): boolean {
-  return name.endsWith(FLOW_FILE_EXTENSION);
+  return new FlowFileNameVO({ file: name }).extension() !== null;
 }
 
 @Injectable()

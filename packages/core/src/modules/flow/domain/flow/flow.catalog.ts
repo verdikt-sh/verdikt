@@ -4,7 +4,17 @@ export const STEP_DONE_INSTRUCTION = `This session runs a step of a Verdikt flow
 
 export const FLOWS_FOLDER = ".verdikt/flows";
 
-export const FLOW_FILE_EXTENSION = ".yaml";
+export const FLOW_FILE_EXTENSIONS = [".yaml", ".yml"] as const;
+
+export type FlowFileExtension = (typeof FLOW_FILE_EXTENSIONS)[number];
+
+export const EXCERPT_LINES_AROUND = 2;
+
+export const YAML_NOT_VALID = "The YAML is not valid.";
+
+export const NO_STEP = "The flow has no step.";
+
+export const NOT_READ = "The flow could not be read.";
 
 export const PERSONAL_FLOWS_SHOWN = "~/.verdikt/flows/";
 

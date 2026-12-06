@@ -4,7 +4,7 @@ A flow runs Claude Code skills one after another, one per step, in a single sess
 
 ## Where a flow lives
 
-A flow is one YAML file; its file name is its name.
+A flow is one YAML file, ending in `.yaml` or `.yml`; its file name is its name, and cannot hold a space.
 
 | Flow         | File                                   | Shared with                            |
 | ------------ | -------------------------------------- | -------------------------------------- |
@@ -12,7 +12,7 @@ A flow is one YAML file; its file name is its name.
 | Personal     | `~/.verdikt/flows/<name>.yaml`         | only you, in every repo                |
 | Organisation | `flows/<name>.yaml` of the plugin repo | every member, as `/<namespace>:<name>` |
 
-A personal flow wins over a project flow of the same name. Verdikt only reads flows: change one in its file, through a pull request for a shared one. The organisation's plugin repository is set by `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` (see [self-hosting](self-hosting.md)).
+Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow cannot start until you remove one. A personal flow wins over a project flow of the same name. Verdikt only reads flows: change one in its file, through a pull request for a shared one. The organisation's plugin repository is set by `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` (see [self-hosting](self-hosting.md)).
 
 ## Example
 
@@ -37,6 +37,8 @@ steps:
 ```
 
 Every step names a skill the repo offers: a project skill, one of yours, or an organisation skill as `<namespace>:<skill>`. A flow whose step names a missing skill stays listed in the Flows tab with its problem, and cannot start.
+
+A file that is not valid YAML, or holds a key the format does not have (a misspelt `stpes`, say), stays listed with its problem and cannot start. Its page in the Flows tab shows the file, the line and the lines around it, with the faulty part underlined; fix the file and the flow comes back on its own.
 
 ## How a step ends
 

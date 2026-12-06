@@ -59,8 +59,11 @@ export const flowRunChangeSchema = z.strictObject({
   stepStartWaiting: z.boolean(),
 });
 
+export const flowFileExtensionSchema = z.enum([".yaml", ".yml"]);
+
 export const flowEntrySchema = flowSummarySchema.extend({
   chain: z.array(z.string()),
+  extension: flowFileExtensionSchema,
 });
 
 export const flowGroupSchema = z.strictObject({
@@ -92,12 +95,36 @@ export const flowStepSchema = z.strictObject({
   problem: z.string().nullable(),
 });
 
+export const sourceLineSchema = z.strictObject({
+  number: z.number().int().positive(),
+  text: z.string(),
+  mark: z
+    .strictObject({
+      start: z.number().int().nonnegative(),
+      end: z.number().int().nonnegative(),
+    })
+    .nullable(),
+});
+
+export const problemPlaceSchema = z.strictObject({
+  line: z.number().int().positive(),
+  column: z.number().int().positive().nullable(),
+  excerpt: z.array(sourceLineSchema),
+});
+
+export const flowProblemDetailSchema = z.strictObject({
+  reason: z.string(),
+  file: z.string(),
+  place: problemPlaceSchema.nullable(),
+});
+
 export const flowDetailSchema = flowSummarySchema.extend({
   editUrl: z.url().nullable(),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,
   steps: z.array(flowStepSchema),
+  problemDetail: flowProblemDetailSchema.nullable(),
 });
 
 export const flowDetailReadSchema = flowDetailSchema.nullable();
@@ -137,5 +164,9 @@ export type FlowDefaults = z.infer<typeof flowDefaultsSchema>;
 export type FlowDetail = z.infer<typeof flowDetailSchema>;
 export type FlowDetailRead = z.infer<typeof flowDetailReadSchema>;
 export type FlowStep = z.infer<typeof flowStepSchema>;
+export type FlowFileExtension = z.infer<typeof flowFileExtensionSchema>;
+export type SourceLine = z.infer<typeof sourceLineSchema>;
+export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
+export type FlowProblemDetail = z.infer<typeof flowProblemDetailSchema>;
 export type FlowOpened = z.infer<typeof flowOpenedSchema>;
 export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;

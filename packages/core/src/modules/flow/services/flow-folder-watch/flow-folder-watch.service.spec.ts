@@ -59,6 +59,14 @@ describe("FlowFolderWatchService", () => {
     expect(told).toBe(1);
   });
 
+  it("tells who listens when a .yml flow file changes too", async () => {
+    await watches.follow(plan);
+
+    watcher.write(`${PROJECT_FLOWS}/ship.yml`);
+
+    expect(told).toBe(1);
+  });
+
   it("checks a folder that does not exist yet again on a timer, without asking the plan again nor telling anyone while it is still missing", async () => {
     watcher.absent.add(PERSONAL_FLOWS);
     await watches.follow(plan);

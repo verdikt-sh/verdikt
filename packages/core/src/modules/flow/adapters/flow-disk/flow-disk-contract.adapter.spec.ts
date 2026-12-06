@@ -5,7 +5,7 @@ import { join } from "node:path";
 import {
   FAKE_HOME,
   FakeFlowDiskAdapter,
-  type FlowText,
+  type FlowTextInput,
 } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import type { FlowDiskPort } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
@@ -16,7 +16,10 @@ interface Disk {
   port: FlowDiskPort;
   root: string;
   home: string;
-  write: (flowsFolder: string, files: readonly FlowText[]) => Promise<void>;
+  write: (
+    flowsFolder: string,
+    files: readonly FlowTextInput[],
+  ) => Promise<void>;
   close: () => Promise<void>;
 }
 
@@ -28,8 +31,8 @@ async function realDisk(): Promise<Disk> {
     home: process.env.HOME ?? "",
     write: async (flowsFolder, files) => {
       await mkdir(flowsFolder, { recursive: true });
-      for (const { name, text } of files) {
-        await writeFile(join(flowsFolder, `${name}.yaml`), text);
+      for (const { name, text, extension = ".yaml" } of files) {
+        await writeFile(join(flowsFolder, `${name}${extension}`), text);
       }
     },
     close: () => rm(root, { recursive: true, force: true }),
@@ -60,6 +63,24 @@ const SHIP_FEATURE = [
   "    effort: high",
   "  - skill: implement",
   "  - bash: pnpm test",
+  "",
+].join("\n");
+
+const BROKEN = [
+  "description: Research, then build",
+  "steps:",
+  "  - skill: research",
+  "    transition: waits: true",
+  "  - skill: implement",
+  "",
+].join("\n");
+
+const TYPO = [
+  "description: Research, then build",
+  "effort: high",
+  "stpes:",
+  "  - skill: research",
+  "  - skill: implement",
   "",
 ].join("\n");
 
@@ -94,6 +115,7 @@ describe.each([
     await expect(disk.port.files(flows)).resolves.toEqual([
       {
         name: "ship-feature",
+        file: "ship-feature.yaml",
         problem: null,
         definition: {
           description: "From research to a reviewed change",
@@ -122,16 +144,103 @@ describe.each([
     ]);
   });
 
-  it("reports a flow whose YAML is not valid instead of failing", async () => {
+  it("reports a flow whose YAML is not valid instead of failing, with the parser's words, its line and the lines around it", async () => {
     const flows = join(disk.root, "flows");
-    await disk.write(flows, [{ name: "broken", text: "steps: [\n  - skill" }]);
+    await disk.write(flows, [{ name: "broken", text: BROKEN }]);
 
     await expect(disk.port.files(flows)).resolves.toEqual([
-      { name: "broken", definition: null, problem: "The YAML is not valid." },
+      {
+        name: "broken",
+        file: "broken.yaml",
+        definition: null,
+        problem: {
+          reason: "The YAML is not valid.",
+          cause: "nested mappings are not allowed in compact mappings",
+          place: {
+            line: 4,
+            column: 17,
+            excerpt: [
+              { number: 2, text: "steps:", mark: null },
+              { number: 3, text: "  - skill: research", mark: null },
+              {
+                number: 4,
+                text: "    transition: waits: true",
+                mark: { start: 16, end: 27 },
+              },
+              { number: 5, text: "  - skill: implement", mark: null },
+            ],
+          },
+          step: null,
+        },
+      },
     ]);
   });
 
-  it("reports a flow that does not follow the shape, with where", async () => {
+  it("names an unknown key of a flow with the closest known key, and marks it", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [{ name: "typo", text: TYPO }]);
+
+    await expect(disk.port.files(flows)).resolves.toEqual([
+      {
+        name: "typo",
+        file: "typo.yaml",
+        definition: null,
+        problem: {
+          reason: "Unknown key `stpes`. Did you mean `steps`?",
+          cause: null,
+          place: {
+            line: 3,
+            column: null,
+            excerpt: [
+              {
+                number: 1,
+                text: "description: Research, then build",
+                mark: null,
+              },
+              { number: 2, text: "effort: high", mark: null },
+              { number: 3, text: "stpes:", mark: { start: 0, end: 5 } },
+              { number: 4, text: "  - skill: research", mark: null },
+              { number: 5, text: "  - skill: implement", mark: null },
+            ],
+          },
+          step: null,
+        },
+      },
+    ]);
+  });
+
+  it("names an unknown key of a step with the closest key a step knows", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "odd",
+        text: "steps:\n  - skill: research\n    thne: goes-on\n",
+      },
+    ]);
+
+    const [file] = await disk.port.files(flows);
+
+    expect(file?.problem?.reason).toBe(
+      "Unknown key `thne`. Did you mean `then`?",
+    );
+    expect(file?.problem?.place?.line).toBe(3);
+  });
+
+  it("names an unknown key with no known key close to it, without a guess", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "odd",
+        text: "audience: everyone\nsteps:\n  - skill: research\n",
+      },
+    ]);
+
+    const [file] = await disk.port.files(flows);
+
+    expect(file?.problem?.reason).toBe("Unknown key `audience`.");
+  });
+
+  it("reports a flow that does not follow the shape, with where and its line", async () => {
     const flows = join(disk.root, "flows");
     await disk.write(flows, [
       {
@@ -143,7 +252,42 @@ describe.each([
     const [file] = await disk.port.files(flows);
 
     expect(file?.definition).toBeNull();
-    expect(file?.problem).toMatch(/^The flow is not valid at steps\.0\.then:/u);
+    expect(file?.problem?.reason).toMatch(
+      /^The flow is not valid at steps\.0\.then:/u,
+    );
+    expect(file?.problem?.place?.line).toBe(3);
+  });
+
+  it("reads a .yml file like a .yaml one, and keeps its file name", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "ship",
+        text: "steps:\n  - skill: research\n",
+        extension: ".yml",
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+
+    expect(
+      files.map(({ name, file, problem }) => ({ name, file, problem })),
+    ).toEqual([{ name: "ship", file: "ship.yml", problem: null }]);
+  });
+
+  it("reads both files when a flow has a .yaml and a .yml one", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      { name: "review", text: "steps: []\n" },
+      { name: "review", text: "steps: []\n", extension: ".yml" },
+    ]);
+
+    const files = await disk.port.files(flows);
+
+    expect(files.map((file) => file.file).toSorted()).toEqual([
+      "review.yaml",
+      "review.yml",
+    ]);
   });
 
   it("reads an empty file as a flow with no step", async () => {
@@ -153,6 +297,7 @@ describe.each([
     await expect(disk.port.files(flows)).resolves.toEqual([
       {
         name: "empty",
+        file: "empty.yaml",
         problem: null,
         definition: {
           description: null,
@@ -181,15 +326,18 @@ describe("FsFlowDiskAdapter on a real disk", () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  it("reads only the .yaml files of the folder", async () => {
+  it("reads only the .yaml and .yml files of the folder", async () => {
     await mkdir(root, { recursive: true });
     await writeFile(join(root, "notes.md"), "Not a flow.\n");
-    await writeFile(join(root, "ship.yml"), "steps: []\n");
+    await writeFile(join(root, "review.yml"), "steps: []\n");
     await writeFile(join(root, "ship.yaml"), "steps: []\n");
 
     const files = await port.files(root);
 
-    expect(files.map((file) => file.name)).toEqual(["ship"]);
+    expect(files.map((file) => file.file).toSorted()).toEqual([
+      "review.yml",
+      "ship.yaml",
+    ]);
     expect(logger.entries).toEqual([]);
   });
 

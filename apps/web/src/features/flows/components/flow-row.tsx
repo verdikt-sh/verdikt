@@ -3,6 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { Fragment } from "react";
 
+import { Badge } from "~/components/ui/badge";
+
 export function FlowRow({ flow }: { flow: FlowEntry }) {
   return (
     <li>
@@ -11,7 +13,10 @@ export function FlowRow({ flow }: { flow: FlowEntry }) {
         params={{ flowId: flow.id }}
         className="grid h-10 grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-4 border-b px-4 text-item outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
       >
-        <span className="truncate font-mono">{flow.token}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate font-mono">{flow.token}</span>
+          {flow.extension === ".yml" && <Badge variant="file">.yml</Badge>}
+        </span>
         <span
           className={
             flow.problem === null
