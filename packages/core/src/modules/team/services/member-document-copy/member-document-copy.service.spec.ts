@@ -31,6 +31,7 @@ import {
 } from "@repo/core/modules/team/services/member-document-copy/member-document-copy.service";
 import { MemberDocumentService } from "@repo/core/modules/team/services/member-document/member-document.service";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
+import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import {
   bootTeam,
   connectTeam,
@@ -293,7 +294,9 @@ describe("MemberDocumentCopyService", () => {
     await keep(4);
     const passes = vi.spyOn(copyRows, "findStale");
 
-    bed.module.get(EventBus).publish(new ServerStateChangedEvent(true));
+    bed.module
+      .get(EventBus)
+      .publish(new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, true));
 
     await vi.waitFor(async () => {
       await expect(rowTasks()).resolves.toEqual([]);
@@ -418,8 +421,8 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
       index === 3 ? { contentHash: "f".repeat(64) } : {},
     );
     const readDocument = bed.server.readDocument.bind(bed.server);
-    vi.spyOn(bed.server, "readDocument").mockImplementation(async (id) =>
-      id === documents[1]?.id ? null : readDocument(id),
+    vi.spyOn(bed.server, "readDocument").mockImplementation(async (input) =>
+      input.id === documents[1]?.id ? null : readDocument(input),
     );
 
     await pull(documents);
@@ -554,11 +557,11 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
   it("skips a document the server refuses for another reason, and copies the others", async () => {
     const documents = await shelve(2);
     const readDocument = bed.server.readDocument.bind(bed.server);
-    vi.spyOn(bed.server, "readDocument").mockImplementation(async (id) => {
-      if (id === documents[0]?.id) {
+    vi.spyOn(bed.server, "readDocument").mockImplementation(async (input) => {
+      if (input.id === documents[0]?.id) {
         throw new Error("the answer could not be parsed");
       }
-      return readDocument(id);
+      return readDocument(input);
     });
 
     await pull(documents);
@@ -736,7 +739,10 @@ describe("MemberDocumentCopyService, copying many documents to the disk of this 
     for (let index = 1; index <= count; index += 1) {
       const bytes = new TextEncoder().encode(`# Document ${String(index)}\n`);
       const contentHash = createHash("sha256").update(bytes).digest("hex");
-      await bed.server.putDocument({ hash: contentHash, bytes });
+      await bed.server.putDocument({
+        orgId: CONNECTED_ORGANISATION_ID,
+        upload: { hash: contentHash, bytes },
+      });
       const document = theirDocument(index, {
         path: `docs/doc-${String(index)}.md`,
         contentHash,
@@ -749,7 +755,10 @@ describe("MemberDocumentCopyService, copying many documents to the disk of this 
         args: { ...row, ...document },
       });
     }
-    await bed.server.pushMutations({ clientId: randomUUID(), mutations });
+    await bed.server.pushMutations({
+      orgId: CONNECTED_ORGANISATION_ID,
+      batch: { clientId: randomUUID(), mutations },
+    });
     return documents;
   }
 

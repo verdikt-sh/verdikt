@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { SyncOutbox, SyncWriter } from "@repo/core/libs/sync/sync-outbox";
+import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
 import {
   TASK_DB,
   type TaskDb,
@@ -60,18 +60,17 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
 
   public async open(orgId: string): Promise<void> {
     await this.db
-      .deleteFrom("task_outbox_target")
-      .where("org_id", "<>", orgId)
-      .execute();
-    await this.db
       .insertInto("task_outbox_target")
       .values({ org_id: orgId })
       .onConflict((conflict) => conflict.column("org_id").doNothing())
       .execute();
   }
 
-  public async close(): Promise<void> {
-    await this.db.deleteFrom("task_outbox_target").execute();
+  public async close(orgId: string): Promise<void> {
+    await this.db
+      .deleteFrom("task_outbox_target")
+      .where("org_id", "=", orgId)
+      .execute();
   }
 
   public async waiting(orgId: string): Promise<number> {
@@ -81,38 +80,6 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
       .where("org_id", "=", orgId)
       .executeTakeFirstOrThrow();
     return Number(row.waiting);
-  }
-
-  public async restamp(
-    { orgId, owner }: SyncWriter,
-    limit: number,
-  ): Promise<boolean> {
-    await this.db
-      .updateTable("task")
-      .set({ org_id: orgId, owner })
-      .where("id", "in", (eb) =>
-        eb
-          .selectFrom("task")
-          .select("id")
-          .where((where) =>
-            where.or([
-              where("org_id", "<>", orgId),
-              where("owner", "<>", owner),
-            ]),
-          )
-          .orderBy("id")
-          .limit(limit),
-      )
-      .execute();
-    const left = await this.db
-      .selectFrom("task")
-      .select("id")
-      .where((where) =>
-        where.or([where("org_id", "<>", orgId), where("owner", "<>", owner)]),
-      )
-      .limit(1)
-      .executeTakeFirst();
-    return left !== undefined;
   }
 
   public async uploadPage({

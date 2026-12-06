@@ -67,7 +67,7 @@ export class SkillService {
   }
 
   private async organisationFiles(): Promise<OrganisationSkillFiles | null> {
-    const plugin = await this.plugins.folder();
+    const plugin = await this.plugins.currentFolder();
     return plugin === null
       ? null
       : {

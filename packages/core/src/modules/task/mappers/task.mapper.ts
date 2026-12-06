@@ -38,6 +38,7 @@ export interface RemoteTaskRow {
 }
 
 export interface TaskSurroundings {
+  orgId: string | null;
   worktree: WorktreeView;
   sessions: readonly SessionView[];
 }
@@ -82,10 +83,11 @@ export class TaskMapper implements PersistenceMapper<TaskAggregate, TaskTable> {
 
   public toResponse(
     task: TaskAggregate,
-    { worktree, sessions }: TaskSurroundings,
+    { orgId, worktree, sessions }: TaskSurroundings,
   ): TaskResponseDto {
     return {
       id: task.id,
+      orgId,
       title: task.title,
       pinned: task.pinned,
       sessions: this.sessionsOf(sessions),
@@ -99,10 +101,11 @@ export class TaskMapper implements PersistenceMapper<TaskAggregate, TaskTable> {
 
   public toPickedUpResponse(
     task: PickedUpTaskAggregate,
-    { worktree, sessions }: TaskSurroundings,
+    { orgId, worktree, sessions }: TaskSurroundings,
   ): TaskResponseDto {
     return {
       id: task.taskId,
+      orgId,
       title: task.title,
       pinned: false,
       sessions: this.sessionsOf(sessions),

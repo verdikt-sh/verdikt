@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { TestingModule } from "@nestjs/testing";
+import { FAKE_ORGANISATION_ID } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/member-directory/member-directory-changed.event";
 import { MemberService } from "@repo/core/modules/server/services/member/member.service";
@@ -14,6 +15,8 @@ import {
 } from "@repo/core/test-utils/server-service-testing";
 import { StubCipher } from "@repo/core/test-utils/server-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const ORG = FAKE_ORGANISATION_ID;
 
 function member(
   id: string,
@@ -40,7 +43,10 @@ function numbering(booted: BootedServer): (next: number) => Promise<unknown> {
   );
   return (next) => {
     current = next;
-    return booted.service.pullChanges({ after: 0, limit: 10 });
+    return booted.service.pullChanges({
+      orgId: ORG,
+      window: { after: 0, limit: 10 },
+    });
   };
 }
 
@@ -85,7 +91,7 @@ describe("MemberDirectoryService, through ServerService", () => {
       expect(asked).toHaveBeenCalledTimes(1);
     });
     await vi.waitFor(async () => {
-      await expect(booted.service.members()).resolves.toHaveLength(2);
+      await expect(booted.service.members(ORG)).resolves.toHaveLength(2);
     });
     asked.mockClear();
     return booted;
@@ -95,9 +101,9 @@ describe("MemberDirectoryService, through ServerService", () => {
     const { service, server } = await boot();
     const asked = vi.spyOn(server, "listMemberDirectory");
 
-    await expect(service.memberNames()).resolves.toEqual(new Map());
-    await expect(service.members()).resolves.toEqual([]);
-    await service.learnMembers(new Set(["ada"]));
+    await expect(service.memberNames(ORG)).resolves.toEqual(new Map());
+    await expect(service.members(ORG)).resolves.toEqual([]);
+    await service.learnMembers({ orgId: ORG, owners: new Set(["ada"]) });
 
     expect(asked).not.toHaveBeenCalled();
   });
@@ -106,14 +112,14 @@ describe("MemberDirectoryService, through ServerService", () => {
     const { service, server } = await connected();
     const asked = vi.spyOn(server, "listMemberDirectory");
 
-    await service.check();
-    await service.check();
+    await service.check(ORG);
+    await service.check(ORG);
 
-    await expect(service.members()).resolves.toEqual([
+    await expect(service.members(ORG)).resolves.toEqual([
       { id: "ada", name: "Ada" },
       { id: "alan", name: "Alan" },
     ]);
-    await expect(service.memberNames()).resolves.toEqual(
+    await expect(service.memberNames(ORG)).resolves.toEqual(
       new Map([
         ["ada", "Ada"],
         ["alan", "Alan"],
@@ -127,15 +133,24 @@ describe("MemberDirectoryService, through ServerService", () => {
     const asked = vi.spyOn(server, "listMemberDirectory");
     await script({ members: [...ADA, ...ALAN, ...member("grace", "Grace")] });
 
-    await service.learnMembers(new Set(["ada", "alan"]));
+    await service.learnMembers({
+      orgId: ORG,
+      owners: new Set(["ada", "alan"]),
+    });
     expect(asked).not.toHaveBeenCalled();
 
-    await service.learnMembers(new Set(["ada", "grace", "ghost"]));
-    await service.learnMembers(new Set(["ghost"]));
-    await service.learnMembers(new Set(["grace", "ghost"]));
+    await service.learnMembers({
+      orgId: ORG,
+      owners: new Set(["ada", "grace", "ghost"]),
+    });
+    await service.learnMembers({ orgId: ORG, owners: new Set(["ghost"]) });
+    await service.learnMembers({
+      orgId: ORG,
+      owners: new Set(["grace", "ghost"]),
+    });
 
     expect(asked).toHaveBeenCalledTimes(1);
-    await expect(service.memberNames()).resolves.toEqual(
+    await expect(service.memberNames(ORG)).resolves.toEqual(
       new Map([
         ["ada", "Ada"],
         ["alan", "Alan"],
@@ -148,12 +163,12 @@ describe("MemberDirectoryService, through ServerService", () => {
     const { service } = await connected();
     await script({ members: ALAN });
 
-    await service.learnMembers(new Set(["ghost"]));
+    await service.learnMembers({ orgId: ORG, owners: new Set(["ghost"]) });
 
-    await expect(service.members()).resolves.toEqual([
+    await expect(service.members(ORG)).resolves.toEqual([
       { id: "alan", name: "Alan" },
     ]);
-    await expect(service.memberNames()).resolves.toEqual(
+    await expect(service.memberNames(ORG)).resolves.toEqual(
       new Map([
         ["alan", "Alan"],
         ["ada", "Ada"],
@@ -168,11 +183,11 @@ describe("MemberDirectoryService, through ServerService", () => {
       .mockResolvedValue({ ok: false, failure: "unreachable" });
 
     await expect(
-      service.learnMembers(new Set(["ghost"])),
+      service.learnMembers({ orgId: ORG, owners: new Set(["ghost"]) }),
     ).resolves.toBeUndefined();
 
     expect(asked).toHaveBeenCalledTimes(1);
-    await expect(service.members()).resolves.toHaveLength(2);
+    await expect(service.members(ORG)).resolves.toHaveLength(2);
   });
 
   it("asks again for an owner it could not learn while the server was unreachable", async () => {
@@ -182,11 +197,11 @@ describe("MemberDirectoryService, through ServerService", () => {
       .mockResolvedValueOnce({ ok: false, failure: "unreachable" });
     await script({ members: [...ADA, ...ALAN, ...member("grace", "Grace")] });
 
-    await service.learnMembers(new Set(["grace"]));
-    await service.learnMembers(new Set(["grace"]));
+    await service.learnMembers({ orgId: ORG, owners: new Set(["grace"]) });
+    await service.learnMembers({ orgId: ORG, owners: new Set(["grace"]) });
 
     expect(asked).toHaveBeenCalledTimes(2);
-    await expect(service.memberNames()).resolves.toEqual(
+    await expect(service.memberNames(ORG)).resolves.toEqual(
       new Map([
         ["ada", "Ada"],
         ["alan", "Alan"],
@@ -204,15 +219,15 @@ describe("MemberDirectoryService, through ServerService", () => {
     await vi.waitFor(() => {
       expect(asked).toHaveBeenCalledTimes(1);
     });
-    await expect(booted.service.members()).resolves.toEqual([]);
+    await expect(booted.service.members(ORG)).resolves.toEqual([]);
 
     await script({ members: [...ADA, ...ALAN], answers: "unreachable" });
-    await booted.service.check();
+    await booted.service.check(ORG);
     await script({ members: [...ADA, ...ALAN] });
-    await booted.service.check();
+    await booted.service.check(ORG);
 
     await vi.waitFor(async () => {
-      await expect(booted.service.members()).resolves.toHaveLength(2);
+      await expect(booted.service.members(ORG)).resolves.toHaveLength(2);
     });
   });
 
@@ -225,11 +240,11 @@ describe("MemberDirectoryService, through ServerService", () => {
       }
     });
 
-    await service.learnMembers(new Set(["ghost"]));
+    await service.learnMembers({ orgId: ORG, owners: new Set(["ghost"]) });
     expect(heard).toEqual([]);
 
     await script({ members: [...ADA, ...ALAN, ...member("grace", "Grace")] });
-    await service.learnMembers(new Set(["grace"]));
+    await service.learnMembers({ orgId: ORG, owners: new Set(["grace"]) });
 
     expect(heard).toHaveLength(1);
   });
@@ -246,7 +261,7 @@ describe("MemberDirectoryService, through ServerService", () => {
 
     await pulledWith(5);
     expect(asked).toHaveBeenCalledTimes(1);
-    await expect(booted.service.memberNames()).resolves.toEqual(
+    await expect(booted.service.memberNames(ORG)).resolves.toEqual(
       new Map([
         ["ada", "Ada Lovelace"],
         ["alan", "Alan"],
@@ -258,9 +273,9 @@ describe("MemberDirectoryService, through ServerService", () => {
     await script({ members: [...ADA, ...member("alex", "Alex")] });
     const { module, service } = await connected();
 
-    await module.get(MemberService).rename("Alex Martin");
+    await module.get(MemberService).rename({ orgId: ORG, name: "Alex Martin" });
 
-    await expect(service.memberNames()).resolves.toEqual(
+    await expect(service.memberNames(ORG)).resolves.toEqual(
       new Map([
         ["ada", "Ada"],
         ["alex", "Alex Martin"],

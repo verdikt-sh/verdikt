@@ -36,7 +36,7 @@ const POINTS: { icon: ReactNode; text: string }[] = [
         className={`${ICON} text-muted-foreground`}
       />
     ),
-    text: "Board, Copy link and your colleagues' tasks are hidden until you connect again.",
+    text: "Board and Copy link are hidden until you connect again.",
   },
   {
     icon: (
@@ -84,7 +84,8 @@ export function DisconnectDialog({
             Disconnect from {organisation}?
           </DialogTitle>
           <DialogDescription scale="dialog">
-            Verdikt goes back to solo mode on this device.
+            Your tasks in {organisation} come back to Personal. Tasks and
+            documents of other members are removed from this device.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>

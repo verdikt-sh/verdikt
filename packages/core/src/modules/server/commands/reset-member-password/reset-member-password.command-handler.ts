@@ -12,6 +12,6 @@ export class ResetMemberPasswordCommandHandler implements ICommandHandler<ResetM
   public execute({
     props,
   }: ResetMemberPasswordCommand): Promise<ResetMemberPasswordResponseDto> {
-    return this.members.resetPassword(props.memberId);
+    return this.members.resetPassword(props);
   }
 }

@@ -8,7 +8,7 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 export class CheckServerCommandHandler implements ICommandHandler<CheckServerCommand> {
   public constructor(private readonly server: ServerService) {}
 
-  public async execute(_command: CheckServerCommand): Promise<void> {
-    await this.server.check();
+  public async execute({ props }: CheckServerCommand): Promise<void> {
+    await this.server.check(props.orgId);
   }
 }

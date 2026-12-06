@@ -21,7 +21,10 @@ vi.mock("~/lib/host", async () => {
   const client = {
     team: { documentPath: () => Promise.resolve({ path: null }) },
     task: { list: () => new Promise(() => undefined) },
-    server: { get: () => Promise.resolve({ connection: null }) },
+    server: { get: () => Promise.resolve({ connections: [] }) },
+    preference: {
+      get: () => Promise.resolve({ currentOrganisation: null }),
+    },
     document: {
       list: () => new Promise(() => undefined),
       readFile: (input: { path: string }) => host.readFile(input),

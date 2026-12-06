@@ -25,13 +25,18 @@ import { withApp } from "./launch-app.js";
 import { writeTaskDocument } from "./reader-screen.js";
 import {
   connectTo,
+  ORGANIZATION,
   type RealServer,
   useRealPostgres,
   withRealServer,
 } from "./real-server.js";
 import { homeOf } from "./script-tasks.js";
 import { seedArchivedTasks } from "./seed-tasks.js";
-import { openApp, openOrganization } from "./server-screen.js";
+import {
+  moveToOrganization,
+  openApp,
+  openOrganization,
+} from "./server-screen.js";
 import {
   argumentAfter,
   nextClaudeStart,
@@ -73,7 +78,7 @@ test.afterEach(() => {
   cleanCreatedTasks();
 });
 
-test("tasks and comments written solo go up under the organisation's ids, keeping their own, and nothing private goes with them but the author's own copy of the conversation", async () => {
+test("a task and its comments written solo and moved into the organisation go up under its ids, keeping their own, and nothing private goes with them but the author's own copy of the conversation", async () => {
   test.setTimeout(UPLOADS_A_LOT);
   await withRealServer(async (server) => {
     const ownerToken = await server.createOwner(OWNER);
@@ -118,6 +123,10 @@ test("tasks and comments written solo go up under the organisation's ids, keepin
           page.getByLabel("Organization", { exact: true }),
         ).toBeVisible();
         await leaveSettings(page);
+        await moveToOrganization(page, {
+          title: TITLE,
+          organization: ORGANIZATION,
+        });
         const other = await createTask(app, page, OTHER_TITLE);
         await expect(syncStatus(page)).toHaveText("Synced");
         await keepConversation(page, { server, created, conversation });
@@ -232,7 +241,7 @@ function hashOf(file: string): string {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
-test("the documents of a task go up with it, their content kept by its hash, and no other file of the task folder or the repository", async () => {
+test("the documents of a task moved into the organisation go up with it, their content kept by its hash, and no other file of the task folder or the repository", async () => {
   test.setTimeout(UPLOADS_A_LOT);
   await withRealServer(async (server) => {
     await server.createOwner(OWNER);
@@ -250,23 +259,19 @@ test("the documents of a task go up with it, their content kept by its hash, and
         writeFileSync(join(task.worktree, "draft.md"), IN_THE_REPO);
 
         await openOrganization(app, page);
-        await expect(
-          page.getByRole("note", {
-            name: "Connecting shares what is already on this device",
-          }),
-        ).toContainText("3 documents");
         await connectTo(page, server, OWNER);
         await expect(
           page.getByLabel("Organization", { exact: true }),
         ).toBeVisible();
         await leaveSettings(page);
         await expect(syncStatus(page)).toHaveText("Synced");
-        await expect(
-          page
-            .getByRole("region", { name: "Notifications" })
-            .getByRole("listitem")
-            .filter({ hasText: "Everything is on the server" }),
-        ).toContainText("3 documents");
+        await moveToOrganization(page, {
+          title: TITLE,
+          organization: ORGANIZATION,
+        });
+        await expect
+          .poll(async () => rowsOf(await server.dump(), "document").length)
+          .toBe(DOCUMENTS.length);
         return {
           created: task,
           hashes: DOCUMENTS.map((name) =>
@@ -313,9 +318,14 @@ test("an upload cut by a quit resumes where it stopped at the next launch, and s
     await withApp(userData, async (app) => {
       await openApp(app, "light");
     });
+    const organisation = await server.dump();
     const seeded = seedArchivedTasks(userData, {
       count: SEEDED,
       titleOf: (index) => `Archived task ${String(index + 1)}`,
+      writtenIn: {
+        orgId: organisationOf(organisation),
+        owner: memberOf(organisation, OWNER.email),
+      },
     });
 
     await withApp(userData, async (app) => {

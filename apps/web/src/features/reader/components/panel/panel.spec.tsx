@@ -63,7 +63,10 @@ vi.mock("~/lib/host", async () => {
   const client = {
     comment: { listUnread: () => new Promise(() => undefined) },
     team: { documentPath: () => Promise.resolve({ path: null }) },
-    server: { get: () => Promise.resolve({ connection: null }) },
+    server: { get: () => Promise.resolve({ connections: [] }) },
+    preference: {
+      get: () => Promise.resolve({ currentOrganisation: null }),
+    },
     task: {
       list: () => new Promise(() => undefined),
       create: () => new Promise(() => undefined),
@@ -121,6 +124,7 @@ const NOW = "2026-11-15T10:00:00.000Z";
 const TASK: Task = {
   id: TASK_ID,
   title: "Fix the login",
+  orgId: null,
   pinned: false,
   pickedUp: null,
   sessions: [],

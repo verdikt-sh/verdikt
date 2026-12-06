@@ -37,6 +37,7 @@ import {
   SessionOffException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type {
+  SessionConversation,
   SessionEffort,
   SessionExit,
   SessionPermissionMode,
@@ -200,6 +201,10 @@ export class SessionService implements OnApplicationBootstrap {
     return this.views.countsFor(taskIds);
   }
 
+  public conversationsOf(taskId: string): Promise<SessionConversation[]> {
+    return this.conversations.conversationsOf(taskId);
+  }
+
   public firstPromptOf(taskId: string): Promise<string | null> {
     return this.prompts.firstPromptOf(taskId);
   }
@@ -335,7 +340,7 @@ export class SessionService implements OnApplicationBootstrap {
         taskId: session.taskId,
         stepIndex: session.stepIndex,
       }),
-      this.plugins.folder(),
+      this.plugins.currentFolder(),
     ]);
     return {
       taskId: session.taskId,

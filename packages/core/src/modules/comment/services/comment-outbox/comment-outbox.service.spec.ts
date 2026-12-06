@@ -6,10 +6,7 @@ import {
   COMMENT_THREAD_REPOSITORY,
   type CommentThreadRepositoryPort,
 } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
-import {
-  COMMENT_DB,
-  type CommentDb,
-} from "@repo/core/modules/comment/database/comment.tables";
+import { COMMENT_DB } from "@repo/core/modules/comment/database/comment.tables";
 import { CommentThreadAggregate } from "@repo/core/modules/comment/domain/comment-thread/comment-thread.aggregate";
 import { CommentOutboxQueueService } from "@repo/core/modules/comment/services/comment-outbox-queue/comment-outbox-queue.service";
 import { CommentOutboxService } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.service";
@@ -77,7 +74,6 @@ describe("CommentOutboxService", () => {
   let outbox: CommentOutboxService;
   let threadOutbox: CommentThreadOutboxService;
   let threads: CommentThreadRepositoryPort;
-  let db: CommentDb;
 
   beforeEach(async () => {
     const database = await startDatabaseUnderTest("sqlite");
@@ -91,44 +87,10 @@ describe("CommentOutboxService", () => {
     threads = module.get<symbol, CommentThreadRepositoryPort>(
       COMMENT_THREAD_REPOSITORY,
     );
-    db = module.get<symbol, CommentDb>(COMMENT_DB);
   });
 
   afterEach(async () => {
     await module.close();
-  });
-
-  it("restamps the comments by pages, keeping their ids and their dates, and leaves their threads to the thread outbox", async () => {
-    await threads.save([opened(), opened(), opened()]);
-    const before = await db
-      .selectFrom("comment")
-      .select(["id", "updated_at"])
-      .orderBy("id")
-      .execute();
-
-    await expect(outbox.restamp(ORGANISATION, 2)).resolves.toBe(true);
-    await expect(outbox.restamp(ORGANISATION, 2)).resolves.toBe(false);
-
-    await expect(
-      db
-        .selectFrom("comment")
-        .select(["id", "updated_at", "org_id", "owner"])
-        .orderBy("id")
-        .execute(),
-    ).resolves.toEqual(
-      before.map((row) => ({
-        ...row,
-        org_id: ORGANISATION.orgId,
-        owner: ORGANISATION.owner,
-      })),
-    );
-    await expect(
-      db.selectFrom("comment_thread").select("org_id").execute(),
-    ).resolves.toEqual([
-      { org_id: LOCAL.orgId },
-      { org_id: LOCAL.orgId },
-      { org_id: LOCAL.orgId },
-    ]);
   });
 
   describe("first upload and outbox", () => {

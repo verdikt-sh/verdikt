@@ -5,6 +5,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { InviteDialog } from "~/features/settings/components/invite-dialog";
 
+const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
+
 const LINK = {
   id: "invitation-1",
   url: "https://verdikt.northwind.dev/invite/k7Qm2x9RtVbA4nLp",
@@ -21,9 +23,12 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     server: {
-      get: () => Promise.resolve({ connection: null }),
+      get: () => Promise.resolve({ connections: [] }),
       createInvitationLink: () => host.createInvitationLink(),
       revokeAccessLink: (input: unknown) => host.revokeAccessLink(input),
+    },
+    preference: {
+      get: () => Promise.resolve({ currentOrganisation: null }),
     },
     sync: { mode: () => Promise.resolve("solo") },
   };
@@ -57,6 +62,7 @@ function renderDialog(opener: HTMLElement | null = null) {
   const view = render(
     <QueryClientProvider client={queryClient}>
       <InviteDialog
+        orgId={NORTHWIND}
         values={{ organisation: "Northwind", server: "verdikt.northwind.dev" }}
         opener={opener}
         onClose={onClose}
@@ -118,6 +124,7 @@ it("revokes the link when it closes without copying", async () => {
 
   await waitFor(() => {
     expect(host.revokeAccessLink).toHaveBeenCalledExactlyOnceWith({
+      orgId: NORTHWIND,
       linkId: LINK.id,
     });
   });

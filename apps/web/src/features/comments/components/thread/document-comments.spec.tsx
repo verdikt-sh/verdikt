@@ -70,7 +70,7 @@ vi.mock("~/lib/host", async () => {
       markRead: (input: unknown) => host.markRead(input),
       markUnread: (input: unknown) => host.markUnread(input),
     },
-    sync: { mode: () => host.pending() },
+    server: { get: () => host.pending() },
   };
   return {
     orpc: createTanstackQueryUtils(client as never),

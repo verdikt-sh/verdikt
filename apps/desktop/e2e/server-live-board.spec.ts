@@ -104,17 +104,17 @@ test("on a real server, the Board lists me first then the colleague by last chan
 
     await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
       const samPage = await openApp(sam, "light");
+      await connectAs(sam, samPage, server, MEMBER);
       const older = await createTask(sam, samPage, OLDER_TITLE);
       const shared = await createTask(sam, samPage, TITLE);
-      await connectAs(sam, samPage, server, MEMBER);
       await firstShareDone(server, [older.taskId, shared.taskId]);
       writeTaskDocument(shared.taskFolder, "plan.md", PLAN);
       await sharedDocumentOf(server, shared.taskId, "plan.md");
 
       await withApp(test.info().outputPath("me", "user-data"), async (me) => {
         const page = await openApp(me, "light");
-        const mine = await createTask(me, page, MY_TITLE);
         await connectAs(me, page, server, OWNER);
+        const mine = await createTask(me, page, MY_TITLE);
         await openSessionView(page, mine, MY_TITLE);
 
         await openBoard(page);

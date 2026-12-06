@@ -20,6 +20,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
@@ -134,7 +135,9 @@ describe("the team over the host router", () => {
   async function connect(): Promise<void> {
     await client.server.connect(CONNECT);
     await vi.waitFor(async () => {
-      expect(await app.get(ServerService).members()).toHaveLength(1);
+      expect(
+        await app.get(ServerService).members(CONNECTED_ORGANISATION_ID),
+      ).toHaveLength(1);
     });
   }
 
@@ -176,7 +179,9 @@ describe("the team over the host router", () => {
     const board = await client.team.board();
     const task = await client.team.task({ taskId: THEIR_TASK });
 
-    const me = (await app.get(ServerService).membership())?.memberId;
+    const me = (
+      await app.get(ServerService).membership(CONNECTED_ORGANISATION_ID)
+    )?.memberId;
     expect(board.members).toEqual([
       { id: me, name: "You", you: true },
       { id: GRACE, name: "Grace", you: false },
@@ -354,7 +359,10 @@ describe("the team over the host router", () => {
     bytes: Uint8Array;
   }): Promise<void> {
     const server = app.get(ServerService);
-    await server.putDocument({ hash, bytes });
+    await server.putDocument({
+      orgId: CONNECTED_ORGANISATION_ID,
+      upload: { hash, bytes },
+    });
     const row = {
       visibility: "organization",
       createdAt: CREATED,
@@ -362,26 +370,29 @@ describe("the team over the host router", () => {
       deletedAt: null,
     };
     await server.pushMutations({
-      clientId: randomUUID(),
-      mutations: [
-        {
-          id: 1,
-          name: "task.save",
-          args: { ...row, id: THEIR_TASK, title: "Their task" },
-        },
-        {
-          id: 2,
-          name: "document.save",
-          args: {
-            ...row,
-            id: THEIR_DOCUMENT,
-            taskId: THEIR_TASK,
-            path: "plan.md",
-            contentHash: hash,
-            size: bytes.length,
+      orgId: CONNECTED_ORGANISATION_ID,
+      batch: {
+        clientId: randomUUID(),
+        mutations: [
+          {
+            id: 1,
+            name: "task.save",
+            args: { ...row, id: THEIR_TASK, title: "Their task" },
           },
-        },
-      ],
+          {
+            id: 2,
+            name: "document.save",
+            args: {
+              ...row,
+              id: THEIR_DOCUMENT,
+              taskId: THEIR_TASK,
+              path: "plan.md",
+              contentHash: hash,
+              size: bytes.length,
+            },
+          },
+        ],
+      },
     });
   }
 

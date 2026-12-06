@@ -47,7 +47,7 @@ export class StoredBoardService implements BoardPort {
   ) {}
 
   public async members(viewer: BoardViewer): Promise<BoardMember[]> {
-    const listed = await this.server.members();
+    const listed = await this.server.members(viewer.orgId);
     const me = listed.find(({ id }) => id === viewer.memberId) ?? null;
     return [
       { id: viewer.memberId, name: me?.name ?? YOU, you: true },
@@ -77,7 +77,7 @@ export class StoredBoardService implements BoardPort {
       return null;
     }
     const [names, counts] = await Promise.all([
-      this.server.memberNames(),
+      this.server.memberNames(viewer.orgId),
       this.comments.openThreadCounts([taskId]),
     ]);
     const name = names.get(task.owner) ?? null;
@@ -138,7 +138,7 @@ export class StoredBoardService implements BoardPort {
     viewer,
     taskIds,
   }: BoardCardsQuery): Promise<Card[]> {
-    const listed = (await this.server.members())
+    const listed = (await this.server.members(viewer.orgId))
       .map(({ id }) => id)
       .filter((id) => id !== viewer.memberId);
     if (listed.length === 0) {

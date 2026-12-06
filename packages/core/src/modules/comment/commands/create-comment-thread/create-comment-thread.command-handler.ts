@@ -27,7 +27,10 @@ export class CreateCommentThreadCommandHandler implements ICommandHandler<Create
     props,
   }: CreateCommentThreadCommand): Promise<CreateCommentThreadResponseDto> {
     const at = this.clock.now();
-    const naming = await this.authors.naming(at);
+    const naming = await this.authors.namingOfTask({
+      at,
+      taskId: props.taskId,
+    });
     const { author } = naming;
     const known = await this.threads.getById(props.id);
     if (known !== null) {

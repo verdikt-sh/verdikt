@@ -12,6 +12,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { preferencesShowing } from "~/__tests__/server-state";
 import {
   PanelSlot,
   PanelSlotProvider,
@@ -22,6 +23,7 @@ import type { EngineRequest } from "~/features/reader/lib/engine/engine-protocol
 import { ReaderPanelContainer } from "~/features/reader/reader-panel.container";
 import {
   memberTaskQuery,
+  preferencesQuery,
   serverQuery,
   taskListQuery,
 } from "~/lib/host-queries";
@@ -57,6 +59,9 @@ vi.mock("~/lib/host", async () => {
       watchFiles: () => new Promise(() => undefined),
     },
     server: { get: () => Promise.resolve(serverState()) },
+    preference: {
+      get: () => Promise.resolve({ currentOrganisation: NORTHWIND }),
+    },
     sync: { mode: () => Promise.resolve({ mode: "organisation" }) },
     team: {
       documentPath: () => Promise.resolve({ path: null }),
@@ -86,6 +91,7 @@ const UPDATED = "2026-11-24T10:00:00.000Z";
 const MY_TASK: Task = {
   id: MY_TASK_ID,
   title: "Fix the login",
+  orgId: null,
   pinned: false,
   pickedUp: null,
   sessions: [],
@@ -107,20 +113,25 @@ const PICKED_UP_TASK: Task = {
   branch: "me/sso-for-the-console",
 };
 
+const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
+
 let router: ReturnType<typeof createRouter>;
 let queryClient: QueryClient;
 let closePanel: () => void = () => undefined;
 
 function serverState() {
   return {
-    connection: {
-      organisation: { name: "Northwind" },
-      server: {
-        origin: "https://verdikt.northwind.dev",
-        host: "verdikt.northwind.dev",
+    connections: [
+      {
+        orgId: NORTHWIND,
+        organisation: { name: "Northwind" },
+        server: {
+          origin: "https://verdikt.northwind.dev",
+          host: "verdikt.northwind.dev",
+        },
+        incompatibility: host.incompatibility,
       },
-      incompatibility: host.incompatibility,
-    },
+    ],
   };
 }
 
@@ -205,6 +216,10 @@ function openPanel(
     tasks: [MY_TASK, PICKED_UP_TASK],
   });
   queryClient.setQueryData(serverQuery().queryKey, serverState() as never);
+  queryClient.setQueryData(
+    preferencesQuery().queryKey,
+    preferencesShowing(NORTHWIND),
+  );
   if (shown !== null) {
     queryClient.setQueryData(memberTaskQuery(MEMBER_TASK_ID).queryKey, shown);
   }

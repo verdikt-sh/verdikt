@@ -1,3 +1,5 @@
+import type { SyncRow } from "@repo/core/libs/sync/sync-outbox";
+
 export const SYNC_STAGES = ["restamping", "uploading", "live"] as const;
 
 export type SyncStage = (typeof SYNC_STAGES)[number];
@@ -51,4 +53,21 @@ export interface SyncPageUploaded {
   lastMutationId: number;
   sent: SyncUploadTotals;
   at: Date;
+}
+
+export function sentIn(
+  phase: SyncUploadPhase,
+  counted: number,
+): SyncUploadTotals {
+  return {
+    tasks: phase === "tasks" ? counted : 0,
+    documents: phase === "markdown" || phase === "html" ? counted : 0,
+  };
+}
+
+export function afterRow({
+  id,
+  updatedAt,
+}: SyncRow): SyncUploadPosition["after"] {
+  return { updatedAt: new Date(updatedAt), id };
 }

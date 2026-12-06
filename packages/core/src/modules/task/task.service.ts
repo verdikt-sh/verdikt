@@ -28,6 +28,10 @@ import {
   TASK_LIST,
   type TaskListPort,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
+import {
+  TaskOrganisationService,
+  type TaskOrganisationMoveInput,
+} from "@repo/core/modules/task/services/task-organisation/task-organisation.service";
 import { TaskOutboxService } from "@repo/core/modules/task/services/task-outbox/task-outbox.service";
 import {
   type MemberTaskState,
@@ -63,6 +67,11 @@ export interface TaskSummary extends ShareableTask {
   updatedAt: Date;
 }
 
+export interface TaskOwner {
+  orgId: string;
+  owner: string;
+}
+
 function summaryOf(task: TaskAggregate): TaskSummary {
   return {
     taskId: task.id,
@@ -90,6 +99,7 @@ export class TaskService implements OnApplicationBootstrap {
     private readonly outbox: TaskOutboxService,
     private readonly creation: TaskCreationService,
     private readonly pickUps: TaskPickUpService,
+    private readonly organisations: TaskOrganisationService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "task" });
@@ -174,6 +184,15 @@ export class TaskService implements OnApplicationBootstrap {
     return this.list.turn({ taskId, state: "off" });
   }
 
+  public moveToOrganisation(input: TaskOrganisationMoveInput): Promise<void> {
+    return this.organisations.moveToOrganisation(input);
+  }
+
+  public async leaveOrganisation(orgId: string, to: TaskOwner): Promise<void> {
+    await this.pickUps.leaveOrganisation(orgId);
+    await this.organisations.returnToPersonal(orgId, to);
+  }
+
   public syncOutboxes(): readonly SyncOutbox[] {
     return [this.outbox];
   }
@@ -188,6 +207,11 @@ export class TaskService implements OnApplicationBootstrap {
       return [task];
     });
     return this.list.applyRemote(tasks);
+  }
+
+  public async ownerOf(taskId: string): Promise<TaskOwner | null> {
+    const task = await this.tasks.getById(taskId);
+    return task === null ? null : { orgId: task.orgId, owner: task.owner };
   }
 
   public async titleOf(taskId: string): Promise<string | null> {

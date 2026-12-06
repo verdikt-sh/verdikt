@@ -63,12 +63,29 @@ async function serverHolds(path: string, text: string): Promise<void> {
   });
 }
 
+const CONNECTION = {
+  orgId: MEMBER.orgId,
+  session: {
+    origin: "https://verdikt.northwind.dev",
+    host: "verdikt.northwind.dev",
+    token: "token",
+    organisation: "Northwind",
+    organisationId: MEMBER.orgId,
+    pluginRepository: null,
+    memberId: MEMBER.owner,
+    email: "alex@northwind.dev",
+    role: "member" as const,
+  },
+  link: "reachable" as const,
+  incompatibility: null,
+};
+
 function sessionOf(): SyncSessionService {
   return new SyncSessionService(
     {
-      hasSession: () => Promise.resolve(bed.connected),
-      link: () => "reachable",
-      incompatibility: () => Promise.resolve(null),
+      connections: () => Promise.resolve(bed.connected ? [CONNECTION] : []),
+      connection: () => Promise.resolve(bed.connected ? CONNECTION : null),
+      shown: () => Promise.resolve(bed.connected ? MEMBER.orgId : null),
       membership: () =>
         Promise.resolve(
           bed.connected
@@ -79,11 +96,11 @@ function sessionOf(): SyncSessionService {
       pullChanges: () => Promise.reject(new Error("not used")),
       watchPokes: () => Promise.resolve(null),
       putDocument: () => Promise.reject(new Error("not used")),
-      listDocuments: (taskId) =>
+      listDocuments: ({ taskId }) =>
         bed.listFails
           ? Promise.reject(new Error("the server is unreachable"))
           : Promise.resolve(taskId === TASK_ID ? bed.listed : []),
-      readDocument: (id) => {
+      readDocument: ({ id }) => {
         bed.read.push(id);
         if (bed.broken.has(id)) {
           return Promise.reject(new Error("the server dropped the read"));
@@ -91,7 +108,10 @@ function sessionOf(): SyncSessionService {
         return Promise.resolve(bed.contents.get(id) ?? null);
       },
     },
-    { localIdentity: () => Promise.resolve(MEMBER) },
+    {
+      localIdentity: () => Promise.resolve(MEMBER),
+      get: () => Promise.resolve(null),
+    },
     new ClockService(new FakeClockAdapter()),
     { child: () => ({ warn: () => undefined }) },
   );
@@ -129,9 +149,13 @@ function restores(): SyncRestoreService {
     warn: (message: string) => bed.warnings.push(message),
     error: (message: string) => bed.warnings.push(message),
   };
-  return new SyncRestoreService(sessionOf(), documents, worktrees, {
-    child: () => logger,
-  });
+  return new SyncRestoreService(
+    sessionOf(),
+    documents,
+    worktrees,
+    { ownerOf: () => Promise.resolve(MEMBER) },
+    { child: () => logger },
+  );
 }
 
 function givenPaths(): string[] {

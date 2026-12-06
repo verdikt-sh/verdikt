@@ -138,6 +138,7 @@ describe("the repos and the real tasks over the host router", () => {
     const repo = await client.repo.add();
 
     const task = await client.task.create({
+      orgId: null,
       id: TASK_ID,
       prompt: "  Fix the login\nIt fails on Safari.",
       repoId: repo?.id ?? "",
@@ -149,6 +150,7 @@ describe("the repos and the real tasks over the host router", () => {
       title: "Fix the login",
       pinned: false,
       pickedUp: null,
+      orgId: null,
       sessions: [
         {
           id: SESSION.id,
@@ -176,6 +178,7 @@ describe("the repos and the real tasks over the host router", () => {
     fakes.picker.answer(ROOT);
     const repo = await client.repo.add();
     const task = await client.task.create({
+      orgId: null,
       id: TASK_ID,
       prompt: "Fix the login",
       repoId: repo?.id ?? "",
@@ -198,6 +201,7 @@ describe("the repos and the real tasks over the host router", () => {
     fakes.picker.answer(ROOT);
     const repo = await client.repo.add();
     const task = await client.task.create({
+      orgId: null,
       id: TASK_ID,
       prompt: "Fix the login",
       repoId: repo?.id ?? "",
@@ -222,6 +226,7 @@ describe("the repos and the real tasks over the host router", () => {
     fakes.picker.answer(ROOT);
     const repo = await client.repo.add();
     const task = await client.task.create({
+      orgId: null,
       id: TASK_ID,
       prompt: "Fix the login",
       repoId: repo?.id ?? "",
@@ -253,6 +258,7 @@ describe("the repos and the real tasks over the host router", () => {
     fakes.git.removeRepository(ROOT);
 
     const task = await client.task.create({
+      orgId: null,
       id: TASK_ID,
       prompt: "Fix the login",
       repoId: repo?.id ?? "",
@@ -269,6 +275,7 @@ describe("the repos and the real tasks over the host router", () => {
   it("refuses a task id that is not a UUIDv7, a blank prompt, and a repo that is gone", async () => {
     const notV7 = await safe(
       client.task.create({
+        orgId: null,
         id: "00000000-0000-4000-8000-000000000001",
         prompt: "Fix",
         repoId: TASK_ID,
@@ -277,6 +284,7 @@ describe("the repos and the real tasks over the host router", () => {
     );
     const blank = await safe(
       client.task.create({
+        orgId: null,
         id: TASK_ID,
         prompt: "  \n ",
         repoId: TASK_ID,
@@ -285,6 +293,7 @@ describe("the repos and the real tasks over the host router", () => {
     );
     const gone = await safe(
       client.task.create({
+        orgId: null,
         id: TASK_ID,
         prompt: "Fix",
         repoId: TASK_ID,
@@ -302,6 +311,7 @@ describe("the repos and the real tasks over the host router", () => {
     fakes.picker.answer(ROOT);
     const repo = await client.repo.add();
     await client.task.create({
+      orgId: null,
       id: TASK_ID,
       prompt: "Fix the login\nIt fails on Safari.",
       repoId: repo?.id ?? "",

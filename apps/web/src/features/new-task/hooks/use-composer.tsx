@@ -74,6 +74,7 @@ export function useComposer({
       prompt,
       repoId: repo.id,
       repoName: repo.name,
+      orgId: preferences.data?.currentOrganisation ?? null,
       session: {
         id: createUuidV7(),
         model: choice.model,

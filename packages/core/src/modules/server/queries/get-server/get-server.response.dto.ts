@@ -4,12 +4,15 @@ import type {
   ServerLink,
 } from "@repo/core/modules/server/domain/server/server.types";
 
+export interface ServerConnectionDto {
+  orgId: string;
+  organisation: { name: string };
+  server: { origin: string; host: string };
+  account: { email: string; role: ServerRole; name: string | null };
+  link: ServerLink;
+  incompatibility: ServerIncompatibility | null;
+}
+
 export interface GetServerResponseDto {
-  connection: {
-    organisation: { name: string };
-    server: { origin: string; host: string };
-    account: { email: string; role: ServerRole; name: string | null };
-    link: ServerLink;
-    incompatibility: ServerIncompatibility | null;
-  } | null;
+  connections: ServerConnectionDto[];
 }

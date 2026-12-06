@@ -40,6 +40,10 @@ vi.mock("~/lib/host", async (importOriginal) => {
     orpc: createTanstackQueryUtils({
       comment: { listUnread: () => new Promise(() => undefined) },
       server: { get: () => new Promise(() => undefined) },
+      preference: {
+        get: () => new Promise(() => undefined),
+        set: () => new Promise(() => undefined),
+      },
       task: {
         archive: () => new Promise(() => undefined),
         archiveSettled: () => new Promise(() => undefined),

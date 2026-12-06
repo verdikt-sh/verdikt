@@ -23,7 +23,6 @@ import { useAppLink } from "~/hooks/use-app-link";
 import {
   claudeCodeQuery,
   serverQuery,
-  syncModeQuery,
   syncStatusQuery,
 } from "~/lib/host-queries";
 
@@ -71,7 +70,6 @@ function RootLayout() {
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   loader: ({ context }) => {
-    void context.queryClient.query(syncModeQuery()).catch(() => null);
     void context.queryClient.query(syncStatusQuery()).catch(() => null);
     void context.queryClient.query(serverQuery()).catch(() => null);
     void context.queryClient.query(claudeCodeQuery()).catch(() => null);

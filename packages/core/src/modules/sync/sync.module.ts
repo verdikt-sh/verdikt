@@ -20,16 +20,17 @@ import { SYNC_DB } from "@repo/core/modules/sync/database/sync.tables";
 import { SyncPushPageDomainService } from "@repo/core/modules/sync/domain/services/sync-push-page/sync-push-page.domain-service";
 import { SyncStatusDomainService } from "@repo/core/modules/sync/domain/services/sync-status/sync-status.domain-service";
 import { GetSyncAnnouncementQueryHandler } from "@repo/core/modules/sync/queries/get-sync-announcement/get-sync-announcement.query-handler";
-import { GetSyncModeQueryHandler } from "@repo/core/modules/sync/queries/get-sync-mode/get-sync-mode.query-handler";
 import { GetSyncStatusQueryHandler } from "@repo/core/modules/sync/queries/get-sync-status/get-sync-status.query-handler";
 import { SyncAnnouncementService } from "@repo/core/modules/sync/services/sync-announcement/sync-announcement.service";
 import { SyncDocumentCarryService } from "@repo/core/modules/sync/services/sync-document-carry/sync-document-carry.service";
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
+import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sync-leave.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncProgressService } from "@repo/core/modules/sync/services/sync-progress/sync-progress.service";
 import { SyncPullService } from "@repo/core/modules/sync/services/sync-pull/sync-pull.service";
 import { SyncRestoreService } from "@repo/core/modules/sync/services/sync-restore/sync-restore.service";
+import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runners/sync-runners.service";
 import { FakeSyncSessionService } from "@repo/core/modules/sync/services/sync-session/fake-sync-session.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
@@ -90,6 +91,8 @@ export class CoreSyncModule {
         SyncOutboxesService,
         SyncDocumentCarryService,
         SyncPokeService,
+        SyncRunnersService,
+        SyncLeaveService,
         SyncPullService,
         SyncRestoreService,
         SyncStatusDomainService,
@@ -97,7 +100,6 @@ export class CoreSyncModule {
         SyncProgressService,
         SyncStatusService,
         SyncService,
-        GetSyncModeQueryHandler,
         GetSyncStatusQueryHandler,
         SyncAnnouncementService,
         GetSyncAnnouncementQueryHandler,

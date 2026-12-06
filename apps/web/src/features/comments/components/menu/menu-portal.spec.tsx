@@ -22,7 +22,7 @@ import type { AnchoredThread } from "~/lib/comment-anchor";
 import {
   commentAuthorQuery,
   commentThreadsQuery,
-  syncModeQuery,
+  serverQuery,
 } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
@@ -44,7 +44,7 @@ vi.mock("~/lib/host", async () => {
       countOpen: pending,
       listUnread: pending,
     },
-    sync: { mode: pending },
+    server: { get: pending },
   };
   return { orpc: createTanstackQueryUtils(client as never) };
 });
@@ -268,7 +268,7 @@ it("closes the menu, then copies every open thread, outdated included, in list o
 });
 
 it("in solo, lists only the resolved threads I started", () => {
-  queryClient.setQueryData(syncModeQuery().queryKey, { mode: "solo" });
+  queryClient.setQueryData(serverQuery().queryKey, { connections: [] });
   openMenu();
   const shown = within(menu);
 

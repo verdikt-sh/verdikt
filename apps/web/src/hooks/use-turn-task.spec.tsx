@@ -36,6 +36,7 @@ const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const TASK: Task = {
   id: TASK_ID,
   title: "Fix the login",
+  orgId: null,
   pinned: false,
   pickedUp: null,
   sessions: [],

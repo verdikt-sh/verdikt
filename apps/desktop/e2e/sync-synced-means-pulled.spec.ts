@@ -93,11 +93,14 @@ test("after it connects again, the sidebar's foot says Synced only once this dev
     const userData = test.info().outputPath("user-data");
     await withApp(userData, async (app) => {
       const page = await openApp(app, "light");
-      await createTask(app, page, TITLE);
       await openOrganization(app, page);
       await connectTo(page, server, OWNER);
       await leaveSettings(page);
       await expect(syncStatus(page)).toHaveText("Synced");
+      await createTask(app, page, TITLE);
+      await expect
+        .poll(async () => rowsOf(await server.dump(), "task").length)
+        .toBe(1);
     });
 
     await workElsewhere(server);

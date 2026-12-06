@@ -22,6 +22,7 @@ import { CommentCountService } from "@repo/core/modules/comment/services/comment
 import { CommentOutboxQueueService } from "@repo/core/modules/comment/services/comment-outbox-queue/comment-outbox-queue.service";
 import { CommentOutboxService } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.service";
 import { CommentReadService } from "@repo/core/modules/comment/services/comment-read/comment-read.service";
+import { CommentRelabelService } from "@repo/core/modules/comment/services/comment-relabel/comment-relabel.service";
 import { CommentResolutionOutboxService } from "@repo/core/modules/comment/services/comment-resolution-outbox/comment-resolution-outbox.service";
 import { CommentThreadOutboxService } from "@repo/core/modules/comment/services/comment-thread-outbox/comment-thread-outbox.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
@@ -33,6 +34,7 @@ import { CoreTaskModule } from "@repo/core/modules/task/task.module";
   providers: [
     CoreDatabaseModule.provideTables(COMMENT_DB),
     { provide: COMMENT_THREAD_REPOSITORY, useClass: CommentThreadRepository },
+    CommentRelabelService,
     CommentAuthorService,
     CommentOutboxQueueService,
     CommentThreadOutboxService,

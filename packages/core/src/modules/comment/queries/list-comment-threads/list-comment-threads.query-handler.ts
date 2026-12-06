@@ -26,7 +26,10 @@ export class ListCommentThreadsQueryHandler implements IQueryHandler<ListComment
     props,
   }: ListCommentThreadsQuery): Promise<ListCommentThreadsResponseDto> {
     const [naming, threads] = await Promise.all([
-      this.authors.naming(this.clock.now()),
+      this.authors.namingOfTask({
+        at: this.clock.now(),
+        taskId: props.taskId,
+      }),
       this.threads.findByDocument(props.taskId, props.path),
     ]);
     return {

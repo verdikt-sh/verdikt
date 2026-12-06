@@ -18,11 +18,14 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
 import type { HostContract } from "@repo/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const ORG = { orgId: CONNECTED_ORGANISATION_ID };
 
 const SILENT_KEYCHAIN = {
   encrypt: () => Promise.resolve(null),
@@ -237,13 +240,15 @@ describe("server access link procedures over a message port", () => {
         password: PASSWORD,
         name: "Sam Rivera",
       }),
-    ).resolves.toBeNull();
+    ).resolves.toEqual(ORG);
 
     await expect(client.server.get()).resolves.toMatchObject({
-      connection: {
-        organisation: { name: "Northwind" },
-        account: { email: "sam@northwind.dev", role: "member" },
-      },
+      connections: [
+        {
+          organisation: { name: "Northwind" },
+          account: { email: "sam@northwind.dev", role: "member" },
+        },
+      ],
     });
     await expect(client.server.getAccessLink()).resolves.toEqual({
       link: null,
@@ -405,7 +410,7 @@ describe("server member procedures over a message port", () => {
   });
 
   it("lists the members, with the one who is you", async () => {
-    await expect(client.server.listMembers()).resolves.toEqual({
+    await expect(client.server.listMembers(ORG)).resolves.toEqual({
       members: [
         {
           id: "marie",
@@ -437,16 +442,19 @@ describe("server member procedures over a message port", () => {
 
   it("removes and resets a member, and says how many devices it signed out", async () => {
     await expect(
-      client.server.resetMemberPassword({ memberId: "thomas" }),
+      client.server.resetMemberPassword({ ...ORG, memberId: "thomas" }),
     ).resolves.toEqual({ devicesSignedOut: 2 });
     await expect(
-      client.server.removeMember({ memberId: "thomas" }),
+      client.server.removeMember({ ...ORG, memberId: "thomas" }),
     ).resolves.toEqual({ devicesSignedOut: 0 });
   });
 
   it("issues an invitation and a reset link, and revokes them", async () => {
-    const invitation = await client.server.createInvitationLink();
-    const reset = await client.server.createResetLink({ memberId: "thomas" });
+    const invitation = await client.server.createInvitationLink(ORG);
+    const reset = await client.server.createResetLink({
+      ...ORG,
+      memberId: "thomas",
+    });
 
     expect(invitation).toEqual({
       id: "invitation-1",
@@ -457,18 +465,20 @@ describe("server member procedures over a message port", () => {
       url: "https://verdikt.northwind.dev/reset/Zp4cW8sJ1uYd6HqE",
     });
     await expect(
-      client.server.revokeAccessLink({ linkId: invitation.id }),
+      client.server.revokeAccessLink({ ...ORG, linkId: invitation.id }),
     ).resolves.toBeNull();
     await expect(
-      client.server.revokeAccessLink({ linkId: "never-issued" }),
+      client.server.revokeAccessLink({ ...ORG, linkId: "never-issued" }),
     ).resolves.toBeNull();
   });
 
   it("sends SERVER.MEMBER_GONE for a member already removed", async () => {
-    await client.server.removeMember({ memberId: "thomas" });
+    await client.server.removeMember({ ...ORG, memberId: "thomas" });
 
     await expect(
-      codeOfCall(() => client.server.removeMember({ memberId: "thomas" })),
+      codeOfCall(() =>
+        client.server.removeMember({ ...ORG, memberId: "thomas" }),
+      ),
     ).resolves.toBe(EXCEPTION_CODES.SERVER_MEMBER_GONE);
   });
 
@@ -483,9 +493,9 @@ describe("server member procedures over a message port", () => {
       ],
     });
 
-    await expect(codeOfCall(() => client.server.listMembers())).resolves.toBe(
-      EXCEPTION_CODES.SERVER_NOT_ALLOWED,
-    );
+    await expect(
+      codeOfCall(() => client.server.listMembers(ORG)),
+    ).resolves.toBe(EXCEPTION_CODES.SERVER_NOT_ALLOWED);
   });
 });
 
@@ -543,12 +553,15 @@ describe("server procedures over a message port", () => {
     const server = app.get(ServerService);
     const watchPokes = server.watchPokes.bind(server);
     return new Promise((resolve) => {
-      vi.spyOn(server, "watchPokes").mockImplementation((listener) =>
+      vi.spyOn(server, "watchPokes").mockImplementation(({ orgId, listener }) =>
         watchPokes({
-          ...listener,
-          poke: (seq) => {
-            resolve();
-            listener.poke(seq);
+          orgId,
+          listener: {
+            ...listener,
+            poke: (seq) => {
+              resolve();
+              listener.poke(seq);
+            },
           },
         }),
       );
@@ -563,19 +576,22 @@ describe("server procedures over a message port", () => {
   }
 
   it("connects, then answers server.get with the organisation, the server and the account", async () => {
-    await expect(client.server.connect(CONNECT)).resolves.toBeNull();
+    await expect(client.server.connect(CONNECT)).resolves.toEqual(ORG);
 
     await expect(client.server.get()).resolves.toEqual({
-      connection: {
-        organisation: { name: "Northwind" },
-        server: {
-          origin: "https://verdikt.northwind.dev",
-          host: "verdikt.northwind.dev",
+      connections: [
+        {
+          orgId: CONNECTED_ORGANISATION_ID,
+          organisation: { name: "Northwind" },
+          server: {
+            origin: "https://verdikt.northwind.dev",
+            host: "verdikt.northwind.dev",
+          },
+          account: { email: "alex@northwind.dev", role: "member", name: null },
+          link: "reachable",
+          incompatibility: null,
         },
-        account: { email: "alex@northwind.dev", role: "member", name: null },
-        link: "reachable",
-        incompatibility: null,
-      },
+      ],
     });
   });
 
@@ -583,18 +599,20 @@ describe("server procedures over a message port", () => {
     await client.server.connect(CONNECT);
     await script({ appFloor: { protocol: 9, release: "0.9.0" } });
 
-    await client.server.check();
+    await client.server.check(ORG);
 
     await expect(client.server.get()).resolves.toMatchObject({
-      connection: {
-        incompatibility: {
-          outdated: "app",
-          version: "0.1.0",
-          neededVersion: "0.9.0",
+      connections: [
+        {
+          incompatibility: {
+            outdated: "app",
+            version: "0.1.0",
+            neededVersion: "0.9.0",
+          },
         },
-      },
+      ],
     });
-    const { error } = await safe(client.server.listDevices());
+    const { error } = await safe(client.server.listDevices(ORG));
     expect(asError(error).code).toBe(EXCEPTION_CODES.SERVER_APP_TOO_OLD);
   });
 
@@ -602,16 +620,18 @@ describe("server procedures over a message port", () => {
     await client.server.connect(CONNECT);
     await script({ protocol: 0, release: "0.0.1" });
 
-    await client.server.check();
+    await client.server.check(ORG);
 
     await expect(client.server.get()).resolves.toMatchObject({
-      connection: {
-        incompatibility: {
-          outdated: "server",
-          version: "0.0.1",
-          neededVersion: "0.1.0",
+      connections: [
+        {
+          incompatibility: {
+            outdated: "server",
+            version: "0.0.1",
+            neededVersion: "0.1.0",
+          },
         },
-      },
+      ],
     });
   });
 
@@ -619,10 +639,10 @@ describe("server procedures over a message port", () => {
     await client.server.connect(CONNECT);
     await script({ answers: "unreachable" });
 
-    await expect(client.server.check()).resolves.toBeNull();
+    await expect(client.server.check(ORG)).resolves.toBeNull();
 
     await expect(client.server.get()).resolves.toMatchObject({
-      connection: { link: "unreachable" },
+      connections: [{ link: "unreachable" }],
     });
   });
 
@@ -630,16 +650,16 @@ describe("server procedures over a message port", () => {
     await script({ devices: [MAC_MINI] });
     await client.server.connect(CONNECT);
 
-    await expect(client.server.listDevices()).resolves.toEqual({
+    await expect(client.server.listDevices(ORG)).resolves.toEqual({
       devices: [
         expect.objectContaining({ appVersion: "0.1.0", current: true }),
         { ...MAC_MINI, current: false },
       ],
     });
     await expect(
-      client.server.signOutDevice({ deviceId: MAC_MINI.id }),
+      client.server.signOutDevice({ ...ORG, deviceId: MAC_MINI.id }),
     ).resolves.toBeNull();
-    await expect(client.server.listDevices()).resolves.toEqual({
+    await expect(client.server.listDevices(ORG)).resolves.toEqual({
       devices: [expect.objectContaining({ current: true })],
     });
   });
@@ -648,7 +668,7 @@ describe("server procedures over a message port", () => {
     await client.server.connect(CONNECT);
     await script({ answers: "unreachable" });
 
-    const { error } = await safe(client.server.listDevices());
+    const { error } = await safe(client.server.listDevices(ORG));
 
     expect(asError(error).code).toBe(EXCEPTION_CODES.SERVER_UNREACHABLE);
   });
@@ -659,11 +679,10 @@ describe("server procedures over a message port", () => {
     await heard;
     await script({ session: "revoked" });
 
-    const { error } = await safe(client.server.check());
+    const { error } = await safe(client.server.check(ORG));
 
     expect(asError(error).code).toBe(EXCEPTION_CODES.SERVER_SESSION_ENDED);
-    await expect(client.server.get()).resolves.toEqual({ connection: null });
-    await expect(client.sync.mode()).resolves.toEqual({ mode: "solo" });
+    await expect(client.server.get()).resolves.toEqual({ connections: [] });
   });
 
   it("refuses an address the app cannot reach safely with SERVER.ADDRESS_INVALID", async () => {

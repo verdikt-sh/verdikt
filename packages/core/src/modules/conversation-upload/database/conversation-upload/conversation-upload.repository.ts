@@ -104,6 +104,26 @@ export class ConversationUploadRepository implements ConversationUploadRepositor
     });
   }
 
+  public async deleteOfOrganisation(orgId: string): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .deleteFrom("conversation_upload")
+        .where("org_id", "=", orgId)
+        .execute();
+    });
+  }
+
+  public async deleteOutside(orgIds: readonly string[]): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .deleteFrom("conversation_upload")
+        .$if(orgIds.length > 0, (query) =>
+          query.where("org_id", "not in", orgIds),
+        )
+        .execute();
+    });
+  }
+
   public async delete(upload: ConversationUploadAggregate): Promise<boolean> {
     const result = await this.db
       .transaction()

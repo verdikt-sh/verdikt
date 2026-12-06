@@ -80,6 +80,7 @@ describe("archiving a session over the host router", () => {
     tasks.picker.answer(ROOT);
     const repo = await client.repo.add();
     await client.task.create({
+      orgId: null,
       id: TASK,
       prompt: "Fix the login",
       repoId: repo?.id ?? "",

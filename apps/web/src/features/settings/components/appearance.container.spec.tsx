@@ -26,6 +26,7 @@ vi.mock("~/lib/host", async () => {
           notifyNeedsYou: true,
           notifyComments: true,
           notificationSound: true,
+          currentOrganisation: null,
         }),
       set: host.set,
     },

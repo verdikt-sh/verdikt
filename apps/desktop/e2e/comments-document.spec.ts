@@ -306,7 +306,7 @@ test("a short quote present twice anchors to the one selected, by its context", 
   );
 });
 
-test("with no server, a thread made from a selection survives a relaunch", async () => {
+test("with no server, a thread made from a selection survives a relaunch and comes back open", async () => {
   const userData = test.info().outputPath("user-data");
   const testHome = prepareTestHome();
   try {
@@ -325,6 +325,13 @@ test("with no server, a thread made from a selection survives a relaunch", async
           body: "Which key?",
         });
         await expect(commentThread(page, "throttle every token")).toBeVisible();
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () => localStorage.getItem("verdikt:task-panels") ?? "",
+            ),
+          )
+          .toMatch(/"thread":"[^"]+"/u);
         return created.taskId;
       },
       { env: fakeClaude(), home: testHome },
@@ -345,10 +352,8 @@ test("with no server, a thread made from a selection survives a relaunch", async
           name: "1 comment on this passage",
         });
         await expect(counter).toBeVisible();
-        await counter.click();
-        await expect(commentThread(page, "throttle every token")).toContainText(
-          "Which key?",
-        );
+        const thread = commentThread(page, "throttle every token");
+        await expect(thread).toContainText("Which key?");
         await expect
           .poll(async () =>
             (await highlightedPassages(page)).map(({ text }) => text),

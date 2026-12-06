@@ -22,6 +22,7 @@ function renderRow({ selected = false, disabledReason = null }: Showing = {}) {
       {
         id: TASK_ID,
         title: "Fix the login",
+        orgId: null,
         pinned: false,
         pickedUp: null,
         sessions: [],

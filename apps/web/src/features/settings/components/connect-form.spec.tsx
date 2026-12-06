@@ -24,7 +24,6 @@ function showForm(props: Props = {}) {
       pending={props.pending ?? false}
       error={props.error ?? null}
       failedBefore={props.failedBefore ?? false}
-      announcement={props.announcement ?? null}
     />,
   );
   return onConnect;
@@ -167,19 +166,4 @@ it("sends nothing on ⌘↵ while it is already connecting", () => {
   fireEvent.keyDown(window, { key: "Enter", code: "Enter", metaKey: true });
 
   expect(onConnect).not.toHaveBeenCalled();
-});
-
-it("shows its announcement between the fields and the Connect button", () => {
-  showForm({ announcement: <p>What connecting shares</p> });
-
-  const announcement = screen.getByText("What connecting shares");
-  expect(
-    screen.getByLabelText("Password").compareDocumentPosition(announcement) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(
-    announcement.compareDocumentPosition(
-      screen.getByRole("button", { name: /Connect/ }),
-    ) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
 });

@@ -23,6 +23,7 @@ import {
   ServerUnreachableException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
 import type {
+  ServerConnection,
   ServerIncompatibility,
   ServerLink,
   ServerService,
@@ -107,30 +108,57 @@ interface SessionParts {
   logging: SyncLogging;
 }
 
+function connectionOf(state: ServerState): ServerConnection | null {
+  const session = state.session;
+  state.session = session && state.disconnectsOnRead !== true;
+  return session
+    ? {
+        orgId: MEMBER.orgId,
+        session: {
+          origin: "https://verdikt.northwind.dev",
+          host: "verdikt.northwind.dev",
+          token: "token",
+          organisation: "Northwind",
+          organisationId: MEMBER.orgId,
+          pluginRepository: null,
+          memberId: MEMBER.owner,
+          email: "alex@northwind.dev",
+          role: "member",
+        },
+        link: state.link,
+        incompatibility: state.incompatibility,
+      }
+    : null;
+}
+
 function partsOf(state: ServerState): SessionParts {
   return {
     server: {
-      hasSession: () => {
-        const session = state.session;
-        state.session = session && state.disconnectsOnRead !== true;
-        return Promise.resolve(session);
+      connections: async () => {
+        const connection = connectionOf(state);
+        return connection === null ? [] : [connection];
       },
-      link: () => state.link,
-      incompatibility: () => Promise.resolve(state.incompatibility),
+      connection: (orgId) =>
+        Promise.resolve(orgId === MEMBER.orgId ? connectionOf(state) : null),
+      shown: () => Promise.resolve(state.session ? MEMBER.orgId : null),
       membership: () =>
         Promise.resolve(state.session ? state.membership : null),
-      pushMutations: (batch) => (state.push ?? appliedByServer)(batch),
-      pullChanges: (window) => (state.pull ?? nothingAfter)(window),
-      watchPokes: (listener) =>
+      pushMutations: ({ batch }) => (state.push ?? appliedByServer)(batch),
+      pullChanges: ({ window }) => (state.pull ?? nothingAfter)(window),
+      watchPokes: ({ listener }) =>
         state.watch === undefined
           ? Promise.resolve(null)
           : state.watch(listener),
-      putDocument: (upload) => (state.put ?? storedByServer)(upload),
-      listDocuments: (taskId) =>
+      putDocument: ({ upload }) => (state.put ?? storedByServer)(upload),
+      listDocuments: ({ taskId }) =>
         Promise.resolve(taskId === TASK_ID ? [SERVER_DOCUMENT] : []),
-      readDocument: (id) => (state.read ?? (() => Promise.resolve(PLAN)))(id),
+      readDocument: ({ id }) =>
+        (state.read ?? (() => Promise.resolve(PLAN)))(id),
     },
-    preferences: { localIdentity: () => Promise.resolve(LOCAL) },
+    preferences: {
+      localIdentity: () => Promise.resolve(LOCAL),
+      get: () => Promise.resolve(null),
+    },
     clock: new ClockService(new FakeClockAdapter()),
     logging: {
       child: () => ({
@@ -223,15 +251,17 @@ describe.each([
   it("runs solo when no server is connected", async () => {
     const sync = create({ ...CONNECTED, session: false });
 
-    await expect(sync.mode()).resolves.toBe("solo");
-    await expect(sync.status()).resolves.toMatchObject({ connected: false });
+    await expect(sync.organisations()).resolves.toEqual([]);
+    await expect(sync.status(MEMBER.orgId)).resolves.toMatchObject({
+      connected: false,
+    });
   });
 
   it("shares with the organisation once a server is connected", async () => {
     const sync = create(CONNECTED);
 
-    await expect(sync.mode()).resolves.toBe("organisation");
-    await expect(sync.status()).resolves.toEqual({
+    await expect(sync.organisations()).resolves.toEqual([MEMBER.orgId]);
+    await expect(sync.status(MEMBER.orgId)).resolves.toEqual({
       connected: true,
       link: "reachable",
       compatible: true,
@@ -241,7 +271,7 @@ describe.each([
 
   it("pauses sharing while the server names no organisation or member id", async () => {
     await expect(
-      create({ ...CONNECTED, membership: null }).status(),
+      create({ ...CONNECTED, membership: null }).status(MEMBER.orgId),
     ).resolves.toMatchObject({ connected: true, compatible: false });
   });
 
@@ -370,7 +400,7 @@ describe.each([
   it("hands the others' changes back only while sharing with the organisation", async () => {
     const sync = create({ ...CONNECTED, pull: () => Promise.resolve(CHANGED) });
 
-    await expect(sync.mode()).resolves.toBe("organisation");
+    await expect(sync.organisations()).resolves.toEqual([MEMBER.orgId]);
     await expect(
       sync.pull({ identity: MEMBER, window: { after: 5, limit: 10 } }),
     ).resolves.toEqual({ ok: true, value: CHANGED });
@@ -502,8 +532,8 @@ describe.each([
     });
 
     const watch = sync.watch({
-      poke: (seq) => seqs.push(seq),
-      closed: () => undefined,
+      orgId: MEMBER.orgId,
+      listener: { poke: (seq) => seqs.push(seq), closed: () => undefined },
     });
     await expect.poll(() => seqs).toEqual([4]);
     watch.close();
@@ -518,7 +548,12 @@ describe.each([
       watch: () => Promise.resolve({ close: () => closed.push("server") }),
     });
 
-    sync.watch({ poke: () => undefined, closed: () => undefined }).close();
+    sync
+      .watch({
+        orgId: MEMBER.orgId,
+        listener: { poke: () => undefined, closed: () => undefined },
+      })
+      .close();
 
     await expect.poll(() => closed).toEqual(["server"]);
   });
@@ -526,8 +561,8 @@ describe.each([
   it("says unreachable when no session is kept", async () => {
     const closings: PokeClosure[] = [];
     create(CONNECTED).watch({
-      poke: () => undefined,
-      closed: (why) => closings.push(why),
+      orgId: MEMBER.orgId,
+      listener: { poke: () => undefined, closed: (why) => closings.push(why) },
     });
 
     await expect.poll(() => closings).toEqual(["unreachable"]);
@@ -538,8 +573,8 @@ describe.each([
     const closings: PokeClosure[] = [];
     const down = new Error("down");
     create({ ...CONNECTED, watch: () => Promise.reject(down) }).watch({
-      poke: () => undefined,
-      closed: (why) => closings.push(why),
+      orgId: MEMBER.orgId,
+      listener: { poke: () => undefined, closed: (why) => closings.push(why) },
     });
 
     await expect.poll(() => closings).toEqual(["unreachable"]);
@@ -553,13 +588,13 @@ describe.each([
 
   it("counts a link not checked yet as reachable", async () => {
     await expect(
-      create({ ...CONNECTED, link: "unchecked" }).status(),
+      create({ ...CONNECTED, link: "unchecked" }).status(MEMBER.orgId),
     ).resolves.toMatchObject({ link: "reachable" });
   });
 
   it("says the server is unreachable while its link is", async () => {
     await expect(
-      create({ ...CONNECTED, link: "unreachable" }).status(),
+      create({ ...CONNECTED, link: "unreachable" }).status(MEMBER.orgId),
     ).resolves.toMatchObject({ link: "unreachable" });
   });
 
@@ -572,41 +607,47 @@ describe.each([
           version: "0.1.0",
           neededVersion: "0.4.0",
         },
-      }).status(),
+      }).status(MEMBER.orgId),
     ).resolves.toMatchObject({ compatible: false });
   });
 
   it("gives the same answer every time it is asked", async () => {
     const sync = create(CONNECTED);
 
-    await expect(sync.mode()).resolves.toBe(await sync.mode());
-    await expect(sync.status()).resolves.toEqual(await sync.status());
-    await expect(sync.snapshot()).resolves.toEqual(await sync.snapshot());
+    await expect(sync.organisations()).resolves.toEqual(
+      await sync.organisations(),
+    );
+    await expect(sync.status(MEMBER.orgId)).resolves.toEqual(
+      await sync.status(MEMBER.orgId),
+    );
+    await expect(sync.memberIdentity(MEMBER.orgId)).resolves.toEqual(
+      await sync.memberIdentity(MEMBER.orgId),
+    );
   });
 
-  it("answers the local identity while solo", async () => {
+  it("answers the local identity whatever is connected", async () => {
     await expect(
-      create({ ...CONNECTED, session: false }).snapshot(),
-    ).resolves.toEqual({ mode: "solo", identity: LOCAL });
+      create({ ...CONNECTED, session: false }).localIdentity(),
+    ).resolves.toEqual(LOCAL);
   });
 
   it("answers the organisation and the member the server names once connected", async () => {
-    await expect(create(CONNECTED).snapshot()).resolves.toEqual({
-      mode: "organisation",
-      identity: MEMBER,
-    });
+    await expect(
+      create(CONNECTED).memberIdentity(MEMBER.orgId),
+    ).resolves.toEqual(MEMBER);
   });
 
   it("names no identity while the server named no ids", async () => {
     await expect(
-      create({ ...CONNECTED, membership: null }).snapshot(),
-    ).resolves.toEqual({ mode: "organisation", identity: null });
+      create({ ...CONNECTED, membership: null }).memberIdentity(MEMBER.orgId),
+    ).resolves.toBeNull();
   });
 
-  it("never answers the local identity with the organisation's mode when the session ends while it reads", async () => {
-    await expect(
-      create({ ...CONNECTED, disconnectsOnRead: true }).snapshot(),
-    ).resolves.toEqual({ mode: "organisation", identity: null });
+  it("lists the connected organisations and shows the one connected", async () => {
+    const sync = create(CONNECTED);
+
+    await expect(sync.organisations()).resolves.toEqual([MEMBER.orgId]);
+    await expect(sync.shown()).resolves.toBe(MEMBER.orgId);
   });
 });
 
@@ -615,7 +656,7 @@ describe("FakeSyncSessionService", () => {
     const sync = fakeOf(CONNECTED);
     await writeFile(scriptFile, JSON.stringify(UPLOAD));
 
-    await expect(sync.status()).resolves.toMatchObject({
+    await expect(sync.status(MEMBER.orgId)).resolves.toMatchObject({
       played: { upload: UPLOAD.upload, waiting: 0, lastSyncedAt: null },
     });
 
@@ -628,7 +669,7 @@ describe("FakeSyncSessionService", () => {
       }),
     );
 
-    await expect(sync.status()).resolves.toMatchObject({
+    await expect(sync.status(MEMBER.orgId)).resolves.toMatchObject({
       played: {
         upload: null,
         waiting: 4,
@@ -648,9 +689,11 @@ describe("FakeSyncSessionService", () => {
       }),
     );
 
-    await expect(fakeOf(CONNECTED).status()).resolves.toMatchObject({
-      played: { upload: null },
-    });
+    await expect(fakeOf(CONNECTED).status(MEMBER.orgId)).resolves.toMatchObject(
+      {
+        played: { upload: null },
+      },
+    );
   });
 
   it.each([
@@ -662,7 +705,7 @@ describe("FakeSyncSessionService", () => {
       await writeFile(scriptFile, text);
     }
 
-    await expect(fakeOf(CONNECTED).status()).resolves.toEqual({
+    await expect(fakeOf(CONNECTED).status(MEMBER.orgId)).resolves.toEqual({
       connected: true,
       link: "reachable",
       compatible: true,

@@ -11,8 +11,6 @@ import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 import {
   archivedQuery,
-  syncAnnouncementQuery,
-  syncModeQuery,
   syncStatusQuery,
   taskListQuery,
 } from "~/lib/host-queries";
@@ -86,14 +84,6 @@ async function follow({ queryClient, see, signal }: Follow): Promise<void> {
     pulled = change.pulled;
     see(change.status);
   }
-}
-
-export function useSyncAnnouncement() {
-  return useQuery(syncAnnouncementQuery());
-}
-
-export function useSyncMode() {
-  return useQuery(syncModeQuery());
 }
 
 export function useSyncStatusFeed(

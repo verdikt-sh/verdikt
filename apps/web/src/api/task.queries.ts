@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { orpc } from "~/lib/host";
 import { taskListQuery, uncommittedQuery } from "~/lib/host-queries";
+import type { Space } from "~/lib/in-space";
 
 const REREAD_MS = 1000;
 const NO_WORKTREE: Uncommitted = { kind: "none" };
@@ -72,4 +73,12 @@ export function useIsPickedUpTask(taskId: string | null): boolean | null {
         list.tasks.some((task) => task.id === taskId && task.pickedUp !== null),
     }).data ?? null
   );
+}
+
+export function useSpaceOfTask(taskId: string | null): Space | undefined {
+  return useQuery({
+    ...taskListQuery(),
+    refetchOnMount: false,
+    select: (list) => list.tasks.find((task) => task.id === taskId)?.orgId,
+  }).data;
 }

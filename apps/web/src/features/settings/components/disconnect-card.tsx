@@ -10,7 +10,7 @@ export function DisconnectCard({ onDisconnect }: DisconnectCardProps) {
       <Card size="list" role="group" aria-label="Disconnect">
         <SettingsRow
           title="Disconnect"
-          description="Verdikt goes back to solo mode. What you made stays on this device."
+          description="Your tasks in this organization come back to Personal, on this device."
         >
           <Button variant="destructive" size="sm" onClick={onDisconnect}>
             Disconnect

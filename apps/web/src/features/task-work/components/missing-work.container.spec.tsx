@@ -74,6 +74,7 @@ const SHOWN = "~/Verdikt/worktrees/platform/fix-the-login";
 const TASK: Task = {
   id: TASK_ID,
   title: "Fix the login",
+  orgId: null,
   pinned: false,
   pickedUp: null,
   sessions: [],

@@ -59,3 +59,7 @@ export class ServerNotAllowedException extends ExceptionBase {
 export class ServerMemberGoneException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SERVER_MEMBER_GONE;
 }
+
+export class ServerOriginTakenException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SERVER_ORIGIN_TAKEN;
+}

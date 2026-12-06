@@ -57,6 +57,7 @@ function task([id, title]: [string, string], sessions: Session[] = []): Task {
   return {
     id,
     title,
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions,
@@ -97,6 +98,7 @@ function listed(tasks: readonly Task[]): MenuContext {
     recent: [],
     rowContext: ROW_CONTEXT,
     shownDocument: null,
+    spaces: { organisations: [], current: null },
   };
 }
 
@@ -241,7 +243,11 @@ function searchOf(item: MenuItem): unknown {
     searches.push([options.to, "search" in options ? options.search : null]);
     return Promise.resolve("navigated");
   };
-  void item.run({ go, runRowAction: () => ({ kind: "refused" }) });
+  void item.run({
+    go,
+    runRowAction: () => ({ kind: "refused" }),
+    switchTo: () => Promise.resolve("stayed"),
+  });
   return searches[0];
 }
 
@@ -296,6 +302,7 @@ it("opens a task chosen on the session it was last on, or on its view", async ()
   const effects: MenuEffects = {
     go,
     runRowAction: () => ({ kind: "refused" }),
+    switchTo: () => Promise.resolve("stayed"),
   };
   await source.present(rate).run(effects);
   await source.present(audit).run(effects);
@@ -317,9 +324,11 @@ it("opens the session chosen, and opens it again when it is the one on screen", 
 
   expect(hit).toBeDefined();
   if (hit === undefined) return;
-  await source
-    .present(hit)
-    .run({ go, runRowAction: () => ({ kind: "refused" }) });
+  await source.present(hit).run({
+    go,
+    runRowAction: () => ({ kind: "refused" }),
+    switchTo: () => Promise.resolve("stayed"),
+  });
 
   expect(gone).toEqual(["/tasks/$taskId/sessions/$sessionId"]);
   expect(host.openSessionAgain).toHaveBeenCalledExactlyOnceWith("s1");

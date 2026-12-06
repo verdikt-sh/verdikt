@@ -8,6 +8,7 @@ import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreDocumentModule } from "@repo/core/modules/document/document.module";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { CoreRepoModule } from "@repo/core/modules/repo/repo.module";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { CoreShareableDocumentModule } from "@repo/core/modules/shareable-document/shareable-document.module";
@@ -77,6 +78,7 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
 @Module({
   imports: [
     CoreTaskModule,
+    CorePreferenceModule,
     CoreDocumentModule,
     CoreShareableDocumentModule,
     CoreCommentModule,

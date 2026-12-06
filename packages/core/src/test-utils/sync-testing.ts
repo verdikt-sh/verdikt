@@ -1,5 +1,13 @@
 import type { INestApplicationContext } from "@nestjs/common";
 import {
+  COMMENT_DB,
+  type CommentDb,
+} from "@repo/core/modules/comment/database/comment.tables";
+import {
+  SHAREABLE_DOCUMENT_DB,
+  type ShareableDocumentDb,
+} from "@repo/core/modules/shareable-document/database/shareable-document.tables";
+import {
   TASK_DB,
   type TaskDb,
 } from "@repo/core/modules/task/database/task.tables";
@@ -45,4 +53,39 @@ export async function retitleTask(
 ): Promise<void> {
   const db = module.get<symbol, TaskDb>(TASK_DB);
   await db.updateTable("task").set({ title }).where("id", "=", id).execute();
+}
+
+export interface WrittenBy {
+  orgId: string;
+  owner: string;
+}
+
+export async function writtenIn(
+  module: INestApplicationContext,
+  { orgId, owner }: WrittenBy,
+): Promise<void> {
+  const tasks = module.get<symbol, TaskDb>(TASK_DB);
+  const comments = module.get<symbol, CommentDb>(COMMENT_DB);
+  const documents = module.get<symbol, ShareableDocumentDb>(
+    SHAREABLE_DOCUMENT_DB,
+  );
+  await tasks.updateTable("task").set({ org_id: orgId, owner }).execute();
+  await comments
+    .updateTable("comment_thread")
+    .set((eb) => ({
+      org_id: orgId,
+      owner,
+      resolved_by: eb
+        .case()
+        .when("resolved_by", "is", null)
+        .then(null)
+        .else(owner)
+        .end(),
+    }))
+    .execute();
+  await comments.updateTable("comment").set({ org_id: orgId, owner }).execute();
+  await documents
+    .updateTable("document")
+    .set({ org_id: orgId, owner })
+    .execute();
 }

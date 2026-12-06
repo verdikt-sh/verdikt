@@ -2,14 +2,17 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CommandBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import {
   FAKE_ORGANISATION_ID,
   type FakeServerScriptInput,
   memberIdOf,
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
+import { ConnectServerCommand } from "@repo/core/modules/server/commands/connect-server/connect-server.command";
 import {
   ServerAddressInvalidException,
+  ServerOriginTakenException,
   ServerAppTooOldException,
   ServerKeychainUnavailableException,
   ServerSessionEndedException,
@@ -18,14 +21,19 @@ import {
   ServerTooOldException,
   ServerUnreachableException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
-import type { ServerService } from "@repo/core/modules/server/server.service";
+import type {
+  ServerConnection,
+  ServerIncompatibility,
+  ServerLink,
+  ServerService,
+  ServerSession,
+} from "@repo/core/modules/server/server.service";
 import {
   announced,
   type BootedServer,
   bootServerService,
   CONNECT_INPUT,
   keepSessionSecret,
-  keepSessionSecretInVersion2,
   keptSessionSecret,
   SERVER_SCRIPT,
 } from "@repo/core/test-utils/server-service-testing";
@@ -37,6 +45,26 @@ import {
   StubCipher,
 } from "@repo/core/test-utils/server-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const ORG = FAKE_ORGANISATION_ID;
+
+function sessionOf(connection: ServerConnection | null): ServerSession | null {
+  return connection?.session ?? null;
+}
+
+function incompatibilityOf(
+  connection: ServerConnection | null,
+): ServerIncompatibility | null {
+  return connection?.incompatibility ?? null;
+}
+
+function linkOf(connection: ServerConnection | null): ServerLink {
+  return connection?.link ?? "unchecked";
+}
+
+function isConnected(connections: readonly ServerConnection[]): boolean {
+  return connections.length > 0;
+}
 
 const SAM = {
   email: "sam@northwind.dev",
@@ -85,8 +113,8 @@ describe("ServerService", () => {
   it("has no session before Connect, and reads no secret file to say so", async () => {
     const { service } = await boot();
 
-    await expect(service.current()).resolves.toBeNull();
-    await expect(service.hasSession()).resolves.toBe(false);
+    await expect(service.connection(ORG).then(sessionOf)).resolves.toBeNull();
+    await expect(service.connections().then(isConnected)).resolves.toBe(false);
   });
 
   it("checks the server, signs in with this device's name, asks who signed in, then keeps the session", async () => {
@@ -107,14 +135,16 @@ describe("ServerService", () => {
         appVersion: "0.1.0",
       },
     ]);
-    await expect(service.current()).resolves.toMatchObject({
+    await expect(
+      service.connection(ORG).then(sessionOf),
+    ).resolves.toMatchObject({
       origin: "https://verdikt.northwind.dev",
       host: "verdikt.northwind.dev",
       organisation: "Northwind",
       email: "alex@northwind.dev",
       role: "member",
     });
-    await expect(service.hasSession()).resolves.toBe(true);
+    await expect(service.connections().then(isConnected)).resolves.toBe(true);
   });
 
   it("finds the session again after a restart", async () => {
@@ -122,7 +152,9 @@ describe("ServerService", () => {
 
     const { service, server } = await boot();
 
-    await expect(service.current()).resolves.toMatchObject({
+    await expect(
+      service.connection(ORG).then(sessionOf),
+    ).resolves.toMatchObject({
       organisation: "Northwind",
       email: "alex@northwind.dev",
     });
@@ -157,7 +189,7 @@ describe("ServerService", () => {
     await expect(service.connect(CONNECT_INPUT)).rejects.toThrow(
       ServerUnreachableException,
     );
-    await expect(service.current()).resolves.toBeNull();
+    await expect(service.connection(ORG).then(sessionOf)).resolves.toBeNull();
   });
 
   it("says the app is too old for the server, and does not sign in", async () => {
@@ -196,7 +228,7 @@ describe("ServerService", () => {
     await script({ accounts: [...SERVER_SCRIPT.accounts, SAM] });
     const { service, server } = await boot();
     await service.connect(CONNECT_INPUT);
-    const replaced = (await service.current())?.token;
+    const replaced = (await service.connection(ORG).then(sessionOf))?.token;
     server.signOutFails = signOutFails;
 
     await service.connect({
@@ -208,7 +240,9 @@ describe("ServerService", () => {
     await vi.waitFor(() => {
       expect(server.calls.at(-1)).toBe(`signOut ${String(replaced)}`);
     });
-    await expect(service.current()).resolves.toMatchObject({
+    await expect(
+      service.connection(ORG).then(sessionOf),
+    ).resolves.toMatchObject({
       email: SAM.email,
     });
   });
@@ -222,7 +256,7 @@ describe("ServerService", () => {
       await expect(service.connect(CONNECT_INPUT)).rejects.toThrow(
         ServerTooManyAttemptsException,
       );
-      await expect(service.current()).resolves.toBeNull();
+      await expect(service.connection(ORG).then(sessionOf)).resolves.toBeNull();
     },
   );
 
@@ -234,7 +268,7 @@ describe("ServerService", () => {
       ServerUnreachableException,
     );
     expect(server.calls.at(-1)).toMatch(/^signOut /);
-    await expect(service.current()).resolves.toBeNull();
+    await expect(service.connection(ORG).then(sessionOf)).resolves.toBeNull();
   });
 
   it("signs out the session it opened when the keychain does not keep it", async () => {
@@ -245,7 +279,7 @@ describe("ServerService", () => {
       ServerKeychainUnavailableException,
     );
     expect(server.calls.at(-1)).toMatch(/^signOut /);
-    await expect(service.current()).resolves.toBeNull();
+    await expect(service.connection(ORG).then(sessionOf)).resolves.toBeNull();
   });
 
   it("is solo while the keychain does not answer, and finds the session once it does", async () => {
@@ -253,9 +287,11 @@ describe("ServerService", () => {
     cipher.answers = false;
     const { service } = await boot();
 
-    await expect(service.current()).resolves.toBeNull();
+    await expect(service.connection(ORG).then(sessionOf)).resolves.toBeNull();
     cipher.answers = true;
-    await expect(service.current()).resolves.toMatchObject({
+    await expect(
+      service.connection(ORG).then(sessionOf),
+    ).resolves.toMatchObject({
       organisation: "Northwind",
     });
   });
@@ -264,8 +300,10 @@ describe("ServerService", () => {
     await keepSessionSecret(directory, "not a session");
     const { service } = await boot();
 
-    await expect(service.current()).resolves.toBeNull();
-    await expect(keptSessionSecret(directory)).resolves.toBe("not a session");
+    await expect(service.connection(ORG).then(sessionOf)).resolves.toBeNull();
+    await expect(keptSessionSecret(directory, "server-session")).resolves.toBe(
+      "not a session",
+    );
   });
 
   async function revokedThenReconnectedWhile(
@@ -278,7 +316,7 @@ describe("ServerService", () => {
     answer: (answer: HeldAnswer) => void;
   }> {
     const { service, server } = await connectedThenRelaunched();
-    await service.check();
+    await service.check(ORG);
     const answer = server.hold(method);
     const asked = server.calls.filter((call) => call.startsWith(method)).length;
     const inFlight = start(service);
@@ -289,56 +327,61 @@ describe("ServerService", () => {
       ).toHaveLength(asked + 1);
     });
     await script({ session: "revoked" });
-    await expect(service.signOutDevice("mac-mini")).rejects.toThrow(
-      ServerSessionEndedException,
-    );
+    await expect(
+      service.signOutDevice({ orgId: ORG, deviceId: "mac-mini" }),
+    ).rejects.toThrow(ServerSessionEndedException);
     await script({ organisation: "Contoso" });
     await service.connect(CONNECT_INPUT);
     return { service, server, inFlight, answer };
   }
 
   async function keptOrganisation(): Promise<string | null> {
-    return (await (await boot()).service.current())?.organisation ?? null;
+    return (
+      (await (await boot()).service.connection(ORG).then(sessionOf))
+        ?.organisation ?? null
+    );
   }
 
   describe("the link to the server", () => {
     it("is reachable right after Connect, and unchecked after a relaunch", async () => {
       const { service } = await boot();
       await service.connect(CONNECT_INPUT);
-      expect(service.link()).toBe("reachable");
+      expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
 
-      expect((await boot()).service.link()).toBe("unchecked");
+      expect(linkOf(await (await boot()).service.connection(ORG))).toBe(
+        "unchecked",
+      );
     });
 
     it("checks the compatibility then who holds the session, and calls the link reachable", async () => {
       const { service, server } = await connectedThenRelaunched();
 
-      await service.check();
+      await service.check(ORG);
 
       expect(server.calls).toEqual([
         "compatibility https://verdikt.northwind.dev",
         "me",
       ]);
-      expect(service.link()).toBe("reachable");
+      expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
     });
 
     it("calls the link unreachable when the server does not answer a check, without failing", async () => {
       const { service } = await connectedThenRelaunched();
       await script({ answers: "unreachable" });
 
-      await expect(service.check()).resolves.toBeUndefined();
+      await expect(service.check(ORG)).resolves.toBeUndefined();
 
-      expect(service.link()).toBe("unreachable");
-      await expect(service.hasSession()).resolves.toBe(true);
+      expect(await service.connection(ORG).then(linkOf)).toBe("unreachable");
+      await expect(service.connections().then(isConnected)).resolves.toBe(true);
     });
 
     it("calls the link unreachable when only the server's answer about the session is missing", async () => {
       const { service, server } = await connectedThenRelaunched();
       server.meFails = true;
 
-      await service.check();
+      await service.check(ORG);
 
-      expect(service.link()).toBe("unreachable");
+      expect(await service.connection(ORG).then(linkOf)).toBe("unreachable");
     });
 
     it.each<BusyMethod>(["compatibility", "me"])(
@@ -347,28 +390,34 @@ describe("ServerService", () => {
         const { service, server } = await connectedThenRelaunched();
         server.busy.add(method);
 
-        await expect(service.check()).resolves.toBeUndefined();
+        await expect(service.check(ORG)).resolves.toBeUndefined();
 
-        expect(service.link()).toBe("reachable");
-        await expect(service.hasSession()).resolves.toBe(true);
+        expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
+        await expect(service.connections().then(isConnected)).resolves.toBe(
+          true,
+        );
       },
     );
 
     it("calls the link reachable again once a check succeeds", async () => {
       const { service } = await connectedThenRelaunched();
       await script({ answers: "unreachable" });
-      await service.check();
+      await service.check(ORG);
 
       await script();
-      await service.check();
+      await service.check(ORG);
 
-      expect(service.link()).toBe("reachable");
+      expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
     });
 
     it("runs one check for checks asked at the same time", async () => {
       const { service, server } = await connectedThenRelaunched();
 
-      await Promise.all([service.check(), service.check(), service.check()]);
+      await Promise.all([
+        service.check(ORG),
+        service.check(ORG),
+        service.check(ORG),
+      ]);
 
       expect(server.calls).toEqual([
         "compatibility https://verdikt.northwind.dev",
@@ -379,7 +428,7 @@ describe("ServerService", () => {
     it("checks nothing while the app is solo", async () => {
       const { service, server } = await boot();
 
-      await service.check();
+      await service.check(ORG);
 
       expect(server.calls).toEqual([]);
     });
@@ -388,12 +437,16 @@ describe("ServerService", () => {
       const { service } = await connectedThenRelaunched();
       await script({ session: "revoked" });
 
-      await expect(service.check()).rejects.toThrow(
+      await expect(service.check(ORG)).rejects.toThrow(
         ServerSessionEndedException,
       );
 
-      await expect(service.hasSession()).resolves.toBe(false);
-      await expect((await boot()).service.hasSession()).resolves.toBe(false);
+      await expect(service.connections().then(isConnected)).resolves.toBe(
+        false,
+      );
+      await expect(
+        (await boot()).service.connections().then(isConnected),
+      ).resolves.toBe(false);
     });
 
     it("keeps the organisation, the email and the role the server answers now", async () => {
@@ -409,13 +462,17 @@ describe("ServerService", () => {
         ],
       });
 
-      await service.check();
+      await service.check(ORG);
 
-      await expect(service.current()).resolves.toMatchObject({
+      await expect(
+        service.connection(ORG).then(sessionOf),
+      ).resolves.toMatchObject({
         organisation: "Northwind Traders",
         role: "admin",
       });
-      await expect((await boot()).service.current()).resolves.toMatchObject({
+      await expect(
+        (await boot()).service.connection(ORG).then(sessionOf),
+      ).resolves.toMatchObject({
         organisation: "Northwind Traders",
         role: "admin",
       });
@@ -423,7 +480,7 @@ describe("ServerService", () => {
 
     it("never calls the server on its own, even 30 s after the last call", async () => {
       const { service, server } = await connectedThenRelaunched();
-      await service.check();
+      await service.check(ORG);
       server.calls.length = 0;
       vi.useFakeTimers();
       try {
@@ -439,18 +496,22 @@ describe("ServerService", () => {
   describe("Disconnect", () => {
     it("forgets the session in memory and in the keychain, says so, then signs the token out", async () => {
       const { service, server, events } = await connectedThenRelaunched();
-      const token = (await service.current())?.token;
+      const token = (await service.connection(ORG).then(sessionOf))?.token;
       const heard = announced(events);
 
-      await service.disconnect();
+      await service.disconnect(ORG);
 
       expect(heard).toEqual(["solo"]);
-      await expect(service.hasSession()).resolves.toBe(false);
-      expect(service.link()).toBe("unchecked");
+      await expect(service.connections().then(isConnected)).resolves.toBe(
+        false,
+      );
+      expect(await service.connection(ORG).then(linkOf)).toBe("unchecked");
       await vi.waitFor(() => {
         expect(server.calls.at(-1)).toBe(`signOut ${String(token)}`);
       });
-      await expect((await boot()).service.hasSession()).resolves.toBe(false);
+      await expect(
+        (await boot()).service.connections().then(isConnected),
+      ).resolves.toBe(false);
     });
 
     it("goes back to solo before the server answers the sign-out", async () => {
@@ -458,9 +519,11 @@ describe("ServerService", () => {
       await service.connect(CONNECT_INPUT);
       server.hold("signOut");
 
-      await service.disconnect();
+      await service.disconnect(ORG);
 
-      await expect(service.hasSession()).resolves.toBe(false);
+      await expect(service.connections().then(isConnected)).resolves.toBe(
+        false,
+      );
     });
 
     it.each([
@@ -478,12 +541,14 @@ describe("ServerService", () => {
         await script(changes);
         server.signOutFails = signOutFails;
 
-        await expect(service.disconnect()).resolves.toBeUndefined();
+        await expect(service.disconnect(ORG)).resolves.toBeUndefined();
 
         await vi.waitFor(() => {
           expect(server.calls.at(-1)).toMatch(/^signOut /);
         });
-        await expect(service.hasSession()).resolves.toBe(false);
+        await expect(service.connections().then(isConnected)).resolves.toBe(
+          false,
+        );
       },
     );
 
@@ -494,12 +559,12 @@ describe("ServerService", () => {
       await chmod(directory, 0o500);
 
       try {
-        await expect(service.disconnect()).rejects.toThrow(/EACCES/u);
+        await expect(service.disconnect(ORG)).rejects.toThrow(/EACCES/u);
       } finally {
         await chmod(directory, 0o700);
       }
 
-      await expect(service.hasSession()).resolves.toBe(true);
+      await expect(service.connections().then(isConnected)).resolves.toBe(true);
       expect(server.calls).toEqual([]);
     });
 
@@ -507,7 +572,7 @@ describe("ServerService", () => {
       const { service, server, events } = await boot();
       const heard = announced(events);
 
-      await service.disconnect();
+      await service.disconnect(ORG);
 
       expect(heard).toEqual([]);
       expect(server.calls).toEqual([]);
@@ -522,22 +587,26 @@ describe("ServerService", () => {
         expect(server.calls.at(-1)).toBe("me");
       });
 
-      await service.disconnect();
+      await service.disconnect(ORG);
       answer({
         ok: true,
         value: {
           organisation: "Northwind",
-          organisationId: null,
+          organisationId: ORG,
           pluginRepository: null,
-          memberId: null,
+          memberId: memberIdOf("alex@northwind.dev"),
           email: "alex@northwind.dev",
           role: "member",
         },
       });
 
       await expect(connecting).rejects.toThrow(ServerSessionEndedException);
-      await expect(service.hasSession()).resolves.toBe(false);
-      await expect((await boot()).service.hasSession()).resolves.toBe(false);
+      await expect(service.connections().then(isConnected)).resolves.toBe(
+        false,
+      );
+      await expect(
+        (await boot()).service.connections().then(isConnected),
+      ).resolves.toBe(false);
       await vi.waitFor(() => {
         expect(server.calls.at(-1)).toMatch(/^signOut /);
       });
@@ -558,13 +627,17 @@ describe("ServerService", () => {
         connecting.catch(() => undefined);
         await writing.reached;
 
-        const disconnecting = service.disconnect();
+        const disconnecting = service.disconnect(ORG);
         writing.release();
         await disconnecting;
 
         await connecting.catch(() => undefined);
-        await expect(service.hasSession()).resolves.toBe(false);
-        await expect((await boot()).service.hasSession()).resolves.toBe(false);
+        await expect(service.connections().then(isConnected)).resolves.toBe(
+          false,
+        );
+        await expect(
+          (await boot()).service.connections().then(isConnected),
+        ).resolves.toBe(false);
       },
     );
 
@@ -572,16 +645,20 @@ describe("ServerService", () => {
       const { service } = await connectedThenRelaunched();
       await script({ organisation: "Contoso" });
       const writing = cipher.hold();
-      const checking = service.check();
+      const checking = service.check(ORG);
       await writing.reached;
 
-      const disconnecting = service.disconnect();
+      const disconnecting = service.disconnect(ORG);
       writing.release();
       await disconnecting;
       await checking;
 
-      await expect(service.hasSession()).resolves.toBe(false);
-      await expect((await boot()).service.hasSession()).resolves.toBe(false);
+      await expect(service.connections().then(isConnected)).resolves.toBe(
+        false,
+      );
+      await expect(
+        (await boot()).service.connections().then(isConnected),
+      ).resolves.toBe(false);
     });
   });
 
@@ -590,8 +667,8 @@ describe("ServerService", () => {
       await (await boot()).service.connect(CONNECT_INPUT);
       const { service, server } = await boot();
 
-      const devices = await service.listDevices();
-      await service.listDevices();
+      const devices = await service.listDevices(ORG);
+      await service.listDevices(ORG);
 
       expect(server.calls).toEqual([
         "compatibility https://verdikt.northwind.dev",
@@ -609,10 +686,10 @@ describe("ServerService", () => {
       const { service } = await boot();
       await service.connect(CONNECT_INPUT);
 
-      await service.signOutDevice("mac-mini");
-      await service.signOutDevice("mac-mini");
+      await service.signOutDevice({ orgId: ORG, deviceId: "mac-mini" });
+      await service.signOutDevice({ orgId: ORG, deviceId: "mac-mini" });
 
-      await expect(service.listDevices()).resolves.toMatchObject([
+      await expect(service.listDevices(ORG)).resolves.toMatchObject([
         { current: true },
       ]);
     });
@@ -622,10 +699,10 @@ describe("ServerService", () => {
       await service.connect(CONNECT_INPUT);
       server.busy.add("listDevices");
 
-      await expect(service.listDevices()).rejects.toThrow(
+      await expect(service.listDevices(ORG)).rejects.toThrow(
         ServerTooManyAttemptsException,
       );
-      expect(service.link()).toBe("reachable");
+      expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
     });
 
     it("says the server is unreachable, and calls the link so, when a call gets no answer", async () => {
@@ -633,14 +710,14 @@ describe("ServerService", () => {
       await service.connect(CONNECT_INPUT);
       await script({ answers: "unreachable" });
 
-      await expect(service.listDevices()).rejects.toThrow(
+      await expect(service.listDevices(ORG)).rejects.toThrow(
         ServerUnreachableException,
       );
-      expect(service.link()).toBe("unreachable");
+      expect(await service.connection(ORG).then(linkOf)).toBe("unreachable");
 
       await script();
-      await service.listDevices();
-      expect(service.link()).toBe("reachable");
+      await service.listDevices(ORG);
+      expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
     });
 
     it("says the session ended, and goes back to solo, when a call is no longer authorized", async () => {
@@ -648,16 +725,18 @@ describe("ServerService", () => {
       await service.connect(CONNECT_INPUT);
       await script({ session: "revoked" });
 
-      await expect(service.signOutDevice("mac-mini")).rejects.toThrow(
-        ServerSessionEndedException,
+      await expect(
+        service.signOutDevice({ orgId: ORG, deviceId: "mac-mini" }),
+      ).rejects.toThrow(ServerSessionEndedException);
+      await expect(service.connections().then(isConnected)).resolves.toBe(
+        false,
       );
-      await expect(service.hasSession()).resolves.toBe(false);
     });
 
     it("says the session ended, without calling the server, while the app is solo", async () => {
       const { service, server } = await boot();
 
-      await expect(service.listDevices()).rejects.toThrow(
+      await expect(service.listDevices(ORG)).rejects.toThrow(
         ServerSessionEndedException,
       );
       expect(server.calls).toEqual([]);
@@ -668,18 +747,22 @@ describe("ServerService", () => {
     it("is null while the versions go together", async () => {
       const { service } = await connectedThenRelaunched();
 
-      await service.check();
+      await service.check(ORG);
 
-      await expect(service.incompatibility()).resolves.toBeNull();
+      await expect(
+        service.connection(ORG).then(incompatibilityOf),
+      ).resolves.toBeNull();
     });
 
     it("says the app is too old once a check reads a higher app floor, without asking who holds the session", async () => {
       const { service, server } = await connectedThenRelaunched();
       await script({ appFloor: { protocol: 2, release: "0.4.0" } });
 
-      await service.check();
+      await service.check(ORG);
 
-      await expect(service.incompatibility()).resolves.toEqual({
+      await expect(
+        service.connection(ORG).then(incompatibilityOf),
+      ).resolves.toEqual({
         outdated: "app",
         version: "0.1.0",
         neededVersion: "0.4.0",
@@ -687,16 +770,18 @@ describe("ServerService", () => {
       expect(server.calls).toEqual([
         "compatibility https://verdikt.northwind.dev",
       ]);
-      expect(service.link()).toBe("reachable");
+      expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
     });
 
     it("says the server is too old once a check reads a lower server protocol", async () => {
       const { service } = await connectedThenRelaunched();
       await script({ protocol: 0, release: "0.0.9" });
 
-      await service.check();
+      await service.check(ORG);
 
-      await expect(service.incompatibility()).resolves.toEqual({
+      await expect(
+        service.connection(ORG).then(incompatibilityOf),
+      ).resolves.toEqual({
         outdated: "server",
         version: "0.0.9",
         neededVersion: "0.1.0",
@@ -706,53 +791,59 @@ describe("ServerService", () => {
     it("holds while a later check gets no answer", async () => {
       const { service } = await connectedThenRelaunched();
       await script({ appFloor: { protocol: 2, release: "0.4.0" } });
-      await service.check();
+      await service.check(ORG);
 
       await script({ answers: "unreachable" });
-      await service.check();
+      await service.check(ORG);
 
-      await expect(service.incompatibility()).resolves.toMatchObject({
+      await expect(
+        service.connection(ORG).then(incompatibilityOf),
+      ).resolves.toMatchObject({
         outdated: "app",
       });
-      expect(service.link()).toBe("unreachable");
+      expect(await service.connection(ORG).then(linkOf)).toBe("unreachable");
     });
 
     it("never comes from a compatibility answer the app cannot read", async () => {
       const { service } = await connectedThenRelaunched();
       await writeFile(scriptFile, JSON.stringify({ answers: "ok" }));
 
-      await service.check();
+      await service.check(ORG);
 
-      await expect(service.incompatibility()).resolves.toBeNull();
-      expect(service.link()).toBe("unreachable");
+      await expect(
+        service.connection(ORG).then(incompatibilityOf),
+      ).resolves.toBeNull();
+      expect(await service.connection(ORG).then(linkOf)).toBe("unreachable");
     });
 
     it("lifts once a check reads compatible versions again", async () => {
       const { service } = await connectedThenRelaunched();
       await script({ appFloor: { protocol: 2, release: "0.4.0" } });
-      await service.check();
+      await service.check(ORG);
 
       await script();
-      await service.check();
+      await service.check(ORG);
 
-      await expect(service.incompatibility()).resolves.toBeNull();
+      await expect(
+        service.connection(ORG).then(incompatibilityOf),
+      ).resolves.toBeNull();
     });
 
     it("refuses every call without calling the server", async () => {
       const { service, server } = await connectedThenRelaunched();
       await script({ appFloor: { protocol: 2, release: "0.4.0" } });
-      await service.check();
+      await service.check(ORG);
       server.calls.length = 0;
 
-      await expect(service.listDevices()).rejects.toThrow(
+      await expect(service.listDevices(ORG)).rejects.toThrow(
         ServerAppTooOldException,
       );
       await script({ protocol: 0, release: "0.0.9" });
-      await service.check();
+      await service.check(ORG);
       server.calls.length = 0;
-      await expect(service.signOutDevice("mac-mini")).rejects.toThrow(
-        ServerTooOldException,
-      );
+      await expect(
+        service.signOutDevice({ orgId: ORG, deviceId: "mac-mini" }),
+      ).rejects.toThrow(ServerTooOldException);
       expect(server.calls).toEqual([]);
     });
 
@@ -761,7 +852,7 @@ describe("ServerService", () => {
       await script({ appFloor: { protocol: 2, release: "0.4.0" } });
       const { service, server } = await boot();
 
-      await expect(service.listDevices()).rejects.toThrow(
+      await expect(service.listDevices(ORG)).rejects.toThrow(
         ServerAppTooOldException,
       );
       expect(server.calls).toEqual([
@@ -772,22 +863,26 @@ describe("ServerService", () => {
     it("holds after a relaunch whose first check gets no answer", async () => {
       const { service: before } = await connectedThenRelaunched();
       await script({ appFloor: { protocol: 2, release: "0.4.0" } });
-      await before.check();
+      await before.check(ORG);
       await script({ answers: "unreachable" });
 
       const { service, server } = await boot();
 
-      await expect(service.incompatibility()).resolves.toEqual({
+      await expect(
+        service.connection(ORG).then(incompatibilityOf),
+      ).resolves.toEqual({
         outdated: "app",
         version: "0.1.0",
         neededVersion: "0.4.0",
       });
-      await service.check();
-      await expect(service.incompatibility()).resolves.toMatchObject({
+      await service.check(ORG);
+      await expect(
+        service.connection(ORG).then(incompatibilityOf),
+      ).resolves.toMatchObject({
         outdated: "app",
       });
-      expect(service.link()).toBe("unreachable");
-      await expect(service.listDevices()).rejects.toThrow(
+      expect(await service.connection(ORG).then(linkOf)).toBe("unreachable");
+      await expect(service.listDevices(ORG)).rejects.toThrow(
         ServerAppTooOldException,
       );
       expect(server.calls).toEqual([
@@ -798,36 +893,40 @@ describe("ServerService", () => {
     it("lifts after a relaunch once a check reads compatible versions, and stays lifted", async () => {
       const { service: before } = await connectedThenRelaunched();
       await script({ protocol: 0, release: "0.0.9" });
-      await before.check();
+      await before.check(ORG);
       await script();
 
       const { service } = await boot();
-      await service.check();
+      await service.check(ORG);
 
-      await expect(service.incompatibility()).resolves.toBeNull();
       await expect(
-        (await boot()).service.incompatibility(),
+        service.connection(ORG).then(incompatibilityOf),
+      ).resolves.toBeNull();
+      await expect(
+        (await boot()).service.connection(ORG).then(incompatibilityOf),
       ).resolves.toBeNull();
     });
 
     it("holds in memory only when the keychain does not keep it", async () => {
       const { service } = await connectedThenRelaunched();
-      await service.current();
+      await service.connection(ORG).then(sessionOf);
       cipher.answers = false;
       await script({ appFloor: { protocol: 2, release: "0.4.0" } });
 
-      await service.check();
+      await service.check(ORG);
 
-      await expect(service.incompatibility()).resolves.toMatchObject({
+      await expect(
+        service.connection(ORG).then(incompatibilityOf),
+      ).resolves.toMatchObject({
         outdated: "app",
       });
       cipher.answers = true;
       await expect(
-        (await boot()).service.incompatibility(),
+        (await boot()).service.connection(ORG).then(incompatibilityOf),
       ).resolves.toBeNull();
     });
 
-    it("is null for a session kept before the verdict was kept with it", async () => {
+    it("forgets a session kept before the server named its organisation", async () => {
       const session = JSON.stringify({
         v: 1,
         value: {
@@ -842,56 +941,56 @@ describe("ServerService", () => {
       await keepSessionSecret(directory, session);
       const { service } = await boot();
 
-      await expect(service.current()).resolves.toMatchObject({
-        organisation: "Northwind",
-      });
-      await expect(service.incompatibility()).resolves.toBeNull();
+      await expect(service.connections()).resolves.toEqual([]);
     });
   });
 
-  it.each([
-    { start: "it named none at Connect", older: false },
-    { start: "the session was kept in version 2, before them", older: true },
-  ])(
-    "keeps the organisation and the member the server names, and learns them at the next check when $start",
-    async ({ older }) => {
-      const membership = {
-        organisationId: FAKE_ORGANISATION_ID,
-        memberId: memberIdOf("alex@northwind.dev"),
-      };
-      await script(older ? {} : { organisationId: null });
-      await (await boot()).service.connect(CONNECT_INPUT);
-      await script();
-      if (older) {
-        await keepSessionSecretInVersion2(directory);
-      }
-      const { service } = await boot();
-      await expect(service.membership()).resolves.toBeNull();
+  it("refuses a server that names no organisation, and signs its token out", async () => {
+    await script({ organisationId: null });
+    const { service, server } = await boot();
 
-      await service.check();
+    await expect(service.connect(CONNECT_INPUT)).rejects.toThrow(
+      ServerTooOldException,
+    );
 
-      await expect(service.membership()).resolves.toEqual(membership);
-      await expect((await boot()).service.membership()).resolves.toEqual(
-        membership,
-      );
-    },
-  );
+    expect(server.calls.at(-1)).toMatch(/^signOut /);
+    await expect(service.connections()).resolves.toEqual([]);
+  });
+
+  it("learns the member the server names at the next check", async () => {
+    const membership = {
+      organisationId: FAKE_ORGANISATION_ID,
+      memberId: memberIdOf("alex@northwind.dev"),
+    };
+    await (await boot()).service.connect(CONNECT_INPUT);
+    const { service } = await boot();
+
+    await service.check(ORG);
+
+    await expect(service.membership(ORG)).resolves.toEqual(membership);
+  });
 
   it("learns at the next check that the server now publishes an organisation plugin repository", async () => {
     await script();
     await (await boot()).service.connect(CONNECT_INPUT);
     await script({ pluginRepository: "northwind/agent-skills" });
     const { service } = await boot();
-    await expect(service.current()).resolves.toMatchObject({
+    await expect(
+      service.connection(ORG).then(sessionOf),
+    ).resolves.toMatchObject({
       pluginRepository: null,
     });
 
-    await service.check();
+    await service.check(ORG);
 
-    await expect(service.current()).resolves.toMatchObject({
+    await expect(
+      service.connection(ORG).then(sessionOf),
+    ).resolves.toMatchObject({
       pluginRepository: "northwind/agent-skills",
     });
-    await expect((await boot()).service.current()).resolves.toMatchObject({
+    await expect(
+      (await boot()).service.connection(ORG).then(sessionOf),
+    ).resolves.toMatchObject({
       pluginRepository: "northwind/agent-skills",
     });
   });
@@ -900,39 +999,43 @@ describe("ServerService", () => {
     it("leaves the new session in the keychain when the old check is told it is no longer authorized", async () => {
       const { service, inFlight, answer } = await revokedThenReconnectedWhile(
         "me",
-        (running) => running.check(),
+        (running) => running.check(ORG),
       );
 
       answer({ ok: false, failure: "unauthorized" });
 
       await expect(inFlight).resolves.toBeUndefined();
-      await expect(service.current()).resolves.toMatchObject({
+      await expect(
+        service.connection(ORG).then(sessionOf),
+      ).resolves.toMatchObject({
         organisation: "Contoso",
       });
-      expect(service.link()).toBe("reachable");
+      expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
       await expect(keptOrganisation()).resolves.toBe("Contoso");
     });
 
     it("does not put the old session back when the old check is answered", async () => {
       const { service, inFlight, answer } = await revokedThenReconnectedWhile(
         "me",
-        (running) => running.check(),
+        (running) => running.check(ORG),
       );
 
       answer({
         ok: true,
         value: {
           organisation: "Northwind",
-          organisationId: null,
+          organisationId: ORG,
           pluginRepository: null,
-          memberId: null,
+          memberId: memberIdOf("alex@northwind.dev"),
           email: "alex@northwind.dev",
           role: "admin",
         },
       });
 
       await inFlight;
-      await expect(service.current()).resolves.toMatchObject({
+      await expect(
+        service.connection(ORG).then(sessionOf),
+      ).resolves.toMatchObject({
         organisation: "Contoso",
         role: "member",
       });
@@ -942,21 +1045,23 @@ describe("ServerService", () => {
     it("does not call the new session unreachable when the old check gets no answer", async () => {
       const { service, inFlight, answer } = await revokedThenReconnectedWhile(
         "me",
-        (running) => running.check(),
+        (running) => running.check(ORG),
       );
 
       answer({ ok: false, failure: "unreachable" });
 
       await inFlight;
-      expect(service.link()).toBe("reachable");
+      expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
     });
 
     it("checks the new session instead of joining the old check still in flight", async () => {
       const { service, server, inFlight, answer } =
-        await revokedThenReconnectedWhile("me", (running) => running.check());
+        await revokedThenReconnectedWhile("me", (running) =>
+          running.check(ORG),
+        );
       server.calls.length = 0;
 
-      await service.check();
+      await service.check(ORG);
 
       expect(server.calls).toEqual([
         "compatibility https://verdikt.northwind.dev",
@@ -969,20 +1074,20 @@ describe("ServerService", () => {
     it("says the old call's session ended, and leaves the new one, when the old call is no longer authorized", async () => {
       const { service, inFlight, answer } = await revokedThenReconnectedWhile(
         "listDevices",
-        (running) => running.listDevices(),
+        (running) => running.listDevices(ORG),
       );
 
       answer({ ok: false, failure: "unauthorized" });
 
       await expect(inFlight).rejects.toThrow(ServerSessionEndedException);
       await expect(keptOrganisation()).resolves.toBe("Contoso");
-      expect(service.link()).toBe("reachable");
+      expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
     });
 
     it("does not block the new session when the old check reads versions that do not go together", async () => {
       const { service, inFlight, answer } = await revokedThenReconnectedWhile(
         "compatibility",
-        (running) => running.check(),
+        (running) => running.check(ORG),
       );
 
       answer({
@@ -996,20 +1101,112 @@ describe("ServerService", () => {
       });
 
       await inFlight;
-      await expect(service.incompatibility()).resolves.toBeNull();
-      expect(service.link()).toBe("reachable");
+      await expect(
+        service.connection(ORG).then(incompatibilityOf),
+      ).resolves.toBeNull();
+      expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
     });
 
     it("leaves the new session's link alone when the old call gets no answer", async () => {
       const { service, inFlight, answer } = await revokedThenReconnectedWhile(
         "listDevices",
-        (running) => running.listDevices(),
+        (running) => running.listDevices(ORG),
       );
 
       answer({ ok: false, failure: "unreachable" });
 
       await expect(inFlight).rejects.toThrow(ServerUnreachableException);
-      expect(service.link()).toBe("reachable");
+      expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
+    });
+  });
+
+  describe("several organisations (ADR-0165)", () => {
+    const CONTOSO = {
+      organisationId: "0193f5a0-7c1e-7a00-8000-00000000c050",
+      organisation: "Contoso",
+    };
+    const CONTOSO_INPUT = { ...CONNECT_INPUT, server: "verdikt.contoso.dev" };
+
+    async function bothConnected(): Promise<BootedServer> {
+      const booted = await boot();
+      booted.server.organisations.set("https://verdikt.contoso.dev", CONTOSO);
+      await booted.service.connect(CONNECT_INPUT);
+      await booted.service.connect(CONTOSO_INPUT);
+      return booted;
+    }
+
+    it("keeps one connection per organisation, and finds both after a relaunch", async () => {
+      await bothConnected();
+
+      const { service } = await boot();
+
+      const connections = await service.connections();
+      expect(
+        connections.map(({ orgId, session }) => [orgId, session.organisation]),
+      ).toEqual([
+        [ORG, "Northwind"],
+        [CONTOSO.organisationId, "Contoso"],
+      ]);
+    });
+
+    it("replaces only the session of the organisation connected again", async () => {
+      const { service, server } = await bothConnected();
+      const contoso = await service.connection(CONTOSO.organisationId);
+
+      await service.connect(CONNECT_INPUT);
+
+      await expect(service.connection(CONTOSO.organisationId)).resolves.toEqual(
+        contoso,
+      );
+      expect(server.calls.filter((call) => call.startsWith("signOut"))).toEqual(
+        [expect.stringMatching(/^signOut /)],
+      );
+      await expect(service.connections()).resolves.toHaveLength(2);
+    });
+
+    it("refuses a known server that now answers for another organisation", async () => {
+      const { service, server } = await boot();
+      await service.connect(CONNECT_INPUT);
+      server.organisations.set("https://verdikt.northwind.dev", CONTOSO);
+
+      await expect(service.connect(CONNECT_INPUT)).rejects.toThrow(
+        ServerOriginTakenException,
+      );
+
+      expect(server.calls.at(-1)).toMatch(/^signOut /);
+      await expect(service.connections()).resolves.toMatchObject([
+        { orgId: ORG },
+      ]);
+    });
+
+    it("keeps the first organisation connected when Connect joins another one", async () => {
+      const { module, service, server } = await boot();
+      server.organisations.set("https://verdikt.contoso.dev", CONTOSO);
+      await service.connect(CONNECT_INPUT);
+
+      await module
+        .get(CommandBus)
+        .execute(new ConnectServerCommand(CONTOSO_INPUT));
+
+      await expect(
+        service.connections().then((kept) => kept.map(({ orgId }) => orgId)),
+      ).resolves.toEqual([ORG, CONTOSO.organisationId]);
+    });
+
+    it("ends the session the server no longer authorises, and keeps the other one", async () => {
+      const { service, server } = await bothConnected();
+      server.revoked.add("https://verdikt.northwind.dev");
+
+      await expect(service.listDevices(ORG)).rejects.toThrow(
+        ServerSessionEndedException,
+      );
+
+      await expect(service.connections()).resolves.toMatchObject([
+        { orgId: CONTOSO.organisationId },
+      ]);
+      await expect((await boot()).service.connections()).resolves.toMatchObject(
+        [{ orgId: CONTOSO.organisationId }],
+      );
     });
   });
 });

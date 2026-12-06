@@ -32,6 +32,7 @@ describe("ListArchivedQueryHandler", () => {
     const repo = await bed.addRepo({ root: ROOT });
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id,
         prompt,
         repoId: repo.id,

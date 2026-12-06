@@ -81,7 +81,7 @@ describe("WakeSyncCommandHandler", () => {
     });
     const { check, close } = spied();
 
-    await module.get(CommandBus).execute(new WakeSyncCommand());
+    await module.get(CommandBus).execute(new WakeSyncCommand({ orgId: null }));
 
     expect([close.mock.calls.length, check.mock.calls.length]).toEqual([1, 1]);
   });
@@ -95,7 +95,7 @@ describe("WakeSyncCommandHandler", () => {
     const { check } = spied();
     check.mockRejectedValueOnce(new Error("the keychain is locked"));
 
-    await module.get(CommandBus).execute(new WakeSyncCommand());
+    await module.get(CommandBus).execute(new WakeSyncCommand({ orgId: null }));
 
     expect(logger.messages("warn")).toContain(
       "the server could not be checked after a wake",
@@ -105,7 +105,7 @@ describe("WakeSyncCommandHandler", () => {
   it("does nothing while the app is solo", async () => {
     const { check, close } = spied();
 
-    await module.get(CommandBus).execute(new WakeSyncCommand());
+    await module.get(CommandBus).execute(new WakeSyncCommand({ orgId: null }));
 
     expect([close.mock.calls.length, check.mock.calls.length]).toEqual([0, 0]);
   });

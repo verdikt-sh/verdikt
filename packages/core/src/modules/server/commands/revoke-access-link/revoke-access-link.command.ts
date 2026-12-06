@@ -1,6 +1,7 @@
 import { Command } from "@nestjs/cqrs";
 
 export interface RevokeAccessLinkProps {
+  orgId: string;
   linkId: string;
 }
 

@@ -15,8 +15,6 @@ import { SyncDocumentCarryService } from "@repo/core/modules/sync/services/sync-
 import type { Carried } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
 import { TaskService } from "@repo/core/modules/task/task.service";
 
-const RESTAMP_PAGE_SIZE = 500;
-
 const WAITING_PHASES: readonly SyncUploadPhase[] = [
   "tasks",
   "threads",
@@ -35,14 +33,6 @@ export interface SyncCarryInput {
 
 function isDocumentSave(row: SyncRow): row is DocumentSaveArgs {
   return "contentHash" in row;
-}
-
-async function restampAll(
-  page: (limit: number) => Promise<boolean>,
-): Promise<void> {
-  if (await page(RESTAMP_PAGE_SIZE)) {
-    await restampAll(page);
-  }
 }
 
 @Injectable()
@@ -79,15 +69,9 @@ export class SyncOutboxesService {
     }
   }
 
-  public async close(): Promise<void> {
+  public async close(orgId: string): Promise<void> {
     for (const outbox of this.outboxes) {
-      await outbox.close();
-    }
-  }
-
-  public async restampAll(identity: WriteIdentity): Promise<void> {
-    for (const outbox of this.outboxes) {
-      await restampAll((limit) => outbox.restamp(identity, limit));
+      await outbox.close(orgId);
     }
   }
 

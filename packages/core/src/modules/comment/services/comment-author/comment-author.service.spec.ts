@@ -18,7 +18,7 @@ describe("CommentAuthorService", () => {
     const now = bed.clock.now();
     const { owner } = await bed.module
       .get(PreferenceService)
-      .writeIdentity(now);
+      .writeIdentity(now, null);
     return {
       authors: bed.module.get(CommentAuthorService),
       server: bed.module.get(ServerService),
@@ -39,7 +39,9 @@ describe("CommentAuthorService", () => {
       new Map([[owner, "Alex Martin"]]),
     );
 
-    await expect(service.naming(now)).resolves.toMatchObject({
+    await expect(
+      service.naming({ at: now, orgId: null }),
+    ).resolves.toMatchObject({
       author: { id: owner, name: "Alex Martin" },
       memberNames: new Map([[owner, "Alex Martin"]]),
     });

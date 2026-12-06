@@ -35,6 +35,7 @@ export interface SyncOrganisationProps {
   cursor: number;
   lastSyncedAt: Date | null;
   detachedAt: Date | null;
+  leavingAt: Date | null;
 }
 
 export interface AttachSyncOrganisationInput extends Pick<
@@ -61,6 +62,7 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
         cursor: 0,
         lastSyncedAt: null,
         detachedAt: null,
+        leavingAt: null,
       },
       createdAt: input.at,
       updatedAt: input.at,
@@ -105,6 +107,10 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
 
   public get detachedAt(): Date | null {
     return this.props.detachedAt;
+  }
+
+  public get leavingAt(): Date | null {
+    return this.props.leavingAt;
   }
 
   public isFor({
@@ -201,5 +207,10 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
     this.props.attached = false;
     this.props.detachedAt = at;
     this.touch(at);
+  }
+
+  public leave(at: Date): void {
+    this.detach(at);
+    this.props.leavingAt ??= at;
   }
 }

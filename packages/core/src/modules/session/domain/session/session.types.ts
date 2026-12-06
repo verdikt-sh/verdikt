@@ -133,6 +133,12 @@ export function isSessionPermissionMode(
   return SESSION_PERMISSION_MODES.some((mode) => mode === value);
 }
 
+export interface SessionConversation {
+  sessionId: string;
+  conversationId: string;
+  file: string;
+}
+
 export interface SessionRetitling {
   from: string;
   to: string;

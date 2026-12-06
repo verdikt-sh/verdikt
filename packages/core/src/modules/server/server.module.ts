@@ -46,6 +46,8 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 import { AccessLinkService } from "@repo/core/modules/server/services/access-link/access-link.service";
 import { MemberDirectoryService } from "@repo/core/modules/server/services/member-directory/member-directory.service";
 import { MemberService } from "@repo/core/modules/server/services/member/member.service";
+import { ServerCallsService } from "@repo/core/modules/server/services/server-calls/server-calls.service";
+import { ServerConnectionsService } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
 
@@ -115,6 +117,8 @@ export class CoreServerModule {
         ServerAnswerDomainService,
         ServerService,
         ServerFeaturesService,
+        ServerConnectionsService,
+        ServerCallsService,
         SessionSecretService,
         GetServerQueryHandler,
         ListDevicesQueryHandler,

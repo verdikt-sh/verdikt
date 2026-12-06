@@ -104,6 +104,10 @@ class CountingServer extends FakeServerApiAdapter {
   }
 }
 
+async function sessionNow(server: ServerService): Promise<unknown> {
+  return (await server.connections())[0]?.session ?? null;
+}
+
 describe("AccessLinkService", () => {
   let directory: string;
   let scriptFile: string;
@@ -301,7 +305,7 @@ describe("AccessLinkService", () => {
       name: null,
     });
 
-    await expect(server.current()).resolves.toMatchObject({
+    await expect(sessionNow(server)).resolves.toMatchObject({
       organisation: "Northwind",
       email: "sam@northwind.dev",
       role: "member",
@@ -340,7 +344,7 @@ describe("AccessLinkService", () => {
 
     await links.accept({ email: null, password: PASSWORD, name: null });
 
-    await expect(server.current()).resolves.toMatchObject({
+    await expect(sessionNow(server)).resolves.toMatchObject({
       email: "ines@northwind.dev",
     });
   });
@@ -384,7 +388,7 @@ describe("AccessLinkService", () => {
       name: null,
     });
 
-    await expect(server.current()).resolves.toMatchObject({
+    await expect(sessionNow(server)).resolves.toMatchObject({
       email: "sam@northwind.dev",
     });
     await expect(links.current()).resolves.toBeNull();
@@ -414,7 +418,7 @@ describe("AccessLinkService", () => {
       state: "used",
       organisation: "Northwind",
     });
-    await expect(server.current()).resolves.toBeNull();
+    await expect(sessionNow(server)).resolves.toBeNull();
   });
 
   it.each([
@@ -514,7 +518,7 @@ describe("AccessLinkService", () => {
       name: null,
     });
 
-    await expect(server.current()).resolves.toMatchObject({
+    await expect(sessionNow(server)).resolves.toMatchObject({
       email: "sam@northwind.dev",
     });
   });
@@ -524,7 +528,7 @@ describe("AccessLinkService", () => {
 
     await links.accept({ email: null, password: PASSWORD, name: null });
 
-    await expect(server.current()).resolves.toMatchObject({
+    await expect(sessionNow(server)).resolves.toMatchObject({
       email: "alex@northwind.dev",
       role: "admin",
     });

@@ -35,6 +35,10 @@ import {
   ServerService,
 } from "@repo/core/modules/server/server.service";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
+import { SessionService } from "@repo/core/modules/session/session.service";
+import { OrganisationLeftEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-left.event";
+import { TaskMovedToOrganisationEvent } from "@repo/core/modules/task/domain/task/task-moved-to-organisation.event";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import { CONVERSATIONS_FEATURE } from "@repo/server-contract/protocol";
 
 const RECONCILE_WITHIN_MS = 30 * 24 * 60 * 60 * 1000;
@@ -52,7 +56,14 @@ const SERVER_WIDE = [
 type UploadEvent =
   | ConversationKeptEvent
   | ServerStateChangedEvent
-  | ServerCheckedEvent;
+  | ServerCheckedEvent
+  | OrganisationLeftEvent
+  | TaskMovedToOrganisationEvent;
+
+type Kept = Pick<
+  ConversationKeptEvent,
+  "conversationFile" | "conversationId" | "sessionId" | "taskId"
+>;
 
 type Round = "go-on" | "stop";
 
@@ -68,15 +79,20 @@ function keyOf({ orgId, owner }: ConversationUploadOwner): string {
   ConversationKeptEvent,
   ServerStateChangedEvent,
   ServerCheckedEvent,
+  OrganisationLeftEvent,
+  TaskMovedToOrganisationEvent,
 )
 @Injectable()
 export class ConversationUploadService implements IEventHandler<UploadEvent> {
   private readonly logger: LoggerPort;
   private readonly rounds = new CoalescedRun(() => this.drain());
-  private readonly kept: ConversationKeptEvent[] = [];
-  private readonly due = new Set<string>();
+  private readonly kept: Kept[] = [];
+  private readonly moved = new Set<string>();
+  private readonly due = new Map<string, string>();
   private readonly reconciled = new Set<string>();
-  private storeFull = false;
+  private readonly left = new Set<string>();
+  private swept = false;
+  private readonly storeFull = new Set<string>();
   private closed = false;
   private latest: Promise<void> = Promise.resolve();
 
@@ -88,6 +104,8 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     private readonly follow: ConversationFollowDomainService,
     private readonly chunks: ConversationChunkDomainService,
     private readonly server: ServerService,
+    private readonly tasks: TaskService,
+    private readonly sessions: SessionService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -101,6 +119,20 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     if (event instanceof ConversationKeptEvent) {
       this.kept.push(event);
     }
+    if (event instanceof OrganisationLeftEvent) {
+      this.left.add(event.orgId);
+    }
+    if (event instanceof TaskMovedToOrganisationEvent) {
+      this.moved.add(event.taskId);
+    }
+    return this.nextRound();
+  }
+
+  public onApplicationBootstrap(): void {
+    void this.nextRound();
+  }
+
+  private nextRound(): Promise<void> {
     this.latest = this.rounds.run().catch((error: unknown) => {
       this.logger.error("a round of conversation uploads failed", {
         err: error,
@@ -120,10 +152,11 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     }
   }
 
-  private async keep(
-    owner: ConversationUploadOwner,
-    event: ConversationKeptEvent,
-  ): Promise<void> {
+  private async keep(event: Kept): Promise<void> {
+    const owner = await this.ownerOf(event.taskId);
+    if (owner === null) {
+      return;
+    }
     const at = this.clock.now();
     const known = await this.uploads.findOfConversation(
       owner,
@@ -148,21 +181,39 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
       known.keptAgain(kept, at);
     }
     await this.uploads.save(upload);
-    this.due.add(upload.id);
+    this.due.set(upload.id, owner.orgId);
   }
 
   private async drain(): Promise<void> {
-    const owner = await this.ownerOf();
-    if (owner === null) {
-      this.forgetKeptWhileSolo();
-      return;
+    await this.forgetLeft();
+    await this.followMoved();
+    await this.keepAll();
+    for (const { orgId } of await this.server.connections()) {
+      await this.drainOrganisation(orgId);
     }
-    await this.keepAll(owner);
-    if (!this.mayUpload()) {
+  }
+
+  private async drainOrganisation(orgId: string): Promise<void> {
+    try {
+      await this.uploadTo(orgId);
+    } catch (error) {
+      this.logger.warn(
+        "the conversations of an organisation could not be uploaded",
+        { orgId, err: error },
+      );
+    }
+  }
+
+  private async uploadTo(orgId: string): Promise<void> {
+    const owner = await this.memberOf(orgId);
+    if (owner === null || !(await this.mayUpload(orgId))) {
       return;
     }
     await this.reconcile(owner);
-    for (const id of this.due) {
+    for (const [id, dueIn] of this.due) {
+      if (dueIn !== orgId) {
+        continue;
+      }
       if ((await this.attempt(owner, id)) === "stop") {
         return;
       }
@@ -170,15 +221,59 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     }
   }
 
-  private forgetKeptWhileSolo(): void {
-    this.kept.length = 0;
+  private async forgetLeft(): Promise<void> {
+    if (!this.swept) {
+      const connections = await this.server.connections();
+      await this.uploads.deleteOutside(connections.map(({ orgId }) => orgId));
+      this.swept = true;
+    }
+    for (const orgId of this.left) {
+      await this.uploads.deleteOfOrganisation(orgId);
+      for (const [id, dueIn] of this.due) {
+        if (dueIn === orgId) {
+          this.due.delete(id);
+        }
+      }
+      for (const key of this.reconciled) {
+        if (key.startsWith(`${orgId}/`)) {
+          this.reconciled.delete(key);
+        }
+      }
+      this.left.delete(orgId);
+    }
   }
 
-  private async keepAll(owner: ConversationUploadOwner): Promise<void> {
+  private async followMoved(): Promise<void> {
+    for (const taskId of this.moved) {
+      this.moved.delete(taskId);
+      try {
+        for (const conversation of await this.sessions.conversationsOf(
+          taskId,
+        )) {
+          this.kept.push({
+            taskId,
+            sessionId: conversation.sessionId,
+            conversationId: conversation.conversationId,
+            conversationFile: conversation.file,
+          });
+        }
+      } catch (error) {
+        this.logger.warn(
+          "the conversations of a moved task could not be read",
+          {
+            taskId,
+            err: error,
+          },
+        );
+      }
+    }
+  }
+
+  private async keepAll(): Promise<void> {
     let event = this.kept.at(0);
     while (event !== undefined) {
       try {
-        await this.keep(owner, event);
+        await this.keep(event);
       } catch (error) {
         this.logger.warn("a kept conversation could not be recorded", {
           conversationId: event.conversationId,
@@ -216,14 +311,14 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     const since = new Date(this.clock.now().getTime() - RECONCILE_WITHIN_MS);
     const followed = await this.uploads.findFollowedSince(owner, since);
     for (const upload of followed) {
-      this.due.add(upload.id);
+      this.due.set(upload.id, owner.orgId);
     }
     this.reconciled.add(key);
   }
 
   private async upload(upload: ConversationUploadAggregate): Promise<Round> {
     let conflicted = false;
-    while (!this.closed && !this.storeFull) {
+    while (!this.closed && !this.storeFull.has(upload.orgId)) {
       const step = await this.stepOf(upload);
       if (step.kind === "caught-up") {
         return "go-on";
@@ -315,9 +410,10 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
       return answer ?? "stop";
     }
     if (answer === "store-full") {
-      this.storeFull = true;
+      this.storeFull.add(upload.orgId);
       this.logger.warn(
         "the server keeps no more conversations until the app starts again",
+        { orgId: upload.orgId },
       );
       return "stop";
     }
@@ -334,13 +430,16 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     const packed = await this.chunks.pack(raw);
     try {
       return await this.server.putConversationChunk({
-        copyId: upload.copyId,
-        conversationId: upload.conversationId,
-        sessionId: upload.sessionId,
-        taskId: upload.taskId,
-        seq: upload.nextSeq,
-        start,
-        ...packed,
+        orgId: upload.orgId,
+        chunk: {
+          copyId: upload.copyId,
+          conversationId: upload.conversationId,
+          sessionId: upload.sessionId,
+          taskId: upload.taskId,
+          seq: upload.nextSeq,
+          start,
+          ...packed,
+        },
       });
     } catch (error) {
       if (!SERVER_WIDE.some((exception) => error instanceof exception)) {
@@ -362,17 +461,26 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     await this.uploads.save(upload);
   }
 
-  private mayUpload(): boolean {
+  private async mayUpload(orgId: string): Promise<boolean> {
     return (
       !this.closed &&
-      !this.storeFull &&
-      this.server.link() === "reachable" &&
-      this.server.offers(CONVERSATIONS_FEATURE)
+      !this.storeFull.has(orgId) &&
+      (await this.server.connection(orgId))?.link === "reachable" &&
+      this.server.offers(orgId, CONVERSATIONS_FEATURE)
     );
   }
 
-  private async ownerOf(): Promise<ConversationUploadOwner | null> {
-    const membership = await this.server.membership();
+  private async ownerOf(
+    taskId: string,
+  ): Promise<ConversationUploadOwner | null> {
+    const task = await this.tasks.ownerOf(taskId);
+    return task === null ? null : this.memberOf(task.orgId);
+  }
+
+  private async memberOf(
+    orgId: string,
+  ): Promise<ConversationUploadOwner | null> {
+    const membership = await this.server.membership(orgId);
     return membership === null
       ? null
       : { orgId: membership.organisationId, owner: membership.memberId };

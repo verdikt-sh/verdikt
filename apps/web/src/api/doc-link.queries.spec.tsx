@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { preferencesShowing } from "~/__tests__/server-state";
 import { useDocLinkTarget, useResolveDocLink } from "~/api/doc-link.queries";
 import type { DocLink } from "~/lib/doc-link";
 import { orpc } from "~/lib/host";
@@ -13,6 +14,7 @@ const ALANS = "0192f0a1-7c3e-7b2a-9c1d-3e4f5a6b7c8e";
 const UNKNOWN = "0192f0a1-7c3e-7b2a-9c1d-3e4f5a6b7c8f";
 const SERVER = "https://verdikt.northwind.dev";
 const PLAN = ".verdikt/tasks/speed-up/plan.md";
+const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
 
 const host = vi.hoisted(() => ({
   get: vi.fn<() => Promise<unknown>>(),
@@ -26,6 +28,9 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     server: { get: () => host.get() },
+    preference: {
+      get: () => Promise.resolve({ currentOrganisation: NORTHWIND }),
+    },
     task: { list: () => host.list() },
     document: { checkPaths: (input: unknown) => host.checkPaths(input) },
     team: {
@@ -38,15 +43,18 @@ vi.mock("~/lib/host", async () => {
 
 function connected(
   incompatibility: ServerConnection["incompatibility"] = null,
-): { connection: ServerConnection } {
+): { connections: ServerConnection[] } {
   return {
-    connection: {
-      organisation: { name: "Northwind" },
-      server: { origin: SERVER, host: "verdikt.northwind.dev" },
-      account: { email: "ada@northwind.dev", role: "member", name: null },
-      link: "reachable",
-      incompatibility,
-    },
+    connections: [
+      {
+        orgId: NORTHWIND,
+        organisation: { name: "Northwind" },
+        server: { origin: SERVER, host: "verdikt.northwind.dev" },
+        account: { email: "ada@northwind.dev", role: "member", name: null },
+        link: "reachable",
+        incompatibility,
+      },
+    ],
   };
 }
 
@@ -93,7 +101,14 @@ function target(link: DocLink | null, queryClient: QueryClient) {
 }
 
 function quiet() {
-  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  queryClient.setQueryData(
+    orpc.preference.get.queryKey(),
+    preferencesShowing(NORTHWIND),
+  );
+  return queryClient;
 }
 
 beforeEach(() => {
@@ -197,7 +212,7 @@ it("reads the task list once when it is not cached yet", async () => {
 it.each([
   {
     state: "in solo",
-    server: { connection: null },
+    server: { connections: [] },
     outcome: { kind: "solo" },
   },
   {
@@ -236,7 +251,7 @@ it("reads nothing while no link is pasted", async () => {
 
 it("refuses at once from the cached connection, without looking for the task", () => {
   const queryClient = quiet();
-  queryClient.setQueryData(orpc.server.get.queryKey(), { connection: null });
+  queryClient.setQueryData(orpc.server.get.queryKey(), { connections: [] });
 
   const result = target(
     { server: SERVER, taskId: MINE, path: PLAN },
@@ -277,7 +292,7 @@ it("is pending, then finds the document through the resolver", async () => {
 });
 
 it("reads the connection once when it is not cached yet, then refuses from it", async () => {
-  host.get.mockResolvedValue({ connection: null });
+  host.get.mockResolvedValue({ connections: [] });
 
   const result = target({ server: SERVER, taskId: MINE, path: PLAN }, quiet());
 
@@ -327,7 +342,7 @@ it("follows the connection while a link is shown", async () => {
   });
 
   act(() => {
-    queryClient.setQueryData(key, { connection: null });
+    queryClient.setQueryData(key, { connections: [] });
   });
   await waitFor(() => {
     expect(result.current).toEqual({ kind: "solo" });

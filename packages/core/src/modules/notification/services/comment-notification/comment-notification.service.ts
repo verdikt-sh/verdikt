@@ -83,7 +83,7 @@ export class CommentNotificationService implements IEventHandler<CommentsPulledE
       return;
     }
     const [names, sound] = await Promise.all([
-      this.server.memberNames(),
+      this.server.memberNames(orgId),
       this.delivery.sound(),
     ]);
     for (const arrival of fresh.toSorted((one, other) => one.seq - other.seq)) {
@@ -93,6 +93,7 @@ export class CommentNotificationService implements IEventHandler<CommentsPulledE
       await this.delivery.deliver(
         this.texts.comment({
           ...arrival,
+          orgId,
           task: task ?? "",
           author: names.get(arrival.author) ?? UNNAMED_AUTHOR,
           sound,

@@ -87,6 +87,7 @@ describe("FlowService", () => {
 
   async function createTask(prompt: string): Promise<void> {
     await createFlowTask(bed, {
+      orgId: null,
       id: TASK_ID,
       prompt,
       session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
@@ -611,6 +612,7 @@ describe("FlowService with the organisation plugin", () => {
   it("starts an organisation flow's first step with the plugin folder", async () => {
     const sessions = bed.module.get(SessionService);
     await createFlowTask(bed, {
+      orgId: null,
       id: TASK_ID,
       prompt: "/northwind:check the login",
       session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),

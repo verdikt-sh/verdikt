@@ -7,12 +7,12 @@ import type {
 } from "@repo/sdk";
 import { useQuery } from "@tanstack/react-query";
 
+import { useAnyConnection } from "~/api/server.queries";
 import { resolvedThreads, visibleThreads } from "~/lib/comment-threads";
 import {
   commentAuthorQuery,
   commentThreadsQuery,
   openCommentCountsQuery,
-  syncModeQuery,
   unreadCommentsQuery,
 } from "~/lib/host-queries";
 
@@ -39,9 +39,9 @@ export function useOpenCommentCounts(
 }
 
 function useSoloAuthor(): string | null {
-  const mode = useQuery(syncModeQuery()).data?.mode;
+  const connected = useAnyConnection();
   const author = useCommentAuthor();
-  return mode === "solo" && author !== null ? author.id : null;
+  return connected === false && author !== null ? author.id : null;
 }
 
 export function useCommentThreads(

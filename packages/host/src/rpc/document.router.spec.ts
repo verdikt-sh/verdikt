@@ -81,6 +81,7 @@ beforeEach(async () => {
   fakes.picker.answer(ROOT);
   const repo = await client.repo.add();
   await client.task.create({
+    orgId: null,
     id: TASK_ID,
     prompt: "Fix the login",
     repoId: repo?.id ?? "",

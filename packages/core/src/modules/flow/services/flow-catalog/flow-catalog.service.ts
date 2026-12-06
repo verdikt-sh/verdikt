@@ -326,7 +326,7 @@ export class FlowCatalogService implements IEventHandler<RepoAddedEvent> {
   private async placesOf(listed: readonly RepoView[]): Promise<Place[]> {
     const repos = listed.toSorted((a, b) => a.name.localeCompare(b.name, "en"));
     const [plugin, organisation, personal, ...byRepo] = await Promise.all([
-      this.plugins.folder(),
+      this.plugins.currentFolder(),
       this.skills.organisation(),
       this.skills.personal(),
       ...repos.map((repo) => this.skills.project(repo.id)),

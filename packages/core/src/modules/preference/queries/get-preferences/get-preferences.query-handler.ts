@@ -24,6 +24,7 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       notifyNeedsYou,
       notifyComments,
       notificationSound,
+      currentOrganisation,
     ] = await Promise.all([
       this.preferences.get("theme"),
       this.preferences.get("firstLaunch"),
@@ -36,6 +37,7 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       this.preferences.get("notifyNeedsYou"),
       this.preferences.get("notifyComments"),
       this.preferences.get("notificationSound"),
+      this.preferences.get("currentOrganisation"),
     ]);
     return {
       theme,
@@ -49,6 +51,7 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       notifyNeedsYou,
       notifyComments,
       notificationSound,
+      currentOrganisation,
     };
   }
 }

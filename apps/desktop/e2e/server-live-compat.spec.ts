@@ -23,6 +23,7 @@ import {
   comeToTheFront,
   openApp,
   openOrganization,
+  openOrganizationFromFoot,
   reopenApp,
   sidebar,
 } from "./server-screen.js";
@@ -146,8 +147,7 @@ test("a server that raises the app's floor pauses sharing behind a banner that s
 
         await expectLocalWorkGoesOn(app, page);
 
-        await sidebar(page).getByRole("link", { name: "Northwind" }).click();
-        await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+        await openOrganizationFromFoot(page, "Northwind");
         await expect(compatibilityBanner(page)).toContainText(UPDATE_VERDIKT);
       },
       { env: fakeShell() },

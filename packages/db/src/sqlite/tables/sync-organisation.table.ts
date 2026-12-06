@@ -18,6 +18,7 @@ export interface SyncOrganisationTable {
   cursor: number;
   last_synced_at: Date | null;
   detached_at: Date | null;
+  leaving_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -36,6 +37,7 @@ export const SYNC_ORGANISATION_COLUMNS = {
   cursor: { kind: "number", nullable: false, optional: false },
   last_synced_at: { kind: "timestamp", nullable: true, optional: true },
   detached_at: { kind: "timestamp", nullable: true, optional: true },
+  leaving_at: { kind: "timestamp", nullable: true, optional: true },
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
 } as const satisfies TableColumns<SyncOrganisationTable>;

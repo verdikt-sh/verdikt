@@ -42,6 +42,7 @@ const STORED: Preferences = {
   notifyNeedsYou: true,
   notifyComments: true,
   notificationSound: true,
+  currentOrganisation: null,
 };
 
 let queryClient: QueryClient;

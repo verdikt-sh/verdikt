@@ -11,12 +11,9 @@ import {
 } from "@repo/core/modules/preference/preference.service";
 import type {
   DocumentContent,
-  DocumentUpload,
-  PokeListener,
   PokeWatch,
   PullResult,
   PullWindow,
-  PushBatch,
   ServerDocument,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
@@ -31,20 +28,24 @@ import type {
   SyncDocumentReadInput,
   SyncDocumentsInput,
   SyncFailure,
-  SyncMode,
+  OrganisationDocument,
+  OrganisationPull,
+  OrganisationPush,
+  OrganisationTask,
+  OrganisationUpload,
   SyncPullInput,
   SyncPushed,
   SyncPushInput,
-  SyncSnapshot,
   SyncSessionStatus,
+  SyncWatchInput,
 } from "@repo/core/modules/sync/services/sync-session/sync-session.types";
 
 export type SyncServer = Pick<
   ServerService,
-  | "hasSession"
-  | "link"
-  | "incompatibility"
+  | "connections"
+  | "connection"
   | "membership"
+  | "shown"
   | "pushMutations"
   | "pullChanges"
   | "watchPokes"
@@ -53,7 +54,9 @@ export type SyncServer = Pick<
   | "readDocument"
 >;
 
-export type SyncPreferences = Pick<PreferenceService, "localIdentity">;
+export type SyncPreferences = Pick<PreferenceService, "localIdentity"> & {
+  get(name: "currentOrganisation"): Promise<string | null>;
+};
 
 export interface SyncLogging {
   child(bindings: LogFields): Pick<LoggerPort, "warn">;
@@ -101,41 +104,32 @@ export class SyncSessionService {
     this.logger = logging.child({ context: "sync" });
   }
 
-  public async mode(): Promise<SyncMode> {
-    return (await this.server.hasSession()) ? "organisation" : "solo";
+  public async organisations(): Promise<string[]> {
+    return (await this.server.connections()).map(({ orgId }) => orgId);
   }
 
-  public async snapshot(): Promise<SyncSnapshot> {
-    return (await this.server.hasSession())
-      ? this.organisationSnapshot()
-      : this.soloSnapshot();
+  public async shown(): Promise<string | null> {
+    return this.server.shown(await this.preferences.get("currentOrganisation"));
   }
 
-  private async soloSnapshot(): Promise<SyncSnapshot> {
-    return {
-      mode: "solo",
-      identity: await this.preferences.localIdentity(this.clock.now()),
-    };
-  }
-
-  private async organisationSnapshot(): Promise<SyncSnapshot> {
-    return { mode: "organisation", identity: await this.memberIdentity() };
+  public localIdentity(): Promise<WriteIdentity> {
+    return this.preferences.localIdentity(this.clock.now());
   }
 
   public async push({
     identity,
     batch,
   }: SyncPushInput): Promise<SyncAnswer<SyncPushed>> {
-    return sameIdentity(identity, await this.memberIdentity())
-      ? this.pushToServer(batch)
+    return sameIdentity(identity, await this.memberIdentity(identity.orgId))
+      ? this.pushToServer({ orgId: identity.orgId, batch })
       : { ok: false, failure: "detached" };
   }
 
   private async pushToServer(
-    batch: PushBatch,
+    push: OrganisationPush,
   ): Promise<SyncAnswer<SyncPushed>> {
     try {
-      const answer = await this.server.pushMutations(batch);
+      const answer = await this.server.pushMutations(push);
       return answer.kind === "out-of-order"
         ? {
             ok: false,
@@ -159,11 +153,11 @@ export class SyncSessionService {
     identity,
     window,
   }: SyncPullInput): Promise<SyncAnswer<PullResult>> {
-    if (!(await this.server.hasSession())) {
+    if (!(await this.connected(identity.orgId))) {
       return this.pullSolo(window);
     }
-    return sameIdentity(identity, await this.memberIdentity())
-      ? this.pullFromServer(window)
+    return sameIdentity(identity, await this.memberIdentity(identity.orgId))
+      ? this.pullFromServer({ orgId: identity.orgId, window })
       : { ok: false, failure: "detached" };
   }
 
@@ -181,35 +175,35 @@ export class SyncSessionService {
   }
 
   private async pullFromServer(
-    window: PullWindow,
+    pull: OrganisationPull,
   ): Promise<SyncAnswer<PullResult>> {
-    return attempt(() => this.server.pullChanges(window));
+    return attempt(() => this.server.pullChanges(pull));
   }
 
   public async putDocument({
     identity,
     upload,
   }: SyncDocumentPutInput): Promise<SyncAnswer<boolean>> {
-    return sameIdentity(identity, await this.memberIdentity())
-      ? this.putDocumentToServer(upload)
+    return sameIdentity(identity, await this.memberIdentity(identity.orgId))
+      ? this.putDocumentToServer({ orgId: identity.orgId, upload })
       : DETACHED;
   }
 
   private putDocumentToServer(
-    upload: DocumentUpload,
+    put: OrganisationUpload,
   ): Promise<SyncAnswer<boolean>> {
-    return attempt(() => this.server.putDocument(upload));
+    return attempt(() => this.server.putDocument(put));
   }
 
   public async documents({
     identity,
     taskId,
   }: SyncDocumentsInput): Promise<SyncAnswer<ServerDocument[]>> {
-    if (!(await this.server.hasSession())) {
+    if (!(await this.connected(identity.orgId))) {
       return this.documentsSolo();
     }
-    return sameIdentity(identity, await this.memberIdentity())
-      ? this.documentsFromServer(taskId)
+    return sameIdentity(identity, await this.memberIdentity(identity.orgId))
+      ? this.documentsFromServer({ orgId: identity.orgId, taskId })
       : DETACHED;
   }
 
@@ -218,20 +212,20 @@ export class SyncSessionService {
   }
 
   private documentsFromServer(
-    taskId: string,
+    listed: OrganisationTask,
   ): Promise<SyncAnswer<ServerDocument[]>> {
-    return attempt(() => this.server.listDocuments(taskId));
+    return attempt(() => this.server.listDocuments(listed));
   }
 
   public async readDocument({
     identity,
     id,
   }: SyncDocumentReadInput): Promise<SyncAnswer<DocumentContent | null>> {
-    if (!(await this.server.hasSession())) {
+    if (!(await this.connected(identity.orgId))) {
       return this.readDocumentSolo();
     }
-    return sameIdentity(identity, await this.memberIdentity())
-      ? this.readDocumentFromServer(id)
+    return sameIdentity(identity, await this.memberIdentity(identity.orgId))
+      ? this.readDocumentFromServer({ orgId: identity.orgId, id })
       : DETACHED;
   }
 
@@ -240,17 +234,17 @@ export class SyncSessionService {
   }
 
   private readDocumentFromServer(
-    id: string,
+    read: OrganisationDocument,
   ): Promise<SyncAnswer<DocumentContent | null>> {
-    return attempt(() => this.server.readDocument(id));
+    return attempt(() => this.server.readDocument(read));
   }
 
-  public watch(listener: PokeListener): PokeWatch {
+  public watch({ orgId, listener }: SyncWatchInput): PokeWatch {
     const watched: { closed: boolean; watch: PokeWatch | null } = {
       closed: false,
       watch: null,
     };
-    this.server.watchPokes(listener).then(
+    this.server.watchPokes({ orgId, listener }).then(
       (watch) => {
         if (watch === null) {
           listener.closed("unreachable", null);
@@ -275,25 +269,32 @@ export class SyncSessionService {
     };
   }
 
-  public async status(): Promise<SyncSessionStatus> {
-    return { ...(await this.facts()), played: null };
+  public async status(orgId: string | null): Promise<SyncSessionStatus> {
+    return { ...(await this.facts(orgId)), played: null };
   }
 
-  private async facts(): Promise<SyncLinkFacts> {
-    const connected = await this.server.hasSession();
-    const incompatibility = await this.server.incompatibility();
-    const named = !connected || (await this.server.membership()) !== null;
+  private async facts(orgId: string | null): Promise<SyncLinkFacts> {
+    const connection =
+      orgId === null ? null : await this.server.connection(orgId);
+    if (orgId === null || connection === null) {
+      return { connected: false, link: "reachable", compatible: true };
+    }
+    const named = (await this.server.membership(orgId)) !== null;
     return {
-      connected,
-      link: this.server.link() === "unreachable" ? "unreachable" : "reachable",
-      compatible: incompatibility === null && named,
+      connected: true,
+      link: connection.link === "unreachable" ? "unreachable" : "reachable",
+      compatible: connection.incompatibility === null && named,
     };
   }
 
-  private async memberIdentity(): Promise<WriteIdentity | null> {
-    const membership = await this.server.membership();
+  public async memberIdentity(orgId: string): Promise<WriteIdentity | null> {
+    const membership = await this.server.membership(orgId);
     return membership === null
       ? null
       : { orgId: membership.organisationId, owner: membership.memberId };
+  }
+
+  private async connected(orgId: string): Promise<boolean> {
+    return (await this.server.connection(orgId)) !== null;
   }
 }

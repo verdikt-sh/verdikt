@@ -31,10 +31,13 @@ import type {
   MemberList,
   OpenAccessLinkInput,
   OpenedAccessLink,
+  OrganisationInput,
   PendingAccessLink,
   RenameAccountInput,
   RevokeAccessLinkInput,
   Server,
+  ServerConnected,
+  ServerConnection,
   ServerDone,
   ServerIncompatibility,
   SignOutDeviceInput,
@@ -42,8 +45,10 @@ import type {
 
 type CoreAccessLink = NonNullable<GetAccessLinkResponseDto["link"]>;
 
+type CoreServerConnection = GetServerResponseDto["connections"][number];
+
 type CoreServerIncompatibility = NonNullable<
-  NonNullable<GetServerResponseDto["connection"]>["incompatibility"]
+  CoreServerConnection["incompatibility"]
 >;
 
 export function toGetServerQuery(): GetServerQuery {
@@ -51,27 +56,29 @@ export function toGetServerQuery(): GetServerQuery {
 }
 
 export function toServer(server: GetServerResponseDto): Server {
+  return { connections: server.connections.map(toServerConnection) };
+}
+
+function toServerConnection(
+  connection: CoreServerConnection,
+): ServerConnection {
   return {
-    connection:
-      server.connection === null
+    orgId: connection.orgId,
+    organisation: { name: connection.organisation.name },
+    server: {
+      origin: connection.server.origin,
+      host: connection.server.host,
+    },
+    account: {
+      email: connection.account.email,
+      role: connection.account.role,
+      name: connection.account.name,
+    },
+    link: connection.link,
+    incompatibility:
+      connection.incompatibility === null
         ? null
-        : {
-            organisation: { name: server.connection.organisation.name },
-            server: {
-              origin: server.connection.server.origin,
-              host: server.connection.server.host,
-            },
-            account: {
-              email: server.connection.account.email,
-              role: server.connection.account.role,
-              name: server.connection.account.name,
-            },
-            link: server.connection.link,
-            incompatibility:
-              server.connection.incompatibility === null
-                ? null
-                : toServerIncompatibility(server.connection.incompatibility),
-          },
+        : toServerIncompatibility(connection.incompatibility),
   };
 }
 
@@ -95,12 +102,20 @@ export function toConnectServerCommand(
   });
 }
 
-export function toCheckServerCommand(): CheckServerCommand {
-  return new CheckServerCommand();
+export function toServerConnected(connected: {
+  orgId: string;
+}): ServerConnected {
+  return { orgId: connected.orgId };
 }
 
-export function toListDevicesQuery(): ListDevicesQuery {
-  return new ListDevicesQuery();
+export function toCheckServerCommand(
+  input: OrganisationInput,
+): CheckServerCommand {
+  return new CheckServerCommand({ orgId: input.orgId });
+}
+
+export function toListDevicesQuery(input: OrganisationInput): ListDevicesQuery {
+  return new ListDevicesQuery({ orgId: input.orgId });
 }
 
 export function toDeviceList(list: ListDevicesResponseDto): DeviceList {
@@ -119,7 +134,10 @@ export function toDeviceList(list: ListDevicesResponseDto): DeviceList {
 export function toSignOutDeviceCommand(
   input: SignOutDeviceInput,
 ): SignOutDeviceCommand {
-  return new SignOutDeviceCommand({ deviceId: input.deviceId });
+  return new SignOutDeviceCommand({
+    orgId: input.orgId,
+    deviceId: input.deviceId,
+  });
 }
 
 export function toServerDone(_done: void): ServerDone {
@@ -180,15 +198,15 @@ export function toAcceptAccessLinkCommand(
 export function toRenameAccountCommand(
   input: RenameAccountInput,
 ): RenameAccountCommand {
-  return new RenameAccountCommand({ name: input.name });
+  return new RenameAccountCommand({ orgId: input.orgId, name: input.name });
 }
 
 export function toDismissAccessLinkCommand(): DismissAccessLinkCommand {
   return new DismissAccessLinkCommand();
 }
 
-export function toListMembersQuery(): ListMembersQuery {
-  return new ListMembersQuery();
+export function toListMembersQuery(input: OrganisationInput): ListMembersQuery {
+  return new ListMembersQuery({ orgId: input.orgId });
 }
 
 export function toMemberList(list: ListMembersResponseDto): MemberList {
@@ -205,13 +223,19 @@ export function toMemberList(list: ListMembersResponseDto): MemberList {
 }
 
 export function toRemoveMemberCommand(input: MemberInput): RemoveMemberCommand {
-  return new RemoveMemberCommand({ memberId: input.memberId });
+  return new RemoveMemberCommand({
+    orgId: input.orgId,
+    memberId: input.memberId,
+  });
 }
 
 export function toResetMemberPasswordCommand(
   input: MemberInput,
 ): ResetMemberPasswordCommand {
-  return new ResetMemberPasswordCommand({ memberId: input.memberId });
+  return new ResetMemberPasswordCommand({
+    orgId: input.orgId,
+    memberId: input.memberId,
+  });
 }
 
 export function toDevicesSignedOut(
@@ -220,14 +244,19 @@ export function toDevicesSignedOut(
   return { devicesSignedOut: signedOut.devicesSignedOut };
 }
 
-export function toCreateInvitationLinkCommand(): CreateInvitationLinkCommand {
-  return new CreateInvitationLinkCommand();
+export function toCreateInvitationLinkCommand(
+  input: OrganisationInput,
+): CreateInvitationLinkCommand {
+  return new CreateInvitationLinkCommand({ orgId: input.orgId });
 }
 
 export function toCreateResetLinkCommand(
   input: MemberInput,
 ): CreateResetLinkCommand {
-  return new CreateResetLinkCommand({ memberId: input.memberId });
+  return new CreateResetLinkCommand({
+    orgId: input.orgId,
+    memberId: input.memberId,
+  });
 }
 
 export function toIssuedAccessLink(
@@ -239,5 +268,8 @@ export function toIssuedAccessLink(
 export function toRevokeAccessLinkCommand(
   input: RevokeAccessLinkInput,
 ): RevokeAccessLinkCommand {
-  return new RevokeAccessLinkCommand({ linkId: input.linkId });
+  return new RevokeAccessLinkCommand({
+    orgId: input.orgId,
+    linkId: input.linkId,
+  });
 }

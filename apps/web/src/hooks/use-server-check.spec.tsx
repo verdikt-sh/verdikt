@@ -9,7 +9,10 @@ import {
   useSessionEndedNotice,
 } from "~/hooks/use-server-check";
 
+const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
+
 const CONNECTION = {
+  orgId: NORTHWIND,
   organisation: { name: "Northwind" },
   server: {
     origin: "https://verdikt.northwind.dev",
@@ -36,6 +39,9 @@ vi.mock("~/lib/host", async () => {
       listMembers: () => host.listMembers(),
     },
     sync: { mode: () => Promise.resolve({ mode: "organisation" }) },
+    preference: {
+      get: () => Promise.resolve({ currentOrganisation: NORTHWIND }),
+    },
   };
   return { orpc: createTanstackQueryUtils(client as never) };
 });
@@ -45,7 +51,7 @@ vi.mock("~/lib/notify", () => ({ notify: host.notify }));
 beforeEach(() => {
   host.get.mockReset();
   host.get.mockImplementation(() =>
-    Promise.resolve({ connection: { ...CONNECTION } }),
+    Promise.resolve({ connections: [{ ...CONNECTION }] }),
   );
   host.check.mockReset();
   host.listMembers.mockReset();
@@ -188,7 +194,7 @@ it("says once that the session ended when a call fails so, even after the app we
     expect(host.get).toHaveBeenCalled();
   });
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-  host.get.mockResolvedValue({ connection: null });
+  host.get.mockResolvedValue({ connections: [] });
   await act(() => queryClient.invalidateQueries());
 
   const ended = new ORPCError("SERVER.SESSION_ENDED");
@@ -222,7 +228,10 @@ it("reads the members again after a check", async () => {
     defaultOptions: { queries: { retry: false } },
   });
   const { result } = renderHook(
-    () => ({ check: useServerCheck(true), members: useMembers(true) }),
+    () => ({
+      check: useServerCheck(true),
+      members: useMembers(NORTHWIND, true),
+    }),
     {
       wrapper: ({ children }) => (
         <QueryClientProvider client={queryClient}>

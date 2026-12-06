@@ -14,12 +14,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
-import { type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { Client } from "pg";
 
 import { dockerTestVariables } from "../../../scripts/test-env/isolated-env.mts";
 import { attachServerEvidence } from "./failure-evidence.js";
+import { openSpaceMenu } from "./server-screen.js";
 
 const SERVER_MAIN = fileURLToPath(
   new URL("../../server/dist/main.js", import.meta.url),
@@ -558,4 +559,22 @@ export async function connectTo(
     .getByRole("form", { name: "Connect with an existing account" })
     .getByRole("button", { name: /^(Connect|Try again)\b/u })
     .click();
+}
+
+export async function joinAnotherOrganization(
+  page: Page,
+  server: RealServer,
+  {
+    account,
+    shown,
+  }: { account: { email: string; password: string }; shown: string },
+): Promise<void> {
+  const menu = await openSpaceMenu(page, shown);
+  await menu
+    .getByRole("menuitem", { name: "Join another organization" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Join another organization",
+  );
+  await connectTo(page, server, account);
 }

@@ -40,6 +40,7 @@ export const taskRunningChangesSchema = z.strictObject({
 export const taskSchema = z.strictObject({
   id: z.uuid(),
   title: z.string(),
+  orgId: z.uuid().nullable(),
   pinned: z.boolean(),
   pickedUp: z
     .strictObject({
@@ -87,6 +88,7 @@ export const moveTaskInputSchema = z.object({
 });
 
 export const createTaskInputSchema = z.object({
+  orgId: z.uuid().nullable(),
   id: z.uuidv7(),
   prompt: sessionPromptSchema,
   repoId: z.uuid(),
@@ -105,6 +107,11 @@ export const turnTaskInputSchema = z.object({
 
 export const pinTaskInputSchema = z.object({
   taskId: z.uuid(),
+});
+
+export const moveTaskToOrganisationInputSchema = z.object({
+  taskId: z.uuid(),
+  orgId: z.uuid(),
 });
 
 export const unpinTaskInputSchema = z.object({
@@ -239,6 +246,9 @@ export const taskContract = {
   turn: oc.input(turnTaskInputSchema).output(taskDoneSchema),
   pin: oc.input(pinTaskInputSchema).output(taskDoneSchema),
   unpin: oc.input(unpinTaskInputSchema).output(taskDoneSchema),
+  moveToOrganisation: oc
+    .input(moveTaskToOrganisationInputSchema)
+    .output(taskDoneSchema),
   archive: oc.input(archiveTaskInputSchema).output(taskDoneSchema),
   archiveSettled: oc.input(archiveTaskInputSchema).output(archiveOutcomeSchema),
   uncommitted: oc.input(archiveTaskInputSchema).output(taskUncommittedSchema),
@@ -274,6 +284,9 @@ export type TaskRunning = z.infer<typeof taskRunningSchema>;
 export type TaskRunningChanges = z.infer<typeof taskRunningChangesSchema>;
 export type TurnTaskInput = z.infer<typeof turnTaskInputSchema>;
 export type PinTaskInput = z.infer<typeof pinTaskInputSchema>;
+export type MoveTaskToOrganisationInput = z.infer<
+  typeof moveTaskToOrganisationInputSchema
+>;
 export type UnpinTaskInput = z.infer<typeof unpinTaskInputSchema>;
 export type ArchiveTaskInput = z.infer<typeof archiveTaskInputSchema>;
 export type ArchiveOutcome = z.infer<typeof archiveOutcomeSchema>;

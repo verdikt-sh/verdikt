@@ -47,7 +47,10 @@ vi.mock("~/lib/host", async () => {
   const client = {
     comment: { listUnread: () => new Promise(() => undefined) },
     team: { documentPath: () => Promise.resolve({ path: null }) },
-    server: { get: () => Promise.resolve({ connection: null }) },
+    server: { get: () => Promise.resolve({ connections: [] }) },
+    preference: {
+      get: () => Promise.resolve({ currentOrganisation: null }),
+    },
     task: {
       list: () => new Promise(() => undefined),
       create: () => new Promise(() => undefined),
@@ -91,6 +94,7 @@ const CODE_PATH = "src/api/router.ts";
 const TASK: Task = {
   id: TASK_ID,
   title: "Fix the login",
+  orgId: null,
   pinned: false,
   pickedUp: null,
   sessions: [],

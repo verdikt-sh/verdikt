@@ -50,9 +50,12 @@ function DropdownMenuContent({
   align = "start",
   sideOffset = 4,
   size = "default",
+  onPointerDownOutside,
+  ref,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> &
   VariantProps<typeof dropdownMenuContentVariants>) {
+  const content = React.useRef<HTMLDivElement | null>(null);
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
@@ -60,9 +63,38 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(dropdownMenuContentVariants({ size }), className)}
+        ref={(node) => {
+          content.current = node;
+          if (typeof ref === "function") {
+            return ref(node);
+          }
+          if (ref) {
+            ref.current = node;
+          }
+          return undefined;
+        }}
+        onPointerDownOutside={(event) => {
+          onPointerDownOutside?.(event);
+          if (landsOnOwnTrigger(content.current, event.target)) {
+            event.preventDefault();
+          }
+        }}
         {...props}
       />
     </DropdownMenuPrimitive.Portal>
+  );
+}
+
+function landsOnOwnTrigger(
+  content: Element | null,
+  target: EventTarget | null,
+): boolean {
+  if (content === null || !(target instanceof Element)) {
+    return false;
+  }
+  const triggerId = content.getAttribute("aria-labelledby");
+  return (
+    triggerId !== null && target.closest(`#${CSS.escape(triggerId)}`) !== null
   );
 }
 
@@ -298,6 +330,12 @@ function DropdownMenuSub({
   return <DropdownMenuPrimitive.Sub data-slot="dropdown-menu-sub" {...props} />;
 }
 
+const dropdownMenuSubTriggerClass =
+  "flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-7 data-open:bg-accent data-open:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+
+const dropdownMenuSubContentClass =
+  "z-50 min-w-[96px] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
+
 function DropdownMenuSubTrigger({
   className,
   inset,
@@ -310,10 +348,7 @@ function DropdownMenuSubTrigger({
     <DropdownMenuPrimitive.SubTrigger
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
-      className={cn(
-        "flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-7 data-open:bg-accent data-open:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className,
-      )}
+      className={cn(dropdownMenuSubTriggerClass, className)}
       {...props}
     >
       {children}
@@ -329,10 +364,7 @@ function DropdownMenuSubContent({
   return (
     <DropdownMenuPrimitive.SubContent
       data-slot="dropdown-menu-sub-content"
-      className={cn(
-        "z-50 min-w-[96px] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-        className,
-      )}
+      className={cn(dropdownMenuSubContentClass, className)}
       {...props}
     />
   );
@@ -358,4 +390,6 @@ export {
   dropdownMenuContentVariants,
   dropdownMenuItemVariants,
   dropdownMenuShortcutClass,
+  dropdownMenuSubContentClass,
+  dropdownMenuSubTriggerClass,
 };

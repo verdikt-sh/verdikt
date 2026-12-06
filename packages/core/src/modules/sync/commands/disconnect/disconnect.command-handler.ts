@@ -1,14 +1,14 @@
 import { Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
-import { ServerService } from "@repo/core/modules/server/server.service";
 import { DisconnectCommand } from "@repo/core/modules/sync/commands/disconnect/disconnect.command";
+import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sync-leave.service";
 
 @CommandHandler(DisconnectCommand)
 @Injectable()
 export class DisconnectCommandHandler implements ICommandHandler<DisconnectCommand> {
-  public constructor(private readonly server: ServerService) {}
+  public constructor(private readonly leave: SyncLeaveService) {}
 
-  public async execute(_command: DisconnectCommand): Promise<void> {
-    await this.server.disconnect();
+  public execute({ props }: DisconnectCommand): Promise<void> {
+    return this.leave.disconnect(props.orgId);
   }
 }

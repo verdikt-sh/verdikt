@@ -21,12 +21,18 @@ export class WakeSyncCommandHandler implements ICommandHandler<WakeSyncCommand> 
     this.logger = logging.child({ context: "sync" });
   }
 
-  public async execute(_command: WakeSyncCommand): Promise<void> {
-    if ((await this.sync.mode()) === "solo") {
-      return;
-    }
-    this.pokes.close();
-    await this.server.check().catch((error: unknown) => {
+  public async execute({ props }: WakeSyncCommand): Promise<void> {
+    const organisations = await this.sync.organisations();
+    const woken =
+      props.orgId === null
+        ? organisations
+        : organisations.filter((orgId) => orgId === props.orgId);
+    await Promise.all(woken.map((orgId) => this.wake(orgId)));
+  }
+
+  private async wake(orgId: string): Promise<void> {
+    this.pokes.close(orgId);
+    await this.server.check(orgId).catch((error: unknown) => {
       this.logger.warn("the server could not be checked after a wake", {
         err: error,
       });

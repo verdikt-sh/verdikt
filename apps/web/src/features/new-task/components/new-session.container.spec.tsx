@@ -92,6 +92,7 @@ const PREFERENCES: Preferences = {
   notifyNeedsYou: true,
   notifyComments: true,
   notificationSound: true,
+  currentOrganisation: null,
 };
 const MODELS: ClaudeModels = {
   source: "aliases",
@@ -140,6 +141,7 @@ function task({
   return {
     id,
     title,
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions: [

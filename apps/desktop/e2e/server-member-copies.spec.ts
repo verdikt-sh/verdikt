@@ -139,11 +139,11 @@ test("on a real server, a colleague's document I open is kept read-only on this 
 
     await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
       const samPage = await openApp(sam, "light");
+      await connectAs(sam, samPage, server, MEMBER);
       const older = await createTask(sam, samPage, OLDER_TITLE);
       writeTaskDocument(older.taskFolder, "plan.md", OLDER_PLAN);
       const shared = await createTask(sam, samPage, TITLE);
       writeTaskDocument(shared.taskFolder, "plan.md", PLAN);
-      await connectAs(sam, samPage, server, MEMBER);
       await sharedDocumentOf(server, older.taskId, "plan.md");
       await sharedDocumentOf(server, shared.taskId, "plan.md");
 
@@ -196,9 +196,9 @@ test("on a real server, a colleague's document is on this device before I open i
 
     await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
       const samPage = await openApp(sam, "light");
+      await connectAs(sam, samPage, server, MEMBER);
       const shared = await createTask(sam, samPage, TITLE);
       writeTaskDocument(shared.taskFolder, "plan.md", PLAN);
-      await connectAs(sam, samPage, server, MEMBER);
       await sharedDocumentOf(server, shared.taskId, "plan.md");
 
       const myData = test.info().outputPath("me", "user-data");

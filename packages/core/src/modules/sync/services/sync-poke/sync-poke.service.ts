@@ -26,9 +26,13 @@ interface Watched {
   openedOn: number | null;
 }
 
-@Injectable()
-export class SyncPokeService {
-  private readonly logger: LoggerPort;
+interface ChannelDeps {
+  sync: SyncSessionService;
+  server: ServerService;
+  logger: LoggerPort;
+}
+
+class PokeChannel {
   private current: Watched | null = null;
   private highest = 0;
   private unpulled = true;
@@ -36,12 +40,9 @@ export class SyncPokeService {
   private retrying: Retrying | null = null;
 
   public constructor(
-    private readonly sync: SyncSessionService,
-    private readonly server: ServerService,
-    logging: LoggingService,
-  ) {
-    this.logger = logging.child({ context: "sync" });
-  }
+    private readonly orgId: string,
+    private readonly deps: ChannelDeps,
+  ) {}
 
   public get latestSeq(): number {
     return this.highest;
@@ -66,20 +67,23 @@ export class SyncPokeService {
     const current: Watched = { ended: false, watch: null, openedOn: null };
     this.current = current;
     this.unpulled = true;
-    current.watch = this.sync.watch({
-      poke: (seq) => {
-        if (current.ended) {
-          return;
-        }
-        this.heard(current, seq);
-        wake();
-      },
-      closed: (why, retryAfterMs) => {
-        if (current.ended) {
-          return;
-        }
-        this.end(current);
-        this.closed(why, retryAfterMs);
+    current.watch = this.deps.sync.watch({
+      orgId: this.orgId,
+      listener: {
+        poke: (seq) => {
+          if (current.ended) {
+            return;
+          }
+          this.heard(current, seq);
+          wake();
+        },
+        closed: (why, retryAfterMs) => {
+          if (current.ended) {
+            return;
+          }
+          this.end(current);
+          this.closed(why, retryAfterMs);
+        },
       },
     });
   }
@@ -115,7 +119,7 @@ export class SyncPokeService {
   }
 
   private closed(why: PokeClosure, retryAfterMs: number | null): void {
-    this.logger.info("the poke socket closed", { why });
+    this.deps.logger.info("the poke socket closed", { why });
     if (retryAfterMs !== null) {
       this.waitBeforeRetry(retryAfterMs);
     }
@@ -123,7 +127,7 @@ export class SyncPokeService {
       return;
     }
     if (this.recovering) {
-      this.logger.info(
+      this.deps.logger.info(
         "the poke socket a check reopened closed before it heard a change, so it stays closed until the next trigger",
         { why },
       );
@@ -137,8 +141,8 @@ export class SyncPokeService {
   }
 
   private attempt(): void {
-    this.server.check().catch((error: unknown) => {
-      this.logger.warn("the server could not be checked", { err: error });
+    this.deps.server.check(this.orgId).catch((error: unknown) => {
+      this.deps.logger.warn("the server could not be checked", { err: error });
     });
     const retrying = this.retrying;
     if (retrying === null) {
@@ -147,7 +151,7 @@ export class SyncPokeService {
     retrying.attempts += 1;
     const delay = RETRY_DELAYS_MS[retrying.attempts - 1];
     if (delay === undefined) {
-      this.logger.info(
+      this.deps.logger.info(
         "the server was checked six times since the poke socket was lost, so it stays closed until the next trigger",
       );
       this.retrying = null;
@@ -198,5 +202,60 @@ export class SyncPokeService {
       clearTimeout(this.retrying.timer);
     }
     this.retrying = null;
+  }
+}
+
+@Injectable()
+export class SyncPokeService {
+  private readonly channels = new Map<string, PokeChannel>();
+  private readonly deps: ChannelDeps;
+
+  public constructor(
+    sync: SyncSessionService,
+    server: ServerService,
+    logging: LoggingService,
+  ) {
+    this.deps = { sync, server, logger: logging.child({ context: "sync" }) };
+  }
+
+  public latestSeq(orgId: string): number {
+    return this.channels.get(orgId)?.latestSeq ?? 0;
+  }
+
+  public behind(orgId: string, cursor: number): boolean {
+    return this.channels.get(orgId)?.behind(cursor) ?? true;
+  }
+
+  public pulled(orgId: string): void {
+    this.channelOf(orgId).pulled();
+  }
+
+  public announced(orgId: string, seq: number): void {
+    this.channelOf(orgId).announced(seq);
+  }
+
+  public open(orgId: string, wake: () => void): void {
+    this.channelOf(orgId).open(wake);
+  }
+
+  public close(orgId: string): void {
+    this.channels.get(orgId)?.close();
+    this.channels.delete(orgId);
+  }
+
+  public closeAll(): void {
+    for (const orgId of this.channels.keys()) {
+      this.close(orgId);
+    }
+  }
+
+  private channelOf(orgId: string): PokeChannel {
+    const known = this.channels.get(orgId);
+    if (known !== undefined) {
+      return known;
+    }
+    const channel = new PokeChannel(orgId, this.deps);
+    this.channels.set(orgId, channel);
+    return channel;
   }
 }

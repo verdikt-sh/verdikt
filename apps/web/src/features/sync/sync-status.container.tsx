@@ -1,13 +1,14 @@
 import { useEffect } from "react";
 
-import { useServer } from "~/api/server.queries";
 import { useWakeSync } from "~/api/sync.mutations";
 import { type SyncUploaded, useSyncStatusFeed } from "~/api/sync.queries";
+import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { notify } from "~/lib/notify";
 import { formatDocuments, formatTasks } from "~/lib/sync-counts";
 
 export function SyncStatusContainer() {
-  const organisation = useServer().data?.connection?.organisation.name ?? null;
+  const organisation =
+    useCurrentConnection().connection?.organisation.name ?? null;
   const { mutate: wake } = useWakeSync();
 
   useEffect(() => {
@@ -21,7 +22,7 @@ export function SyncStatusContainer() {
   }, [wake]);
 
   useSyncStatusFeed(({ tasks, documents }: SyncUploaded) => {
-    if (organisation === null) {
+    if (organisation === null || tasks + documents === 0) {
       return;
     }
     notify("SYNC.UPLOADED", {

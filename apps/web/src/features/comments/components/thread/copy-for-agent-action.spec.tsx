@@ -35,7 +35,7 @@ vi.mock("~/lib/host", async () => {
       countOpen: pending,
       listUnread: pending,
     },
-    sync: { mode: pending },
+    server: { get: pending },
   };
   return { orpc: createTanstackQueryUtils(client as never) };
 });

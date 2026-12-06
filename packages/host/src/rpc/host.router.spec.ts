@@ -170,19 +170,15 @@ describe("host router over a message port", () => {
     expect(info.bootMs).toBeGreaterThan(0);
   });
 
-  it("answers sync.mode with solo, since no server exists yet", async () => {
-    await expect(client.sync.mode()).resolves.toEqual({ mode: "solo" });
-  });
-
   it("answers server.get with no connection while the app is solo", async () => {
-    await expect(client.server.get()).resolves.toEqual({ connection: null });
+    await expect(client.server.get()).resolves.toEqual({ connections: [] });
   });
 
   it("answers server.connect with SERVER.UNREACHABLE while no server answers", async () => {
     const { error } = await safe(client.server.connect(CONNECT));
 
     expect(asError(error).code).toBe(CORE_EXCEPTION_CODES.SERVER_UNREACHABLE);
-    await expect(client.server.get()).resolves.toEqual({ connection: null });
+    await expect(client.server.get()).resolves.toEqual({ connections: [] });
   });
 
   it("answers claudeCode.find with the installation it finds", async () => {
@@ -221,6 +217,7 @@ describe("host router over a message port", () => {
       notifyNeedsYou: true,
       notifyComments: true,
       notificationSound: true,
+      currentOrganisation: null,
     };
 
     it("answers System for the theme, a pending first launch, no last repo, Opus, a high effort and the user's own settings while the user changed nothing", async () => {
@@ -339,6 +336,7 @@ describe("host router over a message port", () => {
       const repo = await client.repo.add();
       for (const id of TASK_IDS) {
         await client.task.create({
+          orgId: null,
           id,
           prompt: `Task ${id.slice(-1)}`,
           repoId: repo?.id ?? "",

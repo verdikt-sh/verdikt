@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
+import { FAKE_ORGANISATION_ID } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type { ConversationChunkUpload } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
@@ -15,6 +16,8 @@ import {
 import { StubCipher } from "@repo/core/test-utils/server-testing";
 import { CONVERSATIONS_FEATURE } from "@repo/server-contract/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const ORG = FAKE_ORGANISATION_ID;
 
 const RAW = new TextEncoder().encode('{"type":"user"}\n');
 
@@ -62,47 +65,52 @@ describe("ServerFeaturesService, through ServerService", () => {
   });
 
   it("offers a feature the server named when connecting, at once, and forgets it on disconnect", async () => {
-    expect(booted.service.offers(CONVERSATIONS_FEATURE)).toBe(false);
+    expect(booted.service.offers(ORG, CONVERSATIONS_FEATURE)).toBe(false);
 
     await booted.service.connect(CONNECT_INPUT);
-    expect(booted.service.offers(CONVERSATIONS_FEATURE)).toBe(true);
+    expect(booted.service.offers(ORG, CONVERSATIONS_FEATURE)).toBe(true);
 
-    await booted.service.disconnect();
-    expect(booted.service.offers(CONVERSATIONS_FEATURE)).toBe(false);
+    await booted.service.disconnect(ORG);
+    expect(booted.service.offers(ORG, CONVERSATIONS_FEATURE)).toBe(false);
   });
 
   it("takes the features of the next check over those seen when connecting", async () => {
     await booted.service.connect(CONNECT_INPUT);
     await script({ features: [] });
 
-    await booted.service.check();
+    await booted.service.check(ORG);
 
-    expect(booted.service.offers(CONVERSATIONS_FEATURE)).toBe(false);
+    expect(booted.service.offers(ORG, CONVERSATIONS_FEATURE)).toBe(false);
   });
 
   it("offers no feature the server does not name, nor any of an incompatible server", async () => {
     await booted.service.connect(CONNECT_INPUT);
     await script({ features: [] });
-    await booted.service.check();
-    expect(booted.service.offers(CONVERSATIONS_FEATURE)).toBe(false);
+    await booted.service.check(ORG);
+    expect(booted.service.offers(ORG, CONVERSATIONS_FEATURE)).toBe(false);
 
     await script({ appFloor: { protocol: 2, release: "0.4.0" } });
-    await booted.service.check();
-    expect(booted.service.offers(CONVERSATIONS_FEATURE)).toBe(false);
+    await booted.service.check(ORG);
+    expect(booted.service.offers(ORG, CONVERSATIONS_FEATURE)).toBe(false);
   });
 
   it("says a conversation chunk was stored, and turns a refusal into its reason", async () => {
     await booted.service.connect(CONNECT_INPUT);
 
-    expect(await booted.service.putConversationChunk(CHUNK)).toBe("stored");
+    expect(
+      await booted.service.putConversationChunk({ orgId: ORG, chunk: CHUNK }),
+    ).toBe("stored");
     expect(
       await booted.service.putConversationChunk({
-        ...CHUNK,
-        hash: "0".repeat(64),
+        orgId: ORG,
+        chunk: { ...CHUNK, hash: "0".repeat(64) },
       }),
     ).toBe("hash-mismatch");
     expect(
-      await booted.service.putConversationChunk({ ...CHUNK, seq: 5 }),
+      await booted.service.putConversationChunk({
+        orgId: ORG,
+        chunk: { ...CHUNK, seq: 5 },
+      }),
     ).toBe("conflict");
   });
 });

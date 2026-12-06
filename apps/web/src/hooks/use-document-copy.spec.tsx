@@ -9,6 +9,7 @@ import {
 } from "~/hooks/use-document-copy";
 import {
   documentListQuery,
+  preferencesQuery,
   serverQuery,
   taskListQuery,
 } from "~/lib/host-queries";
@@ -31,11 +32,14 @@ const host = vi.hoisted(() => ({
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { serverWith, SHOWING_NORTHWIND } =
+    await import("~/__tests__/server-state");
   const client = {
+    preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
     server: {
       get: () =>
-        Promise.resolve({
-          connection:
+        Promise.resolve(
+          serverWith(
             host.mode === "solo"
               ? null
               : {
@@ -52,7 +56,8 @@ vi.mock("~/lib/host", async () => {
                   link: "reachable",
                   incompatibility: host.incompatibility,
                 },
-        }),
+          ),
+        ),
     },
     document: {
       list: () =>
@@ -120,7 +125,10 @@ async function copyOf(target: DocumentCopyTarget) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  await queryClient.query(serverQuery());
+  await Promise.all([
+    queryClient.query(serverQuery()),
+    queryClient.query(preferencesQuery()),
+  ]);
   await queryClient.query(taskListQuery());
   await queryClient.query(documentListQuery(TASK_ID));
   return renderHook(() => useDocumentCopy(target), {
