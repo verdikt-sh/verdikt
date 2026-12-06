@@ -11,6 +11,7 @@ import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { FlowDefaults } from "~/features/flows/components/flow-defaults";
 import { FlowHeading } from "~/features/flows/components/flow-heading";
+import { FlowProblem } from "~/features/flows/components/flow-problem";
 import { StepCard } from "~/features/flows/components/step-card";
 import { StepTransition } from "~/features/flows/components/step-transition";
 import { MESSAGES } from "~/lib/messages";
@@ -70,8 +71,14 @@ function FlowReader({ flow }: { flow: FlowDetail }) {
   return (
     <div className="mx-auto flex w-full max-w-156 flex-col gap-6 px-6 pt-10 pb-16">
       <FlowHeading flow={flow} />
-      <FlowDefaults defaults={flow.defaults} models={models} />
-      <FlowSteps flow={flow} models={models} />
+      {flow.problemDetail === null ? (
+        <>
+          <FlowDefaults defaults={flow.defaults} models={models} />
+          <FlowSteps flow={flow} models={models} />
+        </>
+      ) : (
+        <FlowProblem problem={flow.problemDetail} />
+      )}
     </div>
   );
 }

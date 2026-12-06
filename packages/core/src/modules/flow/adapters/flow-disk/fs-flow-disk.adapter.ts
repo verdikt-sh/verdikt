@@ -7,11 +7,8 @@ import {
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { flowFileOf } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
-import { FLOW_FILE_EXTENSION } from "@repo/core/modules/flow/domain/flow/flow.catalog";
-import type {
-  FlowFile,
-  FlowFileRef,
-} from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
+import type { FlowFile } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 
 const NOT_THERE = new Set(["ENOENT", "ENOTDIR"]);
@@ -22,8 +19,14 @@ function codeOf(error: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
-function pathOf({ folder, name }: FlowFileRef): string {
-  return join(folder, `${name}${FLOW_FILE_EXTENSION}`);
+interface Named {
+  name: string;
+  file: string;
+}
+
+function namedOf(entry: string): Named | null {
+  const name = new FlowFileNameVO({ file: entry }).flowName();
+  return name === null ? null : { name, file: entry };
 }
 
 function isNotThere(error: unknown): boolean {
@@ -50,22 +53,17 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
   }
 
   public async files(flowsFolder: string): Promise<FlowFile[]> {
-    const names = await this.namesIn(flowsFolder);
+    const named = await this.namedIn(flowsFolder);
     const read = await Promise.all(
-      names.map((name) =>
-        this.fileOf(pathOf({ folder: flowsFolder, name }), name),
-      ),
+      named.map((entry) => this.fileOf(join(flowsFolder, entry.file), entry)),
     );
     return read.filter((file) => file !== null);
   }
 
-  private async namesIn(flowsFolder: string): Promise<string[]> {
+  private async namedIn(flowsFolder: string): Promise<Named[]> {
     try {
       const entries = await readdir(flowsFolder);
-      return entries
-        .filter((entry) => entry.endsWith(FLOW_FILE_EXTENSION))
-        .map((entry) => entry.slice(0, -FLOW_FILE_EXTENSION.length))
-        .filter((name) => name !== "");
+      return entries.map(namedOf).filter((entry) => entry !== null);
     } catch (error) {
       if (!isNotThere(error)) {
         this.warn("flows folder unreadable", { path: flowsFolder, error });
@@ -74,9 +72,9 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
     }
   }
 
-  private async fileOf(path: string, name: string): Promise<FlowFile | null> {
+  private async fileOf(path: string, named: Named): Promise<FlowFile | null> {
     try {
-      return flowFileOf(name, await readStart(path));
+      return flowFileOf(named, await readStart(path));
     } catch (error) {
       if (!isNotThere(error)) {
         this.warn("flow file unreadable", { path, error });

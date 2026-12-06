@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
+import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
 import type { ListFlowsResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
@@ -21,7 +22,7 @@ export class ListFlowsQueryHandler implements IQueryHandler<ListFlowsQuery> {
         repoPath: ref.repoPath,
         stepCount: definition?.steps.length ?? 0,
         launchable: problem === null,
-        problem,
+        problem: problem === null ? null : new FlowProblemVO(problem).summary(),
       })),
     };
   }

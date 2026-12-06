@@ -7,8 +7,9 @@ import {
   FLOW_DISK_PORT,
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
+import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import {
-  FLOW_FILE_EXTENSION,
   FLOWS_FOLDER,
   ORGANISATION_FLOWS_FOLDER,
   PERSONAL_FLOWS_SHOWN,
@@ -21,7 +22,11 @@ import type {
   FlowRef,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
-import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import type {
+  FlowDetailResponseDto,
+  FlowProblemDetailResponseDto,
+  FlowStepResponseDto,
+} from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type {
   FlowEntryResponseDto,
   FlowGroupResponseDto,
@@ -98,16 +103,27 @@ function unique(skills: readonly Skill[]): Skill[] {
   );
 }
 
-function fileOf({ place, flow }: Found): string {
-  const name =
-    place.plugin === null
-      ? flow.ref.name
-      : flow.ref.name.slice(place.plugin.namespace.length + 1);
-  return `${name}${FLOW_FILE_EXTENSION}`;
+function problemDetailOf({
+  file,
+  problem,
+}: Flow): FlowProblemDetailResponseDto | null {
+  if (problem === null) {
+    return null;
+  }
+  const shown = new FlowProblemVO(problem);
+  return shown.isOfFile()
+    ? { reason: shown.fullReason(), file, place: problem.place }
+    : null;
 }
 
-function entryOf({ ref, definition, problem }: Flow): FlowEntryResponseDto {
-  const steps = definition?.steps ?? [];
+function entryOf({
+  ref,
+  file,
+  definition,
+  problem,
+}: Flow): FlowEntryResponseDto {
+  const ofFile = problem !== null && new FlowProblemVO(problem).isOfFile();
+  const steps = ofFile ? [] : (definition?.steps ?? []);
   return {
     id: flowIdOf(ref),
     token: `/${ref.name}`,
@@ -119,8 +135,9 @@ function entryOf({ ref, definition, problem }: Flow): FlowEntryResponseDto {
     chain: steps.map((step) =>
       step.kind === "skill" ? step.skill : step.type,
     ),
+    extension: new FlowFileNameVO({ file }).extension() ?? ".yaml",
     launchable: problem === null,
-    problem,
+    problem: problem === null ? null : new FlowProblemVO(problem).summary(),
   };
 }
 
@@ -177,7 +194,7 @@ export class FlowCatalogService implements IEventHandler<RepoAddedEvent> {
     if (found === null) {
       return null;
     }
-    const file = fileOf(found);
+    const file = found.flow.file;
     return this.detailOf({
       ...found,
       file,
@@ -187,7 +204,7 @@ export class FlowCatalogService implements IEventHandler<RepoAddedEvent> {
 
   public async fileOf(id: string): Promise<string | null> {
     const found = await this.find(id);
-    return found === null ? null : join(found.place.folder, fileOf(found));
+    return found === null ? null : join(found.place.folder, found.flow.file);
   }
 
   public async *watch({
@@ -250,19 +267,10 @@ export class FlowCatalogService implements IEventHandler<RepoAddedEvent> {
     const descriptions = new Map(
       place.skills.map((skill) => [skill.name, skill.description]),
     );
-    const { chain: _chain, ...summary } = entryOf(flow);
+    const { chain: _chain, extension: _extension, ...summary } = entryOf(flow);
     const definition = flow.definition;
-    return {
-      ...summary,
-      editUrl,
-      label: place.plugin?.repository ?? place.label,
-      path: `${place.shown}${file}`,
-      defaults: {
-        model: definition?.model ?? null,
-        effort: definition?.effort ?? null,
-        permissions: definition?.permissions ?? null,
-      },
-      steps: (definition?.steps ?? []).map((step, index) => {
+    const steps = (definition?.steps ?? []).map(
+      (step, index): FlowStepResponseDto => {
         const problem = this.resolution.stepProblem({
           step,
           index,
@@ -286,7 +294,20 @@ export class FlowCatalogService implements IEventHandler<RepoAddedEvent> {
               effort: null,
               problem,
             };
-      }),
+      },
+    );
+    return {
+      ...summary,
+      editUrl,
+      label: place.plugin?.repository ?? place.label,
+      path: `${place.shown}${file}`,
+      defaults: {
+        model: definition?.model ?? null,
+        effort: definition?.effort ?? null,
+        permissions: definition?.permissions ?? null,
+      },
+      steps,
+      problemDetail: problemDetailOf(flow),
     };
   }
 
