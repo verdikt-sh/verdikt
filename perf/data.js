@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796590894978,
+  "lastUpdate": 1796591991137,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -22234,6 +22234,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 593.1867929999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1703c7794cef427ffeefae8e24e08827391ddec7",
+          "message": "fix(reader): keep a document's tab open when its deletion fails, and say why (#176)\n\nCloses #160\n\n## Summary\n\n**Before**: deleting a document from its header menu closed its tab at\nonce, before the host answered. When the disk refused the deletion, the\nuser was left on no tab, the document came back in the list, and the\ntoast only said \"Something went wrong\".\n**After**: the tab closes only once the deletion succeeded. A task\nfolder the disk does not let be written keeps the tab open on the\ndocument, puts it back in the list, and says \"Couldn't delete plan.md\"\nwith \"The folder is read-only\". Any other failure keeps the tab open\ntoo, with the generic message.\n\n## Screenshots\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Deletion refused by a read-only task folder, light | ![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/1f02606a2589abebf56c659ab858c49b63e09572/delete-refused-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/1f02606a2589abebf56c659ab858c49b63e09572/delete-refused-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Deletion refused by a read-only task folder, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/1f02606a2589abebf56c659ab858c49b63e09572/delete-refused-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/1f02606a2589abebf56c659ab858c49b63e09572/delete-refused-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 6 files, ~95 lines, top to bottom.** The tests and the\nplumbing (exception codes, the in-memory adapter, type imports,\nglossaries) are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`web/…/hooks/use-document-deletion.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-e369ccb1be64b4f39f2dd113d8eeb5546d42c07cb83d961d3a3dcf24c8c69123)**\n| +7 −9 | The tab closes on success only; a failure names the file and\nthe reason |\n| 🟡 |\n**[`web/…/api/document.mutations.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-f35da0cc20490fd0b57434717a90a23a7cca530e815bf892252524b63213e1c9)**\n| +17 −4 | `useDocumentDelete` takes `onDeleted` and `onFailed`, called\nfor every deletion |\n| 🟡 |\n**[`core/…/delete-document/delete-document.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-d7b2101c843bcaf63e068af280e18e5a1e0ff13f2d89fefe6876d7c209bde407)**\n| +18 −8 | An exhaustive switch; `read-only` throws\n`TaskFolderReadOnlyException` |\n| 🟡 |\n**[`core/…/worktree-disk/worktree-disk.port.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-1115c60952fec09d8b3668c782ced43dfb1272aa9119e5a36c18f211d785e780)**\n| +5 −1 | `TaskFileDeletion` moves here and gains `read-only` |\n| 🟡 |\n**[`core/…/worktree-disk/node-worktree-disk.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-194bbf956e176440fb2804d439cbbc5aa93a4350c0956796b27ae8a188c9ed88)**\n| +9 −4 | An `unlink` the disk refuses answers `read-only` instead of\nthrowing |\n| 🟡 |\n**[`core/libs/fs/fs-errors.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-d2153c27549a13f91e09683caeb8b4b8b8bd68ccf8643b8c0a5b750a1ebacb84)**\n| +12 −0 | `isReadOnly`: `EACCES`, `EPERM`, `EROFS` |\n\n<sub>Paths under `apps/web/src/features/reader/` (web/…) and\n`packages/core/src/` (core/…), `core/…/worktree-disk/` being\n`modules/worktree/adapters/worktree-disk/` · 🟢 added · 🟡 modified · 🔴\ndeleted</sub>\n\n<details><summary>Tests: 6 files, +164 −12</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`apps/desktop/e2e/reader-panel.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-22cd57bb1db9c38e2cd4d47f3434bfea108a6502fe92153f1b4398b43f02e915)\n| +40 −1 | In the app, a read-only task folder keeps the tab, the file,\nand shows the file and the reason |\n| 🟡 |\n[`web/…/components/panel/panel.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-b046b2b658a786b997f67b69e6817b5cbbcc1baf4fc8320451220f11e7e8a9d0)\n| +70 −3 | Read-only and unexpected failures keep the tab; two deletions\nin flight close both tabs |\n| 🟡 |\n[`core/…/delete-document/delete-document.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-2557111a82089d7430e6aaf8a0846e62736ed62f064a66644d82866c33b71244)\n| +14 −1 | A read-only task folder fails with\n`DOCUMENT.TASK_FOLDER_READ_ONLY` and keeps the document listed |\n| 🟡 |\n[`core/…/worktree-disk/worktree-disk-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-12a1b3ab80bb3b3c13e1e761f4c0294751d1caa0286ed078dd7db08f3850223e)\n| +35 −3 | Both disk adapters answer `read-only` and delete nothing\n(skipped as root) |\n| 🟡 |\n[`core/libs/fs/fs-errors.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-37513fe3b9c9acfd4c3644363a2c4f8d4bf02f29751579588c84b303e6f41fbb)\n| +4 −0 | Which errno codes count as read-only |\n| 🟡 |\n[`core/libs/exceptions/exception.codes.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-53b95dbadca25b788dee01370ec9a7fc417b180a04fea2628984475470655e93)\n| +1 −0 | The new code maps to 409 |\n\n</details>\n\n<details><summary>Plumbing: 9 files, +29 −10</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`core/…/domain/document/document.exceptions.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-d5e822be0bceb7a0b6dda923ad5ac8cc3e71ed4267f755638c6aa41bc42920aa)\n| +4 −0 | `TaskFolderReadOnlyException` |\n| 🟡 |\n[`core/libs/exceptions/exception.codes.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-2defa542453cf849bf40e3ee4777c98426bb0eb52a36f6e8869cec88023e5bf3)\n| +2 −0 | `DOCUMENT.TASK_FOLDER_READ_ONLY`, 409 |\n| 🟡 |\n[`packages/sdk/src/exception-codes.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-3e0eef520c8bb6881edda34eb56886447dc4f96c6beb7027368701e0de1f873b)\n| +1 −0 | The code joins the sdk contract |\n| 🟡 |\n[`apps/web/src/lib/messages.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-0cb1d268e5f0c940ed0caff6c03af5d566c9ebfb1342898ed5577e7fd53c1f3f)\n| +4 −0 | \"Couldn't delete {file}\" / \"The folder is read-only\" |\n| 🟡 |\n[`core/…/worktree-disk/in-memory-worktree-disk.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-62cb9e1a7b849bd9545d7a60ff1cd039e1911c93f18dc53fec8043a810e804d3)\n| +12 −3 | `makeReadOnly(folder)` for the tests |\n| 🟡 |\n[`core/…/worktree-file/worktree-file.service.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-c4b2853cb6faeafcab05ae4ed09402fffda8aaedc47bc9cf13ca14fc4f15c60e)\n| +2 −4 | Passes the disk's answer through; the type now comes from the\nport |\n| 🟡 |\n[`core/modules/worktree/worktree.service.ts`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-d2de04eb5e5688c2cb9ae28cdd48c1b672d92e127da0c030f2cbe583aebc1927)\n| +1 −1 | Type import from the port |\n| 🟡 |\n[`core/modules/worktree/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-40eb5b69a29e1a96f5900643a070087a3afa9b1541a1b0676b0e1d77f6ac2ac1)\n| +1 −1 | `deleteTaskFile` also answers `read-only` |\n| 🟡 |\n[`core/modules/document/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/176/files#diff-ff7ccdea499c35047aa35cb31101b57792b56e288c03a7421bd7f4d6c6b45ad1)\n| +1 −1 | `DeleteDocumentCommand` fails with\n`DOCUMENT.TASK_FOLDER_READ_ONLY` |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| `DeleteDocumentCommand` (`document/GLOSSARY.md`) | A disk refusal\nescaped as an unexpected error | Fails with\n`DOCUMENT.TASK_FOLDER_READ_ONLY` when the task folder cannot be written,\nleaving the document listed |\n| `TaskFolderReadOnlyException`\n(`document/domain/document/document.exceptions.ts`) | — | Code\n`DOCUMENT.TASK_FOLDER_READ_ONLY`, HTTP 409 |\n| `WorktreeService.deleteTaskFile` (`worktree/GLOSSARY.md`) | `deleted\n\\| missing \\| refused`, throws on any disk error | `deleted \\| missing\n\\| read-only \\| refused`, throws on any other disk error |\n\n## Technical decisions\n\n- **The tab closes on the host's success, not before.** The list still\ndrops the document optimistically and puts it back on failure, so for\nthe length of the call the list and the tab disagree. *Set aside*:\nkeeping the document in the list until success, which would make every\nsuccessful deletion feel slower; the issue only asks for the tab.\n- **`onDeleted` and `onFailed` are set on `useMutation`, not passed to\neach `mutate`.** TanStack Query fires per-call callbacks only for the\nlatest call of an observer, so the first of two deletions in flight lost\nits tab closing; a test pins that case. *Set aside*: per-call callbacks.\n- **`EACCES`, `EPERM` and `EROFS` all read as \"read-only\".** The issue\nnames a read-only folder; `EPERM` can also come from an immutable flag\nor a sticky folder, where \"read-only\" is close but not exact. These\ncodes overlap `OUT_OF_REACH_CODES` of the same file, which serves\nanother purpose (a path the app cannot reach). *Set aside*: a separate\nmessage per errno, which needs wording a maintainer should choose.\n- **Any other disk error still says \"Something went wrong\"**, now with\nthe tab kept open. `CODING_STANDARDS.md` maps an unknown error to the\ngeneric message; a wider disk-error message is left to a separate issue,\nas the issue says. *Set aside*: a \"Couldn't delete {file}\" fallback for\nevery failure.\n- **409 Conflict** for the new code: the request is valid, the state of\nthe disk refuses it. *Set aside*: 422, which `DOCUMENT.NOT_DELETABLE`\nuses for a request that is wrong in itself (the initial prompt, a path\noutside the task folder), and 403, which reads as an authorisation\nfailure.\n- **The disk port answers `read-only` instead of throwing**, so the rule\nof what a refusal means stays in the adapter and the handler maps every\nanswer in one exhaustive switch. `TaskFileDeletion` moved from the\nworktree-file service to the port, which now owns it; its two users\n(`WorktreeFileService`, `WorktreeService`) import it from there.\n- **Every place reached**: the one core caller of `deleteTaskFile` (the\ndelete-document handler, spec added); both disk adapters (shared\ncontract spec, run on the real disk and in memory); the sdk exception\nlist and `EXCEPTION_TO_STATUS_MAP` (codes spec); the web message table\n(panel spec and e2e); the one web caller of `useDocumentDelete`\n(`useDocumentDeletion`, panel spec); the worktree and document\nglossaries. No ADR describes this behaviour; the server is untouched.\n- **Review**: the Standards, Spec, Design and Domain axes ran and their\nfindings are applied or listed above. The Runtime axis (`verify-ui`) was\nnot run: the new e2e test walks the same screen in the built app, and\nthe screenshots above come from it.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] `pnpm test:e2e:all --filter=desktop -- e2e/reader-panel.spec.ts`\npasses (13 tests, one new).\n- [x] The docs this change makes wrong are updated: the worktree and\ndocument glossaries.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-06T21:13:40+01:00",
+          "tree_id": "d3fa8a6d9d86a528d86e35d6be702397ddc08878",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/1703c7794cef427ffeefae8e24e08827391ddec7"
+        },
+        "date": 1796591990183,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20772,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267464,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 22.29999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 196,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 633.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 306.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 77,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 69,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 184,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 753.7999999999884,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.850542000000019,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1761.6974170000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 312.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 254.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 303.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 35.2949579999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.22783300000000395,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6214999999999975,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.201958000000019,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.5523340000000019,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.214209000000011,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2582079999999962,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7178750000000207,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.25029200000000174,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8820839999999919,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 3.9317089999999837,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9677499999999952,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.5667499999999848,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.4334580000000017,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.0334170000000142,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.260582999999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.4813340000000039,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.31895900000000665,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 51.59995799999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 130.69999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 75,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 162,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 545,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 283.1000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 347,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 49.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 41.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 42.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 77,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 271.70000000006985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 0.49270000000000036,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 280.611328125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 12.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.4000000001396984,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 2.1000000000931323,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 42.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 276,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 592,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 420.79703400000017,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
