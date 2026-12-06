@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0166 — A pending request belongs to the agent that made it
+# 0167 — A pending request belongs to the agent that made it
 
 [ADR-0054](0054-the-host-holds-each-session-status-and-the-viewed-session.md) clears a session's pending requests when the next tool starts, and a question replaces them. With subagents, which run tools in parallel or in the background while the main agent or another subagent waits on the user, that rule turned a session waiting for an answer back to Working and dropped the question from its pending requests. This amends the first section of ADR-0054, "One pure rule turns a status and an event into the next status", and the hook list of [ADR-0053](0053-claude-code-reports-to-a-loopback-hook-receiver-opened-at-the-first-start.md), "Every start passes the hooks in the single `--settings` JSON"; their other sections stand.
 
