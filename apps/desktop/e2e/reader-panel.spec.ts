@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
@@ -27,6 +27,9 @@ import {
 import { showTaskView, taskRow } from "./session-status-screen.js";
 
 const WINDOW = { width: 1440, height: 900 };
+const READ_ONLY = 0o555;
+const WRITABLE = 0o755;
+const RUNS_AS_ROOT = process.getuid?.() === 0;
 
 const PLAN = `# The plan
 
@@ -143,6 +146,42 @@ test("a document deleted from its header menu, once confirmed, leaves the task's
       await expect(taskPanel(page).getByText(/No documents yet/)).toBeVisible();
       expect(existsSync(join(taskFolder, "plan.md"))).toBe(false);
       expect(existsSync(join(taskFolder, "task.md"))).toBe(true);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("a deletion the disk refuses keeps the document's tab open and says which file and why", async () => {
+  test.skip(RUNS_AS_ROOT, "root writes into a read-only folder");
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sized(page);
+      const created = await createTask(app, page, "Write a plan");
+      const { taskFolder } = created;
+      await backToClaude(page, created);
+      await agentWrites(page, `${folderOf(taskFolder)}/plan.md`);
+      await taskDocumentRow(page, "plan.md").getByRole("link").click();
+      await expect(reader(page, "plan.md")).toBeVisible();
+      chmodSync(taskFolder, READ_ONLY);
+
+      try {
+        await taskPanel(page)
+          .getByRole("button", { name: "More actions" })
+          .click();
+        await page.getByRole("menuitem", { name: "Delete" }).click();
+        const dialog = page.getByRole("dialog", { name: "Delete plan.md?" });
+        await dialog.getByRole("button", { name: "Delete" }).click();
+
+        await expect(page.getByText("Couldn't delete plan.md")).toBeVisible();
+        await expect(page.getByText("The folder is read-only")).toBeVisible();
+        await expect(tab(page, "plan.md")).toHaveCount(1);
+        await expect(reader(page, "plan.md")).toBeVisible();
+        expect(existsSync(join(taskFolder, "plan.md"))).toBe(true);
+      } finally {
+        chmodSync(taskFolder, WRITABLE);
+      }
     },
     { env: fakeClaude() },
   );

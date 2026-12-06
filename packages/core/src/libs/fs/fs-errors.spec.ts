@@ -2,6 +2,7 @@ import {
   isGone,
   isMissing,
   isOutOfReach,
+  isReadOnly,
   isTaken,
 } from "@repo/core/libs/fs/fs-errors";
 import { describe, expect, it } from "vitest";
@@ -19,6 +20,9 @@ describe("fs errors", () => {
     expect(isOutOfReach(failure("EACCES"))).toBe(true);
     expect(isOutOfReach(failure("EEXIST"))).toBe(false);
     expect(isTaken(failure("EEXIST"))).toBe(true);
+    expect(isReadOnly(failure("EROFS"))).toBe(true);
+    expect(isReadOnly(failure("EPERM"))).toBe(true);
+    expect(isReadOnly(failure("EIO"))).toBe(false);
   });
 
   it("answers no for what is not an error", () => {

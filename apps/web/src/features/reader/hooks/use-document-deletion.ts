@@ -40,7 +40,12 @@ export function useDocumentDeletion({
   enabled,
   onDeleted,
 }: DocumentDeletionInput) {
-  const remove = useDocumentDelete(taskId);
+  const remove = useDocumentDelete(taskId, {
+    onDeleted,
+    onFailed: (path, error) => {
+      notify(exceptionCodeOf(error) ?? "UNEXPECTED", { file: fileName(path) });
+    },
+  });
   const [pending, setPending] = useState<PendingDeletion | null>(null);
   const paths = deletablePaths(documents);
   const deletion: DocumentDeletion | undefined = enabled
@@ -58,14 +63,7 @@ export function useDocumentDeletion({
       setPending(null);
     },
     confirm: (path: string) => {
-      onDeleted(path);
-      remove(path, {
-        onError: (error) => {
-          notify(exceptionCodeOf(error) ?? "UNEXPECTED", {
-            file: fileName(path),
-          });
-        },
-      });
+      remove(path);
     },
   };
 }
