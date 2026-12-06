@@ -1,3 +1,5 @@
+import { rmSync } from "node:fs";
+
 import {
   type ElectronApplication,
   expect,
@@ -7,11 +9,13 @@ import {
 } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
+import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { atWideWindow, expectLayoutUncovered } from "./board-screen.js";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
-import { reader, taskPanel } from "./reader-screen.js";
+import { reader, taskPanel, writeTaskDocument } from "./reader-screen.js";
+import { reopenApp } from "./server-screen.js";
 import { showTaskView } from "./session-status-screen.js";
 
 const PROMPT = "Fix the login form\n\nIt fails on Safari.";
@@ -100,6 +104,90 @@ test("a click on a task opens its view and unfolds it, the chevron only folds it
       await expectNoAccessibilityViolations(page, { electron: true });
     }
   });
+});
+
+function taskView(page: Page): Locator {
+  return page.getByRole("main", { name: "Task" });
+}
+
+function viewPosition(page: Page): Promise<number> {
+  return taskView(page).evaluate((view) => Math.round(view.scrollTop));
+}
+
+async function scrollTaskView(page: Page, by: number): Promise<number> {
+  await expect
+    .poll(() =>
+      taskView(page).evaluate((view) => view.scrollHeight - view.clientHeight),
+    )
+    .toBeGreaterThan(by);
+  const box = await taskView(page).boundingBox();
+  if (box === null) throw new Error("The task view is not on screen");
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
+  await page.mouse.wheel(0, by);
+  let seen = -1;
+  await expect
+    .poll(async () => {
+      const now = await viewPosition(page);
+      const settled = now > 0 && now === seen;
+      seen = now;
+      return settled;
+    })
+    .toBe(true);
+  return seen;
+}
+
+function writeNotes(taskFolder: string): void {
+  for (let note = 1; note <= 40; note += 1) {
+    writeTaskDocument(taskFolder, `note-${note}.md`, "# Note\n");
+  }
+}
+
+test("the task view comes back where it was scrolled, from another task and after a relaunch", async () => {
+  test.setTimeout(240_000);
+  const userData = test.info().outputPath("user-data");
+  const home = prepareTestHome();
+  const options = { env: fakeClaude(), home };
+  let firstLeft = 0;
+  try {
+    await withApp(
+      userData,
+      async (app) => {
+        const page = await app.firstWindow();
+        const first = await createTask(app, page, "First task");
+        writeNotes(first.taskFolder);
+        await showTaskView(page, "First task");
+        firstLeft = await scrollTaskView(page, 480);
+
+        const second = await createTask(app, page, "Second task", {
+          repo: first.repo,
+        });
+        await showTaskView(page, "Second task");
+        await expect.poll(() => viewPosition(page)).toBe(0);
+        writeNotes(second.taskFolder);
+        const secondLeft = await scrollTaskView(page, 240);
+        await showTaskView(page, "First task");
+        await expect.poll(() => viewPosition(page)).toBe(firstLeft);
+        await showTaskView(page, "Second task");
+        await expect.poll(() => viewPosition(page)).toBe(secondLeft);
+        await page.goBack();
+        await expect(title(page)).toHaveText("First task");
+        await expect.poll(() => viewPosition(page)).toBe(firstLeft);
+      },
+      options,
+    );
+
+    await withApp(
+      userData,
+      async (app) => {
+        const page = await reopenApp(app);
+        await showTaskView(page, "First task");
+        await expect.poll(() => viewPosition(page)).toBe(firstLeft);
+      },
+      options,
+    );
+  } finally {
+    rmSync(home.home, { recursive: true, force: true });
+  }
 });
 
 test("the title renames from a click or the menu, Esc drops the change, and the new title shows in the sidebar and stays after a reload", async () => {

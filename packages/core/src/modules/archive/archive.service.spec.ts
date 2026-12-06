@@ -537,6 +537,7 @@ describe("ArchiveService", () => {
         full: false,
         dw: null,
         search: null,
+        viewPosition: null,
         lastSessionId: null,
         savedAt: 1,
       });

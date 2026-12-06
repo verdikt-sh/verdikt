@@ -23,6 +23,7 @@ export const taskPanelSchema = z.strictObject({
   full: z.boolean(),
   dw: z.number().nullable(),
   search: z.string().nullable(),
+  viewPosition: z.number().nonnegative().nullable().default(null),
   lastSessionId: z.string().nullable(),
   savedAt: z.number().int().nonnegative(),
 });

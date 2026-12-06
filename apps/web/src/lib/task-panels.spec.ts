@@ -31,6 +31,7 @@ function copyOf(taskId: string, savedAt: number): TaskPanel {
     full: false,
     dw: null,
     search: null,
+    viewPosition: null,
     lastSessionId: null,
     savedAt,
   };
@@ -94,6 +95,7 @@ describe("the memory of a task's panel", () => {
       full: false,
       dw: 700,
       search: null,
+      viewPosition: null,
       lastSessionId: null,
       savedAt: NOW + 1,
     });
@@ -331,6 +333,49 @@ describe("the file search of a task's panel", () => {
     memory.rememberPanel(ONE, { tabs: [PLAN], doc: PLAN });
 
     expect(memory.keptFileSearch(ONE)).toBe("plan");
+  });
+});
+
+describe("the view position", () => {
+  it("is kept for each task on its own", () => {
+    memory.rememberViewPosition(ONE, 640);
+    memory.rememberViewPosition(TWO, 120);
+
+    expect(memory.keptViewPosition(ONE)).toBe(640);
+    expect(memory.keptViewPosition(TWO)).toBe(120);
+  });
+
+  it("is the top for a task never scrolled, and keeps no panel for it", () => {
+    memory.rememberViewPosition(ONE, 0);
+
+    expect(memory.keptViewPosition(ONE)).toBeNull();
+    expect(memory.memoryOf(ONE)).toBeNull();
+  });
+
+  it("goes back to the top once the view is scrolled back up", () => {
+    memory.rememberViewPosition(ONE, 640);
+
+    memory.rememberViewPosition(ONE, 0);
+
+    expect(memory.keptViewPosition(ONE)).toBeNull();
+    expect(memory.memoryOf(ONE)?.viewPosition).toBeNull();
+  });
+
+  it("is kept when the tabs of the task change", () => {
+    memory.rememberViewPosition(ONE, 640);
+
+    memory.rememberPanel(ONE, { tabs: [PLAN], doc: PLAN });
+
+    expect(memory.keptViewPosition(ONE)).toBe(640);
+  });
+
+  it("comes back on the next start", async () => {
+    memory.rememberViewPosition(ONE, 640);
+    storage.flushTaskPanels();
+
+    await load();
+
+    expect(memory.keptViewPosition(ONE)).toBe(640);
   });
 });
 

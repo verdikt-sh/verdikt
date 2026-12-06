@@ -24,6 +24,7 @@ export function toTaskPanels(panels: ListTaskPanelsResponseDto): TaskPanelList {
       full: panel.full,
       dw: panel.dw,
       search: panel.search,
+      viewPosition: panel.viewPosition,
       lastSessionId: panel.lastSessionId,
       savedAt: panel.savedAt,
     })),
@@ -38,6 +39,7 @@ export function toKeepTaskPanelCommand(input: TaskPanel): KeepTaskPanelCommand {
     full: input.full,
     dw: input.dw,
     search: input.search,
+    viewPosition: input.viewPosition,
     lastSessionId: input.lastSessionId,
     savedAt: input.savedAt,
   });

@@ -16,7 +16,7 @@ const tabSchema = z.strictObject({
   thread: z.string().nullable(),
 });
 
-const taskPanelSchema = z.strictObject({
+const taskPanelV1Schema = z.strictObject({
   tabs: z.array(tabSchema),
   active: z.string().nullable(),
   full: z.boolean(),
@@ -24,8 +24,15 @@ const taskPanelSchema = z.strictObject({
   search: z.string().nullable(),
 });
 
+const taskPanelSchema = taskPanelV1Schema.extend({
+  viewPosition: z.number().nonnegative().nullable(),
+});
+
 export type PanelTab = z.infer<typeof tabSchema>;
 
 export type TaskPanel = z.infer<typeof taskPanelSchema>;
 
-export const TASK_PANEL_JSON = versionedJson(taskPanelSchema);
+export const TASK_PANEL_JSON = versionedJson(taskPanelV1Schema).nextVersion(
+  taskPanelSchema,
+  (panel): TaskPanel => ({ ...panel, viewPosition: null }),
+);

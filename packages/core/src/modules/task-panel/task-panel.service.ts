@@ -45,6 +45,7 @@ export class TaskPanelService {
           full: copy.full,
           dw: copy.dw,
           search: copy.search,
+          viewPosition: copy.viewPosition,
         },
         lastSessionId: copy.lastSessionId,
         savedAt: copy.savedAt,
