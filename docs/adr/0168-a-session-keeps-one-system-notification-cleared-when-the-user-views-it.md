@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0167 — A session keeps one system notification, cleared when the user views it
+# 0168 — A session keeps one system notification, cleared when the user views it
 
 ADR-0155 lets the main process show every notification the host sends as a system notification while the window is not in front. A session that finished three replies and asked once while the user was away then left four entries in Notification Center, three of them already stale, and they stayed there after the user had read the session in Verdikt.
 
