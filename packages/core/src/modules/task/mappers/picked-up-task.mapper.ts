@@ -3,6 +3,7 @@ import {
   type MemberTaskState,
   PickedUpTaskAggregate,
 } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
+import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import type { PickedUpTaskTable } from "@repo/db/sqlite/tables/picked-up-task.table";
 import type { Insertable, Selectable } from "kysely";
 
@@ -13,8 +14,14 @@ const MEMBER_TASK_STATES: readonly MemberTaskState[] = [
   "gone",
 ];
 
+const TASK_STATES: readonly TaskState[] = ["on", "off"];
+
 function memberTaskStateOf(state: string): MemberTaskState {
   return MEMBER_TASK_STATES.find((known) => known === state) ?? "on";
+}
+
+function taskStateOf(state: string): TaskState {
+  return TASK_STATES.find((known) => known === state) ?? "on";
 }
 
 export class PickedUpTaskMapper implements PersistenceMapper<
@@ -33,6 +40,7 @@ export class PickedUpTaskMapper implements PersistenceMapper<
         taskFolder: row.task_folder,
         memberTaskState: memberTaskStateOf(row.member_task_state),
         putDownAt: row.put_down_at,
+        state: taskStateOf(row.state),
       },
       createdAt: row.created_at,
       updatedAt: row.created_at,
@@ -52,6 +60,7 @@ export class PickedUpTaskMapper implements PersistenceMapper<
       task_folder: task.taskFolder,
       member_task_state: task.memberTaskState,
       put_down_at: task.putDownAt,
+      state: task.state,
       created_at: task.createdAt,
     };
   }

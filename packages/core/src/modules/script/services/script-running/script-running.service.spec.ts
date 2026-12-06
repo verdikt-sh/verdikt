@@ -8,10 +8,12 @@ import {
   ScriptRunningService,
 } from "@repo/core/modules/script/services/script-running/script-running.service";
 import { ScriptViewService } from "@repo/core/modules/script/services/script-view/script-view.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   SCRIPT_TEST_WORKTREES,
   scriptTaskId,
 } from "@repo/core/test-utils/script-testing";
+import { pickUpATask } from "@repo/core/test-utils/task-creation-testing";
 import {
   bootTaskTerminals,
   type TaskTerminalBed,
@@ -122,5 +124,28 @@ describe("ScriptRunningService", () => {
     stop.abort();
 
     expect(seen).toEqual([{ changes: [{ taskId: TASK, running: "ready" }] }]);
+  });
+
+  it("pushes the tasks I picked up that are on, and none that is off, put down or ended, nor a task of mine archived", async () => {
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    await launchStatus(["absent"]);
+    const repo = await bed.addRepo({ root: "/code/website", userName: "Ada" });
+    for (const index of [2, 3, 4, 5]) {
+      await pickUpATask(bed, { taskId: scriptTaskId(index), repoId: repo.id });
+    }
+    const tasks = bed.module.get(TaskService);
+    await tasks.archive(TASK, { documents: null });
+    await tasks.turnOff(scriptTaskId(3));
+    await tasks.putDown(scriptTaskId(4));
+    await tasks.followMemberTask(scriptTaskId(5), "gone");
+    const stop = new AbortController();
+    const feed = running().changes({ signal: stop.signal });
+
+    const first = await feed.next();
+    stop.abort();
+
+    expect(first.done === true ? [] : first.value.changes).toEqual([
+      { taskId: scriptTaskId(2), running: expect.any(String) },
+    ]);
   });
 });

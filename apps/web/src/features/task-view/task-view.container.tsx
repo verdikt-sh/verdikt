@@ -58,7 +58,7 @@ import { notifySaveRefused } from "~/lib/notify";
 import {
   isPickedUp,
   pickedUpEndingOf,
-  pickedUpRunsOn,
+  pickedUpEndOf,
 } from "~/lib/picked-up-task";
 import { canArchive } from "~/lib/row-actions";
 import { documentViewOf } from "~/lib/task-view-search";
@@ -129,6 +129,23 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   if (task === null) {
     return <NotFound />;
   }
+  const onTurn = (state: TaskState) => {
+    turnTask({ taskId: task.id, state }, () => {
+      if (
+        state === "on" &&
+        router.latestLocation.pathname ===
+          router.buildLocation({
+            to: "/tasks/$taskId",
+            params: { taskId: task.id },
+          }).pathname
+      ) {
+        void navigate({
+          to: "/tasks/$taskId/work",
+          params: { taskId: task.id },
+        });
+      }
+    });
+  };
   return (
     <>
       <HeaderPortal slot="title">
@@ -170,32 +187,15 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
               (pickedUp ? (
                 <PickedUpState
                   task={task}
-                  onTurn={(state: TaskState) => {
-                    turnTask({ taskId: task.id, state });
-                  }}
+                  blockReason={agentLaunchBlock}
+                  onTurn={onTurn}
                 />
               ) : (
                 <WorktreeState
                   task={task}
                   presence={presence}
                   blockReason={agentLaunchBlock}
-                  onTurn={(state: TaskState) => {
-                    turnTask({ taskId: task.id, state }, () => {
-                      if (
-                        state === "on" &&
-                        router.latestLocation.pathname ===
-                          router.buildLocation({
-                            to: "/tasks/$taskId",
-                            params: { taskId: task.id },
-                          }).pathname
-                      ) {
-                        void navigate({
-                          to: "/tasks/$taskId/work",
-                          params: { taskId: task.id },
-                        });
-                      }
-                    });
-                  }}
+                  onTurn={onTurn}
                 />
               ))}
           </TaskMeta>
@@ -359,17 +359,23 @@ function WorktreeState({
 
 function PickedUpState({
   task,
+  blockReason,
   onTurn,
 }: {
   task: Task;
+  blockReason: string | null;
   onTurn: (state: TaskState) => void;
 }) {
   const running = useTaskRunning(task.id);
   return (
     <TaskStateSwitch
-      reading={pickedUpRunsOn(task, running) ? "on" : "off"}
-      disabledReason={null}
-      turns="off-only"
+      reading={readingOf({
+        state: task.state,
+        running,
+        sessionOn: task.sessions.some((session) => session.state === "on"),
+      })}
+      disabledReason={blockReason}
+      turns={pickedUpEndOf(task) === null ? "on-and-off" : "none"}
       onTurn={onTurn}
     />
   );

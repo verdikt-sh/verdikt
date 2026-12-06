@@ -113,11 +113,11 @@ export class TaskService implements OnApplicationBootstrap {
   }
 
   public pickUp(input: PickUpInput): Promise<TaskResponseDto> {
-    return this.pickUps.pickUp(input);
+    return this.list.pickUp(input);
   }
 
   public putDown(taskId: string): Promise<boolean> {
-    return this.pickUps.putDown(taskId);
+    return this.list.putDown(taskId);
   }
 
   public pickedUp(): Promise<PickedUpTask[]> {
@@ -143,7 +143,7 @@ export class TaskService implements OnApplicationBootstrap {
     taskId: string,
     state: MemberTaskState,
   ): Promise<void> {
-    return this.pickUps.followMemberTask(taskId, state);
+    return this.list.followMemberTask(taskId, state);
   }
 
   public lockOf(taskId: string): Promise<TaskLock> {
@@ -151,7 +151,19 @@ export class TaskService implements OnApplicationBootstrap {
   }
 
   public async stateOf(taskId: string): Promise<TaskState> {
-    return (await this.tasks.getById(taskId))?.state ?? "on";
+    const task = await this.tasks.getById(taskId);
+    return task?.state ?? (await this.pickUps.stateOf(taskId)) ?? "on";
+  }
+
+  public async turnedOnIds(): Promise<string[]> {
+    const [own, pickedUp] = await Promise.all([
+      this.tasks.findAll(),
+      this.pickUps.turnedOnIds(),
+    ]);
+    return [
+      ...own.filter((task) => task.state === "on").map(({ id }) => id),
+      ...pickedUp,
+    ];
   }
 
   public archive(taskId: string, archive: TaskArchive): Promise<boolean> {

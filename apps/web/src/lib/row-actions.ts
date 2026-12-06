@@ -7,7 +7,7 @@ import { readsOff, readsPaused } from "~/lib/missing-worktree";
 import type { OpenInMenu } from "~/lib/open-in-menu";
 import {
   isPickedUp,
-  pickedUpRunsOn,
+  pickedUpEndOf,
   takesNewSessions,
 } from "~/lib/picked-up-task";
 
@@ -233,26 +233,19 @@ function archiveActions(target: RowTarget, context: RowContext): RowAction[] {
   ];
 }
 
-function pickedUpTurnOffAction(task: Task, context: RowContext): RowAction {
-  return {
-    id: "turn-off",
-    label: "Turn off",
-    shortcut: null,
-    disabled: !pickedUpRunsOn(task, context.runningOf(task.id)),
-    detail: null,
-  };
-}
-
 function pickedUpTaskActions(
   target: Extract<RowTarget, { kind: "task" }>,
   context: RowContext,
 ): RowAction[] {
   if (context.surface === "row-menu") {
-    return [
-      pickedUpTurnOffAction(target.task, context),
-      ...markCommentsReadActions(target, context),
-      PUT_DOWN,
-    ];
+    const turns =
+      pickedUpEndOf(target.task) === null
+        ? [
+            turnAction(target, context),
+            ...turnOffPausedActions(target, context),
+          ]
+        : [];
+    return [...turns, ...markCommentsReadActions(target, context), PUT_DOWN];
   }
   return [
     ...openInActions(context.openIn),

@@ -12,8 +12,12 @@ import {
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { TurnTaskCommand } from "@repo/core/modules/task/commands/turn-task/turn-task.command";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
-import type { TaskResponseDto } from "@repo/core/modules/task/task.service";
+import type {
+  TaskResponseDto,
+  TaskState,
+} from "@repo/core/modules/task/task.service";
 import {
   MEMBER_TASK_REPOSITORY,
   type MemberTaskRepositoryPort,
@@ -332,6 +336,13 @@ export async function listedTasks(bed: TeamBed): Promise<TaskResponseDto[]> {
 
 export async function listedTaskIds(bed: TeamBed): Promise<string[]> {
   return (await listedTasks(bed)).map(({ id }) => id);
+}
+
+export function turnTheirTask(
+  bed: TeamBed,
+  { state, taskId = theirTaskId(1) }: { state: TaskState; taskId?: string },
+): Promise<void> {
+  return bed.commands.execute(new TurnTaskCommand({ taskId, state }));
 }
 
 export function holdBackgroundCopies(app: INestApplicationContext): void {

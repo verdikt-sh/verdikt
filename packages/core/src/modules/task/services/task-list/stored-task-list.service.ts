@@ -5,7 +5,10 @@ import type { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { PickedUpTaskRepositoryPort } from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
 import type { TaskRepositoryPort } from "@repo/core/modules/task/database/task/task.repository.port";
-import type { PickedUpTaskAggregate } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
+import type {
+  MemberTaskState,
+  PickedUpTaskAggregate,
+} from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
 import type { TaskOrderDomainService } from "@repo/core/modules/task/domain/services/task-order/task-order.domain-service";
 import { TaskRelaunchAskedEvent } from "@repo/core/modules/task/domain/task/task-relaunch-asked.event";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
@@ -29,7 +32,10 @@ import type {
   TaskRename,
   TaskTurn,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
-import type { TaskPickUpService } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
+import type {
+  PickUpInput,
+  TaskPickUpService,
+} from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
 import type { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export class StoredTaskListService implements TaskListPort {
@@ -226,16 +232,33 @@ export class StoredTaskListService implements TaskListPort {
     return this.#turns.run(turn.taskId, () => this.applyTurn(turn));
   }
 
-  private async applyTurn(turn: TaskTurn): Promise<boolean> {
-    if (turn.state === "off" && (await this.pickUps.isPickedUp(turn.taskId))) {
-      await this.sessions.turnOffAll(turn.taskId);
-      return false;
-    }
-    const turned = await this.change(turn.taskId, (task, at) =>
-      task.turn(turn.state, at),
+  public pickUp(input: PickUpInput): Promise<TaskResponseDto> {
+    return this.#turns.run(input.taskId, () => this.pickUps.pickUp(input));
+  }
+
+  public putDown(taskId: string): Promise<boolean> {
+    return this.#turns.run(taskId, () => this.pickUps.putDown(taskId));
+  }
+
+  public followMemberTask(
+    taskId: string,
+    state: MemberTaskState,
+  ): Promise<void> {
+    return this.#turns.run(taskId, () =>
+      this.pickUps.followMemberTask(taskId, state),
     );
+  }
+
+  private async applyTurn(turn: TaskTurn): Promise<boolean> {
+    const pickedUp = await this.pickUps.isPickedUp(turn.taskId);
+    const turned = pickedUp
+      ? await this.pickUps.turn(turn)
+      : await this.change(turn.taskId, (task, at) => task.turn(turn.state, at));
     if (!turned) {
-      if (turn.state === "on") {
+      if (
+        turn.state === "on" &&
+        (!pickedUp || (await this.pickUps.relaunches(turn.taskId)))
+      ) {
         this.events.publish(new TaskRelaunchAskedEvent(turn.taskId));
       }
       return false;

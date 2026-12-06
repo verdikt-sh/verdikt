@@ -240,6 +240,10 @@ function taskView(page: Page): Locator {
   return page.getByRole("main", { name: "Task", exact: true });
 }
 
+function turnButton(page: Page, name: "Turn off" | "Turn on"): Locator {
+  return taskView(page).getByRole("button", { name, exact: true });
+}
+
 function documentLink(scope: Locator, name: string): Locator {
   return scope
     .getByRole("list", { name: "Documents" })
@@ -772,7 +776,7 @@ test("on a real server, a session of a task I picked up lists their documents re
   });
 });
 
-test("on a real server, a picked-up task's menu turns its session off and puts it down, and picking it up again from the Board brings back the same task, its session and fresh copies of their documents", async () => {
+test("on a real server, a picked-up task turns off and on from its page and its menu, puts itself down, and picking it up again from the Board brings back the same task turned on, its session and fresh copies of their documents", async () => {
   test.setTimeout(TWO_APPS_IN_A_WHILE);
   await withRealServer(async (server) => {
     const ownerToken = await server.createOwner(OWNER);
@@ -808,8 +812,25 @@ test("on a real server, a picked-up task's menu turns its session off and puts i
             "Mark comments as read",
             "Put down",
           ]);
-          await expect(menuItem(page, "Turn off")).toBeDisabled();
+          await expect(menuItem(page, "Turn off")).toBeEnabled();
           await closeMenu(page);
+
+          await turnButton(page, "Turn off").click();
+          await expect(turnButton(page, "Turn on")).toBeVisible();
+          await expect(taskView(page)).toContainText("OffTurn on");
+          await expect(
+            taskView(page).getByText("A new session turns the task back on.", {
+              exact: true,
+            }),
+          ).toBeVisible();
+          await row.click({ button: "right" });
+          await expect(rowMenu(page).getByRole("menuitem")).toHaveText([
+            "Turn on",
+            "Mark comments as read",
+            "Put down",
+          ]);
+          await menuItem(page, "Turn on").click();
+          await expect(turnButton(page, "Turn off")).toBeVisible();
 
           await taskView(page)
             .getByRole("link", { name: "New session" })
@@ -848,6 +869,14 @@ test("on a real server, a picked-up task's menu turns its session off and puts i
           await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
           await expect(row).toBeVisible();
           await expect(sessionRow(page, /^Read their plan/u)).toHaveCount(1);
+          await expect(turnButton(page, "Turn off")).toBeVisible();
+          await row.click({ button: "right" });
+          await expect(rowMenu(page).getByRole("menuitem")).toHaveText([
+            "Turn off",
+            "Mark comments as read",
+            "Put down",
+          ]);
+          await closeMenu(page);
           expect(await worktreeIn(repo, shared.taskId)).toBe(worktree);
           await expect
             .poll(() => copiesIn(worktree, shared.taskFolder))

@@ -4,7 +4,7 @@ A task is one piece of work the user hands to coding agents, listed in the sideb
 
 A task or a session whose prompt starts with a flow's token is created through `FlowService.expand` (ADR-0160): the task and its first session take the flow's title in place of the prompt, its first session the flow's permissions and its first step, and the task module creates that session through `FlowService.createSession`, which records the flow run before the session.
 
-`TaskService.pickUp` keeps a **Picked-up task** in the host's `picked_up_task` table, never in `task`, under the id of the member task it comes from, then has the worktree module make its worktree with the [Locked copies](../team/GLOSSARY.md) the team module reads (ADR-0133). `ListTasksQuery` lists it with `pickedUp: { memberName }`, on and not pinned, for the sidebar's "Picked up" group, and offers no rename, pin, archive or move for it; `TaskService.pickedUp` lists the picked-up tasks, `TaskService.isPickedUp` tells whether a task is one, so a [Scan](../shareable-document/GLOSSARY.md) and a session turning on leave it alone and nothing of it reaches the server, `TaskService.retitlePickedUp` gives it the member task's new title, and `TaskService.lockedFolderOf` gives the terminal the absolute path of its locked task folder, the member task's own task folder, `null` for any other task. `TaskService.putDown` puts a picked-up task down: its sessions turn off and its row, kept with its worktree and sessions, leaves the task list until `TaskService.pickUp` takes it up again; turning a picked-up task off turns off its sessions (ADR-0144). `TaskService.followMemberTask` keeps the state of the member task a picked-up task comes from; once it is archived or gone, the picked-up task is an **Ended picked-up task** (ADR-0145).
+`TaskService.pickUp` keeps a **Picked-up task** in the host's `picked_up_task` table, never in `task`, under the id of the member task it comes from, then has the worktree module make its worktree with the [Locked copies](../team/GLOSSARY.md) the team module reads (ADR-0133). `ListTasksQuery` lists it with `pickedUp: { memberName }`, in its own state and not pinned, for the sidebar's "Picked up" group, and offers no rename, pin, archive or move for it; `TaskService.pickedUp` lists the picked-up tasks, `TaskService.isPickedUp` tells whether a task is one, so a [Scan](../shareable-document/GLOSSARY.md) leaves it alone and nothing of it reaches the server, `TaskService.retitlePickedUp` gives it the member task's new title, and `TaskService.lockedFolderOf` gives the terminal the absolute path of its locked task folder, the member task's own task folder, `null` for any other task. `TaskService.putDown` puts a picked-up task down: it turns off with its sessions and its row, kept with its worktree and sessions, leaves the task list until `TaskService.pickUp` takes it up again, turned on. A picked-up task keeps a state of its own on this device, which `TurnTaskCommand` turns on or off as for a task of mine and a session turning on turns back on, and which `TaskService.stateOf` and `TaskService.turnedOnIds` read (ADR-0165). `TaskService.followMemberTask` keeps the state of the member task a picked-up task comes from; once it is archived or gone, the picked-up task is an **Ended picked-up task** and turns off (ADR-0145, ADR-0165).
 
 ## Language
 
@@ -29,7 +29,7 @@ The pinned tasks or the other tasks, each read in the manual order the positions
 _Avoid_: category, bucket
 
 **State**:
-Whether a task is on, running what it needs, or off, with nothing running and its worktree and branch kept.
+Whether a task is on, running what it needs, or off, with nothing running and its worktree and branch kept. A picked-up task has its own, kept only on this device (ADR-0165).
 _Avoid_: status, power
 
 **Turn**:
@@ -53,9 +53,9 @@ The organisation an **Outbox entry** waits for, while this device is attached to
 _Avoid_: sync flag, online switch
 
 **Picked-up task**:
-A member task this device picked up to work on, under the member task's id, kept only on this device and never sent to the server (ADR-0133).
+A member task this device picked up to work on, under the member task's id, kept only on this device with a state of its own and never sent to the server (ADR-0133, ADR-0165).
 _Avoid_: taken-over task, forked task, borrowed task, colleague task
 
 **Ended picked-up task**:
-A **Picked-up task** whose member archived or removed the member task it comes from, its sessions off and readable, none able to start (ADR-0145).
+A **Picked-up task** whose member archived or removed the member task it comes from, turned off, its sessions off and readable, none able to start (ADR-0145, ADR-0165).
 _Avoid_: closed task, orphaned task
