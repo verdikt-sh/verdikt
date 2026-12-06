@@ -76,8 +76,7 @@ export function NotificationBannersContainer() {
     if (targetShown(notification.target, placeOf(router.state.location))) {
       return;
     }
-    show(notification);
-    if (notification.sound) playChime();
+    if (show(notification) === "shown" && notification.sound) playChime();
   });
 
   useEffect(
