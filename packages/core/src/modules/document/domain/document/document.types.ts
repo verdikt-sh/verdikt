@@ -10,7 +10,6 @@ export interface DocumentHead {
   path: string;
   head: string;
   modifiedAt: Date;
-  addedAt: Date | null;
   initialPrompt: boolean;
 }
 
@@ -27,13 +26,7 @@ export interface Document {
   title: string;
   excerpt: string;
   modifiedAt: Date;
-  addedAt: Date | null;
   initialPrompt: boolean;
-}
-
-export interface DocumentOffer {
-  path: string;
-  modifiedAt: Date;
 }
 
 export type FileKind = "markdown" | "html" | "text" | "other";

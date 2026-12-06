@@ -69,10 +69,6 @@ import {
   type NotifiedCommentCursorTable,
 } from "@repo/db/sqlite/tables/notified-comment-cursor.table";
 import {
-  OUTSIDE_DOCUMENT_COLUMNS,
-  type OutsideDocumentTable,
-} from "@repo/db/sqlite/tables/outside-document.table";
-import {
   PICKED_UP_TASK_COLUMNS,
   type PickedUpTaskTable,
 } from "@repo/db/sqlite/tables/picked-up-task.table";
@@ -147,7 +143,6 @@ export interface HostTables {
   script_run: ScriptRunTable;
   session: SessionTable;
   session_event: SessionEventTable;
-  outside_document: OutsideDocumentTable;
   archive_run: ArchiveRunTable;
   restore_run: RestoreRunTable;
   task_outbox: TaskOutboxTable;
@@ -187,7 +182,6 @@ export const SQLITE_COLUMNS = {
   script_run: SCRIPT_RUN_COLUMNS,
   session: SESSION_COLUMNS,
   session_event: SESSION_EVENT_COLUMNS,
-  outside_document: OUTSIDE_DOCUMENT_COLUMNS,
   archive_run: ARCHIVE_RUN_COLUMNS,
   restore_run: RESTORE_RUN_COLUMNS,
   task_outbox: TASK_OUTBOX_COLUMNS,

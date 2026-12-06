@@ -90,14 +90,14 @@ export class ArchiveService implements OnApplicationBootstrap {
       if (await this.tasks.isArchived(taskId)) {
         return;
       }
-      const documents = await this.documents.archivable(taskId);
+      const documentCount = await this.documents.archivableCount(taskId);
       const run = ArchiveRunAggregate.start({
         taskId,
         repoRoot: await this.repoRootOf(taskId),
         at: this.clock.now(),
       });
       await this.runs.save(run);
-      const archived = await this.archiveTask(run, documents.count);
+      const archived = await this.archiveTask(run, documentCount);
       if (archived === "refused") {
         await this.runs.delete(run);
         return;
@@ -106,11 +106,7 @@ export class ArchiveService implements OnApplicationBootstrap {
         taskId,
         archived === "sessions-on"
           ? this.failOnSessionsAfter(previous, run)
-          : this.cleanAfter({
-              previous,
-              run,
-              outsidePaths: documents.outsidePaths,
-            }),
+          : this.cleanAfter(previous, run),
       );
     });
   }
@@ -291,15 +287,10 @@ export class ArchiveService implements OnApplicationBootstrap {
     }
   }
 
-  private async cleanAfter({
-    previous,
-    run,
-    outsidePaths,
-  }: {
-    previous: Promise<ArchiveOutcome> | null;
-    run: ArchiveRunAggregate;
-    outsidePaths: readonly string[];
-  }): Promise<ArchiveOutcome> {
+  private async cleanAfter(
+    previous: Promise<ArchiveOutcome> | null,
+    run: ArchiveRunAggregate,
+  ): Promise<ArchiveOutcome> {
     if (previous !== null) {
       await previous.catch(() => undefined);
       try {
@@ -311,7 +302,7 @@ export class ArchiveService implements OnApplicationBootstrap {
         });
       }
     }
-    return this.runner.clean(run, outsidePaths);
+    return this.runner.clean(run);
   }
 
   private track(

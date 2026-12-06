@@ -53,7 +53,7 @@ vi.mock("~/lib/host", async () => {
       create: () => new Promise(() => undefined),
     },
     document: {
-      list: () => Promise.resolve({ documents: [], offers: [] }),
+      list: () => Promise.resolve({ documents: [] }),
       watchList: () => new Promise(() => undefined),
       readFile: ({ path }: ReadInput) => Promise.resolve(fileRead(path)),
       listFiles: () =>

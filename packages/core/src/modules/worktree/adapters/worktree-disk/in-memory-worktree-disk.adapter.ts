@@ -291,19 +291,6 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
     );
   }
 
-  public locateFile({
-    worktree,
-    path,
-  }: WorktreeResolveInput): Promise<string | null> {
-    const file = this.fileAt({
-      worktree,
-      path: isAbsolute(path) ? relative(worktree, path) : path,
-    });
-    return Promise.resolve(
-      file === null ? null : relative(worktree, file).split(sep).join("/"),
-    );
-  }
-
   public presence(path: string): Promise<FolderPresence> {
     if (this.readsFail) {
       return Promise.resolve("unknown");

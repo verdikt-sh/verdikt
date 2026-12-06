@@ -105,7 +105,6 @@ function memberTab(path = "plan.md") {
         <TabReader
           taskId={TASK_ID}
           path={path}
-          listing="worktree"
           source={{ kind: "member", owner: { name: "Léa Martin" } }}
           shown
           focusOnShow={false}
@@ -155,9 +154,6 @@ it("reads a colleague's document from the team, says whose it is, and offers not
   expect(
     screen.getByRole("img", { name: "From Léa's session · Read only" }),
   ).toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: /Add to artifacts/u }),
-  ).not.toBeInTheDocument();
 });
 
 it("says a colleague's document is not on this device yet when the server cannot give it", async () => {

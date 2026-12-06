@@ -51,7 +51,6 @@ import {
   WorktreeDocumentsService,
 } from "@repo/core/modules/worktree/services/worktree-documents/worktree-documents.service";
 import {
-  type LocatedWorktreeFile,
   type TaskFolderEntry,
   type TaskFolderNamesRequest,
   type TaskFolderRequest,
@@ -60,7 +59,6 @@ import {
   type WorktreeFileRequest,
   WorktreeFileService,
   type WorktreeFileTarget,
-  type WorktreeLocateTarget,
   type WorktreeProbeRequest,
 } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
@@ -142,7 +140,6 @@ export type { TaskFolderName } from "@repo/core/modules/worktree/domain/services
 export type { WorktreeFileListing } from "@repo/core/modules/worktree/adapters/worktree-files/worktree-files.port";
 
 export type {
-  LocatedWorktreeFile,
   TaskFolderEntry,
   TaskFolderNamesRequest,
   TaskFolderRequest,
@@ -315,13 +312,6 @@ export class WorktreeService implements OnApplicationBootstrap {
     request: WorktreeProbeRequest,
   ): Promise<(Uint8Array | null)[]> {
     return this.files.probeFiles(taskId, request);
-  }
-
-  public locateFile(
-    taskId: string,
-    target: WorktreeLocateTarget,
-  ): Promise<LocatedWorktreeFile | null> {
-    return this.files.locateFile(taskId, target);
   }
 
   public watchTaskFolder(

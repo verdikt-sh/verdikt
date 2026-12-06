@@ -140,7 +140,6 @@ beforeEach(() => {
   for (const mock of Object.values(host)) mock.mockReset();
   host.documents.mockResolvedValue({
     documents: [{ path: "a.md" }, { path: "b.md" }, { path: "c.md" }],
-    offers: [],
   });
   host.archiveSettled.mockResolvedValue({ outcome: "done" });
 });

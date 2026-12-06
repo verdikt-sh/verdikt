@@ -63,7 +63,6 @@ describe("ListDocumentsQueryHandler", () => {
         title: "Rate limit the public API",
         excerpt: "Use a token bucket.",
         modifiedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
-        addedAt: null,
         initialPrompt: true,
       },
       {
@@ -73,7 +72,6 @@ describe("ListDocumentsQueryHandler", () => {
         title: "Plan",
         excerpt: "A bucket per key.",
         modifiedAt: "2099-01-01T00:00:00.000Z",
-        addedAt: null,
         initialPrompt: false,
       },
     ]);
@@ -86,6 +84,6 @@ describe("ListDocumentsQueryHandler", () => {
           taskId: "0190a3c2-7b1e-7c00-8000-000000000009",
         }),
       ),
-    ).resolves.toEqual({ documents: [], offers: [] });
+    ).resolves.toEqual({ documents: [] });
   });
 });

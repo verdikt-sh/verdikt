@@ -50,7 +50,6 @@ function document(name: string): Document {
     title: name,
     excerpt: "",
     modifiedAt: READ_AT.toISOString(),
-    addedAt: null,
     initialPrompt: name === "task.md",
   };
 }

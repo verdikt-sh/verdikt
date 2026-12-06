@@ -15,7 +15,6 @@ import {
   type ArchiveRunTimings,
 } from "@repo/core/modules/archive/services/archive-run/archive-run.config";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { DocumentService } from "@repo/core/modules/document/document.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PortService } from "@repo/core/modules/port/port.service";
@@ -36,7 +35,6 @@ type StepsResult =
 interface CleanSteps {
   run: ArchiveRunAggregate;
   resumed: boolean;
-  outsidePaths: readonly string[] | null;
 }
 
 @Injectable()
@@ -48,7 +46,6 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
     @Inject(ARCHIVE_RUN_REPOSITORY)
     private readonly runs: ArchiveRunRepositoryPort,
     private readonly scripts: ScriptService,
-    private readonly documents: DocumentService,
     private readonly worktrees: WorktreeService,
     private readonly ports: PortService,
     private readonly repos: RepoService,
@@ -65,15 +62,12 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
     this.shutdown.abort();
   }
 
-  public clean(
-    run: ArchiveRunAggregate,
-    outsidePaths: readonly string[],
-  ): Promise<ArchiveOutcome> {
-    return this.finish({ run, resumed: false, outsidePaths });
+  public clean(run: ArchiveRunAggregate): Promise<ArchiveOutcome> {
+    return this.finish({ run, resumed: false });
   }
 
   public resume(run: ArchiveRunAggregate): Promise<ArchiveOutcome> {
-    return this.finish({ run, resumed: true, outsidePaths: null });
+    return this.finish({ run, resumed: true });
   }
 
   public async teardownSettled(taskId: string): Promise<void> {
@@ -137,11 +131,7 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
     }
   }
 
-  private async steps({
-    run,
-    resumed,
-    outsidePaths,
-  }: CleanSteps): Promise<StepsResult> {
+  private async steps({ run, resumed }: CleanSteps): Promise<StepsResult> {
     if (run.step === "teardown") {
       if (resumed) {
         await this.scripts.run(run.taskId, "teardown");
@@ -154,10 +144,7 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
       await this.runs.save(run);
     }
     if (run.step === "documents") {
-      const paths =
-        outsidePaths ??
-        (await this.documents.archivable(run.taskId)).outsidePaths;
-      if (!(await this.keptEveryDocument(run.taskId, paths))) {
+      if (!(await this.keptEveryDocument(run.taskId))) {
         return { kind: "failed", failure: "documents" };
       }
       if (this.shutdown.signal.aborted) {
@@ -169,16 +156,15 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
     return this.remove(run);
   }
 
-  private async keptEveryDocument(
-    taskId: string,
-    outsidePaths: readonly string[],
-  ): Promise<boolean> {
+  private async keptEveryDocument(taskId: string): Promise<boolean> {
     const folder = await this.worktrees.taskFolderOf(taskId);
-    const paths = folder === null ? outsidePaths : [folder, ...outsidePaths];
-    if (paths.length === 0) {
+    if (folder === null) {
       return true;
     }
-    const kept = await this.worktrees.keepDocuments({ taskId, paths });
+    const kept = await this.worktrees.keepDocuments({
+      taskId,
+      paths: [folder],
+    });
     const unreadable = (kept?.skipped ?? []).filter(
       (skipped) => skipped.reason === "unreadable",
     );

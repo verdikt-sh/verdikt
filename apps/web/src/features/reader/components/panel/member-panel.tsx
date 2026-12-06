@@ -148,7 +148,6 @@ function MemberTaskPanel({
           key={shown.taskId}
           state={shown}
           source={{ kind: "member", owner: { name: view.member.name } }}
-          listings={null}
           focusOnShow={focusOnShow}
           links={MEMBER_LINKS}
           actions={actions}

@@ -115,7 +115,7 @@ describe("ReaderHeader", () => {
   });
 
   it.each(["rendered", "source"] as const)(
-    "puts the lines, the member, the path and the age first, then Find, Add to artifacts, the copies, the comments and the menu (%s)",
+    "puts the lines, the member, the path and the age first, then Find, the copies, the comments and the menu (%s)",
     (view) => {
       render(
         <TooltipProvider>
@@ -129,7 +129,6 @@ describe("ReaderHeader", () => {
             onClearLines={vi.fn<() => void>()}
             origin={<Button>Member</Button>}
             find={<Button>Find</Button>}
-            addToDocuments={<Button>Add</Button>}
             copy={<Button>Copy</Button>}
             link={<Button>Link</Button>}
             comments={<Button>Comments</Button>}
@@ -142,9 +141,8 @@ describe("ReaderHeader", () => {
         .getAllByRole("button")
         .map((button) => button.textContent);
       expect(names.slice(1, 3)).toEqual(["Member", "Path"]);
-      expect(names.slice(-6)).toEqual([
+      expect(names.slice(-5)).toEqual([
         "Find",
-        "Add",
         "Copy",
         "Link",
         "Comments",

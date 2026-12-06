@@ -419,7 +419,6 @@ const PLAN_DOCUMENT = {
   title: "Plan",
   excerpt: "",
   modifiedAt: "2026-01-01T00:00:00.000Z",
-  addedAt: null,
   initialPrompt: false,
 } as const;
 
@@ -427,7 +426,6 @@ function connectedWithPlan(queryClient: QueryClient): void {
   queryClient.setQueryData(serverQuery().queryKey, { connection: CONNECTION });
   queryClient.setQueryData(documentListQuery(TASK.id).queryKey, {
     documents: [PLAN_DOCUMENT],
-    offers: [],
   });
 }
 

@@ -1,9 +1,7 @@
 import type { Document } from "@repo/sdk";
-import { FilePlusCorner } from "lucide-react";
 import { useId, useState } from "react";
 
 import { LoadingIndicator } from "~/components/loading-indicator";
-import { DropHint } from "~/components/ui/drop-hint";
 import { VirtualList } from "~/components/virtual-list";
 import {
   useFollowWorktreeFiles,
@@ -17,13 +15,8 @@ import {
 } from "~/features/reader/components/files/file-groups";
 import { FileRow } from "~/features/reader/components/files/file-row";
 import { FileRowMenu } from "~/features/reader/components/files/file-row-menu";
-import {
-  type OfferActions,
-  OfferGroup,
-} from "~/features/reader/components/files/offer-group";
 import { SearchField } from "~/features/reader/components/files/search-field";
 import type { DocumentDeletion } from "~/features/reader/hooks/use-document-deletion";
-import { useFileDrop } from "~/features/reader/hooks/use-file-drop";
 import {
   type FileOption,
   optionId,
@@ -48,9 +41,7 @@ type FilesViewProps = {
   onOpened?: () => void;
   header?: React.ReactNode;
   below?: React.ReactNode;
-  offers?: OfferActions;
   deletion?: DocumentDeletion | undefined;
-  onDropFiles?: (files: readonly File[]) => void;
   keepsQuery?: boolean;
 };
 
@@ -77,13 +68,6 @@ function rowHeight(): number {
   return ROW_HEIGHT;
 }
 
-function listedAt(document: Document): Date {
-  const written = new Date(document.modifiedAt);
-  if (document.addedAt === null) return written;
-  const added = new Date(document.addedAt);
-  return added > written ? added : written;
-}
-
 function taskFilesOf(
   {
     worktreePath,
@@ -99,7 +83,7 @@ function taskFilesOf(
           {
             path: document.path,
             name: document.name,
-            age: formatAge(listedAt(document), readAt),
+            age: formatAge(new Date(document.modifiedAt), readAt),
           },
         ],
   );
@@ -182,9 +166,7 @@ export function FilesView({
   onOpened,
   header,
   below,
-  offers,
   deletion,
-  onDropFiles,
   keepsQuery = false,
 }: FilesViewProps) {
   const [scroll, setScroll] = useState<HTMLElement | null>(null);
@@ -193,7 +175,6 @@ export function FilesView({
   const listAgain = useListWorktreeFilesAgain(taskId);
   const editorName = editorLabel(useOpenInEditor(taskId).name);
   const openFile = useOpenFile(taskId);
-  const drop = useFileDrop(onDropFiles);
   const opened = (): void => {
     onOpened?.();
   };
@@ -223,15 +204,7 @@ export function FilesView({
       ? optionId(listId, search.selected)
       : null;
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col" {...drop.zone}>
-      {drop.over && (
-        <DropHint
-          tone="page"
-          icon={FilePlusCorner}
-          title="Drop to add to artifacts"
-          detail="A .md or an .html. It stays where it is, and is listed here like the others."
-        />
-      )}
+    <div className="flex min-h-0 flex-1 flex-col">
       {header}
       <SearchField
         listId={listId}
@@ -268,16 +241,6 @@ export function FilesView({
                 scrollParent={scroll}
                 deletion={deletion}
                 {...rows}
-              />
-            )}
-            {offers !== undefined && (
-              <OfferGroup
-                taskId={taskId}
-                ready={worktreePath !== null}
-                onAdd={offers.add}
-                onDismiss={offers.dismiss}
-                onOpened={opened}
-                onWarm={onWarm}
               />
             )}
             {below}

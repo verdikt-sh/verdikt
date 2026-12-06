@@ -2,34 +2,10 @@ import { basename } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
 import { Injectable } from "@nestjs/common";
-import {
-  FILE_READS_AT_ONCE,
-  inBatches,
-} from "@repo/core/libs/async/in-batches";
-import type {
-  DocumentHead,
-  DocumentOffer,
-  DocumentReading,
-} from "@repo/core/modules/document/domain/document/document.types";
-import type { OutsideDocumentAggregate } from "@repo/core/modules/document/domain/outside-document/outside-document.aggregate";
+import type { DocumentReading } from "@repo/core/modules/document/domain/document/document.types";
 import { DocumentListDomainService } from "@repo/core/modules/document/domain/services/document-list/document-list.domain-service";
 import type { ListDocumentsResponseDto } from "@repo/core/modules/document/queries/list-documents/list-documents.response.dto";
-import { OutsideDocumentService } from "@repo/core/modules/document/services/outside-document/outside-document.service";
-import {
-  type WorktreeFile,
-  WorktreeService,
-} from "@repo/core/modules/worktree/worktree.service";
-
-interface OutsideDocumentsToRead {
-  taskId: string;
-  outside: readonly OutsideDocumentAggregate[];
-  listed: ReadonlySet<string>;
-}
-
-interface ReadOutsideDocument {
-  document: OutsideDocumentAggregate;
-  file: WorktreeFile;
-}
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 @Injectable()
 export class DocumentListService {
@@ -38,53 +14,24 @@ export class DocumentListService {
   public constructor(
     private readonly worktrees: WorktreeService,
     private readonly documentList: DocumentListDomainService,
-    private readonly outside: OutsideDocumentService,
   ) {
     this.extensions = documentList.extensions;
   }
 
   public async read(taskId: string): Promise<ListDocumentsResponseDto> {
-    const [entries, outside] = await Promise.all([
-      this.worktrees.readTaskFolder(taskId, {
-        extensions: this.documentList.extensions,
-        headBytes: this.documentList.headBytes,
-      }),
-      this.outside.of(taskId),
-    ]);
-    const listed = new Set(entries.map((entry) => entry.path));
-    const added = await this.readOutside({
-      taskId,
-      outside: outside.added,
-      listed,
+    const entries = await this.worktrees.readTaskFolder(taskId, {
+      extensions: this.documentList.extensions,
+      headBytes: this.documentList.headBytes,
     });
-    const offered = await this.readOutside({
-      taskId,
-      outside: outside.offers,
-      listed,
-    });
-    const heads: DocumentHead[] = [
-      ...entries.map((entry) => ({ ...entry, addedAt: null })),
-      ...added.map(({ document, file }) => this.headOf(document, file)),
-    ];
-    const offers: DocumentOffer[] = offered
-      .map(({ file }) => ({ path: file.path, modifiedAt: file.modifiedAt }))
-      .toSorted(
-        (one, other) => other.modifiedAt.getTime() - one.modifiedAt.getTime(),
-      );
     return {
-      documents: this.documentList.of(heads).map((document) => ({
+      documents: this.documentList.of(entries).map((document) => ({
         name: document.name,
         path: document.path,
         kind: document.kind,
         title: document.title,
         excerpt: document.excerpt,
         modifiedAt: document.modifiedAt.toISOString(),
-        addedAt: document.addedAt?.toISOString() ?? null,
         initialPrompt: document.initialPrompt,
-      })),
-      offers: offers.map((offer) => ({
-        path: offer.path,
-        modifiedAt: offer.modifiedAt.toISOString(),
       })),
     };
   }
@@ -103,43 +50,5 @@ export class DocumentListService {
       ),
       initialPrompt: false,
     });
-  }
-
-  private async readOutside({
-    taskId,
-    outside,
-    listed,
-  }: OutsideDocumentsToRead): Promise<ReadOutsideDocument[]> {
-    const read = await inBatches(
-      outside.filter((document) => !listed.has(document.path)),
-      {
-        size: FILE_READS_AT_ONCE,
-        map: async (document) => ({
-          document,
-          file: await this.worktrees.readFile(taskId, {
-            path: document.path,
-            maxBytes: this.documentList.headBytes,
-            sniffBytes: this.documentList.headBytes,
-          }),
-        }),
-      },
-    );
-    return read.flatMap(({ document, file }) =>
-      file === null ? [] : [{ document, file }],
-    );
-  }
-
-  private headOf(
-    added: OutsideDocumentAggregate,
-    file: WorktreeFile,
-  ): DocumentHead {
-    return {
-      name: file.path,
-      path: file.path,
-      head: new StringDecoder("utf8").write(Buffer.from(file.bytes)),
-      modifiedAt: file.modifiedAt,
-      addedAt: added.addedAt,
-      initialPrompt: false,
-    };
   }
 }

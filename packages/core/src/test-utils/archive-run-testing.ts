@@ -24,7 +24,6 @@ import { ARCHIVE_RUN_TIMINGS } from "@repo/core/modules/archive/services/archive
 import type { RecreateBranch } from "@repo/core/modules/archive/services/restore-run/restore-run.service";
 import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
 import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
-import { AddDocumentCommand } from "@repo/core/modules/document/commands/add-document/add-document.command";
 import { CoreDocumentModule } from "@repo/core/modules/document/document.module";
 import { GIT_PORT } from "@repo/core/modules/git/adapters/git/git.port";
 import { PROCESS_PORT } from "@repo/core/modules/process/adapters/process/process.port";
@@ -56,7 +55,6 @@ export interface ArchiveSteps {
   runs: ArchiveRunRepositoryPort;
   archive: (index: number) => Promise<void>;
   settled: (index: number) => Promise<AwaitArchiveResponseDto>;
-  addDocument: (input: { index: number; path: string }) => Promise<void>;
   listedIds: () => Promise<string[]>;
   archivedTasks: () => Promise<ArchivedTask[]>;
   restoreRuns: RestoreRunRepositoryPort;
@@ -171,10 +169,6 @@ function archiveStepsOf(bed: TaskCreationBed): ArchiveSteps {
     settled: (index) =>
       bed.queries.execute(
         new AwaitArchiveQuery({ taskId: scriptTaskId(index) }),
-      ),
-    addDocument: ({ index, path }) =>
-      bed.commands.execute(
-        new AddDocumentCommand({ taskId: scriptTaskId(index), path }),
       ),
     listedIds: async () => {
       const { tasks } = await bed.queries.execute(new ListTasksQuery());

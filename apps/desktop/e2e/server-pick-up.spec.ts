@@ -609,9 +609,6 @@ test("on a real server, a member task I picked up lists their documents and none
               name: /^From .+'s session · Read only$/u,
             }),
           ).toBeVisible();
-          await expect(
-            taskPanel(page).getByRole("button", { name: "Add to artifacts" }),
-          ).toHaveCount(0);
 
           await commentOnPassage(page, {
             name: "plan.md",
@@ -762,9 +759,6 @@ test("on a real server, a session of a task I picked up lists their documents re
               name: /^From .+'s session · Read only$/u,
             }),
           ).toBeVisible();
-          await expect(
-            taskPanel(page).getByRole("button", { name: "Add to artifacts" }),
-          ).toHaveCount(0);
         },
         { env: fakeClaude() },
       );
