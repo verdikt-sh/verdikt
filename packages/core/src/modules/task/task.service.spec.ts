@@ -1,5 +1,6 @@
 import { ofType } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { PinTaskCommand } from "@repo/core/modules/task/commands/pin-task/pin-task.command";
@@ -154,6 +155,26 @@ describe("TaskService", () => {
       .where("id", "=", taskId)
       .executeTakeFirstOrThrow();
   }
+
+  it("gives the organisation and the owner a task was written for, archived or not, and none for a task it does not have", async () => {
+    const tasks = await created();
+    const identity = await bed.module
+      .get(PreferenceService)
+      .writeIdentity(new Date());
+
+    await expect(tasks.ownershipOf(TASK_ID)).resolves.toEqual({
+      orgId: identity.orgId,
+      owner: identity.owner,
+    });
+    await tasks.archive(TASK_ID, { documents: 0 });
+    await expect(tasks.ownershipOf(TASK_ID)).resolves.toEqual({
+      orgId: identity.orgId,
+      owner: identity.owner,
+    });
+    await expect(
+      tasks.ownershipOf("0190a3c2-7b1e-7c00-8000-0000000000ff"),
+    ).resolves.toBeNull();
+  });
 
   it("sums up every live task, then every archived one", async () => {
     const OTHER_ID = "0190a3c2-7b1e-7c00-8000-000000000003";

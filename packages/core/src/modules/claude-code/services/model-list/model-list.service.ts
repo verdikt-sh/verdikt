@@ -175,11 +175,18 @@ export class ModelListService {
   }
 
   public reaches(version: string, level: ClaudeEffort): boolean {
+    return this.reachesVersion(version, CLAUDE_EFFORT_SINCE[level]);
+  }
+
+  public reachesVersion(
+    version: string,
+    since: readonly [number, number, number],
+  ): boolean {
     const parts = version
       .split(/[.\-+]/u)
       .slice(0, 3)
       .map(Number);
-    for (const [index, wanted] of CLAUDE_EFFORT_SINCE[level].entries()) {
+    for (const [index, wanted] of since.entries()) {
       const part = parts[index] ?? 0;
       if (part !== wanted) {
         return part > wanted;

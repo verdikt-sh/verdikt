@@ -3,6 +3,7 @@ import type {
   ServerCompatibility,
   ServerIdentity,
 } from "@repo/core/modules/server/domain/server/server.types";
+import type { SharedSkillUse } from "@repo/server-contract/shared-skill-use";
 
 export const SERVER_API_PORT = Symbol("SERVER_API_PORT");
 
@@ -177,6 +178,10 @@ export type PutConversationChunkRefusal =
 
 export type SentConversationChunk = "stored" | PutConversationChunkRefusal;
 
+export type { SharedSkillUse };
+
+export type AppendSkillUsesRefusal = "invalid";
+
 export type PokeClosure = "signed-out" | "refused" | "lost" | "unreachable";
 
 export interface PokeListener {
@@ -260,4 +265,8 @@ export interface ServerApiPort {
     session: SessionKey,
     chunk: ConversationChunkUpload,
   ): Promise<ServerAnswer<null, PutConversationChunkRefusal>>;
+  appendSkillUses(
+    session: SessionKey,
+    uses: readonly SharedSkillUse[],
+  ): Promise<ServerAnswer<number, AppendSkillUsesRefusal>>;
 }

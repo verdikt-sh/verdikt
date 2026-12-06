@@ -91,6 +91,7 @@ export type {
 };
 
 export type { SessionPlace };
+export type { SkillCaller } from "@repo/core/modules/session/domain/session/session.types";
 
 export { SESSION_EFFORTS } from "@repo/core/modules/session/domain/session/session.types";
 
@@ -334,6 +335,8 @@ export class SessionService implements OnApplicationBootstrap {
       this.hooks.open(sessionId, {
         taskId: session.taskId,
         stepIndex: session.stepIndex,
+        model: session.model,
+        effort: accepted.effort,
       }),
       this.plugins.folder(),
     ]);
@@ -344,6 +347,7 @@ export class SessionService implements OnApplicationBootstrap {
         effort: accepted.effort,
         fastMode: accepted.fastMode,
         hooksUrl: hooks?.url ?? null,
+        hookEvents: accepted.hookEvents,
         theme: accepted.theme,
         lockedFolder,
         pluginDir: plugin?.path ?? null,

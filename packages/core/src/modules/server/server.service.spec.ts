@@ -8,11 +8,13 @@ import {
   type FakeServerScriptInput,
   memberIdOf,
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
+import type { SharedSkillUse } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   ServerAddressInvalidException,
   ServerAppTooOldException,
   ServerKeychainUnavailableException,
   ServerSessionEndedException,
+  ServerSkillUsesRefusedException,
   ServerSignInRefusedException,
   ServerTooManyAttemptsException,
   ServerTooOldException,
@@ -43,6 +45,28 @@ const SAM = {
   password: "staple-battery",
   role: "member",
 } as const;
+
+function use(id: string): SharedSkillUse {
+  return {
+    id,
+    at: "2026-12-06T09:30:00.000Z",
+    skill: "review-pr",
+    level: "organisation",
+    caller: "person",
+    flow: null,
+    flowLevel: null,
+    flowRun: null,
+    flowStep: null,
+    repo: "verdikt",
+    task: "task-1",
+    session: "session-1",
+    conversation: null,
+    model: "opus",
+    effort: null,
+  };
+}
+const FIRST = use("0193a0c2-7b1e-7c3a-9f00-000000000001");
+const SECOND = use("0193a0c2-7b1e-7c3a-9f00-000000000002");
 
 describe("ServerService", () => {
   let directory: string;
@@ -1010,6 +1034,46 @@ describe("ServerService", () => {
 
       await expect(inFlight).rejects.toThrow(ServerUnreachableException);
       expect(service.link()).toBe("reachable");
+    });
+  });
+
+  describe("the skill uses", () => {
+    it("says the session ended while the app is solo", async () => {
+      const { service } = await boot();
+
+      await expect(service.appendSkillUses([FIRST])).rejects.toThrow(
+        ServerSessionEndedException,
+      );
+    });
+
+    it("says how many uses the server kept, and keeps a replayed one once", async () => {
+      const { service } = await boot();
+      await service.connect(CONNECT_INPUT);
+
+      await expect(service.appendSkillUses([FIRST, SECOND])).resolves.toBe(2);
+      await expect(service.appendSkillUses([SECOND])).resolves.toBe(0);
+      expect(service.link()).toBe("reachable");
+    });
+
+    it("says the server refused a batch it does not take, and stays reachable", async () => {
+      const { service } = await boot();
+      await service.connect(CONNECT_INPUT);
+
+      await expect(
+        service.appendSkillUses([{ ...FIRST, effort: "x".repeat(33) }]),
+      ).rejects.toThrow(ServerSkillUsesRefusedException);
+      expect(service.link()).toBe("reachable");
+    });
+
+    it("says the server is unreachable when it does not answer", async () => {
+      const { service } = await boot();
+      await service.connect(CONNECT_INPUT);
+      await script({ answers: "unreachable" });
+
+      await expect(service.appendSkillUses([FIRST])).rejects.toThrow(
+        ServerUnreachableException,
+      );
+      expect(service.link()).toBe("unreachable");
     });
   });
 });

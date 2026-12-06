@@ -1,4 +1,5 @@
 import { FakeAccessLinks } from "@repo/core/modules/server/adapters/server-api/fake-access-links.fixture";
+import { FakeAccounts } from "@repo/core/modules/server/adapters/server-api/fake-accounts.fixture";
 import { FakeConversationShelf } from "@repo/core/modules/server/adapters/server-api/fake-conversation-shelf.fixture";
 import { FakeDocumentShelf } from "@repo/core/modules/server/adapters/server-api/fake-document-shelf.fixture";
 import { FakeMemberDirectory } from "@repo/core/modules/server/adapters/server-api/fake-member-directory.fixture";
@@ -24,14 +25,14 @@ import {
   sessionTokenOf,
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type {
-  Acceptance,
-  Account,
   Aimed,
   Granted,
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
+import { FakeSkillUseShelf } from "@repo/core/modules/server/adapters/server-api/fake-skill-use-shelf.fixture";
 import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
+  AppendSkillUsesRefusal,
   Device,
   DevicesSignedOut,
   ConversationChunkUpload,
@@ -61,6 +62,7 @@ import type {
   SignInInput,
   SignInRefusal,
   SignOutDeviceRefusal,
+  SharedSkillUse,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import type {
   ServerCompatibility,
@@ -69,10 +71,9 @@ import type {
 
 export class FakeServerApiAdapter implements ServerApiPort {
   private readonly signedOutDevices = new Set<string>();
-  private readonly joined: Account[] = [];
-  private readonly newPasswords = new Map<string, string>();
   private readonly members = new FakeMemberDirectory();
   private readonly links = new FakeAccessLinks();
+  private readonly accounts = new FakeAccounts(this.links, this.members);
   private readonly ledger = new FakeMutationLedger((orgId, hash) =>
     this.shelf.has(orgId, hash),
   );
@@ -80,6 +81,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
     this.ledger.rowsOf(orgId, "document"),
   );
   private readonly conversations = new FakeConversationShelf();
+  private readonly skillUses = new FakeSkillUseShelf();
 
   public constructor(private readonly scriptFile: string | null) {}
 
@@ -103,10 +105,12 @@ export class FakeServerApiAdapter implements ServerApiPort {
       return script === BUSY ? { ...BUSY, retryAfterMs: null } : script;
     }
     const account =
-      this.accountsOf(script).find(
-        ({ email, password }) =>
-          email === input.email && password === input.password,
-      ) ?? null;
+      this.accounts
+        .accountsOf(script)
+        .find(
+          ({ email, password }) =>
+            email === input.email && password === input.password,
+        ) ?? null;
     return account === null
       ? refused("credentials")
       : { ok: true, value: { token: sessionTokenOf(account.email, input) } };
@@ -197,8 +201,8 @@ export class FakeServerApiAdapter implements ServerApiPort {
       return refused(state === "used" ? "link-used" : "link-expired");
     }
     return link.kind === "reset"
-      ? this.reset({ script, link, input })
-      : this.join({ script, link, input });
+      ? this.accounts.reset({ script, link, input })
+      : this.accounts.join({ script, link, input });
   }
 
   public async listMembers(
@@ -362,6 +366,21 @@ export class FakeServerApiAdapter implements ServerApiPort {
     );
   }
 
+  public async appendSkillUses(
+    session: SessionKey,
+    uses: readonly SharedSkillUse[],
+  ): Promise<ServerAnswer<number, AppendSkillUsesRefusal>> {
+    return this.asMember(session, ({ script, account }) => {
+      const stored = this.skillUses.append(
+        { orgId: script.organisationId, memberId: memberIdOf(account.email) },
+        uses,
+      );
+      return stored === "invalid"
+        ? { ok: false, failure: "refused", reason: stored }
+        : { ok: true, value: stored };
+    });
+  }
+
   private async asMember<Value, Refusal extends string>(
     session: SessionKey,
     answer: (
@@ -379,7 +398,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
     if ("failure" in script) {
       return script;
     }
-    const account = this.accountOf(script, session);
+    const account = this.accounts.accountOf(script, session);
     return account === null ? UNAUTHORIZED : { script, account };
   }
 
@@ -423,71 +442,6 @@ export class FakeServerApiAdapter implements ServerApiPort {
   private nameOf({ script, account }: Granted): string | null {
     const member = script.members.find(({ email }) => email === account.email);
     return member === undefined ? null : this.members.nameOf(member);
-  }
-
-  private reset({
-    script,
-    link,
-    input,
-  }: Acceptance): ServerAnswer<{ token: string }, AcceptAccessLinkRefusal> {
-    const account =
-      this.accountsOf(script).find(({ email }) => email === link.email) ?? null;
-    if (account === null) {
-      return LINK_UNKNOWN;
-    }
-    this.links.spend(link.token);
-    this.newPasswords.set(account.email, input.password);
-    return {
-      ok: true,
-      value: { token: sessionTokenOf(account.email, input) },
-    };
-  }
-
-  private join({
-    script,
-    link,
-    input,
-  }: Acceptance): ServerAnswer<{ token: string }, AcceptAccessLinkRefusal> {
-    const email = link.email ?? input.email;
-    if (email === null) {
-      return refused("email-required");
-    }
-    if (this.accountsOf(script).some((account) => account.email === email)) {
-      return refused("email-taken");
-    }
-    this.links.spend(link.token);
-    this.joined.push({
-      email,
-      password: input.password,
-      role: link.kind === "first-admin" ? "owner" : "member",
-    });
-    return { ok: true, value: { token: sessionTokenOf(email, input) } };
-  }
-
-  private accountsOf(script: FakeServerScript): Account[] {
-    return [...script.accounts, ...this.joined].map((account) => ({
-      ...account,
-      password: this.newPasswords.get(account.email) ?? account.password,
-    }));
-  }
-
-  private accountOf(
-    script: FakeServerScript,
-    session: SessionKey,
-  ): Account | null {
-    const token = readToken(session.token);
-    if (
-      token === null ||
-      script.session === "revoked" ||
-      script.members.some(
-        ({ id, email }) => email === token.email && this.members.isRemoved(id),
-      )
-    ) {
-      return null;
-    }
-    return (
-      this.accountsOf(script).find(({ email }) => email === token.email) ?? null
-    );
   }
 
   private async script(): Promise<FakeServerScript | Unanswered> {

@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { EventBus, ofType } from "@nestjs/cqrs";
 import { RetryOnce } from "@repo/core/libs/async/retry-once";
 import {
   PreferenceService,
@@ -24,6 +25,7 @@ import {
   SYNC_ORGANISATION_REPOSITORY,
   type SyncOrganisationRepositoryPort,
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
+import { SyncOrganisationAttachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation-attached.event";
 import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import { SYNC_UPLOAD_PHASES } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
@@ -31,6 +33,7 @@ import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outbo
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
+import { SyncService } from "@repo/core/modules/sync/sync.service";
 import {
   resolveTheirThread,
   writeCommentThread,
@@ -260,6 +263,24 @@ describe("SyncEngineService", () => {
       [7, "document.save", expect.any(String)],
     ]);
     await expect(shownState()).resolves.toBe("synced");
+  });
+
+  it("announces it attached once it restamped what was written solo, and answers that organisation from then on", async () => {
+    const sync = bed.module.get(SyncService);
+    const heard: (string | null)[] = [];
+    const subscription = bed.module
+      .get(EventBus)
+      .pipe(ofType(SyncOrganisationAttachedEvent))
+      .subscribe(() => {
+        void sync.attachedOrganisation().then((orgId) => heard.push(orgId));
+      });
+    await expect(sync.attachedOrganisation()).resolves.toBeNull();
+
+    await connect();
+    subscription.unsubscribe();
+
+    expect(heard).toEqual([member.orgId]);
+    await expect(sync.attachedOrganisation()).resolves.toBe(member.orgId);
   });
 
   it("sends each write once attached, and empties the outboxes on the server's answer", async () => {

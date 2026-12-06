@@ -1,0 +1,179 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import { Module } from "@nestjs/common";
+import { CqrsModule } from "@nestjs/cqrs";
+import type { TestingModule } from "@nestjs/testing";
+import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
+import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
+import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
+import {
+  SERVER_API_PORT,
+  type AppendSkillUsesRefusal,
+  type ServerAnswer,
+  type SessionKey,
+  type SharedSkillUse,
+} from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import { CoreServerModule } from "@repo/core/modules/server/server.module";
+import { InMemorySkillUseFileAdapter } from "@repo/core/modules/skill-use/adapters/skill-use-file/in-memory-skill-use-file.adapter";
+import { SKILL_USE_FILE_PORT } from "@repo/core/modules/skill-use/adapters/skill-use-file/skill-use-file.port";
+import { SkillUseUploadRepository } from "@repo/core/modules/skill-use/database/skill-use-upload/skill-use-upload.repository";
+import {
+  SKILL_USE_UPLOAD_REPOSITORY,
+  type SkillUseUploadRepositoryPort,
+} from "@repo/core/modules/skill-use/database/skill-use-upload/skill-use-upload.repository.port";
+import { SKILL_USE_DB } from "@repo/core/modules/skill-use/database/skill-use.tables";
+import { SkillUseLineDomainService } from "@repo/core/modules/skill-use/domain/services/skill-use-line/skill-use-line.domain-service";
+import { SkillUseSharingDomainService } from "@repo/core/modules/skill-use/domain/services/skill-use-sharing/skill-use-sharing.domain-service";
+import { SkillUseUploadService } from "@repo/core/modules/skill-use/services/skill-use-upload/skill-use-upload.service";
+import { SyncService } from "@repo/core/modules/sync/sync.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
+import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
+import {
+  RecordingServer,
+  withoutComputerName,
+} from "@repo/core/test-utils/server-testing";
+import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
+
+const SCRIPT: FakeServerScriptInput = {
+  answers: "ok",
+  organisation: "Northwind",
+  release: "0.1.0",
+  protocol: 1,
+  appFloor: { protocol: 1, release: "0.1.0" },
+  features: ["skill-uses"],
+  accounts: [
+    { email: "alex@northwind.dev", password: "correct-horse", role: "member" },
+  ],
+};
+
+export type SkillUseScript = Partial<FakeServerScriptInput>;
+
+export async function writeSkillUseScript(
+  directory: string,
+  changes: SkillUseScript = {},
+): Promise<void> {
+  await writeFile(
+    join(directory, "test-server.json"),
+    JSON.stringify({ ...SCRIPT, ...changes }),
+  );
+}
+
+export class SkillUseServer extends RecordingServer {
+  public readonly batches: SharedSkillUse[][] = [];
+  public failing = false;
+  public refusing = false;
+  public broken: Error | null = null;
+
+  public override appendSkillUses(
+    session: SessionKey,
+    uses: readonly SharedSkillUse[],
+  ): Promise<ServerAnswer<number, AppendSkillUsesRefusal>> {
+    this.batches.push([...uses]);
+    if (this.broken !== null) {
+      return Promise.reject(this.broken);
+    }
+    if (this.refusing) {
+      return Promise.resolve({
+        ok: false,
+        failure: "refused",
+        reason: "invalid",
+      });
+    }
+    return this.failing
+      ? Promise.resolve({ ok: false, failure: "unreachable" })
+      : super.appendSkillUses(session, uses);
+  }
+}
+
+export class KnownTasks {
+  public readonly orgs = new Map<string, string>();
+
+  public ownershipOf(
+    taskId: string,
+  ): Promise<{ orgId: string; owner: string } | null> {
+    const orgId = this.orgs.get(taskId);
+    return Promise.resolve(
+      orgId === undefined ? null : { orgId, owner: "alex" },
+    );
+  }
+}
+
+export class AttachedSync {
+  public orgId: string | null = null;
+
+  public attachedOrganisation(): Promise<string | null> {
+    return Promise.resolve(this.orgId);
+  }
+}
+
+export interface SkillUseUploadBed {
+  module: TestingModule;
+  api: SkillUseServer;
+  file: InMemorySkillUseFileAdapter;
+  tasks: KnownTasks;
+  sync: AttachedSync;
+  repository: SkillUseUploadRepositoryPort;
+  logger: FakeLoggerAdapter;
+}
+
+export async function bootSkillUseUploads(
+  directory: string,
+): Promise<SkillUseUploadBed> {
+  const scriptFile = join(directory, "test-server.json");
+  const api = new SkillUseServer(scriptFile);
+  const file = new InMemorySkillUseFileAdapter();
+  const tasks = new KnownTasks();
+  const sync = new AttachedSync();
+
+  @Module({
+    providers: [
+      CoreDatabaseModule.provideTables(SKILL_USE_DB),
+      {
+        provide: SKILL_USE_UPLOAD_REPOSITORY,
+        useClass: SkillUseUploadRepository,
+      },
+      { provide: SKILL_USE_FILE_PORT, useValue: file },
+      { provide: TaskService, useValue: tasks },
+      { provide: SyncService, useValue: sync },
+      SkillUseLineDomainService,
+      SkillUseSharingDomainService,
+      SkillUseUploadService,
+    ],
+  })
+  class SkillUseUploadFixtureModule {}
+
+  const { module, logger } = await createCoreTestingModule({
+    dialect: new SqliteDatabaseDialectAdapter({
+      filename: join(directory, "app.db"),
+    }),
+    migrations: sqliteMigrations,
+    env: {
+      VERDIKT_HOST_ADAPTERS: "native",
+      VERDIKT_APP_VERSION: "0.1.0",
+      VERDIKT_DB_PATH: join(directory, "app.db"),
+    },
+    imports: [
+      CqrsModule.forRoot(),
+      CoreSecretStoreModule.forRoot({
+        cipher: {
+          encrypt: (plain: string) => Promise.resolve(plain),
+          decrypt: (cipher: string) => Promise.resolve(cipher),
+        },
+      }),
+      CoreServerModule.forRoot({ scriptFile }),
+      SkillUseUploadFixtureModule,
+    ],
+    overrides: [
+      { provide: SERVER_API_PORT, useValue: api },
+      ...withoutComputerName(),
+    ],
+  });
+  await module.init();
+  const repository = module.get<symbol, SkillUseUploadRepositoryPort>(
+    SKILL_USE_UPLOAD_REPOSITORY,
+  );
+  return { module, api, file, tasks, sync, repository, logger };
+}

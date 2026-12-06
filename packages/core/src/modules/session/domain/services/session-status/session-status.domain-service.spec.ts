@@ -20,6 +20,10 @@ const NO_FACTS: HookFacts = {
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
+  promptId: null,
+  skillCall: null,
+  switchedModel: null,
+  effortLevel: null,
 };
 
 function fresh(status: SessionStatus = "idle"): LiveStatus {

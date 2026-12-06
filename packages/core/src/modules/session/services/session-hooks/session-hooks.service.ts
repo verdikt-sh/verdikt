@@ -16,13 +16,19 @@ import {
   type HookReport,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
+import {
+  SkillCallDomainService,
+  type StepPrompt,
+} from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
+import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import {
   HOOK_TOKEN_VARIABLE,
   type HookFacts,
   type SessionStatus,
+  type SkillCallFacts,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
@@ -39,6 +45,8 @@ const TOKEN_BYTES = 32;
 
 const WRITING_TOOLS: readonly string[] = ["Write", "Edit", "MultiEdit"];
 
+const SKILL_TOOL = "Skill";
+
 const text = z.string().nullable().catch(null);
 
 const hookBodySchema = z.object({
@@ -50,9 +58,18 @@ const hookBodySchema = z.object({
   notification_type: text,
   is_interrupt: z.boolean().catch(false),
   last_assistant_message: text,
+  prompt_id: text,
+  effort: z.object({ level: text }).nullable().catch(null),
+  expansion_type: text,
+  command_name: text,
+  command_source: text,
+  to_model: text,
+  requested_model: text,
 });
 
 const writtenFileSchema = z.object({ file_path: z.string() });
+
+const skillInputSchema = z.object({ skill: z.string() });
 
 const NO_FACTS: HookFacts = {
   conversationId: null,
@@ -64,6 +81,10 @@ const NO_FACTS: HookFacts = {
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
+  promptId: null,
+  skillCall: null,
+  switchedModel: null,
+  effortLevel: null,
 };
 
 export interface SessionHooks {
@@ -81,12 +102,13 @@ interface ReceivedReport {
 export interface HooksOwner {
   taskId: string;
   stepIndex: number | null;
+  model: string | null;
+  effort: string | null;
 }
 
-interface StartHooks {
-  taskId: string;
-  stepIndex: number | null;
+interface StartHooks extends HooksOwner {
   token: string;
+  stepPrompt: StepPrompt;
   lastN: number;
   reportedConversationId: string | null;
   conversationId: string | null;
@@ -103,6 +125,31 @@ function writtenFileOf(
   return input.success && isAbsolute(input.data.file_path)
     ? input.data.file_path
     : null;
+}
+
+function toolSkillOf(
+  toolName: string | null,
+  toolInput: unknown,
+): string | null {
+  if (toolName !== SKILL_TOOL) {
+    return null;
+  }
+  const input = skillInputSchema.safeParse(toolInput);
+  return input.success ? input.data.skill : null;
+}
+
+function skillCallOf(
+  data: z.infer<typeof hookBodySchema>,
+): SkillCallFacts | null {
+  const skillCall = {
+    expansionType: data.expansion_type,
+    commandName: data.command_name,
+    commandSource: data.command_source,
+    toolSkill: toolSkillOf(data.tool_name, data.tool_input),
+  };
+  return Object.values(skillCall).every((value) => value === null)
+    ? null
+    : skillCall;
 }
 
 function factsOf(body: unknown): HookFacts {
@@ -126,6 +173,10 @@ function factsOf(body: unknown): HookFacts {
     interrupted: data.is_interrupt,
     writtenFile: writtenFileOf(data.tool_name, data.tool_input),
     lastAssistantMessage: data.last_assistant_message,
+    promptId: data.prompt_id,
+    skillCall: skillCallOf(data),
+    switchedModel: data.requested_model ?? data.to_model,
+    effortLevel: data.effort?.level ?? null,
   };
 }
 
@@ -146,6 +197,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly reports: SessionStatusReportService,
     private readonly finishes: SessionReplyFinishService,
     private readonly asks: SessionAskDomainService,
+    private readonly skillCalls: SkillCallDomainService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-hooks" });
@@ -153,7 +205,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
 
   public async open(
     sessionId: string,
-    { taskId, stepIndex }: HooksOwner,
+    owner: HooksOwner,
   ): Promise<SessionHooks | null> {
     let url: string;
     try {
@@ -168,9 +220,9 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     const token = randomBytes(TOKEN_BYTES).toString("base64url");
     this.receiver.admit(token);
     this.starts.set(sessionId, {
-      taskId,
-      stepIndex,
+      ...owner,
       token,
+      stepPrompt: { pending: owner.stepIndex !== null, promptId: null },
       lastN: 0,
       reportedConversationId: null,
       conversationId: null,
@@ -274,6 +326,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         },
       });
     }
+    this.calledSkill({ queued, start, report, facts, at });
     if (report.event === "PostToolUse" && facts.writtenFile !== null) {
       this.events.publish(
         new SessionFileWrittenEvent(
@@ -302,6 +355,44 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         stop: this.asks.stopOf(report.body),
       });
     }
+  }
+
+  private calledSkill({
+    queued,
+    start,
+    report,
+    facts,
+    at,
+  }: ReceivedReport & { start: StartHooks }): void {
+    if (report.event === "PostModelSwitch" && facts.switchedModel !== null) {
+      start.model = facts.switchedModel;
+    }
+    const heard = {
+      event: report.event,
+      promptId: facts.promptId,
+      step: start.stepPrompt,
+    };
+    const call = this.skillCalls.callOf({
+      ...heard,
+      skillCall: facts.skillCall,
+    });
+    start.stepPrompt = this.skillCalls.stepPromptAfter(heard);
+    if (call === null) {
+      return;
+    }
+    this.events.publish(
+      new SessionSkillCalledEvent({
+        taskId: start.taskId,
+        sessionId: queued.sessionId,
+        conversationId: facts.conversationId ?? start.conversationId,
+        skill: call.skill,
+        caller: call.caller,
+        stepIndex: start.stepIndex,
+        model: start.model,
+        effort: facts.effortLevel ?? start.effort,
+        at,
+      }),
+    );
   }
 
   private async recordStale(received: ReceivedReport): Promise<void> {
