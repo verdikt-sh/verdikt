@@ -546,64 +546,6 @@ describe.each([
       ).resolves.toBeNull();
     });
 
-    it("locates a file of the worktree by a relative or an absolute path, as a relative path", async () => {
-      await disk.write({
-        path: join(worktree, "docs", "rate-limits.md"),
-        content: "x",
-        at: AT,
-      });
-
-      await expect(
-        disk.port.locateFile({ worktree, path: "docs/rate-limits.md" }),
-      ).resolves.toBe("docs/rate-limits.md");
-      await expect(
-        disk.port.locateFile({
-          worktree,
-          path: join(worktree, "docs", "rate-limits.md"),
-        }),
-      ).resolves.toBe("docs/rate-limits.md");
-    });
-
-    it("locates nothing outside the worktree, missing, or a folder", async () => {
-      await disk.write({
-        path: join(worktree, "docs", "rate-limits.md"),
-        content: "x",
-        at: AT,
-      });
-      await disk.write({
-        path: join(`${worktree}2`, "docs", "rate-limits.md"),
-        content: "x",
-        at: AT,
-      });
-      await disk.write({
-        path: join(disk.root, "notes.md"),
-        content: "x",
-        at: AT,
-      });
-
-      await expect(
-        disk.port.locateFile({ worktree, path: join(disk.root, "notes.md") }),
-      ).resolves.toBeNull();
-      await expect(
-        disk.port.locateFile({
-          worktree,
-          path: join(`${worktree}2`, "docs", "rate-limits.md"),
-        }),
-      ).resolves.toBeNull();
-      await expect(
-        disk.port.locateFile({ worktree, path: "../notes.md" }),
-      ).resolves.toBeNull();
-      await expect(
-        disk.port.locateFile({ worktree, path: "docs/gone.md" }),
-      ).resolves.toBeNull();
-      await expect(
-        disk.port.locateFile({ worktree, path: "docs" }),
-      ).resolves.toBeNull();
-      await expect(
-        disk.port.locateFile({ worktree, path: worktree }),
-      ).resolves.toBeNull();
-    });
-
     it("reads a name that starts with two dots, which does not lead out", async () => {
       await disk.write({
         path: join(worktree, "..foo", "a.md"),
@@ -745,30 +687,6 @@ describe("NodeWorktreeDiskAdapter, on the links of a worktree", () => {
         sniffBytes: 8,
       }),
     ).resolves.toEqual([null, null, new TextEncoder().encode("inside")]);
-  });
-
-  it("locates a file through a link that stays in the worktree, as its real path", async () => {
-    await symlink(join(worktree, "src", "app.ts"), join(worktree, "app.ts"));
-    await symlink(join(worktree, "src"), join(worktree, "code"));
-
-    await expect(disk.locateFile({ worktree, path: "app.ts" })).resolves.toBe(
-      "src/app.ts",
-    );
-    await expect(
-      disk.locateFile({ worktree, path: join(worktree, "code", "app.ts") }),
-    ).resolves.toBe("src/app.ts");
-  });
-
-  it("locates nothing through a link that leaves the worktree", async () => {
-    await symlink(join(root, "secret.md"), join(worktree, "secret.md"));
-    await symlink(root, join(worktree, "up"));
-
-    await expect(
-      disk.locateFile({ worktree, path: "secret.md" }),
-    ).resolves.toBeNull();
-    await expect(
-      disk.locateFile({ worktree, path: join(worktree, "up", "secret.md") }),
-    ).resolves.toBeNull();
   });
 
   it("resolves a folder through a link inside the worktree, and none through a link that leaves it", async () => {

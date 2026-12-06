@@ -132,7 +132,6 @@ const PROMPT: Document = {
   title: "task.md",
   excerpt: "Fix the login on Safari.",
   modifiedAt: "2026-11-15T09:00:00.000Z",
-  addedAt: null,
   initialPrompt: true,
 };
 
@@ -143,7 +142,6 @@ const PLAN: Document = {
   title: "The plan",
   excerpt: "Reproduce it first.",
   modifiedAt: "2026-11-15T10:00:00.000Z",
-  addedAt: null,
   initialPrompt: false,
 };
 
@@ -493,7 +491,7 @@ function documentsSection(): Promise<HTMLElement> {
 }
 
 it("lists the documents of a ready task, the initial prompt first under the task's title", async () => {
-  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN], offers: [] });
+  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
   openView({ tasks: [task(READY)] });
 
   const list = await screen.findByRole("list", { name: "Documents" });
@@ -524,11 +522,9 @@ it("tells two documents of the same name apart by their paths, and opens each on
     ...taskReadme,
     path: "README.md",
     title: "Repo readme",
-    addedAt: "2026-11-15T10:30:00.000Z",
   };
   host.documents.mockResolvedValue({
     documents: [PROMPT, rootReadme, taskReadme],
-    offers: [],
   });
   openView({ tasks: [task(READY)] });
 
@@ -608,7 +604,7 @@ it("greys New session out in the task view when Claude Code is missing", async (
 });
 
 it("titles the initial prompt with the task's new title once renamed", async () => {
-  host.documents.mockResolvedValue({ documents: [PROMPT], offers: [] });
+  host.documents.mockResolvedValue({ documents: [PROMPT] });
   host.rename.mockReturnValue(new Promise(() => undefined));
   openView({ tasks: [task(READY)] });
   const [card] = await screen.findAllByRole("listitem");
@@ -660,7 +656,7 @@ it("says when the documents could not be loaded", async () => {
 });
 
 it("shows the layout the URL names, and switches it by a link without asking the host again", async () => {
-  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN], offers: [] });
+  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
   openView({ tasks: [task(READY)] }, { path: `${VIEW_PATH}?view=list` });
 
   const layout = await screen.findByRole("group", { name: "Layout" });
@@ -687,7 +683,7 @@ it("shows the layout the URL names, and switches it by a link without asking the
 });
 
 it("remembers the layout last picked, for the next task opened", async () => {
-  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN], offers: [] });
+  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
   openView({ tasks: [task(READY)] });
   const layout = await screen.findByRole("group", { name: "Layout" });
 
@@ -709,7 +705,7 @@ it("remembers the layout last picked, for the next task opened", async () => {
 it.each(["grid", "list"])(
   "opens a document in the panel from its link in the %s",
   async (view) => {
-    host.documents.mockResolvedValue({ documents: [PROMPT, PLAN], offers: [] });
+    host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
     openView({ tasks: [task(READY)] }, { path: `${VIEW_PATH}?view=${view}` });
     const list = await screen.findByRole("list", { name: "Documents" });
     const items = await within(list).findAllByRole("listitem");
@@ -740,7 +736,6 @@ it.each(["grid", "list"])(
   async (view) => {
     host.documents.mockResolvedValue({
       documents: [PROMPT, PLAN, PAGE],
-      offers: [],
     });
     host.countOpen.mockResolvedValue({
       counts: [
@@ -765,7 +760,7 @@ it.each(["grid", "list"])(
 );
 
 it("marks the open comment count of a document with unread comments, and their total in the header", async () => {
-  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN], offers: [] });
+  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
   host.countOpen.mockResolvedValue({
     counts: [
       { path: PROMPT.path, open: 1 },
@@ -812,7 +807,7 @@ it.each([
 ])(
   "lists the documents with no open comment count when the host %s",
   async (_case, answer: () => Promise<OpenCommentCounts>) => {
-    host.documents.mockResolvedValue({ documents: [PROMPT, PLAN], offers: [] });
+    host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
     host.countOpen.mockImplementation(answer);
     openView({ tasks: [task(READY)] });
 
@@ -919,7 +914,7 @@ const MEMBER_VIEW: NonNullable<MemberTaskView> = {
 
 it("lists the documents and comments of the member's task on a picked up task, as its board page does, never my worktree's", async () => {
   host.memberTask.mockResolvedValue(MEMBER_VIEW);
-  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN], offers: [] });
+  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
   openView({
     tasks: [
       task(READY, {

@@ -1,14 +1,10 @@
-import type { Document, DocumentList, DocumentOffer } from "@repo/sdk";
+import type { Document, DocumentList } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import {
-  useDocumentList,
-  useDocumentListReadAt,
-  useDocumentOffers,
-} from "~/api/document.queries";
+import { useDocumentList, useDocumentListReadAt } from "~/api/document.queries";
 import { documentListQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
@@ -41,11 +37,6 @@ vi.mock("~/lib/host", async () => {
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 
-const OFFER: DocumentOffer = {
-  path: "docs/rate-limits.md",
-  modifiedAt: "2026-11-15T11:00:00.000Z",
-};
-
 let queryClient: QueryClient;
 
 function document(name: string, modifiedAt: string): Document {
@@ -56,7 +47,6 @@ function document(name: string, modifiedAt: string): Document {
     title: name,
     excerpt: "",
     modifiedAt,
-    addedAt: null,
     initialPrompt: name === "task.md",
   };
 }
@@ -68,7 +58,7 @@ async function* published(...lists: (readonly Document[])[]) {
   let next = 0;
   for (const documents of lists) {
     next += 1;
-    yield await Promise.resolve({ documents, offers: [], next });
+    yield await Promise.resolve({ documents, next });
   }
   await new Promise(() => undefined);
 }
@@ -89,7 +79,7 @@ beforeEach(() => {
 });
 
 it("reads the list, then writes each list the host publishes into it", async () => {
-  host.list.mockResolvedValue({ documents: [PROMPT], offers: [] });
+  host.list.mockResolvedValue({ documents: [PROMPT] });
   host.watchList.mockResolvedValueOnce(published([PLAN, PROMPT]));
   host.watchList.mockReturnValue(new Promise(() => undefined));
 
@@ -107,8 +97,8 @@ it("reads the list, then writes each list the host publishes into it", async () 
 });
 
 it("reads the list again when the stream breaks, then follows it once more", async () => {
-  host.list.mockResolvedValueOnce({ documents: [PROMPT], offers: [] });
-  host.list.mockResolvedValue({ documents: [PROMPT, PLAN], offers: [] });
+  host.list.mockResolvedValueOnce({ documents: [PROMPT] });
+  host.list.mockResolvedValue({ documents: [PROMPT, PLAN] });
   host.watchList.mockRejectedValueOnce(new Error("gone"));
   host.watchList.mockReturnValue(new Promise(() => undefined));
 
@@ -126,7 +116,7 @@ it("reads the list again when the stream breaks, then follows it once more", asy
 it("stops after the second broken stream, with the list it read, and says so", async () => {
   const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const gone = new Error("gone");
-  host.list.mockResolvedValue({ documents: [PROMPT], offers: [] });
+  host.list.mockResolvedValue({ documents: [PROMPT] });
   host.watchList.mockRejectedValue(gone);
 
   const { result } = renderHook(() => useDocumentList(TASK_ID, true), {
@@ -158,7 +148,7 @@ it("follows nothing while the worktree is not ready", async () => {
 
 it("follows nothing while the host is not connected", async () => {
   host.status.current = "reconnecting";
-  host.list.mockResolvedValue({ documents: [PROMPT], offers: [] });
+  host.list.mockResolvedValue({ documents: [PROMPT] });
 
   const { result } = renderHook(() => useDocumentList(TASK_ID, true), {
     wrapper,
@@ -171,7 +161,7 @@ it("follows nothing while the host is not connected", async () => {
 });
 
 it("stops following once unmounted", async () => {
-  host.list.mockResolvedValue({ documents: [PROMPT], offers: [] });
+  host.list.mockResolvedValue({ documents: [PROMPT] });
   host.watchList.mockReturnValue(new Promise(() => undefined));
 
   const { unmount } = renderHook(() => useDocumentList(TASK_ID, true), {
@@ -189,46 +179,8 @@ it("stops following once unmounted", async () => {
   expect(host.watchList).toHaveBeenCalledTimes(1);
 });
 
-it("reads the offers on their own, and keeps the documents the same when only the offers change", async () => {
-  host.list.mockResolvedValue({ documents: [PROMPT], offers: [] });
-  host.watchList.mockReturnValue(new Promise(() => undefined));
-  const { result } = renderHook(
-    () => ({
-      documents: useDocumentList(TASK_ID, true).data,
-      offers: useDocumentOffers(TASK_ID, true).data,
-    }),
-    { wrapper },
-  );
-  await vi.waitFor(() => {
-    expect(result.current.documents).toEqual([PROMPT]);
-  });
-  const before = result.current.documents;
-
-  act(() => {
-    queryClient.setQueryData(documentListQuery(TASK_ID).queryKey, {
-      documents: [{ ...PROMPT }],
-      offers: [OFFER],
-    });
-  });
-
-  await vi.waitFor(() => {
-    expect(result.current.offers).toEqual([OFFER]);
-  });
-  expect(result.current.documents).toBe(before);
-});
-
-it("reads the offers of nothing while the worktree is not ready", async () => {
-  const { result } = renderHook(() => useDocumentOffers(TASK_ID, false), {
-    wrapper,
-  });
-
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(result.current.data).toBeUndefined();
-  expect(host.list).not.toHaveBeenCalled();
-});
-
 it("keeps when the list was read until what it watches changes", async () => {
-  host.list.mockResolvedValue({ documents: [PROMPT], offers: [] });
+  host.list.mockResolvedValue({ documents: [PROMPT] });
   host.watchList.mockReturnValue(new Promise(() => undefined));
   const { result, rerender } = renderHook(
     ({ read }: { read: unknown }) => ({

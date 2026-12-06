@@ -49,8 +49,6 @@ type Heard = (request: EngineRequest, answer: () => Promise<boolean>) => void;
 
 const host = vi.hoisted(() => ({
   documents: vi.fn<(input: unknown) => Promise<DocumentList>>(),
-  add: vi.fn<(input: PathInput) => Promise<null>>(),
-  removeAdded: vi.fn<(input: PathInput) => Promise<null>>(),
   delete: vi.fn<(input: PathInput) => Promise<null>>(),
   readFile: vi.fn<(input: PathInput) => Promise<FileRead>>(),
   shortcuts: new Set<(fired: Fired) => void>(),
@@ -72,8 +70,6 @@ vi.mock("~/lib/host", async () => {
       list: (input: unknown) => host.documents(input),
       watchList: () => new Promise(() => undefined),
       readFile: (input: PathInput) => host.readFile(input),
-      add: (input: PathInput) => host.add(input),
-      removeAdded: (input: PathInput) => host.removeAdded(input),
       delete: (input: PathInput) => host.delete(input),
       listFiles: () =>
         Promise.resolve({
@@ -161,7 +157,6 @@ function document(name: string, modifiedAt: string): Document {
     title: name,
     excerpt: "",
     modifiedAt,
-    addedAt: null,
     initialPrompt: name === "task.md",
   };
 }
@@ -361,11 +356,7 @@ beforeEach(() => {
   resetStores();
   DOCUMENTS = [document("task.md", ago(125)), document("plan.md", ago(31))];
   host.documents.mockReset();
-  host.documents.mockResolvedValue({ documents: DOCUMENTS, offers: [] });
-  host.add.mockReset();
-  host.add.mockResolvedValue(null);
-  host.removeAdded.mockReset();
-  host.removeAdded.mockResolvedValue(null);
+  host.documents.mockResolvedValue({ documents: DOCUMENTS });
   host.delete.mockReset();
   host.delete.mockResolvedValue(null);
   host.readFile.mockReset();
@@ -402,7 +393,7 @@ describe("the list", () => {
   });
 
   it("says where Claude writes documents when there are none yet", async () => {
-    host.documents.mockResolvedValue({ documents: [], offers: [] });
+    host.documents.mockResolvedValue({ documents: [] });
     openPanel();
 
     expect(
@@ -521,7 +512,6 @@ describe("the tabs", () => {
       documents: [DOCUMENTS[0], document("plan.md", ago(0))].flatMap((listed) =>
         listed === undefined ? [] : [listed],
       ),
-      offers: [],
     });
 
     expect(
@@ -621,173 +611,25 @@ describe("the tabs", () => {
   });
 });
 
-function toastFor(text: string): HTMLElement {
-  const item = screen
-    .getAllByRole("listitem")
-    .find(
-      (listItem) =>
-        listItem.hasAttribute("data-sonner-toast") &&
-        listItem.textContent.includes(text),
-    );
-  if (item === undefined) throw new Error(`no toast for ${text}`);
-  return item;
-}
-
-function addButton(): Promise<HTMLElement> {
-  return screen.findByRole("button", { name: "Add to artifacts" });
-}
-
-function undo(): void {
-  const toastItem = within(toastFor("stays where it is"));
-  fireEvent.click(toastItem.getByRole("button", { name: "Undo" }));
-}
-
 function cached(queryClient: QueryClient): DocumentList {
   const key = documentListQuery(TASK_ID).queryKey;
-  return queryClient.getQueryData(key) ?? { documents: [], offers: [] };
+  return queryClient.getQueryData(key) ?? { documents: [] };
 }
 
 function listedPaths(queryClient: QueryClient): string[] {
   return cached(queryClient).documents.map((listed) => listed.path);
 }
 
-describe("adding a file of the worktree", () => {
-  const ADDED_PATH = "docs/rate-limits.md";
-
-  function addedDocument(): Document {
-    return {
-      ...document(ADDED_PATH, ago(0)),
-      path: ADDED_PATH,
-      title: "Rate limits",
-      addedAt: ago(0),
-    };
-  }
-
-  function hostKeepsWhatIsAdded(): void {
-    let added = false;
-    host.documents.mockImplementation(() =>
-      Promise.resolve({
-        documents: added
-          ? [...DOCUMENTS.slice(0, 1), addedDocument(), ...DOCUMENTS.slice(1)]
-          : DOCUMENTS,
-        offers: [],
-      }),
-    );
-    host.add.mockImplementation(() => {
-      added = true;
-      return Promise.resolve(null);
-    });
-    host.removeAdded.mockImplementation(() => {
-      added = false;
-      return Promise.resolve(null);
-    });
-  }
-
-  async function openTheFile(): Promise<QueryClient> {
-    const queryClient = openPanel(search({ doc: ADDED_PATH }));
-    await screen.findByRole("heading", { level: 1, name: "Rate limits" });
-    return queryClient;
-  }
-
-  async function addIt(): Promise<void> {
-    fireEvent.click(await addButton());
-    await screen.findByText(`${ADDED_PATH} stays where it is`);
-  }
-
-  it("adds a .md of the worktree from its header, lists it at once, and says so in a toast that undoes it", async () => {
-    hostKeepsWhatIsAdded();
-    const queryClient = await openTheFile();
-
-    await addIt();
-
-    expect(host.add).toHaveBeenCalledWith({
-      taskId: TASK_ID,
-      path: ADDED_PATH,
-    });
-    expect(listedPaths(queryClient)).toEqual([
-      `${FOLDER}/task.md`,
-      ADDED_PATH,
-      PLAN_PATH,
-    ]);
-    expect(
-      screen.queryByRole("button", { name: "Add to artifacts" }),
-    ).not.toBeInTheDocument();
-
-    undo();
-
-    expect(await addButton()).toBeInTheDocument();
-    expect(host.removeAdded).toHaveBeenCalledWith({
-      taskId: TASK_ID,
-      path: ADDED_PATH,
-    });
-    expect(listedPaths(queryClient)).not.toContain(ADDED_PATH);
-  });
-
-  it("gives back at once the offer an Undo restores, when the file was offered", async () => {
-    const offer = { path: ADDED_PATH, modifiedAt: ago(5) };
-    host.documents.mockResolvedValue({ documents: DOCUMENTS, offers: [offer] });
-    const queryClient = await openTheFile();
-    await vi.waitFor(() => {
-      expect(cached(queryClient).offers).toEqual([offer]);
-    });
-    host.documents.mockReturnValue(new Promise(() => undefined));
-
-    await addIt();
-    expect(cached(queryClient).offers).toEqual([]);
-    undo();
-
-    await vi.waitFor(() => {
-      expect(cached(queryClient).offers).toEqual([offer]);
-    });
-    expect(listedPaths(queryClient)).not.toContain(ADDED_PATH);
-  });
-
-  it("offers no add until the list is known; then none for a task document, nor for code", async () => {
-    const list = Promise.withResolvers<DocumentList>();
-    host.documents.mockReturnValue(list.promise);
-    openPanel(
-      search({ tabs: [PLAN_PATH, "src/api/router.ts"], doc: PLAN_PATH }),
-    );
-    await screen.findByRole("heading", { level: 1, name: "The plan" });
+describe("a .md of the worktree outside the task folder", () => {
+  it("opens to read, with no way to add it to the documents, which are the files of the task folder", async () => {
+    openPanel(search({ doc: "docs/rate-limits.md" }));
 
     expect(
-      screen.queryByRole("button", { name: "Add to artifacts" }),
-    ).not.toBeInTheDocument();
-
-    list.resolve({ documents: DOCUMENTS, offers: [] });
-    fireEvent.click(screen.getByRole("tab", { name: /router\.ts/ }));
-
-    expect(
-      await screen.findByRole("document", { name: "router.ts, source" }),
+      await screen.findByRole("heading", { level: 1, name: "Rate limits" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Add to artifacts" }),
     ).not.toBeInTheDocument();
-  });
-
-  it("lists the file again when the host refuses its Undo", async () => {
-    hostKeepsWhatIsAdded();
-    host.removeAdded.mockRejectedValue(new Error("gone"));
-    const queryClient = await openTheFile();
-    await addIt();
-
-    undo();
-
-    expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
-    expect(listedPaths(queryClient)).toContain(ADDED_PATH);
-  });
-
-  it("takes the file back out of the list when the host refuses it, and says why", async () => {
-    host.add.mockRejectedValue(new ORPCError("DOCUMENT.NOT_IN_TASK"));
-    const queryClient = await openTheFile();
-
-    fireEvent.click(await addButton());
-
-    expect(
-      await screen.findByText("rate-limits.md is not in this task"),
-    ).toBeInTheDocument();
-    expect(listedPaths(queryClient)).not.toContain(ADDED_PATH);
-    expect(await addButton()).toBeInTheDocument();
   });
 });
 
@@ -1128,7 +970,7 @@ describe("deleting a document", () => {
     expect(
       screen.queryByRole("button", { name: "More actions" }),
     ).not.toBeInTheDocument();
-    list.resolve({ documents: DOCUMENTS, offers: [] });
+    list.resolve({ documents: DOCUMENTS });
     expect(
       await screen.findByRole("button", { name: "More actions" }),
     ).toBeInTheDocument();
@@ -1159,28 +1001,6 @@ describe("deleting a document", () => {
       });
     });
     expect(listedPaths(queryClient)).toEqual([`${FOLDER}/task.md`]);
-  });
-
-  it("offers no Delete on the row of a document added from the worktree", async () => {
-    const added: Document = {
-      ...document("rate-limits.md", ago(3)),
-      path: "docs/rate-limits.md",
-      addedAt: ago(3),
-    };
-    host.documents.mockResolvedValue({
-      documents: [...DOCUMENTS, added],
-      offers: [],
-    });
-    openPanel();
-    const list = await screen.findByRole("list", { name: "Artifacts" });
-
-    fireEvent.contextMenu(
-      await within(list).findByRole("link", { name: /rate-limits\.md/ }),
-    );
-
-    expect(
-      screen.queryByRole("menuitem", { name: "Delete" }),
-    ).not.toBeInTheDocument();
   });
 
   it("offers no Delete in a picked up task, whose folder holds read-only copies", async () => {

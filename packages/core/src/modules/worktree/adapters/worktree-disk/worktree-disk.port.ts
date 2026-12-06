@@ -122,7 +122,6 @@ export interface WorktreeDiskPort {
   readFile(input: WorktreeFileInput): Promise<WorktreeFileBytes | null>;
   probeFiles(input: WorktreeProbeInput): Promise<(Uint8Array | null)[]>;
   resolveFolder(input: WorktreeResolveInput): Promise<string | null>;
-  locateFile(input: WorktreeResolveInput): Promise<string | null>;
   presence(path: string): Promise<FolderPresence>;
   realPath(path: string): Promise<string | null>;
   removalFacts(input: RemovalFactsInput): Promise<RemovalFacts>;

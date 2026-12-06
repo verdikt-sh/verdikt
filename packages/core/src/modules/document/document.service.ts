@@ -13,7 +13,6 @@ import {
   type FileBytes,
   FileContentService,
 } from "@repo/core/modules/document/services/file-content/file-content.service";
-import { OutsideDocumentService } from "@repo/core/modules/document/services/outside-document/outside-document.service";
 import {
   type TaskFolderSignalHandler,
   TaskFolderSignalService,
@@ -43,11 +42,6 @@ export type { FileBytes, TaskFolderSignalHandler };
 
 export type FileContent = FileContentResponseDto;
 
-export interface ArchivableDocuments {
-  count: number | null;
-  outsidePaths: string[];
-}
-
 @Injectable()
 export class DocumentService {
   public readonly extensions: readonly string[];
@@ -58,7 +52,6 @@ export class DocumentService {
     private readonly files: WorktreeFileListService,
     private readonly signals: TaskFolderSignalService,
     private readonly list: DocumentListService,
-    private readonly outside: OutsideDocumentService,
     private readonly contents: FileContentService,
     logging: LoggingService,
   ) {
@@ -102,14 +95,8 @@ export class DocumentService {
     return this.watch.watchedTaskIds();
   }
 
-  public async addedPaths(taskId: string): Promise<string[]> {
-    const outside = await this.outside.of(taskId);
-    return outside.added.map((document) => document.path);
-  }
-
-  public async archivable(taskId: string): Promise<ArchivableDocuments> {
-    const outside = await this.outside.of(taskId);
-    const count = await this.list.read(taskId).then(
+  public archivableCount(taskId: string): Promise<number | null> {
+    return this.list.read(taskId).then(
       (listed) => listed.documents.length,
       (error: unknown) => {
         this.logger.error("the documents of a task could not be counted", {
@@ -119,9 +106,5 @@ export class DocumentService {
         return null;
       },
     );
-    return {
-      count,
-      outsidePaths: outside.added.map((document) => document.path),
-    };
   }
 }

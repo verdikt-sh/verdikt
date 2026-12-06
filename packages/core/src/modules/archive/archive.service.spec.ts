@@ -6,7 +6,6 @@ import {
   ArchiveRunAggregate,
   type ArchiveStep,
 } from "@repo/core/modules/archive/domain/archive-run/archive-run.aggregate";
-import { DocumentService } from "@repo/core/modules/document/document.service";
 import { PortService } from "@repo/core/modules/port/port.service";
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
@@ -287,25 +286,16 @@ describe("ArchiveService", () => {
     expect(worktreePaths()).toEqual([]);
   });
 
-  it("keeps the task folder and the added documents, and skips a missing one", async () => {
+  it("keeps the task folder only, not a Markdown file elsewhere in the worktree", async () => {
     await boot();
     await readyTask();
     bed.disk.writeFile({ path: `${WORKTREE}/${OUTSIDE}`, content: "# Rate" });
-    bed.disk.writeFile({
-      path: `${WORKTREE}/docs/old/gone.md`,
-      content: "# Gone",
-    });
-    for (const path of [OUTSIDE, "docs/old/gone.md"]) {
-      await bed.addDocument({ index: 1, path });
-    }
-    bed.disk.dropFolder(`${WORKTREE}/docs/old`);
 
     await archive();
 
     await expect(settled()).resolves.toEqual({ outcome: "done" });
     await expect(bed.disk.keptDocuments(TASK)).resolves.toEqual([
       `.verdikt/tasks/${SLUG}/task.md`,
-      OUTSIDE,
     ]);
     expect(worktreePaths()).toEqual([]);
   });
@@ -313,9 +303,7 @@ describe("ArchiveService", () => {
   it("stops before the removal when a document cannot be read, and leaves the worktree", async () => {
     await boot();
     await readyTask();
-    bed.disk.writeFile({ path: `${WORKTREE}/${OUTSIDE}`, content: "# Rate" });
-    await bed.addDocument({ index: 1, path: OUTSIDE });
-    bed.disk.lock(`${WORKTREE}/${OUTSIDE}`);
+    bed.disk.lock(`${WORKTREE}/.verdikt/tasks/${SLUG}/task.md`);
     const remove = vi.spyOn(bed.module.get(WorktreeService), "remove");
 
     await archive();
@@ -857,8 +845,6 @@ describe("ArchiveService after a stop", () => {
 
   it("keeps the documents and deletes the worktree when it stopped at the documents", async () => {
     await bootFirst();
-    first.disk.writeFile({ path: `${WORKTREE}/${OUTSIDE}`, content: "# Rate" });
-    await first.addDocument({ index: 1, path: OUTSIDE });
     await stoppedAt("documents");
 
     const reopened = await reopen();
@@ -867,7 +853,6 @@ describe("ArchiveService after a stop", () => {
 
     await expect(first.disk.keptDocuments(TASK)).resolves.toEqual([
       `.verdikt/tasks/${SLUG}/task.md`,
-      OUTSIDE,
     ]);
     expect(worktreePaths()).toEqual([]);
     await expect(reopened.runs.findAll()).resolves.toEqual([]);
@@ -948,29 +933,6 @@ describe("ArchiveService after a stop", () => {
     await expect(reopened.runs.findAll()).resolves.toEqual([]);
     expect(worktreePaths()).toEqual([WORKTREE]);
     await expect(reopened.listedIds()).resolves.toEqual([TASK]);
-  });
-
-  it("fails the resume and keeps the worktree when the added documents cannot be read again", async () => {
-    await bootFirst();
-    await stoppedAt("documents");
-    const archivable = vi
-      .spyOn(DocumentService.prototype, "archivable")
-      .mockRejectedValue(new Error("boom"));
-
-    const reopened = await reopen();
-    await reopened.archives.whenReady();
-    await reopened.settled(1);
-    archivable.mockRestore();
-
-    await expect(reopened.runs.findAll()).resolves.toMatchObject([
-      { taskId: TASK, step: "documents", failure: "unknown" },
-    ]);
-    expect(worktreePaths()).toEqual([WORKTREE]);
-    await expect(first.disk.keptDocuments(TASK)).resolves.toBeNull();
-    await expect(reopened.settled(1)).resolves.toEqual({ outcome: "failed" });
-    await expect(
-      reopened.module.get(TaskService).isArchived(TASK),
-    ).resolves.toBe(true);
   });
 
   it("resumes the other archives when one of them cannot be read", async () => {

@@ -6,7 +6,6 @@ import {
 import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
 import { VersionedStream } from "@repo/core/libs/async/versioned-stream";
 import type {
-  DocumentOfferResponseDto,
   DocumentResponseDto,
   ListDocumentsResponseDto,
 } from "@repo/core/modules/document/queries/list-documents/list-documents.response.dto";
@@ -34,7 +33,6 @@ export interface WatchDocumentsOptions {
 
 export interface DocumentListChangeResponseDto {
   documents: DocumentResponseDto[];
-  offers: DocumentOfferResponseDto[];
   next: number;
 }
 
@@ -92,7 +90,6 @@ export class DocumentWatchService
       for await (const change of watched.list.changes({ after, signal })) {
         yield {
           documents: change.value.documents,
-          offers: change.value.offers,
           next: change.next,
         };
       }

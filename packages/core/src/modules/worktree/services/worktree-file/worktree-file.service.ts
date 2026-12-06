@@ -26,7 +26,6 @@ import {
 import { WorktreePathDomainService } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 
 const MAX_LISTED_FILES = 50_000;
-const SEPARATOR = "/";
 
 export interface TaskFolderRequest {
   extensions: readonly string[];
@@ -47,8 +46,6 @@ export type TaskFileDeletion = "deleted" | "missing" | "refused";
 
 export type WorktreeFileTarget = { document: string } | { path: string };
 
-export type WorktreeLocateTarget = { path: string } | { absolutePath: string };
-
 export interface WorktreeFileRequest {
   maxBytes: number;
   sniffBytes: number;
@@ -61,11 +58,6 @@ export interface WorktreeFile extends WorktreeFileBytes {
 export interface WorktreeProbeRequest {
   paths: readonly string[];
   sniffBytes: number;
-}
-
-export interface LocatedWorktreeFile {
-  path: string;
-  taskDocument: boolean;
 }
 
 export interface TaskFolderWatchRequest {
@@ -227,30 +219,6 @@ export class WorktreeFileService {
       next += 1;
       return head;
     });
-  }
-
-  public async locateFile(
-    taskId: string,
-    target: WorktreeLocateTarget,
-  ): Promise<LocatedWorktreeFile | null> {
-    const worktree = await this.readyPath(taskId);
-    const asked =
-      "absolutePath" in target
-        ? this.paths.absolute(target.absolutePath)
-        : this.paths.safe(target.path);
-    if (worktree === null || asked === null) {
-      return null;
-    }
-    const located = await this.disk.locateFile({ worktree, path: asked });
-    const safe = located === null ? null : this.paths.safe(located);
-    if (safe === null) {
-      return null;
-    }
-    const folder = safe.slice(0, Math.max(0, safe.lastIndexOf(SEPARATOR)));
-    return {
-      path: safe,
-      taskDocument: folder === this.paths.taskFolder(basename(worktree)),
-    };
   }
 
   public async taskFolderOf(taskId: string): Promise<string | null> {

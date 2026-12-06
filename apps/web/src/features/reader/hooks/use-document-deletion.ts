@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { useDocumentDelete } from "~/features/reader/api/document.mutations";
 import { fileName } from "~/features/reader/lib/file-path";
-import { isAdded } from "~/features/reader/lib/outside-documents";
 import { notify } from "~/lib/notify";
 
 export type PendingDeletion = {
@@ -29,7 +28,7 @@ function deletablePaths(
 ): ReadonlySet<string> {
   return new Set(
     (documents ?? [])
-      .filter((document) => !document.initialPrompt && !isAdded(document))
+      .filter((document) => !document.initialPrompt)
       .map((document) => document.path),
   );
 }

@@ -1,15 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import { AddDocumentCommand } from "@repo/core/modules/document/commands/add-document/add-document.command";
-import { DismissDocumentOfferCommand } from "@repo/core/modules/document/commands/dismiss-document-offer/dismiss-document-offer.command";
-import {
-  OUTSIDE_DOCUMENT_REPOSITORY,
-  type OutsideDocumentRepositoryPort,
-} from "@repo/core/modules/document/database/outside-document/outside-document.repository.port";
 import type { DocumentListChangeResponseDto } from "@repo/core/modules/document/document.service";
-import { OutsideDocumentAggregate } from "@repo/core/modules/document/domain/outside-document/outside-document.aggregate";
 import type { WorktreeFileListResponseDto } from "@repo/core/modules/document/queries/list-worktree-files/list-worktree-files.response.dto";
-import { OutsideDocumentService } from "@repo/core/modules/document/services/outside-document/outside-document.service";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -529,8 +521,9 @@ describe("DocumentService", () => {
   });
 });
 
-describe("DocumentService's outside documents", () => {
+describe("DocumentService and a file outside the task folder", () => {
   const PATH = "docs/rate-limits.md";
+  const SESSION_ID = "0190a3c2-7b1e-7c00-9000-000000000001";
   let bed: DocumentBed;
   let controller: AbortController;
   let file: string;
@@ -560,61 +553,30 @@ describe("DocumentService's outside documents", () => {
     await bed.module.close();
   });
 
-  it("sends an added file at the top of the list, by its path, with no signal from the watch", async () => {
+  it("lists only the task folder, even after a session wrote a Markdown file elsewhere in the worktree", async () => {
     const changes = open();
-    await take(changes);
-
-    await bed.commands.execute(
-      new AddDocumentCommand({ taskId: TASK_ID, path: PATH }),
-    );
-    const change = await take(changes);
-
-    expect(change.documents.map((document) => document.path)).toEqual([
-      `.verdikt/tasks/${SLUG}/task.md`,
-      PATH,
-    ]);
-    expect(change.documents[1]).toMatchObject({
-      name: PATH,
-      kind: "markdown",
-      title: "Rate limits",
-      excerpt: "One bucket per key.",
-      modifiedAt: "2026-11-01T08:00:00.000Z",
-      addedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
-      initialPrompt: false,
+    expect(await take(changes)).toEqual({
+      documents: [expect.objectContaining({ name: "task.md" })],
+      next: expect.any(Number),
     });
-    expect(change.offers).toEqual([]);
+
+    bed.events.publish(new SessionFileWrittenEvent(TASK_ID, SESSION_ID, file));
+    bed.events.publish(
+      new SessionReplyEndedEvent(TASK_ID, SESSION_ID, null, null, null, null),
+    );
+    await bed.settled();
+
+    expect(namesOf(await take(open()))).toEqual(["task.md"]);
   });
 
-  it("counts the documents of the list and names the added paths to archive, not the offers", async () => {
-    await bed.commands.execute(
-      new AddDocumentCommand({ taskId: TASK_ID, path: PATH }),
-    );
-    await bed.module
-      .get<symbol, OutsideDocumentRepositoryPort>(OUTSIDE_DOCUMENT_REPOSITORY)
-      .save(
-        OutsideDocumentAggregate.offer({
-          taskId: TASK_ID,
-          path: "docs/offered.md",
-          at: new Date("2026-11-02T08:00:00.000Z"),
-        }),
-      );
-
-    await expect(bed.documents.archivable(TASK_ID)).resolves.toEqual({
-      count: 2,
-      outsidePaths: [PATH],
-    });
+  it("counts the documents of the task folder to archive", async () => {
+    await expect(bed.documents.archivableCount(TASK_ID)).resolves.toBe(1);
   });
 
-  it("gives no count when the list cannot be read, and still names the added paths", async () => {
-    await bed.commands.execute(
-      new AddDocumentCommand({ taskId: TASK_ID, path: PATH }),
-    );
+  it("gives no count when the list cannot be read", async () => {
     bed.disk.failReads(true);
 
-    await expect(bed.documents.archivable(TASK_ID)).resolves.toEqual({
-      count: null,
-      outsidePaths: [PATH],
-    });
+    await expect(bed.documents.archivableCount(TASK_ID)).resolves.toBeNull();
     expect(bed.logger.entries).toContainEqual(
       expect.objectContaining({
         message: "the documents of a task could not be counted",
@@ -622,65 +584,13 @@ describe("DocumentService's outside documents", () => {
       }),
     );
   });
-
-  it("leaves out an added file once it is gone from the disk", async () => {
-    await bed.commands.execute(
-      new AddDocumentCommand({ taskId: TASK_ID, path: PATH }),
-    );
-    const changes = open();
-    expect(namesOf(await take(changes))).toEqual(["task.md", PATH]);
-
-    bed.disk.files.delete(file);
-    await bed.documents.rescan(TASK_ID);
-
-    expect(namesOf(await take(changes))).toEqual(["task.md"]);
-  });
-
-  it("lists a document of the task folder once, even when a row names it", async () => {
-    await bed.module
-      .get<symbol, OutsideDocumentRepositoryPort>(OUTSIDE_DOCUMENT_REPOSITORY)
-      .save(
-        OutsideDocumentAggregate.add({
-          taskId: TASK_ID,
-          path: `.verdikt/tasks/${SLUG}/task.md`,
-          at: new Date("2026-11-02T08:00:00.000Z"),
-        }),
-      );
-
-    const change = await take(open());
-
-    expect(change.documents).toMatchObject([
-      { name: "task.md", addedAt: null },
-    ]);
-  });
-
-  it("sends a file a session wrote as an offer, not as a document", async () => {
-    await bed.module
-      .get<symbol, OutsideDocumentRepositoryPort>(OUTSIDE_DOCUMENT_REPOSITORY)
-      .save(
-        OutsideDocumentAggregate.offer({
-          taskId: TASK_ID,
-          path: PATH,
-          at: new Date("2026-11-02T08:00:00.000Z"),
-        }),
-      );
-
-    const change = await take(open());
-
-    expect(namesOf(change)).toEqual(["task.md"]);
-    expect(change.offers).toEqual([
-      { path: PATH, modifiedAt: "2026-11-01T08:00:00.000Z" },
-    ]);
-  });
 });
 
-describe("DocumentService and what a session of the task writes", () => {
-  const PATH = "docs/rate-limits.md";
+describe("DocumentService and the end of a reply", () => {
   const SESSION_ID = "0190a3c2-7b1e-7c00-9000-000000000001";
   const WRITTEN_AT = new Date("2026-11-01T08:00:00.000Z");
   let bed: DocumentBed;
   let controller: AbortController;
-  let rows: OutsideDocumentRepositoryPort;
 
   function open(): Changes {
     const stream = bed.documents.watchList(
@@ -690,129 +600,19 @@ describe("DocumentService and what a session of the task writes", () => {
     return stream[Symbol.asyncIterator]();
   }
 
-  function absolute(path: string): string {
-    return `${bed.worktreeOf(SLUG)}/${path}`;
-  }
-
   function writeFile(path: string): void {
     bed.disk.writeFile({ path, content: "# Written", at: WRITTEN_AT });
-  }
-
-  async function wrote(path: string): Promise<void> {
-    const written = vi.spyOn(bed.module.get(OutsideDocumentService), "written");
-    bed.events.publish(new SessionFileWrittenEvent(TASK_ID, SESSION_ID, path));
-    await vi.waitFor(() => {
-      expect(written).toHaveBeenCalled();
-    });
-    await written.mock.results.at(-1)?.value;
-    written.mockRestore();
-  }
-
-  async function offeredPaths(): Promise<string[]> {
-    const outside = await rows.findByTask(TASK_ID);
-    return outside
-      .filter((document) => document.state === "offered")
-      .map((document) => document.path);
   }
 
   beforeEach(async () => {
     bed = await bootDocuments();
     controller = new AbortController();
-    rows = bed.module.get<symbol, OutsideDocumentRepositoryPort>(
-      OUTSIDE_DOCUMENT_REPOSITORY,
-    );
     await bed.createTask({ index: 1, title: "Fix the login" });
   });
 
   afterEach(async () => {
     controller.abort();
     await bed.module.close();
-  });
-
-  it("offers a Markdown file of the worktree a session wrote, with no signal from the watch", async () => {
-    writeFile(absolute(PATH));
-    const changes = open();
-    await take(changes);
-
-    await wrote(absolute(PATH));
-
-    expect((await take(changes)).offers).toEqual([
-      { path: PATH, modifiedAt: WRITTEN_AT.toISOString() },
-    ]);
-  });
-
-  it("offers a file in a folder under the task folder, which the list does not read", async () => {
-    const nested = `.verdikt/tasks/${SLUG}/notes/plan.md`;
-    writeFile(absolute(nested));
-
-    await wrote(absolute(nested));
-
-    await expect(offeredPaths()).resolves.toEqual([nested]);
-  });
-
-  it.each([
-    ["a file that is not a document", "src/app.ts"],
-    ["a document of the task folder", `.verdikt/tasks/${SLUG}/plan.md`],
-  ])("offers nothing for %s", async (_case, path) => {
-    writeFile(absolute(path));
-
-    await wrote(absolute(path));
-
-    await expect(rows.findByTask(TASK_ID)).resolves.toEqual([]);
-  });
-
-  it.each([
-    ["outside the worktree", "/elsewhere/notes.md"],
-    [
-      "in a sibling folder whose name starts like the worktree",
-      `/fake/home/Verdikt/worktrees/platform/${SLUG}2/notes.md`,
-    ],
-  ])("offers nothing for a file %s", async (_case, path) => {
-    writeFile(path);
-
-    await wrote(path);
-
-    await expect(rows.findByTask(TASK_ID)).resolves.toEqual([]);
-  });
-
-  it("keeps a dismissed offer dismissed when the session writes the file again", async () => {
-    writeFile(absolute(PATH));
-    await wrote(absolute(PATH));
-
-    await bed.commands.execute(
-      new DismissDocumentOfferCommand({ taskId: TASK_ID, path: PATH }),
-    );
-    await wrote(absolute(PATH));
-
-    await expect(offeredPaths()).resolves.toEqual([]);
-    expect((await take(open())).offers).toEqual([]);
-  });
-
-  it("keeps an added file added, with when it was last written, when the session writes it again", async () => {
-    writeFile(absolute(PATH));
-    await bed.commands.execute(
-      new AddDocumentCommand({ taskId: TASK_ID, path: PATH }),
-    );
-
-    await wrote(absolute(PATH));
-
-    const [row] = await rows.findByTask(TASK_ID);
-    expect([row?.state, row?.writtenAt]).toEqual(["added", expect.any(Date)]);
-  });
-
-  it("logs a written file it could not offer", async () => {
-    writeFile(absolute(PATH));
-    vi.spyOn(rows, "findByTask").mockRejectedValue(new Error("disk full"));
-
-    bed.events.publish(
-      new SessionFileWrittenEvent(TASK_ID, SESSION_ID, absolute(PATH)),
-    );
-
-    await vi.waitFor(() => {
-      expect(bed.logger.messages("error")).toContain(
-        "a file a session wrote could not be offered",
-      );
-    });
   });
 
   it("reads the task folder again when a reply ends, so a file the watch missed is listed", async () => {

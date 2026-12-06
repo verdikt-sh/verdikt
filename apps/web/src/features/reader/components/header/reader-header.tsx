@@ -6,8 +6,6 @@ import { documentFrameUrl } from "~/lib/host";
 
 export type ShownKind = "markdown" | "html" | "text";
 
-export type DocumentListing = "task-folder" | "added" | "worktree";
-
 type ReaderHeaderProps = {
   path: React.ReactNode;
   kind: ShownKind;
@@ -18,7 +16,6 @@ type ReaderHeaderProps = {
   onClearLines: () => void;
   origin?: React.ReactNode;
   find?: React.ReactNode;
-  addToDocuments?: React.ReactNode;
   copy?: React.ReactNode;
   link?: React.ReactNode;
   comments?: React.ReactNode;
@@ -35,7 +32,6 @@ export function ReaderHeader({
   onClearLines,
   origin,
   find,
-  addToDocuments,
   copy,
   link,
   comments,
@@ -68,7 +64,6 @@ export function ReaderHeader({
           </>
         )}
         {find}
-        {addToDocuments}
         {copy}
         {link}
         {comments}

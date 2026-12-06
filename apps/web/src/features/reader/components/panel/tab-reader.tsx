@@ -12,13 +12,11 @@ import { useFileContent } from "~/features/reader/api/file.queries";
 import { CodeReader } from "~/features/reader/components/code-reader";
 import { FindButton } from "~/features/reader/components/find/find-button";
 import { FindProvider } from "~/features/reader/components/find/find-context";
-import { AddToDocumentsButton } from "~/features/reader/components/header/add-to-documents-button";
 import { CopyButton } from "~/features/reader/components/header/copy-button";
 import { DocumentMenu } from "~/features/reader/components/header/document-menu";
 import { MemberChip } from "~/features/reader/components/header/member-chip";
 import { PathButton } from "~/features/reader/components/header/path-button";
 import {
-  type DocumentListing,
   ReaderHeader,
   type ShownKind,
 } from "~/features/reader/components/header/reader-header";
@@ -38,7 +36,6 @@ import { useReaderCopy } from "~/features/reader/hooks/use-reader-copy";
 import { useSelectionBubble } from "~/features/reader/hooks/use-selection-bubble";
 import type { ReaderComments } from "~/features/reader/lib/anchor/reader-comments";
 import {
-  documentKindOf,
   fileName,
   iconKindOf,
   shownPathOf,
@@ -70,8 +67,6 @@ type TabReaderProps = {
   taskId: string;
   path: string;
   source: ReaderSource;
-  listing: DocumentListing | null;
-  onAddDocument?: ((path: string) => void) | undefined;
   onDelete?: ((opener: HTMLElement | null) => void) | undefined;
   shown: boolean;
   focusOnShow: boolean;
@@ -304,8 +299,6 @@ export function TabReader({
   taskId,
   path,
   source,
-  listing,
-  onAddDocument,
   onDelete,
   shown,
   focusOnShow,
@@ -415,17 +408,6 @@ export function TabReader({
         <ReaderHeader
           path={<PathButton path={shownPathOf(path)} control={copy.path} />}
           kind={read.kind}
-          addToDocuments={
-            listing !== "worktree" ||
-            documentKindOf(path) === null ||
-            onAddDocument === undefined ? null : (
-              <AddToDocumentsButton
-                onAdd={() => {
-                  onAddDocument(path);
-                }}
-              />
-            )
-          }
           more={
             onDelete === undefined ? null : <DocumentMenu onDelete={onDelete} />
           }

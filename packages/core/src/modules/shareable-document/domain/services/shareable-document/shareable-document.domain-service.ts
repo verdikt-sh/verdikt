@@ -9,11 +9,6 @@ import {
   SYNC_DOCUMENT_MAX_BYTES,
 } from "@repo/server-contract/document-path";
 
-export interface TaskDocumentScope {
-  folder: string;
-  added: ReadonlySet<string>;
-}
-
 export interface ShareableContent {
   contentHash: string;
   size: number;
@@ -21,14 +16,11 @@ export interface ShareableContent {
 
 @Injectable()
 export class ShareableDocumentDomainService {
-  public isTaskDocument(
-    { folder, added }: TaskDocumentScope,
-    path: string,
-  ): boolean {
+  public isTaskDocument(folder: string, path: string): boolean {
     if (documentPathRefusal(path) !== null || documentKindOf(path) === null) {
       return false;
     }
-    return added.has(path) || this.isNamedIn(folder, path);
+    return this.isNamedIn(folder, path);
   }
 
   public maxBytesOf(path: string): number | null {

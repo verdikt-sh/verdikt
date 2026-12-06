@@ -15,7 +15,6 @@ import {
 } from "~/components/ui/tooltip";
 import { BranchLine } from "~/features/reader/components/files/branch-line";
 import { FilesView } from "~/features/reader/components/files/files-view";
-import type { OfferActions } from "~/features/reader/components/files/offer-group";
 
 type AddFilePopoverProps = {
   taskId: string;
@@ -27,8 +26,6 @@ type AddFilePopoverProps = {
   readAt: Date;
   onCopyBranch: (branch: string) => void;
   onWarm: () => void;
-  offers?: OfferActions;
-  onDropFiles?: (files: readonly File[]) => void;
 };
 
 function searchFieldIn(content: Element | null): HTMLElement | null {

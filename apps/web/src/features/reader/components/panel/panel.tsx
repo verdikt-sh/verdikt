@@ -11,7 +11,6 @@ import {
 import { BranchLine } from "~/features/reader/components/files/branch-line";
 import { DeleteDocumentDialog } from "~/features/reader/components/files/delete-document-dialog";
 import { FilesView } from "~/features/reader/components/files/files-view";
-import type { DocumentListing } from "~/features/reader/components/header/reader-header";
 import {
   TabStack,
   warmTabReader,
@@ -20,7 +19,6 @@ import { AddFilePopover } from "~/features/reader/components/tabs/add-file-popov
 import { FullPageButton } from "~/features/reader/components/tabs/full-page-button";
 import { TabBar } from "~/features/reader/components/tabs/tab-bar";
 import { useDocumentDeletion } from "~/features/reader/hooks/use-document-deletion";
-import { useOutsideDocuments } from "~/features/reader/hooks/use-outside-documents";
 import { usePanelActions } from "~/features/reader/hooks/use-panel-actions";
 import {
   type PanelState,
@@ -29,7 +27,6 @@ import {
 import { useParseAhead } from "~/features/reader/hooks/use-parsed-document";
 import { useReaderLinks } from "~/features/reader/hooks/use-reader-links";
 import { useTabPanel } from "~/features/reader/hooks/use-tab-panel";
-import { isAdded } from "~/features/reader/lib/outside-documents";
 import type { ReaderSource } from "~/features/reader/lib/reader-document";
 import { copyBranch } from "~/lib/copy-branch";
 import { isPickedUp } from "~/lib/picked-up-task";
@@ -40,18 +37,6 @@ const NO_PATHS: readonly string[] = [];
 const NO_DOCUMENTS: readonly Document[] = [];
 
 const TASK_SOURCE: ReaderSource = { kind: "task" };
-
-function listingsOf(
-  documents: readonly Document[] | null,
-): ReadonlyMap<string, DocumentListing> | null {
-  if (documents === null) return null;
-  return new Map(
-    documents.map((document) => [
-      document.path,
-      isAdded(document) ? "added" : "task-folder",
-    ]),
-  );
-}
 
 function hiddenRenderedTabs(
   state: PanelState,
@@ -111,11 +96,6 @@ export function Panel() {
   const state = usePanelState();
   const files = useTaskFiles(state);
   const actions = usePanelActions();
-  const outside = useOutsideDocuments({
-    taskId: state.taskId ?? "",
-    worktreePath: files.worktreePath,
-    documents: files.documents,
-  });
   const deleting = useDocumentDeletion({
     taskId: state.taskId ?? "",
     documents: files.documents,
@@ -141,8 +121,6 @@ export function Panel() {
     openTabs: state.tabs,
     readAt: files.readAt,
     onWarm: warmTabReader,
-    onDropFiles: outside.addDropped,
-    offers: outside,
   };
   return (
     <>
@@ -177,8 +155,6 @@ export function Panel() {
           key={taskId}
           state={{ ...state, taskId }}
           source={TASK_SOURCE}
-          listings={listingsOf(files.documents)}
-          onAddDocument={outside.add}
           deletion={deleting.deletion}
           focusOnShow={focusOnShow}
           links={links}

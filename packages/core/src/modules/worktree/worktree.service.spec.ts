@@ -407,64 +407,6 @@ describe("WorktreeService", () => {
       ]);
     });
 
-    it("is located by a relative or an absolute path, and known as a task document only as a direct child of the task folder", async () => {
-      const { service, taskId } = await ready();
-      bed.disk.writeFile({
-        path: `${WORKTREE}/.verdikt/tasks/fix-the-login/notes/deep.md`,
-        content: "deep",
-      });
-
-      await expect(
-        service.locateFile(taskId, { path: "./src//app.ts" }),
-      ).resolves.toEqual({ path: "src/app.ts", taskDocument: false });
-      await expect(
-        service.locateFile(taskId, { absolutePath: `${WORKTREE}/src/app.ts` }),
-      ).resolves.toEqual({ path: "src/app.ts", taskDocument: false });
-      await expect(
-        service.locateFile(taskId, {
-          absolutePath: `${WORKTREE}/.verdikt/tasks/fix-the-login/task.md`,
-        }),
-      ).resolves.toEqual({
-        path: ".verdikt/tasks/fix-the-login/task.md",
-        taskDocument: true,
-      });
-      await expect(
-        service.locateFile(taskId, {
-          path: ".verdikt/tasks/fix-the-login/notes/deep.md",
-        }),
-      ).resolves.toEqual({
-        path: ".verdikt/tasks/fix-the-login/notes/deep.md",
-        taskDocument: false,
-      });
-    });
-
-    it("is located nowhere when it leaves the worktree or does not exist", async () => {
-      const { service, taskId } = await ready();
-      bed.disk.writeFile({ path: `${WORKTREES}/secret.md`, content: "x" });
-
-      for (const path of ["../secret.md", "src/gone.ts", ""]) {
-        await expect(service.locateFile(taskId, { path })).resolves.toBeNull();
-      }
-      for (const absolutePath of [
-        `${WORKTREES}/secret.md`,
-        `${WORKTREE}/../secret.md`,
-        `${WORKTREE}/src/app.ts\0`,
-        "src/app.ts",
-      ]) {
-        await expect(
-          service.locateFile(taskId, { absolutePath }),
-        ).resolves.toBeNull();
-      }
-    });
-
-    it("is located by a relative path only, never by an absolute one", async () => {
-      const { service, taskId } = await ready();
-
-      await expect(
-        service.locateFile(taskId, { path: `${WORKTREE}/src/app.ts` }),
-      ).resolves.toBeNull();
-    });
-
     it("is none for a task without a worktree, or whose worktree failed", async () => {
       bed = await bootTaskCreation();
       const repoId = await addRepo(bed);
@@ -483,11 +425,6 @@ describe("WorktreeService", () => {
         await expect(
           service.probeFiles(taskId, { paths: ["a", "b"], sniffBytes: 2 }),
         ).resolves.toEqual([null, null]);
-        await expect(
-          service.locateFile(taskId, {
-            absolutePath: `${WORKTREES}/fix-the-login/task.md`,
-          }),
-        ).resolves.toBeNull();
       }
     });
   });

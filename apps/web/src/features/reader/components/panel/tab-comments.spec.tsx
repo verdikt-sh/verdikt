@@ -184,9 +184,7 @@ function tabOf(
           <TabReader
             taskId={TASK_ID}
             path={path}
-            listing={null}
             source={{ kind: "task" }}
-            onAddDocument={() => undefined}
             shown={shown}
             focusOnShow={false}
             place={{ view: "rendered", lines: null, at: null }}

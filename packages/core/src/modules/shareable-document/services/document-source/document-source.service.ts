@@ -5,10 +5,7 @@ import {
 } from "@repo/core/libs/async/in-batches";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import type { DocumentReadInput } from "@repo/core/modules/shareable-document/domain/document/document.types";
-import {
-  ShareableDocumentDomainService,
-  type TaskDocumentScope,
-} from "@repo/core/modules/shareable-document/domain/services/shareable-document/shareable-document.domain-service";
+import { ShareableDocumentDomainService } from "@repo/core/modules/shareable-document/domain/services/shareable-document/shareable-document.domain-service";
 import type { ShareableTask } from "@repo/core/modules/task/task.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
@@ -54,22 +51,19 @@ export class DocumentSourceService {
     ) {
       return null;
     }
-    const [scope, names] = await Promise.all([
-      this.scopeOf(taskId),
+    const [folder, names] = await Promise.all([
+      this.worktrees.taskFolderOf(taskId),
       this.worktrees.taskFolderNames({
         taskId,
         extensions: this.documents.extensions,
       }),
     ]);
-    if (scope === null) {
+    if (folder === null) {
       return null;
     }
-    const paths = [
-      ...new Set([
-        ...names.map((name) => `${scope.folder}/${name}`),
-        ...scope.added,
-      ]),
-    ].filter((path) => this.shareable.isTaskDocument(scope, path));
+    const paths = names
+      .map((name) => `${folder}/${name}`)
+      .filter((path) => this.shareable.isTaskDocument(folder, path));
     const stated = await inBatches(paths, {
       size: FILE_READS_AT_ONCE,
       map: async (path) => ({
@@ -107,10 +101,12 @@ export class DocumentSourceService {
     taskId: string,
     listed: readonly Listed[],
   ): Promise<Listed[] | null> {
-    const scope = await this.scopeOf(taskId);
-    return scope === null
+    const folder = await this.worktrees.taskFolderOf(taskId);
+    return folder === null
       ? null
-      : listed.filter(({ path }) => this.shareable.isTaskDocument(scope, path));
+      : listed.filter(({ path }) =>
+          this.shareable.isTaskDocument(folder, path),
+        );
   }
 
   public async read({
@@ -129,31 +125,19 @@ export class DocumentSourceService {
   }
 
   public async keptFiles(taskId: string): Promise<string[] | null> {
-    const [kept, addedPaths] = await Promise.all([
-      this.worktrees.keptFiles(taskId),
-      this.documents.addedPaths(taskId),
-    ]);
+    const kept = await this.worktrees.keptFiles(taskId);
     if (kept === null) {
       return null;
     }
-    const added = new Set(addedPaths);
     const { taskFolder } = kept;
-    return kept.paths.filter((path) =>
-      taskFolder === null
-        ? added.has(path)
-        : this.shareable.isTaskDocument({ folder: taskFolder, added }, path),
-    );
+    return taskFolder === null
+      ? []
+      : kept.paths.filter((path) =>
+          this.shareable.isTaskDocument(taskFolder, path),
+        );
   }
 
   public readKept(input: DocumentSourceRead): Promise<Uint8Array | null> {
     return this.worktrees.readKeptDocument(input);
-  }
-
-  private async scopeOf(taskId: string): Promise<TaskDocumentScope | null> {
-    const [folder, added] = await Promise.all([
-      this.worktrees.taskFolderOf(taskId),
-      this.documents.addedPaths(taskId),
-    ]);
-    return folder === null ? null : { folder, added: new Set(added) };
   }
 }
