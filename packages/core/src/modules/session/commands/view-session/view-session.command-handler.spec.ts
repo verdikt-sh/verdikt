@@ -1,8 +1,10 @@
+import { ofType } from "@nestjs/cqrs";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { CreateSessionCommand } from "@repo/core/modules/session/commands/create-session/create-session.command";
 import { MarkSessionUnreadCommand } from "@repo/core/modules/session/commands/mark-session-unread/mark-session-unread.command";
 import { ViewSessionCommand } from "@repo/core/modules/session/commands/view-session/view-session.command";
+import { SessionViewedEvent } from "@repo/core/modules/session/domain/session/session-viewed.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import {
   bootTaskCreation,
@@ -101,5 +103,19 @@ describe("ViewSessionCommandHandler", () => {
     await replyEnded();
 
     await expect(statusOf()).resolves.toBe("unread");
+  });
+
+  it("announces the session the page shows, and nothing when it shows none", async () => {
+    const viewed: string[] = [];
+    const subscription = bed.events
+      .pipe(ofType(SessionViewedEvent))
+      .subscribe((event) => viewed.push(event.sessionId));
+
+    await view(SESSION);
+    await view(null);
+    await view(SESSION, true);
+    subscription.unsubscribe();
+
+    expect(viewed).toEqual([SESSION, SESSION]);
   });
 });

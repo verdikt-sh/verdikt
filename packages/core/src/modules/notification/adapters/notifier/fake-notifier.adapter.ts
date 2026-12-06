@@ -9,6 +9,8 @@ export class FakeNotifierAdapter implements NotifierPort {
 
   public settingsOpened = 0;
 
+  public readonly sessionsCleared: string[] = [];
+
   private known: NotificationPermission = "unknown";
 
   private answer: NotificationPermission = "allowed";
@@ -29,6 +31,11 @@ export class FakeNotifierAdapter implements NotifierPort {
 
   public openSystemSettings(): Promise<void> {
     this.settingsOpened += 1;
+    return Promise.resolve();
+  }
+
+  public clearSession(sessionId: string): Promise<void> {
+    this.sessionsCleared.push(sessionId);
     return Promise.resolve();
   }
 

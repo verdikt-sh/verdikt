@@ -34,4 +34,15 @@ export class NotificationDeliveryService {
       });
     }
   }
+
+  public async clearSession(sessionId: string): Promise<void> {
+    try {
+      await this.notifier.clearSession(sessionId);
+    } catch (error) {
+      this.logger.warn("the notifications of a session could not be cleared", {
+        sessionId,
+        err: error,
+      });
+    }
+  }
 }

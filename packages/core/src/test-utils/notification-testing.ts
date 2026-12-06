@@ -10,6 +10,7 @@ const SILENT_DELEGATES = {
   notify: () => Promise.resolve(),
   test: () => Promise.resolve("unknown" as const),
   openSystemSettings: () => Promise.resolve(),
+  clearSession: () => Promise.resolve(),
   permission: () => "unknown" as const,
 };
 

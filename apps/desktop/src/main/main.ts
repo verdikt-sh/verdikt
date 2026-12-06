@@ -355,6 +355,9 @@ function start(): void {
       supervisor.notificationTested(requestId, permission);
     });
   });
+  supervisor.onClearSessionNotifications((sessionId) => {
+    notifier.clearSession(sessionId);
+  });
   supervisor.onOpenNotificationSettings(() => {
     void notifier.openSystemSettings().catch((error: unknown) => {
       logger.warn("could not open the notification settings", { err: error });

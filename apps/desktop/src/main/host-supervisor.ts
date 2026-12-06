@@ -5,6 +5,7 @@ import {
   HOST_FATAL_REASON,
   HOST_FOLDER_PICKED,
   HOST_MIGRATING,
+  HOST_CLEAR_SESSION_NOTIFICATIONS,
   HOST_NOTIFICATION_PERMISSION,
   HOST_NOTIFICATION_TESTED,
   HOST_NOTIFY,
@@ -105,6 +106,7 @@ export class HostSupervisor {
   private readonly notifyListeners = listeners<Notification>();
   private readonly testNotificationListeners = listeners<string>();
   private readonly notificationSettingsListeners = listeners();
+  private readonly clearSessionListeners = listeners<string>();
   private readonly lostListeners = listeners();
   private readonly restartReadyListeners = listeners();
   private readonly exitListeners = listeners();
@@ -188,6 +190,12 @@ export class HostSupervisor {
 
   public onOpenNotificationSettings(listener: () => void): void {
     this.notificationSettingsListeners.add(listener);
+  }
+
+  public onClearSessionNotifications(
+    listener: (sessionId: string) => void,
+  ): void {
+    this.clearSessionListeners.add(listener);
   }
 
   public notificationTested(
@@ -295,6 +303,10 @@ export class HostSupervisor {
     }
     if (message.type === HOST_OPEN_NOTIFICATION_SETTINGS) {
       this.notificationSettingsListeners.fire();
+      return;
+    }
+    if (message.type === HOST_CLEAR_SESSION_NOTIFICATIONS) {
+      this.clearSessionListeners.fire(message.sessionId);
       return;
     }
     const spawnToReadyMs = control.ready();

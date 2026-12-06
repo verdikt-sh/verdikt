@@ -9,6 +9,7 @@ import { NotificationDeliveryService } from "@repo/core/modules/notification/ser
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
+import { SessionViewedEvent } from "@repo/core/modules/session/domain/session/session-viewed.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 
@@ -16,9 +17,15 @@ const UNTITLED_SESSION = "Session";
 
 type SessionCall = SessionReplyFinishedEvent | SessionInputNeededEvent;
 
-@EventsHandler(SessionReplyFinishedEvent, SessionInputNeededEvent)
+@EventsHandler(
+  SessionReplyFinishedEvent,
+  SessionInputNeededEvent,
+  SessionViewedEvent,
+)
 @Injectable()
-export class SessionNotificationService implements IEventHandler<SessionCall> {
+export class SessionNotificationService implements IEventHandler<
+  SessionCall | SessionViewedEvent
+> {
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -33,7 +40,11 @@ export class SessionNotificationService implements IEventHandler<SessionCall> {
     this.logger = logging.child({ context: "notification" });
   }
 
-  public async handle(event: SessionCall): Promise<void> {
+  public async handle(event: SessionCall | SessionViewedEvent): Promise<void> {
+    if (event instanceof SessionViewedEvent) {
+      await this.delivery.clearSession(event.sessionId);
+      return;
+    }
     try {
       await this.notify(event);
     } catch (error) {

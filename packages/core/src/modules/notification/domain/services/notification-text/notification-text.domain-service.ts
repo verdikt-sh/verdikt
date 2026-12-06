@@ -1,9 +1,30 @@
 import { Injectable } from "@nestjs/common";
 import type { Notification } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
 
-export const NOTIFICATION_BODY_LIMIT = 300;
+export const NOTIFICATION_BODY_LIMIT = 180;
+
+export const REPLY_WITHOUT_MESSAGE =
+  "The agent finished its reply without a message.";
 
 const ELLIPSIS = "…";
+const CODE_BLOCK = "[code]";
+const BULLET = "•";
+const WORD_CUT_SPAN = 40;
+
+const FENCE = /^\s*(?:`{3,}|~{3,})/u;
+const QUOTE_MARKS = /^\s{0,3}(?:>\s?)+/u;
+const HEADING_MARKS = /^\s{0,3}#{1,6}(?:\s+|$)/u;
+const LIST_MARKER = /^\s*(?:[-*+]|\d{1,9}[.)])\s+/u;
+const CODE_SPAN = /(`+[^`]*?`+)/u;
+const INLINE_RULES: readonly (readonly [RegExp, string])[] = [
+  [/!\[([^\]]*)\]\([^)]*\)/gu, "$1"],
+  [/\[([^\]]+)\]\([^)]*\)/gu, "$1"],
+  [/<((?:https?|mailto):[^>\s]+)>/gu, "$1"],
+  [/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/gu, "$2"],
+  [/(?<![\w*])\*(?=[^\s*])([^*]+?)(?<=[^\s*])\*(?![\w*])/gu, "$1"],
+  [/(?<![\w_])_(?=[^\s_])([^_]+?)(?<=[^\s_])_(?![\w_])/gu, "$1"],
+  [/~~(?=\S)(.+?)(?<=\S)~~/gu, "$1"],
+];
 
 export interface ReplyFinishedText {
   id: string;
@@ -39,11 +60,80 @@ export interface CommentText {
   sound: boolean;
 }
 
-function startOf(text: string): string {
-  const flat = text.replaceAll(/\s+/g, " ").trim();
-  return flat.length <= NOTIFICATION_BODY_LIMIT
-    ? flat
-    : `${flat.slice(0, NOTIFICATION_BODY_LIMIT - ELLIPSIS.length).trimEnd()}${ELLIPSIS}`;
+function inlinePlain(text: string): string {
+  return text
+    .split(CODE_SPAN)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part.replaceAll(/^`+|`+$/gu, "")
+        : INLINE_RULES.reduce(
+            (plain, [rule, kept]) => plain.replaceAll(rule, kept),
+            part,
+          ),
+    )
+    .join("");
+}
+
+function linePlain(line: string): string {
+  const unquoted = line.replace(QUOTE_MARKS, "").replace(HEADING_MARKS, "");
+  const item = LIST_MARKER.exec(unquoted);
+  return item === null
+    ? inlinePlain(unquoted)
+    : `${BULLET} ${inlinePlain(unquoted.slice(item[0].length))}`;
+}
+
+function plainTextOf(markdown: string): string {
+  const lines: string[] = [];
+  let inCode = false;
+  for (const line of markdown.split(/\r?\n/u)) {
+    if (FENCE.test(line)) {
+      if (!inCode) {
+        lines.push(CODE_BLOCK);
+      }
+      inCode = !inCode;
+    } else if (!inCode) {
+      lines.push(linePlain(line));
+    }
+  }
+  return flatten(lines.join(" "));
+}
+
+function startOf(flat: string): string {
+  if (flat.length <= NOTIFICATION_BODY_LIMIT) {
+    return flat;
+  }
+  const room = NOTIFICATION_BODY_LIMIT - ELLIPSIS.length;
+  const space = flat.lastIndexOf(" ", room);
+  const cut = space > room - WORD_CUT_SPAN ? space : room;
+  return `${flat.slice(0, cut).trimEnd()}${ELLIPSIS}`;
+}
+
+function flatten(text: string): string {
+  return text.replaceAll(/\s+/gu, " ").trim();
+}
+
+function sameName(a: string, b: string): boolean {
+  return (
+    a.trim().localeCompare(b.trim(), undefined, { sensitivity: "accent" }) === 0
+  );
+}
+
+function inTask(task: string): string {
+  return task.trim() === "" ? "" : `in ${task.trim()}`;
+}
+
+function whatHappens({
+  happens,
+  task,
+  session,
+}: {
+  happens: string;
+  task: string;
+  session: string;
+}): string {
+  return sameName(task, session) || inTask(task) === ""
+    ? happens
+    : `${happens} · ${inTask(task)}`;
 }
 
 function documentOf(path: string): string {
@@ -53,12 +143,17 @@ function documentOf(path: string): string {
 @Injectable()
 export class NotificationTextDomainService {
   public replyFinished(text: ReplyFinishedText): Notification {
+    const body = startOf(plainTextOf(text.lastMessage ?? ""));
     return {
       id: text.id,
       kind: "reply-finished",
-      title: `${text.session} finished`,
-      subtitle: text.task,
-      body: startOf(text.lastMessage ?? ""),
+      title: text.session,
+      subtitle: whatHappens({
+        happens: "Finished",
+        task: text.task,
+        session: text.session,
+      }),
+      body: body === "" ? REPLY_WITHOUT_MESSAGE : body,
       target: {
         kind: "session",
         taskId: text.taskId,
@@ -72,10 +167,20 @@ export class NotificationTextDomainService {
     return {
       id: text.id,
       kind: "needs-you",
-      title: `${text.session} needs your ${text.ask}`,
-      subtitle:
-        text.task === "" ? text.session : `${text.task} · ${text.session}`,
-      body: startOf(text.request),
+      title: text.session,
+      subtitle: whatHappens({
+        happens:
+          text.ask === "permission"
+            ? "Needs your permission"
+            : "Has a question",
+        task: text.task,
+        session: text.session,
+      }),
+      body: startOf(
+        text.ask === "permission"
+          ? flatten(text.request)
+          : plainTextOf(text.request),
+      ),
       target: {
         kind: "session",
         taskId: text.taskId,
@@ -91,8 +196,8 @@ export class NotificationTextDomainService {
       id: `comment:${text.commentId}`,
       kind: "comment",
       title: `${text.author} ${verb} ${documentOf(text.path)}`,
-      subtitle: text.task,
-      body: startOf(text.body),
+      subtitle: inTask(text.task),
+      body: startOf(plainTextOf(text.body)),
       target: {
         kind: "thread",
         taskId: text.taskId,

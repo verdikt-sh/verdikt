@@ -35,7 +35,10 @@ export type ShownNotification = {
     listener: (event: unknown, error: string) => void,
   ): unknown;
   show(): void;
+  close(): void;
 };
+
+type SessionShown = { shown: ShownNotification; kind: Notification["kind"] };
 
 type NotifierWindow = {
   isFocused(): boolean;
@@ -65,6 +68,7 @@ export type NotifierOptions = {
 export class Notifier {
   private readonly holding = new Set<ShownNotification>();
   private readonly seen = new Set<string>();
+  private readonly bySession = new Map<string, SessionShown>();
   private known: NotificationPermission;
   private lastSoundAt: number | null = null;
 
@@ -77,7 +81,6 @@ export class Notifier {
       return;
     }
     this.remember(notification.id);
-    const sounded = { ...notification, sound: this.sounds(notification) };
     const window = this.options.window();
     if (
       window !== null &&
@@ -85,18 +88,33 @@ export class Notifier {
       window.isVisible() &&
       !window.isMinimized()
     ) {
-      window.webContents.send(NOTIFICATION_MESSAGE, sounded);
+      window.webContents.send(NOTIFICATION_MESSAGE, {
+        ...notification,
+        sound: this.sounds(notification),
+      });
       return;
     }
-    this.show(
-      {
-        title: sounded.title,
-        subtitle: sounded.subtitle,
-        body: sounded.body,
-        silent: !sounded.sound,
-      },
-      sounded.target,
-    );
+    const { target } = notification;
+    if (target.kind !== "session") {
+      this.show(this.systemOptions(notification), target);
+      return;
+    }
+    const held = this.bySession.get(target.sessionId) ?? null;
+    if (held !== null && outranks(held.kind, notification.kind)) {
+      return;
+    }
+    this.clearSession(target.sessionId);
+    const shown = this.show(this.systemOptions(notification), target);
+    this.bySession.set(target.sessionId, { shown, kind: notification.kind });
+  }
+
+  public clearSession(sessionId: string): void {
+    const held = this.bySession.get(sessionId) ?? null;
+    if (held === null) {
+      return;
+    }
+    this.forget(held.shown);
+    held.shown.close();
   }
 
   public test(): Promise<NotificationPermission> {
@@ -142,6 +160,24 @@ export class Notifier {
     );
   }
 
+  private systemOptions(notification: Notification): ShownNotificationOptions {
+    return {
+      title: notification.title,
+      subtitle: notification.subtitle,
+      body: notification.body,
+      silent: !this.sounds(notification),
+    };
+  }
+
+  private forget(shown: ShownNotification): void {
+    this.holding.delete(shown);
+    for (const [sessionId, held] of this.bySession) {
+      if (held.shown === shown) {
+        this.bySession.delete(sessionId);
+      }
+    }
+  }
+
   private show(
     options: ShownNotificationOptions,
     target: NotificationTarget | null,
@@ -154,18 +190,18 @@ export class Notifier {
       this.learn("allowed");
     });
     shown.on("failed", (_event, error) => {
-      this.holding.delete(shown);
+      this.forget(shown);
       this.options.logger.warn("the system did not show a notification", {
         error,
       });
       this.learn("blocked");
     });
     shown.on("click", () => {
-      this.holding.delete(shown);
+      this.forget(shown);
       this.options.open(target);
     });
     shown.on("close", () => {
-      this.holding.delete(shown);
+      this.forget(shown);
     });
     shown.show();
     return shown;
@@ -213,6 +249,13 @@ export class Notifier {
       }
     }
   }
+}
+
+function outranks(
+  held: Notification["kind"],
+  incoming: Notification["kind"],
+): boolean {
+  return held === "needs-you" && incoming === "reply-finished";
 }
 
 function withoutSubtitle(

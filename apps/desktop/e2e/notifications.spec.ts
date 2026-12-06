@@ -12,7 +12,8 @@ import { comeBackToTheApp, typeHook } from "./session-status-screen.js";
 import { expectTerminalText } from "./terminal-screen.js";
 
 const TITLE = "Fix the login";
-const ANSWER = "I changed the redirect after sign-in.";
+const ANSWER = "I changed the **redirect** after sign-in.";
+const PLAIN_ANSWER = "I changed the redirect after sign-in.";
 const SHOWN = "__verdiktShownNotifications";
 
 type Shown = {
@@ -68,7 +69,7 @@ function clickSystemNotification(
   );
 }
 
-test("a finished reply shows one system notification, whose click opens that exact session", async () => {
+test("a finished reply shows one system notification in plain text, whose click opens that exact session", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
     await catchSystemNotifications(app);
@@ -88,15 +89,15 @@ test("a finished reply shows one system notification, whose click opens that exa
       .toEqual([
         process.platform === "darwin"
           ? {
-              title: `${TITLE} finished`,
-              subtitle: TITLE,
-              body: ANSWER,
+              title: TITLE,
+              subtitle: "Finished",
+              body: PLAIN_ANSWER,
               silent: false,
             }
           : {
-              title: `${TITLE} finished`,
+              title: TITLE,
               subtitle: "",
-              body: `${TITLE}\n${ANSWER}`,
+              body: `Finished\n${PLAIN_ANSWER}`,
               silent: false,
             },
       ]);

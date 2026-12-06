@@ -29,6 +29,8 @@ export const HOST_NOTIFICATION_PERMISSION =
   "verdikt:host:notification-permission";
 export const HOST_OPEN_NOTIFICATION_SETTINGS =
   "verdikt:host:open-notification-settings";
+export const HOST_CLEAR_SESSION_NOTIFICATIONS =
+  "verdikt:host:clear-session-notifications";
 
 export const HOST_SERVICE = "host";
 
@@ -120,6 +122,11 @@ export type NotificationTestedMessage = {
   permission: NotificationPermission;
 };
 
+export type ClearSessionNotificationsMessage = {
+  type: typeof HOST_CLEAR_SESSION_NOTIFICATIONS;
+  sessionId: string;
+};
+
 export type NotificationPermissionMessage = {
   type: typeof HOST_NOTIFICATION_PERMISSION;
   permission: NotificationPermission;
@@ -145,7 +152,8 @@ export type HostToParentMessage =
   | PickFolderMessage
   | NotifyMessage
   | TestNotificationMessage
-  | { type: typeof HOST_OPEN_NOTIFICATION_SETTINGS };
+  | { type: typeof HOST_OPEN_NOTIFICATION_SETTINGS }
+  | ClearSessionNotificationsMessage;
 
 export function messageType(value: unknown): unknown {
   return typeof value === "object" && value !== null
@@ -229,6 +237,10 @@ export function isHostToParentMessage(
   }
   if (type === HOST_TEST_NOTIFICATION) {
     return isRequestId(field(value, "requestId"));
+  }
+  if (type === HOST_CLEAR_SESSION_NOTIFICATIONS) {
+    const sessionId = field(value, "sessionId");
+    return typeof sessionId === "string" && sessionId !== "";
   }
   return (
     type === HOST_READY ||

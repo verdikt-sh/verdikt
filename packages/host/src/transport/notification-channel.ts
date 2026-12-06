@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  HOST_CLEAR_SESSION_NOTIFICATIONS,
   HOST_NOTIFY,
   HOST_OPEN_NOTIFICATION_SETTINGS,
   HOST_TEST_NOTIFICATION,
@@ -18,7 +19,8 @@ type NotificationMessage = Extract<
     type:
       | typeof HOST_NOTIFY
       | typeof HOST_TEST_NOTIFICATION
-      | typeof HOST_OPEN_NOTIFICATION_SETTINGS;
+      | typeof HOST_OPEN_NOTIFICATION_SETTINGS
+      | typeof HOST_CLEAR_SESSION_NOTIFICATIONS;
   }
 >;
 
@@ -71,6 +73,13 @@ export class NotificationChannel {
   public openSystemSettings(): Promise<void> {
     if (!this.lost) {
       this.send({ type: HOST_OPEN_NOTIFICATION_SETTINGS });
+    }
+    return Promise.resolve();
+  }
+
+  public clearSession(sessionId: string): Promise<void> {
+    if (!this.lost) {
+      this.send({ type: HOST_CLEAR_SESSION_NOTIFICATIONS, sessionId });
     }
     return Promise.resolve();
   }
