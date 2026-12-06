@@ -86,6 +86,7 @@ describe("ListFlowGroupsQuery", () => {
         repoPath: FLOW_BED_ROOT,
         stepCount: 2,
         chain: ["research", "open-pr"],
+        extension: ".yaml",
         launchable: false,
         problem: "Step 2 calls /open-pr, a skill this repo does not have.",
       },
@@ -101,6 +102,54 @@ describe("ListFlowGroupsQuery", () => {
       launchable: false,
       problem: 'Step 2 has an unknown type, "bash".',
     });
+  });
+
+  it("lists a flow of a .yml file with its extension, and each flow that is not launchable with its flow problem and, for a problem of its file, no chain", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "ship",
+        text: "steps:\n  - skill: research\n",
+        extension: ".yml",
+      },
+      { name: "review", text: "steps: []\n" },
+      { name: "review", text: "steps: []\n", extension: ".yml" },
+      { name: "my flow", text: "steps:\n  - skill: research\n" },
+      { name: "typo", text: "effort: high\nstpes:\n  - skill: research\n" },
+    ]);
+
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+
+    expect(
+      groups
+        .find((group) => group.repoPath === FLOW_BED_ROOT)
+        ?.flows.map(({ name, extension, chain, problem }) => ({
+          name,
+          extension,
+          chain,
+          problem,
+        })),
+    ).toEqual([
+      {
+        name: "my flow",
+        extension: ".yaml",
+        chain: [],
+        problem:
+          "The name has a space and cannot be typed after /. Rename the file, for instance my-flow.yaml.",
+      },
+      {
+        name: "review",
+        extension: ".yaml",
+        chain: [],
+        problem: "Both review.yaml and review.yml exist. Keep one.",
+      },
+      { name: "ship", extension: ".yml", chain: ["research"], problem: null },
+      {
+        name: "typo",
+        extension: ".yaml",
+        chain: [],
+        problem: "Line 2: unknown key stpes. Did you mean steps?",
+      },
+    ]);
   });
 
   it("gives no group when no flow is anywhere", async () => {
@@ -166,6 +215,7 @@ describe("ListFlowGroupsQuery with the organisation plugin", () => {
         repoPath: null,
         stepCount: 1,
         chain: ["northwind:review"],
+        extension: ".yaml",
         launchable: true,
         problem: null,
       },

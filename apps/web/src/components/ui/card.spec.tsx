@@ -8,6 +8,7 @@ it.each<[string, ComponentProps<typeof Card>, "ring" | "border" | "dashed"]>([
   ["the default tone", {}, "ring"],
   ["the warning tone", { tone: "warning" }, "ring"],
   ["the info tone", { tone: "info" }, "ring"],
+  ["the destructive tone", { tone: "destructive" }, "ring"],
   ["the code tone", { tone: "code" }, "border"],
   ["the code tone asked for a ring", { tone: "code", edge: "ring" }, "ring"],
   ["the default tone asked for a border", { edge: "border" }, "border"],

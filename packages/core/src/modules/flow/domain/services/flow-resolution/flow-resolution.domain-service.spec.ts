@@ -1,6 +1,7 @@
 import type {
   FlowDefinition,
   FlowFile,
+  FlowProblem,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { describe, expect, it } from "vitest";
@@ -24,7 +25,15 @@ function definition(...skills: string[]): FlowDefinition {
 }
 
 function file(name: string, flow: FlowDefinition): FlowFile {
-  return { name, definition: flow, problem: null };
+  return { name, file: `${name}.yaml`, definition: flow, problem: null };
+}
+
+function reason(text: string): FlowProblem {
+  return { reason: text, cause: null, place: null, step: null };
+}
+
+function stepReason(text: string, step: number): FlowProblem {
+  return { reason: text, cause: null, place: null, step };
 }
 
 const resolution = new FlowResolutionDomainService();
@@ -70,11 +79,13 @@ describe("FlowResolutionDomainService", () => {
     expect(flows).toEqual([
       {
         ref: { level: "personal", repoPath: null, name: "audit" },
+        file: "audit.yaml",
         definition: definition("review"),
         problem: null,
       },
       {
         ref: { level: "project", repoPath: REPO, name: "ship" },
+        file: "ship.yaml",
         definition: definition("research", "implement"),
         problem: null,
       },
@@ -100,8 +111,8 @@ describe("FlowResolutionDomainService", () => {
       ["research"],
     );
 
-    expect(flow?.problem).toBe(
-      "Step 2 calls /deploy, a skill this repo does not have.",
+    expect(flow?.problem).toEqual(
+      stepReason("Step 2 calls /deploy, a skill this repo does not have.", 1),
     );
   });
 
@@ -120,22 +131,74 @@ describe("FlowResolutionDomainService", () => {
     );
 
     expect(flow?.ref.name).toBe("ship");
-    expect(flow?.problem).toBe('Step 2 has an unknown type, "bash".');
+    expect(flow?.problem).toEqual(
+      stepReason('Step 2 has an unknown type, "bash".', 1),
+    );
   });
 
   it("makes a flow with no step, or a file that could not be read, not launchable", () => {
     const flows = project(
       [
         file("empty", definition()),
-        { name: "broken", definition: null, problem: "The YAML is not valid." },
+        {
+          name: "broken",
+          file: "broken.yaml",
+          definition: null,
+          problem: reason("The YAML is not valid."),
+        },
       ],
       [],
     );
 
     expect(flows.map(({ ref, problem }) => [ref.name, problem])).toEqual([
-      ["broken", "The YAML is not valid."],
-      ["empty", "The flow has no step."],
+      ["broken", reason("The YAML is not valid.")],
+      ["empty", reason("The flow has no step.")],
     ]);
+  });
+
+  it("reads a flow from its .yml file like one from a .yaml file", () => {
+    const [flow] = project(
+      [{ ...file("ship", definition("research")), file: "ship.yml" }],
+      ["research"],
+    );
+
+    expect(flow).toMatchObject({
+      ref: { name: "ship" },
+      file: "ship.yml",
+      problem: null,
+    });
+  });
+
+  it("makes a flow with both a .yaml and a .yml file not launchable, naming both, and opens the .yaml one", () => {
+    const flows = project(
+      [
+        { ...file("review", definition("research")), file: "review.yml" },
+        file("review", definition("research")),
+      ],
+      ["research"],
+    );
+
+    expect(flows).toEqual([
+      {
+        ref: { level: "project", repoPath: REPO, name: "review" },
+        file: "review.yaml",
+        definition: null,
+        problem: reason("Both `review.yaml` and `review.yml` exist. Keep one."),
+      },
+    ]);
+  });
+
+  it("makes a flow whose name has a space not launchable, with a name it could take", () => {
+    const [flow] = project(
+      [{ ...file("my  flow", definition("research")), file: "my  flow.yml" }],
+      ["research"],
+    );
+
+    expect(flow?.problem).toEqual(
+      reason(
+        "The name has a space and cannot be typed after /. Rename the file, for instance `my-flow.yml`.",
+      ),
+    );
   });
 
   it("lists the organisation flows under the plugin's namespace, launchable with the organisation skills", () => {
@@ -153,11 +216,13 @@ describe("FlowResolutionDomainService", () => {
     expect(flows).toEqual([
       {
         ref: { level: "organisation", repoPath: null, name: "northwind:ship" },
+        file: "ship.yaml",
         definition: definition("northwind:review"),
         problem: null,
       },
       {
         ref: { level: "project", repoPath: REPO, name: "ship" },
+        file: "ship.yaml",
         definition: definition("research", "northwind:review"),
         problem: null,
       },
@@ -170,8 +235,11 @@ describe("FlowResolutionDomainService", () => {
       ["northwind:review"],
     );
 
-    expect(flow?.problem).toBe(
-      "Step 2 calls /research, a skill the organisation plugin does not have.",
+    expect(flow?.problem).toEqual(
+      stepReason(
+        "Step 2 calls /research, a skill the organisation plugin does not have.",
+        1,
+      ),
     );
   });
 });

@@ -45,8 +45,12 @@ function flow(
 ): Flow {
   return {
     ref: { level: "project", repoPath: "/code/platform", name },
+    file: `${name}.yaml`,
     definition,
-    problem,
+    problem:
+      problem === null
+        ? null
+        : { reason: problem, cause: null, place: null, step: 1 },
   };
 }
 

@@ -47,15 +47,35 @@ export interface FlowDefinition extends FlowDefaults {
   steps: Step[];
 }
 
-export interface FlowFileRef {
-  folder: string;
-  name: string;
+export interface SourceMark {
+  start: number;
+  end: number;
+}
+
+export interface SourceLine {
+  number: number;
+  text: string;
+  mark: SourceMark | null;
+}
+
+export interface ProblemPlace {
+  line: number;
+  column: number | null;
+  excerpt: SourceLine[];
+}
+
+export interface FlowProblem {
+  reason: string;
+  cause: string | null;
+  place: ProblemPlace | null;
+  step: number | null;
 }
 
 export interface FlowFile {
   name: string;
+  file: string;
   definition: FlowDefinition | null;
-  problem: string | null;
+  problem: FlowProblem | null;
 }
 
 export interface FlowRef {
@@ -66,8 +86,9 @@ export interface FlowRef {
 
 export interface Flow {
   ref: FlowRef;
+  file: string;
   definition: FlowDefinition | null;
-  problem: string | null;
+  problem: FlowProblem | null;
 }
 
 export interface FlowChoices {

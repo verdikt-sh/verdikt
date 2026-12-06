@@ -1,4 +1,10 @@
-import type { FlowDetail, FlowGroups, FlowOpened, OpenInList } from "@repo/sdk";
+import type {
+  FlowDetail,
+  FlowEntry,
+  FlowGroups,
+  FlowOpened,
+  OpenInList,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -68,10 +74,25 @@ const ORGANISATION_GROUP: FlowGroups["groups"][number] = {
       repoPath: null,
       stepCount: 1,
       chain: ["northwind:review"],
+      extension: ".yaml",
       launchable: true,
       problem: null,
     },
   ],
+};
+
+const SHIP_ENTRY: FlowEntry = {
+  id: SHIP_ID,
+  token: "/ship",
+  name: "ship",
+  description: "Research then build.",
+  level: "project",
+  repoPath: ROOT,
+  stepCount: 2,
+  chain: ["research", "implement"],
+  extension: ".yaml",
+  launchable: true,
+  problem: null,
 };
 
 const GROUPS: FlowGroups = {
@@ -81,20 +102,7 @@ const GROUPS: FlowGroups = {
       repoPath: ROOT,
       label: "platform",
       path: ".verdikt/flows/",
-      flows: [
-        {
-          id: SHIP_ID,
-          token: "/ship",
-          name: "ship",
-          description: "Research then build.",
-          level: "project",
-          repoPath: ROOT,
-          stepCount: 2,
-          chain: ["research", "implement"],
-          launchable: true,
-          problem: null,
-        },
-      ],
+      flows: [SHIP_ENTRY],
     },
     {
       kind: "personal",
@@ -111,6 +119,7 @@ const GROUPS: FlowGroups = {
           repoPath: null,
           stepCount: 1,
           chain: ["deploy"],
+          extension: ".yaml",
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
         },
@@ -133,6 +142,7 @@ const SHIP: FlowDetail = {
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
   defaults: { model: null, effort: "high", permissions: "default" },
+  problemDetail: null,
   steps: [
     {
       skill: "research",
@@ -334,6 +344,144 @@ it("edits a flow of a repo hosted on GitHub there, and offers no editor", async 
     screen.queryByRole("button", { name: /^Open in/u }),
   ).not.toBeInTheDocument();
   expect(host.open).not.toHaveBeenCalled();
+});
+
+it("marks a flow written in a .yml file, and shows the flow problem of each flow that is not launchable in red", async () => {
+  host.groups.mockResolvedValue({
+    groups: [
+      {
+        kind: "project",
+        repoPath: ROOT,
+        label: "platform",
+        path: ".verdikt/flows/",
+        flows: [
+          { ...SHIP_ENTRY, extension: ".yml" },
+          {
+            ...SHIP_ENTRY,
+            id: `project:${ROOT}:typo`,
+            token: "/typo",
+            name: "typo",
+            description: null,
+            stepCount: 0,
+            chain: [],
+            launchable: false,
+            problem: "Line 3: unknown key stpes. Did you mean steps?",
+          },
+        ],
+      },
+    ],
+  });
+  renderAt("/flows");
+
+  const platformRegion = await screen.findByRole("region", {
+    name: /^platform/u,
+  });
+  const [ship, typo] = within(platformRegion).getAllByRole("link");
+  expect(ship).toHaveTextContent("/ship.ymlResearch then build.");
+  expect(
+    within(typo ?? document.body).getByText(
+      "Line 3: unknown key stpes. Did you mean steps?",
+    ),
+  ).toHaveClass("text-destructive");
+});
+
+it("shows the flow problem of a file the format refuses, with its file, line and excerpt, instead of its defaults and steps", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    launchable: false,
+    problem: "Line 3: unknown key stpes. Did you mean steps?",
+    defaults: { model: null, effort: null, permissions: null },
+    steps: [],
+    problemDetail: {
+      reason: "Unknown key `stpes`. Did you mean `steps`?",
+      file: "ship.yaml",
+      place: {
+        line: 3,
+        column: null,
+        excerpt: [
+          { number: 1, text: "description: Research then build.", mark: null },
+          { number: 2, text: "effort: high", mark: null },
+          { number: 3, text: "stpes:", mark: { start: 0, end: 5 } },
+          { number: 4, text: "  - skill: research", mark: null },
+        ],
+      },
+    },
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  const problem = await screen.findByRole("region", { name: "Problem" });
+  expect(problem).toHaveTextContent(
+    "Unknown key stpes. Did you mean steps?ship.yaml · line 3",
+  );
+  expect(
+    within(problem).getByText("stpes", { selector: "code" }),
+  ).toBeVisible();
+  const lines = within(problem).getByRole("list", {
+    name: "Lines of ship.yaml",
+  });
+  expect(within(lines).getAllByRole("listitem")).toHaveLength(4);
+  expect(within(lines).getAllByRole("listitem")[2]).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  expect(problem).toHaveTextContent(
+    "Fix the file: the steps come back on their own.",
+  );
+  expect(screen.queryByRole("list", { name: "Steps" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Default for every step")).not.toBeInTheDocument();
+  expect(
+    await screen.findByRole("button", { name: "Open in Zed" }),
+  ).toBeVisible();
+});
+
+it("shows the column of a YAML error", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    steps: [],
+    problemDetail: {
+      reason:
+        "The YAML is not valid: nested mappings are not allowed in compact mappings.",
+      file: "ship.yaml",
+      place: {
+        line: 4,
+        column: 17,
+        excerpt: [
+          {
+            number: 4,
+            text: "    transition: waits: true",
+            mark: { start: 16, end: 27 },
+          },
+        ],
+      },
+    },
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  expect(
+    await screen.findByText("ship.yaml · line 4, column 17"),
+  ).toBeVisible();
+});
+
+it("names only the file of a flow problem that has no line, with no lines to show", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    launchable: false,
+    steps: [],
+    problemDetail: {
+      reason: "Both `ship.yaml` and `ship.yml` exist. Keep one.",
+      file: "ship.yaml",
+      place: null,
+    },
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  const problem = await screen.findByRole("region", { name: "Problem" });
+  expect(problem).toHaveTextContent(
+    "Both ship.yaml and ship.yml exist. Keep one.ship.yamlFix the file",
+  );
+  expect(
+    within(problem).queryByRole("list", { name: "Lines of ship.yaml" }),
+  ).not.toBeInTheDocument();
 });
 
 it("says the flow is gone when no flow has its id", async () => {
