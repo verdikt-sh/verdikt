@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796591991137,
+  "lastUpdate": 1796595919037,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -22714,6 +22714,480 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 420.79703400000017,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ac464143748c18015406178b48e3e8dc1b3f291e",
+          "message": "fix(flow): a flow file may end in .yml and its flow problem shows where in the file it lies (#177)\n\nCloses #166\n\n## Summary\n\n**Before**: a flow file named `ship.yml` was never read, a misspelt key\nsuch as `stpes` was dropped silently and left a flow with \"The flow has\nno step.\", and a file the YAML parser refused showed only \"The YAML is\nnot valid.\" with no line. The flow's page still showed empty defaults\nand steps.\n**After**: `.yaml` and `.yml` are both read (a `.yml` flow carries a\n`.yml` badge in the list). Each flow with a problem shows one red line\nin the list (\"Line 3: unknown key stpes. Did you mean steps?\"), and its\npage shows a **Problem** card in place of the defaults and steps: the\nreason, the file and line, the lines around it with the faulty part\nmarked, and \"Fix the file: the steps come back on their own.\" Open in\nstays in the header.\n\n## Screenshots\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Flow list, light | ![Before: flow list,\nlight](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-before-list-light.png?raw=true)\n| ![After: flow list,\nlight](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-after-list-light.png?raw=true)\n|\n| Misspelt key `stpes`, light | ![Before: misspelt key,\nlight](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-before-typo-light.png?raw=true)\n| ![After: misspelt key,\nlight](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-after-typo-light.png?raw=true)\n|\n| YAML the parser refuses, light | ![Before: YAML error,\nlight](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-before-broken-light.png?raw=true)\n| ![After: YAML error,\nlight](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-after-broken-light.png?raw=true)\n|\n| Name with a space, light | ![Before: name with a space,\nlight](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-before-my-flow-light.png?raw=true)\n| ![After: name with a space,\nlight](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-after-my-flow-light.png?raw=true)\n|\n| Both `review.yaml` and `review.yml`, light | ![Before: two files,\nlight](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-before-review-light.png?raw=true)\n| ![After: two files,\nlight](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-after-review-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Flow list, dark | ![Before: flow list,\ndark](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-before-list-dark.png?raw=true)\n| ![After: flow list,\ndark](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-after-list-dark.png?raw=true)\n|\n| Misspelt key `stpes`, dark | ![Before: misspelt key,\ndark](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-before-typo-dark.png?raw=true)\n| ![After: misspelt key,\ndark](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-after-typo-dark.png?raw=true)\n|\n| YAML the parser refuses, dark | ![Before: YAML error,\ndark](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-before-broken-dark.png?raw=true)\n| ![After: YAML error,\ndark](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-after-broken-dark.png?raw=true)\n|\n| Name with a space, dark | ![Before: name with a space,\ndark](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-before-my-flow-dark.png?raw=true)\n| ![After: name with a space,\ndark](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-after-my-flow-dark.png?raw=true)\n|\n| Both `review.yaml` and `review.yml`, dark | ![Before: two files,\ndark](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-before-review-dark.png?raw=true)\n| ![After: two files,\ndark](https://github.com/verdikt-sh/verdikt/blob/64604aa2528629f13e54495060fea84c00c57e1b/flows-after-review-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 11 files, ~670 lines, top to bottom.** The tests and the\nplumbing (DTOs, mapper, adapters, docs) are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`docs/adr/0165-a-flow-file-may-end-in-yml-and-its-flow-problem-says-where-it-lies.md`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-7d66fd374ef53e5c3d7879dae558c505eabbf0cc0586b6d76de6260a2fe707f1)**\n| +17 −0 | The decision: both extensions, closed maps, a flow problem\nwith a place |\n| 🟡 |\n**[`core/flow/domain/flow/flow.types.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-8fc3ac19736d7fb6266218c95337641762106a650d5ee6eac7e14d16262d4125)**\n| +26 −5 | `FlowProblem` becomes an object: reason, cause, place, step |\n| 🟢 |\n**[`core/flow/domain/flow-problem/flow-problem.vo.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-b1e151e3279fa2e3fa93d7f20a9d154e2d20bcfc4822603f7046c52ba78987f4)**\n| +59 −0 | The reasons it builds, its one-line summary, file or step\nproblem |\n| 🟢 |\n**[`core/flow/domain/flow-file-name/flow-file-name.vo.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-0ab64a46c51a3519453b327ebb04f3895e2cc11ab1f84fcd388e571e0c64b11a)**\n| +32 −0 | Extension and flow name of a file in a flow folder |\n| 🟡 |\n**[`core/flow/adapters/flow-disk/flow-disk.schema.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-a018dfed1792c2b711433e9d7f70e33bbdf62b9664e4e5839927e76007637d99)**\n| +215 −21 | Closed maps, unknown key with a suggestion, line, column\nand excerpt |\n| 🟡 |\n**[`core/flow/domain/services/flow-resolution/flow-resolution.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-008267f6870abe72cfe314be68e372d8c071e43127e881a5670d8e88dea63ed9)**\n| +57 −6 | One file per name, name with a space, step problems carry\ntheir step |\n| 🟡 |\n**[`core/flow/services/flow-catalog/flow-catalog.service.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-5d116bb61cb54cc138337539f89a3ab09cec1026ca96f2f8336e4d2d93c70652)**\n| +47 −26 | Problem detail for a file problem, extension, no chain for a\nfile problem |\n| 🟡 |\n**[`packages/sdk/src/flow.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-f5d943257dee417484b3db3d9d8fd546a82ec01e072de3569dc5572dcd6cb9f4)**\n| +31 −0 | `extension` on a list row, `problemDetail` with its place on\nthe detail |\n| 🟢 |\n**[`apps/web/src/features/flows/components/flow-problem.tsx`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-66b589ee56592fb8471e87e14a32dd1c0f2257eb558056df974f29f28d6e0f10)**\n| +108 −0 | The Problem card: reason, file and line, marked excerpt,\nfooter |\n| 🟡 |\n**[`apps/web/src/features/flows/flow-detail.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-2d51b66fcda070c3cb74176fd23ca33932e8e50ebadc48892b8a729beabe4bae)**\n| +9 −2 | The card replaces defaults and steps for a file problem |\n| 🟡 |\n**[`apps/web/src/features/flows/components/flow-row.tsx`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-1837a4e4e4e31e16b4e32e01854fefdba60f0086c5b952a0cfbfa3bb6a5b07ea)**\n| +6 −1 | The `.yml` badge |\n\n<sub>`core/flow/` is `packages/core/src/modules/flow/` · 🟢 added · 🟡\nmodified · 🔴 deleted</sub>\n\n<details><summary>Tests: 10 files, +611 −37</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`core/flow/adapters/flow-disk/flow-disk-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-e5cc647e26df4a5330a8e877066d27076808ebb222b229a4b06d79b94d12178d)\n| +160 −12 | Both adapters read `.yml`, refuse unknown keys with a\nsuggestion, place YAML errors with line, column and excerpt |\n| 🟢 |\n[`core/flow/domain/flow-problem/flow-problem.vo.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-d8543a3984033307ad728bc4f0c776490ad4d984ce704d1d563250f520e912be)\n| +46 −0 | The list's one-line summary and the full reason |\n| 🟢 |\n[`core/flow/domain/flow-file-name/flow-file-name.vo.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-142303616a19b9ad86d896a007d3ab149288719544b16c645b9195436153690f)\n| +14 −0 | Extension and flow name, `.yaml` alone is no flow |\n| 🟡 |\n[`core/flow/domain/services/flow-resolution/flow-resolution.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-408cf7ab3045c3a9024f3240352f1258643d2ea723a0393713c81cd7f521ada2)\n| +77 −9 | Two files of one name, a name with a space, a step problem on\nits step |\n| 🟡 |\n[`core/flow/domain/services/flow-expansion/flow-expansion.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-82fc898cdb794b02dbb8ed407b41390be543b70d041a76c935fd78ac4d9601b3)\n| +5 −1 | Fixture follows the new `FlowProblem` shape |\n| 🟡 |\n[`core/flow/queries/get-flow/get-flow.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-01469996fa4f88700b56cc4ed5fff5921dd0cfedf67c4419b4432e79e5bf120d)\n| +87 −0 | The detail's problem with its place, and with none |\n| 🟡 |\n[`core/flow/queries/list-flow-groups/list-flow-groups.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-d402823f453dfa96970c6f60ee3bd00aae99f53ba2e7d1a7de264596c279f3cb)\n| +50 −0 | Extension, the summary line, no chain for a file problem |\n| 🟡 |\n[`core/flow/services/flow-folder-watch/flow-folder-watch.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-4eb2bfd6e773c890eeb8739b99ecbccdda6bae3f14feab902ce1d3bd69873308)\n| +8 −0 | A `.yml` file refreshes the list |\n| 🟡 |\n[`apps/web/src/features/flows/components/flows.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-9d58f930a33bdb6047eb99532433fc705841b59ed3f191d34496827c805bf6dc)\n| +163 −15 | Red line in the list, `.yml` badge, Problem card with\nmarked excerpt, file alone with no place |\n| 🟡 |\n[`apps/web/src/components/ui/card.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-bcfe15cc01531fffe989ffbc1768bf78ad2dcdd4ddc519a8dc88679f9467374c)\n| +1 −0 | The destructive tone of the card |\n\n</details>\n\n<details><summary>Plumbing: 13 files, +102 −35</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`core/flow/domain/flow/flow.catalog.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-98e857128dd1ca28a4d6182e77536a877377a2dbf3ac771b0a49329a915763da)\n| +11 −1 | Both extensions, excerpt size, fixed reasons |\n| 🟡 |\n[`core/flow/adapters/flow-disk/fs-flow-disk.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-35976d3c29e246c7d9782811e26485fcbe38963f181fc6ffa86ad0df41959427)\n| +16 −18 | Lists `.yaml` and `.yml` files |\n| 🟡 |\n[`core/flow/adapters/flow-disk/fake-flow-disk.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-19de164fe97de277d82f5e6a34c34d1a1cc7800151d8e9ca7395d1ff1a103806)\n| +13 −6 | Takes an extension per file |\n| 🟡 |\n[`core/flow/services/flow-folder-watch/flow-folder-watch.service.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-947c8d172df564a7f73d3c003a55633262f021c06eaf2f1cf30f5227fc4dc296)\n| +2 −2 | Watches both extensions |\n| 🟡 |\n[`core/flow/queries/list-flows/list-flows.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-48c85ff54fbf40b4af7defa4df56b6c6eebea533565cee06cb59c62ba3e5184a)\n| +2 −1 | Summary line for the composer's flow list |\n| 🟡 |\n[`core/flow/queries/get-flow/get-flow.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-343b8b75f0fdd03759a42ff944cc26e709162a6c742386c81412288965943a7c)\n| +8 −0 | `problemDetail` |\n| 🟡 |\n[`core/flow/queries/list-flow-groups/list-flow-groups.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-258a1f44cb8a8ee969f894632da0e51dfd259a6142e0e58449e677a09ba68390)\n| +2 −0 | `extension` |\n| 🟡 |\n[`packages/host/src/rpc/mappers/flow.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-3879bec52ec2c095931001d5244517c1d06550d63fb29a5ec3c9bdae03e194d9)\n| +33 −0 | Maps `extension` and `problemDetail` |\n| 🟡 |\n[`apps/web/src/components/ui/card.tsx`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-8b864df1da54856d65ab5e21d4cefd560efedd33093e1b9378e92bd082df0d6a)\n| +2 −2 | A destructive tone |\n| 🟡 |\n[`apps/web/src/components/ui/badge.tsx`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-7d13f452a101fd74830056ff36861be7711cef615b51371dc287645206e50e6d)\n| +2 −0 | A `file` variant |\n| 🟡 |\n[`core/flow/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-d9d095d7b0d4045687a764f258f919ac307411c92def53429f95014bf09fa7b7)\n| +6 −2 | **Flow problem** added, **Launchable** sharpened |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +1 −1 | The watch keeps `.yaml` and `.yml` |\n| 🟡 |\n[`docs/flows.md`](https://github.com/verdikt-sh/verdikt/pull/177/files#diff-afd200068dd3e2c22798c32283dce6c85700d2cd9da9e7a1406afeb147fc0dbc)\n| +4 −2 | Both extensions, one file per name, what a problem shows |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| Flow problem (`domain/flow/flow.types.ts`) | `problem: string \\| null`\n| `problem: FlowProblem \\| null`, `FlowProblem { reason; cause: string\n\\| null; place: ProblemPlace \\| null; step: number \\| null }` |\n| Flow problem (`domain/flow-problem/flow-problem.vo.ts`) | — |\n`FlowProblemVO`: builds the reasons (unknown key, name with a space, two\nfiles), `summary()` for the list, `fullReason()` for the card,\n`isOfFile()` (`step === null`) |\n| Flow file name (`domain/flow-file-name/flow-file-name.vo.ts`) |\n`<name>.yaml` only, a string check in each caller | `FlowFileNameVO`:\n`extension(): \".yaml\" \\| \".yml\" \\| null`, `flowName(): string \\| null` |\n| Launchable (`GLOSSARY.md`) | every step is a skill the repo offers |\nand its file the format accepts: one file per name, no space in the\nname, no unknown key |\n\n```mermaid\nflowchart LR\n  F[Flow file] --> P{Parses?}\n  P -- no --> Y[YAML problem, placed]\n  P -- yes --> K{Known keys?}\n  K -- no --> U[Unknown key, placed]\n  K -- yes --> R[Resolution]\n  R --> S[Problem on step]\n  R --> L[Launchable]\n```\n\n## Glossary\n\n- **Flow problem** (`packages/core/src/modules/flow/GLOSSARY.md`): Why a\nflow is not launchable and, when the fault lies in its file, where in\nthe file it lies (ADR-0165). _Avoid_: error, flow error, validation\nerror. On `origin/main` the glossary said a flow \"stays listed with its\nproblem\" with no entry; the code called it `problem`. The entry names\nit, so \"invalid flow\" from the issue title is not used.\n- **Launchable** (same glossary): now \"Said of a flow whose file the\nformat accepts and whose every step is a skill the repo offers, so its\ntoken starts it; a flow that is not stays listed with its flow problem.\"\nThe file's acceptance joins the definition.\n\n## Technical decisions\n\n- **Both `.yaml` and `.yml` are read; when both exist, the flow is\nlisted once with \"Both `<name>.yaml` and `<name>.yml` exist. Keep\none.\"**, no step, and Open in points at the `.yaml` file. *Set aside*:\npicking one file silently, which could run a flow the user is not\nediting; refusing `.yml`, which many YAML tools write by default.\n- **The flow and each skill step are closed maps** (zod `strictObject`):\nan unknown key is a problem, with \"Did you mean `steps`?\" when one known\nkey is at most two edits away (Levenshtein). The known keys are taken\nfrom the zod schemas, so a new key cannot be forgotten in the\nsuggestion. *Set aside*: dropping unknown keys, which is how `stpes`\nbecame a flow with no step.\n- **A name with a space is a flow problem** that suggests the dashed\nname and keeps the file's own extension (`my-flow.yaml`). *Set aside*:\nlisting it as launchable, when its token cannot be typed after `/`.\n- **`FlowProblem.step` tells a step problem from a file problem.** A\nmissing skill or an unknown step type stays on its step, as on\n`origin/main`, and the flow keeps its chain and steps; a file problem\n(`step === null`) hides them and shows the Problem card. *Set aside*: a\n`kind` union, which would carry the same bit with more types.\n- **The list hides the chain of a flow with a file problem**, as the\nvalidated list mockup shows; a step problem keeps its chain.\n- **`place` is one nullable object** (line, column, excerpt) rather than\nthree nullable fields, so a place is all there or not at all. The column\nis given for a YAML error only: for a key the marked part already says\nit. A problem with no place (two files, a name with a space, no step)\nnames the file alone, with no excerpt.\n- **The reasons are written in core, with backticks around keys and file\nnames**; the card renders them as code, and `summary()` strips them for\nthe list's one line. *Set aside*: structured reason codes rendered in\nthe web app, a larger change for no visible gain.\n- **The footer \"Fix the file: the steps come back on their own.\"** shows\nunder every file problem, as the validated design writes it; the watch\nalready refreshes the page when the file changes (checked in the running\napp: the card goes once `stpes` is fixed).\n- **The list row's extension falls back to `.yaml`** when a file has\nnone it knows, which only a broken fixture could produce.\n- **The `.yml` badge uses a new `file` variant of `Badge`** in the info\ntone, as in the mockup; the card's destructive tone is a new `tone` of\n`Card` rather than class overrides (the `no-restyle` lint).\n- **ADR-0165 partly replaces ADR-0164 and ADR-0163** at the three places\nit names; the rest of both stands.\n- **Every place the change reaches**: the flow-disk schema and both\nadapters (contract spec), the flow-folder watch (spec), resolution and\nexpansion (specs), the catalog service, both list queries and the detail\nquery (specs), the sdk contract and the host mapper (typed end to end;\nthe mapper follows `rpc-mapper-returns-literal`), the composer's flow\nlist (`list-flows` uses the same summary), the web list and detail\n(container spec), the glossary, `GLOSSARY-MAP.md`, `docs/flows.md` and\nthe new ADR.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] `pnpm test:e2e:all --filter=desktop -- e2e/flows.spec.ts\ne2e/flow-session.spec.ts` passes (5 tests).\n- [x] The docs this change makes wrong are updated: glossary,\n`GLOSSARY-MAP.md`, ADR-0165, `docs/flows.md`.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-06T21:13:50+01:00",
+          "tree_id": "e4fa0e8b1262cdd416d272fa5853842d7c085498",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/ac464143748c18015406178b48e3e8dc1b3f291e"
+        },
+        "date": 1796595918078,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20937,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267645,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 26.100000000034925,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 85,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 630.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 675.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 44,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 180,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 945.1000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 60,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 12.12904199999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3188.3073339999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 459.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 333.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 411,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 45.402250000000095,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.8865419999999631,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 1.7396669999999972,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.2787910000000124,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.38929200000001174,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.835500000000025,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 2.0367089999999735,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7228339999999776,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.6323750000000246,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 1.136792000000014,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 8.307416999999987,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 5.738707999999974,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.585708000000011,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.5411250000000223,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 4.4797080000000165,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.5542499999999677,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.5914159999999811,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.9147499999999695,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 88.74716699999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 121.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 8,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 158,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 7,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 89,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 533.2000000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 333.5999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 228,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 43.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 37,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 79.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 64,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 239.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.0305200000000019,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 286.689453125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 5.899999999906868,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 5.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 45.39999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 432,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 604,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 652.8888019999999,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
