@@ -31,27 +31,44 @@ const PANEL: TaskPanel = {
   full: false,
   dw: 700,
   search: "plan",
+  viewPosition: 640,
 };
 
 describe("TASK_PANEL_JSON", () => {
-  it("stores a task's panel under version 1 and reads it back as it was", () => {
+  it("stores a task's panel under version 2 and reads it back as it was", () => {
     const stored = TASK_PANEL_JSON.stringify(PANEL);
 
-    expect(JSON.parse(stored)).toMatchObject({ v: 1 });
+    expect(JSON.parse(stored)).toMatchObject({ v: 2 });
     expect(TASK_PANEL_JSON.parse(stored)).toEqual(PANEL);
+  });
+
+  it("reads a panel stored under version 1 with its task view at the top", () => {
+    const { viewPosition: _dropped, ...older } = PANEL;
+
+    expect(
+      TASK_PANEL_JSON.parse(JSON.stringify({ v: 1, value: older })),
+    ).toEqual({ ...PANEL, viewPosition: null });
+  });
+
+  it("refuses a task view scrolled above its top", () => {
+    expect(() =>
+      TASK_PANEL_JSON.parse(
+        JSON.stringify({ v: 2, value: { ...PANEL, viewPosition: -1 } }),
+      ),
+    ).toThrow(VersionedJsonException);
   });
 
   it("refuses a panel whose tab has no path", () => {
     expect(() =>
       TASK_PANEL_JSON.parse(
-        JSON.stringify({ v: 1, value: { ...PANEL, tabs: [{ path: "" }] } }),
+        JSON.stringify({ v: 2, value: { ...PANEL, tabs: [{ path: "" }] } }),
       ),
     ).toThrow(VersionedJsonException);
   });
 
   it("refuses a panel written by a newer version it does not know", () => {
     expect(() =>
-      TASK_PANEL_JSON.parse(JSON.stringify({ v: 2, value: PANEL })),
+      TASK_PANEL_JSON.parse(JSON.stringify({ v: 3, value: PANEL })),
     ).toThrow(VersionedJsonFromNewerVersionException);
   });
 });

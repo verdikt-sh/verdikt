@@ -43,6 +43,7 @@ function panel(paths: readonly string[], savedAt: number): TaskPanel {
     full: false,
     dw: 640,
     search: null,
+    viewPosition: 480,
     lastSessionId: null,
     savedAt,
   };
@@ -98,6 +99,16 @@ describe("the task panels", () => {
 
     await expect(client.taskPanel.list()).resolves.toEqual({
       panels: [panel(["plan.md", "report.html"], 20)],
+    });
+  });
+
+  it("lists the task view at the top for a copy sent without its position", async () => {
+    const { viewPosition: _dropped, ...older } = panel(["plan.md"], 20);
+
+    await client.taskPanel.keep(older);
+
+    await expect(client.taskPanel.list()).resolves.toEqual({
+      panels: [{ ...panel(["plan.md"], 20), viewPosition: null }],
     });
   });
 

@@ -155,6 +155,7 @@ function emptyPanel(taskId: string): TaskPanel {
     full: false,
     dw: null,
     search: null,
+    viewPosition: null,
     lastSessionId: null,
     savedAt: 0,
   };
@@ -277,6 +278,17 @@ export function rememberFileSearch(taskId: string, query: string): void {
 
 export function keptFileSearch(taskId: string): string {
   return memoryOf(taskId)?.search ?? "";
+}
+
+export function rememberViewPosition(taskId: string, top: number): void {
+  const memory = memoryOf(taskId);
+  const viewPosition = top > 0 ? top : null;
+  if (memory === null && viewPosition === null) return;
+  save({ ...(memory ?? emptyPanel(taskId)), viewPosition });
+}
+
+export function keptViewPosition(taskId: string): number | null {
+  return memoryOf(taskId)?.viewPosition ?? null;
 }
 
 export function useLastSessionId(taskId: string): string | null {

@@ -11,6 +11,8 @@ import {
   useState,
 } from "react";
 
+import { USER_SCROLL_INPUTS } from "~/lib/user-scroll-inputs";
+
 type VirtualListProps<Row> = React.ComponentPropsWithoutRef<"div"> & {
   rows: readonly Row[];
   rowKey: (row: Row) => string;
@@ -51,8 +53,6 @@ type MeasuredVirtualListProps<Row> = React.ComponentPropsWithoutRef<"div"> & {
 };
 
 const OVERSCAN = 8;
-
-const USER_INPUTS = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
 
 type UserInput = "idle" | "armed" | "scrolling";
 
@@ -318,11 +318,11 @@ export function MeasuredVirtualList<Row>({
     const arm = () => {
       if (input.current === "idle") input.current = "armed";
     };
-    for (const type of USER_INPUTS) {
+    for (const type of USER_SCROLL_INPUTS) {
       list.addEventListener(type, arm, { capture: true, passive: true });
     }
     return () => {
-      for (const type of USER_INPUTS) {
+      for (const type of USER_SCROLL_INPUTS) {
         list.removeEventListener(type, arm, { capture: true });
       }
     };

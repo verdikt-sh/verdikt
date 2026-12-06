@@ -21,6 +21,7 @@ const PANEL: TaskPanel = {
   full: false,
   dw: null,
   search: null,
+  viewPosition: null,
 };
 
 describe("TaskPanelAggregate", () => {
@@ -61,7 +62,7 @@ describe("TaskPanelAggregate", () => {
       at: AT,
     });
 
-    expect(JSON.parse(kept.encodedPanel())).toEqual({ v: 1, value: PANEL });
+    expect(JSON.parse(kept.encodedPanel())).toEqual({ v: 2, value: PANEL });
   });
 
   it("refuses a panel whose shape is not a task panel's", () => {
@@ -73,6 +74,6 @@ describe("TaskPanelAggregate", () => {
         savedAt: 1,
         at: AT,
       }).encodedPanel(),
-    ).toThrow(/version 1/u);
+    ).toThrow(/version 2/u);
   });
 });
