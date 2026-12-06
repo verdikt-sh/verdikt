@@ -1,3 +1,4 @@
+import type { MemberTaskState } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
 import type {
   TaskAggregate,
   TaskArchive,
@@ -6,6 +7,7 @@ import type {
 import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
 import type { ListArchivedResponseDto } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
+import type { PickUpInput } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
 
 export const TASK_LIST = Symbol("TASK_LIST");
 
@@ -31,6 +33,9 @@ export interface TaskListPort {
   rename(rename: TaskRename): Promise<void>;
   retitle(taskId: string, retitling: TaskRetitling): Promise<void>;
   turn(turn: TaskTurn): Promise<boolean>;
+  pickUp(input: PickUpInput): Promise<TaskResponseDto>;
+  putDown(taskId: string): Promise<boolean>;
+  followMemberTask(taskId: string, state: MemberTaskState): Promise<void>;
   pin(taskId: string): Promise<void>;
   unpin(taskId: string): Promise<void>;
   archive(taskId: string, archive: TaskArchive): Promise<boolean>;

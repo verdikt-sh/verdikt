@@ -90,11 +90,8 @@ export class ScriptRunningService {
   private async changesSince(
     known: Map<string, TaskRunning>,
   ): Promise<TaskRunningChange[]> {
-    const on = (await this.tasks.summaries()).filter(
-      (task) => !task.archived && task.state === "on",
-    );
     const changes: TaskRunningChange[] = [];
-    for (const { taskId } of on) {
+    for (const taskId of await this.tasks.turnedOnIds()) {
       const running = await this.runningOf(taskId);
       if (known.get(taskId) !== running) {
         known.set(taskId, running);

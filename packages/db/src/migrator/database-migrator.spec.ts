@@ -520,6 +520,28 @@ describe("DatabaseMigrator", () => {
       ).resolves.toEqual([{ cursor: 0 }]);
     });
 
+    it("gives the picked-up tasks a state of their own, on for the rows already there", async () => {
+      const beforeTheState = Object.fromEntries(
+        Object.entries(sqliteMigrations).filter(
+          ([name]) => name <= "0047-add-session-step-start",
+        ),
+      );
+      await new DatabaseMigrator(db, beforeTheState).migrateToLatest();
+      await sql`insert into picked_up_task (task_id, org_id, member_id, member_name, title, repo_name, created_at) values ('task-1', 'org-1', 'member-1', 'Grace', 'Ship the sync', 'platform', '2026-11-20T10:00:00.000Z')`.execute(
+        db,
+      );
+
+      await expect(
+        new DatabaseMigrator(db, sqliteMigrations).migrateToLatest(),
+      ).resolves.toEqual(
+        expect.arrayContaining(["0048-add-picked-up-task-state"]),
+      );
+
+      await expect(
+        db.selectFrom("picked_up_task").select(["task_id", "state"]).execute(),
+      ).resolves.toEqual([{ task_id: "task-1", state: "on" }]);
+    });
+
     it("creates the index of member document copies as a STRICT table keyed by task and path", async () => {
       await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
 

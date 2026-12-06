@@ -10,6 +10,7 @@ export interface PickedUpTaskTable {
   task_folder: string | null;
   put_down_at: Date | null;
   member_task_state: string;
+  state: string;
   created_at: Date;
 }
 
@@ -23,5 +24,6 @@ export const PICKED_UP_TASK_COLUMNS = {
   task_folder: { kind: "text", nullable: true, optional: true },
   put_down_at: { kind: "timestamp", nullable: true, optional: true },
   member_task_state: { kind: "text", nullable: false, optional: false },
+  state: { kind: "text", nullable: false, optional: false },
   created_at: { kind: "timestamp", nullable: false, optional: false },
 } as const satisfies TableColumns<PickedUpTaskTable>;

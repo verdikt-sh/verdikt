@@ -6,7 +6,10 @@ import {
   PICKED_UP_TASK_REPOSITORY,
   type PickedUpTaskRepositoryPort,
 } from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
-import { TASK_DB } from "@repo/core/modules/task/database/task.tables";
+import {
+  TASK_DB,
+  type TaskDb,
+} from "@repo/core/modules/task/database/task.tables";
 import { PickedUpTaskAggregate } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import {
@@ -50,6 +53,7 @@ function shown(task: PickedUpTaskAggregate | null) {
         repoName: task.repoName,
         taskFolder: task.taskFolder,
         memberTaskState: task.memberTaskState,
+        state: task.state,
         putDownAt: task.putDownAt,
         createdAt: task.createdAt,
       };
@@ -60,6 +64,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
   () => {
     let module: TestingModule;
     let tasks: PickedUpTaskRepositoryPort;
+    let db: TaskDb;
 
     beforeEach(async () => {
       const database = await startDatabaseUnderTest("sqlite");
@@ -71,6 +76,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       tasks = module.get<symbol, PickedUpTaskRepositoryPort>(
         PICKED_UP_TASK_REPOSITORY,
       );
+      db = module.get<symbol, TaskDb>(TASK_DB);
     });
 
     afterEach(async () => {
@@ -113,6 +119,26 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         taskFolder: "ship-the-sync",
         memberTaskState: "off",
         putDownAt: null,
+      });
+    });
+
+    it("keeps the state the task was turned to, and reads a state it does not know as on", async () => {
+      const saved = pickedUp(1, "2026-11-20T10:00:00.000Z");
+      await tasks.save(saved);
+      saved.turn("off", new Date("2026-11-21T10:00:00.000Z"));
+      await tasks.save(saved);
+
+      await expect(tasks.getById(saved.taskId)).resolves.toMatchObject({
+        state: "off",
+      });
+
+      await db
+        .updateTable("picked_up_task")
+        .set({ state: "paused" })
+        .where("task_id", "=", saved.taskId)
+        .execute();
+      await expect(tasks.getById(saved.taskId)).resolves.toMatchObject({
+        state: "on",
       });
     });
 

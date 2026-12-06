@@ -21,8 +21,11 @@ import {
   PickedUpTaskAggregate,
 } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
 import { PickedUpWorktreeNotReadyException } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.exceptions";
+import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
+import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
+import type { TaskTurn } from "@repo/core/modules/task/services/task-list/task-list.port";
 import {
   type LockedCopiesProvider,
   WorktreeService,
@@ -145,6 +148,7 @@ export class TaskPickUpService implements OnModuleInit {
       from,
       to: task.taskFolder,
     });
+    this.events.publish(new TaskStateChangedEvent(taskId, "on"));
     const [worktrees, sessions] = await Promise.all([
       this.worktrees.forTasks([taskId]),
       this.sessions.forTasks([taskId]),
@@ -177,13 +181,44 @@ export class TaskPickUpService implements OnModuleInit {
       return false;
     }
     await this.sessions.turnOffAll(taskId);
+    const wasOn = task.runsOn();
     task.putDown(this.clock.now());
     await this.pickedUp.save(task);
+    if (wasOn) {
+      this.events.publish(new TaskStateChangedEvent(taskId, "off"));
+    }
     return true;
   }
 
   public async isPickedUp(taskId: string): Promise<boolean> {
     return (await this.pickedUp.getById(taskId)) !== null;
+  }
+
+  public async turn({ taskId, state }: TaskTurn): Promise<boolean> {
+    const task = await this.pickedUp.getById(taskId);
+    if (task === null || !task.turn(state, this.clock.now())) {
+      return false;
+    }
+    await this.pickedUp.save(task);
+    return true;
+  }
+
+  public async stateOf(taskId: string): Promise<TaskState | null> {
+    const task = await this.pickedUp.getById(taskId);
+    if (task === null) {
+      return null;
+    }
+    return task.isPutDown() || task.hasEnded() ? "off" : task.state;
+  }
+
+  public async relaunches(taskId: string): Promise<boolean> {
+    const task = await this.pickedUp.getById(taskId);
+    return task?.runsOn() === true;
+  }
+
+  public async turnedOnIds(): Promise<string[]> {
+    const tasks = await this.pickedUp.findAll();
+    return tasks.filter((task) => task.runsOn()).map(({ taskId }) => taskId);
   }
 
   public async retitle(taskId: string, title: string): Promise<void> {
@@ -212,6 +247,7 @@ export class TaskPickUpService implements OnModuleInit {
     state: MemberTaskState,
   ): Promise<void> {
     const task = await this.pickedUp.getById(taskId);
+    const wasOn = task?.runsOn() === true;
     if (task === null || !task.followMemberTask(state)) {
       return;
     }
@@ -219,6 +255,9 @@ export class TaskPickUpService implements OnModuleInit {
       await this.sessions.turnOffAll(taskId);
     }
     await this.pickedUp.save(task);
+    if (wasOn && !task.runsOn()) {
+      this.events.publish(new TaskStateChangedEvent(taskId, "off"));
+    }
     this.events.publish(new PickedUpTaskChangedEvent(taskId));
   }
 

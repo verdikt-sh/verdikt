@@ -366,6 +366,21 @@ describe("a picked up task", () => {
     ]);
   });
 
+  it("is shown off once turned off, and paused once its launch stopped, as a task of mine", () => {
+    const rows = toTreeRows(
+      [
+        task("x", { pickedUp: LEA, state: "off" }),
+        task("y", { pickedUp: LEA }),
+      ],
+      { expanded: new Set(), readings: new Map([["y", "stopped"]]) },
+    );
+
+    expect(rows.slice(1)).toMatchObject([
+      { kind: "task", off: true, paused: false },
+      { kind: "task", off: false, paused: true },
+    ]);
+  });
+
   it("cannot be dragged", () => {
     const rows = toTreeRows(WITH_PICKED_UP, { expanded: new Set() });
 

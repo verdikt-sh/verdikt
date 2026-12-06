@@ -1,4 +1,5 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 
 export type MemberTaskState = "on" | "off" | "archived" | "gone";
 
@@ -11,9 +12,13 @@ export interface PickedUpTaskProps {
   taskFolder: string | null;
   memberTaskState: MemberTaskState;
   putDownAt: Date | null;
+  state: TaskState;
 }
 
-export interface PickUpTaskInput extends Omit<PickedUpTaskProps, "putDownAt"> {
+export interface PickUpTaskInput extends Omit<
+  PickedUpTaskProps,
+  "putDownAt" | "state"
+> {
   taskId: string;
   at: Date;
 }
@@ -33,7 +38,7 @@ export class PickedUpTaskAggregate extends Entity<PickedUpTaskProps> {
   }: PickUpTaskInput): PickedUpTaskAggregate {
     return new PickedUpTaskAggregate({
       id: taskId,
-      props: { ...props, putDownAt: null },
+      props: { ...props, putDownAt: null, state: "on" },
       createdAt: at,
       updatedAt: at,
     });
@@ -75,6 +80,23 @@ export class PickedUpTaskAggregate extends Entity<PickedUpTaskProps> {
     return this.props.putDownAt;
   }
 
+  public get state(): TaskState {
+    return this.props.state;
+  }
+
+  public runsOn(): boolean {
+    return this.props.state === "on" && !this.isPutDown() && !this.hasEnded();
+  }
+
+  public turn(state: TaskState, at: Date): boolean {
+    if (this.hasEnded() || this.isPutDown() || this.props.state === state) {
+      return false;
+    }
+    this.props.state = state;
+    this.touch(at);
+    return true;
+  }
+
   public isPutDown(): boolean {
     return this.props.putDownAt !== null;
   }
@@ -91,6 +113,9 @@ export class PickedUpTaskAggregate extends Entity<PickedUpTaskProps> {
       return false;
     }
     this.props.memberTaskState = state;
+    if (this.hasEnded()) {
+      this.props.state = "off";
+    }
     return true;
   }
 
@@ -115,6 +140,7 @@ export class PickedUpTaskAggregate extends Entity<PickedUpTaskProps> {
       return false;
     }
     this.props.putDownAt = at;
+    this.props.state = "off";
     return true;
   }
 
@@ -128,6 +154,7 @@ export class PickedUpTaskAggregate extends Entity<PickedUpTaskProps> {
       return false;
     }
     this.props.putDownAt = null;
+    this.props.state = "on";
     this.props.title = title;
     this.props.memberName = memberName;
     this.props.memberTaskState = memberTaskState;

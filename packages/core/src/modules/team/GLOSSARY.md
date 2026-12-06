@@ -12,9 +12,9 @@ The team module keeps on this device what the other members of its organisation 
 
 `LockedCopiesService` follows the **Board** as its second follower: when a pull touches the **Member task** a picked-up task comes from, it writes its **Locked copies** again through `WorktreeService.writeLockedCopies`, one write at a time for each picked-up task `TaskService.pickedUp` lists, the server's copy winning, and gives the picked-up task the member task's new title through `TaskService.retitlePickedUp`; a pull that changes no document of the task writes nothing, a document the server cannot give yet keeps its copy and is written again when `ServerStateChangedEvent` says the server is back, and a **Member task** gone from this device leaves the copies as they are, no longer waiting for the server.
 
-`PutDownMemberTaskCommand` (`team.putDown`) puts down a [Picked-up task](../task/GLOSSARY.md) through `TaskService.putDown`, which turns off its sessions and takes it out of the task list, keeping its worktree, sessions and **Locked copies**, else refuses with `NotPickedUpException` (`TEAM.NOT_PICKED_UP`); picking the **Member task** up again gives back that same task, its copies written again (ADR-0144).
+`PutDownMemberTaskCommand` (`team.putDown`) puts down a [Picked-up task](../task/GLOSSARY.md) through `TaskService.putDown`, which turns it off with its sessions, running `teardown`, and takes it out of the task list, keeping its worktree, sessions and **Locked copies**, else refuses with `NotPickedUpException` (`TEAM.NOT_PICKED_UP`); picking the **Member task** up again gives back that same task, its copies written again, turned on with `launch` (ADR-0144, ADR-0165).
 
-`PickedUpStateService` follows the **Board** as well and gives each picked-up task the state of its **Member task** through `TaskService.followMemberTask`: on or off as the member set it, archived when it is archived, and gone when it is no longer on this device, which ends the picked-up task (ADR-0145).
+`PickedUpStateService` follows the **Board** as well and gives each picked-up task the state of its **Member task** through `TaskService.followMemberTask`: on or off as the member set it, archived when it is archived, and gone when it is no longer on this device, which ends the picked-up task and turns it off (ADR-0145, ADR-0165).
 
 ## Language
 
@@ -43,11 +43,11 @@ The read-only file this device keeps of a **Member document** it has read or cop
 _Avoid_: cache, blob, document mirror
 
 **Pick up**:
-Taking a **Member task** onto this device to work on it in a worktree of my own, under the member task's id, with nothing sent to the server.
+Taking a **Member task** onto this device to work on it in a worktree of my own, under the member task's id, turned on, with nothing sent to the server.
 _Avoid_: take over, fork, claim, start from
 
 **Put down**:
-Taking a picked-up **Member task** off this device's task list, its sessions turned off and kept, until it is picked up again.
+Taking a picked-up **Member task** off this device's task list, turned off with its sessions, which are kept, until it is picked up again.
 _Avoid_: drop, release, unpick, hide
 
 **Locked copies**:

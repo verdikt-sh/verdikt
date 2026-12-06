@@ -3,8 +3,12 @@ import { FakeProcessAdapter } from "@repo/core/modules/process/adapters/process/
 import { PROCESS_PORT } from "@repo/core/modules/process/adapters/process/process.port";
 import { InMemoryScriptDiskAdapter } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
 import { SCRIPT_DISK_PORT } from "@repo/core/modules/script/adapters/script-disk/script-disk.port";
+import type { ScriptRunResponseDto } from "@repo/core/modules/script/mappers/script-run.response.dto";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
-import { ScriptService } from "@repo/core/modules/script/script.service";
+import {
+  type ScriptName,
+  ScriptService,
+} from "@repo/core/modules/script/script.service";
 import { ScriptViewService } from "@repo/core/modules/script/services/script-view/script-view.service";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
@@ -16,6 +20,7 @@ import {
   type TaskCreationBed,
   type TaskCreationBedOptions,
 } from "@repo/core/test-utils/task-creation-testing";
+import { expect, vi } from "vitest";
 
 const SCRIPT_TEST_ROOT = "/code/platform";
 export const SCRIPT_TEST_WORKTREES = "/fake/home/Verdikt/worktrees/platform";
@@ -98,4 +103,20 @@ export function fakeScriptsOf(app: INestApplicationContext): FakeScripts {
     );
   }
   return { processes, scripts };
+}
+
+export async function settledScript(
+  app: INestApplicationContext,
+  {
+    taskId,
+    script,
+    statuses,
+  }: { taskId: string; script: ScriptName; statuses: readonly string[] },
+): Promise<ScriptRunResponseDto> {
+  const views = app.get(ScriptViewService);
+  return vi.waitFor(async () => {
+    const view = await views.view(taskId, script);
+    expect(statuses).toContain(view.state.status);
+    return view;
+  });
 }
