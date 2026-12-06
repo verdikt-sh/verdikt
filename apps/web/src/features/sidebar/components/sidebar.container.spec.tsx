@@ -701,7 +701,7 @@ it("replaces the history entry when a task view is already open", async () => {
   expect(view.history.length).toBe(1);
 });
 
-it("opens the task the arrows reach on the session it was last on, as a click does", async () => {
+it("opens the view of the task the arrows reach even when it was last on a session, as a click does", async () => {
   host.list.mockResolvedValue({
     tasks: [
       task(FIRST, "First"),
@@ -717,9 +717,7 @@ it("opens the task the arrows reach on the session it was last on, as a click do
     );
 
     await vi.waitFor(() => {
-      expect(view.state.location.pathname).toBe(
-        `/tasks/${SECOND}/sessions/${OTHER_SESSION}`,
-      );
+      expect(view.state.location.pathname).toBe(`/tasks/${SECOND}`);
     });
   } finally {
     rememberLastSession(SECOND, null);
