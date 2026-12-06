@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796600040903,
+  "lastUpdate": 1796600151002,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -26062,6 +26062,480 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 461.70950500000026,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d3caa8eeb64bb8e2a6652572c9d4e94046a18066",
+          "message": "feat(notification): a system notification names the session, says what happens and shows plain text (#184)\n\nCloses #170\n\n## Summary\n\n**Before**: a notification read \"Fix the login finished\" over the task\nname, its body was the agent's raw Markdown (`**`, `#`, fences) cut\nmid-word at 300 characters, and each finished reply or request of a\nsession left one more entry in Notification Center, which stayed after\nthe user read the session.\n**After**: the title is the session, the subtitle says what happens\n(\"Finished\", \"Needs your permission\", \"Has a question\", plus \"· in\n<task>\" when the task has another name), the body is plain text cut at a\nword near 180 characters, and a session keeps one system notification,\ncleared once the user views that session.\n\n## Screenshots\n\nThe in-window banner of a finished reply (the system notification\ncarries the same title and subtitle, plus the body).\n\n| State | Before | After |\n| --- | --- | --- |\n| Finished reply, light | ![Banner before,\nlight](https://github.com/verdikt-sh/verdikt/blob/eefbbafc46d646061970ceb2dd22958197a737a6/banner-before-light.png?raw=true)\n| ![Banner after,\nlight](https://github.com/verdikt-sh/verdikt/blob/eefbbafc46d646061970ceb2dd22958197a737a6/banner-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| --- | --- | --- |\n| Finished reply, dark | ![Banner before,\ndark](https://github.com/verdikt-sh/verdikt/blob/eefbbafc46d646061970ceb2dd22958197a737a6/banner-before-dark.png?raw=true)\n| ![Banner after,\ndark](https://github.com/verdikt-sh/verdikt/blob/eefbbafc46d646061970ceb2dd22958197a737a6/banner-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 7 files, ~230 lines, top to bottom.** The tests and the\nplumbing (port, adapters, host message, wiring, docs) are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`core/…/notification-text/notification-text.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-ba889c50992573d639567103c4c38c562079a826b6b91a02c75c9b5a188547f2)**\n| +120 −15 | Session as title, what happens as subtitle, Markdown to\nplain text, cut at a word |\n| 🟡 |\n**[`desktop/src/main/notifier.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-bd82351c14f6dbf465d119d839c170fa3e3dc2ff25f5e01b064272ba435eac3e)**\n| +57 −14 | One system notification per session; a finished reply never\nreplaces a needs-you; `clearSession` |\n| 🟢 |\n**[`core/…/session/domain/session/session-viewed.event.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-aa0c38221b7dc9c9456f012ad7d06b97cb776ce253b3945668956efb798f1a94)**\n| +3 −0 | The session the page shows |\n| 🟡 |\n**[`core/…/view-session/view-session.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-d444de4018715f05bdb8aa6eb18e2e5d833174a4c4bc369005946c362c8e42a0)**\n| +9 −2 | Publishes `SessionViewedEvent` for a shown session |\n| 🟡 |\n**[`core/…/session-notification/session-notification.service.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-5f43204421779a35bf4818e059b16360e3be3949c061438bc9e2df37d8f3c300)**\n| +14 −3 | Clears the session's system notification on\n`SessionViewedEvent` |\n| 🟡 |\n**[`core/…/notification-delivery/notification-delivery.service.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-fa7f8db5e2c560efa88d1f83caea67a7f8bae8d389354b6fa894240df664935c)**\n| +11 −0 | `clearSession`, logging a failure |\n| 🟢 |\n**[`docs/adr/0168-a-session-keeps-one-system-notification-cleared-when-the-user-views-it.md`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-30398b2d6d27a00dfdad74bfe22fc7a40fea8dbf40eff79f3a428df9a64f6073)**\n| +15 −0 | Partly replaces ADR-0155 for what main does with a system\nnotification |\n\n<sub>`core/` is `packages/core/src/modules/`, `desktop/` is\n`apps/desktop/`, `host/` is `packages/host/src/` · 🟢 added · 🟡 modified\n· 🔴 deleted</sub>\n\n<details><summary>Tests: 9 files, +424 −77</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`core/…/notification-text/notification-text.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-6adbc86bd319901ff00f36252cd35a065a507bd398742a7259ffbd93d7f29984)\n| +190 −56 | Titles, subtitles, each Markdown mark removed, code blocks,\nword cut, empty-message fallback |\n| 🟡 |\n[`desktop/src/main/notifier.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-3688d092a123242d4997b4ceba35ce8320737922fc3acd335cab5d35d79e65d5)\n| +138 −8 | Replace per session, needs-you kept, comments not grouped,\nbanners leave system ones, clear, eviction |\n| 🟡 |\n[`core/notification/notification.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-e3b1d21f8e6783e1431a6d940c8661494227fae6d7108c9dbfa59c3bbe677558)\n| +15 −4 | New texts end to end; viewing a session clears its\nnotification |\n| 🟡 |\n[`core/…/view-session/view-session.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-e1b285f311bd7d6575e30d4642fa67ea46fe42272f3e370ff194119930cf9113)\n| +16 −0 | The event for a shown session, none for no session |\n| 🟡 |\n[`core/…/notifier/notifier-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-5b83cbae326d2bd81455607050dfe3d4b3986696792b20e229097d22ac54da10)\n| +16 −0 | Every Notifier adapter clears a session |\n| 🟡 |\n[`host/host-protocol.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-badf6a5f0b7873543fe19040b67b26e66dd28a874259ce7e3715530529440887)\n| +18 −0 | The clear message needs a session |\n| 🟡 |\n[`host/transport/notification-channel.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-524dd0a060955c43f7cbe59a48c3462a17d2ea1e147b33b855dc63ca7acaf885)\n| +11 −0 | The channel sends the clear message |\n| 🟡 |\n[`desktop/src/main/host-supervisor.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-edf8bedb28cfa7c3a3e9c3d50cbd7512025a662460e9d11b1fdaafcb7ee07794)\n| +12 −2 | The supervisor hands the clear to main |\n| 🟡 |\n[`desktop/e2e/notifications.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-52feb29ca380cb3e12e61f9eeafece9c8268b2e8bdd242a6ffcdc6bd906d1c4b)\n| +8 −7 | The real app shows the session, \"Finished\" and the plain body\n|\n\n</details>\n\n<details><summary>Plumbing: 13 files, +59 −7</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`core/…/notifier/notifier.port.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-c9fdba7c419d5b6f01b1b562c031ef25c746b9d8c7d2238b764aaeaaa32fba7f)\n| +1 −0 | `clearSession(sessionId)` |\n| 🟡 |\n[`core/…/notifier/delegated-notifier.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-34260305d848fc8d588f3510f9ce7add9eaa9b4e7369b76b2704c9b86bd3b987)\n| +5 −0 | Delegates it |\n| 🟡 |\n[`core/…/notifier/fake-notifier.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-b79d1ca9fa4bd9d6228c0e2fd35ac66c1526622df5269e6bf0d196fbacd7e95a)\n| +7 −0 | Records the cleared sessions |\n| 🟡 |\n[`packages/core/src/test-utils/notification-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-feed87d6fe972a0b8376c487126e13ca2613b44b56d6b47e80526d7a4d0a9719)\n| +1 −0 | Silent delegate |\n| 🟡 |\n[`host/host-protocol.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-e4da5cfaae50a99b61f3e65d54629c59f80e3f955b16af4059a7be04bcb84adb)\n| +13 −1 | `HOST_CLEAR_SESSION_NOTIFICATIONS` |\n| 🟡 |\n[`host/transport/notification-channel.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-1711d0ac8f1fbb8258d17151723b0698e2fc86a1dd96fa3918e2f57d119813b7)\n| +10 −1 | Sends it |\n| 🟡 |\n[`host/host.module.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-3e0744559ef3895a479bb249e3d46626177edeb29c4b01f345f3df132bd23988)\n| +1 −0 | Silent notifier |\n| 🟡 |\n[`host/main.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-e163c2eaac39eb6e789eda1d7f43ec42af05b37d62fa624885cdc5bcc0b815fe)\n| +1 −0 | Wires the delegate |\n| 🟡 |\n[`desktop/src/main/host-supervisor.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-50a31ed07a3febc297934c26151c4330058440df51b0376472c910d0fbfbf675)\n| +12 −0 | `onClearSessionNotifications` |\n| 🟡 |\n[`desktop/src/main/main.ts`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-13b086bc49c5e85a1c25675c341c550f07b6235072cbeefd6f27957c37730292)\n| +3 −0 | Calls `notifier.clearSession` |\n| 🟡 |\n[`core/notification/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-fdc0c62eb63c70e033559d91f2f556e4609e8aa12c05e36cbf3b78810c6b4b49)\n| +3 −3 | Text rules; one System notification per session |\n| 🟡 |\n[`core/session/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-055bca0fd84dd436528238fa14556c6197f0df553e0a78b7d278e9c3bcc1002f)\n| +1 −1 | `ViewSessionCommand` publishes `SessionViewedEvent` |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/184/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +1 −1 | Session → Notification: a viewed session clears its System\nnotification |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Viewed session** (`session/domain/session/session-viewed.event.ts`)\n| — | `SessionViewedEvent(sessionId)`, published by `ViewSessionCommand`\nfor the session the page shows |\n| **System notification** (`notification/GLOSSARY.md`) | one per\nnotification sent, kept until dismissed | at most one per session: a\nnewer one replaces it, a finished reply never replaces a needs-you,\nviewing the session clears it (ADR-0168) |\n| Notification text (`NotificationTextDomainService`) | title `<session>\nfinished` / `<session> needs your <ask>`, subtitle the task, raw body\ncut at 300 | title the session, subtitle what happens (`· in <task>`\nwhen it differs), plain-text body cut at a word near 180, `The agent\nfinished its reply without a message.` when empty |\n\n```mermaid\nflowchart LR\n  A[Page shows session] --> B[ViewSessionCommand]\n  B --> C[SessionViewedEvent]\n  C --> D[NotifierPort.clearSession]\n  D --> E[Host message]\n  E --> F[Main closes it]\n```\n\n## Glossary\n\n- **Viewed session** (`session/GLOSSARY.md`): already defined there, as\nthe session the page shows while the window is in front; reused for\n`SessionViewedEvent` rather than coining \"seen\" or \"read\".\n- **System notification** (`notification/GLOSSARY.md`): \"…, a click on\nit bringing Verdikt to the front, at most one per session (ADR-0156,\nADR-0168).\" Its meaning moves from one per notification to one per\nsession.\n\n## Technical decisions\n\n- **Viewing clears through the existing `ViewSessionCommand`, as a\n`SessionViewedEvent` the notification module handles**. *Set aside*: a\nnew sdk procedure the page calls when it shows a session; it duplicated\nthe page's knowledge of which session is shown and the window-focus\nlogic `ViewSessionCommand` already holds. So the window coming back to\nthe front on a session clears it too.\n- **Main holds the one-per-session rule, not the host**\n(`Notifier.bySession`). Only main has the Electron `Notification`\nobjects to close. The host only sends\n`HOST_CLEAR_SESSION_NOTIFICATIONS`, through the same channel as\n`HOST_NOTIFY`, dropped while the channel is lost.\n- **A finished reply never replaces a held needs-you of the same\nsession** (it is then not shown and not sounded, as the window's banners\nalready do, #163). *Set aside*: \"the newer one replaces it\" taken\nliterally, which would hide a pending request behind a \"Finished\".\n- **A comment's system notification is not grouped**: each names another\nthread. **A notification sent as a banner leaves the system one alone**:\nthe banner path goes through the page, and viewing the session clears it\nanyway.\n- **Accepted gap** (written in ADR-0168): a system notification\ndismissed in Notification Center may stay held, since Electron does not\nalways report it; while that held one needs the user, a later finished\nreply of the session is not shown. Viewing the session, which answering\nit requires, clears it.\n- **Eviction keeps the session's hold**: past the 50 notifications main\nkeeps referenced, the oldest leaves `holding` but stays in `bySession`,\nso it is still closed when replaced. A test pins it.\n- **Markdown to plain text with a small line-based stripper** in the\ndomain service (headings, quotes, lists as `•`, emphasis, links and\nimages to their text, inline code kept, fenced blocks as `[code]`). *Set\naside*: a Markdown library in core for a 180-character preview. Not\nhandled: tables, rules, setext headings and raw HTML, which keep their\ncharacters.\n- **A permission's request is only flattened, not Markdown-stripped**:\nit is a tool input (a command, a path), where `*` or `_` are meaningful.\n- **Cut at the last space within 40 characters of the 179-character\nlimit**, else mid-word, then `…`. Limit 180 as the issue asks.\n- **The empty-message fallback reads \"The agent finished its reply\nwithout a message.\"**, not the issue's \"ended its turn\": the session\nglossary names it a reply and avoids \"turn\". Only a finished reply has a\nfallback: a request always has a text.\n- **The subtitle drops \"in <task>\" when the task and session names\nmatch** (accent-sensitive, case-insensitive), so a one-session task does\nnot read \"Fix the login · in Fix the login\".\n- **New ADR-0168 instead of editing ADR-0155**, as\n`docs/agents/domain.md` asks for an accepted one. Renumbered to 0168\nafter #178 took 0167. PR #182 also edits ADR-0155's neighbourhood and\n`notification/GLOSSARY.md`: a textual conflict there is possible.\n- **Screenshots show the in-window banner, cropped**: the full window\nshowed the test machine's shell prompt. The system notification itself\ncannot be captured in a test; the e2e checks its fields.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] `pnpm test:e2e` `notifications.spec.ts` passes on the branch.\n- [x] The docs this change makes wrong are updated: ADR-0168, the\nnotification and session glossaries, `GLOSSARY-MAP.md`.\n- [ ] Not checked by hand: a real macOS Notification Center showing one\nentry per session and clearing it on viewing (the unit and e2e tests\nstub Electron's `Notification`).\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>\nCo-authored-by: verdikt-adr-bot[bot] <363025342+verdikt-adr-bot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-06T23:52:45+01:00",
+          "tree_id": "34d80fd5542eac81f18ac615a8ec4c32bdd616b5",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/d3caa8eeb64bb8e2a6652572c9d4e94046a18066"
+        },
+        "date": 1796600150110,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20937,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267656,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 29.099999999976717,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 60,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 411.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 546.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 12,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 84,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 66,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 617.3000000000466,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 10.314707999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1366.15975,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 482.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 382.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 402.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 56.614832999999635,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.25070800000000304,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6153339999999901,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.2148750000000064,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3910410000000013,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.325959000000012,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2592909999999904,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.6938340000000096,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.22708299999999326,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8697090000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 4.28645800000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9619999999999891,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.558166,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.4540000000000077,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.1138750000000073,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.2752089999999896,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.4867500000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.34812500000001023,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 46.240125000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 131.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 70,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 220,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 434.4000000000233,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 263,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 360,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 33.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 38.60000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 49.9000000001397,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 5,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 68,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 180.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.3841399999999986,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 291.689453125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 9.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 7.7999999998137355,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 2.2000000001862645,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 44.39999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 368,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 564,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 574.9214519999996,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
