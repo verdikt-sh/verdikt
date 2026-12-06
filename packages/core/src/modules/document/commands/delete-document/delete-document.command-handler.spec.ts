@@ -1,5 +1,8 @@
 import { DeleteDocumentCommand } from "@repo/core/modules/document/commands/delete-document/delete-document.command";
-import { DocumentNotDeletableException } from "@repo/core/modules/document/domain/document/document.exceptions";
+import {
+  TaskFolderReadOnlyException,
+  DocumentNotDeletableException,
+} from "@repo/core/modules/document/domain/document/document.exceptions";
 import { ListDocumentsQuery } from "@repo/core/modules/document/queries/list-documents/list-documents.query";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
@@ -55,6 +58,16 @@ describe("DeleteDocumentCommandHandler", () => {
 
   it("does nothing for a document already gone", async () => {
     await expect(deleteDocument(`${FOLDER}/gone.md`)).resolves.toBeUndefined();
+  });
+
+  it("tells a read-only task folder, and keeps the document listed", async () => {
+    bed.disk.makeReadOnly(bed.taskFolderOf(SLUG));
+
+    await expect(deleteDocument(`${FOLDER}/draft.md`)).rejects.toBeInstanceOf(
+      TaskFolderReadOnlyException,
+    );
+    expect(bed.disk.files.has(`${bed.taskFolderOf(SLUG)}/draft.md`)).toBe(true);
+    await expect(listedPaths()).resolves.toContain(`${FOLDER}/draft.md`);
   });
 
   it("refuses the initial prompt", async () => {

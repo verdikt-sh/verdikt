@@ -1,11 +1,28 @@
 import { Injectable } from "@nestjs/common";
+import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
+import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
+import {
+  FLOW_FILE_EXTENSIONS,
+  NO_STEP,
+  NOT_READ,
+} from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
   Flow,
   FlowDefinition,
   FlowFile,
   FlowLevel,
+  FlowProblem,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+
+const SPACES = /\s+/gu;
+
+function rankOf({ file }: FlowFile): number {
+  const extension = new FlowFileNameVO({ file }).extension();
+  return extension === null
+    ? FLOW_FILE_EXTENSIONS.length
+    : FLOW_FILE_EXTENSIONS.indexOf(extension);
+}
 
 export interface FolderSources {
   level: FlowLevel;
@@ -42,16 +59,19 @@ export class FlowResolutionDomainService {
     namespace,
   }: FolderSources): Flow[] {
     const known = new Set(skills);
-    return files
+    return this.oneFileEach(files)
       .map((file) => ({
         ref: {
           level,
           repoPath,
           name: namespace === null ? file.name : `${namespace}:${file.name}`,
         },
+        file: file.file,
         definition: file.definition,
         problem:
-          file.problem ?? this.problemOf(file.definition, { known, level }),
+          file.problem ??
+          this.nameProblem(file) ??
+          this.problemOf(file.definition, { known, level }),
       }))
       .toSorted((a, b) => a.ref.name.localeCompare(b.ref.name, "en"));
   }
@@ -68,20 +88,51 @@ export class FlowResolutionDomainService {
       : `Step ${index + 1} calls /${step.skill}, a skill this repo does not have.`;
   }
 
+  private oneFileEach(files: readonly FlowFile[]): FlowFile[] {
+    const byName = new Map<string, FlowFile[]>();
+    for (const file of files) {
+      byName.set(file.name, [...(byName.get(file.name) ?? []), file]);
+    }
+    return [...byName.values()].flatMap((same) => {
+      const sorted = same.toSorted((a, b) => rankOf(a) - rankOf(b));
+      const [kept] = sorted;
+      if (kept === undefined || sorted.length === 1) {
+        return sorted;
+      }
+      return [
+        {
+          ...kept,
+          definition: null,
+          problem: FlowProblemVO.twoFiles(sorted.map((file) => file.file)),
+        },
+      ];
+    });
+  }
+
+  private nameProblem({ name, file }: FlowFile): FlowProblem | null {
+    if (!/\s/u.test(name)) {
+      return null;
+    }
+    const extension = new FlowFileNameVO({ file }).extension() ?? "";
+    return FlowProblemVO.nameWithSpace(
+      `${name.trim().replaceAll(SPACES, "-")}${extension}`,
+    );
+  }
+
   private problemOf(
     definition: FlowDefinition | null,
     { known, level }: { known: ReadonlySet<string>; level: FlowLevel },
-  ): string | null {
+  ): FlowProblem | null {
     if (definition === null) {
-      return "The flow could not be read.";
+      return FlowProblemVO.ofReason(NOT_READ);
     }
     if (definition.steps.length === 0) {
-      return "The flow has no step.";
+      return FlowProblemVO.ofReason(NO_STEP);
     }
     for (const [index, step] of definition.steps.entries()) {
       const problem = this.stepProblem({ step, index, skills: known, level });
       if (problem !== null) {
-        return problem;
+        return FlowProblemVO.ofStep(problem, index);
       }
     }
     return null;

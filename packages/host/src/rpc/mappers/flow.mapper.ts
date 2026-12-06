@@ -16,6 +16,8 @@ import type {
   FlowIdInput,
   FlowList,
   FlowOpened,
+  FlowProblemDetail,
+  ProblemPlace,
   FlowRun,
   FlowRunInput,
   FlowRunRead,
@@ -108,6 +110,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         repoPath: flow.repoPath,
         stepCount: flow.stepCount,
         chain: flow.chain,
+        extension: flow.extension,
         launchable: flow.launchable,
         problem: flow.problem,
       })),
@@ -138,6 +141,32 @@ export function toFlowStep(
   };
 }
 
+export function toProblemPlace(
+  place: NonNullable<
+    NonNullable<FlowDetailResponseDto["problemDetail"]>["place"]
+  >,
+): ProblemPlace {
+  return {
+    line: place.line,
+    column: place.column,
+    excerpt: place.excerpt.map(({ number, text, mark }) => ({
+      number,
+      text,
+      mark: mark === null ? null : { start: mark.start, end: mark.end },
+    })),
+  };
+}
+
+export function toFlowProblemDetail(
+  problem: NonNullable<FlowDetailResponseDto["problemDetail"]>,
+): FlowProblemDetail {
+  return {
+    reason: problem.reason,
+    file: problem.file,
+    place: problem.place === null ? null : toProblemPlace(problem.place),
+  };
+}
+
 export function toFlowDetailRead(
   flow: FlowDetailResponseDto | null,
 ): FlowDetailRead {
@@ -157,5 +186,9 @@ export function toFlowDetailRead(
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),
     steps: flow.steps.map(toFlowStep),
+    problemDetail:
+      flow.problemDetail === null
+        ? null
+        : toFlowProblemDetail(flow.problemDetail),
   };
 }

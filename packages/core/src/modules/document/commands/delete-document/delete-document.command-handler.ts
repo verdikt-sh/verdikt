@@ -3,7 +3,10 @@ import { extname } from "node:path";
 import { Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { DeleteDocumentCommand } from "@repo/core/modules/document/commands/delete-document/delete-document.command";
-import { DocumentNotDeletableException } from "@repo/core/modules/document/domain/document/document.exceptions";
+import {
+  TaskFolderReadOnlyException,
+  DocumentNotDeletableException,
+} from "@repo/core/modules/document/domain/document/document.exceptions";
 import { DocumentListDomainService } from "@repo/core/modules/document/domain/services/document-list/document-list.domain-service";
 import { TaskFolderSignalService } from "@repo/core/modules/document/services/task-folder-signal/task-folder-signal.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -25,13 +28,20 @@ export class DeleteDocumentCommandHandler implements ICommandHandler<DeleteDocum
       name === null
         ? "refused"
         : await this.worktrees.deleteTaskFile(props.taskId, name);
-    if (deletion === "refused") {
-      throw new DocumentNotDeletableException(
-        "only a document of the task folder, other than the initial prompt, can be deleted",
-      );
-    }
-    if (deletion === "deleted") {
-      await this.signals.rescan(props.taskId);
+    switch (deletion) {
+      case "refused":
+        throw new DocumentNotDeletableException(
+          "only a document of the task folder, other than the initial prompt, can be deleted",
+        );
+      case "read-only":
+        throw new TaskFolderReadOnlyException(
+          "the task folder is read-only, so the document was not deleted",
+        );
+      case "deleted":
+        await this.signals.rescan(props.taskId);
+        return;
+      case "missing":
+        return;
     }
   }
 

@@ -22,6 +22,7 @@ function copy(taskId: string, path: string): TaskPanelCopy {
     full: false,
     dw: null,
     search: null,
+    viewPosition: 360,
     lastSessionId: null,
     savedAt: 1,
   };

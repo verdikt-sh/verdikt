@@ -104,14 +104,19 @@ export class SessionStatusDomainService {
       case "PreToolUse":
         return this.toolStarted(live, facts);
       case "PermissionRequest":
-        return this.asking(live, { toolUseId: this.pairedTool(live, facts) });
+        return this.asking(
+          live,
+          this.requestOf(facts, this.pairedTool(live, facts)),
+        );
       case "Elicitation":
-        return this.asking(live, { toolUseId: null });
+        return this.asking(live, this.requestOf(facts, null));
       case "PostToolUse":
       case "PostToolUseFailure":
         return this.toolEnded(live, facts);
       case "Notification":
         return this.notified(live, { event, facts, viewed, kind: "report" });
+      case "SubagentStop":
+        return this.agentStopped(live, facts);
       case "Stop":
         return this.replyEnded(live, viewed);
       case "StopFailure":
@@ -135,22 +140,52 @@ export class SessionStatusDomainService {
         toolUseId: facts.toolUseId,
         toolName: facts.toolName,
         toolInputDigest: facts.toolInputDigest,
+        agentId: facts.agentId,
       },
     ].slice(-TOOLS_KEPT);
-    if (facts.toolName === QUESTION_TOOL) {
-      return {
-        ...live,
-        status: "needs-input",
-        pending: [{ toolUseId: facts.toolUseId }],
-        tools,
-      };
+    const othersPending = this.othersPending(live, facts);
+    const pending =
+      facts.toolName === QUESTION_TOOL
+        ? [...othersPending, this.requestOf(facts, facts.toolUseId)]
+        : othersPending;
+    return {
+      ...live,
+      status: pending.length > 0 ? "needs-input" : "working",
+      pending,
+      tools,
+    };
+  }
+
+  private agentStopped(live: LiveStatus, facts: HookFacts): LiveStatus {
+    if (facts.agentId === null) {
+      return live;
     }
-    return { ...live, status: "working", pending: [], tools };
+    const pending = this.othersPending(live, facts);
+    const status =
+      live.status === "needs-input" && pending.length === 0
+        ? "working"
+        : live.status;
+    return { ...live, status, pending };
+  }
+
+  private othersPending(
+    live: LiveStatus,
+    facts: HookFacts,
+  ): readonly PendingRequest[] {
+    return live.pending.filter((request) => request.agentId !== facts.agentId);
+  }
+
+  private requestOf(
+    facts: HookFacts,
+    toolUseId: string | null,
+  ): PendingRequest {
+    return { toolUseId, agentId: facts.agentId };
   }
 
   private pairedTool(live: LiveStatus, facts: HookFacts): string | null {
     const paired = live.tools.findLast(
       (tool) =>
+        tool.agentId === facts.agentId &&
         tool.toolName === facts.toolName &&
         tool.toolInputDigest === facts.toolInputDigest,
     );
@@ -174,9 +209,10 @@ export class SessionStatusDomainService {
         ? { ...live, status: "idle", pending: [], tools }
         : { ...live, tools };
     }
-    const pending = live.pending.filter(
-      (request) =>
-        request.toolUseId !== null && request.toolUseId !== facts.toolUseId,
+    const pending = live.pending.filter((request) =>
+      request.toolUseId === null
+        ? request.agentId !== facts.agentId
+        : request.toolUseId !== facts.toolUseId,
     );
     const status =
       live.status === "needs-input" && pending.length === 0
@@ -190,7 +226,7 @@ export class SessionStatusDomainService {
       return live;
     }
     if (ASKING_NOTIFICATIONS.has(facts.notificationType)) {
-      return this.asking(live, { toolUseId: null });
+      return this.asking(live, this.requestOf(facts, null));
     }
     if (facts.notificationType === IDLE_NOTIFICATION) {
       return this.replyEnded(live, viewed);

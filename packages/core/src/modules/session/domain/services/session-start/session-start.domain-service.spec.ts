@@ -20,6 +20,7 @@ const EVENTS = [
   "Stop",
   "StopFailure",
   "SessionEnd",
+  "SubagentStop",
 ];
 
 function session(
@@ -256,7 +257,7 @@ describe("SessionStartDomainService", () => {
     });
   });
 
-  it("declares the ten hooks in the one --settings, each posting to its own path with the token read from the environment", () => {
+  it("declares the eleven hooks in the one --settings, each posting to its own path with the token read from the environment", () => {
     const args = builder.argumentsOf(session(), {
       effort: "high",
       fastMode: true,

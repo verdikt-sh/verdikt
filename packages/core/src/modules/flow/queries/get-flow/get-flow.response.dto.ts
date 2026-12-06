@@ -1,5 +1,6 @@
 import type {
   FlowDefaults,
+  ProblemPlace,
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowSummaryResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
@@ -14,10 +15,17 @@ export interface FlowStepResponseDto {
   problem: string | null;
 }
 
+export interface FlowProblemDetailResponseDto {
+  reason: string;
+  file: string;
+  place: ProblemPlace | null;
+}
+
 export interface FlowDetailResponseDto extends FlowSummaryResponseDto {
   editUrl: string | null;
   label: string;
   path: string;
   defaults: FlowDefaults;
   steps: FlowStepResponseDto[];
+  problemDetail: FlowProblemDetailResponseDto | null;
 }

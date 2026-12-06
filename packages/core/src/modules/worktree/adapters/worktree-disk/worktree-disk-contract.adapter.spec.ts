@@ -36,6 +36,7 @@ interface Disk {
   }) => Promise<void>;
   read: (path: string) => Promise<string | null>;
   lock: (path: string) => Promise<void>;
+  makeReadOnly: (path: string) => Promise<void>;
   link: (path: string, target: string) => Promise<void>;
   real: (path: string) => Promise<string>;
   close: () => Promise<void>;
@@ -73,6 +74,10 @@ async function realDisk(): Promise<Disk> {
     lock: async (path) => {
       locked.push(path);
       await chmod(path, 0o000);
+    },
+    makeReadOnly: async (path) => {
+      locked.push(path);
+      await chmod(path, 0o555);
     },
     link: async (path, target) => {
       await mkdir(dirname(path), { recursive: true });
@@ -113,6 +118,10 @@ function memoryDisk(): Promise<Disk> {
     read: (path) => Promise.resolve(port.files.get(path) ?? null),
     lock: (path) => {
       port.lock(path);
+      return Promise.resolve();
+    },
+    makeReadOnly: (path) => {
+      port.makeReadOnly(path);
       return Promise.resolve();
     },
     link: (path, target) => {
@@ -395,7 +404,7 @@ describe.each([
         name: "draft.md",
       });
 
-      expect(deleted).toBe(true);
+      expect(deleted).toBe("deleted");
       await expect(disk.read(join(folder, "draft.md"))).resolves.toBeNull();
       await expect(disk.read(join(folder, "task.md"))).resolves.toBe("task.md");
     });
@@ -412,11 +421,34 @@ describe.each([
         ),
       );
 
-      expect(deleted).toEqual([false, false]);
+      expect(deleted).toEqual(["missing", "missing"]);
       await expect(
         disk.port.taskFolderNames({ worktree, slug: "fix" }),
       ).resolves.toEqual(["task.md"]);
     });
+
+    it.skipIf(RUNS_AS_ROOT)(
+      "deletes nothing from a read-only task folder, and says so",
+      async () => {
+        const worktree = join(disk.root, "fix");
+        const folder = folderOf(worktree);
+        await disk.write({
+          path: join(folder, "plan.md"),
+          content: "plan",
+          at: AT,
+        });
+        await disk.makeReadOnly(folder);
+
+        const deleted = await disk.port.deleteTaskFile({
+          worktree,
+          slug: "fix",
+          name: "plan.md",
+        });
+
+        expect(deleted).toBe("read-only");
+        await expect(disk.read(join(folder, "plan.md"))).resolves.toBe("plan");
+      },
+    );
   });
 
   describe("a file of the worktree", () => {
@@ -694,7 +726,7 @@ describe("NodeWorktreeDiskAdapter, on the heads of a task folder's files", () =>
       name: "linked.md",
     });
 
-    expect(deleted).toBe(false);
+    expect(deleted).toBe("missing");
     await expect(readFile(join(root, "secret.md"), "utf8")).resolves.toBe(
       "secret",
     );

@@ -1,7 +1,7 @@
 import type { ScriptName, ScriptRun, Task } from "@repo/sdk";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
-import { useWorktreePresence } from "~/api/worktree-presence.queries";
+import { useMissingWorktree } from "~/api/worktree-presence.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Stage } from "~/components/ui/stage";
 import { useRestoreRun } from "~/features/task-work/api/restore.queries";
@@ -18,7 +18,7 @@ import {
 } from "~/features/task-work/hooks/use-script-actions";
 import { useRestore } from "~/hooks/use-restore";
 import { MESSAGES } from "~/lib/messages";
-import { asksAgain, isMissing, replayedBranch } from "~/lib/missing-worktree";
+import { asksAgain, replayedBranch } from "~/lib/missing-worktree";
 import { worktreeFailureMessage } from "~/lib/worktree-failure";
 
 const LAUNCH: ScriptName = "launch";
@@ -39,14 +39,10 @@ type SessionWork = {
 
 export function WorkSwitch({ task, off, ready, session }: WorkSwitchProps) {
   const restoreRun = useRestoreRun(task.id);
-  const presence = useWorktreePresence(
-    task.id,
-    task.worktree.status === "ready",
-  ).data;
   const blockReason = useAgentLaunchBlock();
   const restore = useRestore();
   const restoring = restoreRun.data?.run ?? null;
-  const missing = isMissing(presence) ? presence : null;
+  const missing = useMissingWorktree(task);
   const missingWork = missing && (
     <MissingWorktree
       presence={missing}

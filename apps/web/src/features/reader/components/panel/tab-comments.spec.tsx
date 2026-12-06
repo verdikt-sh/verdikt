@@ -437,13 +437,12 @@ it("offers no Approve until the author is known", async () => {
   ).not.toBeInTheDocument();
 });
 
-it("approves the selected passage as a resolved Looks good, without a draft", async () => {
+it("approves the selected passage as an open Looks good, without a draft", async () => {
   host.author.mockResolvedValue({
     id: "0190a4c0-0000-7000-8000-0000000000a1",
     name: "Ada",
   });
   host.createThread.mockResolvedValue({});
-  host.resolve.mockResolvedValue({});
   render(tabOf("approve.md", { slot: <DraftProbe /> }));
   await screen.findByText("The window is short.");
 
@@ -455,12 +454,12 @@ it("approves the selected passage as a resolved Looks good, without a draft", as
   fireEvent.click(approve);
 
   await waitFor(() => {
-    expect(host.resolve).toHaveBeenCalledOnce();
+    expect(host.createThread).toHaveBeenCalledOnce();
   });
   const created = host.createThread.mock.calls[0]?.[0];
   expect(created?.comment.body).toBe("Looks good");
   expect(created?.anchor.exact).toBe("window");
-  expect(host.resolve).toHaveBeenCalledWith({ threadId: created?.id });
+  expect(host.resolve).not.toHaveBeenCalled();
   expect(screen.getByRole("status", { name: "Draft" })).toHaveTextContent(
     "no draft",
   );

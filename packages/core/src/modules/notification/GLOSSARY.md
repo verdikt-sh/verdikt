@@ -15,7 +15,7 @@ How a **Notification** shows outside the window: through macOS's Notification Ce
 _Avoid_: native notification, OS notification, macOS notification
 
 **Notification banner**:
-How a **Notification** shows inside the window, at its top right, while the window is in front and its **Notification target** is not already on screen.
+How a **Notification** shows inside the window, at its top right, while the window is in front and its **Notification target** is not already on screen; at most one per session, and one per comment, with a **Pending request** outranking a **Finished reply**.
 _Avoid_: toast, in-app notification, snackbar
 
 **Notifier**:

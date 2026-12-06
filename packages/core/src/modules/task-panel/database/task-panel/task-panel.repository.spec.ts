@@ -47,6 +47,7 @@ function panelWith(paths: readonly string[]): TaskPanel {
     full: false,
     dw: null,
     search: null,
+    viewPosition: null,
   };
 }
 

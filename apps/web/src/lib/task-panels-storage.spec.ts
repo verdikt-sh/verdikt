@@ -40,6 +40,7 @@ function panelOf(taskId: string, savedAt: number): TaskPanel {
     full: false,
     dw: 700,
     search: null,
+    viewPosition: 640,
     lastSessionId: null,
     savedAt,
   };
@@ -71,6 +72,15 @@ it("writes the panels a moment after the last change, under its own key, and rea
     panels: [panelOf("one", 2)],
     sent: { one: 1 },
   });
+});
+
+it("reads a panel written before the task view's place was kept, with the view at the top", () => {
+  const { viewPosition: _dropped, ...older } = panelOf("one", 1);
+  localStorage.setItem(KEY, JSON.stringify({ panels: [older], sent: {} }));
+
+  expect(readTaskPanels().panels).toEqual([
+    { ...panelOf("one", 1), viewPosition: null },
+  ]);
 });
 
 it("writes at once what is waiting when flushed", () => {

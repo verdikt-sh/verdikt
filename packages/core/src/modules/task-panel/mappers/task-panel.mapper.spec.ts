@@ -13,6 +13,7 @@ const PANEL: TaskPanel = {
   full: false,
   dw: null,
   search: null,
+  viewPosition: null,
 };
 const mapper = new TaskPanelMapper();
 
@@ -30,7 +31,7 @@ describe("TaskPanelMapper", () => {
       ),
     ).toEqual({
       task_id: TASK,
-      panel: JSON.stringify({ v: 1, value: PANEL }),
+      panel: JSON.stringify({ v: 2, value: PANEL }),
       last_session_id: null,
       saved_at: 42,
       created_at: AT,
@@ -41,7 +42,7 @@ describe("TaskPanelMapper", () => {
   it("reads a row back into the task panel it holds", () => {
     const panel = mapper.toDomain({
       task_id: TASK,
-      panel: JSON.stringify({ v: 1, value: PANEL }),
+      panel: JSON.stringify({ v: 2, value: PANEL }),
       last_session_id: "s1",
       saved_at: 7,
       created_at: AT,
@@ -61,7 +62,7 @@ describe("TaskPanelMapper", () => {
     expect(() =>
       mapper.toDomain({
         task_id: TASK,
-        panel: '{"v":1,"value":{"tabs":3}}',
+        panel: '{"v":2,"value":{"tabs":3}}',
         last_session_id: null,
         saved_at: 7,
         created_at: AT,

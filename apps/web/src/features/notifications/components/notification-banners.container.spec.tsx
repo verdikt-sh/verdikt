@@ -179,7 +179,13 @@ afterEach(() => {
 it("shows the title, the subtitle and the action of each kind", async () => {
   await renderBanners();
 
-  arrive(notification({ title: "Done", kind: "reply-finished" }));
+  arrive(
+    notification({
+      title: "Done",
+      kind: "reply-finished",
+      target: { ...SESSION_TARGET, sessionId: OTHER_SESSION },
+    }),
+  );
   arrive(notification({ title: "Needs you", kind: "needs-you" }));
   arrive(
     notification({ title: "Comment", kind: "comment", target: THREAD_TARGET }),
@@ -243,8 +249,21 @@ it("holds the countdown while the pointer rests on the banners", async () => {
 it("piles at most three banners, shows only the newest until hovered, then all of them", async () => {
   await renderBanners();
 
-  for (const title of ["First", "Second", "Third", "Fourth"]) {
-    arrive(notification({ title }));
+  for (const [index, title] of [
+    "First",
+    "Second",
+    "Third",
+    "Fourth",
+  ].entries()) {
+    arrive(
+      notification({
+        title,
+        target: {
+          ...SESSION_TARGET,
+          sessionId: `0196a3c0-0000-7000-8000-00000000010${index}`,
+        },
+      }),
+    );
   }
 
   expect(screen.getAllByRole("group")).toHaveLength(1);
@@ -259,14 +278,69 @@ it("piles at most three banners, shows only the newest until hovered, then all o
   ).toEqual(["Fourth", "Third", "Second"]);
 });
 
-it("shows one banner per event, even for the same session", async () => {
+function shownTitles(): readonly (string | null)[] {
+  fireEvent.mouseEnter(stack());
+  return screen
+    .getAllByRole("group")
+    .map((group) => group.getAttribute("aria-label"));
+}
+
+it("keeps one banner per session: a new one replaces the one it has, on top of the pile", async () => {
   await renderBanners();
 
   arrive(notification({ title: "Done" }));
+  arrive(
+    notification({
+      title: "Other done",
+      target: { ...SESSION_TARGET, sessionId: OTHER_SESSION },
+    }),
+  );
   arrive(notification({ title: "Needs you", kind: "needs-you" }));
-  fireEvent.mouseEnter(stack());
 
-  expect(screen.getAllByRole("group")).toHaveLength(2);
+  expect(shownTitles()).toEqual(["Needs you", "Other done"]);
+});
+
+it("lets a newer banner that needs the user replace the one its session shows", async () => {
+  await renderBanners();
+
+  arrive(notification({ title: "Permission", kind: "needs-you" }));
+  arrive(notification({ title: "Question", kind: "needs-you" }));
+
+  expect(shownTitles()).toEqual(["Question"]);
+});
+
+it("keeps the banner that needs the user: a finished reply of its session adds nothing and stays silent", async () => {
+  await renderBanners();
+  arrive(notification({ title: "Needs you", kind: "needs-you" }));
+  chime.play.mockReset();
+
+  arrive(notification({ title: "Done" }));
+
+  expect(shownTitles()).toEqual(["Needs you"]);
+  expect(chime.play).not.toHaveBeenCalled();
+});
+
+it("shows a finished reply again once the banner that needed the user is gone", async () => {
+  await renderBanners();
+  arrive(notification({ title: "Needs you", kind: "needs-you" }));
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+  arrive(notification({ title: "Done" }));
+
+  expect(shownTitles()).toEqual(["Done"]);
+});
+
+it("still stacks one banner per comment, even on the same thread", async () => {
+  await renderBanners();
+
+  arrive(
+    notification({ title: "First", kind: "comment", target: THREAD_TARGET }),
+  );
+  arrive(
+    notification({ title: "Second", kind: "comment", target: THREAD_TARGET }),
+  );
+
+  expect(shownTitles()).toEqual(["Second", "First"]);
 });
 
 it("closes a banner with its round × button without opening the session", async () => {

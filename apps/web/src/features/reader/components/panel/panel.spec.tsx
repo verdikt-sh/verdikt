@@ -1072,8 +1072,8 @@ function openMoreActions(): void {
   });
 }
 
-function confirmDelete(): void {
-  const dialog = screen.getByRole("dialog", { name: "Delete plan.md?" });
+function confirmDelete(name = "plan.md"): void {
+  const dialog = screen.getByRole("dialog", { name: `Delete ${name}?` });
   fireEvent.click(within(dialog).getByRole("button", { name: /^Delete/ }));
 }
 
@@ -1101,8 +1101,10 @@ describe("deleting a document", () => {
         path: PLAN_PATH,
       });
     });
-    expect(locationSearch()).toEqual({});
     expect(listedPaths(queryClient)).toEqual([`${FOLDER}/task.md`]);
+    await vi.waitFor(() => {
+      expect(locationSearch()).toEqual({});
+    });
   });
 
   it("deletes nothing when the confirmation is cancelled", async () => {
@@ -1210,5 +1212,70 @@ describe("deleting a document", () => {
       await screen.findByText("plan.md can't be deleted"),
     ).toBeInTheDocument();
     expect(listedPaths(queryClient)).toEqual([`${FOLDER}/task.md`, PLAN_PATH]);
+  });
+
+  it("keeps the tab open on the document when its folder is read-only, and names the file and the reason", async () => {
+    host.delete.mockRejectedValue(
+      new ORPCError("DOCUMENT.TASK_FOLDER_READ_ONLY", { message: "read-only" }),
+    );
+    const queryClient = openPanel(search({ doc: PLAN_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+
+    openMoreActions();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    confirmDelete();
+
+    expect(
+      await screen.findByText("Couldn't delete plan.md"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("The folder is read-only")).toBeInTheDocument();
+    expect(locationSearch()).toEqual({ tabs: [PLAN_PATH], doc: PLAN_PATH });
+    expect(listedPaths(queryClient)).toEqual([`${FOLDER}/task.md`, PLAN_PATH]);
+  });
+
+  it("keeps the tab open when the failure is unexpected", async () => {
+    host.delete.mockRejectedValue(new Error("EIO: i/o error"));
+    openPanel(search({ doc: PLAN_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+
+    openMoreActions();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    confirmDelete();
+
+    expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
+    expect(locationSearch()).toEqual({ tabs: [PLAN_PATH], doc: PLAN_PATH });
+  });
+
+  it("closes the tab of each document deleted, when a second deletion starts before the first ends", async () => {
+    DOCUMENTS = [...DOCUMENTS, document("notes.md", ago(5))];
+    host.documents.mockResolvedValue({ documents: DOCUMENTS, offers: [] });
+    const deletions = [
+      Promise.withResolvers<null>(),
+      Promise.withResolvers<null>(),
+    ];
+    for (const deletion of deletions) {
+      host.delete.mockReturnValueOnce(deletion.promise);
+    }
+    openPanel(search({ tabs: [PLAN_PATH, NOTES_PATH], doc: PLAN_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+
+    openMoreActions();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    confirmDelete();
+    fireEvent.click(screen.getByRole("tab", { name: "notes.md" }));
+    await screen.findByRole("heading", { level: 1, name: "Notes" });
+    openMoreActions();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    confirmDelete("notes.md");
+    await vi.waitFor(() => {
+      expect(host.delete).toHaveBeenCalledTimes(2);
+    });
+    for (const deletion of deletions) {
+      deletion.resolve(null);
+    }
+
+    await vi.waitFor(() => {
+      expect(locationSearch()).toEqual({});
+    });
   });
 });

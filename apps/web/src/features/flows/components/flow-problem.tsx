@@ -1,0 +1,108 @@
+import type { FlowProblemDetail, ProblemPlace, SourceLine } from "@repo/sdk";
+import { CircleAlert } from "lucide-react";
+
+import { PageSection } from "~/components/app-shell/page";
+import { Card } from "~/components/ui/card";
+import { InlineCode } from "~/components/ui/inline-code";
+import { cn } from "~/lib/cn";
+
+const FIX_THE_FILE = "Fix the file: the steps come back on their own.";
+
+function Reason({ text }: { text: string }) {
+  return text
+    .split("`")
+    .map((part, index) =>
+      index % 2 === 1 ? (
+        <InlineCode key={`${String(index)}-${part}`}>{part}</InlineCode>
+      ) : (
+        part
+      ),
+    );
+}
+
+function whereOf({ file, place }: FlowProblemDetail): string {
+  if (place === null) {
+    return file;
+  }
+  const { line, column } = place;
+  return column === null
+    ? `${file} · line ${String(line)}`
+    : `${file} · line ${String(line)}, column ${String(column)}`;
+}
+
+function LineText({ line }: { line: SourceLine }) {
+  if (line.mark === null) {
+    return line.text;
+  }
+  return (
+    <>
+      {line.text.slice(0, line.mark.start)}
+      <span className="underline decoration-destructive decoration-wavy underline-offset-3">
+        {line.text.slice(line.mark.start, line.mark.end)}
+      </span>
+      {line.text.slice(line.mark.end)}
+    </>
+  );
+}
+
+function Excerpt({ file, place }: { file: string; place: ProblemPlace }) {
+  return (
+    <ol
+      aria-label={`Lines of ${file}`}
+      className="overflow-x-auto bg-code py-2 font-mono text-detail"
+    >
+      {place.excerpt.map((line) => {
+        const at = line.number === place.line;
+        return (
+          <li
+            key={line.number}
+            aria-current={at ? "true" : undefined}
+            className={cn(
+              "grid grid-cols-[1.75rem_minmax(0,1fr)] gap-2 px-3",
+              at && "bg-destructive/10",
+            )}
+          >
+            <span
+              className={cn(
+                "text-right text-muted-foreground tabular-nums",
+                at && "text-destructive",
+              )}
+            >
+              {line.number}
+            </span>
+            <span className="whitespace-pre">
+              <LineText line={line} />
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function FlowProblem({ problem }: { problem: FlowProblemDetail }) {
+  return (
+    <PageSection title="Problem">
+      <Card tone="destructive" edge="border" size="snippet">
+        <div className="flex gap-2 border-b border-destructive/20 px-3 py-2.5">
+          <CircleAlert
+            aria-hidden="true"
+            className="mt-0.5 size-3.5 shrink-0 text-destructive"
+          />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <p className="text-item">
+              <Reason text={problem.reason} />
+            </p>
+            <p className="font-mono text-detail-muted">{whereOf(problem)}</p>
+          </div>
+        </div>
+        {problem.place !== null && (
+          <Excerpt file={problem.file} place={problem.place} />
+        )}
+        <p className="border-t border-destructive/20 px-3 py-2 text-note-muted">
+          {FIX_THE_FILE}
+        </p>
+      </Card>
+    </PageSection>
+  );
+}

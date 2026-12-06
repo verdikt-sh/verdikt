@@ -14,6 +14,7 @@ import {
   type PutBackFilesInput,
   type RemovalFactsInput,
   type TaskFileInput,
+  type TaskFileDeletion,
   type TaskFolderHead,
   type TaskFolderFileInput,
   type TaskFolderInput,
@@ -51,6 +52,7 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
   public readonly madeFolders = new Set<string>();
   private readonly rawBytes = new Map<string, Uint8Array>();
   private readonly locked = new Set<string>();
+  private readonly readOnly = new Set<string>();
   private readonly links = new Map<string, string>();
   private readonly otherDevices = new Set<string>();
   public userName: string | null = "fake";
@@ -89,6 +91,10 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
 
   public lock(path: string): void {
     this.locked.add(path);
+  }
+
+  public makeReadOnly(folder: string): void {
+    this.readOnly.add(folder);
   }
 
   public link(path: string, target: string): void {
@@ -217,19 +223,22 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
     worktree,
     slug,
     name,
-  }: TaskFolderFileInput): Promise<boolean> {
+  }: TaskFolderFileInput): Promise<Exclude<TaskFileDeletion, "refused">> {
     const path = join(worktree, TASKS_FOLDER, slug, name);
     if (
       !this.files.has(path) ||
       this.madeFolders.has(path) ||
       this.links.has(path)
     ) {
-      return Promise.resolve(false);
+      return Promise.resolve("missing");
+    }
+    if (this.readOnly.has(dirname(path))) {
+      return Promise.resolve("read-only");
     }
     this.files.delete(path);
     this.rawBytes.delete(path);
     this.modifiedAt.delete(path);
-    return Promise.resolve(true);
+    return Promise.resolve("deleted");
   }
 
   public readFile({

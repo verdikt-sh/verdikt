@@ -192,10 +192,8 @@ export function PageSection({
     <section aria-labelledby={titleId}>
       <div
         className={cn(
-          "flex gap-x-2",
-          action === undefined
-            ? "mb-2 flex-wrap items-baseline"
-            : "mb-3 items-center",
+          "flex items-baseline gap-x-2",
+          action === undefined ? "mb-2 flex-wrap" : "mb-4",
         )}
       >
         <h2
@@ -209,7 +207,11 @@ export function PageSection({
         {description !== undefined && (
           <span className="text-item-detail-muted">{description}</span>
         )}
-        {action !== undefined && <div className="ml-auto">{action}</div>}
+        {action !== undefined && (
+          <div className="ml-auto flex h-0 items-center self-center">
+            {action}
+          </div>
+        )}
       </div>
       {children}
     </section>

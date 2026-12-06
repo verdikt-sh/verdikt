@@ -1,6 +1,14 @@
+import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
+import {
+  EXCERPT_LINES_AROUND,
+  YAML_NOT_VALID,
+} from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
   FlowDefinition,
   FlowFile,
+  FlowProblem,
+  ProblemPlace,
+  SourceLine,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
@@ -8,10 +16,20 @@ import {
   TRANSITIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { SESSION_EFFORTS } from "@repo/core/modules/session/session.service";
-import { parseDocument } from "yaml";
+import {
+  type Document,
+  isMap,
+  isNode,
+  isScalar,
+  LineCounter,
+  parseDocument,
+  type YAMLError,
+} from "yaml";
 import { z } from "zod";
 
-const skillStepSchema = z.object({
+const MAX_KEY_DISTANCE = 2;
+
+const skillStepSchema = z.strictObject({
   skill: z.string().trim().min(1),
   transition: z.enum(TRANSITIONS).default("waits"),
   model: z.string().trim().min(1).nullable().default(null),
@@ -27,19 +45,25 @@ const stepSchema = z
     const { then: transition, ...rest } = raw;
     const parsed = skillStepSchema.safeParse({ ...rest, transition });
     if (!parsed.success) {
-      context.addIssue({
-        code: "custom",
-        message: parsed.error.issues[0]?.message ?? "invalid step",
-        path: (parsed.error.issues[0]?.path ?? []).map((key) =>
-          key === "transition" ? "then" : key,
-        ),
-      });
+      const [issue] = parsed.error.issues;
+      const path = (issue?.path ?? []).map((key) =>
+        key === "transition" ? "then" : key,
+      );
+      if (issue?.code === "unrecognized_keys") {
+        context.addIssue({ code: "unrecognized_keys", keys: issue.keys, path });
+      } else {
+        context.addIssue({
+          code: "custom",
+          message: issue?.message ?? "invalid step",
+          path,
+        });
+      }
       return z.NEVER;
     }
     return { kind: "skill", ...parsed.data };
   });
 
-const flowSchema = z.object({
+const flowSchema = z.strictObject({
   description: z.string().nullable().default(null),
   model: z.string().trim().min(1).nullable().default(null),
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
@@ -47,25 +71,195 @@ const flowSchema = z.object({
   steps: z.array(stepSchema).nullable().default(null),
 });
 
+const FLOW_KEYS: readonly string[] = flowSchema.keyof().options;
+
+const SKILL_STEP_KEYS: readonly string[] = skillStepSchema
+  .keyof()
+  .options.map((key) => (key === "transition" ? "then" : key));
+
+type Path = readonly PropertyKey[];
+
+interface Spot {
+  offset: number;
+  end: number | null;
+}
+
+interface Source {
+  text: string;
+  lines: LineCounter;
+}
+
 function definitionOf(parsed: z.infer<typeof flowSchema>): FlowDefinition {
   return { ...parsed, steps: parsed.steps ?? [] };
 }
 
-function problemOf(error: z.ZodError): string {
-  const [issue] = error.issues;
-  const where = issue?.path.join(".") ?? "";
-  return where === ""
-    ? `The flow is not valid: ${issue?.message ?? "unknown error"}.`
-    : `The flow is not valid at ${where}: ${issue?.message ?? "unknown error"}.`;
+function distance(from: string, to: string): number {
+  let previous = Array.from({ length: to.length + 1 }, (_, index) => index);
+  for (const [row, letter] of [...from].entries()) {
+    const current = [row + 1];
+    for (const [column, other] of [...to].entries()) {
+      current.push(
+        Math.min(
+          (previous[column + 1] ?? 0) + 1,
+          (current[column] ?? 0) + 1,
+          (previous[column] ?? 0) + (letter === other ? 0 : 1),
+        ),
+      );
+    }
+    previous = current;
+  }
+  return previous[to.length] ?? 0;
 }
 
-export function flowFileOf(name: string, text: string): FlowFile {
-  const document = parseDocument(text);
-  if (document.errors.length > 0) {
-    return { name, definition: null, problem: "The YAML is not valid." };
+function closestKey(key: string, known: readonly string[]): string | null {
+  let best: { key: string; distance: number } | null = null;
+  for (const candidate of known) {
+    const apart = distance(key, candidate);
+    if (apart <= MAX_KEY_DISTANCE && (best === null || apart < best.distance)) {
+      best = { key: candidate, distance: apart };
+    }
+  }
+  return best?.key ?? null;
+}
+
+function sourceLines(text: string): string[] {
+  const lines = text.split(/\r?\n/u);
+  return lines.at(-1) === "" ? lines.slice(0, -1) : lines;
+}
+
+function placeOf(
+  { text, lines }: Source,
+  { at, column }: { at: Spot; column: boolean },
+): ProblemPlace | null {
+  const all = sourceLines(text);
+  const { line, col } = lines.linePos(at.offset);
+  if (line > all.length) {
+    return null;
+  }
+  const end = at.end === null ? null : lines.linePos(at.end);
+  const first = Math.max(1, line - EXCERPT_LINES_AROUND);
+  const last = Math.min(all.length, line + EXCERPT_LINES_AROUND);
+  const excerpt: SourceLine[] = all
+    .slice(first - 1, last)
+    .map((lineText, index) => {
+      const number = first + index;
+      if (number !== line) {
+        return { number, text: lineText, mark: null };
+      }
+      const start = col - 1;
+      const stop =
+        end?.line === line && end.col - 1 > start
+          ? end.col - 1
+          : lineText.trimEnd().length;
+      return {
+        number,
+        text: lineText,
+        mark: stop > start ? { start, end: stop } : null,
+      };
+    });
+  return { line, column: column ? col : null, excerpt };
+}
+
+function yamlProblem(error: YAMLError, source: Source): FlowProblem {
+  const [first = ""] = error.message.split("\n");
+  const cause = first
+    .replace(/ at line \d+, column \d+:?$/u, "")
+    .replace(/\.$/u, "");
+  return {
+    reason: YAML_NOT_VALID,
+    cause:
+      cause === "" ? null : `${cause.charAt(0).toLowerCase()}${cause.slice(1)}`,
+    place: placeOf(source, {
+      at: { offset: error.pos[0], end: null },
+      column: true,
+    }),
+    step: null,
+  };
+}
+
+function nodeSpot(document: Document, path: Path): Spot | null {
+  const node: unknown = document.getIn(path, true);
+  if (isNode(node) && node.range) {
+    const [start, end] = node.range;
+    return { offset: start, end };
+  }
+  return null;
+}
+
+function keySpot(
+  document: Document,
+  { path, key }: { path: Path; key: string },
+): Spot | null {
+  const map: unknown =
+    path.length === 0 ? document.contents : document.getIn(path, true);
+  if (!isMap(map)) {
+    return null;
+  }
+  const pair = map.items.find(
+    (item) => isScalar(item.key) && item.key.value === key,
+  );
+  const range = isScalar(pair?.key) ? pair.key.range : undefined;
+  return range === undefined || range === null
+    ? null
+    : { offset: range[0], end: range[1] };
+}
+
+function spotOrNull(source: Source, spot: Spot | null): ProblemPlace | null {
+  return spot === null ? null : placeOf(source, { at: spot, column: false });
+}
+
+function shapeProblem(
+  error: z.ZodError,
+  { document, source }: { document: Document; source: Source },
+): FlowProblem {
+  const [issue] = error.issues;
+  const path = issue?.path ?? [];
+  if (issue?.code === "unrecognized_keys") {
+    const [key = ""] = issue.keys;
+    const known = path.length === 0 ? FLOW_KEYS : SKILL_STEP_KEYS;
+    return {
+      reason: FlowProblemVO.unknownKeyReason(key, closestKey(key, known)),
+      cause: null,
+      place: spotOrNull(source, keySpot(document, { path, key })),
+      step: null,
+    };
+  }
+  const where = path.map(String).join(".");
+  const message = issue?.message ?? "unknown error";
+  return {
+    reason:
+      where === ""
+        ? `The flow is not valid: ${message}.`
+        : `The flow is not valid at ${where}: ${message}.`,
+    cause: null,
+    place: spotOrNull(source, nodeSpot(document, path)),
+    step: null,
+  };
+}
+
+export function flowFileOf(
+  { name, file }: { name: string; file: string },
+  text: string,
+): FlowFile {
+  const lines = new LineCounter();
+  const document = parseDocument(text, { lineCounter: lines });
+  const source = { text, lines };
+  const [error] = document.errors;
+  if (error !== undefined) {
+    return {
+      name,
+      file,
+      definition: null,
+      problem: yamlProblem(error, source),
+    };
   }
   const parsed = flowSchema.safeParse(document.toJS() ?? {});
   return parsed.success
-    ? { name, definition: definitionOf(parsed.data), problem: null }
-    : { name, definition: null, problem: problemOf(parsed.error) };
+    ? { name, file, definition: definitionOf(parsed.data), problem: null }
+    : {
+        name,
+        file,
+        definition: null,
+        problem: shapeProblem(parsed.error, { document, source }),
+      };
 }

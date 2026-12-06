@@ -38,6 +38,7 @@ import {
 } from "~/features/task-view/components/task-state-switch";
 import { TaskViewColumns } from "~/features/task-view/components/task-view-columns";
 import { WorktreeMissing } from "~/features/task-view/components/worktree-missing";
+import { useViewPosition } from "~/features/task-view/hooks/use-view-position";
 import { useArchiveRequestActions } from "~/hooks/use-archive-request";
 import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
@@ -107,6 +108,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
     }
   }
   const [scroll, setScroll] = useState<HTMLElement | null>(null);
+  useViewPosition(taskId, scroll);
 
   useEffect(() => {
     if (renameAsked) {
@@ -157,6 +159,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
       <main
         ref={setScroll}
         aria-label="Task"
+        data-scroll-restoration-id={`task-view:${taskId}`}
         className="min-h-0 flex-1 overflow-y-auto"
       >
         <Page width="wide">

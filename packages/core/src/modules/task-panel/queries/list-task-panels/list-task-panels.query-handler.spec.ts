@@ -27,6 +27,7 @@ const KEPT: TaskPanelCopy = {
   full: true,
   dw: 640,
   search: "rollout",
+  viewPosition: 360,
   lastSessionId: "0190a3c2-7b1e-7c00-9000-000000000001",
   savedAt: 1700,
 };
