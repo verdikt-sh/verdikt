@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0172 — The flow problem of two files names both, and asks to delete one
+# 0173 — The flow problem of two files names both, and asks to delete one
 
 When a flow folder held both `review.yaml` and `review.yml`, the reason of the flow problem named both files, "Both `review.yaml` and `review.yml` exist. Keep one.", but the Problem card under it listed `review.yaml` alone and ended with "Fix the file: the steps come back on their own.", which sent the user to edit a file that holds no fault.
 
