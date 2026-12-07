@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0165 — Performance and size are measured on main only
+# 0177 — Performance and size are measured on main only
 
 ADR-0116 measured the figures on every run and, on a pull request, posted a report comparing them with `main`'s; ADR-0142 and ADR-0143 made sure none of them blocks. Yet every pull request still waited on the `performance` job, which runs on a macOS runner, the scarcest kind, and whose figures move from one run to the next on the same code. Nobody acted on its comment: a figure that moves 20 % on its own says little about one change, and the history on `gh-pages` is what shows a drift.
 
