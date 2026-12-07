@@ -209,25 +209,21 @@ export class SessionAggregate extends Entity<SessionProps> {
     this.touch(at);
   }
 
-  public prepareStep(step: StepStart, at: Date): boolean {
-    if (this.props.stepIndex === step.index) {
-      return false;
-    }
+  public prepareStep(step: StepStart, at: Date): void {
     this.props.stepIndex = step.index;
     this.props.pendingPrompt = step.prompt;
     this.props.stepInstruction = step.instruction;
     this.props.model = step.model;
     this.props.effort = step.effort;
     this.touch(at);
-    return true;
   }
 
   public waitsForStepStart(): boolean {
     return (
       this.isOn() &&
-      this.props.started &&
       this.props.stepIndex !== null &&
-      this.props.pendingPrompt !== null
+      this.props.pendingPrompt !== null &&
+      (this.props.started || this.props.stepIndex > 0)
     );
   }
 

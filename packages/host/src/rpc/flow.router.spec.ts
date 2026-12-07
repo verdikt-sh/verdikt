@@ -124,7 +124,7 @@ describe("the flow routes", () => {
     });
   });
 
-  it("runs a flow a new task names, streams each change of its run, and starts the next step on Next step", async () => {
+  it("runs a flow a new task names, streams each change of its run, and starts the next step in a new session of the task on Next step", async () => {
     const controller = new AbortController();
     const stream = await client.flow.watchRuns(undefined, {
       signal: controller.signal,
@@ -150,14 +150,35 @@ describe("the flow routes", () => {
       ],
       stepIndex: 0,
       done: false,
+      nextSessionId: null,
     });
-    await expect(
-      client.flow.next({ sessionId: SESSION, fromStep: 0 }),
-    ).resolves.toEqual(expect.objectContaining({ stepIndex: 1, done: true }));
+    const ended = await client.flow.next({ sessionId: SESSION, fromStep: 0 });
+    expect(ended).toEqual(
+      expect.objectContaining({
+        stepIndex: 0,
+        nextSessionId: expect.any(String),
+      }),
+    );
+    const nextId = ended.nextSessionId ?? "";
     await expect(changes.next()).resolves.toEqual({
       done: false,
       value: { sessionId: SESSION, stepStartWaiting: false },
     });
+    await expect(changes.next()).resolves.toEqual({
+      done: false,
+      value: { sessionId: nextId, stepStartWaiting: true },
+    });
+    await expect(client.flow.run({ sessionId: nextId })).resolves.toEqual(
+      expect.objectContaining({
+        stepIndex: 1,
+        done: true,
+        nextSessionId: null,
+      }),
+    );
+    const [task] = (await client.task.list()).tasks;
+    expect(task?.sessions.map(({ id }) => id).toSorted()).toEqual(
+      [SESSION, nextId].toSorted(),
+    );
     controller.abort();
   });
 

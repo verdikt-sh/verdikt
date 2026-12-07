@@ -9,6 +9,7 @@ export interface FlowRunProps {
   ref: FlowRef;
   snapshot: FlowSnapshot;
   stepIndex: number;
+  nextSessionId: string | null;
 }
 
 export interface StartFlowRunInput {
@@ -18,17 +19,25 @@ export interface StartFlowRunInput {
   at: Date;
 }
 
+export interface HandOverInput {
+  sessionId: string;
+  at: Date;
+}
+
 export class FlowRunAggregate extends Entity<FlowRunProps> {
   public static start(input: StartFlowRunInput): FlowRunAggregate {
+    return FlowRunAggregate.atStep(input, 0);
+  }
+
+  private static atStep(
+    { sessionId, ref, snapshot, at }: StartFlowRunInput,
+    stepIndex: number,
+  ): FlowRunAggregate {
     return new FlowRunAggregate({
-      id: input.sessionId,
-      props: {
-        ref: input.ref,
-        snapshot: input.snapshot,
-        stepIndex: 0,
-      },
-      createdAt: input.at,
-      updatedAt: input.at,
+      id: sessionId,
+      props: { ref, snapshot, stepIndex, nextSessionId: null },
+      createdAt: at,
+      updatedAt: at,
     });
   }
 
@@ -48,6 +57,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return this.props.stepIndex;
   }
 
+  public get nextSessionId(): string | null {
+    return this.props.nextSessionId;
+  }
+
   public currentStep(): SnapshotStep | null {
     return this.props.snapshot.steps[this.props.stepIndex] ?? null;
   }
@@ -56,30 +69,49 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return this.props.stepIndex >= this.props.snapshot.steps.length - 1;
   }
 
-  public advance(fromStep: number, at: Date): boolean {
-    if (fromStep !== this.props.stepIndex || this.isDone()) {
-      return false;
-    }
-    this.props.stepIndex += 1;
-    this.touch(at);
-    return true;
+  public isHandedOver(): boolean {
+    return this.props.nextSessionId !== null;
   }
 
-  public catchUp(startedStep: number, at: Date): boolean {
+  public advance(
+    fromStep: number,
+    next: HandOverInput,
+  ): FlowRunAggregate | null {
     if (
-      startedStep <= this.props.stepIndex ||
-      startedStep >= this.props.snapshot.steps.length
+      fromStep !== this.props.stepIndex ||
+      this.isDone() ||
+      this.isHandedOver()
     ) {
-      return false;
+      return null;
     }
-    this.props.stepIndex = startedStep;
-    this.touch(at);
-    return true;
+    this.props.nextSessionId = next.sessionId;
+    this.touch(next.at);
+    return FlowRunAggregate.atStep(
+      {
+        sessionId: next.sessionId,
+        ref: this.props.ref,
+        snapshot: this.props.snapshot,
+        at: next.at,
+      },
+      this.props.stepIndex + 1,
+    );
   }
 
-  public signalDone(step: number, at: Date): boolean {
-    return (
-      this.currentStep()?.transition === "goes-on" && this.advance(step, at)
-    );
+  public signalDone(
+    step: number,
+    next: HandOverInput,
+  ): FlowRunAggregate | null {
+    return this.currentStep()?.transition === "goes-on"
+      ? this.advance(step, next)
+      : null;
+  }
+
+  public takeBack(nextSessionId: string, at: Date): boolean {
+    if (this.props.nextSessionId !== nextSessionId) {
+      return false;
+    }
+    this.props.nextSessionId = null;
+    this.touch(at);
+    return true;
   }
 }

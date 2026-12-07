@@ -1,6 +1,6 @@
 # Flows
 
-A flow runs Claude Code skills one after another, one per step, in a single session. You start it by typing its token, `/<name>`, in the New task bar, followed by the text every step receives.
+A flow runs Claude Code skills one after another, one per step, each in a new session of the same task. You start it by typing its token, `/<name>`, in the New task bar, followed by the text every step receives.
 
 ## Where a flow lives
 
@@ -45,4 +45,4 @@ A file that is not valid YAML, or holds a key the format does not have (a misspe
 - `then: waits`, the default: the session stops after the step's reply, and the next step starts when you click **Next step**.
 - `then: goes-on`: Claude is told to end its last reply of the step with a line holding exactly `<verdikt-step-done/>`, once the skill is done and nothing is left to ask you. The next step starts as soon as a reply ends with that line. If Claude asks you a question instead, the flow waits for your answer, and goes on after the reply that ends the step.
 
-Each next step resumes the same conversation, with its own model and effort. Settings are frozen when the flow starts, so editing the file never changes a run under way.
+Each next step starts a new session of the task, with a fresh conversation and its own model and effort: what a step must know of the earlier ones comes from the task's documents. The page opens the new session, and the session of an ended step links to it. Settings are frozen when the flow starts, so editing the file never changes a run under way.

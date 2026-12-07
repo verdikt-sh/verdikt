@@ -63,6 +63,7 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
     steps: run.steps.map(({ skill, transition }) => ({ skill, transition })),
     stepIndex: run.stepIndex,
     done: run.done,
+    nextSessionId: run.nextSessionId,
   };
 }
 
@@ -75,6 +76,7 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
     steps: run.steps.map(({ skill, transition }) => ({ skill, transition })),
     stepIndex: run.stepIndex,
     done: run.done,
+    nextSessionId: run.nextSessionId,
   };
 }
 

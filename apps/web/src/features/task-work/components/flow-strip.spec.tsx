@@ -1,12 +1,20 @@
 import type { FlowRun } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 
+const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
+const NEXT_ID = "0190a4c0-0000-7000-9000-000000000002";
 
 const host = vi.hoisted(() => ({
   run: vi.fn<(input: { sessionId: string }) => Promise<FlowRun | null>>(),
@@ -20,10 +28,17 @@ vi.mock("~/lib/host", async () => {
   return fakeHost({ flow: { run: host.run, next: host.next } });
 });
 
-function runAt(
-  stepIndex: number,
-  transition: "goes-on" | "waits" = "waits",
-): FlowRun {
+interface RunAt {
+  stepIndex: number;
+  transition?: "goes-on" | "waits";
+  nextSessionId?: string | null;
+}
+
+function runAt({
+  stepIndex,
+  transition = "waits",
+  nextSessionId = null,
+}: RunAt): FlowRun {
   return {
     flowName: "ship",
     steps: [
@@ -33,6 +48,7 @@ function runAt(
     ],
     stepIndex,
     done: stepIndex === 2,
+    nextSessionId,
   };
 }
 
@@ -45,12 +61,21 @@ function renderStrip() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <FlowStrip sessionId={SESSION_ID} offersNextStep />
-      <ToasterMount />
-    </QueryClientProvider>,
-  );
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <QueryClientProvider client={queryClient}>
+          <FlowStrip taskId={TASK_ID} sessionId={SESSION_ID} offersNextStep />
+          <ToasterMount />
+        </QueryClientProvider>
+      ),
+    }),
+    history: createMemoryHistory({
+      initialEntries: [`/tasks/${TASK_ID}/sessions/${SESSION_ID}`],
+    }),
+  });
+  render(<RouterProvider router={router} />);
+  return { queryClient, router };
 }
 
 it("shows nothing for a session that runs no flow", async () => {
@@ -66,7 +91,7 @@ it("shows nothing for a session that runs no flow", async () => {
 });
 
 it("shows the flow, the current step and the next skill on a step that waits", async () => {
-  host.run.mockResolvedValue(runAt(0));
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
   renderStrip();
 
   const strip = await screen.findByRole("region", { name: "Flow" });
@@ -79,7 +104,7 @@ it("shows the flow, the current step and the next skill on a step that waits", a
 });
 
 it("says a step goes on by itself, and still offers Next step", async () => {
-  host.run.mockResolvedValue(runAt(0, "goes-on"));
+  host.run.mockResolvedValue(runAt({ stepIndex: 0, transition: "goes-on" }));
   renderStrip();
 
   const strip = await screen.findByRole("region", { name: "Flow" });
@@ -90,29 +115,68 @@ it("says a step goes on by itself, and still offers Next step", async () => {
   ).toBeInTheDocument();
 });
 
-it("starts the next step with Next step and shows it", async () => {
-  host.run.mockResolvedValue(runAt(0));
-  host.next.mockResolvedValue(runAt(1));
-  renderStrip();
+it("starts the next step with Next step and follows it to the session of that step", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  host.next.mockResolvedValue(
+    runAt({ stepIndex: 0, transition: "waits", nextSessionId: NEXT_ID }),
+  );
+  const { router } = renderStrip();
 
   fireEvent.click(
     await screen.findByRole("button", { name: "Next step: /implement" }),
   );
 
-  expect(
-    await screen.findByRole("button", { name: "Next step: /review" }),
-  ).toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/sessions/${NEXT_ID}`,
+    );
+  });
   expect(host.next).toHaveBeenCalledExactlyOnceWith({
     sessionId: SESSION_ID,
     fromStep: 0,
   });
+});
+
+it("follows a step that goes on by itself to the session of the next step", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0, transition: "goes-on" }));
+  const { queryClient, router } = renderStrip();
+  await screen.findByRole("button", { name: "Next step: /implement" });
+
+  host.run.mockResolvedValue(
+    runAt({ stepIndex: 0, transition: "goes-on", nextSessionId: NEXT_ID }),
+  );
+  await queryClient.invalidateQueries();
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/sessions/${NEXT_ID}`,
+    );
+  });
+});
+
+it("shows the session of a step already ended with a link to the next step's session, and stays on it", async () => {
+  host.run.mockResolvedValue(
+    runAt({ stepIndex: 0, transition: "waits", nextSessionId: NEXT_ID }),
+  );
+  const { router } = renderStrip();
+
+  const link = await screen.findByRole("link", {
+    name: "Open step 2: /implement",
+  });
+  expect(link).toHaveAttribute("href", `/tasks/${TASK_ID}/sessions/${NEXT_ID}`);
   expect(screen.getByRole("region", { name: "Flow" })).toHaveTextContent(
-    "Step 2 of 3",
+    "Step 1 of 3",
+  );
+  expect(
+    screen.queryByRole("button", { name: /Next step/u }),
+  ).not.toBeInTheDocument();
+  expect(router.state.location.pathname).toBe(
+    `/tasks/${TASK_ID}/sessions/${SESSION_ID}`,
   );
 });
 
 it("shows Done in place of the count and the button on the last step", async () => {
-  host.run.mockResolvedValue(runAt(2));
+  host.run.mockResolvedValue(runAt({ stepIndex: 2 }));
   renderStrip();
 
   const strip = await screen.findByRole("region", { name: "Flow" });
@@ -122,7 +186,7 @@ it("shows Done in place of the count and the button on the last step", async () 
 });
 
 it("says the next step could not start when the host refuses it", async () => {
-  host.run.mockResolvedValue(runAt(0));
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
   host.next.mockRejectedValue(new Error("refused"));
   renderStrip();
 

@@ -14,6 +14,7 @@ import {
   flowListQuery,
   flowQuery,
   flowRunQuery,
+  taskListQuery,
 } from "~/lib/host-queries";
 import { tellStepStartWaiting } from "~/lib/step-starts";
 
@@ -67,6 +68,9 @@ async function follow(
     if (change.done === true) {
       return;
     }
+    await queryClient.invalidateQueries({
+      queryKey: taskListQuery().queryKey,
+    });
     void queryClient.invalidateQueries({
       queryKey: flowRunQuery(change.value.sessionId).queryKey,
     });

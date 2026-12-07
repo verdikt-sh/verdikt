@@ -80,16 +80,38 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(runs.getById(run(1).sessionId)).resolves.toEqual(run(1));
     });
 
-    it("writes the step a run reached over the saved run", async () => {
+    it("writes the session a run handed over to, with the run of that session, and gives it back", async () => {
       const saved = run(1);
       await runs.save(saved);
+      const nextId = run(2).sessionId;
 
-      saved.signalDone(0, LATER);
-      await runs.save(saved);
+      const next = saved.signalDone(0, { sessionId: nextId, at: LATER });
+      await runs.save(next === null ? [saved] : [saved, next]);
 
       const found = await runs.getById(saved.sessionId);
-      expect(found?.stepIndex).toBe(1);
+      expect(found?.stepIndex).toBe(0);
+      expect(found?.nextSessionId).toBe(nextId);
       expect(found?.updatedAt).toEqual(LATER);
+      const handedTo = await runs.getById(nextId);
+      expect(handedTo?.stepIndex).toBe(1);
+      expect(handedTo?.nextSessionId).toBeNull();
+      expect(handedTo).toEqual(next);
+    });
+
+    it("takes a handed-over run back", async () => {
+      const saved = run(1);
+      const next = saved.signalDone(0, {
+        sessionId: run(2).sessionId,
+        at: LATER,
+      });
+      await runs.save(next === null ? [saved] : [saved, next]);
+
+      saved.takeBack(run(2).sessionId, LATER);
+      await runs.save(saved);
+
+      await expect(runs.getById(saved.sessionId)).resolves.toMatchObject({
+        nextSessionId: null,
+      });
     });
 
     it("lists every run, the oldest first, and deletes one", async () => {

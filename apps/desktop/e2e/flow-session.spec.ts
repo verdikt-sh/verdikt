@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
+import { goBackTo } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
@@ -66,14 +67,18 @@ async function endStepWithMarker(page: Page, reply: string): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
-test("a flow token starts its first step named after the argument, goes on at the step-done marker, waits for Next step, and reads Done on its last step", async () => {
+test("a flow token starts its first step named after the argument, goes on at the step-done marker in a new session with a fresh conversation, waits for Next step, and reads Done on its last step", async () => {
   const platform = repoWithDemoFlow();
   scratch.push(platform);
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
     await openNewTask(app, page);
     await addGitRepository(app, page, platform.root);
-    await submitSession(page, `/demo ${ARGUMENT}`);
+    const { taskId, sessionId } = await submitSession(
+      page,
+      `/demo ${ARGUMENT}`,
+    );
+    const firstUrl = page.url();
     await expectTerminalText(page, "fake claude");
     await comeBackToTheApp(page);
 
@@ -104,12 +109,29 @@ test("a flow token starts its first step named after the argument, goes on at th
 
     await endStepWithMarker(page, "The research is written.");
     const second = await nextClaudeStart(1);
-    expect(second.args[0]).toBe("--resume");
-    expect(second.args[1]).toBe(argumentAfter(first.args, "--session-id"));
+    expect(second.args[0]).toBe("--session-id");
+    expect(second.args[1]).not.toBe(argumentAfter(first.args, "--session-id"));
+    expect(second.args).not.toContain("--resume");
     expect(argumentAfter(second.args, "--model")).toBe("sonnet");
     expect(second.args.slice(-2)).toEqual(["--", `/implement ${ARGUMENT}`]);
+    await expect(page).toHaveURL(
+      new RegExp(`/tasks/${taskId}/sessions/(?!${sessionId})[\\w-]+$`, "u"),
+    );
+    const secondUrl = page.url();
     await expect(flowStrip(page)).toContainText("Step 2 of 3");
     await expect(flowStrip(page)).not.toContainText("Goes on by itself");
+
+    await goBackTo(page, firstUrl);
+    await expect(flowStrip(page)).toContainText("Step 1 of 3");
+    await expect(
+      flowStrip(page).getByRole("button", { name: /Next step/u }),
+    ).toHaveCount(0);
+    await flowStrip(page)
+      .getByRole("link", { name: "Open step 2: /implement" })
+      .click();
+    await expect(page).toHaveURL(secondUrl);
+    await expect(flowStrip(page)).toContainText("Step 2 of 3");
+    expect(claudeStarts()).toHaveLength(2);
 
     await focusTerminal(page);
     await typeHook(page, "Stop", {
@@ -122,8 +144,10 @@ test("a flow token starts its first step named after the argument, goes on at th
       .getByRole("button", { name: "Next step: /review" })
       .click();
     const third = await nextClaudeStart(2);
-    expect(third.args[0]).toBe("--resume");
+    expect(third.args[0]).toBe("--session-id");
+    expect(third.args[1]).not.toBe(second.args[1]);
     expect(third.args.slice(-2)).toEqual(["--", `/review ${ARGUMENT}`]);
+    await expect(page).not.toHaveURL(secondUrl);
     await expect(flowStrip(page)).toContainText("Done");
     await expect(flowStrip(page).getByRole("button")).toHaveCount(0);
   });

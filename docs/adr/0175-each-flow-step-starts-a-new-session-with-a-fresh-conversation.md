@@ -1,0 +1,19 @@
+---
+status: accepted
+---
+
+# 0175 — Each flow step starts a new session with a fresh conversation
+
+[ADR-0160](0160-a-flow-step-resumes-the-same-conversation-in-a-new-process.md) resumed the same conversation at each step of a flow. A step then inherited everything the earlier steps said: a review step read the plan and the implementation as its own work, the context filled up across a long flow, and a step's skill could not start from a clean slate. What a step must know of the earlier ones lives in the task's documents, which every session of the task reads.
+
+This replaces the section "A step start turns the session off and resumes it" of ADR-0160 and its set-aside "a new session per step", and the sentences of ADR-0161's section "The flow run advances once per step" on when the run records the advance and on a run that catches up with its session. The rest of both stays accepted: the first step is the session's first start, a start passes one skill and `--system-prompt-snapshot off`, the run is recorded before its session, and a step advances only from the step it names.
+
+**A step start creates a new session in the same task, with a fresh conversation.** `SessionService.startStep` creates a session in the task of the previous step's session, with the step's model, effort and prompt, the previous session's permission mode and fast mode, and the step as its first start: its pending prompt `/<skill> <argument>` and its step instruction. Its first start is a first start, `claude --session-id <new id> …`, never `--resume`. It then turns the previous session off, reaping its process; a failure there is logged and does not undo the step. The new session is titled from its prompt as any session, so the task's title stays the one its first session gave it.
+
+**A flow run is one session's step, and it names the session of the next step.** Each step's session has its own flow run row, with the flow snapshot and its step index. Advancing writes the new session's id in the previous run's `next_session_id` (migration `0049-add-flow-run-next-session`) and records the next run, both in one save, before the session is created, as ADR-0160 recorded the first run before its session. If the session cannot be created, the next run is deleted and the previous run's next session cleared, and the creation's error is the one reported. Only a run with no next session advances, from its own step, so a Next step asked twice, or a step-done marker read after a click, starts one session only. The runs are saved before the step starts, so no run is left behind its session, and a run handed over to a session that a crash kept from being created is taken back when the host starts again, so Next step starts that step once more. `FlowService.watchRuns` tells the change of both sessions, and the page reports a step session that never started as waiting for its step start, so the page starts it even when it shows another session.
+
+**The page follows the flow.** A session's flow strip that sees its run gain a next session opens that session, after the task list holds it. A session whose step was handed over shows its step and a link to the next step's session, and no Next step.
+
+Consequences: a flow of three steps leaves three sessions in its task, each with its own conversation and its own title, the earlier ones off. A step costs a process start, as before, and no longer shares the earlier steps' cache. The argument the flow was launched with is the same for every step. A step that went wrong is not carried into the next one: the user opens its session again, which resumes its own conversation, to fix it there.
+
+Set aside: resuming the same conversation (ADR-0160), which carries every earlier step into the next; a mapping table between runs and sessions, or a list of sessions in one run's JSON column, where a nullable column on the run already links each step to the next.

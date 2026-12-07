@@ -116,6 +116,7 @@ const SHIP_AT_FIRST_STEP = {
   ],
   stepIndex: 0,
   done: false,
+  nextSessionId: null,
 } satisfies FlowRun;
 
 const PRESENT = {

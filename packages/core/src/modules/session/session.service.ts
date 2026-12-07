@@ -101,11 +101,6 @@ export interface SessionStart {
   env: Record<string, string>;
 }
 
-export interface PreparedStep {
-  index: number;
-  waitingToStart: boolean;
-}
-
 export interface NewSession extends SessionChoices {
   id: string;
   taskId: string;
@@ -224,32 +219,38 @@ export class SessionService implements OnApplicationBootstrap {
     return session.taskId;
   }
 
-  public async startStep(sessionId: string, step: StepStart): Promise<string> {
-    const outcome = { prepared: false };
-    const session = await this.writer.change(sessionId, (found, at) => {
-      outcome.prepared = found.prepareStep(step, at);
-      return outcome.prepared;
+  public async startStep(
+    fromSessionId: string,
+    { sessionId, step }: { sessionId: string; step: StepStart },
+  ): Promise<SessionView> {
+    const from = await this.writer.found(fromSessionId);
+    const created = await this.create(
+      {
+        id: sessionId,
+        taskId: from.taskId,
+        prompt: step.prompt,
+        model: step.model,
+        effort: step.effort,
+        permissionMode: from.permissionMode,
+        fastMode: from.fastMode,
+      },
+      step,
+    );
+    await this.turnOff(fromSessionId).catch((error: unknown) => {
+      this.logger.warn("the session of the previous step stays on", {
+        sessionId: fromSessionId,
+        err: error,
+      });
     });
-    const owner = { kind: "session", id: sessionId } as const;
-    if (outcome.prepared && this.processes.isOwnerLive(owner)) {
-      this.endedByTurn.add(sessionId);
-      await this.processes.reapOwner(owner);
-    }
-    return session.taskId;
+    return created;
   }
 
-  public async preparedStep(sessionId: string): Promise<PreparedStep | null> {
+  public async waitsForStepStart(sessionId: string): Promise<boolean> {
     const session = await this.sessions.getById(sessionId);
-    const index = session?.stepIndex ?? null;
-    if (index === null) {
-      return null;
-    }
-    return {
-      index,
-      waitingToStart:
-        session?.waitsForStepStart() === true &&
-        !this.processes.isOwnerLive({ kind: "session", id: sessionId }),
-    };
+    return (
+      session?.waitsForStepStart() === true &&
+      !this.processes.isOwnerLive({ kind: "session", id: sessionId })
+    );
   }
 
   public async rename(sessionId: string, title: string): Promise<void> {
