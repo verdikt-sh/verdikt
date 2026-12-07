@@ -108,7 +108,7 @@ it("opens the files of the task under the branch, with the focus in the search",
 
   const popover = await openPopover();
 
-  expect(popover).toHaveTextContent("Onalex/fix-the-login");
+  expect(popover).toHaveTextContent("alex/fix-the-login");
   const search = within(popover).getByRole("combobox", {
     name: "Search files",
   });

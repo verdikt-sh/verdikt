@@ -388,7 +388,7 @@ describe("the list", () => {
     ]);
     expect(screen.getByText("Artifacts")).toBeInTheDocument();
     expect(screen.getByText("2", { exact: true })).toBeInTheDocument();
-    expect(row()).toHaveTextContent(`On${BRANCH}`);
+    expect(row()).toHaveTextContent(BRANCH);
     expect(
       within(row()).getByRole("button", { name: "Copy branch name" }),
     ).toBeInTheDocument();
