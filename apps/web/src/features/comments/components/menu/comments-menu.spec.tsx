@@ -202,6 +202,28 @@ it("renders the inline Markdown of a thread's first comment, its links as plain 
   expect(within(resolved).getByText("v2").tagName).toBe("CODE");
 });
 
+it("wraps a long word in the preview of a thread's first comment and clamps it, open or resolved", () => {
+  const url = `https://auth.example/callback?state=${"a1b2c3d4e5f6".repeat(8)}`;
+  const word = "a".repeat(300);
+  menu({
+    open: [threadOf("t7", { quote: "the callback", bodies: [url] })],
+    outdated: [],
+    resolved: [
+      {
+        ...threadOf("t8", { quote: "the token", bodies: [word] }),
+        resolvedAt: "x",
+      },
+    ],
+  });
+
+  const preview = screen.getByText(url);
+  expect(preview).toHaveClass("line-clamp-2", "wrap-anywhere");
+  expect(preview).not.toHaveClass("block");
+  const resolved = screen.getByText(word);
+  expect(resolved).toHaveClass("line-clamp-1", "wrap-anywhere");
+  expect(resolved).not.toHaveClass("block");
+});
+
 it("dots an unread thread and bolds its author, and marks every thread read from the header", () => {
   const { onMarkAllRead } = menu({ unread: new Set([FAR.id]) });
 

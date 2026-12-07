@@ -78,7 +78,7 @@ export function ThreadRow({
               >
                 {thread.anchor.exact}
               </span>
-              <span className="mt-0.5 line-clamp-2 block text-row">
+              <span className="mt-0.5 line-clamp-2 text-row wrap-anywhere">
                 {first === undefined ? null : <CommentBody body={first.body} />}
               </span>
             </span>

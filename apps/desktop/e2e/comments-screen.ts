@@ -116,10 +116,10 @@ export async function focusSession(page: Page): Promise<void> {
   ).toBeFocused();
 }
 
-export async function commentOnDocument(
+export async function probedPathOfDocument(
   page: Page,
-  { taskId, name, quotes }: { taskId: string; name: string; quotes: string[] },
-): Promise<void> {
+  { taskId, name }: { taskId: string; name: string },
+): Promise<string> {
   await installHostClientProbe(page, test.info().outputPath("probe"));
   let path = "";
   await expect
@@ -128,5 +128,13 @@ export async function commentOnDocument(
       return path;
     })
     .not.toBe("");
+  return path;
+}
+
+export async function commentOnDocument(
+  page: Page,
+  { taskId, name, quotes }: { taskId: string; name: string; quotes: string[] },
+): Promise<void> {
+  const path = await probedPathOfDocument(page, { taskId, name });
   await createCommentThreads(page, { taskId, path, quotes });
 }

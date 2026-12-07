@@ -10,8 +10,13 @@ import {
   commentsButton,
   openCommentsMenu,
   openDocument,
+  probedPathOfDocument,
 } from "./comments-screen.js";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
+import {
+  createCommentThread,
+  resolveCommentThread,
+} from "./host-client-probe.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import {
@@ -185,6 +190,67 @@ test("choosing a thread far down brings its card on screen, and an outdated thre
 
       await expect(again).toBeHidden();
       await expect(section).toBeInViewport();
+    },
+    { env: fakeClaude() },
+  );
+});
+
+function linesShown(element: HTMLElement): {
+  overflow: number;
+  lines: number;
+} {
+  const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+  return {
+    overflow: element.scrollWidth - element.clientWidth,
+    lines: Math.round(element.getBoundingClientRect().height / lineHeight),
+  };
+}
+
+test("the menu wraps a long word or URL in a comment's preview and clamps it to two lines, one when resolved", async () => {
+  const word = "a".repeat(300);
+  const url = `https://auth.example/callback?state=${"a1b2c3d4e5f6".repeat(20)}`;
+  const resolvedBody = "b".repeat(300);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await page.setViewportSize(WINDOW);
+      const { taskId, taskFolder } = await createTask(
+        app,
+        page,
+        "Read the plan",
+      );
+      writeTaskDocument(taskFolder, "plan.md", LONG);
+      const path = await probedPathOfDocument(page, {
+        taskId,
+        name: "plan.md",
+      });
+      for (const body of [word, url]) {
+        await createCommentThread(page, { taskId, path, body });
+      }
+      const resolved = await createCommentThread(page, {
+        taskId,
+        path,
+        body: resolvedBody,
+      });
+      await resolveCommentThread(page, resolved);
+      await openDocument(page, "plan.md");
+      await expect(commentsButton(page)).toHaveAccessibleName(
+        "Comments, 2 open",
+      );
+
+      const menu = await openCommentsMenu(page);
+      for (const [text, lines] of [
+        [word, 2],
+        [url, 2],
+        [resolvedBody, 1],
+      ] as const) {
+        const preview = menu.getByText(text, { exact: true }).last();
+        await expect(preview).toBeVisible();
+        const shown = await preview.evaluate(linesShown);
+        expect(shown.overflow).toBe(0);
+        expect(shown.lines).toBe(lines);
+      }
     },
     { env: fakeClaude() },
   );
