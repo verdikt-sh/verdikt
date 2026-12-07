@@ -6,7 +6,7 @@ import {
 } from "@repo/core/libs/async/versioned-stream";
 import type { WorktreeFileListResponseDto } from "@repo/core/modules/document/queries/list-worktree-files/list-worktree-files.response.dto";
 import {
-  type TaskFolderSignalHandler,
+  type TaskRescanHandler,
   TaskFolderSignalService,
 } from "@repo/core/modules/document/services/task-folder-signal/task-folder-signal.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -35,13 +35,13 @@ interface Scanned {
 interface Listed {
   taskId: string;
   viewers: number;
-  turns: number;
   files: VersionedStream<WorktreeFileListing>;
   scans: CoalescedRun;
   outcome: ListOutcome | null;
 }
 
 const MAX_UNVIEWED_LISTS = 8;
+const NO_FILES: WorktreeFileListing = { files: [], truncated: false };
 const NOT_READY: WorktreeFileListResponseDto = {
   files: [],
   truncated: false,
@@ -68,7 +68,7 @@ function responseOf({
 
 @Injectable()
 export class WorktreeFileListService
-  implements TaskFolderSignalHandler, OnModuleInit
+  implements TaskRescanHandler, OnModuleInit
 {
   private readonly listed = new Map<string, Listed>();
   private readonly logger: LoggerPort;
@@ -82,17 +82,17 @@ export class WorktreeFileListService
   }
 
   public onModuleInit(): void {
-    this.signals.handle(this);
+    this.signals.handleOnAndOff(this);
   }
 
   public async listFiles(taskId: string): Promise<WorktreeFileListResponseDto> {
     const listed = this.use(taskId);
     const known = listed.files.latest;
     if (known !== null) {
-      this.signals.runBehind(() => this.scanWhenOn(listed));
+      this.signals.runBehind(() => listed.scans.run());
       return responseOf(known);
     }
-    await this.scanWhenOn(listed);
+    await listed.scans.run();
     const scanned = listed.files.latest;
     if (scanned !== null) {
       return responseOf(scanned);
@@ -109,7 +109,7 @@ export class WorktreeFileListService
   ): AsyncGenerator<WorktreeFileListResponseDto> {
     const listed = this.use(taskId);
     listed.viewers += 1;
-    this.signals.runBehind(() => this.scanWhenOn(listed));
+    this.signals.runBehind(() => listed.scans.run());
     try {
       for await (const change of listed.files.changes({ after, signal })) {
         yield responseOf(change);
@@ -124,26 +124,6 @@ export class WorktreeFileListService
     await this.listed.get(taskId)?.scans.run();
   }
 
-  public turnOff(taskId: string): Promise<void> {
-    const listed = this.listed.get(taskId) ?? null;
-    if (listed === null) {
-      return Promise.resolve();
-    }
-    listed.turns += 1;
-    listed.scans = this.scansOf(listed);
-    if (listed.viewers === 0) {
-      this.listed.delete(taskId);
-      return Promise.resolve();
-    }
-    listed.files.forget();
-    listed.outcome = null;
-    return Promise.resolve();
-  }
-
-  private scanWhenOn(listed: Listed): Promise<void> {
-    return this.signals.whenOn(listed.taskId, () => listed.scans.run());
-  }
-
   private use(taskId: string): Listed {
     const listed = this.listed.get(taskId) ?? this.unlisted(taskId);
     this.listed.delete(taskId);
@@ -156,27 +136,15 @@ export class WorktreeFileListService
     const listed: Listed = {
       taskId,
       viewers: 0,
-      turns: 0,
       files: new VersionedStream({ same: sameListing }),
-      scans: new CoalescedRun(() => this.scanOn(listed, 0)),
+      scans: new CoalescedRun(() => this.scanAndRecord(listed)),
       outcome: null,
     };
     return listed;
   }
 
-  private scansOf(listed: Listed): CoalescedRun {
-    const turns = listed.turns;
-    return new CoalescedRun(() => this.scanOn(listed, turns));
-  }
-
-  private async scanOn(listed: Listed, turns: number): Promise<void> {
-    if (listed.turns !== turns) {
-      return;
-    }
-    const scanned = await this.scan(listed.taskId);
-    if (listed.turns === turns) {
-      this.record(listed, scanned);
-    }
+  private async scanAndRecord(listed: Listed): Promise<void> {
+    this.record(listed, await this.scan(listed.taskId));
   }
 
   private evict(): void {
@@ -195,6 +163,8 @@ export class WorktreeFileListService
     listed.outcome = outcome;
     if (listing !== null) {
       listed.files.publish(listing);
+    } else if (outcome === "unready" && listed.files.latest !== null) {
+      listed.files.publish(NO_FILES);
     }
   }
 

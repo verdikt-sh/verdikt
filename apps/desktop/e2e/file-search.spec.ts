@@ -175,6 +175,51 @@ test("the search typed in the panel comes back with its task, and stays out of t
   );
 });
 
+test("the + of a task that is off finds the files of its worktree, as when it is on", async () => {
+  test.setTimeout(120_000);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await sized(page);
+      const { taskId, worktree, taskFolder } = await createTask(
+        app,
+        page,
+        "Find a file",
+      );
+      writeWorktreeFile(worktree, "package.json", "{}\n");
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      await page
+        .getByRole("banner")
+        .getByRole("link", { name: "Find a file", exact: true })
+        .click();
+      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`, "u"));
+      const plan = page
+        .getByRole("list", { name: "Documents" })
+        .getByRole("listitem")
+        .filter({ hasText: "The plan" })
+        .getByRole("link");
+      await expect(plan).toBeVisible();
+      await page.getByRole("button", { name: "Turn off", exact: true }).click();
+      await expect(
+        page.getByRole("button", { name: "Turn on", exact: true }),
+      ).toBeVisible();
+      await page.reload();
+
+      await plan.click();
+      await expect(reader(page, "plan.md")).toBeVisible();
+      const popover = await openAddFile(page);
+      await searchFiles(popover).fill("package.json");
+
+      await expect(
+        foundFiles(popover).getByRole("option").first(),
+      ).toContainText("package.json");
+      await expect(popover.getByText(/^No file name matches/u)).toBeHidden();
+    },
+    { env: fakeClaude() },
+  );
+});
+
 test("a .png goes to the default editor, and opens no tab", async () => {
   const probe = installArgumentProbe(test.info().outputPath("probe"));
   await withApp(
