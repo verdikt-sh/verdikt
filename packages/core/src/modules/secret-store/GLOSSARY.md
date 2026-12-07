@@ -15,5 +15,9 @@ What encrypts and decrypts a secret for the store; in the host, it asks the main
 _Avoid_: encryptor, sealer
 
 **Keychain**:
-The system service that encrypts this device's secrets for its user alone: the macOS keychain, or a keyring such as GNOME Keyring or KWallet on Linux. When it does not answer, or keeps secrets in plain text, a secret reads as absent.
+The system service that encrypts this device's secrets for its user alone: the macOS keychain, or a keyring such as GNOME Keyring or KWallet on Linux.
 _Avoid_: safe storage, vault, keyring as a separate term
+
+**Unreadable secret**:
+A stored secret the keychain did not decrypt this time; unlike an absent secret, it is still stored (ADR-0172).
+_Avoid_: missing secret, locked secret

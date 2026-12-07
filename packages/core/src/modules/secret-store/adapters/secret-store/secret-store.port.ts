@@ -12,8 +12,17 @@ export interface SecretWrite {
   signal: AbortSignal;
 }
 
+export type SecretRead =
+  | { state: "kept"; value: string }
+  | { state: "absent" }
+  | { state: "unreadable" };
+
+export const ABSENT: SecretRead = { state: "absent" };
+
+export const UNREADABLE: SecretRead = { state: "unreadable" };
+
 export interface SecretStorePort {
-  read(name: SecretName): Promise<string | null>;
+  read(name: SecretName): Promise<SecretRead>;
   write(name: SecretName, write: SecretWrite): Promise<boolean>;
   forget(name: SecretName): Promise<void>;
   canKeep(): Promise<boolean>;

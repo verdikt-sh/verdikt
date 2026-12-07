@@ -2,7 +2,9 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   SECRET_STORE_PORT,
   type SecretName,
+  type SecretRead,
   type SecretStorePort,
+  UNREADABLE,
 } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
 
 export const SECRET_READ_DEADLINE_MS = 2000;
@@ -24,15 +26,15 @@ function after(ms: number): {
 
 @Injectable()
 export class SecretStoreService {
-  private readonly readings = new Map<SecretName, Promise<string | null>>();
-  private readonly lateAnswers = new Map<SecretName, string>();
+  private readonly readings = new Map<SecretName, Promise<SecretRead>>();
+  private readonly lateAnswers = new Map<SecretName, SecretRead>();
   private changes = 0;
 
   public constructor(
     @Inject(SECRET_STORE_PORT) private readonly store: SecretStorePort,
   ) {}
 
-  public async get(name: SecretName): Promise<string | null> {
+  public async get(name: SecretName): Promise<SecretRead> {
     const late = this.lateAnswers.get(name) ?? null;
     if (late !== null) {
       this.lateAnswers.delete(name);
@@ -47,7 +49,7 @@ export class SecretStoreService {
         return answer;
       }
       void this.keepLateAnswer({ name, reading, changes });
-      return null;
+      return UNREADABLE;
     } finally {
       deadline.clear();
     }
@@ -94,12 +96,12 @@ export class SecretStoreService {
     changes,
   }: {
     name: SecretName;
-    reading: Promise<string | null>;
+    reading: Promise<SecretRead>;
     changes: number;
   }): Promise<void> {
-    const value = await reading;
-    if (value !== null && changes === this.changes) {
-      this.lateAnswers.set(name, value);
+    const read = await reading;
+    if (read.state === "kept" && changes === this.changes) {
+      this.lateAnswers.set(name, read);
     }
   }
 
@@ -108,12 +110,12 @@ export class SecretStoreService {
     this.lateAnswers.delete(name);
   }
 
-  private reading(name: SecretName): Promise<string | null> {
+  private reading(name: SecretName): Promise<SecretRead> {
     const inFlight = this.readings.get(name) ?? null;
     if (inFlight !== null) {
       return inFlight;
     }
-    const started = this.store.read(name).catch(() => null);
+    const started = this.store.read(name).catch(() => UNREADABLE);
     this.readings.set(name, started);
     void started.finally(() => {
       this.readings.delete(name);

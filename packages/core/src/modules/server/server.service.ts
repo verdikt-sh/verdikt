@@ -47,6 +47,7 @@ import type {
   ServerLink,
   ServerMembership,
   ServerSession,
+  ServerSessionState,
 } from "@repo/core/modules/server/domain/server/server.types";
 import { CompatibilityDomainService } from "@repo/core/modules/server/domain/services/compatibility/compatibility.domain-service";
 import {
@@ -95,20 +96,19 @@ export class ServerService {
       return this.session;
     }
     const generation = this.generation;
-    const found = await this.kept.read();
-    if (generation !== this.generation) {
-      return this.session;
+    const read = await this.kept.read();
+    if (generation !== this.generation) return this.session;
+    if (read.state === "kept") {
+      this.session = read.kept.session;
+      this.currentIncompatibility = read.kept.incompatibility;
     }
-    if (found === null) {
-      return null;
-    }
-    this.session = found.session;
-    this.currentIncompatibility = found.incompatibility;
-    return found.session;
+    if (read.recovered) this.announceChange();
+    return this.session;
   }
 
-  public async hasSession(): Promise<boolean> {
-    return (await this.current()) !== null;
+  public async sessionState(): Promise<ServerSessionState> {
+    if ((await this.current()) !== null) return "signed-in";
+    return this.kept.unreadable() ? "unreadable" : "signed-out";
   }
 
   public async membership(): Promise<ServerMembership | null> {

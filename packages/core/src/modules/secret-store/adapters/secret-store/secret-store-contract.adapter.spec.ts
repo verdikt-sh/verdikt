@@ -23,6 +23,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 const SESSION =
   '{"v":1,"value":{"token":"t0k3n","email":"alex@northwind.dev"}}';
 
+const KEPT = { state: "kept", value: SESSION };
+
+const ABSENT = { state: "absent" };
+
 class StubCipher implements SecretCipher {
   public calls = 0;
 
@@ -94,22 +98,22 @@ describe.each([
       true,
     );
 
-    await expect(store.read("server-session")).resolves.toBe(SESSION);
+    await expect(store.read("server-session")).resolves.toEqual(KEPT);
   });
 
-  it("reads nothing once the secret is forgotten", async () => {
+  it("reads the secret as absent once it is forgotten", async () => {
     const { store } = create();
     await store.write("server-session", kept(SESSION));
 
     await store.forget("server-session");
 
-    await expect(store.read("server-session")).resolves.toBeNull();
+    await expect(store.read("server-session")).resolves.toEqual(ABSENT);
   });
 
-  it("reads nothing, without asking the keychain, when no secret was kept", async () => {
+  it("reads the secret as absent, without asking the keychain, when none was kept", async () => {
     const { store, cipher } = create();
 
-    await expect(store.read("server-session")).resolves.toBeNull();
+    await expect(store.read("server-session")).resolves.toEqual(ABSENT);
     expect(cipher.calls).toBe(0);
   });
 
@@ -121,7 +125,7 @@ describe.each([
       false,
     );
     cipher.answers = true;
-    await expect(store.read("server-session")).resolves.toBeNull();
+    await expect(store.read("server-session")).resolves.toEqual(ABSENT);
   });
 
   it("keeps nothing from a write abandoned before the keychain answered, even once it answers", async () => {
@@ -138,7 +142,7 @@ describe.each([
     await expect(written).resolves.toBe(false);
     cipher.gate.resolve();
     await cipher.gate.promise;
-    await expect(store.read("server-session")).resolves.toBeNull();
+    await expect(store.read("server-session")).resolves.toEqual(ABSENT);
   });
 
   it("keeps a later write over one abandoned before it", async () => {
@@ -160,7 +164,7 @@ describe.each([
     late.resolve();
     await late.promise;
 
-    await expect(store.read("server-session")).resolves.toBe(SESSION);
+    await expect(store.read("server-session")).resolves.toEqual(KEPT);
   });
 
   it("says it can keep a secret, without keeping one, when the keychain answers", async () => {
@@ -168,7 +172,7 @@ describe.each([
 
     await expect(store.canKeep()).resolves.toBe(true);
 
-    await expect(store.read("server-session")).resolves.toBeNull();
+    await expect(store.read("server-session")).resolves.toEqual(ABSENT);
     expect(await readdir(directory)).toEqual([]);
   });
 
@@ -179,14 +183,16 @@ describe.each([
     await expect(store.canKeep()).resolves.toBe(false);
   });
 
-  it("reads nothing, and keeps the secret, while the keychain does not answer", async () => {
+  it("reads the secret as unreadable, and keeps it, while the keychain does not answer", async () => {
     const { store, cipher } = create();
     await store.write("server-session", kept(SESSION));
     cipher.answers = false;
 
-    await expect(store.read("server-session")).resolves.toBeNull();
+    await expect(store.read("server-session")).resolves.toEqual({
+      state: "unreadable",
+    });
     cipher.answers = true;
-    await expect(store.read("server-session")).resolves.toBe(SESSION);
+    await expect(store.read("server-session")).resolves.toEqual(KEPT);
   });
 });
 
@@ -211,27 +217,32 @@ describe("EncryptedFileSecretStoreAdapter", () => {
   it("finds the secret a previous launch kept", async () => {
     await onDisk().store.write("server-session", kept(SESSION));
 
-    await expect(onDisk().store.read("server-session")).resolves.toBe(SESSION);
+    await expect(onDisk().store.read("server-session")).resolves.toEqual(KEPT);
   });
 
   it.each([
     ["text that is not JSON", "not json"],
     ["JSON of another shape", JSON.stringify({ version: 9, secrets: [] })],
-  ])("sets aside a file holding %s, and reads nothing", async (_name, text) => {
-    await writeFile(path(), text);
-    const logger = new FakeLoggerAdapter();
-    const store = new EncryptedFileSecretStoreAdapter({
-      path: path(),
-      cipher: new StubCipher(),
-      logger,
-    });
+  ])(
+    "sets aside a file holding %s, and reads the secret as absent",
+    async (_name, text) => {
+      await writeFile(path(), text);
+      const logger = new FakeLoggerAdapter();
+      const store = new EncryptedFileSecretStoreAdapter({
+        path: path(),
+        cipher: new StubCipher(),
+        logger,
+      });
 
-    await expect(store.read("server-session")).resolves.toBeNull();
+      await expect(store.read("server-session")).resolves.toEqual(ABSENT);
 
-    expect(await readdir(directory)).toEqual(["secrets.json.unreadable"]);
-    await expect(readFile(`${path()}.unreadable`, "utf8")).resolves.toBe(text);
-    expect(logger.messages("warn")).toHaveLength(1);
-  });
+      expect(await readdir(directory)).toEqual(["secrets.json.unreadable"]);
+      await expect(readFile(`${path()}.unreadable`, "utf8")).resolves.toBe(
+        text,
+      );
+      expect(logger.messages("warn")).toHaveLength(1);
+    },
+  );
 
   it("sets aside what stands where the file should be when it cannot be read", async () => {
     await mkdir(path());
@@ -241,7 +252,7 @@ describe("EncryptedFileSecretStoreAdapter", () => {
       logger: new FakeLoggerAdapter(),
     });
 
-    await expect(store.read("server-session")).resolves.toBeNull();
+    await expect(store.read("server-session")).resolves.toEqual(ABSENT);
 
     expect(await readdir(directory)).toEqual(["secrets.json.unreadable"]);
   });

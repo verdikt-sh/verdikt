@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { BackoffRetry } from "@repo/core/libs/async/backoff-retry";
 import { RetryOnce } from "@repo/core/libs/async/retry-once";
 import {
   PreferenceService,
@@ -409,6 +410,35 @@ describe("SyncEngineService", () => {
     expect(bed.logger.messages("warn")).toContain(
       "the server named no organisation or member id, so nothing is shared",
     );
+  });
+
+  it("keeps the organisation attached and shows offline while the keychain cannot read the session, tries again later, then syncs", async () => {
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    await connect();
+    const failed = vi.spyOn(BackoffRetry.prototype, "failed");
+    const unreadable = vi
+      .spyOn(server, "sessionState")
+      .mockResolvedValue("unreadable");
+    await bed.turnTask({ index: 1, state: "off" });
+    applied = [];
+
+    await engine.wake();
+
+    expect(identityOf(await organisations.findAttached())).toEqual(member);
+    await expect(preferences.writeIdentity(bed.clock.now())).resolves.toEqual(
+      member,
+    );
+    await expect(shownState()).resolves.toBe("offline");
+    expect(failed).toHaveBeenCalled();
+    expect(applied).toEqual([]);
+    await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(1);
+
+    unreadable.mockRestore();
+    failed.mockRestore();
+    await engine.wake();
+
+    expect(rowsOf(applied, "task.save")).toEqual([documentTaskId(1)]);
+    await expect(shownState()).resolves.toBe("synced");
   });
 
   it("stays solo while no server is connected", async () => {
