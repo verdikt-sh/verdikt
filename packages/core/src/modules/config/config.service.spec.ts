@@ -290,4 +290,20 @@ describe("CoreConfigModule", () => {
       "/data/ok.sqlite",
     );
   });
+  it.each(["", "  "])(
+    "reads no organisation plugin repository when the environment sets it to %j",
+    async (blank) => {
+      vi.stubEnv("VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY", blank);
+
+      const module = await Test.createTestingModule({
+        imports: [
+          CoreConfigModule.forRoot({ configOptions: { ignoreEnvFile: true } }),
+        ],
+      }).compile();
+
+      expect(
+        module.get(CoreConfigService).getOrganizationPluginRepository(),
+      ).toBeNull();
+    },
+  );
 });

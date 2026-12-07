@@ -157,7 +157,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
       toValue: (account) => ({
         organisation: account.organization.name,
         organisationId: account.organization.id ?? null,
-        pluginRepository: account.organization.pluginRepository ?? null,
+        pluginRepository: account.organization.pluginRepository?.trim() || null,
         memberId: account.member.id,
         email: account.member.email,
         role: account.member.role,

@@ -108,10 +108,7 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
   }
 
   public getOrganizationPluginRepository(): string | null {
-    return (
-      this.get("VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY", { infer: true }) ??
-      null
-    );
+    return this.readOptional("VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY");
   }
 
   public getOrganizationPluginOrigin(): string {
@@ -140,10 +137,15 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
     return Number(raw);
   }
 
-  private readRequired(key: CoreEnvironmentKey): string {
+  private readOptional(key: CoreEnvironmentKey): string | null {
     const raw: unknown = this.get(key, { infer: true });
     const value = typeof raw === "string" ? raw.trim() : "";
-    if (value === "") {
+    return value === "" ? null : value;
+  }
+
+  private readRequired(key: CoreEnvironmentKey): string {
+    const value = this.readOptional(key);
+    if (value === null) {
       throw new Error(
         `Environment variable ${key} is required but has no value`,
       );
