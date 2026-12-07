@@ -274,6 +274,7 @@ describe.each([
             ],
           },
           step: null,
+          files: null,
         },
       },
     ]);

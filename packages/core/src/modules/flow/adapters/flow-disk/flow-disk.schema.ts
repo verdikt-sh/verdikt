@@ -249,6 +249,7 @@ function shapeProblem(
       cause: null,
       place: spotOrNull(source, nodeSpot(document, path)),
       step: null,
+      files: null,
     };
   }
   const where = path.map(String).join(".");
