@@ -12,9 +12,9 @@ type BranchLineProps = { branch: string; onCopy: (branch: string) => void };
 export function BranchLine({ branch, onCopy }: BranchLineProps) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1.5 text-row">
-      <span className="shrink-0 text-muted-foreground">On</span>
       <GitBranch
-        aria-hidden="true"
+        role="img"
+        aria-label="Branch"
         className="size-3.5 shrink-0 text-muted-foreground"
       />
       <span className="truncate font-mono text-code-line" title={branch}>

@@ -519,7 +519,9 @@ test("the + opens the files of the task in a popover, marks the open ones, and o
       await expect(reader(page, "plan.md")).toBeVisible();
 
       const popover = await openAddFile(page);
-      await expect(popover).toContainText("On");
+      await expect(
+        popover.getByRole("button", { name: "Copy branch name" }),
+      ).toBeVisible();
       const artifacts = popover.getByRole("list", { name: "Artifacts" });
       await expect(
         artifacts.getByRole("link", { name: /plan\.md/ }),
