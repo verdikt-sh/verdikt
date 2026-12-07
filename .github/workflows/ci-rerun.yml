@@ -1,7 +1,7 @@
 # GitHub's macOS runners are often short: a job then waits, gets no runner,
 # and fails with "The job was not acquired by Runner", which says nothing of
 # the change. This reruns the failed jobs of a CI or Release run when such a
-# job stranded it, at most twice per run. It never reruns a run whose blocking
+# job stranded it, at most twice per run. It never reruns a run whose other
 # jobs failed on their own, nor one a newer run of the same branch or tag
 # replaced, since the rerun would cancel the newer one. It runs none of the
 # pull request's code.
@@ -44,7 +44,7 @@ jobs:
               stranded=$((stranded + 1))
             else
               case "$name" in
-                ci-ok | performance | "performance report") ;;
+                ci-ok) ;;
                 *) echo "$name failed on its own: no rerun"; exit 0 ;;
               esac
             fi

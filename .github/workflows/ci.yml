@@ -1,8 +1,9 @@
 # The CI is the truth (ADR-0115): it runs the commands a contributor runs, and
 # blocks a pull request through the `ci-ok` job. Every job runs only once the
 # repository is public, or when started by hand (ADR-0116); what needs no macOS
-# runs on Linux (ADR-0151); docs/agents/testing.md says how to turn it on and
-# what it needs.
+# runs on Linux (ADR-0151). Performance and size are measured on each push to
+# main only, never on a pull request nor by hand (ADR-0165).
+# docs/agents/testing.md says how to turn it on and what it needs.
 name: CI
 
 on:
@@ -102,14 +103,16 @@ jobs:
           turbo-cache: integration
       - run: pnpm test:integration
       - run: pnpm test:compose
+      # Measured on main only, after the merge (ADR-0165).
       - name: Measure the built server's boot (never blocks ci-ok)
         id: server-perf
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         env:
           VERDIKT_PERF_FIGURES: ${{ runner.temp }}/perf-figures
         run: pnpm exec turbo run perf --filter=server
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() }}
+        if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         with:
           name: perf-figures-server
           path: ${{ runner.temp }}/perf-figures/
@@ -184,12 +187,13 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # Performance is tracked, not budgeted (ADR-0142): this job only measures,
-  # and ci-ok does not need it. It still goes red when size-limit fails or
-  # writes no size, so a broken measure shows.
+  # Performance is tracked, not budgeted (ADR-0142), and measured on main
+  # only, after the merge (ADR-0165): this job only measures, ci-ok does not
+  # need it, and it never turns the run red. A broken measure shows in the
+  # report, which then says the sizes were not measured.
   size:
     name: bundle size
-    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -200,23 +204,27 @@ jobs:
         with:
           turbo-cache: size
       - name: Measure the web app's initial bundle
+        continue-on-error: true
         run: |
           pnpm exec turbo run build --filter=web
           mkdir -p "$RUNNER_TEMP/size"
           pnpm --silent --filter web exec size-limit --json > "$RUNNER_TEMP/size/size.json"
           jq -e 'type == "array" and length > 0 and all(.[]; (.size | type) == "number")' "$RUNNER_TEMP/size/size.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
         with:
           name: size
           path: ${{ runner.temp }}/size/size.json
           retention-days: 14
+          if-no-files-found: ignore
 
   # Performance is tracked, not budgeted (ADR-0142): no figure has a ceiling,
   # and ci-ok does not need this job. It never turns the run red (ADR-0143):
-  # a broken measure or a failed functional check shows in the report.
+  # a broken measure or a failed functional check shows in the report. It runs
+  # on main only, after the merge (ADR-0165).
   perf:
     name: performance
-    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.repository.private }}
     runs-on: macos-15
     timeout-minutes: 60
     outputs:
@@ -252,7 +260,7 @@ jobs:
   perf-report:
     name: performance report
     needs: [integration, perf, size]
-    if: ${{ always() && (!github.event.repository.private || github.event_name == 'workflow_dispatch') }}
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -291,21 +299,18 @@ jobs:
         env:
           PERF: ${{ needs.perf.outputs.perf }}
           SERVER_PERF: ${{ needs.integration.outputs.server-perf }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           node scripts/perf/report.mts \
             --sizes "$RUNNER_TEMP/size/size.json" \
             --figures "Desktop times=$RUNNER_TEMP/perf-figures-desktop" \
             --figures "Server=$RUNNER_TEMP/perf-figures-server" \
             --baseline "$RUNNER_TEMP/data.js" \
-            --sha "$HEAD_SHA" \
+            --sha "$GITHUB_SHA" \
             --run-url "$RUN_URL" \
             --outcome "\`pnpm perf\`, macOS=$PERF" \
             --outcome "The built server's boot, Linux=$SERVER_PERF" \
             --out report
-          if [ -n "$PR_NUMBER" ]; then echo "$PR_NUMBER" > report/pr-number; fi
           cat report/report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
