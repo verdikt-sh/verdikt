@@ -171,6 +171,7 @@ describe.each([
             ],
           },
           step: null,
+          files: null,
         },
       },
     ]);
@@ -204,6 +205,7 @@ describe.each([
             ],
           },
           step: null,
+          files: null,
         },
       },
     ]);

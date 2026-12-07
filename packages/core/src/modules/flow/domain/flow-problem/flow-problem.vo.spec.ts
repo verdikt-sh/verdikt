@@ -11,6 +11,7 @@ describe("FlowProblemVO", () => {
         cause: null,
         place: PLACE,
         step: null,
+        files: null,
       }).summary(),
     ).toBe("Line 3: unknown key stpes. Did you mean steps?");
     expect(
@@ -25,6 +26,7 @@ describe("FlowProblemVO", () => {
         cause: "nested mappings are not allowed in compact mappings",
         place: PLACE,
         step: null,
+        files: null,
       }).fullReason(),
     ).toBe(
       "The YAML is not valid: nested mappings are not allowed in compact mappings.",

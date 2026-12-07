@@ -69,6 +69,7 @@ export interface FlowProblem {
   cause: string | null;
   place: ProblemPlace | null;
   step: number | null;
+  files: readonly string[] | null;
 }
 
 export interface FlowFile {

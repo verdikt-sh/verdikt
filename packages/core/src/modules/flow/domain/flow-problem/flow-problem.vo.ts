@@ -11,11 +11,11 @@ function lowerFirst(text: string): string {
 
 export class FlowProblemVO extends ValueObject<FlowProblem> {
   public static ofReason(reason: string): FlowProblem {
-    return { reason, cause: null, place: null, step: null };
+    return { reason, cause: null, place: null, step: null, files: null };
   }
 
   public static ofStep(reason: string, step: number): FlowProblem {
-    return { reason, cause: null, place: null, step };
+    return { reason, cause: null, place: null, step, files: null };
   }
 
   public static unknownKeyReason(key: string, closest: string | null): string {
@@ -32,9 +32,12 @@ export class FlowProblemVO extends ValueObject<FlowProblem> {
 
   public static twoFiles(files: readonly string[]): FlowProblem {
     const [first = "", second = ""] = files;
-    return FlowProblemVO.ofReason(
-      `Both \`${first}\` and \`${second}\` exist. Keep one.`,
-    );
+    return {
+      ...FlowProblemVO.ofReason(
+        `Both \`${first}\` and \`${second}\` exist. Keep one.`,
+      ),
+      files: [...files],
+    };
   }
 
   public summary(): string {
@@ -47,6 +50,10 @@ export class FlowProblemVO extends ValueObject<FlowProblem> {
   public fullReason(): string {
     const { reason, cause } = this.props;
     return cause === null ? reason : `${reason.replace(/\.$/u, "")}: ${cause}.`;
+  }
+
+  public filesOr(flowFile: string): string[] {
+    return this.props.files === null ? [flowFile] : [...this.props.files];
   }
 
   public isOfFile(): boolean {

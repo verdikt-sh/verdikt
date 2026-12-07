@@ -114,7 +114,7 @@ export const problemPlaceSchema = z.strictObject({
 
 export const flowProblemDetailSchema = z.strictObject({
   reason: z.string(),
-  file: z.string(),
+  files: z.array(z.string()).min(1),
   place: problemPlaceSchema.nullable(),
 });
 

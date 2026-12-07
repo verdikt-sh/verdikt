@@ -29,11 +29,11 @@ function file(name: string, flow: FlowDefinition): FlowFile {
 }
 
 function reason(text: string): FlowProblem {
-  return { reason: text, cause: null, place: null, step: null };
+  return { reason: text, cause: null, place: null, step: null, files: null };
 }
 
 function stepReason(text: string, step: number): FlowProblem {
-  return { reason: text, cause: null, place: null, step };
+  return { reason: text, cause: null, place: null, step, files: null };
 }
 
 const resolution = new FlowResolutionDomainService();
@@ -183,7 +183,10 @@ describe("FlowResolutionDomainService", () => {
         ref: { level: "project", repoPath: REPO, name: "review" },
         file: "review.yaml",
         definition: null,
-        problem: reason("Both `review.yaml` and `review.yml` exist. Keep one."),
+        problem: {
+          ...reason("Both `review.yaml` and `review.yml` exist. Keep one."),
+          files: ["review.yaml", "review.yml"],
+        },
       },
     ]);
   });

@@ -65,5 +65,5 @@ Said of a flow whose file the format accepts and whose every step is a skill the
 _Avoid_: runnable, valid, enabled
 
 **Flow problem**:
-Why a flow is not launchable and, when the fault lies in its file, where in the file it lies (ADR-0165).
+Why a flow is not launchable and, when the fault lies in its file, where in the file it lies, or both files when a folder holds its `.yaml` and its `.yml` file (ADR-0165, ADR-0172).
 _Avoid_: error, flow error, validation error
