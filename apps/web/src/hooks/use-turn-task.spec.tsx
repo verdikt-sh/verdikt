@@ -66,20 +66,21 @@ beforeEach(() => {
   queryClient.setQueryData(taskListQuery().queryKey, { tasks: [TASK] });
 });
 
-it("says the task is turning on, then lets its caller act once the host agrees", async () => {
+it("says the task is turning on, and asks the host", async () => {
   host.turnTask.mockResolvedValue(null);
-  const onTurned = vi.fn<() => void>();
   const turn = turner();
 
   act(() => {
-    turn({ taskId: TASK_ID, state: "on" }, onTurned);
+    turn({ taskId: TASK_ID, state: "on" });
   });
 
   expect(host.notify).toHaveBeenCalledWith("TASK.TURNING_ON");
   await vi.waitFor(() => {
-    expect(onTurned).toHaveBeenCalledOnce();
+    expect(host.turnTask).toHaveBeenCalledWith({
+      taskId: TASK_ID,
+      state: "on",
+    });
   });
-  expect(host.turnTask).toHaveBeenCalledWith({ taskId: TASK_ID, state: "on" });
 });
 
 it("says the task is turned off", () => {
@@ -93,17 +94,15 @@ it("says the task is turned off", () => {
   expect(host.notify).toHaveBeenCalledWith("TASK.TURNED_OFF");
 });
 
-it("says the change was not saved, and does not call its caller back, when the host refuses", async () => {
+it("says the change was not saved when the host refuses", async () => {
   host.turnTask.mockRejectedValue(new Error("refused"));
-  const onTurned = vi.fn<() => void>();
   const turn = turner();
 
   act(() => {
-    turn({ taskId: TASK_ID, state: "on" }, onTurned);
+    turn({ taskId: TASK_ID, state: "on" });
   });
 
   await vi.waitFor(() => {
     expect(host.notifySaveRefused).toHaveBeenCalledOnce();
   });
-  expect(onTurned).not.toHaveBeenCalled();
 });

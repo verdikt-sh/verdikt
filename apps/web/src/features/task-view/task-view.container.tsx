@@ -1,12 +1,7 @@
 import type { Task, TaskState, WorktreePresence } from "@repo/sdk";
 import { TASK_TITLE_LENGTH } from "@repo/sdk/task-title";
 import { useQuery } from "@tanstack/react-query";
-import {
-  useNavigate,
-  useParams,
-  useRouter,
-  useSearch,
-} from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
@@ -79,7 +74,6 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
     select: (search) => search.rename,
   });
   const navigate = useNavigate();
-  const router = useRouter();
   const taskList = useTaskList();
   const task =
     taskList.data?.tasks.find((candidate) => candidate.id === taskId) ?? null;
@@ -183,21 +177,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                   presence={presence}
                   blockReason={agentLaunchBlock}
                   onTurn={(state: TaskState) => {
-                    turnTask({ taskId: task.id, state }, () => {
-                      if (
-                        state === "on" &&
-                        router.latestLocation.pathname ===
-                          router.buildLocation({
-                            to: "/tasks/$taskId",
-                            params: { taskId: task.id },
-                          }).pathname
-                      ) {
-                        void navigate({
-                          to: "/tasks/$taskId/work",
-                          params: { taskId: task.id },
-                        });
-                      }
-                    });
+                    turnTask({ taskId: task.id, state });
                   }}
                 />
               ))}
