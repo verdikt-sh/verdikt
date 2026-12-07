@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796600151002,
+  "lastUpdate": 1796601775641,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -26536,6 +26536,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 574.9214519999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "09f58ee662d1a529f2a73e13d369735766b03b66",
+          "message": "feat(document): a task's documents are the files of its task folder only (#193)\n\nCloses #159\n\n## Summary\n\n**Before**: a Markdown or HTML file a session wrote outside the task\nfolder was offered under the document list. The user could add it from\nthe offer, from **Add to artifacts** in the reader's header, or by\ndropping it on the list. Once added, it looked like any other document,\nyet it could not be deleted, and nothing took it back out of the list\nonce the Undo toast was gone.\n**After**: a task's documents are the Markdown and HTML files of its\ntask folder, and nothing else. There are no offers, no Add to artifacts\nand no drop on the list. Any file of the worktree still opens from the\nfile search and in the reader. A file a user had added stays in the\nrepo; it only leaves the list.\n\n## Screenshots\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| A session wrote `docs/rate-limits.md`: the document list, light |\n![Before, light: the file is offered under the list with Add to\nartifacts](https://github.com/verdikt-sh/verdikt/blob/54a11fffd39319f6bcacfa7187fe1a6c3cd2a2e1/documents-list-before-light.png?raw=true)\n| ![After, light: no offer under the\nlist](https://github.com/verdikt-sh/verdikt/blob/54a11fffd39319f6bcacfa7187fe1a6c3cd2a2e1/documents-list-after-light.png?raw=true)\n|\n| The same file opened from the file search, light | ![Before, light:\nAdd to artifacts in the reader's\nheader](https://github.com/verdikt-sh/verdikt/blob/54a11fffd39319f6bcacfa7187fe1a6c3cd2a2e1/outside-file-reader-before-light.png?raw=true)\n| ![After, light: no Add to\nartifacts](https://github.com/verdikt-sh/verdikt/blob/54a11fffd39319f6bcacfa7187fe1a6c3cd2a2e1/outside-file-reader-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| The document list, dark | ![Before, dark: the\noffer](https://github.com/verdikt-sh/verdikt/blob/54a11fffd39319f6bcacfa7187fe1a6c3cd2a2e1/documents-list-before-dark.png?raw=true)\n| ![After, dark: no\noffer](https://github.com/verdikt-sh/verdikt/blob/54a11fffd39319f6bcacfa7187fe1a6c3cd2a2e1/documents-list-after-dark.png?raw=true)\n|\n| The file in the reader, dark | ![Before, dark: Add to\nartifacts](https://github.com/verdikt-sh/verdikt/blob/54a11fffd39319f6bcacfa7187fe1a6c3cd2a2e1/outside-file-reader-before-dark.png?raw=true)\n| ![After, dark: no Add to\nartifacts](https://github.com/verdikt-sh/verdikt/blob/54a11fffd39319f6bcacfa7187fe1a6c3cd2a2e1/outside-file-reader-after-dark.png?raw=true)\n|\n\n</details>\n\nThe search's \"N files\" line reads 2 before and 1 after. On `main`, the\noffer asked a rescan, which also refreshed the worktree file list. Now a\nfile a session writes outside the task folder reaches that count at the\nend of the reply or at the next search, like any other file it writes.\nThe search itself finds it at once (see the reader row).\n\n## File map\n\n> [!IMPORTANT]\n> **Review 15 files, ~400 lines, top to bottom.** Most of the diff is\ndeleted code: the tests and the removed files are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`docs/adr/0169-a-tasks-documents-are-the-files-of-its-task-folder-only.md`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-5c1bbd74bf2ced62904a555f238dc2756e8c843dca06a7d46dda81e789e4d4ec)**\n| +19 −0 | The decision: the documents are the task folder's files only;\nwhat happens to the rows, the threads and the shared copies |\n| 🟢 |\n**[`db/src/sqlite/migrations/0048-drop-outside-document.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-bc80fc7d569551a001e3dbb04329b6b365eabc427d5fd3a7066267b519d825f3)**\n| +10 −0 | Drops the host's `outside_document` table; the files stay |\n| 🟡 |\n**[`document/services/document-list/document-list.service.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-1422fe76234be6365ebec61b7a54808ce524248008ec7c459fc0d7a1bd0b4a6a)**\n| +6 −97 | The list reads the task folder alone: no added documents, no\noffers |\n| 🟡 |\n**[`document/document.service.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-bbbbdbd9864e79dde4a61a931c002ff822a8c0cc45f832681f5315fba35e106f)**\n| +2 −19 | `archivable` becomes `archivableCount`; `addedPaths` goes |\n| 🟡 |\n**[`document/services/document-session/document-session.service.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-20bdcee46fc173e71068389ff085255451f2666c01ae71fcd157d97eb2c19333)**\n| +4 −28 | Hears only the end of a reply, which asks a rescan; no more\noffers |\n| 🟡 |\n**[`shareable-document/domain/services/shareable-document/shareable-document.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-5c1f7d55a4d159d42de248da28a9b7b21bdde78afa2779c7cbea64dd69ae9b6f)**\n| +2 −10 | `isTaskDocument(folder, path)`: in the task folder, nothing\nelse |\n| 🟡 |\n**[`shareable-document/services/document-source/document-source.service.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-36eb472803f6ff4475caddc03d36ca355d9c8b416a4458aaeea69887644052d5)**\n| +18 −34 | The share and the kept copy read the task folder alone |\n| 🟡 |\n**[`archive/archive.service.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-3a5bf6f27588c81acdb715b36ace6fb614a606b81d704a9be1225fa87775f424)**\n| +8 −17 | Counts the documents through `archivableCount`; no outside\npaths handed to the run |\n| 🟡 |\n**[`archive/services/archive-run/archive-run.service.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-485ca0d2168a03770122a51eba059cad2d67309841207162d867c9f028885e80)**\n| +11 −25 | Keeps the task folder only; no longer depends on\n`DocumentService` |\n| 🟡 |\n**[`sdk/src/document.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-045c8af14a99e72f67715ad081f141ea82378b16a2c2132bae2463115da9d63c)**\n| +0 −12 | Removes `add`, `removeAdded`, `dismissOffer`, `offers` and\n`addedAt` |\n| 🟡 |\n**[`features/reader/components/files/files-view.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-2623dc83c9d2c456402f9b289c89e2ac31badc5e5f25ddda336d020b64c848dd)**\n| +2 −39 | No offer group, no drop on the list |\n| 🟡 |\n**[`features/reader/components/panel/panel.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-b1774a6be6831f39096c026b4a63b9020152e0f03f58e6a2913e85f19ab13ca0)**\n| +0 −24 | No outside-document wiring |\n| 🟡 |\n**[`features/reader/components/header/reader-header.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-49a285288bd4f7d6384bd323f592eb7d85550829bd3d0716893d79ef8566fb99)**\n| +0 −5 | No slot for Add to artifacts |\n| 🟡 |\n**[`features/reader/hooks/use-document-deletion.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-e369ccb1be64b4f39f2dd113d8eeb5546d42c07cb83d961d3a3dcf24c8c69123)**\n| +1 −2 | Every document but the initial prompt may be deleted |\n| 🟡 |\n**[`features/reader/hooks/use-reader-links.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-b5b92aa0036d191fca9d9490668a9d48f818e7f583434abdd1e8445c530ac6ba)**\n| +1 −4 | A name resolves among every listed document |\n\n<sub>Paths under `packages/core/src/modules/`, `apps/web/src/`,\n`packages/` · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 54 files, +115 −3167</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🔴 |\n[`e2e/artifact-capture-budget.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-b906e4e28e4d30a8b645a16697a3217c9f888a3c7c1eaefe2a1995a9c87569b9)\n| +0 −77 | Removed: timed the offers |\n| 🟡 |\n[`e2e/artifact-capture.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-c73a9b4f95e6ea4e1f51d7e7d1e21f1029620e7b577479f12962f32099ad172f)\n| +19 −204 | A .md a session writes outside the task folder is neither\nlisted nor offered, and opens from the file search with no Add to\nartifacts |\n| 🔴 |\n[`e2e/artifact-drop.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-5d13da9cafcbe3949d26b1288b934820c3e57894a87876c8d736a2aac41e799a)\n| +0 −133 | Removed: the drop on the list |\n| 🟡 |\n[`components/ui/drop-hint.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-24e6b08962afcf2ca594aa36170a051d58ef1533345407b613afc927fa79ae12)\n| +3 −5 | Neutral label: the hint still serves the prompt field |\n| 🟡 |\n[`features/reader/components/files/files-view.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-e377e16ee5a5a11d572e6e303f9f3248bf9dde10367165bfc3da53e4a24b6ef5)\n| +3 −156 | No drop hint while files are dragged over the list |\n| 🟡 |\n[`features/reader/components/panel/panel.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-b046b2b658a786b997f67b69e6817b5cbbcc1baf4fc8320451220f11e7e8a9d0)\n| +9 −189 | A .md of the worktree opens to read with no Add to artifacts\n|\n| 🟡 |\n[`document/document.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-8d83da57a27dbb8a86db3cb874c32dddbc10409c99a2298b873db6ff6b8ca364)\n| +17 −217 | The list and the archive count read the task folder alone |\n| 🟡 |\n[`shareable-document/domain/services/shareable-document/shareable-document.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-5c1f08b4824e63fc587b31db14a5683358926ba17b89fb145c2f119bec2dc686)\n| +12 −18 | A file outside the task folder is never a shareable document\n|\n| 🟡 |\n[`sdk/src/document.contract.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-b826cdf1c4465ee3f61a42eb8d53e5e69d30e46847f90c500ce5563b3ddb02c4)\n| +16 −32 | The contract parses a list with no offers |\n| 🟡 |\n[`e2e/board.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-d37a61cb7eab2df3474cbac881a9c0e2c32485a3c3a9c8c7ff6145a156c65d75)\n| +0 −3 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`e2e/server-pick-up.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-2737ade0675a6b1deefafaf7780098219a63e466fd55d770c89e680fff755e68)\n| +0 −6 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`api/document.queries.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-fb6db52e2a435821025c5b8c6dd5a702ccbdfffd21b642ac492e73cb95c54906)\n| +11 −59 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`features/archive/components/archive-confirm.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-d0f5a45f6ba6e1b7383fa62bb693ab3737a20fa0f279fa41b5e647848f949e60)\n| +0 −1 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`features/command-menu/components/command-menu.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-fe7a521dd7b2e04f29286e6a75bdfaa87324fd8b935eab9595dc164ed692d3ce)\n| +0 −2 | Drops the outside documents from fixtures and cases |\n| 🔴 |\n[`features/reader/components/files/offer-card.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-930cc44f94acde338f2275e8936ae078afd5442f12b772f03cc905886ab8d324)\n| +0 −84 | Removed with the code it tested |\n| 🔴 |\n[`features/reader/components/files/offer-group.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-22e35ecfff35cb504638d824ecfce0b6d2d299d30b0dfc876315645e1b59f9ff)\n| +0 −101 | Removed with the code it tested |\n| 🔴 |\n[`features/reader/components/header/add-to-documents-button.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-418d36e7ab48fe630e575bfc20fbcecdb29dfc1b2209deb8f7c6755b54cc3917)\n| +0 −22 | Removed with the code it tested |\n| 🟡 |\n[`features/reader/components/header/reader-header.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-5af3ef13fa3fb6b75bcf3e21dd0d07a82b0c2d2c638afdc59244168a05209308)\n| +2 −4 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`features/reader/components/panel/member-panel.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-102a013fb9d5ea462b7a46dd4626020d54786d706bf8680895de3f14a13c3c01)\n| +0 −3 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`features/reader/components/panel/panel-find.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-94079a92f8a9510b787c93a17f93c618fd1a3e4926ff15480b1571fa6e602abf)\n| +1 −1 | Drops the outside documents from fixtures and cases |\n| 🔴 |\n[`features/reader/components/panel/panel-offers.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-142414df49a49d1ceeca5a309608fedafebfccaa8da8c511c182846f2190b26a)\n| +0 −358 | Removed with the code it tested |\n| 🟡 |\n[`features/reader/components/panel/tab-comments-source.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-538b072068a75ba608ad677f5d527929452314f448feb13a466548a98768d3a9)\n| +0 −2 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`features/reader/components/panel/tab-comments.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-3130e0c66739cc040a1fe609fab9fb272aa8a79307357b4b25ac47c386d8d78c)\n| +0 −2 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`features/reader/components/panel/tab-header-comments.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-5424b78596d98b038560f52eb1a3097eb3cefee2991e379baea3250a7626bc42)\n| +0 −2 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`features/reader/components/panel/tab-member.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-521917de520aa1c7bd1efa305622b92aa98c1b5919a92c0bc56a53898ac26e8b)\n| +0 −4 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`features/reader/components/tabs/add-file-popover.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-5ebf4015072737bc16c4ff8dd256cefd2657923ba2bc8d1fb82a054826f0e2e2)\n| +0 −1 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`features/reader/hooks/use-reader-links.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-601b34f35ba445c98136bdf566623255f2bdf369281922660827ee61e2b25195)\n| +1 −18 | Drops the outside documents from fixtures and cases |\n| 🔴 |\n[`features/reader/lib/dropped-documents.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-87ffc8b7eb2b5a2726a69001090c17a86fc9cbf0927f0357e5f0018033fc963e)\n| +0 −79 | Removed with the code it tested |\n| 🔴 |\n[`features/reader/lib/outside-documents.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-38b2643a85f76d85f6b1c1dfbbbdc29d1db7d535f2791ac7b2fb9e13210f90af)\n| +0 −150 | Removed with the code it tested |\n| 🟡 |\n[`features/task-view/components/task-view.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-84bdd2fbfd2cf556043e0fd52a505c0ca33df035ce043fbc1d1b1e4b80400174)\n| +8 −13 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`features/task-view/lib/document-rows.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-2289fc3c8636d26a473adcd8d40840cc3a376bb04d1c841498571f9d517a319e)\n| +0 −1 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`hooks/use-document-copy.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-992f524113ab763315a22c84fbe320b72ccd1662ae36ce9cc0c01832f8f623c3)\n| +0 −1 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`lib/member-document.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-e58d5c1fe753624a66f877edd9d5595d3f1e759fe5d7cc5c4ceea1d1306182c4)\n| +0 −1 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`lib/messages.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-ab72e022dd7dad312836873a33d763bd63a2e397625b3fae49c7d6a7c7f81aa2)\n| +0 −9 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`lib/page-messages.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-65887926305fe3ce1e5db91c8ac1c1b496af98a249122efdf1c404ad19737841)\n| +0 −8 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`core/src/libs/exceptions/exception.codes.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-53b95dbadca25b788dee01370ec9a7fc417b180a04fea2628984475470655e93)\n| +0 −2 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`archive/archive.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-8b7b890fcdbf3e1da7cfd357f70e04823016dc37455f404fa9b0397b29018839)\n| +2 −40 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`archive/services/archive-run/archive-run.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-50c1adda62e13778629fee7e709ade3e453ca5c6d16dd2be36f86c25ed47215a)\n| +0 −2 | Drops the outside documents from fixtures and cases |\n| 🔴 |\n[`document/commands/add-document/add-document.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-fc730eb347ce0d953a4d80c20744a525cceb2079a82dc8678d8f2af269d69768)\n| +0 −110 | Removed with the code it tested |\n| 🔴 |\n[`document/commands/dismiss-document-offer/dismiss-document-offer.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-f4a033da44277dd525bc96164c343d8dba863f1d066eacabac238c76c82f2bf2)\n| +0 −75 | Removed with the code it tested |\n| 🔴 |\n[`document/commands/remove-added-document/remove-added-document.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-65290d9b9192c6c1d1f509d764caa6190fcb0318ae2b26ee5e0175062a50b1d8)\n| +0 −127 | Removed with the code it tested |\n| 🔴 |\n[`document/database/outside-document/outside-document.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-fc159cc4e7f2eae42794f33b04119ff6938d8172a00d4d1b9a047882538a2cb5)\n| +0 −187 | Removed with the code it tested |\n| 🔴 |\n[`document/domain/outside-document/outside-document.aggregate.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-72032e7f9985992ce6210333b37e87d6cfd0344af0d2e44882c2a5510b73511d)\n| +0 −135 | Removed with the code it tested |\n| 🟡 |\n[`document/domain/services/document-list/document-list.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-e59f2acaba2eaa8509888b930da437d578cee2f45752f33c60b160ac03f4f5fb)\n| +0 −34 | Drops the outside documents from fixtures and cases |\n| 🔴 |\n[`document/mappers/outside-document.mapper.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-80dc0db4ca42e2f20b4de82020187f31b2db0071880ef589a3e23bb17127fc53)\n| +0 −63 | Removed with the code it tested |\n| 🟡 |\n[`document/queries/list-documents/list-documents.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-6fe1b2865a7fc98e7c98e5e7bd1e04b0868ec1bd61f0ff8065614e5fa5d8ca75)\n| +1 −3 | Drops the outside documents from fixtures and cases |\n| 🔴 |\n[`document/services/outside-document/outside-document.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-99805d583780124cb548b2fe9c882a8d117a499ed999fc9b43adb5939351f6de)\n| +0 −63 | Removed with the code it tested |\n| 🟡 |\n[`worktree/adapters/worktree-disk/worktree-disk-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-12a1b3ab80bb3b3c13e1e761f4c0294751d1caa0286ed078dd7db08f3850223e)\n| +0 −82 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`worktree/worktree.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-c30df2481e222e21e47e4282325fa373c7c5928c885ed86f0a020799bac40686)\n| +0 −63 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`host/src/document-access.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-1d2ed44cc0dc44675187ab1bf950f2d576cfa9f297b7d1b20c67a5ef2be217ca)\n| +3 −102 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`host/src/host.module.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-745ff97b5544c2ba27df058425a63aa2a976b04d25b5e23603acbb2d86bf3033)\n| +0 −3 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`host/src/rpc/document.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-7701981397bd392ae7cd784b0b97b51c55bff86f7d852e1d2f2f9d9eb8789f6a)\n| +3 −71 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`host/src/rpc/mappers/document.mapper.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-37dc707c9fd96474ce2c6a95eea59e03d8b001df5d43861e115da72b12828f14)\n| +5 −36 | Drops the outside documents from fixtures and cases |\n| 🟡 |\n[`host/src/rpc/repo.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-23bf847be6be5e3f9f464202b051dbe6646ded6473d83dda17067a2ce12c8884)\n| +0 −4 | Drops the outside documents from fixtures and cases |\n\n</details>\n\n<details><summary>Plumbing: 55 files, +21 −1280</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +6 −7 | Document links no longer name outside documents; Database →\nDocument goes |\n| 🟡 |\n[`api/document.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-8985c4d2781d984eb64f4e467eb34563bd257c713db7bd9c2ae1113552371694)\n| +1 −16 | No offers query |\n| 🟡 |\n[`features/reader/api/document.mutations.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-f35da0cc20490fd0b57434717a90a23a7cca530e815bf892252524b63213e1c9)\n| +1 −106 | Only the delete mutation stays |\n| 🔴 |\n[`features/reader/components/files/offer-card.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-7cc436701e9880fab0b7a95ac04b92feb4d3b9a69d6dd528fd316ac1321c46f6)\n| +0 −91 | Removed: the offer card |\n| 🔴 |\n[`features/reader/components/files/offer-group.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-b3ba12d2b97efebc59cff0e76bc4b559c32dcf157eeccd0adcbcb815464bad34)\n| +0 −62 | Removed: the offer group |\n| 🔴 |\n[`features/reader/components/header/add-to-documents-button.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-2e18cb10410b57139948871debb255dc67c386a2bbb70243453f40156cfbb957)\n| +0 −27 | Removed: Add to artifacts |\n| 🔴 |\n[`features/reader/hooks/use-file-drop.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-79753208717cd9caa274b6f7f91fc919fa4eaad364c65f501b5b891e2e080dd7)\n| +0 −46 | Removed: the drop on the list |\n| 🔴 |\n[`features/reader/hooks/use-outside-documents.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-6edb7f9a4f017b65da29f3be22076ec63f15849dbcb15b460f17aebab284e52b)\n| +0 −73 | Removed: add, undo, dismiss |\n| 🔴 |\n[`features/reader/lib/dropped-documents.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-fb65f2e450f5d6f8845ba3e5fae19fabe3437c1786e66d3a3bd11b08b9779413)\n| +0 −29 | Removed: dropped files to paths |\n| 🔴 |\n[`features/reader/lib/outside-documents.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-3c404c8cf302d75732ea4d4685bb44dbf712f036402a791c85fe72c72f767b79)\n| +0 −76 | Removed: optimistic list edits |\n| 🟡 |\n[`docs/adr/0078-a-sessions-writes-offer-documents-and-what-the-user-keeps-lives-in-a-host-table.md`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-d09f069b9cbeea37ca44be39d0c697691ec3662c768dd5488979166178f9ec89)\n| +1 −1 | Superseded by ADR-0169 |\n| 🟡 |\n[`docs/adr/0090-an-archive-writes-its-run-first-then-cleans-the-worktree-in-order.md`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-02a9674f7ffcd04792355a2df979e486cceb00bc99a50bf526decf060fb2def4)\n| +2 −2 | Corrected in place: the cleanup copies the task folder only |\n| 🟡 |\n[`docs/adr/0122-the-shared-line-of-documents-is-its-own-module.md`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-b217fec17c9b7b6e743aee933bd4cac756c50be2ed44323984e547728c6d4b0d)\n| +2 −2 | Corrected in place: no `addedPaths`, the table is dropped |\n| 🟡 |\n[`core/src/libs/exceptions/exception.codes.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-2defa542453cf849bf40e3ee4777c98426bb0eb52a36f6e8869cec88023e5bf3)\n| +0 −4 | The outside-document error codes go |\n| 🟡 |\n[`document/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-ff7ccdea499c35047aa35cb31101b57792b56e288c03a7421bd7f4d6c6b45ad1)\n| +1 −13 | Outside document, Offer and Added document go |\n| 🟡 |\n[`document/document.module.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-54232b63abaf65075f545c0305057b3109e631b710bfee7f09601fd8373ba8a6)\n| +0 −17 | Unregisters the removed commands, repository and service |\n| 🟡 |\n[`document/domain/services/document-list/document-list.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-3ebc610e7d17c4445a145b714b457c6f6dcfaf35b63eaed17ed2b5760847c0b7)\n| +1 −9 | Orders by the time written only |\n| 🟡 |\n[`session/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-055bca0fd84dd436528238fa14556c6197f0df553e0a78b7d278e9c3bcc1002f)\n| +1 −1 | `SessionFileWrittenEvent` has no listener (ADR-0169) |\n| 🟡 |\n[`shareable-document/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-3da68731d8fca62894b8c1c958b36d4d964719954a5c6a2a56ee2b46aebf76cc)\n| +2 −2 | A shared document is a file of the task folder |\n| 🟡 |\n[`worktree/adapters/worktree-disk/in-memory-worktree-disk.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-62cb9e1a7b849bd9545d7a60ff1cd039e1911c93f18dc53fec8043a810e804d3)\n| +0 −13 | `locateFile` goes |\n| 🟡 |\n[`worktree/adapters/worktree-disk/node-worktree-disk.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-194bbf956e176440fb2804d439cbbc5aa93a4350c0956796b27ae8a188c9ed88)\n| +1 −20 | `locateFile` goes |\n| 🟡 |\n[`worktree/adapters/worktree-disk/worktree-disk.port.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-1115c60952fec09d8b3668c782ced43dfb1272aa9119e5a36c18f211d785e780)\n| +0 −1 | `locateFile` goes |\n| 🟡 |\n[`worktree/services/worktree-file/worktree-file.service.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-c4b2853cb6faeafcab05ae4ed09402fffda8aaedc47bc9cf13ca14fc4f15c60e)\n| +0 −32 | `locateFile` goes: only adding a file used it |\n| 🟡 |\n[`worktree/worktree.service.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-d2de04eb5e5688c2cb9ae28cdd48c1b672d92e127da0c030f2cbe583aebc1927)\n| +0 −10 | `locateFile` goes |\n| 🟡 |\n[`db/src/sqlite/sqlite.database.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-7424d12a028a66065577df8cce635959fc71f44c832b50c7eda8edc17f66edb7)\n| +0 −6 | The table leaves the database type |\n| 🟡 |\n[`db/src/sqlite/sqlite.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-4116f450940c286ba8fc85e3530c842e670eae5fe62f2668fa63460d3c9c5cf7)\n| +2 −0 | Registers migration 0048 |\n| 🔴 |\n[`db/src/sqlite/tables/outside-document.table.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-8ec020f339a7a55121d57b951523cc804dce4beb70a822f9d152d17517a95671)\n| +0 −27 | Removed: the table's type |\n| 🟡 |\n[`host/src/rpc/document.router.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-caf7dec031422456d7fcafe541f3df76ee5268abeefa425d5c41175b6f43e8c2)\n| +0 −18 | `add`, `removeAdded`, `dismissOffer` routes go |\n| 🟡 |\n[`host/src/rpc/mappers/document.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-3e787772cb0c7ae0cd02a4f2e126793760b75c241696824b1e0185c5639ba689)\n| +0 −32 | No offers nor `addedAt` mapped |\n| 🟡 |\n[`sdk/src/exception-codes.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-3e0eef520c8bb6881edda34eb56886447dc4f96c6beb7027368701e0de1f873b)\n| +0 −2 | The outside-document error codes go |\n| 🟡 |\n[`features/reader/components/panel/member-panel.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-541b0b79af60f0448eed43eb92bb463b4caf7970ca2f2e813683ae35dc146860)\n| +0 −1 | Outside documents removed |\n| 🟡 |\n[`features/reader/components/panel/tab-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-5b54fad1d9c182f34f7e229a707e6fe885017ed16a2c01d8af1e7d72584011ea)\n| +0 −18 | Outside documents removed |\n| 🟡 |\n[`features/reader/components/panel/tab-stack.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-75dac84570dd327ad6e69666fb0ba9bbfbc8bb2d4a765ca42ee4cb1d4625a225)\n| +0 −9 | Outside documents removed |\n| 🟡 |\n[`features/reader/components/tabs/add-file-popover.tsx`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-2ddd3ecc52973beff48ca2fa771f25afcd4ce5697154bc9dd3bab8458b631241)\n| +0 −3 | Outside documents removed |\n| 🟡 |\n[`lib/member-document.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-0ce3b51eff8044334f399c07238e3776e4b7f21a5bf699e9414622613c2f6c0b)\n| +0 −1 | Outside documents removed |\n| 🟡 |\n[`lib/messages.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-0cb1d268e5f0c940ed0caff6c03af5d566c9ebfb1342898ed5577e7fd53c1f3f)\n| +0 −4 | Outside documents removed |\n| 🟡 |\n[`lib/page-messages.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-1597f559adb75e507ef7f912d73bd840ce3afd14c68dcb434f1f3356efb459ba)\n| +0 −6 | Outside documents removed |\n| 🔴 |\n[`document/commands/add-document/add-document.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-e488542ccf9b74af627d879ae97966c553a98ba644e24b4dcdd04defd23d47dc)\n| +0 −14 | Removed: outside documents |\n| 🔴 |\n[`document/commands/add-document/add-document.command.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-caea8d1168c1aaace2f03074c6f1a3c685c103a7ec9c58711db5b5647f19f32b)\n| +0 −12 | Removed: outside documents |\n| 🔴 |\n[`document/commands/dismiss-document-offer/dismiss-document-offer.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-1c6e47e273cf74c21bc647b947af5cec82a1756737033dcc46508394c25e6d4b)\n| +0 −14 | Removed: outside documents |\n| 🔴 |\n[`document/commands/dismiss-document-offer/dismiss-document-offer.command.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-c7aad9fbf15c2337e3f14e6226dd4764c488ff357b3af4bc3b59db1c95b0d855)\n| +0 −12 | Removed: outside documents |\n| 🔴 |\n[`document/commands/remove-added-document/remove-added-document.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-49cb06b778187f1c70c3013826be3dd9309cc34754cf3679549313fac527f837)\n| +0 −14 | Removed: outside documents |\n| 🔴 |\n[`document/commands/remove-added-document/remove-added-document.command.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-16fc8053fde2b9439c041f8a8a76d63ad97cb4ef8c9c530915a63c224f84100d)\n| +0 −12 | Removed: outside documents |\n| 🔴 |\n[`document/database/document.tables.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-22240e52ca00643cf99509c2eb818b589756498995d20728a825ee8182f1f8dd)\n| +0 −6 | Removed: outside documents |\n| 🔴 |\n[`document/database/outside-document/outside-document.repository.port.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-7db886ce4519194a0055c5245f0b9e6205fe2c6387d97f97ac6f2bd370b7ac10)\n| +0 −10 | Removed: outside documents |\n| 🔴 |\n[`document/database/outside-document/outside-document.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-4187e18f95cd2237df0f73916dca38d6a787b9edb47402e9e1ea0cdbaa7d56bd)\n| +0 −86 | Removed: outside documents |\n| 🟡 |\n[`document/domain/document/document.types.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-d68b07e768559542a7dc4c8f76c41c5c5fd0a865d6f66c1babb40cb98e8b0262)\n| +0 −7 | Outside documents removed |\n| 🔴 |\n[`document/domain/outside-document/outside-document.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-0327c97cad9f6127b18ec234af3faf89df4be9402fc0bef2e61d54d4e4d40dc0)\n| +0 −106 | Removed: outside documents |\n| 🔴 |\n[`document/domain/outside-document/outside-document.exceptions.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-46e0d067b22d7bb580a21b672fe63c9159163cecaeab979e53ba502f2aa7cb6e)\n| +0 −10 | Removed: outside documents |\n| 🔴 |\n[`document/mappers/outside-document.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-b46eb0776a790e417206a64ae9b0a80013bda19b5adeb6637f85f63c8294179d)\n| +0 −41 | Removed: outside documents |\n| 🟡 |\n[`document/queries/list-documents/list-documents.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-6cd266b9d9c60a451a5f58d0998fa124b9fae5afec0e458b3d1edd42606d200a)\n| +0 −7 | Outside documents removed |\n| 🟡 |\n[`document/services/document-watch/document-watch.service.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-2b8eac6fd49c563a649336e4cdba76fb465b35bface46f7f4555f1f76ed12dda)\n| +0 −3 | Outside documents removed |\n| 🔴 |\n[`document/services/outside-document/outside-document.service.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-c206cb2f3ca92b6e731cf195f1fbfbab79db8eb4d0cd467ad73a9519f28ebe50)\n| +0 −132 | Removed: outside documents |\n| 🟡 |\n[`core/src/test-utils/archive-run-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-2e8f257f7b4761964a34d8684908f9244047f68d133710ec3da5fd4e36604205)\n| +0 −6 | Outside documents removed |\n| 🟡 |\n[`sdk/src/index.ts`](https://github.com/verdikt-sh/verdikt/pull/193/files#diff-7defdb66d87b1af98d5f3645f0da5fec53479a6f59a38af6fd2c9b619dd5f58c)\n| +0 −2 | Outside documents removed |\n\n</details>\n\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| Document (`document/GLOSSARY.md`) | A Markdown or HTML file of the\ntask folder, or a file of the worktree the user added | A Markdown or\nHTML file of the task folder, nothing else |\n| Outside document\n(`document/domain/outside-document/outside-document.aggregate.ts`) | One\nhost row per task and path: an offer or an added document | —\n(aggregate, repository, table and exceptions removed) |\n| Offer, Added document (`document/GLOSSARY.md`) | Born of\n`SessionFileWrittenEvent`; added by `AddDocumentCommand`, undone by\n`RemoveAddedDocumentCommand`, set aside by `DismissDocumentOfferCommand`\n| — (commands removed) |\n| `SessionFileWrittenEvent` (`session/GLOSSARY.md`) | Heard by the\ndocument module to offer a file | Still published, heard by no module |\n| Shareable document (`shareable-document/GLOSSARY.md`) |\n`isTaskDocument({ folder, added }, path)` | `isTaskDocument(folder,\npath)` |\n\n## Technical decisions\n\nEvery place the change reaches, and how it is covered:\n\n- **The host's `outside_document` table is dropped by migration\n`0048-drop-outside-document`, and the files stay.** The rows held only\npaths. A file a user had added stays in the worktree and opens from the\nfile search. The migration declares itself destructive with an\n`acknowledged` reason, as the migration guard asks. *Set aside*: keeping\nthe rows to bring the feature back later, which keeps a table nothing\nreads.\n- **Comment threads on a formerly added document stay.** They live in\nthe comment tables, like any thread on a worktree file, and the reader\nstill shows them when the file is opened. *Set aside*: deleting them,\nwhich would delete what members wrote about a file that is still there.\n- **Shared copies go away at the next scan, with no server migration.**\nThe scan of a task's shared documents now reads the task folder alone.\nThe **Document row** of a formerly added document is therefore\nsoft-deleted at the next scan, like any document that left the folder\n(ADR-0100). A task that is no longer scanned (archived, or its worktree\ngone) keeps its rows as they were, as it keeps the rows of its task\nfolder. ADR-0169 says so. *Set aside*: a server migration or a one-off\ncleanup, which would touch the server for a case the next scan already\nhandles.\n- **`SessionFileWrittenEvent` stays, with no listener.**\n`SessionHooksService` still publishes it for each Write, Edit and\nMultiEdit. Removing it would change the session module's hook handling\nfor no gain, and a later feature may listen to it. The session glossary\nsays it is heard by no module (ADR-0169). *Set aside*: removing the\nevent.\n- **An outside write no longer asks a rescan.** On `main`, a new offer\nrescanned the task, which also refreshed the file search's list. Now the\nend of each reply (`SessionReplyEndedEvent`) and the search itself\nrefresh it, as for every other file a session writes. *Set aside*: a\nrescan on every `SessionFileWrittenEvent`, which would scan the worktree\non each Edit.\n- **The sdk contract loses `add`, `removeAdded`, `dismissOffer`, the\nlist's `offers` and a document's `addedAt`.** The error codes only these\ncalls raised, `DOCUMENT.KIND_REFUSED` and `DOCUMENT.NOT_IN_TASK`, go\nfrom `exception.codes.ts` and the sdk's `exception-codes.ts`. Host\nrouters, mappers and their specs follow. Desktop and host ship together,\nso no old client calls them.\n- **`DocumentService.archivable` becomes `archivableCount`.** It\nreturned a count plus the outside paths, and now returns the count\nalone, so the new name says what it gives. `ArchiveService` hands no\npaths to the run, and `ArchiveRunService` no longer depends on\n`DocumentService`: it keeps the task folder through\n`WorktreeService.keepDocuments({ paths: [folder] })`. *Set aside*:\nreplacing `keepDocuments`' array with a `keepTaskFolder(taskId)`, a\nreshaping of the worktree port that this change does not need.\n- **The archive's kept copy and the shared line read the task folder\nalone.** `DocumentSourceService` drops `scopeOf` and `addedPaths`. For a\nkept copy with no known task folder it now returns no file, where it\nused to return the added ones. ADR-0090 and ADR-0122 are corrected in\nplace (they named the added documents and `addedPaths`), and ADR-0100,\n0106 and 0153 are amended by ADR-0169's text, all still `accepted`.\n- **`WorktreeService.locateFile` is removed, down to both disk adapters\nand the port.** Only adding a file used it. *Set aside*: keeping it\nunused.\n- **The drop on the document list is removed, and so is the reader\nheader's slot that held Add to artifacts.** The `DropHint` component\nstays: the prompt field still uses it, and its spec's label is now\nneutral.\n- **The web delete rule is now `!initialPrompt`.** An added document was\nthe only other row that could not be deleted. The server rule\n(`DOCUMENT.NOT_DELETABLE` for the prompt and picked-up tasks) is\nunchanged. Today the rule lives on both sides. *Set aside*: a\n`deletable` field in the contract, which predates this change.\n- **Reader links resolve a name among every listed document.** Before,\nthe added ones were filtered out; now every listed document is in the\ntask folder.\n- **The documents are ordered by the time each was written.** The \"time\nit was added\" no longer exists.\n- **The e2e of offers, drop and Add to artifacts are removed**\n(`artifact-drop.spec.ts`, `artifact-capture-budget.spec.ts`, most of\n`artifact-capture.spec.ts`). One spec now pins the new rule: a `.md` a\nsession writes outside the task folder is neither listed nor offered,\nand opens from the file search with no way to add it. The other specs\nlose their now-pointless \"no Add to artifacts\" checks.\n- **This pull request replaces #186 and #181, rebased onto `main`.**\nADR-0165 to ADR-0168 are taken on `main` or by an open pull request, so\nthis decision is ADR-0169. Updating either pull request in place would\nhave needed a force-push.\n- **ADR-0169 supersedes ADR-0078 whole.** Nothing of ADR-0078's decision\nremains.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] `pnpm lint:touched` and `pnpm lint:glossary` pass.\n- [x] e2e: `artifact-capture`, `board` and `server-pick-up` pass.\n- [x] The docs this change makes wrong are updated: the document,\nshareable-document and session glossaries, `GLOSSARY-MAP.md`, ADR-0078\n(superseded), ADR-0090 and ADR-0122 (corrected in place), new ADR-0169.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-07T00:15:47+01:00",
+          "tree_id": "fc7eed055068706f0f03b60d92f61032aec78396",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/09f58ee662d1a529f2a73e13d369735766b03b66"
+        },
+        "date": 1796601774580,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20924,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267474,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 14.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 70,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 316.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 290.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 73,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 410.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.488083000000017,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1799.440125,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 416.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 248,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 287.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 29.5960840000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.23725000000001728,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.7248329999999896,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.296042,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3930000000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 15.688582999999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2626669999999933,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7057909999999765,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.2583750000000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8777499999999918,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 8.103791000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.475875000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.5750830000000065,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.411250000000024,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.0106250000000045,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.3419999999999845,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.48466700000000174,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3380419999999731,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 48.45245799999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 113.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 92,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 410,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 356.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 40.89999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 40.0999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 40.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 114,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 180,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.081000000000006,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 282.658203125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 6.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 45.10000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 412,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 600,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 596.6360919999997,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
