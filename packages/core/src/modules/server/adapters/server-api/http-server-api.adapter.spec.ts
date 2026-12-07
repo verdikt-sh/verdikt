@@ -130,6 +130,21 @@ describe("HttpServerApiAdapter on the wire", () => {
     });
   });
 
+  it.each(["", "  "])(
+    "takes no organisation plugin repository when the server publishes the blank one %j",
+    async (blank) => {
+      answer = json(200, {
+        ...ACCOUNT,
+        organization: { id: "o1", name: "Northwind", pluginRepository: blank },
+      });
+
+      await expect(api.me({ origin, token: TOKEN })).resolves.toMatchObject({
+        ok: true,
+        value: { pluginRepository: null },
+      });
+    },
+  );
+
   it("says unreachable when nothing listens on the port", async () => {
     const gone = createServer();
     await new Promise<void>((resolve) => {
