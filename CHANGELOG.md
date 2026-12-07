@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.6.0](https://github.com/verdikt-sh/verdikt/compare/v0.5.0...v0.6.0) (2026-12-07)
+
+
+### Features
+
+* **flow:** each step of a flow starts a new session with a fresh conversation ([#246](https://github.com/verdikt-sh/verdikt/issues/246)) ([3d2a640](https://github.com/verdikt-sh/verdikt/commit/3d2a6408ff0d7ef4e4588ae8bfa3999756fb0082))
+
+
+### Bug Fixes
+
+* **comments:** the Comments menu preview wraps a long word and stays clamped ([#236](https://github.com/verdikt-sh/verdikt/issues/236)) ([9c96207](https://github.com/verdikt-sh/verdikt/commit/9c96207e9ac122b3d813d7bcf53f9d4850179277))
+* **config:** a blank organisation plugin repository means none ([#242](https://github.com/verdikt-sh/verdikt/issues/242)) ([25b8cbd](https://github.com/verdikt-sh/verdikt/commit/25b8cbd1cc59ca0bc2438942d1b00c2d097b91e0))
+* **document:** a task turned off finds the files of its worktree ([#245](https://github.com/verdikt-sh/verdikt/issues/245)) ([68f3420](https://github.com/verdikt-sh/verdikt/commit/68f342023961b1a3a08b0d28cd1e91640f7c7c8f))
+* **flow:** a step with no skill is a file problem at its line ([#237](https://github.com/verdikt-sh/verdikt/issues/237)) ([8c8eef9](https://github.com/verdikt-sh/verdikt/commit/8c8eef94f3cabd3326011ab31c654fc1f5dd754f))
+* **flow:** a step with no skill names its flow file like every other file problem ([#249](https://github.com/verdikt-sh/verdikt/issues/249)) ([0fe24f6](https://github.com/verdikt-sh/verdikt/commit/0fe24f6a4b2cb20a9ba91ba1d88cc688648a098a))
+* **flow:** the Problem card of two flow files names both and asks to delete one ([#239](https://github.com/verdikt-sh/verdikt/issues/239)) ([10e7511](https://github.com/verdikt-sh/verdikt/commit/10e75112dbd9c7866318f01b856f68ed31ec1cc2))
+* **reader:** keep the initial prompt among a task's artifacts ([#241](https://github.com/verdikt-sh/verdikt/issues/241)) ([66bcb59](https://github.com/verdikt-sh/verdikt/commit/66bcb59bbc1656cfec541b4c6a9075c2b11ace16))
+* **reader:** the branch line names the branch without an "On" that reads as the task's state ([#243](https://github.com/verdikt-sh/verdikt/issues/243)) ([029978e](https://github.com/verdikt-sh/verdikt/commit/029978ea6284b3c095010f3a3813ceb0bf4c8937))
+* **sidebar:** a folded task stays folded when the right panel changes ([#238](https://github.com/verdikt-sh/verdikt/issues/238)) ([c475f5c](https://github.com/verdikt-sh/verdikt/commit/c475f5c7d5a627a231de7488b84881f68485addc))
+* **sync:** a session the keychain cannot read keeps the organisation attached ([#234](https://github.com/verdikt-sh/verdikt/issues/234)) ([11c0cc1](https://github.com/verdikt-sh/verdikt/commit/11c0cc17eb4a1ec5cc0e079ec2a7bd4e89352aa7))
+* **task-view:** Turn on keeps the user on the task's page and opens no shell ([#240](https://github.com/verdikt-sh/verdikt/issues/240)) ([17e1ab8](https://github.com/verdikt-sh/verdikt/commit/17e1ab8e40d13976b4529e75c4ff7b4d7197b2fb))
+* **task-work:** follow a task's worktree leaving and coming back while its screen stays open ([#235](https://github.com/verdikt-sh/verdikt/issues/235)) ([8e4f23f](https://github.com/verdikt-sh/verdikt/commit/8e4f23f773083fac4df99332d7ecc18f0a0177a6))
+
 ## [0.5.0](https://github.com/verdikt-sh/verdikt/compare/v0.4.0...v0.5.0) (2026-12-06)
 
 
