@@ -17,6 +17,7 @@ import { isMissing } from "~/lib/missing-worktree";
 const PRESENCE_OF = "worktreePresenceOf";
 
 const NEWER_RELEASE_STALE_MS = 24 * 60 * 60 * 1000;
+const PRESENCE_REREAD_MS = 2000;
 
 type PresenceRead = Query & {
   state: { data: WorktreePresence | undefined };
@@ -217,6 +218,7 @@ export function worktreePresenceQuery(taskId: string) {
     input: { taskId },
     staleTime: 0,
     refetchOnWindowFocus: true,
+    refetchInterval: PRESENCE_REREAD_MS,
     meta: { [PRESENCE_OF]: taskId },
   });
 }

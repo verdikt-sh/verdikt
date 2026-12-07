@@ -35,6 +35,8 @@ vi.mock("~/lib/host", async () => {
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 
+const A_FEW_SECONDS_MS = 5000;
+
 const OTHER_TASK_ID = "0190a4c0-0000-7000-8000-000000000002";
 
 const PRESENT: WorktreePresence = {
@@ -55,6 +57,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   focusManager.setFocused(undefined);
 });
 
@@ -105,6 +108,27 @@ it("reads it again when the window comes back to the front", async () => {
   await vi.waitFor(() => {
     expect(host.worktreePresence).toHaveBeenCalledTimes(2);
   });
+});
+
+it("reads it again every few seconds, so it follows the folder leaving the disk and coming back", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  host.worktreePresence.mockResolvedValue(PRESENT);
+  const { result } = renderHook(() => useWorktreePresence(TASK_ID, true), {
+    wrapper,
+  });
+  await vi.waitFor(() => {
+    expect(result.current.data).toEqual(PRESENT);
+  });
+
+  host.worktreePresence.mockResolvedValue(MISSING);
+  await act(() => vi.advanceTimersByTimeAsync(A_FEW_SECONDS_MS));
+
+  expect(result.current.data).toEqual(MISSING);
+
+  host.worktreePresence.mockResolvedValue(PRESENT);
+  await act(() => vi.advanceTimersByTimeAsync(A_FEW_SECONDS_MS));
+
+  expect(result.current.data).toEqual(PRESENT);
 });
 
 function cachePresence(

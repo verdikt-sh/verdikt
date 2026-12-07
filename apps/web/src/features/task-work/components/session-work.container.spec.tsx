@@ -7,7 +7,11 @@ import type {
   TaskList,
   WorktreePresence,
 } from "@repo/sdk";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -93,6 +97,8 @@ const NO_STATUS =
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
+
+const A_FEW_SECONDS_MS = 5000;
 
 const TURN_ON = { sessionId: SESSION_ID, state: "on" };
 
@@ -195,6 +201,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
+  focusManager.setFocused(undefined);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -387,7 +395,7 @@ it("offers the flow's Next step while the task's worktree is there", async () =>
   ).toBeInTheDocument();
 });
 
-it("offers no Next step while the task's worktree is missing, and offers it again once it is back", async () => {
+it("offers no Next step while the task's worktree is missing, and offers it again once it is back and the window comes to the front", async () => {
   host.flowRun.mockResolvedValue(SHIP_AT_FIRST_STEP);
   host.worktreePresence.mockResolvedValue(MISSING);
   const queryClient = openSession({ tasks: [task()] });
@@ -407,6 +415,31 @@ it("offers no Next step while the task's worktree is missing, and offers it agai
 
   expect(
     await screen.findByRole("button", { name: "Next step: /implement" }),
+  ).toBeInTheDocument();
+});
+
+it("hides the flow's Next step once the worktree leaves the disk while the session stays open, and offers it again once the folder is back", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  host.flowRun.mockResolvedValue(SHIP_AT_FIRST_STEP);
+  host.worktreePresence.mockResolvedValue(PRESENT);
+  openSession({ tasks: [task()] });
+
+  expect(
+    await screen.findByRole("button", { name: "Next step: /implement" }),
+  ).toBeInTheDocument();
+
+  host.worktreePresence.mockResolvedValue(MISSING);
+  await act(() => vi.advanceTimersByTimeAsync(A_FEW_SECONDS_MS));
+
+  expect(
+    screen.queryByRole("button", { name: /Next step/u }),
+  ).not.toBeInTheDocument();
+
+  host.worktreePresence.mockResolvedValue(PRESENT);
+  await act(() => vi.advanceTimersByTimeAsync(A_FEW_SECONDS_MS));
+
+  expect(
+    screen.getByRole("button", { name: "Next step: /implement" }),
   ).toBeInTheDocument();
 });
 
