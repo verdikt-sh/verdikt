@@ -223,18 +223,18 @@ test("a task turns off from its view, stays off after a relaunch with its row di
       await turnButton(page, "Turn on").click();
 
       await expect(page.getByText("Turning on…")).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}/work$`, "u"));
       const on = taskRow(page, TITLE);
       await expect(on).not.toHaveAttribute("data-off");
-      await page.goBack();
       await expect(turnButton(page, "Turn off")).toBeVisible();
-      await expect(view(page)).toContainText("OnTurn off");
+      await expect(view(page)).toContainText("ReadyTurn off");
+      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`, "u"));
+      await expect(taskShell(page)).toHaveCount(0);
     },
     options,
   );
 });
 
-test("Turn off stops the shell and what launch left, runs teardown with the task's port, and keeps the worktree and the branch; Turn on runs launch again, then a new shell, with the same port", async () => {
+test("Turn off stops the shell and what launch left, runs teardown with the task's port, and keeps the worktree and the branch; Turn on runs launch again on the task's view, and the work view opens a new shell, with the same port", async () => {
   test.setTimeout(SHUTS_A_SHELL);
   const platform = keep(
     repoWithScripts({ launch: LAUNCH, teardown: TEARDOWN }),
@@ -273,10 +273,15 @@ test("Turn off stops the shell and what launch left, runs teardown with the task
     await showTaskView(page, TASK);
     await turnButton(page, "Turn on").click();
 
-    await expect(page).toHaveURL(/\/work$/u);
     await expect
       .poll(() => marker(worktree, "launches"))
       .toBe(`${String(port)}\n${String(port)}`);
+    await expect(turnButton(page, "Turn off")).toBeVisible();
+    await expect(page).toHaveURL(/\/tasks\/[^/]+$/u);
+    await expect(taskShell(page)).toHaveCount(0);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/work$/u);
     await expect(taskShell(page)).toBeVisible();
     captured(Number(marker(worktree, "server.pid")));
     const again = captured(await shellPid(page));
@@ -325,7 +330,7 @@ test("a teardown.sh changed since it was trusted asks again with its diff", asyn
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await app.firstWindow();
-      const { worktree } = await startTask(app, page, platform);
+      const { worktree, port } = await startTask(app, page, platform);
       await expect(taskShell(page)).toBeVisible();
       await turnOffFromView(page);
       await trustDialog(page)
@@ -333,11 +338,12 @@ test("a teardown.sh changed since it was trusted asks again with its diff", asyn
         .click();
       await expect.poll(() => marker(worktree, "torn-down")).not.toBeNull();
       await turnButton(page, "Turn on").click();
-      await expect(page).toHaveURL(/\/work$/u);
-      await expect(taskShell(page)).toBeVisible();
+      await expect
+        .poll(() => marker(worktree, "launches"))
+        .toBe(`${String(port)}\n${String(port)}`);
       writeTeardown(worktree, `${TEARDOWN}echo "and the cache"\n`);
 
-      await turnOffFromView(page);
+      await turnButton(page, "Turn off").click();
 
       await expect(trustDialog(page)).toContainText(
         "teardown.sh changed since you trusted it",
@@ -433,6 +439,7 @@ test("a task on across a relaunch reads Paused in its view, and Resume runs laun
         .toBe(`${String(first.port)}\n${String(first.port)}`);
       captured(Number(marker(first.worktree, "server.pid")));
       await expect(taskRow(page, TASK)).not.toHaveAttribute("data-paused");
+      await expect(page).toHaveURL(/\/tasks\/[^/]+$/u);
     },
     { home: testHome },
   );

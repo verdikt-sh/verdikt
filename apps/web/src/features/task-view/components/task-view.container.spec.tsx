@@ -1168,22 +1168,26 @@ it("shows the question the route gives it beside the task", async () => {
   expect(await screen.findByText("Trust teardown?")).toBeInTheDocument();
 });
 
-const OTHER_ID = "0190a4c0-0000-7000-8000-000000000002";
-
-it("opens the task's work route once the host turned it on, and not before", async () => {
+it("stays on the task's view once the host turned it on, where the task is on, and opens no work route", async () => {
   const answer = Promise.withResolvers<null>();
   host.turn.mockReturnValue(answer.promise);
-  openView({ tasks: [task(READY, { state: "off" })] });
+  const queryClient = openView({ tasks: [task(READY, { state: "off" })] });
 
   fireEvent.click(await turnButton("Turn on"));
   await vi.waitFor(() => {
     expect(host.turn).toHaveBeenCalledOnce();
   });
-
-  expect(router.state.location.pathname).toBe(VIEW_PATH);
   answer.resolve(null);
-  expect(await screen.findByText("Work route")).toBeInTheDocument();
-  expect(router.state.location.pathname).toBe(`${VIEW_PATH}/work`);
+  await vi.waitFor(() => {
+    expect(queryClient.isMutating()).toBe(0);
+  });
+
+  expect(screen.queryByText("Work route")).not.toBeInTheDocument();
+  expect(await turnButton("Turn off")).toBeInTheDocument();
+  expect(screen.getByRole("main", { name: "Task" })).toHaveTextContent(
+    "OnTurn off",
+  );
+  expect(router.state.location.pathname).toBe(VIEW_PATH);
 });
 
 it("stays on the view when the host refuses to turn the task on", async () => {
@@ -1210,33 +1214,5 @@ it("stays on the view once the host turned the task off", async () => {
   await turnButton("Turn on");
 
   expect(router.state.location.pathname).toBe(VIEW_PATH);
-  expect(screen.queryByText("Work route")).not.toBeInTheDocument();
-});
-
-it("does not bring the user back when they left for another task before the host answered", async () => {
-  const answer = Promise.withResolvers<null>();
-  host.turn.mockReturnValue(answer.promise);
-  openView({
-    tasks: [
-      task(READY, { state: "off" }),
-      task(READY, { id: OTHER_ID, title: "Ship the billing" }),
-    ],
-  });
-  fireEvent.click(await turnButton("Turn on"));
-  await vi.waitFor(() => {
-    expect(host.turn).toHaveBeenCalledOnce();
-  });
-
-  await router.navigate({
-    to: "/tasks/$taskId",
-    params: { taskId: OTHER_ID },
-  });
-  expect(await titleHeading()).toHaveTextContent("Ship the billing");
-  answer.resolve(null);
-  await vi.waitFor(() => {
-    expect(host.list).toHaveBeenCalled();
-  });
-
-  expect(router.state.location.pathname).toBe(`/tasks/${OTHER_ID}`);
   expect(screen.queryByText("Work route")).not.toBeInTheDocument();
 });
