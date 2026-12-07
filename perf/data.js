@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796602313735,
+  "lastUpdate": 1796677632306,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -27490,6 +27490,474 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 448.96836699999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8e4f23f773083fac4df99332d7ecc18f0a0177a6",
+          "message": "fix(task-work): follow a task's worktree leaving and coming back while its screen stays open (#235)\n\nCloses #195\n\n## Summary\n\n**Before**: when a task's worktree folder was deleted outside Verdikt\nwhile one of its screens stayed open, the flow strip kept offering `Next\nstep: /implement` and neither the session nor the task view said the\nworktree was missing, until the screen was opened again.\n**After**: a screen that shows a task reads its worktree's presence\nagain every 2 s, so within 2 s `Next step` is hidden and the missing\nworktree shows on the session and the task view, and when the folder\ncomes back both come back the same way, without navigating.\n\n## Screenshots\n\nThe same session, 6 s after its worktree folder is deleted, then 6 s\nafter the folder is put back, with no navigation and no focus change in\nbetween. The terminal is masked.\n\n| State | Before | After |\n| --- | --- | --- |\n| Session, folder deleted (light) | ![Next step still offered, no\nmissing\nworktree](https://github.com/verdikt-sh/verdikt/blob/a4ac8753afd53007412058a485b872d4ce7db6d3/session-folder-deleted-main-light.png?raw=true)\n| ![Next step hidden, missing worktree\nshown](https://github.com/verdikt-sh/verdikt/blob/a4ac8753afd53007412058a485b872d4ce7db6d3/session-folder-deleted-branch-light.png?raw=true)\n|\n| Session, folder back (light) | ![Next step offered, it never\nleft](https://github.com/verdikt-sh/verdikt/blob/a4ac8753afd53007412058a485b872d4ce7db6d3/session-folder-back-main-light.png?raw=true)\n| ![Next step offered again, session\nback](https://github.com/verdikt-sh/verdikt/blob/a4ac8753afd53007412058a485b872d4ce7db6d3/session-folder-back-branch-light.png?raw=true)\n|\n| Task view, folder deleted (light) | ![Task view says\nnothing](https://github.com/verdikt-sh/verdikt/blob/a4ac8753afd53007412058a485b872d4ce7db6d3/task-view-folder-deleted-main-light.png?raw=true)\n| ![Task view says Worktree missing with\nRestore](https://github.com/verdikt-sh/verdikt/blob/a4ac8753afd53007412058a485b872d4ce7db6d3/task-view-folder-deleted-branch-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| --- | --- | --- |\n| Session, folder deleted (dark) | ![Next step still offered, no missing\nworktree](https://github.com/verdikt-sh/verdikt/blob/a4ac8753afd53007412058a485b872d4ce7db6d3/session-folder-deleted-main-dark.png?raw=true)\n| ![Next step hidden, missing worktree\nshown](https://github.com/verdikt-sh/verdikt/blob/a4ac8753afd53007412058a485b872d4ce7db6d3/session-folder-deleted-branch-dark.png?raw=true)\n|\n| Session, folder back (dark) | ![Next step offered, it never\nleft](https://github.com/verdikt-sh/verdikt/blob/a4ac8753afd53007412058a485b872d4ce7db6d3/session-folder-back-main-dark.png?raw=true)\n| ![Next step offered again, session\nback](https://github.com/verdikt-sh/verdikt/blob/a4ac8753afd53007412058a485b872d4ce7db6d3/session-folder-back-branch-dark.png?raw=true)\n|\n| Task view, folder deleted (dark) | ![Task view says\nnothing](https://github.com/verdikt-sh/verdikt/blob/a4ac8753afd53007412058a485b872d4ce7db6d3/task-view-folder-deleted-main-dark.png?raw=true)\n| ![Task view says Worktree missing with\nRestore](https://github.com/verdikt-sh/verdikt/blob/a4ac8753afd53007412058a485b872d4ce7db6d3/task-view-folder-deleted-branch-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 1 file, 2 lines.** The tests are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`web/src/lib/host-queries.ts`](https://github.com/verdikt-sh/verdikt/pull/235/files#diff-89ddf42d6883f9fc216274a83a3a32026da643d6635bb0b4d81a7cdbfec5c23c)**\n| +2 −0 | `worktreePresenceQuery` reads the presence again every 2 s\nwhile a screen observes it |\n\n<sub>Paths under `apps/` · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 4 files, +107 −3</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`desktop/e2e/missing-worktree.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/235/files#diff-f72b6543c4f9f8d9ec153e1d3d58c5a29253d38da47a361680583fa1de13e0e3)\n| +24 −1 | In the real app, a session that stays open shows the missing\nworktree once its folder is deleted, and leaves it once the folder is\nback, without being opened again (red on `main`) |\n| 🟡 |\n[`web/src/api/worktree-presence.queries.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/235/files#diff-4cc92d7009580c0fada84c7396285b0ac016b10af2605c57de3eb467d477e778)\n| +24 −0 | The presence is read again every few seconds, from present to\nmissing and back |\n| 🟡 |\n[`web/src/features/task-work/components/session-work.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/235/files#diff-91ab45be94d3c82baad83dce0acc16220d5c695746e4513966271b3d944926ff)\n| +35 −2 | On an open session, Next step goes once the worktree leaves\nthe disk, and comes back with the folder |\n| 🟡 |\n[`web/src/features/task-view/components/task-view-missing.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/235/files#diff-adeb939eac96177bbb47b8af8ce713ad4e5797990fd24511f5dcbf251dfe8a6b)\n| +24 −0 | On an open task view, \"Worktree missing\" shows once the\nfolder leaves, and goes once it is back |\n\n</details>\n\n## Technical decisions\n\n- **Read again on a timer, in the page, while a screen shows the task.**\nADR-0092 sets aside watching the worktrees folder, and a read while the\nfolder is there costs one `SELECT` and one `lstat`, no `git`. The 2 s\ncadence follows ADR-0163, whose flow-folder check runs every 2 s while a\npage reads the catalog. TanStack Query runs no interval while the window\nis hidden (`refetchIntervalInBackground` stays `false`), and only while\na screen observes the read: route loaders prefetch and start no timer,\nand the sidebar reads the cache only. *Set aside*: a host stream of\npresence fed by a watch of each worktree, which ADR-0092 rejects and\nwhich would add a procedure to the `packages/sdk` contract.\n- **The read keeps its cadence while the worktree reads missing.** A\nmissing read also asks git for the branch (ADR-0092), so the missing\nscreen runs `git` every 2 s while it stays open and the window is\nvisible. That is what lets a folder put back by hand show again, as the\nissue expects. *Set aside*: stopping the timer once missing and counting\non `refetchOnWindowFocus`, which TanStack Query fires only on\n`visibilitychange`: switching to Finder or a terminal and back to a\nwindow that stayed visible does not fire it, so the screen stayed on\n\"missing\" with the folder back. A global focus listener (`focusManager`)\nwould refetch every query that keeps the default `refetchOnWindowFocus`\non each app switch, well beyond this issue. A slower second cadence for\nthe missing state, one more number for a screen the user rarely lingers\non.\n- **The cadence lives in `worktreePresenceQuery`, next to its\n`staleTime` and `refetchOnWindowFocus`.** Every screen that observes it\n(the session, its `WorkSwitch`, the task view) follows the folder the\nsame way, and a new reader cannot forget it. *Set aside*: setting it in\nthe hook `useWorktreePresence`, which splits the freshness rule across\ntwo files.\n- **\"As soon as\" means within 2 s.** A click on Next step in those 2 s\nstill reaches `flow.next`, which does not check the worktree (as #174\nnoted); the issue asks for the button to follow the folder. A guard in\nthe flow module (refuse `flow.next` while the worktree is missing)\nreaches the flow and archive modules and a new exception code, and is\nleft for a follow-up issue.\n- **Places this reaches, and how each is covered**:\n- The flow strip on a session (`session-work.container.tsx`, through\n`useMissingWorktree`): unit spec above.\n- The missing worktree screen on a session (`work-switch.tsx`, same\nhook): e2e spec above.\n- The task view (`task-view.container.tsx`, `useWorktreePresence`): unit\nspec above.\n- The sidebar (`useMissingWorktrees`): it reads the cache and starts no\nread, so it now dims a task, and lights it again, live while one of its\nscreens is open. Its existing specs pass.\n- A restore in progress (`use-restore.ts`): a task whose restore a\nrunner holds reads present (ADR-0092) and `WorkSwitch` shows the restore\nfirst, so a timed read cannot make the missing screen flicker;\n`invalidatePresence` at the end of the restore cancels a timed read\nstill in flight. Existing specs and `restore-task`, `restore-session`,\n`archive` e2e pass.\n- The host, the core, the `packages/sdk` contract, glossaries and ADRs:\nunchanged.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] `e2e/missing-worktree.spec.ts`,\n`e2e/missing-worktree-budget.spec.ts`, `e2e/flow-session.spec.ts`,\n`e2e/flows.spec.ts`, `e2e/restore-task.spec.ts`,\n`e2e/restore-session.spec.ts` and `e2e/archive.spec.ts` pass.\n- [x] No doc describes when the page reads presence: no glossary term or\nADR changes.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-07T21:32:05+01:00",
+          "tree_id": "5ab4822c4913bb108256c51319e1f68187e8d76a",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/8e4f23f773083fac4df99332d7ecc18f0a0177a6"
+        },
+        "date": 1796677630819,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20924,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267489,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 25.100000000034925,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 172,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 444.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 515.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 22,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 129,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 7,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 103,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 1108.7000000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 59,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 12.999082999999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3400.168,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 656.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 393.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 451.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 66.08495900000071,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.25058400000000347,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.7079159999999547,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.3368340000000671,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.4845830000000433,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 13.758000000000038,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2677919999999858,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 1.0252910000000384,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.46204199999999673,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8762499999999136,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 7.021292000000017,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.5227499999999736,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 3.050042000000076,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 4.564333000000033,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 4.328291000000036,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 10.31208300000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.5918750000000728,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.31624999999996817,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 65.33862500000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 149.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 7,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 86,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 33,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 142,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 780.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 378.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 38.60000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 51.200000000186265,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 55.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 9,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 133,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 142.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.9620000000000006,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 280.767578125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.7999999998137355,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 1.6000000000931323,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 52.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 452,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 1112,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 445.3332300000002,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
