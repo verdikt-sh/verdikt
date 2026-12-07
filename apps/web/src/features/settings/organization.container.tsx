@@ -67,7 +67,7 @@ const FIELD_OF: Partial<Record<MessageCode, ConnectError["field"]>> = {
   "SERVER.SIGN_IN_REFUSED": "credentials",
 };
 
-type OrganizationContainerProps = { upload: ReactNode };
+type OrganizationContainerProps = { upload: ReactNode; setUp: ReactNode };
 
 function hostOf(server: string): string {
   const typed = server.trim();
@@ -170,7 +170,10 @@ function Disconnecting({ organisation }: { organisation: string }) {
   );
 }
 
-export function OrganizationContainer({ upload }: OrganizationContainerProps) {
+export function OrganizationContainer({
+  upload,
+  setUp,
+}: OrganizationContainerProps) {
   const server = useServer();
   const connect = useConnect();
   const signOutDevice = useSignOutDevice();
@@ -400,6 +403,7 @@ export function OrganizationContainer({ upload }: OrganizationContainerProps) {
           });
         }}
       />
+      {setUp}
     </Page>
   );
 }

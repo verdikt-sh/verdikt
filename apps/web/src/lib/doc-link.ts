@@ -2,6 +2,10 @@ import type { ServerConnection } from "@repo/sdk";
 import type { DocAppLink } from "@repo/sdk/electron-bridge";
 
 import { cleared, PANEL_KEYS, type PanelSearch } from "~/lib/panel-search";
+import {
+  MAX_SERVER_PAGE_URL_LENGTH,
+  parseServerPageUrl,
+} from "~/lib/server-page-url";
 import { awaitArrival, linkedPanel } from "~/lib/task-panels";
 
 export type DocLink = Omit<DocAppLink, "kind"> & { schemeless?: true };
@@ -27,8 +31,6 @@ export type DocLinkFound = {
 };
 
 type LinkState = { connection: ServerConnection | null; paused: boolean };
-
-const MAX_DOC_URL_LENGTH = 2048;
 
 const DOC_PAGE = /^\/d\/([^/]+)\/(.+)$/u;
 
@@ -84,7 +86,7 @@ function docPageOf(link: DocLink): string {
 
 export function buildDocUrl(link: DocLink): string | null {
   const url = `${link.server}${docPageOf(link)}`;
-  return url.length > MAX_DOC_URL_LENGTH ? null : url;
+  return url.length > MAX_SERVER_PAGE_URL_LENGTH ? null : url;
 }
 
 function decodedSegment(segment: string): string | null {
@@ -118,19 +120,8 @@ export function parseDocUrl(text: string): DocLink | null {
   }
   const raw = text.trim();
   const full = withScheme(raw);
-  if (full === null || full.length > MAX_DOC_URL_LENGTH) {
-    return null;
-  }
-  const url = URL.parse(full);
-  if (
-    url === null ||
-    url.href !== full ||
-    (url.protocol !== "https:" && url.protocol !== "http:") ||
-    url.username !== "" ||
-    url.password !== "" ||
-    url.search !== "" ||
-    url.hash !== ""
-  ) {
+  const url = full === null ? null : parseServerPageUrl(full);
+  if (url === null) {
     return null;
   }
   const [, taskId = "", encodedPath = ""] = DOC_PAGE.exec(url.pathname) ?? [];

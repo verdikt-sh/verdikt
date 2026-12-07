@@ -144,7 +144,10 @@ function renderOrganization() {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <OrganizationContainer upload={<p>Upload slot</p>} />
+      <OrganizationContainer
+        upload={<p>Upload slot</p>}
+        setUp={<p>Set up slot</p>}
+      />
     </QueryClientProvider>,
   );
   return { queryClient };
@@ -477,6 +480,7 @@ describe("connected", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Upload slot")).toBeInTheDocument();
+    expect(screen.queryByText("Set up slot")).not.toBeInTheDocument();
   });
 
   it("asks before signing a device out, and says what it does to that Mac", async () => {

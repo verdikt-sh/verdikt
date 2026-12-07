@@ -65,7 +65,7 @@ function openOrganization(): QueryClient {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <OrganizationContainer upload={null} />
+      <OrganizationContainer upload={null} setUp={<p>Set up slot</p>} />
     </QueryClientProvider>,
   );
   return queryClient;
@@ -81,6 +81,18 @@ it("says this device holds the only copy, above the Connect form", async () => {
     notice.compareDocumentPosition(
       screen.getByRole("heading", { name: "Connect with an existing account" }),
     ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it("offers to set up a new organization below the Connect form", async () => {
+  openOrganization();
+
+  const connect = await screen.findByRole("heading", {
+    name: "Connect with an existing account",
+  });
+  expect(
+    connect.compareDocumentPosition(screen.getByText("Set up slot")) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
 });
 
