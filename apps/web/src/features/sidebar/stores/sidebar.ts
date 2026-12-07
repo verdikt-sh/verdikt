@@ -53,6 +53,10 @@ export function useExpandedRows(): ReadonlySet<string> {
   return useSidebarStore((state) => state.expanded);
 }
 
+export function expandedRowsNow(): ReadonlySet<string> {
+  return useSidebarStore.getState().expanded;
+}
+
 export function useSelectedRow(): string | null {
   return useSidebarStore((state) => state.selected);
 }

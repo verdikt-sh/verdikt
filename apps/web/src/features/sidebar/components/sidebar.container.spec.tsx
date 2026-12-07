@@ -644,6 +644,63 @@ it("unfolds the task of a session the route opens from elsewhere, as a restore d
   );
 });
 
+function FoldTheFirstTask() {
+  const actions = useSidebarActions();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        actions.navigate({
+          selected: `task:${FIRST}`,
+          expand: null,
+          collapse: `task:${FIRST}`,
+        });
+      }}
+    >
+      Fold the first task
+    </button>
+  );
+}
+
+it.each([
+  ["a document is opened in the right panel", { doc: "plan.md" }],
+  ["the reader switches to Source", { dv: "source" as const }],
+])(
+  "keeps the task of the open session folded, its row selected, when %s",
+  async (_, search) => {
+    host.list.mockResolvedValue({
+      tasks: [{ ...task(FIRST, "First"), sessions: [session(SESSION)] }],
+    });
+    const view = renderSidebar(
+      <FoldTheFirstTask />,
+      `/tasks/${FIRST}/sessions/${SESSION}`,
+    );
+    await vi.waitFor(() => {
+      expect(screen.getByRole("status", { name: "Rows" })).toHaveTextContent(
+        `session:${FIRST}/${SESSION}`,
+      );
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fold the first task" }),
+    );
+
+    await act(async () => {
+      await view.navigate({
+        to: "/tasks/$taskId/sessions/$sessionId",
+        params: { taskId: FIRST, sessionId: SESSION },
+        search,
+      });
+    });
+
+    expect(screen.getByRole("status", { name: "Rows" })).not.toHaveTextContent(
+      `session:${FIRST}/${SESSION}`,
+    );
+    expect(
+      screen.getByRole("status", { name: "Selected row" }),
+    ).toHaveTextContent(`task:${FIRST}`);
+  },
+);
+
 it("unfolds the task of an open New session and highlights no row, as the mockup does", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
