@@ -46,7 +46,7 @@ A maintainer adds `scoped` to a `high` issue once they have settled its design: 
 
 The title of a pull request follows [Conventional Commits](https://www.conventionalcommits.org/), as each commit does: `<type>(<scope>)?: <summary>`, for instance `fix(terminal): keep the cursor after a resize`. The CI checks it, since the pull request is squashed into one commit of that title. A pull request merges once the CI is green; your branch does not need to be up to date with `main`.
 
-The CI runs on each push to a pull request. For a first-time contributor, a maintainer approves the first run.
+The CI runs on each push to a pull request. For a first-time contributor, a maintainer approves the first run. The end-to-end tests that need macOS run only on the release pull request and on `main`, so a regression only macOS shows may surface there, after your merge.
 
 ### Coding agents
 
