@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796682749399,
+  "lastUpdate": 1796684241258,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -29380,6 +29380,480 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 456.377023,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "11c0cc17eb4a1ec5cc0e079ec2a7bd4e89352aa7",
+          "message": "fix(sync): a session the keychain cannot read keeps the organisation attached (#234)\n\nCloses #194\n\n## Summary\n\n**Before**: when the keychain could not read the session secret within 2\ns (slow keychain, an unanswered prompt, a Mac waking from sleep), the\napp read it as \"no session\" and detached the organisation for good:\nBoard disappeared, the tasks written meanwhile never reached the server,\nand the app stayed solo even after the keychain answered, until the next\nrelaunch.\n**After**: a secret the keychain cannot read is a temporary failure. The\norganisation stays attached, the app reads the session again (5 s, then\ndoubling up to 5 min), and once the keychain answers it syncs on its\nown, sending the writes made meanwhile. Only a Disconnect, from the user\nor because the server ended the session, detaches the organisation.\n\n## Screenshots\n\nSame isolated app and server for both columns: connected to Northwind,\nthen relaunched with a session secret the keychain cannot decrypt; a\ntask is written; then the keychain answers again.\n\n| | **Before** | **After** |\n| --- | --- | --- |\n| Relaunched, keychain cannot read the session | ![Before, unreadable\nsession,\nlight](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/main-light-2-unreadable.png?raw=true)<br>Organisation\ndetached, Board gone | ![After, unreadable session,\nlight](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/branch-light-2-unreadable.png?raw=true)<br>Organisation\nkept, Board stays; the footer still reads solo (see the known limit) |\n| Settings, same moment | ![Before, Settings while unreadable,\nlight](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/main-light-3-unreadable-settings.png?raw=true)\n| ![After, Settings while unreadable,\nlight](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/branch-light-3-unreadable-settings.png?raw=true)\n|\n| The keychain answers again (no focus change) | ![Before, keychain\nanswers again,\nlight](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/main-light-4a-keychain-answers-no-focus.png?raw=true)<br>Still\nsolo; the task never reached the server | ![After, keychain answers\nagain,\nlight](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/branch-light-4a-keychain-answers-no-focus.png?raw=true)<br>Synced;\nthe task written meanwhile is on the server |\n| Next relaunch | ![Before, next relaunch,\nlight](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/main-light-5-relaunch.png?raw=true)\n| ![After, next relaunch,\nlight](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/branch-light-5-relaunch.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| | **Before** | **After** |\n| --- | --- | --- |\n| Relaunched, keychain cannot read the session | ![Before, unreadable\nsession,\ndark](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/main-dark-2-unreadable.png?raw=true)\n| ![After, unreadable session,\ndark](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/branch-dark-2-unreadable.png?raw=true)\n|\n| Settings, same moment | ![Before, Settings while unreadable,\ndark](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/main-dark-3-unreadable-settings.png?raw=true)\n| ![After, Settings while unreadable,\ndark](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/branch-dark-3-unreadable-settings.png?raw=true)\n|\n| The keychain answers again (no focus change) | ![Before, keychain\nanswers again,\ndark](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/main-dark-4a-keychain-answers-no-focus.png?raw=true)\n| ![After, keychain answers again,\ndark](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/branch-dark-4a-keychain-answers-no-focus.png?raw=true)\n|\n| Next relaunch | ![Before, next relaunch,\ndark](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/main-dark-5-relaunch.png?raw=true)\n| ![After, next relaunch,\ndark](https://github.com/verdikt-sh/verdikt/blob/58f1d6567947d5bc1a03767317d4cca77fa606a3/branch-dark-5-relaunch.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 8 files, ~220 lines, top to bottom.** The tests, the docs and\nthe plumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`secret-store/adapters/secret-store/secret-store.port.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-f22f242adb199809c7f36d1a6953c4f2594b6f706813df87b1b1e423ae9e2a10)**\n| +10 −1 | A read answers kept, absent or unreadable instead of `string\n\\| null` |\n| 🟡 |\n**[`secret-store/secret-store.service.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-d08ee2dfdc020fa0aa6587d5b7fb33f977524193b19931806b9254748b694264)**\n| +12 −10 | A read past the 2 s deadline, or a failing one, answers\nunreadable; only a late answer that holds the secret is kept for the\nnext read |\n| 🟡 |\n**[`server/services/session-secret/session-secret.service.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-2ffbdfb4fdd6c50876a59b20139c9d43894b98f4585b39fca7e82a9d5b6d2896)**\n| +36 −7 | Remembers whether its last read was unreadable, and says when\na read answers again after one (`recovered`); forgetting the session\nclears it |\n| 🟡 |\n**[`server/server.service.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-17d88bb15c749dcceb2563a1157fe1e4b4b4ba37f28ff5c147bfab9b8c1f4f80)**\n| +11 −11 | `sessionState()` (`signed-in` / `signed-out` / `unreadable`)\nreplaces `hasSession()`; publishes `ServerStateChangedEvent` when a read\nanswers again after an unreadable one |\n| 🟢 |\n**[`libs/async/backoff-retry.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-1d71e6a7198c729ae30662dd06e04f8ffc2161459842995026fc5610127d2ef5)**\n| +47 −0 | A retry timer: doubles its delay up to a ceiling, resets on\nsuccess, `unref`'d, disposed at shutdown |\n| 🟡 |\n**[`sync/services/sync-session/sync-session.service.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-99aa0f2b6f87b4c5d89daa9abcd9f1729365306879f76e273d5f00fc90a6073d)**\n| +98 −27 | Unreadable keeps the mode `organisation`; the snapshot says\nso; pull and document reads answer unreachable; the host status is\noffline; re-reads with the backoff |\n| 🟡 |\n**[`sync/services/sync-session/sync-session.types.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-1d46cc43d10089a37d90f9754d877b48e427a95fb5cf8891679554fdafb87010)**\n| +7 −2 | `SyncSnapshot` gains `unreadable` |\n| 🟡 |\n**[`sync/services/sync-engine/sync-engine.service.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-7ed691d36e885912a9cf87242053a5cc512a51a48973c6b569dd940543bb3fd4)**\n| +2 −1 | An unreadable snapshot neither attaches nor detaches |\n\n<sub>Paths under `packages/core/src/modules/` (and\n`packages/core/src/libs/`) · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 8 files, +339 −78</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`libs/async/backoff-retry.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-6af4e14c7547a512e601a5f7d21ae6d278193f4c53f79ab4f0b101416d928d02)\n| +75 −0 | Doubling up to the ceiling, one timer at a time, reset on\nsuccess, nothing after dispose |\n| 🟡 |\n[`secret-store/adapters/secret-store/secret-store-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-75c112bf86ccea020af125b5c97e3e392a23c0f50ca9b699c1cf99d50e426710)\n| +40 −29 | Both adapters read absent when nothing is stored, unreadable\nwhen the cipher refuses, and keep the cipher |\n| 🟡 |\n[`secret-store/secret-store.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-e616caf3ab59037b987dba9a2f235643f83eedf860a5806bfe093e57e6e0dc69)\n| +34 −19 | A timeout and a failing read answer unreadable; a late\nanswer is handed to the next read |\n| 🟡 |\n[`server/server.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-1a02b61309be3b7c3b2481c8c4e271e281bae57921ce65a5db360a1078d41b68)\n| +67 −20 | Unreadable is not signed out; it is announced once the\nkeychain answers, also when the session turns out to be gone; a\ndisconnect while unreadable signs out; an unparsable secret still signs\nout |\n| 🟡 |\n[`server/commands/connect-server/connect-server.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-df10005039af17ef4d54fac8cd6b231ca8bba070b54bc1b568465647240bef56)\n| +3 −1 | `hasSession` → `sessionState` |\n| 🟡 |\n[`sync/services/sync-session/sync-session.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-66b68c61038b1c469ef7ed75b1f007057881efa5d9b1d91632d52151e25e3b20)\n| +88 −8 | While unreadable: mode and snapshot stay organisation, status\nis unreachable, pull and document reads answer unreachable, the re-read\nbacks off then stops once signed in |\n| 🟡 |\n[`sync/services/sync-engine/sync-engine.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-27a9aeedf995bac22ab8185a64a9f46c2adc4029315e618e77b257d35dc1b4f3)\n| +30 −0 | The bug of #194: the organisation stays attached while the\nkeychain cannot read the session, then syncs once it can |\n| 🟡 |\n[`sync/services/sync-restore/sync-restore.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-314ea88e9a09402e3e3d893032c23b96fe91b8a13d67569098fc0350c47309d9)\n| +2 −1 | Mock uses `sessionState` |\n\n</details>\n\n<details><summary>Docs and plumbing: 7 files, +55 −19</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`docs/adr/0172-a-session-the-keychain-cannot-read-keeps-the-organisation-attached.md`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-7b6d93d463ea7e12ec0fc453c7b87eb9ba758120a7454da75aeaf06745d5e59a)\n| +17 −0 | The decision; partly replaces ADR-0033's \"A silent keychain\nmeans signed out\" |\n| 🟡 |\n[`secret-store/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-058a0913e024639f0b3b1b331ec9ff8fbc819ab39f555478d020e0870771041b)\n| +5 −1 | **Unreadable secret** |\n| 🟡 |\n[`server/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-1719e43f53d3fe3cbfd90755478c8fe2b6b9a1469d7bf6a63252436ec50d7b39)\n| +5 −1 | **Unreadable session**; the intro names the announce |\n| 🟡 |\n[`sync/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-020c3abd4bad1f55b5d6173192f837e87cdc38b726a3c61e8632e061a93c07ae)\n| +2 −2 | What the sync does while the session is unreadable; offline\ncovers it |\n| 🟡 |\n[`server/domain/server/server.types.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-bd0a0cef7fafb15ed92c485696fd8b0a0a50e1e8fd8a3b110cbc6ac4512aefb7)\n| +2 −0 | `ServerSessionState` |\n| 🟡 |\n[`secret-store/adapters/secret-store/encrypted-file-secret-store.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-dbbdff67761697ce982c2cf0d423824c7f892082c2a5984aabe93101fc711dc1)\n| +12 −8 | Answers the new read |\n| 🟡 |\n[`secret-store/adapters/secret-store/in-memory-secret-store.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/234/files#diff-7e621d9ba738831ea6a08d1f6bf3431819429c40d8a363697a80623f8a72a84c)\n| +12 −7 | Answers the new read |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| Session state (`server/domain/server/server.types.ts`) | —\n(`hasSession(): boolean`) | `ServerSessionState = \"signed-in\" \\|\n\"signed-out\" \\| \"unreadable\"` |\n| **Unreadable session** (`server/GLOSSARY.md`) | — (read as signed out,\nso the organisation detached) | the device stays signed in until a\n**Disconnect** |\n| Sync status offline (`sync/GLOSSARY.md`) | the server is unreachable |\nthe server is unreachable, or the session is an **Unreadable session** |\n\n```mermaid\nstateDiagram-v2\n  SignedIn --> Unreadable: keychain silent\n  Unreadable --> Unreadable: re-read, backoff\n  Unreadable --> SignedIn: keychain answers\n  Unreadable --> Solo: Disconnect\n  SignedIn --> Solo: Disconnect\n```\n\n## Glossary\n\n- **Unreadable secret** (`secret-store/GLOSSARY.md`): A stored secret\nthe keychain did not decrypt this time; unlike an absent secret, it is\nstill stored (ADR-0172). | New: `git grep -i \"unreadable secret\"\norigin/main` finds nothing.\n- **Unreadable session** (`server/GLOSSARY.md`): A session this device\nstill keeps but the keychain could not read this time, an **Unreadable\nsecret**; the device stays signed in until a **Disconnect** (ADR-0172).\n| New: `git grep -i \"unreadable session\" origin/main` finds nothing.\n\n## Technical decisions\n\n- **The fix lives at the source: the secret store reads unreadable apart\nfrom absent**, and the server and sync modules carry it up. *Set aside*:\na grace period in the sync engine before detaching, which would still\ndetach after a long keychain outage and keep the root cause.\n- **No new screen state or wording: the host reports the existing\n\"offline\"**, since the issue accepts \"(or offline)\". *Set aside*: a\n\"waiting for the keychain\" status, which needs its own wording and\ndesign: a maintainer's call, so a follow-up.\n- **The retry lives in `SyncSessionService`**, the one place the sync\nmodule asks the server module for the session, with a backoff of 5 s\ndoubling to 5 min, `unref`'d and disposed of before shutdown. *Set\naside*: retrying inside the secret store (would hold every caller behind\nthe keychain), a timer in the sync engine (only waits for what the sync\nsession knows), a longer deadline (only moves the point of failure).\n- **`SessionSecretService` remembers the last unreadable read**, and\n`ServerService` publishes `ServerStateChangedEvent` on any exit from\nunreadable, whether the session is found or found gone, so the engine\nand status run again at once. *Set aside*: a flag in `ServerService`,\nwhich would push `server.service.ts` past its 500-line cap.\n- **`hasSession()` is replaced by `sessionState()`**, not kept beside\nit: every caller (sync session, its specs, connect-server spec) moves to\nthe new answer. Kept beside, two answers would drift.\n- **An unparsable `secrets.json` or a session secret that is not a\nsession still reads as absent and signs out**: re-reading would never\nfix it.\n- **Push and `putDocument` are not guarded**: the session, once read, is\ncached by `ServerService`, so it cannot turn unreadable in the middle of\na run, and the engine returns before pushing when the snapshot is\nunreadable.\n- **The `packages/sdk` contract and the server API do not change.**\n- **Known limits, for follow-ups**:\n- While the session is unreadable, the screen still looks solo: the\nsidebar footer reads \"Only copy is local\" and Settings shows the Connect\nform, because `GetServerQuery` answers `connection: null` when no\nsession is read (the organisation's name and host live in the unreadable\nsecret). Board stays and nothing is detached, but the host's \"offline\"\nnever reaches the screen. Showing it needs a product decision on what\nthe footer and Settings say, and an SDK contract change, so it is left\nout of this fix.\n- A keychain that never answers again leaves the app in that state; the\nway out is Disconnect then Connect, which Settings cannot offer while it\nshows no connection.\n- A keychain that answers late waits for the next backoff tick, up to 5\nmin, unless another trigger (wake, server check, a save) reads sooner.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] The docs this change makes wrong are updated: the glossaries of\n`secret-store`, `server` and `sync`, and ADR-0172, which partly replaces\nADR-0033.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-07T23:27:24+01:00",
+          "tree_id": "fc1946377d457fb190172fbfe6277800bd2bb054",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/11c0cc17eb4a1ec5cc0e079ec2a7bd4e89352aa7"
+        },
+        "date": 1796684240216,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20924,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267559,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 21.500000000058208,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 704.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 624.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 97,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 50,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 707.6000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 57,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 11.550542000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 2710.1597920000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 50,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 378.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 312.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 333.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 53.6284999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.5884169999999926,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6481670000000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.8468330000000037,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3827079999999796,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 10.776959000000033,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.7518749999999841,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.6997920000000022,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.32749999999998636,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 1.0635409999999865,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 8.612833000000023,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 8.94395800000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.5569169999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 3.844957999999963,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 8.753916000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 4.341874999999959,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.6440000000000055,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.2990419999999858,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 72.15912500000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 127.69999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 140,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 479.79999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 321.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 38.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 36.9000000001397,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 81.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 66,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 239.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.0942800000000026,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 280.564453125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 7.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.6000000000931323,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 3.4000000001396984,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 44.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 296,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 724,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 785.1291339999998,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
