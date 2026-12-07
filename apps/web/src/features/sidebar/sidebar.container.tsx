@@ -27,6 +27,7 @@ import {
   type TreeMove,
 } from "~/features/sidebar/lib/tree-rows";
 import {
+  expandedRowsNow,
   useExpandedRows,
   useRenamingRow,
   useRowMenu,
@@ -62,21 +63,34 @@ const RowMenu = loadedComponent(
   ),
 );
 
-function selectionOf({ taskId, sessionId, newSession }: OpenPlace): TreeMove {
-  if (taskId === null) {
-    return { selected: null, expand: null, collapse: null };
-  }
-  if (sessionId !== null) {
-    return {
-      selected: sessionRowKey(taskId, sessionId),
-      expand: taskRowKey(taskId),
-      collapse: null,
-    };
-  }
-  if (newSession) {
-    return { selected: null, expand: taskRowKey(taskId), collapse: null };
-  }
-  return { selected: taskRowKey(taskId), expand: null, collapse: null };
+function openRowOf({ taskId, sessionId, newSession }: OpenPlace) {
+  if (taskId === null) return null;
+  if (sessionId !== null) return sessionRowKey(taskId, sessionId);
+  return newSession ? null : taskRowKey(taskId);
+}
+
+function taskToUnfoldOf({ taskId, sessionId, newSession }: OpenPlace) {
+  return taskId !== null && (sessionId !== null || newSession)
+    ? taskRowKey(taskId)
+    : null;
+}
+
+function selectionOf(place: OpenPlace): TreeMove {
+  return {
+    selected: openRowOf(place),
+    expand: taskToUnfoldOf(place),
+    collapse: null,
+  };
+}
+
+function reselectionOf(
+  place: OpenPlace,
+  expanded: ReadonlySet<string>,
+): TreeMove {
+  const openRow = openRowOf(place);
+  const task = taskToUnfoldOf(place);
+  const hidden = openRow !== null && task !== null && !expanded.has(task);
+  return { selected: hidden ? task : openRow, expand: null, collapse: null };
 }
 
 export function SidebarContainer({ footer }: SidebarContainerProps) {
@@ -135,13 +149,16 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
           readings,
         });
 
-  const selectOpenRow = useEffectEvent(() => {
+  const reselectOpenRow = useEffectEvent(() => {
     actions.navigate(
-      selectionOf({
-        taskId: openTaskId,
-        sessionId: openSessionId,
-        newSession: onNewSession,
-      }),
+      reselectionOf(
+        {
+          taskId: openTaskId,
+          sessionId: openSessionId,
+          newSession: onNewSession,
+        },
+        expandedRowsNow(),
+      ),
     );
   });
 
@@ -158,7 +175,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
   useEffect(
     () =>
       router.subscribe("onResolved", () => {
-        selectOpenRow();
+        reselectOpenRow();
       }),
     [router],
   );
