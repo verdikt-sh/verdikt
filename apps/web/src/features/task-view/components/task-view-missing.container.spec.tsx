@@ -98,6 +98,8 @@ const IDLE_SESSION: Session = {
   lastActiveAt: "2026-11-16T11:55:00.000Z",
 };
 
+const A_FEW_SECONDS_MS = 5000;
+
 const KEPT: WorktreePresence = {
   kind: "missing",
   shown: SHOWN,
@@ -155,6 +157,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -245,6 +248,27 @@ it("says nothing about turning back on while the worktree is there", async () =>
   expect(
     screen.getByRole("link", { name: /Write the tests/u }),
   ).toHaveTextContent(/^On/u);
+});
+
+it("shows the worktree missing once its folder leaves the disk while the task stays open, and leaves it once the folder is back", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  host.worktreePresence.mockResolvedValue(PRESENT);
+  openView(TASK);
+
+  expect(
+    await screen.findByRole("button", { name: "Turn off" }),
+  ).toBeInTheDocument();
+
+  host.worktreePresence.mockResolvedValue(GONE);
+  await act(() => vi.advanceTimersByTimeAsync(A_FEW_SECONDS_MS));
+
+  expect(screen.getByText("Worktree missing")).toBeInTheDocument();
+
+  host.worktreePresence.mockResolvedValue(PRESENT);
+  await act(() => vi.advanceTimersByTimeAsync(A_FEW_SECONDS_MS));
+
+  expect(screen.getByRole("button", { name: "Turn off" })).toBeInTheDocument();
+  expect(screen.queryByText("Worktree missing")).not.toBeInTheDocument();
 });
 
 it("keeps the switch while the worktree is there", async () => {

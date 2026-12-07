@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
@@ -271,6 +271,29 @@ test("a session of a task whose worktree is missing shows the missing worktree i
       await expect(
         missing.getByRole("button", { name: "Restore" }),
       ).toBeVisible();
+    },
+    KEEPS_A_CONVERSATION,
+  );
+});
+
+test("a session that stays open shows the missing worktree once its folder leaves the disk, and leaves it once the folder is back, without being opened again", async () => {
+  test.setTimeout(RESTORES_A_WORKTREE);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      const gone = await taskWithoutItsWorktree(app, page);
+
+      await expect(page).toHaveURL(
+        new RegExp(`/tasks/${gone.taskId}/sessions/${gone.sessionId}$`, "u"),
+      );
+      await expect(missingScreen(page)).toContainText(
+        "The worktree of this task is missing",
+      );
+
+      mkdirSync(gone.worktree);
+
+      await expect(missingScreen(page)).toHaveCount(0);
     },
     KEEPS_A_CONVERSATION,
   );
