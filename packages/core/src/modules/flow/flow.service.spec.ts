@@ -1,5 +1,8 @@
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
-import { FLOW_RUN_REPOSITORY } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
@@ -14,10 +17,7 @@ import {
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
 import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
-import {
-  fakeProcessesOf,
-  firstSessionOf,
-} from "@repo/core/test-utils/task-creation-testing";
+import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
@@ -54,9 +54,9 @@ function offeredAs({
   return { token, launchable, problem };
 }
 
-function doneAt(stepIndex: number) {
+function doneAt(stepIndex: number, sessionId = SESSION_ID) {
   return {
-    sessionId: SESSION_ID,
+    sessionId,
     lastAssistantMessage: DONE_REPLY,
     stepIndex,
   };
@@ -101,9 +101,9 @@ describe("FlowService", () => {
     await started();
   }
 
-  async function started(): Promise<string[]> {
+  async function started(sessionId = SESSION_ID): Promise<string[]> {
     let args: string[] = [];
-    await sessions.start({ sessionId: SESSION_ID }, (start) => {
+    await sessions.start({ sessionId }, (start) => {
       hookToken = start.env.VERDIKT_HOOK_TOKEN ?? "";
       args = start.args;
       return Promise.resolve(null);
@@ -111,8 +111,20 @@ describe("FlowService", () => {
     return args;
   }
 
-  function runOf() {
-    return bed.queries.execute(new GetFlowRunQuery({ sessionId: SESSION_ID }));
+  function runOf(sessionId = SESSION_ID) {
+    return bed.queries.execute(new GetFlowRunQuery({ sessionId }));
+  }
+
+  async function nextSessionOf(sessionId = SESSION_ID): Promise<string> {
+    const nextId = (await runOf(sessionId))?.nextSessionId ?? null;
+    if (nextId === null) {
+      throw new Error(`the step of ${sessionId} has no next session`);
+    }
+    return nextId;
+  }
+
+  async function sessionsOfTask() {
+    return (await sessions.forTasks([TASK_ID])).get(TASK_ID) ?? [];
   }
 
   function replyEnds(lastAssistantMessage: string): void {
@@ -123,21 +135,31 @@ describe("FlowService", () => {
     });
   }
 
-  async function firstChange() {
+  async function firstChanges(count: number) {
     const stop = new AbortController();
     const changes = bed.module
       .get(FlowService)
       .watchRuns({ signal: stop.signal });
-    const first = await changes.next();
+    const seen = [];
+    while (seen.length < count) {
+      seen.push((await changes.next()).value);
+    }
     stop.abort();
     await changes.return(undefined);
-    return first.value;
+    return seen;
   }
 
-  async function stepIndexBecomes(stepIndex: number): Promise<void> {
+  async function handedOver(): Promise<string> {
     await vi.waitFor(async () => {
-      await expect(runOf()).resolves.toMatchObject({ stepIndex });
+      await expect(runOf()).resolves.toMatchObject({
+        nextSessionId: expect.any(String),
+      });
     });
+    return nextSessionOf();
+  }
+
+  function next(fromStep: number, sessionId = SESSION_ID) {
+    return bed.commands.execute(new NextStepCommand({ sessionId, fromStep }));
   }
 
   it("lists the flows of a repo with their steps, and sees the one that calls a skill the repo does not have", async () => {
@@ -181,9 +203,10 @@ describe("FlowService", () => {
         ],
         stepIndex: 0,
         done: false,
+        nextSessionId: null,
       });
     });
-    const [listed] = (await sessions.forTasks([TASK_ID])).get(TASK_ID) ?? [];
+    const [listed] = await sessionsOfTask();
     expect(listed?.title).toBe("add a button");
     const first = await started();
     expect(first.slice(2, 4)).toEqual(["--model", "haiku"]);
@@ -191,15 +214,57 @@ describe("FlowService", () => {
     expect(first.join(" ")).toContain("<verdikt-step-done/>");
   });
 
-  it("starts the next step with its own model and effort once the reply of a goes-on step ends with the marker", async () => {
+  it("starts the next step in a new session of the same task, with a fresh conversation, its own model and effort, once the reply of a goes-on step ends with the marker", async () => {
     await launch("/ship add a button");
 
     replyEnds(DONE_REPLY);
 
-    await stepIndexBecomes(1);
-    const next = await started();
-    expect(next.slice(2, 6)).toEqual(["--model", "sonnet", "--effort", "max"]);
-    expect(next.slice(-2)).toEqual(["--", "/implement add a button"]);
+    const nextId = await handedOver();
+    expect(nextId).not.toBe(SESSION_ID);
+    const listed = await sessionsOfTask();
+    expect(listed.map(({ id, state }) => ({ id, state }))).toEqual(
+      expect.arrayContaining([
+        { id: SESSION_ID, state: "off" },
+        { id: nextId, state: "on" },
+      ]),
+    );
+    expect(listed).toHaveLength(2);
+    await expect(runOf(nextId)).resolves.toMatchObject({
+      stepIndex: 1,
+      done: false,
+      nextSessionId: null,
+    });
+    await expect(runOf()).resolves.toMatchObject({ stepIndex: 0 });
+    const step = await started(nextId);
+    expect(step[0]).toBe("--session-id");
+    expect(step).not.toContain("--resume");
+    expect(step.slice(2, 6)).toEqual(["--model", "sonnet", "--effort", "max"]);
+    expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
+  });
+
+  it("goes on through every step, each in its own session, until the last one waits", async () => {
+    await launch("/ship add a button");
+
+    replyEnds(DONE_REPLY);
+    const second = await handedOver();
+    await started(second);
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(async () => {
+      await expect(runOf(second)).resolves.toMatchObject({
+        nextSessionId: expect.any(String),
+      });
+    });
+    const third = await nextSessionOf(second);
+
+    expect(new Set([SESSION_ID, second, third]).size).toBe(3);
+    await expect(runOf(third)).resolves.toMatchObject({
+      stepIndex: 2,
+      done: true,
+    });
+    const last = await started(third);
+    expect(last[0]).toBe("--session-id");
+    expect(last.slice(-2)).toEqual(["--", "/review add a button"]);
+    await expect(sessionsOfTask()).resolves.toHaveLength(3);
   });
 
   it("stays on a goes-on step whose reply ends without the marker", async () => {
@@ -211,25 +276,29 @@ describe("FlowService", () => {
     await vi.waitFor(() => {
       expect(run).toHaveBeenCalled();
     });
-    await expect(runOf()).resolves.toMatchObject({ stepIndex: 0 });
+    await expect(runOf()).resolves.toMatchObject({
+      stepIndex: 0,
+      nextSessionId: null,
+    });
+    await expect(sessionsOfTask()).resolves.toHaveLength(1);
   });
 
   it("starts the next step only once when the same marker comes twice", async () => {
     await launch("/ship add a button");
-    const port = fakeProcessesOf(bed.module);
     const steps = vi.spyOn(sessions, "startStep");
 
     replyEnds(DONE_REPLY);
     replyEnds(DONE_REPLY);
 
-    await stepIndexBecomes(1);
+    await handedOver();
     await vi.waitFor(() => {
       expect(steps).toHaveBeenCalledTimes(1);
     });
-    await bed.module.get(FlowService).replyEnded(doneAt(0));
+    await expect(
+      bed.module.get(FlowService).replyEnded(doneAt(0)),
+    ).resolves.toBe(false);
     expect(steps).toHaveBeenCalledTimes(1);
-    expect(port.signals).toEqual([]);
-    await expect(runOf()).resolves.toMatchObject({ stepIndex: 1 });
+    await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
 
   it("waits on a step that waits for you, whatever its reply says, until you start the next step", async () => {
@@ -239,69 +308,68 @@ describe("FlowService", () => {
     await expect(
       bed.module.get(FlowService).replyEnded(doneAt(0)),
     ).resolves.toBe(false);
-    await expect(runOf()).resolves.toMatchObject({ stepIndex: 0 });
+    await expect(runOf()).resolves.toMatchObject({
+      stepIndex: 0,
+      nextSessionId: null,
+    });
 
-    await expect(
-      bed.commands.execute(
-        new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-      ),
-    ).resolves.toMatchObject({ stepIndex: 1, done: true });
-    const next = await started();
-    expect(next.slice(-2)).toEqual(["--", "/implement add a button"]);
+    const view = await next(0);
+    expect(view).toMatchObject({
+      stepIndex: 0,
+      nextSessionId: expect.any(String),
+    });
+    const nextId = await nextSessionOf();
+    await expect(runOf(nextId)).resolves.toMatchObject({
+      stepIndex: 1,
+      done: true,
+    });
+    const step = await started(nextId);
+    expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
   });
 
   it("is done on its last step, where starting the next step changes nothing", async () => {
     await launch("/pair add a button");
-    await bed.commands.execute(
-      new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-    );
-    await started();
+    await next(0);
+    const last = await nextSessionOf();
+    await started(last);
 
-    await expect(
-      bed.commands.execute(
-        new NextStepCommand({ sessionId: SESSION_ID, fromStep: 1 }),
-      ),
-    ).resolves.toMatchObject({ stepIndex: 1, done: true });
+    await expect(next(1, last)).resolves.toMatchObject({
+      stepIndex: 1,
+      done: true,
+      nextSessionId: null,
+    });
+    await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
 
   it("starts the next step only once when Next is clicked twice from the same step", async () => {
     await launch("/ship add a button");
     const steps = vi.spyOn(sessions, "startStep");
 
-    const [first, second] = await Promise.all([
-      bed.commands.execute(
-        new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-      ),
-      bed.commands.execute(
-        new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-      ),
-    ]);
+    const [first, second] = await Promise.all([next(0), next(0)]);
 
-    expect(first.stepIndex).toBe(1);
-    expect(second.stepIndex).toBe(1);
+    expect(first.nextSessionId).not.toBeNull();
+    expect(second.nextSessionId).toBe(first.nextSessionId);
     expect(steps).toHaveBeenCalledTimes(1);
-    await expect(runOf()).resolves.toMatchObject({ stepIndex: 1 });
+    await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
 
   it("does not skip a step when Next comes from the step the marker already ended", async () => {
     await launch("/ship add a button");
     replyEnds(DONE_REPLY);
-    await stepIndexBecomes(1);
+    const nextId = await handedOver();
     const steps = vi.spyOn(sessions, "startStep");
 
-    await expect(
-      bed.commands.execute(
-        new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-      ),
-    ).resolves.toMatchObject({ stepIndex: 1 });
+    await expect(next(0)).resolves.toMatchObject({
+      stepIndex: 0,
+      nextSessionId: nextId,
+    });
     expect(steps).not.toHaveBeenCalled();
+    await expect(runOf(nextId)).resolves.toMatchObject({ stepIndex: 1 });
   });
 
   it("does not let a late marker of the step Next already ended advance the run again", async () => {
     await launch("/ship add a button");
-    await bed.commands.execute(
-      new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-    );
+    await next(0);
     const steps = vi.spyOn(sessions, "startStep");
     const run = vi.spyOn(bed.module.get(FlowService), "replyEnded");
 
@@ -311,10 +379,8 @@ describe("FlowService", () => {
       expect(run).toHaveBeenCalled();
     });
     await expect(run.mock.results[0]?.value).resolves.toBe(false);
-    await started();
-    replyEnds(DONE_REPLY);
     expect(steps).not.toHaveBeenCalled();
-    await expect(runOf()).resolves.toMatchObject({ stepIndex: 1 });
+    await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
 
   it("stays on its step and reports the failure when the next step cannot start, so Next starts that step again", async () => {
@@ -323,114 +389,111 @@ describe("FlowService", () => {
       new Error("the step could not start"),
     );
 
+    await expect(next(0)).rejects.toThrow("the step could not start");
+    await expect(runOf()).resolves.toMatchObject({
+      stepIndex: 0,
+      nextSessionId: null,
+    });
     await expect(
-      bed.commands.execute(
-        new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-      ),
-    ).rejects.toThrow("the step could not start");
-    await expect(runOf()).resolves.toMatchObject({ stepIndex: 0 });
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY).findAll(),
+    ).resolves.toHaveLength(1);
 
-    await expect(
-      bed.commands.execute(
-        new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-      ),
-    ).resolves.toMatchObject({ stepIndex: 1 });
-    const next = await started();
-    expect(next.slice(-2)).toEqual(["--", "/implement add a button"]);
+    await expect(next(0)).resolves.toMatchObject({
+      nextSessionId: expect.any(String),
+    });
+    const step = await started(await nextSessionOf());
+    expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
+  });
+
+  it("takes back at start-up a step whose session was never created, so Next starts that step again", async () => {
+    await launch("/ship add a button");
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    const [run] = await repository.findAll();
+    const lost = run?.advance(0, { sessionId: "lost-session", at: new Date() });
+    if (run === undefined || lost == null) {
+      throw new Error("the first step could not be handed over");
+    }
+    await repository.save([run, lost]);
+
+    await bed.module.get(FlowService).onApplicationBootstrap();
+
+    await expect(runOf()).resolves.toMatchObject({ nextSessionId: null });
+    await expect(runOf("lost-session")).resolves.toBeNull();
+    await expect(next(0)).resolves.toMatchObject({
+      nextSessionId: expect.any(String),
+    });
+    await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
 
   it("counts a marker only for the step whose reply carried it, even once Next moved on", async () => {
     await launch("/ship add a button");
-    await bed.commands.execute(
-      new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-    );
+    await next(0);
+    const nextId = await nextSessionOf();
 
     await expect(
       bed.module.get(FlowService).replyEnded(doneAt(0)),
     ).resolves.toBe(false);
-    await expect(runOf()).resolves.toMatchObject({ stepIndex: 1 });
+    await expect(
+      bed.module.get(FlowService).replyEnded(doneAt(0, nextId)),
+    ).resolves.toBe(false);
+    await expect(runOf(nextId)).resolves.toMatchObject({
+      stepIndex: 1,
+      nextSessionId: null,
+    });
   });
 
-  it("starts a step only once when the run could not be saved after it started, and a new Next keeps it", async () => {
+  it("starts no step when the runs cannot be recorded, and a new Next starts it", async () => {
     await launch("/ship add a button");
     vi.spyOn(bed.module.get(FLOW_RUN_REPOSITORY), "save").mockRejectedValueOnce(
       new Error("the run could not be saved"),
     );
 
-    await expect(
-      bed.commands.execute(
-        new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-      ),
-    ).rejects.toThrow("the run could not be saved");
-    const next = await started();
-    expect(next.slice(-2)).toEqual(["--", "/implement add a button"]);
+    await expect(next(0)).rejects.toThrow("the run could not be saved");
+    await expect(sessionsOfTask()).resolves.toHaveLength(1);
+    await expect(runOf()).resolves.toMatchObject({ nextSessionId: null });
 
-    await expect(
-      bed.commands.execute(
-        new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-      ),
-    ).resolves.toMatchObject({ stepIndex: 1 });
-    const resumed = await started();
-    expect(resumed).not.toContain("/implement add a button");
+    await expect(next(0)).resolves.toMatchObject({
+      nextSessionId: expect.any(String),
+    });
+    await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
 
-  it("counts the marker of a step that started though its run could not be saved", async () => {
+  it("tells whoever starts watching of the step session still waiting for its claude, and of none once it started", async () => {
     await launch("/ship add a button");
-    vi.spyOn(bed.module.get(FLOW_RUN_REPOSITORY), "save").mockRejectedValueOnce(
-      new Error("the run could not be saved"),
-    );
-    await expect(
-      bed.commands.execute(
-        new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-      ),
-    ).rejects.toThrow("the run could not be saved");
-    await started();
+    await next(0);
+    const nextId = await nextSessionOf();
 
-    replyEnds(DONE_REPLY);
-
-    await stepIndexBecomes(2);
-    const next = await started();
-    expect(next.slice(-2)).toEqual(["--", "/review add a button"]);
-  });
-
-  it("tells whoever starts watching of each step start still waiting for its claude, and of none once it started", async () => {
-    await launch("/ship add a button");
-    await bed.commands.execute(
-      new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-    );
-
-    await expect(firstChange()).resolves.toEqual({
-      sessionId: SESSION_ID,
-      stepStartWaiting: true,
-    });
-    await started();
-    await expect(firstChange()).resolves.toEqual({
-      sessionId: SESSION_ID,
-      stepStartWaiting: false,
-    });
+    await expect(firstChanges(2)).resolves.toEqual([
+      { sessionId: SESSION_ID, stepStartWaiting: false },
+      { sessionId: nextId, stepStartWaiting: true },
+    ]);
+    await started(nextId);
+    await expect(firstChanges(2)).resolves.toEqual([
+      { sessionId: SESSION_ID, stepStartWaiting: false },
+      { sessionId: nextId, stepStartWaiting: false },
+    ]);
   });
 
   it("leaves the first step of a new session to the session's own start", async () => {
     await createTask("/ship add a button");
 
-    await expect(firstChange()).resolves.toEqual({
-      sessionId: SESSION_ID,
-      stepStartWaiting: false,
-    });
+    await expect(firstChanges(1)).resolves.toEqual([
+      { sessionId: SESSION_ID, stepStartWaiting: false },
+    ]);
   });
 
-  it("tells no step start waiting for a session turned off", async () => {
+  it("tells no step start waiting for a step session turned off", async () => {
     await launch("/ship add a button");
-    await bed.commands.execute(
-      new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-    );
+    await next(0);
+    const nextId = await nextSessionOf();
 
-    await sessions.turn(SESSION_ID, "off");
+    await sessions.turn(nextId, "off");
 
-    await expect(firstChange()).resolves.toEqual({
-      sessionId: SESSION_ID,
-      stepStartWaiting: false,
-    });
+    await expect(firstChanges(2)).resolves.toEqual([
+      { sessionId: SESSION_ID, stepStartWaiting: false },
+      { sessionId: nextId, stepStartWaiting: false },
+    ]);
   });
 
   it("stays on its step when the marker's next step cannot start", async () => {
@@ -442,7 +505,10 @@ describe("FlowService", () => {
     await expect(
       bed.module.get(FlowService).replyEnded(doneAt(0)),
     ).rejects.toThrow("the step could not start");
-    await expect(runOf()).resolves.toMatchObject({ stepIndex: 0 });
+    await expect(runOf()).resolves.toMatchObject({
+      stepIndex: 0,
+      nextSessionId: null,
+    });
   });
 
   it("adds a session to a task from a flow token, named after the argument, and records its run", async () => {

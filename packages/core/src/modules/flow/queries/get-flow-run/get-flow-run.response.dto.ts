@@ -5,4 +5,5 @@ export interface FlowRunResponseDto {
   steps: { skill: string; transition: Transition }[];
   stepIndex: number;
   done: boolean;
+  nextSessionId: string | null;
 }

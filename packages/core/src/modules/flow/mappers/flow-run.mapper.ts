@@ -46,6 +46,7 @@ export class FlowRunMapper implements PersistenceMapper<
         ref: FLOW_REF_JSON.parse(row.flow_ref),
         snapshot: FLOW_SNAPSHOT_JSON.parse(row.flow_snapshot),
         stepIndex: row.step_index,
+        nextSessionId: row.next_session_id,
       },
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -58,6 +59,7 @@ export class FlowRunMapper implements PersistenceMapper<
       flow_ref: FLOW_REF_JSON.stringify(run.ref),
       flow_snapshot: FLOW_SNAPSHOT_JSON.stringify(run.snapshot),
       step_index: run.stepIndex,
+      next_session_id: run.nextSessionId,
       created_at: run.createdAt,
       updated_at: run.updatedAt,
     };

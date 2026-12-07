@@ -225,7 +225,11 @@ function SessionWork({
       <HeaderPortal slot="actions">
         <TaskOpenIn taskId={taskId} />
       </HeaderPortal>
-      <FlowStrip sessionId={sessionId} offersNextStep={!worktreeMissing} />
+      <FlowStrip
+        taskId={taskId}
+        sessionId={sessionId}
+        offersNextStep={!worktreeMissing}
+      />
       <WorkSwitch
         task={task}
         session={{

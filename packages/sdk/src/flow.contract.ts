@@ -50,6 +50,7 @@ export const flowRunSchema = z.strictObject({
   ),
   stepIndex: z.number().int().nonnegative(),
   done: z.boolean(),
+  nextSessionId: z.string().nullable(),
 });
 
 export const flowRunReadSchema = flowRunSchema.nullable();

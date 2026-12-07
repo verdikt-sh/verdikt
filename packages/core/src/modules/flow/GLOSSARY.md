@@ -1,11 +1,11 @@
 # Flow
 
-A flow runs skills of Claude Code, one per step, inside a single session. It is a YAML file, `.yaml` or `.yml`, under `.verdikt/flows/` of a repo or of the user's home (ADR-0164, ADR-0165), or under `flows/` of the organisation plugin (ADR-0162), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, and it writes the flow run with it (ADR-0160). Each next step is a step start of the same session, which resumes the same conversation in a new process (ADR-0160): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0161), and `NextStepCommand` when the user asks for it. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0163). Every flow is read-only in Verdikt (ADR-0164): the detail of a flow whose file GitHub serves links to it there, and `OpenFlowCommand` opens any other flow's file in the user's default editor.
+A flow runs skills of Claude Code, one per step, each in its own session of the task. It is a YAML file, `.yaml` or `.yml`, under `.verdikt/flows/` of a repo or of the user's home (ADR-0164, ADR-0165), or under `flows/` of the organisation plugin (ADR-0162), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, and it writes the flow run with it (ADR-0160). Each next step is a step start, which creates a new session of the task with a fresh conversation and turns the previous one off (ADR-0175): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0161), and `NextStepCommand` when the user asks for it. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0163). Every flow is read-only in Verdikt (ADR-0164): the detail of a flow whose file GitHub serves links to it there, and `OpenFlowCommand` opens any other flow's file in the user's default editor.
 
 ## Language
 
 **Flow**:
-A named, ordered list of steps, each calling one skill, that runs in a single session.
+A named, ordered list of steps, each calling one skill in its own session of a task.
 _Avoid_: workflow, pipeline, chain, recipe
 
 **Flow token**:
@@ -41,8 +41,12 @@ The fixed line Claude Code ends its reply with to say its step is done.
 _Avoid_: done tag, completion signal, sentinel
 
 **Flow run**:
-The progress of one flow in one session: the snapshot of the flow at its launch and the current step, which catches up with the step its session was prepared for.
+One step of a flow as one session plays it, from the flow as it was launched, until it hands over to the next step's session.
 _Avoid_: execution, flow instance, flow state
+
+**Hand-over**:
+The moment a flow run gives way to the session of the next step; a run handed over moves no further, and its session links to the next one.
+_Avoid_: handoff, transfer, next link
 
 **Flow snapshot**:
 The flow as it was when its run began, with each step's model and effort resolved.

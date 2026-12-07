@@ -366,82 +366,110 @@ describe("SessionService", () => {
       expect((await firstListed())?.title).toBe("add a button");
     });
 
-    it("starts a step by hanging up the running claude once and resuming the same conversation on the step's prompt, model and effort", async () => {
-      await sessions.create(newSession());
+    it("starts a step in a new session of the same task, with a fresh conversation, the step's prompt, model and effort, and the previous session's permission mode and fast mode", async () => {
+      await sessions.create(
+        newSession({ permissionMode: "ask", fastMode: true }),
+      );
       const conversation = (await sessions.startOf(FIRST)).args[1];
       await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
-      const { pid } = await runClaude(FIRST);
 
-      await expect(
-        sessions.startStep(FIRST, {
+      const created = await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
           index: 1,
           prompt: "/implement add a button",
           model: "sonnet",
           effort: "max",
           instruction: "End with the marker.",
-        }),
-      ).resolves.toBe(TASK);
+        },
+      });
 
-      expect(port.signals).toEqual([
-        { target: { pgid: pid }, signal: "SIGHUP" },
-      ]);
-      await sessions.ended(FIRST, CLEAN);
-      expect((await firstListed())?.state).toBe("on");
-      const step = await sessions.startOf(FIRST);
-      expect(step.args.slice(0, 6)).toEqual([
-        "--resume",
-        conversation,
+      expect(created).toMatchObject({ id: SECOND, state: "on" });
+      const repository = bed.module.get<symbol, SessionRepositoryPort>(
+        SESSION_REPOSITORY,
+      );
+      await expect(repository.getById(SECOND)).resolves.toMatchObject({
+        taskId: TASK,
+        permissionMode: "ask",
+        fastMode: true,
+        started: false,
+      });
+      const step = await sessions.startOf(SECOND);
+      expect(step.args[0]).toBe("--session-id");
+      expect(step.args[1]).not.toBe(conversation);
+      expect(step.args.slice(2, 8)).toEqual([
+        "--permission-mode",
+        "default",
         "--model",
         "sonnet",
         "--effort",
         "max",
       ]);
+      expect(step.args).toContain("--system-prompt-snapshot");
       expect(step.args.slice(-2)).toEqual(["--", "/implement add a button"]);
-      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
-      const next = await sessions.startOf(FIRST);
-      expect(next.args).not.toContain("--");
-      expect(next.args).toContain("--system-prompt-snapshot");
     });
 
-    it("prepares a step only once, so a step that already started is neither hung up nor given its prompt again", async () => {
+    it("turns the previous step's session off and hangs up its running claude", async () => {
       await sessions.create(newSession());
       await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
-      const step = {
-        index: 1,
-        prompt: "/implement add a button",
-        model: "sonnet",
-        effort: "max",
-        instruction: null,
-      } as const;
-      await sessions.startStep(FIRST, step);
-      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
-      await runClaude(FIRST);
-      const reap = vi.spyOn(processes, "reapOwner");
-
-      await sessions.startStep(FIRST, step);
-
-      expect(reap).not.toHaveBeenCalled();
-      expect(port.signals).toEqual([]);
-    });
-
-    it("leaves a session that is off off, and starts its step once it is resumed", async () => {
-      await sessions.create(newSession());
-      await sessions.turn(FIRST, "off");
-      const reap = vi.spyOn(processes, "reapOwner");
+      const { pid } = await runClaude(FIRST);
 
       await sessions.startStep(FIRST, {
-        index: 1,
-        prompt: "/implement",
-        model: "opus",
-        effort: "high",
-        instruction: null,
+        sessionId: SECOND,
+        step: {
+          index: 1,
+          prompt: "/implement",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+        },
       });
 
-      expect(reap).not.toHaveBeenCalled();
-      expect((await firstListed())?.state).toBe("off");
-      await sessions.turn(FIRST, "on");
-      const step = await sessions.startOf(FIRST);
-      expect(step.args.slice(-2)).toEqual(["--", "/implement"]);
+      expect(port.signals).toEqual([
+        { target: { pgid: pid }, signal: "SIGHUP" },
+      ]);
+      await sessions.ended(FIRST, CLEAN);
+      const listed = (await sessions.forTasks([TASK])).get(TASK) ?? [];
+      expect(listed.map(({ id, state }) => ({ id, state }))).toEqual(
+        expect.arrayContaining([
+          { id: FIRST, state: "off" },
+          { id: SECOND, state: "on" },
+        ]),
+      );
+    });
+
+    it("tells a step session waiting for its first start, and not once it started", async () => {
+      await sessions.create(newSession());
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          index: 1,
+          prompt: "/implement",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+        },
+      });
+
+      await expect(sessions.waitsForStepStart(SECOND)).resolves.toBe(true);
+      await sessions.start({ sessionId: SECOND }, () => Promise.resolve(null));
+      await expect(sessions.waitsForStepStart(SECOND)).resolves.toBe(false);
+    });
+
+    it("creates no step session for a session that does not exist", async () => {
+      await expect(
+        sessions.startStep(FIRST, {
+          sessionId: SECOND,
+          step: {
+            index: 1,
+            prompt: "/implement",
+            model: "opus",
+            effort: "high",
+            instruction: null,
+          },
+        }),
+      ).rejects.toThrow("no session has this id");
+      await expect(sessions.titleOf(SECOND)).resolves.toBeNull();
     });
 
     it("refuses to start a session that is off", async () => {

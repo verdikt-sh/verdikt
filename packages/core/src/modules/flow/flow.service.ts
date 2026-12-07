@@ -1,4 +1,10 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+
+import {
+  Inject,
+  Injectable,
+  type OnApplicationBootstrap,
+} from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { leftOf } from "@repo/core/libs/async/versioned-stream";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
@@ -8,7 +14,10 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-changed.event";
-import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import {
+  FlowRunAggregate,
+  type HandOverInput,
+} from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import type {
   Flow,
   FlowChoices,
@@ -40,6 +49,7 @@ export interface FlowRunView {
   steps: { skill: string; transition: Transition }[];
   stepIndex: number;
   done: boolean;
+  nextSessionId: string | null;
 }
 
 export interface ExpandInput {
@@ -69,7 +79,7 @@ export interface WatchRunsOptions {
 }
 
 @Injectable()
-export class FlowService {
+export class FlowService implements OnApplicationBootstrap {
   private changes = 0;
   private readonly latest = new Map<string, number>();
   private wake = Promise.withResolvers<void>();
@@ -86,6 +96,21 @@ export class FlowService {
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
+  }
+
+  public async onApplicationBootstrap(): Promise<void> {
+    try {
+      for (const run of await this.runs.findAll()) {
+        await this.repaired(run);
+      }
+    } catch (error) {
+      this.logger.error(
+        "the steps handed over to no session stay handed over",
+        {
+          err: error,
+        },
+      );
+    }
   }
 
   public watchCatalog(
@@ -187,9 +212,9 @@ export class FlowService {
         metadata: { sessionId },
       });
     }
-    await this.realigned(run);
-    if (run.advance(fromStep, this.clock.now())) {
-      await this.started(run);
+    const next = run.advance(fromStep, this.handOver());
+    if (next !== null) {
+      await this.started(run, next);
     }
     return this.viewOf(run);
   }
@@ -199,14 +224,11 @@ export class FlowService {
     emittedFor: number,
   ): Promise<boolean> {
     const run = await this.runs.getById(sessionId);
-    if (run === null) {
+    const next = run?.signalDone(emittedFor, this.handOver()) ?? null;
+    if (run === null || next === null) {
       return false;
     }
-    await this.realigned(run);
-    if (!run.signalDone(emittedFor, this.clock.now())) {
-      return false;
-    }
-    await this.started(run);
+    await this.started(run, next);
     return true;
   }
 
@@ -227,9 +249,7 @@ export class FlowService {
       for (const sessionId of fresh) {
         yield {
           sessionId,
-          stepStartWaiting:
-            (await this.sessions.preparedStep(sessionId))?.waitingToStart ??
-            false,
+          stepStartWaiting: await this.sessions.waitsForStepStart(sessionId),
         };
       }
       await Promise.race([woken, left]);
@@ -251,20 +271,53 @@ export class FlowService {
     return done;
   }
 
-  private async started(run: FlowRunAggregate): Promise<void> {
-    await this.sessions.startStep(
-      run.sessionId,
-      this.expansion.stepStart(run.snapshot, run.stepIndex),
-    );
-    await this.runs.save(run);
-    this.changed(run.sessionId);
+  private handOver(): HandOverInput {
+    return { sessionId: randomUUID(), at: this.clock.now() };
   }
 
-  private async realigned(run: FlowRunAggregate): Promise<void> {
-    const prepared = await this.sessions.preparedStep(run.sessionId);
-    if (prepared !== null && run.catchUp(prepared.index, this.clock.now())) {
+  private async started(
+    run: FlowRunAggregate,
+    next: FlowRunAggregate,
+  ): Promise<void> {
+    await this.runs.save([run, next]);
+    try {
+      await this.sessions.startStep(run.sessionId, {
+        sessionId: next.sessionId,
+        step: this.expansion.stepStart(next.snapshot, next.stepIndex),
+      });
+    } catch (error) {
+      await this.takenBack(run, next.sessionId).catch((removal: unknown) => {
+        this.logger.error(
+          "the run of a step session not created stays recorded",
+          {
+            sessionId: next.sessionId,
+            err: removal,
+          },
+        );
+      });
+      throw error;
+    }
+    this.changed(run.sessionId);
+    this.changed(next.sessionId);
+  }
+
+  private async repaired(run: FlowRunAggregate): Promise<void> {
+    const nextId = run.nextSessionId;
+    if (nextId !== null && (await this.sessions.titleOf(nextId)) === null) {
+      await this.takenBack(run, nextId);
+    }
+  }
+
+  private async takenBack(
+    run: FlowRunAggregate,
+    nextSessionId: string,
+  ): Promise<void> {
+    const next = await this.runs.getById(nextSessionId);
+    if (next !== null) {
+      await this.runs.delete(next);
+    }
+    if (run.takeBack(nextSessionId, this.clock.now())) {
       await this.runs.save(run);
-      this.changed(run.sessionId);
     }
   }
 
@@ -286,6 +339,7 @@ export class FlowService {
       })),
       stepIndex: run.stepIndex,
       done: run.isDone(),
+      nextSessionId: run.nextSessionId,
     };
   }
 }

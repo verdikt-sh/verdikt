@@ -24,6 +24,7 @@ const RUN: FlowRun = {
   steps: [{ skill: "research", transition: "waits" }],
   stepIndex: 0,
   done: false,
+  nextSessionId: null,
 };
 
 beforeEach(() => {
