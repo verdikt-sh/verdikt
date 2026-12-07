@@ -24,6 +24,10 @@ export class FlowProblemVO extends ValueObject<FlowProblem> {
       : `Unknown key \`${key}\`. Did you mean \`${closest}\`?`;
   }
 
+  public static noSkillReason(step: number): string {
+    return `Step ${String(step + 1)} has no skill.`;
+  }
+
   public static nameWithSpace(suggested: string): FlowProblem {
     return FlowProblemVO.ofReason(
       `The name has a space and cannot be typed after /. Rename the file, for instance \`${suggested}\`.`,
