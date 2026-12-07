@@ -76,17 +76,11 @@ function taskFilesOf(
   readAt: Date,
 ): readonly TaskFile[] {
   if (worktreePath === null || documents === null) return NO_TASK_FILES;
-  return documents.flatMap((document) =>
-    document.initialPrompt
-      ? []
-      : [
-          {
-            path: document.path,
-            name: document.name,
-            age: formatAge(new Date(document.modifiedAt), readAt),
-          },
-        ],
-  );
+  return documents.map((document) => ({
+    path: document.path,
+    name: document.name,
+    age: formatAge(new Date(document.modifiedAt), readAt),
+  }));
 }
 
 function TaskDocuments({

@@ -55,17 +55,11 @@ function filesOf(
   documents: readonly MemberDocument[],
   now: Date,
 ): readonly TaskFile[] {
-  return toDocuments(documents).flatMap((document) =>
-    document.initialPrompt
-      ? []
-      : [
-          {
-            path: document.path,
-            name: document.name,
-            age: formatAge(new Date(document.modifiedAt), now),
-          },
-        ],
-  );
+  return toDocuments(documents).map((document) => ({
+    path: document.path,
+    name: document.name,
+    age: formatAge(new Date(document.modifiedAt), now),
+  }));
 }
 
 export function MemberFiles({

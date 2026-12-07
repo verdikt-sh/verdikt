@@ -158,7 +158,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("lists the artifacts newest first, leaves the initial prompt out of the list and its count, and says how many files of the worktree it searches", async () => {
+it("lists the artifacts, the initial prompt first then the newest, counts them all, and says how many files of the worktree it searches", async () => {
   show();
 
   const list = await screen.findByRole("list", { name: "Artifacts" });
@@ -166,8 +166,8 @@ it("lists the artifacts newest first, leaves the initial prompt out of the list 
     within(list)
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["notes.md5m", "plan.md31m"]);
-  expect(screen.getByText("2", { exact: true })).toBeInTheDocument();
+  ).toEqual(["task.md2h", "notes.md5m", "plan.md31m"]);
+  expect(screen.getByText("3", { exact: true })).toBeInTheDocument();
   expect(
     await screen.findByText(
       "Type to search the 7 files of the worktree by name.",
@@ -202,7 +202,7 @@ it("says it searches only the first files when the host cut the list", async () 
   ).toBeInTheDocument();
 });
 
-it("groups what a fuzzy name finds, artifacts first, the initial prompt among the worktree files, with the characters found in bold", async () => {
+it("groups what a fuzzy name finds, artifacts first, the initial prompt kept out of the worktree files, with the characters found in bold", async () => {
   show();
   await screen.findByText(/Type to search the 7 files/);
 
@@ -212,11 +212,10 @@ it("groups what a fuzzy name finds, artifacts first, the initial prompt among th
   expect(options.map((option) => option.textContent)).toEqual([
     "rate-limit.tssrc/api",
     "router.tssrc/api",
-    "task.md.verdikt/tasks/fix-the-login",
   ]);
   expect(within(results).queryByText("Artifacts")).not.toBeInTheDocument();
   expect(within(results).getByText("Worktree")).toBeInTheDocument();
-  expect(within(results).getByText("3")).toBeInTheDocument();
+  expect(within(results).getByText("2")).toBeInTheDocument();
   const first = options[0] ?? results;
   expect(within(first).getAllByText("at", { selector: "mark" })).toHaveLength(
     1,
@@ -290,7 +289,7 @@ it("moves the selection with the arrows, round the ends, and opens it with Enter
   expect(onOpened).toHaveBeenCalledTimes(1);
 });
 
-it("opens the newest artifact on Enter with no query", async () => {
+it("opens the first artifact, the initial prompt, on Enter with no query", async () => {
   show();
   await screen.findByRole("list", { name: "Artifacts" });
 
@@ -298,7 +297,7 @@ it("opens the newest artifact on Enter with no query", async () => {
 
   await vi.waitFor(() => {
     expect(router.state.location.search).toMatchObject({
-      doc: `${FOLDER}/notes.md`,
+      doc: `${FOLDER}/task.md`,
     });
   });
 });

@@ -35,7 +35,7 @@ test("a .md a session writes outside the task folder is not a document of the ta
       await page.setViewportSize(WINDOW);
       const created = await createTask(app, page, "Rate limit");
       await backToClaude(page, created);
-      await expect(artifactsTitle(page)).toHaveText("Artifacts0");
+      await expect(artifactsTitle(page)).toHaveText("Artifacts1");
 
       await agentToolWrites(page, OUTSIDE);
 
@@ -56,7 +56,7 @@ test("a .md a session writes outside the task folder is not a document of the ta
       await page.keyboard.press("Delete");
       await expect(tab(page, "rate-limits.md")).toBeHidden();
       await searchFiles(taskPanel(page)).fill("");
-      await expect(artifactsTitle(page)).toHaveText("Artifacts0");
+      await expect(artifactsTitle(page)).toHaveText("Artifacts1");
     },
     { env: fakeClaude() },
   );

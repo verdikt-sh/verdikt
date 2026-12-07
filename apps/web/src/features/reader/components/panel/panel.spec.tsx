@@ -377,14 +377,17 @@ afterEach(() => {
 });
 
 describe("the list", () => {
-  it("lists the task's documents but the initial prompt with their age, under the branch it is on", async () => {
+  it("lists the task's documents, the initial prompt first, with their age, under the branch it is on", async () => {
     openPanel();
 
     const list = await screen.findByRole("list", { name: "Artifacts" });
     const items = await within(list).findAllByRole("listitem");
-    expect(items.map((item) => item.textContent)).toEqual(["plan.md31m"]);
+    expect(items.map((item) => item.textContent)).toEqual([
+      "task.md2h",
+      "plan.md31m",
+    ]);
     expect(screen.getByText("Artifacts")).toBeInTheDocument();
-    expect(screen.getByText("1", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("2", { exact: true })).toBeInTheDocument();
     expect(row()).toHaveTextContent(`On${BRANCH}`);
     expect(
       within(row()).getByRole("button", { name: "Copy branch name" }),
@@ -1003,6 +1006,17 @@ describe("deleting a document", () => {
       });
     });
     expect(listedPaths(queryClient)).toEqual([`${FOLDER}/task.md`]);
+  });
+
+  it("lists the initial prompt with no Delete in its row's menu", async () => {
+    openPanel();
+    const list = await screen.findByRole("list", { name: "Artifacts" });
+
+    fireEvent.contextMenu(within(list).getByRole("link", { name: /task\.md/ }));
+
+    expect(
+      screen.queryByRole("menuitem", { name: "Delete" }),
+    ).not.toBeInTheDocument();
   });
 
   it("offers no Delete in a picked up task, whose folder holds read-only copies", async () => {
