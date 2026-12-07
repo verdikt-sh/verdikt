@@ -89,7 +89,7 @@ function program(lines: number): string {
 }
 
 async function findBigFile(page: Page): Promise<void> {
-  await expect(taskPanel(page).getByText(/No documents yet/)).toBeVisible();
+  await expect(taskDocumentRow(page, "task.md")).toBeVisible();
   await searchFiles(taskPanel(page)).fill("big");
   await expect(
     foundFiles(taskPanel(page)).getByRole("option").first(),
@@ -450,7 +450,7 @@ test("searching the worktree's files asks the host nothing per keystroke", async
       for (let index = 0; index < 200; index += 1) {
         writeWorktreeFile(worktree, `src/part-${index}/router-${index}.ts`, "");
       }
-      await expect(taskPanel(page).getByText(/No documents yet/)).toBeVisible();
+      await expect(taskDocumentRow(page, "task.md")).toBeVisible();
       await searchFiles(taskPanel(page)).click();
       await expect(
         taskPanel(page).getByText(/Type to search the 201 files/),

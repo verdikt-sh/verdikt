@@ -346,7 +346,7 @@ it("says the documents could not be loaded when the colleague's task cannot be r
   expect(host.readDocument).not.toHaveBeenCalled();
 });
 
-it("lists the colleague's documents but the initial prompt under the '+', filters them, and opens one in a tab", async () => {
+it("lists the colleague's documents, the initial prompt among them, under the '+', filters them, and opens one in a tab", async () => {
   openPanel(onMemberTask(search({ doc: "plan.md" })));
   await screen.findByRole("heading", { level: 1, name: "The plan" });
 
@@ -357,8 +357,8 @@ it("lists the colleague's documents but the initial prompt under the '+', filter
   });
   expect(within(popover).getByText("lea/sso-for-the-console")).toBeVisible();
   const list = within(popover).getByRole("list", { name: "Artifacts" });
-  expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-  expect(within(list).queryByText("task.md")).not.toBeInTheDocument();
+  expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+  expect(within(list).getByText("task.md")).toBeInTheDocument();
 
   fireEvent.change(within(popover).getByRole("combobox"), {
     target: { value: "resea" },
@@ -530,7 +530,7 @@ it("shows a colleague's document as paused while sharing is paused, with no cont
   ).not.toBeInTheDocument();
 });
 
-it("lists the documents of a task I picked up but the initial prompt, with my branch and a search, while no tab is open, and opens one read only", async () => {
+it("lists the documents of a task I picked up, the initial prompt first, with my branch and a search, while no tab is open, and opens one read only", async () => {
   openPanel(onPickedUpTask());
 
   const list = await screen.findByRole("list", { name: "Artifacts" });
@@ -539,6 +539,7 @@ it("lists the documents of a task I picked up but the initial prompt, with my br
       .getAllByRole("listitem")
       .map((item) => item.textContent),
   ).toEqual([
+    expect.stringContaining("task.md"),
     expect.stringContaining("plan.md"),
     expect.stringContaining("research.md"),
   ]);
@@ -572,7 +573,7 @@ it("lists the documents of a task I picked up but the initial prompt, with my br
 });
 
 it("says a task I picked up has no documents yet while no tab is open", async () => {
-  openPanel(onPickedUpTask(), view([memberDocument("task.md")]));
+  openPanel(onPickedUpTask(), view([]));
 
   expect(await screen.findByText(/No documents yet\./u)).toBeInTheDocument();
   expect(
@@ -614,6 +615,7 @@ it("reads the tabs of a task I picked up from the team, read only, as its board 
       .getAllByRole("listitem")
       .map((item) => item.textContent),
   ).toEqual([
+    expect.stringContaining("task.md"),
     expect.stringContaining("plan.md"),
     expect.stringContaining("research.md"),
   ]);

@@ -72,7 +72,7 @@ function folderOf(taskFolder: string): string {
   return `.verdikt/tasks/${basename(taskFolder)}`;
 }
 
-test("a .md the agent writes shows up at the top of the panel, which leaves task.md out, opens in a tab at the reading width, and closing it brings the list back", async () => {
+test("a .md the agent writes shows up in the panel after task.md, opens in a tab at the reading width, and closing it brings the list back", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -81,14 +81,17 @@ test("a .md the agent writes shows up at the top of the panel, which leaves task
       const created = await createTask(app, page, "Write a plan");
       const { taskFolder } = created;
       await backToClaude(page, created);
-      await expect(taskPanel(page).getByText(/No documents yet/)).toBeVisible();
+      await expect(taskDocumentRow(page, "task.md")).toBeVisible();
       await expectRightPanelWidth(page, 300);
 
       await agentWrites(page, `${folderOf(taskFolder)}/plan.md`);
 
-      await expect(taskDocumentList(page).getByRole("listitem")).toHaveCount(1);
+      await expect(taskDocumentList(page).getByRole("listitem")).toHaveCount(2);
       await expect(
         taskDocumentList(page).getByRole("listitem").first(),
+      ).toContainText("task.md");
+      await expect(
+        taskDocumentList(page).getByRole("listitem").nth(1),
       ).toContainText("plan.md");
 
       await recordPanelWidths(page);
@@ -143,7 +146,8 @@ test("a document deleted from its header menu, once confirmed, leaves the task's
 
       await expect(dialog).toBeHidden();
       await expect(tab(page, "plan.md")).toHaveCount(0);
-      await expect(taskPanel(page).getByText(/No documents yet/)).toBeVisible();
+      await expect(taskDocumentList(page).getByRole("listitem")).toHaveCount(1);
+      await expect(taskDocumentRow(page, "task.md")).toBeVisible();
       expect(existsSync(join(taskFolder, "plan.md"))).toBe(false);
       expect(existsSync(join(taskFolder, "task.md"))).toBe(true);
     },
@@ -196,7 +200,7 @@ test("a tab never shown before appears without an empty frame, and the panel kee
       const { taskFolder } = await createTask(app, page, "Read two notes");
       writeTaskDocument(taskFolder, "plan.md", PLAN);
       writeTaskDocument(taskFolder, "notes.md", NOTES);
-      await expect(taskDocumentList(page).getByRole("listitem")).toHaveCount(2);
+      await expect(taskDocumentList(page).getByRole("listitem")).toHaveCount(3);
 
       await taskDocumentRow(page, "plan.md").getByRole("link").click();
       await expect(reader(page, "plan.md")).toBeVisible();
@@ -510,7 +514,7 @@ test("the + opens the files of the task in a popover, marks the open ones, and o
       const { taskFolder } = await createTask(app, page, "Add a tab");
       writeTaskDocument(taskFolder, "plan.md", PLAN);
       writeTaskDocument(taskFolder, "notes.md", NOTES);
-      await expect(taskDocumentList(page).getByRole("listitem")).toHaveCount(2);
+      await expect(taskDocumentList(page).getByRole("listitem")).toHaveCount(3);
       await taskDocumentRow(page, "plan.md").getByRole("link").click();
       await expect(reader(page, "plan.md")).toBeVisible();
 
@@ -578,7 +582,7 @@ test("tabs past the panel's width fade at the edge they hide behind, scroll with
       );
       const [first = "", , , , , last = ""] = names;
       for (const name of names) writeTaskDocument(taskFolder, name, NOTES);
-      await expect(taskDocumentList(page).getByRole("listitem")).toHaveCount(6);
+      await expect(taskDocumentList(page).getByRole("listitem")).toHaveCount(7);
       await taskDocumentRow(page, first).getByRole("link").click();
       await expect(reader(page, first)).toBeVisible();
       const folder = folderOf(taskFolder);

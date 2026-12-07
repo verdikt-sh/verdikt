@@ -234,7 +234,7 @@ test("a .png goes to the default editor, and opens no tab", async () => {
       );
       const { worktree } = await createTask(app, page, "Open a picture");
       writeWorktreeFile(worktree, "src/ui/logo.png", PNG);
-      await expect(taskPanel(page).getByText(/No documents yet/)).toBeVisible();
+      await expect(taskDocumentRow(page, "task.md")).toBeVisible();
 
       await searchFiles(taskPanel(page)).fill("logo");
       const option = foundFiles(taskPanel(page)).getByRole("option", {
@@ -300,9 +300,7 @@ test(
         await sized(page);
         const { worktree } = await createTask(app, page, "Read the guide");
         writeWorktreeFile(worktree, "docs/guide.md", GUIDE);
-        await expect(
-          taskPanel(page).getByText(/No documents yet/),
-        ).toBeVisible();
+        await expect(taskDocumentRow(page, "task.md")).toBeVisible();
         await searchFiles(taskPanel(page)).click();
         await expect(
           taskPanel(page).getByText(
@@ -407,7 +405,7 @@ test("the + is as tall as its 3 artifacts, and a long name truncates before its 
 
       const popover = await openAddFile(page);
       const artifacts = popover.getByRole("list", { name: "Artifacts" });
-      await expect(artifacts.getByRole("listitem")).toHaveCount(3);
+      await expect(artifacts.getByRole("listitem")).toHaveCount(4);
       const box = await boxOf(popover);
       const footer = await boxOf(popover.getByText(/^Type to search the/u));
       expect(box.y + box.height - (footer.y + footer.height)).toBeLessThan(16);
