@@ -36,11 +36,27 @@ const skillStepSchema = z.strictObject({
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
 });
 
+const SKILL_STEP_KEYS: readonly string[] = skillStepSchema
+  .keyof()
+  .options.map((key) => (key === "transition" ? "then" : key));
+
+const NO_SKILL_PROBLEM = "no-skill";
+
 const stepSchema = z
   .record(z.string(), z.unknown())
   .transform((raw, context): Step => {
     if (!("skill" in raw)) {
-      return { kind: "unknown", type: Object.keys(raw)[0] ?? "empty" };
+      const type = Object.keys(raw).find(
+        (key) => !SKILL_STEP_KEYS.includes(key),
+      );
+      if (type !== undefined) {
+        return { kind: "unknown", type };
+      }
+      context.addIssue({
+        code: "custom",
+        params: { problem: NO_SKILL_PROBLEM },
+      });
+      return z.NEVER;
     }
     const { then: transition, ...rest } = raw;
     const parsed = skillStepSchema.safeParse({ ...rest, transition });
@@ -72,10 +88,6 @@ const flowSchema = z.strictObject({
 });
 
 const FLOW_KEYS: readonly string[] = flowSchema.keyof().options;
-
-const SKILL_STEP_KEYS: readonly string[] = skillStepSchema
-  .keyof()
-  .options.map((key) => (key === "transition" ? "then" : key));
 
 type Path = readonly PropertyKey[];
 
@@ -221,6 +233,19 @@ function shapeProblem(
       reason: FlowProblemVO.unknownKeyReason(key, closestKey(key, known)),
       cause: null,
       place: spotOrNull(source, keySpot(document, { path, key })),
+      step: null,
+    };
+  }
+  const step = path.at(-1);
+  if (
+    issue?.code === "custom" &&
+    issue.params?.problem === NO_SKILL_PROBLEM &&
+    typeof step === "number"
+  ) {
+    return {
+      reason: FlowProblemVO.noSkillReason(step),
+      cause: null,
+      place: spotOrNull(source, nodeSpot(document, path)),
       step: null,
     };
   }

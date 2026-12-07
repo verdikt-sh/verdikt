@@ -240,6 +240,66 @@ describe.each([
     expect(file?.problem?.reason).toBe("Unknown key `audience`.");
   });
 
+  it("reports a step with no skill as a file problem, with its line, not as an unknown type", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "noskill",
+        text: "steps:\n  - skill: research\n  - model: haiku\n    then: goes-on\n",
+      },
+    ]);
+
+    await expect(disk.port.files(flows)).resolves.toEqual([
+      {
+        name: "noskill",
+        file: "noskill.yaml",
+        definition: null,
+        problem: {
+          reason: "Step 2 has no skill.",
+          cause: null,
+          place: {
+            line: 3,
+            column: null,
+            excerpt: [
+              { number: 1, text: "steps:", mark: null },
+              { number: 2, text: "  - skill: research", mark: null },
+              {
+                number: 3,
+                text: "  - model: haiku",
+                mark: { start: 4, end: 16 },
+              },
+              { number: 4, text: "    then: goes-on", mark: null },
+            ],
+          },
+          step: null,
+        },
+      },
+    ]);
+  });
+
+  it("reports a step with only settings, or with nothing, as a step with no skill", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      { name: "inline", text: "steps: [ { model: haiku } ]\n" },
+      { name: "empty", text: "steps:\n  - skill: research\n  - {}\n" },
+    ]);
+
+    const files = await disk.port.files(flows);
+
+    expect(
+      files.map(({ name, problem }) => [
+        name,
+        problem?.reason,
+        problem?.place?.line,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["inline", "Step 1 has no skill.", 1],
+        ["empty", "Step 2 has no skill.", 3],
+      ]),
+    );
+  });
+
   it("reports a flow that does not follow the shape, with where and its line", async () => {
     const flows = join(disk.root, "flows");
     await disk.write(flows, [
