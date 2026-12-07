@@ -174,6 +174,7 @@ function yamlProblem(error: YAMLError, source: Source): FlowProblem {
       column: true,
     }),
     step: null,
+    files: null,
   };
 }
 
@@ -222,6 +223,7 @@ function shapeProblem(
       cause: null,
       place: spotOrNull(source, keySpot(document, { path, key })),
       step: null,
+      files: null,
     };
   }
   const where = path.map(String).join(".");
@@ -234,6 +236,7 @@ function shapeProblem(
     cause: null,
     place: spotOrNull(source, nodeSpot(document, path)),
     step: null,
+    files: null,
   };
 }
 

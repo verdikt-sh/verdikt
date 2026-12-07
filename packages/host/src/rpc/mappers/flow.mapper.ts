@@ -162,7 +162,7 @@ export function toFlowProblemDetail(
 ): FlowProblemDetail {
   return {
     reason: problem.reason,
-    file: problem.file,
+    files: [...problem.files],
     place: problem.place === null ? null : toProblemPlace(problem.place),
   };
 }

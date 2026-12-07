@@ -87,7 +87,7 @@ describe("GetFlowQuery", () => {
       steps: [],
       problemDetail: {
         reason: "Unknown key `stpes`. Did you mean `steps`?",
-        file: "typo.yaml",
+        files: ["typo.yaml"],
         place: {
           line: 2,
           column: null,
@@ -129,7 +129,22 @@ describe("GetFlowQuery", () => {
     expect(flow?.problemDetail).toEqual({
       reason:
         "The name has a space and cannot be typed after /. Rename the file, for instance `my-flow.yaml`.",
-      file: "my flow.yaml",
+      files: ["my flow.yaml"],
+      place: null,
+    });
+  });
+
+  it("names both files of a flow that has a .yaml and a .yml file", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "review", text: SHIP },
+      { name: "review", text: SHIP, extension: ".yml" },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:review`);
+
+    expect(flow?.problemDetail).toEqual({
+      reason: "Both `review.yaml` and `review.yml` exist. Keep one.",
+      files: ["review.yaml", "review.yml"],
       place: null,
     });
   });

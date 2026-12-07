@@ -112,7 +112,11 @@ function problemDetailOf({
   }
   const shown = new FlowProblemVO(problem);
   return shown.isOfFile()
-    ? { reason: shown.fullReason(), file, place: problem.place }
+    ? {
+        reason: shown.fullReason(),
+        files: shown.filesOr(file),
+        place: problem.place,
+      }
     : null;
 }
 

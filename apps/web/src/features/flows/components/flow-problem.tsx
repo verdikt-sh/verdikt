@@ -7,6 +7,8 @@ import { InlineCode } from "~/components/ui/inline-code";
 import { cn } from "~/lib/cn";
 
 const FIX_THE_FILE = "Fix the file: the steps come back on their own.";
+const DELETE_ONE =
+  "Delete one of these files: the steps come back on their own.";
 
 function Reason({ text }: { text: string }) {
   return text
@@ -20,10 +22,7 @@ function Reason({ text }: { text: string }) {
     );
 }
 
-function whereOf({ file, place }: FlowProblemDetail): string {
-  if (place === null) {
-    return file;
-  }
+function whereOf(file: string, place: ProblemPlace): string {
   const { line, column } = place;
   return column === null
     ? `${file} · line ${String(line)}`
@@ -80,7 +79,25 @@ function Excerpt({ file, place }: { file: string; place: ProblemPlace }) {
   );
 }
 
+function Where({
+  file,
+  files,
+  place,
+}: Pick<FlowProblemDetail, "files" | "place"> & { file: string }) {
+  if (place !== null) {
+    return (
+      <p className="font-mono text-detail-muted">{whereOf(file, place)}</p>
+    );
+  }
+  return files.map((each) => (
+    <p key={each} className="font-mono text-detail-muted">
+      {each}
+    </p>
+  ));
+}
+
 export function FlowProblem({ problem }: { problem: FlowProblemDetail }) {
+  const [file = ""] = problem.files;
   return (
     <PageSection title="Problem">
       <Card tone="destructive" edge="border" size="snippet">
@@ -93,14 +110,14 @@ export function FlowProblem({ problem }: { problem: FlowProblemDetail }) {
             <p className="text-item">
               <Reason text={problem.reason} />
             </p>
-            <p className="font-mono text-detail-muted">{whereOf(problem)}</p>
+            <Where file={file} files={problem.files} place={problem.place} />
           </div>
         </div>
         {problem.place !== null && (
-          <Excerpt file={problem.file} place={problem.place} />
+          <Excerpt file={file} place={problem.place} />
         )}
         <p className="border-t border-destructive/20 px-3 py-2 text-note-muted">
-          {FIX_THE_FILE}
+          {problem.files.length > 1 ? DELETE_ONE : FIX_THE_FILE}
         </p>
       </Card>
     </PageSection>

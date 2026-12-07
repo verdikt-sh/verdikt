@@ -17,7 +17,7 @@ export interface FlowStepResponseDto {
 
 export interface FlowProblemDetailResponseDto {
   reason: string;
-  file: string;
+  files: string[];
   place: ProblemPlace | null;
 }
 

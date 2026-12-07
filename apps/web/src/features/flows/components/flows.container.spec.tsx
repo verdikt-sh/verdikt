@@ -394,7 +394,7 @@ it("shows the flow problem of a file the format refuses, with its file, line and
     steps: [],
     problemDetail: {
       reason: "Unknown key `stpes`. Did you mean `steps`?",
-      file: "ship.yaml",
+      files: ["ship.yaml"],
       place: {
         line: 3,
         column: null,
@@ -441,7 +441,7 @@ it("shows the column of a YAML error", async () => {
     problemDetail: {
       reason:
         "The YAML is not valid: nested mappings are not allowed in compact mappings.",
-      file: "ship.yaml",
+      files: ["ship.yaml"],
       place: {
         line: 4,
         column: 17,
@@ -468,8 +468,8 @@ it("names only the file of a flow problem that has no line, with no lines to sho
     launchable: false,
     steps: [],
     problemDetail: {
-      reason: "Both `ship.yaml` and `ship.yml` exist. Keep one.",
-      file: "ship.yaml",
+      reason: "The flow has no step.",
+      files: ["ship.yaml"],
       place: null,
     },
   });
@@ -477,11 +477,31 @@ it("names only the file of a flow problem that has no line, with no lines to sho
 
   const problem = await screen.findByRole("region", { name: "Problem" });
   expect(problem).toHaveTextContent(
-    "Both ship.yaml and ship.yml exist. Keep one.ship.yamlFix the file",
+    "The flow has no step.ship.yamlFix the file: the steps come back on their own.",
   );
   expect(
     within(problem).queryByRole("list", { name: "Lines of ship.yaml" }),
   ).not.toBeInTheDocument();
+});
+
+it("names both files of a flow that has a .yaml and a .yml file, and asks to delete one", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    launchable: false,
+    steps: [],
+    problemDetail: {
+      reason: "Both `ship.yaml` and `ship.yml` exist. Keep one.",
+      files: ["ship.yaml", "ship.yml"],
+      place: null,
+    },
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  const problem = await screen.findByRole("region", { name: "Problem" });
+  expect(problem).toHaveTextContent(
+    "Both ship.yaml and ship.yml exist. Keep one.ship.yamlship.ymlDelete one of these files: the steps come back on their own.",
+  );
+  expect(problem).not.toHaveTextContent("Fix the file");
 });
 
 it("says the flow is gone when no flow has its id", async () => {
