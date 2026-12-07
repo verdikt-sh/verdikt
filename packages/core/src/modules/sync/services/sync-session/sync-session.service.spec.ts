@@ -36,19 +36,21 @@ import {
   type SyncPreferences,
   type SyncServer,
   SyncSessionService,
+  UNREADABLE_SESSION_RETRY,
 } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import type { SyncPushInput } from "@repo/core/modules/sync/services/sync-session/sync-session.types";
 import { FakeClockAdapter } from "@repo/core/test-utils/fake-adapters";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type ServerMembership = Awaited<ReturnType<ServerService["membership"]>>;
 
 interface ServerState {
-  session: boolean;
+  session: boolean | "unreadable";
   link: ServerLink;
   incompatibility: ServerIncompatibility | null;
   membership: ServerMembership | null;
   disconnectsOnRead?: boolean;
+  sessionReads?: number;
   push?: (batch: PushBatch) => Promise<PushAnswer>;
   pull?: (window: PullWindow) => Promise<PullResult>;
   watch?: (listener: PokeListener) => Promise<PokeWatch | null>;
@@ -110,15 +112,19 @@ interface SessionParts {
 function partsOf(state: ServerState): SessionParts {
   return {
     server: {
-      hasSession: () => {
+      sessionState: () => {
+        state.sessionReads = (state.sessionReads ?? 0) + 1;
         const session = state.session;
+        if (session === "unreadable") {
+          return Promise.resolve("unreadable");
+        }
         state.session = session && state.disconnectsOnRead !== true;
-        return Promise.resolve(session);
+        return Promise.resolve(session ? "signed-in" : "signed-out");
       },
       link: () => state.link,
       incompatibility: () => Promise.resolve(state.incompatibility),
       membership: () =>
-        Promise.resolve(state.session ? state.membership : null),
+        Promise.resolve(state.session === true ? state.membership : null),
       pushMutations: (batch) => (state.push ?? appliedByServer)(batch),
       pullChanges: (window) => (state.pull ?? nothingAfter)(window),
       watchPokes: (listener) =>
@@ -587,26 +593,100 @@ describe.each([
   it("answers the local identity while solo", async () => {
     await expect(
       create({ ...CONNECTED, session: false }).snapshot(),
-    ).resolves.toEqual({ mode: "solo", identity: LOCAL });
+    ).resolves.toEqual({ mode: "solo", identity: LOCAL, unreadable: false });
   });
 
   it("answers the organisation and the member the server names once connected", async () => {
     await expect(create(CONNECTED).snapshot()).resolves.toEqual({
       mode: "organisation",
       identity: MEMBER,
+      unreadable: false,
     });
   });
 
   it("names no identity while the server named no ids", async () => {
     await expect(
       create({ ...CONNECTED, membership: null }).snapshot(),
-    ).resolves.toEqual({ mode: "organisation", identity: null });
+    ).resolves.toEqual({
+      mode: "organisation",
+      identity: null,
+      unreadable: false,
+    });
   });
 
   it("never answers the local identity with the organisation's mode when the session ends while it reads", async () => {
     await expect(
       create({ ...CONNECTED, disconnectsOnRead: true }).snapshot(),
-    ).resolves.toEqual({ mode: "organisation", identity: null });
+    ).resolves.toEqual({
+      mode: "organisation",
+      identity: null,
+      unreadable: false,
+    });
+  });
+
+  describe("while the keychain cannot read the session", () => {
+    const UNREADABLE_SESSION: ServerState = {
+      ...CONNECTED,
+      session: "unreadable",
+    };
+
+    it("stays with the organisation, names no identity and says it cannot read the session", async () => {
+      const sync = create(UNREADABLE_SESSION);
+
+      await expect(sync.mode()).resolves.toBe("organisation");
+      await expect(sync.snapshot()).resolves.toEqual({
+        mode: "organisation",
+        identity: null,
+        unreadable: true,
+      });
+    });
+
+    it("reads the session again later, waiting twice as long each time, and stops once it reads it", async () => {
+      vi.useFakeTimers();
+      try {
+        const state: ServerState = { ...UNREADABLE_SESSION, sessionReads: 0 };
+        await create(state).snapshot();
+        expect(state.sessionReads).toBe(1);
+
+        await vi.advanceTimersByTimeAsync(UNREADABLE_SESSION_RETRY.firstMs);
+        expect(state.sessionReads).toBe(2);
+        await vi.advanceTimersByTimeAsync(UNREADABLE_SESSION_RETRY.firstMs);
+        expect(state.sessionReads).toBe(2);
+        await vi.advanceTimersByTimeAsync(UNREADABLE_SESSION_RETRY.firstMs);
+        expect(state.sessionReads).toBe(3);
+
+        state.session = true;
+        await vi.advanceTimersByTimeAsync(UNREADABLE_SESSION_RETRY.ceilingMs);
+        expect(state.sessionReads).toBe(4);
+        await vi.advanceTimersByTimeAsync(UNREADABLE_SESSION_RETRY.ceilingMs);
+        expect(state.sessionReads).toBe(4);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("says the server is unreachable, so the sync status shows offline", async () => {
+      await expect(create(UNREADABLE_SESSION).status()).resolves.toMatchObject({
+        connected: true,
+        link: "unreachable",
+        compatible: true,
+      });
+    });
+
+    it("says unreachable, not solo, when asked to pull or to list or read documents", async () => {
+      const sync = create(UNREADABLE_SESSION);
+      const unreachable = { ok: false, failure: "unreachable" };
+
+      await expect(
+        sync.pull({ identity: MEMBER, window: { after: 0, limit: 10 } }),
+      ).resolves.toEqual(unreachable);
+      await expect(
+        sync.documents({ identity: MEMBER, taskId: TASK_ID }),
+      ).resolves.toEqual(unreachable);
+      await expect(
+        sync.readDocument({ identity: MEMBER, id: SERVER_DOCUMENT.id }),
+      ).resolves.toEqual(unreachable);
+    });
   });
 });
 

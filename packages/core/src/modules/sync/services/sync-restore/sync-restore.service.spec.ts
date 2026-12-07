@@ -66,7 +66,8 @@ async function serverHolds(path: string, text: string): Promise<void> {
 function sessionOf(): SyncSessionService {
   return new SyncSessionService(
     {
-      hasSession: () => Promise.resolve(bed.connected),
+      sessionState: () =>
+        Promise.resolve(bed.connected ? "signed-in" : "signed-out"),
       link: () => "reachable",
       incompatibility: () => Promise.resolve(null),
       membership: () =>

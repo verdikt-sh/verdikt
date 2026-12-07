@@ -1,10 +1,13 @@
 import { once } from "node:events";
 
-import type {
-  SecretCipher,
-  SecretName,
-  SecretStorePort,
-  SecretWrite,
+import {
+  ABSENT,
+  type SecretCipher,
+  type SecretName,
+  type SecretRead,
+  type SecretStorePort,
+  type SecretWrite,
+  UNREADABLE,
 } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
 
 const OPEN_CIPHER: SecretCipher = {
@@ -19,9 +22,11 @@ export class InMemorySecretStoreAdapter implements SecretStorePort {
 
   public constructor(private readonly cipher: SecretCipher = OPEN_CIPHER) {}
 
-  public async read(name: SecretName): Promise<string | null> {
+  public async read(name: SecretName): Promise<SecretRead> {
     const cipher = this.kept.get(name) ?? null;
-    return cipher === null ? null : this.cipher.decrypt(cipher);
+    if (cipher === null) return ABSENT;
+    const value = await this.cipher.decrypt(cipher);
+    return value === null ? UNREADABLE : { state: "kept", value };
   }
 
   public async write(

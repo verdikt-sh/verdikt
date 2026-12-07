@@ -45,3 +45,5 @@ export interface ServerSession extends ServerIdentity {
 }
 
 export type ServerLink = "unchecked" | "reachable" | "unreachable";
+
+export type ServerSessionState = "signed-in" | "signed-out" | "unreadable";

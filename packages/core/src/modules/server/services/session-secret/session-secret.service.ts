@@ -14,6 +14,15 @@ export interface KeptSession {
   incompatibility: ServerIncompatibility | null;
 }
 
+export type SessionRead =
+  | { state: "kept"; kept: KeptSession }
+  | { state: "absent" }
+  | { state: "unreadable" };
+
+export type SessionReadAgain = SessionRead & { recovered: boolean };
+
+const ABSENT: SessionRead = { state: "absent" };
+
 export interface SessionWrite {
   kept: KeptSession;
   current: () => boolean;
@@ -25,25 +34,43 @@ export type SessionWritten = "kept" | "unkept" | "dropped";
 @Injectable()
 export class SessionSecretService {
   private writing: Promise<unknown> = Promise.resolve();
+  private lastUnreadable = false;
+  private generation = 0;
 
   public constructor(
     private readonly secrets: SecretStoreService,
     private readonly logger: LoggingService,
   ) {}
 
-  public async read(): Promise<KeptSession | null> {
-    const text = await this.secrets.get(SESSION_SECRET);
-    if (text === null) {
-      return null;
+  public unreadable(): boolean {
+    return this.lastUnreadable;
+  }
+
+  public async read(): Promise<SessionReadAgain> {
+    const generation = this.generation;
+    const read = await this.parsed();
+    if (generation !== this.generation) {
+      return { ...read, recovered: false };
+    }
+    const unreadable = read.state === "unreadable";
+    const recovered = this.lastUnreadable && !unreadable;
+    this.lastUnreadable = unreadable;
+    return { ...read, recovered };
+  }
+
+  private async parsed(): Promise<SessionRead> {
+    const read = await this.secrets.get(SESSION_SECRET);
+    if (read.state !== "kept") {
+      return read;
     }
     try {
-      const { incompatibility, ...session } = SESSION_JSON.parse(text);
-      return { session, incompatibility };
+      const { incompatibility, ...session } = SESSION_JSON.parse(read.value);
+      return { state: "kept", kept: { session, incompatibility } };
     } catch (error) {
       this.logger.warn("the kept server session could not be read", {
         err: error,
       });
-      return null;
+      return ABSENT;
     }
   }
 
@@ -77,6 +104,8 @@ export class SessionSecretService {
   }
 
   public forget(): Promise<void> {
+    this.generation += 1;
+    this.lastUnreadable = false;
     return this.inTurn(() => this.secrets.forget(SESSION_SECRET));
   }
 

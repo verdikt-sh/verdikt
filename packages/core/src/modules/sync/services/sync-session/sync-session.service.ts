@@ -1,4 +1,9 @@
-import { Inject, Injectable } from "@nestjs/common";
+import {
+  type BeforeApplicationShutdown,
+  Inject,
+  Injectable,
+} from "@nestjs/common";
+import { BackoffRetry } from "@repo/core/libs/async/backoff-retry";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type {
   LogFields,
@@ -41,7 +46,7 @@ import type {
 
 export type SyncServer = Pick<
   ServerService,
-  | "hasSession"
+  | "sessionState"
   | "link"
   | "incompatibility"
   | "membership"
@@ -69,7 +74,19 @@ function failureOf(error: unknown): SyncFailure {
   return { ok: false, failure: "unreachable" };
 }
 
+type SessionState = Awaited<ReturnType<SyncServer["sessionState"]>>;
+
+interface SessionRoute<Value> {
+  identity: WriteIdentity;
+  solo: () => Promise<SyncAnswer<Value>>;
+  server: () => Promise<SyncAnswer<Value>>;
+}
+
 const DETACHED: SyncFailure = { ok: false, failure: "detached" };
+
+const UNREACHABLE: SyncFailure = { ok: false, failure: "unreachable" };
+
+export const UNREADABLE_SESSION_RETRY = { firstMs: 5_000, ceilingMs: 300_000 };
 
 async function attempt<Value>(
   call: () => Promise<Value>,
@@ -89,8 +106,12 @@ function sameIdentity(
 }
 
 @Injectable()
-export class SyncSessionService {
+export class SyncSessionService implements BeforeApplicationShutdown {
   private readonly logger: Pick<LoggerPort, "warn">;
+  private readonly sessionReread = new BackoffRetry(() => {
+    void this.sessionState();
+  }, UNREADABLE_SESSION_RETRY);
+  private waitsForKeychain = false;
 
   public constructor(
     @Inject(ServerService) private readonly server: SyncServer,
@@ -101,25 +122,74 @@ export class SyncSessionService {
     this.logger = logging.child({ context: "sync" });
   }
 
+  public beforeApplicationShutdown(): void {
+    this.sessionReread.dispose();
+  }
+
+  private async sessionState(): Promise<SessionState> {
+    const state = await this.server.sessionState();
+    if (state !== "unreadable") {
+      this.waitsForKeychain = false;
+      this.sessionReread.succeeded();
+      return state;
+    }
+    if (!this.waitsForKeychain) {
+      this.waitsForKeychain = true;
+      this.logger.warn(
+        "the keychain did not read the session, so the sync waits and reads it again",
+      );
+    }
+    this.sessionReread.failed();
+    return state;
+  }
+
+  private async asSessionAllows<Value>({
+    identity,
+    solo,
+    server,
+  }: SessionRoute<Value>): Promise<SyncAnswer<Value>> {
+    const state = await this.sessionState();
+    if (state === "signed-out") {
+      return solo();
+    }
+    if (state === "unreadable") {
+      return UNREACHABLE;
+    }
+    return sameIdentity(identity, await this.memberIdentity())
+      ? server()
+      : DETACHED;
+  }
+
   public async mode(): Promise<SyncMode> {
-    return (await this.server.hasSession()) ? "organisation" : "solo";
+    return (await this.sessionState()) === "signed-out"
+      ? "solo"
+      : "organisation";
   }
 
   public async snapshot(): Promise<SyncSnapshot> {
-    return (await this.server.hasSession())
-      ? this.organisationSnapshot()
-      : this.soloSnapshot();
+    const state = await this.sessionState();
+    if (state === "signed-out") {
+      return this.soloSnapshot();
+    }
+    return state === "unreadable"
+      ? { mode: "organisation", identity: null, unreadable: true }
+      : this.organisationSnapshot();
   }
 
   private async soloSnapshot(): Promise<SyncSnapshot> {
     return {
       mode: "solo",
       identity: await this.preferences.localIdentity(this.clock.now()),
+      unreadable: false,
     };
   }
 
   private async organisationSnapshot(): Promise<SyncSnapshot> {
-    return { mode: "organisation", identity: await this.memberIdentity() };
+    return {
+      mode: "organisation",
+      identity: await this.memberIdentity(),
+      unreadable: false,
+    };
   }
 
   public async push({
@@ -159,12 +229,11 @@ export class SyncSessionService {
     identity,
     window,
   }: SyncPullInput): Promise<SyncAnswer<PullResult>> {
-    if (!(await this.server.hasSession())) {
-      return this.pullSolo(window);
-    }
-    return sameIdentity(identity, await this.memberIdentity())
-      ? this.pullFromServer(window)
-      : { ok: false, failure: "detached" };
+    return this.asSessionAllows({
+      identity,
+      solo: () => this.pullSolo(window),
+      server: () => this.pullFromServer(window),
+    });
   }
 
   private pullSolo(window: PullWindow): Promise<SyncAnswer<PullResult>> {
@@ -205,12 +274,11 @@ export class SyncSessionService {
     identity,
     taskId,
   }: SyncDocumentsInput): Promise<SyncAnswer<ServerDocument[]>> {
-    if (!(await this.server.hasSession())) {
-      return this.documentsSolo();
-    }
-    return sameIdentity(identity, await this.memberIdentity())
-      ? this.documentsFromServer(taskId)
-      : DETACHED;
+    return this.asSessionAllows({
+      identity,
+      solo: () => this.documentsSolo(),
+      server: () => this.documentsFromServer(taskId),
+    });
   }
 
   private documentsSolo(): Promise<SyncAnswer<ServerDocument[]>> {
@@ -227,12 +295,11 @@ export class SyncSessionService {
     identity,
     id,
   }: SyncDocumentReadInput): Promise<SyncAnswer<DocumentContent | null>> {
-    if (!(await this.server.hasSession())) {
-      return this.readDocumentSolo();
-    }
-    return sameIdentity(identity, await this.memberIdentity())
-      ? this.readDocumentFromServer(id)
-      : DETACHED;
+    return this.asSessionAllows({
+      identity,
+      solo: () => this.readDocumentSolo(),
+      server: () => this.readDocumentFromServer(id),
+    });
   }
 
   private readDocumentSolo(): Promise<SyncAnswer<DocumentContent | null>> {
@@ -280,7 +347,11 @@ export class SyncSessionService {
   }
 
   private async facts(): Promise<SyncLinkFacts> {
-    const connected = await this.server.hasSession();
+    const state = await this.sessionState();
+    if (state === "unreadable") {
+      return { connected: true, link: "unreachable", compatible: true };
+    }
+    const connected = state === "signed-in";
     const incompatibility = await this.server.incompatibility();
     const named = !connected || (await this.server.membership()) !== null;
     return {

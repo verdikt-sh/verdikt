@@ -86,7 +86,7 @@ describe("ServerService", () => {
     const { service } = await boot();
 
     await expect(service.current()).resolves.toBeNull();
-    await expect(service.hasSession()).resolves.toBe(false);
+    await expect(service.sessionState()).resolves.toBe("signed-out");
   });
 
   it("checks the server, signs in with this device's name, asks who signed in, then keeps the session", async () => {
@@ -114,7 +114,7 @@ describe("ServerService", () => {
       email: "alex@northwind.dev",
       role: "member",
     });
-    await expect(service.hasSession()).resolves.toBe(true);
+    await expect(service.sessionState()).resolves.toBe("signed-in");
   });
 
   it("finds the session again after a restart", async () => {
@@ -248,16 +248,52 @@ describe("ServerService", () => {
     await expect(service.current()).resolves.toBeNull();
   });
 
-  it("is solo while the keychain does not answer, and finds the session once it does", async () => {
+  it("says the session is unreadable, not signed out, while the keychain does not answer, and announces it once it does", async () => {
     await (await boot()).service.connect(CONNECT_INPUT);
     cipher.answers = false;
-    const { service } = await boot();
+    const { service, events } = await boot();
+    const heard = announced(events);
 
     await expect(service.current()).resolves.toBeNull();
+    await expect(service.sessionState()).resolves.toBe("unreadable");
+    expect(heard).toEqual([]);
     cipher.answers = true;
+
+    await expect(service.sessionState()).resolves.toBe("signed-in");
     await expect(service.current()).resolves.toMatchObject({
       organisation: "Northwind",
     });
+    expect(heard).toEqual(["connected"]);
+  });
+
+  it("announces solo when an unreadable session turns out to be gone once the keychain answers", async () => {
+    await (await boot()).service.connect(CONNECT_INPUT);
+    cipher.answers = false;
+    const { service, events } = await boot();
+    const heard = announced(events);
+    await expect(service.sessionState()).resolves.toBe("unreadable");
+    await rm(join(directory, "secrets.json"));
+    cipher.answers = true;
+
+    await expect(service.sessionState()).resolves.toBe("signed-out");
+    expect(heard).toEqual(["solo"]);
+  });
+
+  it("says signed out once the session is disconnected while the keychain does not answer", async () => {
+    await (await boot()).service.connect(CONNECT_INPUT);
+    cipher.answers = false;
+    const { service } = await boot();
+    await expect(service.sessionState()).resolves.toBe("unreadable");
+
+    await service.disconnect();
+
+    await expect(service.sessionState()).resolves.toBe("signed-out");
+  });
+
+  it("says signed out before Connect", async () => {
+    const { service } = await boot();
+
+    await expect(service.sessionState()).resolves.toBe("signed-out");
   });
 
   it("is solo, and leaves the secret as it is, when the kept session cannot be read", async () => {
@@ -265,6 +301,7 @@ describe("ServerService", () => {
     const { service } = await boot();
 
     await expect(service.current()).resolves.toBeNull();
+    await expect(service.sessionState()).resolves.toBe("signed-out");
     await expect(keptSessionSecret(directory)).resolves.toBe("not a session");
   });
 
@@ -329,7 +366,7 @@ describe("ServerService", () => {
       await expect(service.check()).resolves.toBeUndefined();
 
       expect(service.link()).toBe("unreachable");
-      await expect(service.hasSession()).resolves.toBe(true);
+      await expect(service.sessionState()).resolves.toBe("signed-in");
     });
 
     it("calls the link unreachable when only the server's answer about the session is missing", async () => {
@@ -350,7 +387,7 @@ describe("ServerService", () => {
         await expect(service.check()).resolves.toBeUndefined();
 
         expect(service.link()).toBe("reachable");
-        await expect(service.hasSession()).resolves.toBe(true);
+        await expect(service.sessionState()).resolves.toBe("signed-in");
       },
     );
 
@@ -392,8 +429,10 @@ describe("ServerService", () => {
         ServerSessionEndedException,
       );
 
-      await expect(service.hasSession()).resolves.toBe(false);
-      await expect((await boot()).service.hasSession()).resolves.toBe(false);
+      await expect(service.sessionState()).resolves.toBe("signed-out");
+      await expect((await boot()).service.sessionState()).resolves.toBe(
+        "signed-out",
+      );
     });
 
     it("keeps the organisation, the email and the role the server answers now", async () => {
@@ -445,12 +484,14 @@ describe("ServerService", () => {
       await service.disconnect();
 
       expect(heard).toEqual(["solo"]);
-      await expect(service.hasSession()).resolves.toBe(false);
+      await expect(service.sessionState()).resolves.toBe("signed-out");
       expect(service.link()).toBe("unchecked");
       await vi.waitFor(() => {
         expect(server.calls.at(-1)).toBe(`signOut ${String(token)}`);
       });
-      await expect((await boot()).service.hasSession()).resolves.toBe(false);
+      await expect((await boot()).service.sessionState()).resolves.toBe(
+        "signed-out",
+      );
     });
 
     it("goes back to solo before the server answers the sign-out", async () => {
@@ -460,7 +501,7 @@ describe("ServerService", () => {
 
       await service.disconnect();
 
-      await expect(service.hasSession()).resolves.toBe(false);
+      await expect(service.sessionState()).resolves.toBe("signed-out");
     });
 
     it.each([
@@ -483,7 +524,7 @@ describe("ServerService", () => {
         await vi.waitFor(() => {
           expect(server.calls.at(-1)).toMatch(/^signOut /);
         });
-        await expect(service.hasSession()).resolves.toBe(false);
+        await expect(service.sessionState()).resolves.toBe("signed-out");
       },
     );
 
@@ -499,7 +540,7 @@ describe("ServerService", () => {
         await chmod(directory, 0o700);
       }
 
-      await expect(service.hasSession()).resolves.toBe(true);
+      await expect(service.sessionState()).resolves.toBe("signed-in");
       expect(server.calls).toEqual([]);
     });
 
@@ -536,8 +577,10 @@ describe("ServerService", () => {
       });
 
       await expect(connecting).rejects.toThrow(ServerSessionEndedException);
-      await expect(service.hasSession()).resolves.toBe(false);
-      await expect((await boot()).service.hasSession()).resolves.toBe(false);
+      await expect(service.sessionState()).resolves.toBe("signed-out");
+      await expect((await boot()).service.sessionState()).resolves.toBe(
+        "signed-out",
+      );
       await vi.waitFor(() => {
         expect(server.calls.at(-1)).toMatch(/^signOut /);
       });
@@ -563,8 +606,10 @@ describe("ServerService", () => {
         await disconnecting;
 
         await connecting.catch(() => undefined);
-        await expect(service.hasSession()).resolves.toBe(false);
-        await expect((await boot()).service.hasSession()).resolves.toBe(false);
+        await expect(service.sessionState()).resolves.toBe("signed-out");
+        await expect((await boot()).service.sessionState()).resolves.toBe(
+          "signed-out",
+        );
       },
     );
 
@@ -580,8 +625,10 @@ describe("ServerService", () => {
       await disconnecting;
       await checking;
 
-      await expect(service.hasSession()).resolves.toBe(false);
-      await expect((await boot()).service.hasSession()).resolves.toBe(false);
+      await expect(service.sessionState()).resolves.toBe("signed-out");
+      await expect((await boot()).service.sessionState()).resolves.toBe(
+        "signed-out",
+      );
     });
   });
 
@@ -651,7 +698,7 @@ describe("ServerService", () => {
       await expect(service.signOutDevice("mac-mini")).rejects.toThrow(
         ServerSessionEndedException,
       );
-      await expect(service.hasSession()).resolves.toBe(false);
+      await expect(service.sessionState()).resolves.toBe("signed-out");
     });
 
     it("says the session ended, without calling the server, while the app is solo", async () => {

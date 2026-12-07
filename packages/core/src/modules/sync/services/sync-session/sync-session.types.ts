@@ -13,8 +13,13 @@ import type {
 export type SyncMode = "solo" | "organisation";
 
 export type SyncSnapshot =
-  | { mode: "solo"; identity: WriteIdentity }
-  | { mode: "organisation"; identity: WriteIdentity | null };
+  | { mode: "solo"; identity: WriteIdentity; unreadable: false }
+  | {
+      mode: "organisation";
+      identity: WriteIdentity | null;
+      unreadable: false;
+    }
+  | { mode: "organisation"; identity: null; unreadable: true };
 
 export interface SyncPushInput {
   identity: WriteIdentity;

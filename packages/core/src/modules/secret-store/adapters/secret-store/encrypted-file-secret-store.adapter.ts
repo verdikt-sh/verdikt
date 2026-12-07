@@ -3,11 +3,14 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
-import type {
-  SecretCipher,
-  SecretName,
-  SecretStorePort,
-  SecretWrite,
+import {
+  ABSENT,
+  type SecretCipher,
+  type SecretName,
+  type SecretRead,
+  type SecretStorePort,
+  type SecretWrite,
+  UNREADABLE,
 } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
 import { z } from "zod";
 
@@ -39,13 +42,14 @@ export class EncryptedFileSecretStoreAdapter implements SecretStorePort {
     private readonly options: EncryptedFileSecretStoreOptions,
   ) {}
 
-  public async read(name: SecretName): Promise<string | null> {
+  public async read(name: SecretName): Promise<SecretRead> {
     const secrets = await this.readFile();
     const cipher = secrets?.[name] ?? null;
     if (cipher === null) {
-      return null;
+      return ABSENT;
     }
-    return this.options.cipher.decrypt(cipher);
+    const value = await this.options.cipher.decrypt(cipher);
+    return value === null ? UNREADABLE : { state: "kept", value };
   }
 
   public async write(

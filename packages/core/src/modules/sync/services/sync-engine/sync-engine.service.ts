@@ -161,12 +161,13 @@ export class SyncEngineService
 
   private async run(): Promise<void> {
     const attached = await this.organisations.findAttached();
-    const { mode, identity } = await this.sync.snapshot();
+    const { mode, identity, unreadable } = await this.sync.snapshot();
     if (mode === "solo") {
       this.pokes.close();
       await this.detach(attached);
       return;
     }
+    if (unreadable) return;
     if (identity === null) {
       this.logger.warn(
         "the server named no organisation or member id, so nothing is shared",

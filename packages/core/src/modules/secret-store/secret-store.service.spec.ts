@@ -1,5 +1,6 @@
 import type {
   SecretName,
+  SecretRead,
   SecretStorePort,
   SecretWrite,
 } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
@@ -7,14 +8,14 @@ import { SecretStoreService } from "@repo/core/modules/secret-store/secret-store
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 class SlowStore implements SecretStorePort {
-  public reads: PromiseWithResolvers<string | null>[] = [];
+  public reads: PromiseWithResolvers<SecretRead>[] = [];
   public writes: (PromiseWithResolvers<boolean> & { signal: AbortSignal })[] =
     [];
   public forgotten: SecretName[] = [];
   public probes: PromiseWithResolvers<boolean>[] = [];
 
-  public read(): Promise<string | null> {
-    const read = Promise.withResolvers<string | null>();
+  public read(): Promise<SecretRead> {
+    const read = Promise.withResolvers<SecretRead>();
     this.reads.push(read);
     return read.promise;
   }
@@ -37,6 +38,10 @@ class SlowStore implements SecretStorePort {
   }
 }
 
+const KEPT: SecretRead = { state: "kept", value: "kept" };
+
+const UNREADABLE: SecretRead = { state: "unreadable" };
+
 describe("SecretStoreService", () => {
   let store: SlowStore;
   let service: SecretStoreService;
@@ -53,12 +58,12 @@ describe("SecretStoreService", () => {
 
   it("answers what the store reads", async () => {
     const got = service.get("server-session");
-    store.reads[0]?.resolve("kept");
+    store.reads[0]?.resolve(KEPT);
 
-    await expect(got).resolves.toBe("kept");
+    await expect(got).resolves.toEqual(KEPT);
   });
 
-  it("answers nothing at 2 s, then hands the late answer to the next read", async () => {
+  it("answers unreadable at 2 s, then hands the late answer to the next read", async () => {
     const got = service.get("server-session");
     let answered = false;
     void got.then(() => {
@@ -67,24 +72,21 @@ describe("SecretStoreService", () => {
     await vi.advanceTimersByTimeAsync(1999);
     expect(answered).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
-    await expect(got).resolves.toBeNull();
+    await expect(got).resolves.toEqual(UNREADABLE);
 
-    store.reads[0]?.resolve("kept");
+    store.reads[0]?.resolve(KEPT);
     await vi.advanceTimersByTimeAsync(0);
 
-    await expect(service.get("server-session")).resolves.toBe("kept");
+    await expect(service.get("server-session")).resolves.toEqual(KEPT);
     expect(store.reads).toHaveLength(1);
   });
 
   it("asks the store once while a read is still on its way", async () => {
     const first = service.get("server-session");
     const second = service.get("server-session");
-    store.reads[0]?.resolve("kept");
+    store.reads[0]?.resolve(KEPT);
 
-    await expect(Promise.all([first, second])).resolves.toEqual([
-      "kept",
-      "kept",
-    ]);
+    await expect(Promise.all([first, second])).resolves.toEqual([KEPT, KEPT]);
     expect(store.reads).toHaveLength(1);
   });
 
@@ -93,13 +95,13 @@ describe("SecretStoreService", () => {
     await vi.advanceTimersByTimeAsync(2000);
     await got;
     await service.forget("server-session");
-    store.reads[0]?.resolve("kept");
+    store.reads[0]?.resolve(KEPT);
     await vi.advanceTimersByTimeAsync(0);
 
     const next = service.get("server-session");
-    store.reads[1]?.resolve(null);
+    store.reads[1]?.resolve({ state: "absent" });
 
-    await expect(next).resolves.toBeNull();
+    await expect(next).resolves.toEqual({ state: "absent" });
     expect(store.forgotten).toEqual(["server-session"]);
   });
 
@@ -143,11 +145,24 @@ describe("SecretStoreService", () => {
     await expect(set).resolves.toBe(false);
   });
 
-  it("answers nothing when the store fails to read", async () => {
+  it("answers unreadable when the store fails to read", async () => {
     const got = service.get("server-session");
     store.reads[0]?.reject(new Error("disk gone"));
 
-    await expect(got).resolves.toBeNull();
+    await expect(got).resolves.toEqual(UNREADABLE);
+  });
+
+  it("hands no unreadable late answer to the next read, and reads again", async () => {
+    const got = service.get("server-session");
+    await vi.advanceTimersByTimeAsync(2000);
+    await got;
+    store.reads[0]?.resolve(UNREADABLE);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const next = service.get("server-session");
+    store.reads[1]?.resolve(KEPT);
+
+    await expect(next).resolves.toEqual(KEPT);
   });
 
   it.each([true, false])(
