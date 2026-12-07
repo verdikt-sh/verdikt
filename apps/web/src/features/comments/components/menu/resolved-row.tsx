@@ -31,7 +31,7 @@ export function ResolvedRow({ thread, now, onReopen }: ResolvedRowProps) {
         <span className="mt-0.5 block truncate border-l-2 pl-1.5 text-note-muted">
           {thread.anchor.exact}
         </span>
-        <span className="mt-0.5 line-clamp-1 block text-row-muted">
+        <span className="mt-0.5 line-clamp-1 text-row-muted wrap-anywhere">
           {first === undefined ? null : <CommentBody body={first.body} />}
         </span>
       </span>
