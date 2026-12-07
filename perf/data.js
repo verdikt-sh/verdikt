@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796680547139,
+  "lastUpdate": 1796682749399,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -28912,6 +28912,474 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 764.4901749999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3d2a6408ff0d7ef4e4588ae8bfa3999756fb0082",
+          "message": "feat(flow): each step of a flow starts a new session with a fresh conversation (#246)\n\nCloses #204\n\n## Summary\n\n**Before**: each next step of a flow resumed the same Claude\nconversation (`claude --resume <id of step 1>`), so every step carried\nthe whole transcript of the earlier ones, and by the last step the\ncontext was full of research and planning it no longer needed.\n**After**: each next step starts a **new session in the same task**,\nwith a fresh conversation (`claude --session-id <new id>`) and the\nstep's model and effort. What a step must know of the earlier ones comes\nfrom the task's documents. The page opens the new session; the session\nof an ended step shows \"Open step N: /skill\" and links to it, and\nopening it again resumes its own conversation.\n\n## Screenshots\n\n| Before | After |\n| --- | --- |\n| <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/02f096eb8747d2667631c1c2aa069b758fb8c070/after-next-before-light.png?raw=true\"\nwidth=\"420\"> | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/02f096eb8747d2667631c1c2aa069b758fb8c070/after-next-after-light.png?raw=true\"\nwidth=\"420\"> |\n| <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/02f096eb8747d2667631c1c2aa069b758fb8c070/first-session-before-light.png?raw=true\"\nwidth=\"420\"> | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/02f096eb8747d2667631c1c2aa069b758fb8c070/first-session-after-light.png?raw=true\"\nwidth=\"420\"> |\n\n<sub>Row 1: the page after Next step: one session moved to step 2, now a\nnew `/implement …` session at \"Step 2 of 3\". Row 2: the session of step\n1 after the step moved on: now \"Step 1 of 3\", off, with the link to step\n2's session and no Next step.</sub>\n\n<details><summary>Dark theme</summary>\n\n| Before | After |\n| --- | --- |\n| <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/02f096eb8747d2667631c1c2aa069b758fb8c070/after-next-before-dark.png?raw=true\"\nwidth=\"420\"> | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/02f096eb8747d2667631c1c2aa069b758fb8c070/after-next-after-dark.png?raw=true\"\nwidth=\"420\"> |\n| <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/02f096eb8747d2667631c1c2aa069b758fb8c070/first-session-before-dark.png?raw=true\"\nwidth=\"420\"> | <img\nsrc=\"https://github.com/verdikt-sh/verdikt/blob/02f096eb8747d2667631c1c2aa069b758fb8c070/first-session-after-dark.png?raw=true\"\nwidth=\"420\"> |\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 9 files, ~360 lines, top to bottom.** The domain rule first,\nthen the service that applies it, the session side, the page, and the\nADR. Tests and plumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`core/…/flow/domain/flow-run/flow-run.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-a3f8d3b97594dd705e3296d9831b450e3ee58def4f454697b9493e802f0a645f)**\n| +57 −25 | `advance` / `signalDone` hand over to a new run; `takeBack`;\n`catchUp` gone |\n| 🟡 |\n**[`core/…/flow/flow.service.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-232ac292eb8fe47559a703361ec1c4e19b6fd63562b32100651329e62da2913c)**\n| +79 −25 | saves both runs, then starts the step session; takes back on\nfailure and at boot |\n| 🟡 |\n**[`core/…/session/session.service.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-185857c2f4bde070fc3a32312fcedf698847a8b4ce6877a2729e2631fbde7766)**\n| +28 −27 | `startStep` creates a session in the same task, turns the\nold one off |\n| 🟡 |\n**[`core/…/session/domain/session/session.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-246e87d89b00e08aa30605ea9d1b3b7c88de3e52ec90eeb876caeff9c5f26f36)**\n| +3 −7 | a step session that never started waits for its step start |\n| 🟡 |\n**[`web/…/task-work/components/flow-strip.tsx`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-d4588bea08dd2e07c65cd5f9f326f382154ee5eb7261fc561f9f8500c7365697)**\n| +64 −4 | opens the next session; \"Open step N\" link on a handed-over\nstep |\n| 🟡 |\n**[`web/…/task-work/session-work.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-435ededf0959ac8d45c5f3bd09cde7bba202fe7765f8006cd222fea262b38943)**\n| +5 −1 | passes the navigation to the strip |\n| 🟡 |\n**[`web/api/flow.mutations.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-e3a2f797cb0b38c7e2fedf8d7bc7a17acc1ea9f06826570c08b09d8ee6cd426a)**\n| +7 −2 | Next step refreshes the task list before the run |\n| 🟡 |\n**[`web/api/flow.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-68bf5611873d50a14fefefc7b11bdc23b052a255cae9edf2c97911bf6ae516ce)**\n| +4 −0 | a run change refreshes the task list first |\n| 🟢 |\n**[`docs/adr/0175-each-flow-step-starts-a-new-session-with-a-fresh-conversation.md`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-ffe8cf2e76fbcc25b581b86b14d1e5f4489e9c3c2b8da9c49d318ff21e4aec2e)**\n| +19 −0 | the decision, and what it replaces in ADR-0160 and ADR-0161 |\n\n<sub>`core/` is `packages/core/src/modules/`, `web/` is `apps/web/src/`\n· 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 8 files, +456 −229</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`apps/desktop/e2e/flow-session.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-054139b539e62bd8f9d168c2e0a2ff0c3ae988cdc5b309fb23ca9cb0baed3f25)\n| +29 −5 | step 2 starts `claude --session-id <new id>`, not `--resume`,\nin a new session the page opens (red on `main`) |\n| 🟡 |\n[`core/…/flow/flow.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-77ee878f1bd786c27b75651bbc286dfaea40a779fece381e5b2cb6a9a84e7f18)\n| +211 −145 | hand-over, a Next asked twice, a marker after a click, a\nfailed creation taken back, the boot take-back |\n| 🟡 |\n[`core/…/session/session.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-00edbadf70a4b7ff75afe3357424f7a20829faab168993c1c267ebfb795db058)\n| +77 −49 | the new session's task, model, effort, modes and first\nstart; the old one turned off |\n| 🟡 |\n[`core/…/flow/database/flow-run/flow-run.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-c813fb472719f0144d2d82114c9481331b4766c9a1a5858bc4c97e46943dacb5)\n| +26 −4 | `next_session_id` round-trips; both runs saved together |\n| 🟡 |\n[`packages/host/src/rpc/flow.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-fbc66c4e1aeab49be7904cc83350b71986dadff6ca01f9fe104a2d18984f7b6b)\n| +25 −4 | the run's `nextSessionId` reaches the client |\n| 🟡 |\n[`web/…/task-work/components/flow-strip.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-bc0997fbfc0b7ab8eabe6a232d14232dcffbfcccc2e4eacc0e735f2fbd298ed1)\n| +86 −22 | navigation on hand-over only; the link and no Next step on a\nhanded-over step |\n| 🟡 |\n[`web/api/flow.queries.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-5b7f72ecc024579345aa0e4833971ffaa8b9537cbbd6de0ace5d762b2bf04ee7)\n| +1 −0 | fixture field |\n| 🟡 |\n[`web/…/task-work/components/session-work.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-91ab45be94d3c82baad83dce0acc16220d5c695746e4513966271b3d944926ff)\n| +1 −0 | fixture field |\n\n</details>\n\n<details><summary>Plumbing: 12 files, +31 −8</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`packages/db/src/sqlite/migrations/0049-add-flow-run-next-session.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-25cf0df6f01b7099f673ee4f7ada167ff087960b0ec0d7d79ab79db8913e8c86)\n| +8 −0 | nullable `next_session_id` on `flow_run` |\n| 🟡 |\n[`packages/db/src/sqlite/sqlite.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-4116f450940c286ba8fc85e3530c842e670eae5fe62f2668fa63460d3c9c5cf7)\n| +2 −0 | registers 0049 |\n| 🟡 |\n[`packages/db/src/sqlite/tables/flow-run.table.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-4010c2f992fe432728ea3b25cc772959ed39890ed1fbad8fbd129a7305a60e0a)\n| +2 −0 | the column's type |\n| 🟡 |\n[`core/…/flow/database/flow-run/flow-run.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-5c67160b4a6eafb916ddb76555d6003f49c44429d36793f364699a57e641aded)\n| +1 −0 | writes the column |\n| 🟡 |\n[`core/…/flow/mappers/flow-run.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-57b9e4d12ae03a9f8ec282fc427af6aed43908160b07a4e323e96abbb9b99556)\n| +2 −0 | maps the column |\n| 🟡 |\n[`core/…/flow/queries/get-flow-run/get-flow-run.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-f9a1ac7640031f152106a8c281f1ae3104e88522812e0116717ea5fc23c8e0d1)\n| +1 −0 | `nextSessionId` |\n| 🟡 |\n[`packages/host/src/rpc/mappers/flow.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-3879bec52ec2c095931001d5244517c1d06550d63fb29a5ec3c9bdae03e194d9)\n| +2 −0 | `nextSessionId` |\n| 🟡 |\n[`packages/sdk/src/flow.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-f5d943257dee417484b3db3d9d8fd546a82ec01e072de3569dc5572dcd6cb9f4)\n| +1 −0 | `nextSessionId: string \\| null` on the flow run |\n| 🟡 |\n[`core/…/flow/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-d9d095d7b0d4045687a764f258f919ac307411c92def53429f95014bf09fa7b7)\n| +7 −3 | Flow, Flow run, Hand-over |\n| 🟡 |\n[`core/…/session/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-055bca0fd84dd436528238fa14556c6197f0df553e0a78b7d278e9c3bcc1002f)\n| +2 −2 | Step start |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +1 −1 | Session → Flow edge cites ADR-0175 |\n| 🟡 |\n[`docs/flows.md`](https://github.com/verdikt-sh/verdikt/pull/246/files#diff-afd200068dd3e2c22798c32283dce6c85700d2cd9da9e7a1406afeb147fc0dbc)\n| +2 −2 | one session per step, fresh conversation |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| Flow run (`flow-run.aggregate.ts`) | one run per flow, its `stepIndex`\nmoving forward in place; `advance(fromStep, at): boolean`,\n`catchUp(startedStep, at)` | one run per step session;\n`advance(fromStep, { sessionId, at }): FlowRunAggregate \\| null` records\nthe next session and returns the next step's run; `catchUp` gone |\n| Hand-over (`flow-run.aggregate.ts`) | — | `nextSessionId: string \\|\nnull`, `isHandedOver()`; a run handed over advances no further;\n`takeBack(nextSessionId, at)` undoes it |\n| Step start (`session.aggregate.ts`) | `prepareStep(step, at): boolean`\non the same session, refused for the step it already holds |\n`prepareStep(step, at): void` on the new session; `waitsForStepStart()`\nalso true for a step session that never started |\n\n```mermaid\nstateDiagram-v2\n  [*] --> Playing: run recorded\n  Playing --> HandedOver: Next / marker\n  HandedOver --> Playing: take back\n  Playing --> [*]: last step done\n  HandedOver --> [*]\n```\n\n## Glossary\n\n- **Hand-over** (`flow/GLOSSARY.md`): The moment a flow run gives way to\nthe session of the next step; a run handed over moves no further, and\nits session links to the next one. | `git grep -i 'hand-over'\norigin/main` finds nothing: the term is new. Chosen over \"handoff\" (the\nAvoid line) because the glossary's verbs are \"hands over\" and\nHumanLayer's RPI docs say \"handing off\" for the same moment between\nphases.\n- **Flow run** (`flow/GLOSSARY.md`): One step of a flow as one session\nplays it, from the flow as it was launched, until it hands over to the\nnext step's session. | Moved from \"one run of a flow in one session\".\n- **Step start** (`session/GLOSSARY.md`): The move of a flow to its next\nstep, as a new session of the same task with a fresh conversation and\nthe step's model, effort, pending prompt and step instruction. | Moved\nfrom \"the same session resumed\".\n\n## Technical decisions\n\n- **A new session per step, in the same task**, created by\n`SessionService.startStep` from the previous session (task, permission\nmode and fast mode carried over; model, effort, prompt and step\ninstruction from the step). *Set aside*: a new task per step, which\nwould split one piece of work across the sidebar.\n- **The new session's first start is a real first start**\n(`--session-id`, never `--resume`): nothing of the earlier steps'\ntranscript is passed. What a step needs lives in the task's documents,\nas the issue asks. *Set aside*: passing a summary of the previous step,\nwhich the issue does not ask for and the task documents already hold.\n- **One `flow_run` row per step session, linked by a nullable\n`next_session_id`** (migration 0049, additive). *Set aside*: a mapping\ntable, or a list of sessions in the run's JSON, both heavier for a\none-to-one link.\n- **The runs are saved before the session is created**, as ADR-0160\nalready did for the first run; if creation fails, the next run is\ndeleted and the hand-over cleared, and the creation's error is the one\nreported. *Set aside*: creating the session first, which can leave a\nsession without its run.\n- **A run handed over to a session that does not exist is taken back at\nstart-up** (`FlowService.onApplicationBootstrap`), so a crash between\nthe save and the creation leaves Next step usable. A failure of that\nrepair is logged and does not block start-up.\n- **Only a run not yet handed over advances, and only from its own\nstep**: a Next step asked twice, or a step-done marker read after a\nclick, starts one session only. This replaces `catchUp`, which no longer\nhas anything to catch up with.\n- **The previous session is turned off after the new one is created**; a\nfailure there is logged and does not undo the step. Opening it again\nresumes its own conversation, which is how a failed step is fixed (the\nweak spot the issue points at).\n- **The page follows the flow**: the strip opens the new session when\nits run gains a next session, after the task list holds it (the task\nlist is refreshed before the run in both the Next step mutation and the\nrun stream). An ended step's session shows \"Open step N: /skill\" instead\nof Next step.\n- **A step session that never started waits for its step start**\n(`stepIndex > 0` in `waitsForStepStart`), so the page starts it even\nwhen it shows another session, as before.\n- **Every step still receives the flow's argument.** The issue notes it\nas related; giving a step its own text is a change of the flow file's\nformat and is left out.\n- **ADR-0175 replaces named sections of ADR-0160 and ADR-0161, which\nstay accepted** for the rest (first start, one skill per start, run\nrecorded before its session, advance from the named step), as\n`docs/agents/domain.md` asks: an accepted decision is not edited.\n- **Places this change reaches, and how each is covered**: flow\naggregate and service (unit specs), session aggregate and service (unit\nspecs), `flow_run` table and repository (repository spec on SQLite), sdk\ncontract and host mapper (router spec), web queries, mutation and strip\n(component specs), the running app (e2e `flow-session.spec.ts`, red on\n`main` with `Expected \"--session-id\", received \"--resume\"`, green here;\n`flows.spec.ts` green), glossaries, map, `docs/flows.md` and the ADR\n(updated). The server and the sync are not reached: flow runs are local.\n- **The migration is `0049`, which #153 also uses.**\n`verdikt-db(migration-list-is-ordered)` requires the list to count from\n`0001` with no gap, so `0049` is the only number valid on top of `main`;\nwhichever of the two PRs merges second renumbers its migration.\n- **Left as judgement calls after the review**: the take-back is shared\nby the creation failure and the boot repair but each keeps its own error\nlogging; `startStep` stays in the session module since it builds a\nsession; the order of cache updates the navigation relies on is pinned\nby the strip specs, not by a type.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] `pnpm test:e2e:all --filter=desktop -- e2e/flows.spec.ts\ne2e/flow-session.spec.ts` passes (5 tests).\n- [x] Checked in the app (isolated e2e instance): a three-step flow\nleaves three sessions; after a relaunch, step 1's session shows its\nlink, step 2 does not start by itself, Next then reaches Done; a long\nskill name fits the strip.\n- [x] The docs this change makes wrong are updated: both glossaries,\n`GLOSSARY-MAP.md`, `docs/flows.md`, ADR-0175.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-07T23:14:01+01:00",
+          "tree_id": "4641a635420cf157fd5932832e0971d0b65efe69",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/3d2a6408ff0d7ef4e4588ae8bfa3999756fb0082"
+        },
+        "date": 1796682748781,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20924,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267560,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 513.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 300,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 106,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 367.4000000000233,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.19358299999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1507.014541,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 281.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 205.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 230.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 27.858500000000276,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.22124999999999773,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.7424159999999915,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.2233339999999941,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.383624999999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.606333000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.3873749999999916,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7194170000000213,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.22079199999998878,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.9262090000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 3.77445800000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9822910000000036,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.611457999999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.7203330000000108,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.3648330000000044,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.259332999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.5320420000000183,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3007910000000038,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 45.90025000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 118.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 7,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 112,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 406,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 256.1000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 85.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 43.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 64.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 70,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 156.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.2426400000000015,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 283.470703125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 3.599999999976717,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.6999999999534339,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 4.900000000139698,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 42.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 268,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 484,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 456.377023,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
