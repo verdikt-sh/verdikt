@@ -742,7 +742,7 @@ describe("DocumentService's worktree files", () => {
     });
   });
 
-  it("keeps the stream of a task turned off open, and sends the list again once it is on", async () => {
+  it("keeps the stream of a task turned off open, and sends its list again only when it changes", async () => {
     await bed.createTask({ index: 1, title: "Fix the login" });
     bed.files.plant(bed.worktreeOf(SLUG), ["a.ts"]);
     const changes = openFiles();
@@ -750,28 +750,27 @@ describe("DocumentService's worktree files", () => {
 
     await bed.turnTask({ index: 1, state: "off" });
     await bed.turnTask({ index: 1, state: "on" });
-    const again = await next(changes);
+    await bed.turnTask({ index: 1, state: "off" });
+    bed.files.plant(bed.worktreeOf(SLUG), ["a.ts", "b.ts"]);
+    await bed.documents.rescan(TASK_ID);
+    const changed = await next(changes);
 
-    expect(again.files).toEqual(["a.ts"]);
-    expect(again.next).toBeGreaterThan(first.next);
+    expect(changed.files).toEqual(["a.ts", "b.ts"]);
+    expect(changed.next).toBeGreaterThan(first.next);
   });
 
-  it("neither scans nor sends the list to a stream opened on a task turned off, until it is on", async () => {
+  it("scans and sends the list to a stream opened on a task that is off, and once its worktree becomes ready", async () => {
     await bed.createTask({ index: 1, title: "Fix the login" });
     bed.files.plant(bed.worktreeOf(SLUG), ["a.ts"]);
     await bed.turnTask({ index: 1, state: "off" });
     const changes = openFiles();
-    const waiting = next(changes);
 
-    await bed.documents.rescan(TASK_ID);
+    expect((await next(changes)).files).toEqual(["a.ts"]);
+    bed.files.plant(bed.worktreeOf(SLUG), ["a.ts", "b.ts"]);
     bed.events.publish(
       new WorktreeReadyEvent(TASK_ID, "/code/platform", bed.worktreeOf(SLUG)),
     );
-    await bed.settled();
-    expect(bed.files.calls).toEqual([]);
-    await bed.turnTask({ index: 1, state: "on" });
-
-    expect((await waiting).files).toEqual(["a.ts"]);
+    expect((await next(changes)).files).toEqual(["a.ts", "b.ts"]);
   });
 
   it("ends the stream as soon as its viewer leaves", async () => {

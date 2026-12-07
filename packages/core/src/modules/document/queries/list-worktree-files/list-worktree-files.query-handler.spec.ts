@@ -1,7 +1,7 @@
 import { ListWorktreeFilesQuery } from "@repo/core/modules/document/queries/list-worktree-files/list-worktree-files.query";
 import { ListWorktreeFilesQueryHandler } from "@repo/core/modules/document/queries/list-worktree-files/list-worktree-files.query-handler";
 import { WorktreeFileListService } from "@repo/core/modules/document/services/worktree-file-list/worktree-file-list.service";
-import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   bootDocuments,
   type DocumentBed,
@@ -128,40 +128,36 @@ describe("ListWorktreeFilesQueryHandler", () => {
     expect(bed.files.calls).toEqual([]);
   });
 
-  it("forgets the list of a task turned off, and scans it again once it is on", async () => {
+  it("lists the files of a task that is off, as when it is on", async () => {
     await bed.createTask({ index: 1, title: "Fix the login" });
-    bed.files.plant(bed.worktreeOf(SLUG), ["a.ts"]);
-    await list();
-
+    bed.files.plant(bed.worktreeOf(SLUG), ["package.json", "src/a.ts"]);
     await bed.turnTask({ index: 1, state: "off" });
-    bed.files.plant(bed.worktreeOf(SLUG), ["b.ts"]);
-    await bed.turnTask({ index: 1, state: "on" });
 
-    expect((await list()).files).toEqual(["b.ts"]);
-  });
-
-  it("neither scans nor answers a list for a task turned off", async () => {
-    await bed.createTask({ index: 1, title: "Fix the login" });
-    bed.files.plant(bed.worktreeOf(SLUG), ["a.ts"]);
-    await list();
-    await bed.turnTask({ index: 1, state: "off" });
-    const scans = callsOf(TASK_ID);
-
-    await expect(list()).resolves.toEqual({
-      files: [],
+    await expect(list()).resolves.toMatchObject({
+      files: ["package.json", "src/a.ts"],
       truncated: false,
-      next: 0,
     });
-    await bed.documents.rescan(TASK_ID);
-    bed.events.publish(
-      new WorktreeReadyEvent(TASK_ID, "/code/platform", bed.worktreeOf(SLUG)),
-    );
-    await bed.settled();
-
-    expect(callsOf(TASK_ID)).toBe(scans);
   });
 
-  it("keeps no list a scan brings back after its task was turned off", async () => {
+  it("keeps the list of a task turned off, and scans it again on demand and on a rescan", async () => {
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    bed.files.plant(bed.worktreeOf(SLUG), ["a.ts"]);
+    const first = await list();
+
+    await bed.turnTask({ index: 1, state: "off" });
+    bed.files.plant(bed.worktreeOf(SLUG), ["a.ts", "b.ts"]);
+    const kept = await list();
+    await bed.settled();
+    const scanned = await list();
+    bed.files.plant(bed.worktreeOf(SLUG), ["a.ts", "b.ts", "c.ts"]);
+    await bed.documents.rescan(TASK_ID);
+
+    expect(kept).toEqual(first);
+    expect(scanned.files).toEqual(["a.ts", "b.ts"]);
+    expect((await list()).files).toEqual(["a.ts", "b.ts", "c.ts"]);
+  });
+
+  it("keeps the list a scan brings back after its task was turned off", async () => {
     await bed.createTask({ index: 1, title: "Fix the login" });
     bed.files.plant(bed.worktreeOf(SLUG), ["a.ts"]);
     const release = bed.files.hold();
@@ -173,17 +169,24 @@ describe("ListWorktreeFilesQueryHandler", () => {
     await bed.turnTask({ index: 1, state: "off" });
     release();
 
-    await expect(first).resolves.toEqual({
-      files: [],
-      truncated: false,
-      next: 0,
-    });
-    await expect(list()).resolves.toEqual({
-      files: [],
-      truncated: false,
-      next: 0,
-    });
-    expect(callsOf(TASK_ID)).toBe(1);
+    await expect(first).resolves.toMatchObject({ files: ["a.ts"] });
+    await expect(list()).resolves.toMatchObject({ files: ["a.ts"] });
+  });
+
+  it("lists nothing once the worktree of a listed task is gone, as after an archive", async () => {
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    bed.files.plant(bed.worktreeOf(SLUG), ["a.ts"]);
+    const first = await list();
+    const worktrees = bed.module.get(WorktreeService);
+    vi.spyOn(worktrees, "listFiles").mockResolvedValue(null);
+    vi.spyOn(worktrees, "placeOf").mockResolvedValue(null);
+
+    await bed.turnTask({ index: 1, state: "off" });
+    await bed.documents.rescan(TASK_ID);
+    const gone = await list();
+
+    expect(gone.files).toEqual([]);
+    expect(gone.next).toBeGreaterThan(first.next);
   });
 
   it("keeps the lists of eight tasks nobody looks at, and forgets the oldest", async () => {

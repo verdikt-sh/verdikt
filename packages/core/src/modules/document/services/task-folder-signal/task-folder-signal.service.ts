@@ -6,8 +6,11 @@ import {
   TaskService,
 } from "@repo/core/modules/task/task.service";
 
-export interface TaskFolderSignalHandler {
+export interface TaskRescanHandler {
   rescan(taskId: string): Promise<void>;
+}
+
+export interface TaskFolderSignalHandler extends TaskRescanHandler {
   turnOff(taskId: string): Promise<void>;
 }
 
@@ -18,6 +21,7 @@ interface StateCheck {
 @Injectable()
 export class TaskFolderSignalService implements BeforeApplicationShutdown {
   private readonly handlers: TaskFolderSignalHandler[] = [];
+  private readonly anyStateHandlers: TaskRescanHandler[] = [];
   private readonly checks = new Map<string, Set<StateCheck>>();
   private readonly behind = new Set<Promise<void>>();
   private closing = false;
@@ -34,6 +38,10 @@ export class TaskFolderSignalService implements BeforeApplicationShutdown {
     this.handlers.push(handler);
   }
 
+  public handleOnAndOff(handler: TaskRescanHandler): void {
+    this.anyStateHandlers.push(handler);
+  }
+
   public async whenOn(
     taskId: string,
     work: () => Promise<void>,
@@ -46,10 +54,15 @@ export class TaskFolderSignalService implements BeforeApplicationShutdown {
     }
   }
 
-  public rescan(taskId: string): Promise<void> {
-    return this.whenOn(taskId, async () => {
-      await Promise.all(this.handlers.map((handler) => handler.rescan(taskId)));
-    });
+  public async rescan(taskId: string): Promise<void> {
+    await Promise.all([
+      this.whenOn(taskId, async () => {
+        await Promise.all(
+          this.handlers.map((handler) => handler.rescan(taskId)),
+        );
+      }),
+      ...this.anyStateHandlers.map((handler) => handler.rescan(taskId)),
+    ]);
   }
 
   public runBehind(work: () => Promise<void>): void {
