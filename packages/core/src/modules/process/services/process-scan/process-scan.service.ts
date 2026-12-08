@@ -10,6 +10,10 @@ import {
   PROCESS_PORT,
   type ProcessPort,
 } from "@repo/core/modules/process/adapters/process/process.port";
+import type {
+  ProcessRecord,
+  ProcessSnapshot,
+} from "@repo/core/modules/process/services/process-launch/process-launch.types";
 import type { ReapOutcome } from "@repo/core/modules/process/services/process-reaper/process-reaper.service";
 
 export interface ScannedProcess {
@@ -52,6 +56,10 @@ export class ProcessScanService {
     return this.logicalTime;
   }
 
+  public markAdopted(record: ProcessRecord): void {
+    record.adoptedAt = this.nextLogicalTime();
+  }
+
   public async scan(
     records: () => Iterable<ScannedProcess>,
   ): Promise<ScanResult> {
@@ -82,6 +90,23 @@ export class ProcessScanService {
       this.logger.warn("process scan failed", { err: error });
       return NOTHING_CHANGED;
     }
+  }
+
+  public async snapshot(
+    records: Iterable<ProcessRecord>,
+  ): Promise<ProcessSnapshot> {
+    const rows = await this.port.readTable();
+    const protection = protectedProcesses(rows, this.port.selfPid());
+    return {
+      rows: rows.filter((row) => !row.isZombie),
+      owned: [...records].map(({ owner, tree }) => ({
+        owner,
+        members: expandTree({ rows, tree, protection }).rows.map((row) => ({
+          pid: row.pid,
+          startedAtSeconds: row.startedAtSeconds,
+        })),
+      })),
+    };
   }
 
   public async readStart({

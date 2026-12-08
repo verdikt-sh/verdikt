@@ -37,6 +37,22 @@ import {
   type FlowRunTable,
 } from "@repo/db/sqlite/tables/flow-run.table";
 import {
+  LOAD_ANNOTATION_COLUMNS,
+  type LoadAnnotationTable,
+} from "@repo/db/sqlite/tables/load-annotation.table";
+import {
+  LOAD_HOUR_COLUMNS,
+  type LoadHourTable,
+} from "@repo/db/sqlite/tables/load-hour.table";
+import {
+  LOAD_MINUTE_COLUMNS,
+  type LoadMinuteTable,
+} from "@repo/db/sqlite/tables/load-minute.table";
+import {
+  LOAD_UPLOAD_COLUMNS,
+  type LoadUploadTable,
+} from "@repo/db/sqlite/tables/load-upload.table";
+import {
   MEMBER_COMMENT_THREAD_COLUMNS,
   type MemberCommentThreadTable,
 } from "@repo/db/sqlite/tables/member-comment-thread.table";
@@ -168,6 +184,10 @@ export interface HostTables {
   notified_comment_cursor: NotifiedCommentCursorTable;
   task_panel: TaskPanelTable;
   flow_run: FlowRunTable;
+  load_minute: LoadMinuteTable;
+  load_hour: LoadHourTable;
+  load_annotation: LoadAnnotationTable;
+  load_upload: LoadUploadTable;
 }
 
 export type SqliteDatabase = SyncedDatabase & HostTables;
@@ -207,4 +227,8 @@ export const SQLITE_COLUMNS = {
   notified_comment_cursor: NOTIFIED_COMMENT_CURSOR_COLUMNS,
   task_panel: TASK_PANEL_COLUMNS,
   flow_run: FLOW_RUN_COLUMNS,
+  load_minute: LOAD_MINUTE_COLUMNS,
+  load_hour: LOAD_HOUR_COLUMNS,
+  load_annotation: LOAD_ANNOTATION_COLUMNS,
+  load_upload: LOAD_UPLOAD_COLUMNS,
 } as const satisfies DatabaseColumns<SqliteDatabase>;

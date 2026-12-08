@@ -3,6 +3,7 @@ import {
   Injectable,
   type OnApplicationBootstrap,
 } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -15,6 +16,7 @@ import {
   SCRIPT_RUN_REPOSITORY,
   type ScriptRunRepositoryPort,
 } from "@repo/core/modules/script/database/script-run/script-run.repository.port";
+import { ScriptRunStartedEvent } from "@repo/core/modules/script/domain/script-run/script-run-started.event";
 import {
   type ScriptRunAggregate,
   scriptRunIdOf,
@@ -64,6 +66,7 @@ export class ScriptRunnerService implements OnApplicationBootstrap {
     @Inject(SCRIPT_RUN_REPOSITORY)
     private readonly runs: ScriptRunRepositoryPort,
     private readonly clock: ClockService,
+    private readonly events: EventBus,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "script" });
@@ -145,6 +148,9 @@ export class ScriptRunnerService implements OnApplicationBootstrap {
           );
         });
       }
+      this.events.publish(
+        new ScriptRunStartedEvent(run.taskId, run.script, trusted.fingerprint),
+      );
       const path = started.environment.PATH ?? null;
       started.exited
         .then((exit) => this.finish(run, { ...scriptExitOf(exit), path }))

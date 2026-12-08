@@ -5,6 +5,7 @@ import {
   SCRIPT_RUN_REPOSITORY,
   type ScriptRunRepositoryPort,
 } from "@repo/core/modules/script/database/script-run/script-run.repository.port";
+import { ScriptRunStartedEvent } from "@repo/core/modules/script/domain/script-run/script-run-started.event";
 import { ScriptRunAggregate } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
 import type { ScriptRunResponseDto } from "@repo/core/modules/script/mappers/script-run.response.dto";
 import { ScriptRunnerService } from "@repo/core/modules/script/services/script-runner/script-runner.service";
@@ -172,6 +173,28 @@ describe("ScriptService", () => {
       ],
       next: 2,
     });
+  });
+
+  it("announces each run it starts with the fingerprint of the bytes it runs", async () => {
+    bed = await bootScripts();
+    const started: ScriptRunStartedEvent[] = [];
+    bed.events.pipe(ofType(ScriptRunStartedEvent)).subscribe((event) => {
+      started.push(event);
+    });
+    bed.scripts.write(bed.launchOf(WORKTREE), LAUNCH);
+    const asked = await startTask();
+    const fingerprint = asked.state.question?.fingerprint ?? "";
+
+    await bed.service.approve({
+      taskId: scriptTaskId(1),
+      script: "launch",
+      fingerprint,
+    });
+
+    expect(fingerprint).not.toBe("");
+    expect(started).toEqual([
+      new ScriptRunStartedEvent(scriptTaskId(1), "launch", fingerprint),
+    ]);
   });
 
   it("asks again, and runs nothing, when the script changed between the question and the answer", async () => {

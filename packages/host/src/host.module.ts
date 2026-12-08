@@ -14,6 +14,8 @@ import { CoreDocumentModule } from "@repo/core/modules/document/document.module"
 import { CoreExportModule } from "@repo/core/modules/export/export.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
+import { loadTimingsOf } from "@repo/core/modules/load/load.config";
+import { CoreLoadModule } from "@repo/core/modules/load/load.module";
 import { CoreLoggingModule } from "@repo/core/modules/logging/logging.module";
 import { CoreNotificationModule } from "@repo/core/modules/notification/notification.module";
 import type { NotifierDelegates } from "@repo/core/modules/notification/notification.service";
@@ -54,6 +56,7 @@ export interface HostModuleOptions {
   testServerFile: string | null;
   testSyncFile?: string | null;
   testReleasesUrl?: string | null;
+  testLoad?: string | null;
   onMigrating?: () => void;
   pickFolder?: () => Promise<string | null>;
   notifier?: NotifierDelegates;
@@ -87,6 +90,7 @@ export class HostModule {
     testServerFile,
     testSyncFile,
     testReleasesUrl,
+    testLoad,
     onMigrating,
     pickFolder,
     notifier,
@@ -148,6 +152,7 @@ export class HostModule {
           notifier: notifier ?? SILENT_NOTIFIER,
         }),
         CoreTaskPanelModule,
+        CoreLoadModule.forRoot({ timings: loadTimingsOf(testLoad ?? null) }),
       ],
     };
   }

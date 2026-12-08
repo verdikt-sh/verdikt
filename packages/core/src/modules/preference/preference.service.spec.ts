@@ -59,6 +59,22 @@ describe("PreferenceService", () => {
     await expect(preferences.get("firstLaunch")).resolves.toBe("done");
   });
 
+  it("shares no load until the member says yes for a membership, and stops sharing once cleared", async () => {
+    const sharing = {
+      organisationId: "0195f0c4-5b7a-7000-8000-000000000001",
+      memberId: "0195f0c4-5b7a-7000-8000-000000000002",
+      since: "2026-11-14T10:00:00.000Z",
+    };
+    await expect(preferences.get("loadSharing")).resolves.toBeNull();
+
+    await preferences.set("loadSharing", sharing);
+    await expect(preferences.get("loadSharing")).resolves.toEqual(sharing);
+
+    await preferences.set("loadSharing", null);
+    await expect(preferences.get("loadSharing")).resolves.toBeNull();
+    await expect(rows()).resolves.toEqual([]);
+  });
+
   it("gives back the theme it was set to", async () => {
     await preferences.set("theme", "dark");
 

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 
 describe("PREFERENCE_CATALOG", () => {
-  it("lists the theme, System by default, the Open in list, empty by default, the first launch, pending by default, the local identity, none until minted, the organisation identity, none until attached, and every notification kind and its sound, on by default", () => {
+  it("lists the theme, System by default, the Open in list, empty by default, the first launch, pending by default, the local identity, none until minted, the organisation identity, none until attached, every notification kind and its sound, on by default, and the load sharing, none until the member says yes", () => {
     expect(PREFERENCE_NAMES).toEqual([
       "theme",
       "openIn",
@@ -24,6 +24,7 @@ describe("PREFERENCE_CATALOG", () => {
       "notifyNeedsYou",
       "notifyComments",
       "notificationSound",
+      "loadSharing",
     ]);
     expect(PREFERENCE_CATALOG.localIdentity.defaultValue).toBeNull();
     expect(PREFERENCE_CATALOG.organisationIdentity.defaultValue).toBeNull();
@@ -34,6 +35,7 @@ describe("PREFERENCE_CATALOG", () => {
     expect(PREFERENCE_CATALOG.notifyNeedsYou.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.notifyComments.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.notificationSound.defaultValue).toBe(true);
+    expect(PREFERENCE_CATALOG.loadSharing.defaultValue).toBeNull();
   });
 
   it("stores a first launch that is done, and refuses any other value", () => {

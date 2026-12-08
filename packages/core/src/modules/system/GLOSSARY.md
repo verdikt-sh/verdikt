@@ -2,7 +2,7 @@
 
 Capability: describes the host the page talks to.
 
-`SystemService` answers `GetHostInfoQuery` with what the page shows about the host, and records how long the host took to boot.
+`SystemService` answers `GetHostInfoQuery` with what the page shows about the host, records how long the host took to boot, and describes the **Machine** it runs on.
 
 ## Language
 
@@ -17,3 +17,7 @@ _Avoid_: startup time, launch time
 **Release channel**:
 The line of builds the running app belongs to: stable, beta, test, or dev for an unpackaged build.
 _Avoid_: flavour, edition, track
+
+**Machine**:
+The kind of computer the host runs on: its chip, its number of cores, its memory and its operating system with its version. It is not the device, the install of the app that signs in to a server.
+_Avoid_: hardware, specs

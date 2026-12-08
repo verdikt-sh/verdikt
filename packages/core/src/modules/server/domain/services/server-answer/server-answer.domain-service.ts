@@ -2,10 +2,14 @@ import { Injectable } from "@nestjs/common";
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import type {
   CommonRefusal,
+  DocumentContent,
   PutConversationChunkRefusal,
+  PutDocumentRefusal,
+  ReadDocumentRefusal,
   SentConversationChunk,
   ServerAnswer,
   SignInRefusal,
+  SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   ServerAppTooOldException,
@@ -29,6 +33,20 @@ export const CONVERSATION_CHUNK_REFUSALS: Refusals<
   "too-large": () => ({ value: "too-large" }),
   conflict: () => ({ value: "conflict" }),
   "store-full": () => ({ value: "store-full" }),
+};
+
+export const PUT_DOCUMENT_REFUSALS: Refusals<boolean, PutDocumentRefusal> = {
+  "hash-mismatch": () => ({ value: false }),
+  "not-text": () => ({ value: false }),
+};
+
+export const READ_DOCUMENT_REFUSALS: Refusals<
+  DocumentContent | null,
+  ReadDocumentRefusal
+> = { "document-gone": () => ({ value: null }) };
+
+export const SIGN_OUT_DEVICE_REFUSALS: Refusals<null, SignOutDeviceRefusal> = {
+  "device-gone": () => ({ value: null }),
 };
 
 export type Failure<Refusal extends string> = Exclude<

@@ -1,0 +1,352 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { EventBus } from "@nestjs/cqrs";
+import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
+import { testDatabaseKind } from "@repo/core/test-utils/database-under-test";
+import {
+  bootLoadUploads,
+  type LoadUploadBed,
+  UPLOAD_REPO,
+  UPLOAD_TASK,
+  writeLoadUploadScript,
+} from "@repo/core/test-utils/load-upload-testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const NOW = new Date("2026-12-07T14:20:00.000Z");
+const HOUR_MS = 3_600_000;
+
+const FIGURES = {
+  minutes: 60,
+  cpu_median: 10,
+  cpu_peak: 40,
+  memory_median: 100,
+  memory_peak: 200,
+};
+
+function hourAt(iso: string) {
+  return new Date(iso);
+}
+
+describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
+  let directory: string;
+  let bed: LoadUploadBed;
+
+  async function hours(
+    rows: {
+      hour: string;
+      subject?: string;
+      subjectId?: string;
+      part?: string;
+    }[],
+  ): Promise<void> {
+    await bed.db
+      .insertInto("load_hour")
+      .values(
+        rows.map(({ hour, subject, subjectId, part }) => ({
+          hour: hourAt(hour),
+          subject: subject ?? "app",
+          subject_id: subjectId ?? "",
+          part: part ?? "all",
+          ...FIGURES,
+        })),
+      )
+      .execute();
+  }
+
+  async function manyHoursOf(hour: string, count: number): Promise<void> {
+    await hours(
+      Array.from({ length: count }, (_, index) => ({
+        hour,
+        subject: "task",
+        subjectId: `task-${String(index).padStart(4, "0")}`,
+        part: "script",
+      })),
+    );
+  }
+
+  function sent(): string[][] {
+    return bed.api.batches.map((batch) =>
+      batch.map((row) => `${row.hour} ${row.subject} ${row.part}`),
+    );
+  }
+
+  async function sentThrough(): Promise<Date[]> {
+    const rows = await bed.db
+      .selectFrom("load_upload")
+      .select("sent_through")
+      .execute();
+    return rows.map((row) => row.sent_through);
+  }
+
+  async function sharing(since = "2026-12-07T10:30:00.000Z"): Promise<void> {
+    await bed.connect();
+    await bed.share(since);
+  }
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), "verdikt-load-upload-"));
+    await writeLoadUploadScript(directory);
+    vi.useFakeTimers({ toFake: ["setInterval"] });
+    bed = await bootLoadUploads(directory);
+    bed.clock.set(NOW);
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    await bed.module.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  describe("sending nothing", () => {
+    beforeEach(async () => {
+      await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
+    });
+
+    it("while the app is used alone", async () => {
+      await bed.settle();
+
+      expect(bed.api.batches).toEqual([]);
+    });
+
+    it("while the member has not said yes to sharing", async () => {
+      await bed.connect();
+
+      await bed.settle();
+
+      expect(bed.api.batches).toEqual([]);
+    });
+
+    it.each([
+      [
+        "organisation",
+        { organisationId: "0190a3c2-7b1e-7c00-8000-00000000f001" },
+      ],
+      ["member", { memberId: "0190a3c2-7b1e-7c00-8000-00000000f002" }],
+    ])("while the yes names another %s", async (_, other) => {
+      await bed.connect();
+      const membership = await bed.server.membership();
+      if (membership === null) {
+        throw new Error("the bed is not a member");
+      }
+      await bed.preferences.set("loadSharing", {
+        ...membership,
+        ...other,
+        since: "2026-12-07T10:30:00.000Z",
+      });
+
+      await bed.settle();
+
+      expect(bed.api.batches).toEqual([]);
+    });
+
+    it("to a server that does not offer the load", async () => {
+      await writeLoadUploadScript(directory, { features: [] });
+      await sharing();
+
+      await bed.settle();
+
+      expect(bed.api.batches).toEqual([]);
+    });
+
+    it("to a server out of reach", async () => {
+      await sharing();
+      await writeLoadUploadScript(directory, { answers: "unreachable" });
+      await bed.server.check();
+
+      await bed.settle();
+
+      expect(bed.api.batches).toEqual([]);
+    });
+  });
+
+  it("sends the finished hours after the yes, and neither an earlier hour nor the current one", async () => {
+    await hours([
+      { hour: "2026-12-07T10:00:00.000Z" },
+      { hour: "2026-12-07T11:00:00.000Z" },
+      {
+        hour: "2026-12-07T12:00:00.000Z",
+        subject: "repo",
+        subjectId: UPLOAD_REPO,
+      },
+      { hour: "2026-12-07T13:00:00.000Z" },
+      { hour: "2026-12-07T14:00:00.000Z" },
+    ]);
+    await sharing();
+
+    await bed.settle();
+
+    expect(sent()).toEqual([
+      [
+        "2026-12-07T11:00:00.000Z app all",
+        "2026-12-07T12:00:00.000Z repo all",
+        "2026-12-07T13:00:00.000Z app all",
+      ],
+    ]);
+    expect(bed.api.batches[0]?.[1]).toMatchObject({
+      repoName: "shop",
+      repoRemote: "github.com/acme/shop",
+      machine: { chip: "Fake M1" },
+    });
+    expect(await sentThrough()).toEqual([hourAt("2026-12-07T13:00:00.000Z")]);
+  });
+
+  it("names a task's repo through the repo of the same name, with the version in effect and what changed that hour", async () => {
+    await hours([
+      {
+        hour: "2026-12-07T12:00:00.000Z",
+        subject: "task",
+        subjectId: UPLOAD_TASK,
+        part: "script",
+      },
+    ]);
+    await bed.db
+      .insertInto("load_annotation")
+      .values(
+        [
+          ["01", "2026-12-07T08:00:00.000Z", null, "version", "0.4.0"],
+          ["02", "2026-12-07T09:00:00.000Z", null, "version", "0.5.0"],
+          ["03", "2026-12-07T09:10:00.000Z", UPLOAD_TASK, "commit", "aaa111"],
+          ["04", "2026-12-07T12:10:00.000Z", UPLOAD_TASK, "commit", "bbb222"],
+          ["05", "2026-12-07T13:10:00.000Z", UPLOAD_TASK, "commit", "ccc333"],
+        ].map(([id, at, taskId, kind, value]) => ({
+          id: id ?? "",
+          at: new Date(at ?? ""),
+          task_id: taskId ?? null,
+          kind: kind ?? "",
+          value: value ?? "",
+        })),
+      )
+      .execute();
+    await sharing();
+
+    await bed.settle();
+
+    expect(bed.api.batches[0]?.[0]).toMatchObject({
+      taskId: UPLOAD_TASK,
+      repoName: "shop",
+      versions: ["0.5.0"],
+      commits: ["aaa111", "bbb222"],
+    });
+  });
+
+  it("sends only what came since the last stored batch", async () => {
+    await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
+    await sharing();
+    await bed.settle();
+    bed.clock.set(new Date(NOW.getTime() + HOUR_MS));
+    await hours([{ hour: "2026-12-07T14:00:00.000Z" }]);
+
+    await bed.settle();
+
+    expect(sent()).toEqual([
+      ["2026-12-07T12:00:00.000Z app all"],
+      ["2026-12-07T14:00:00.000Z app all"],
+    ]);
+  });
+
+  it("sends nothing of the hours between a no and a new yes", async () => {
+    await hours([{ hour: "2026-12-07T11:00:00.000Z" }]);
+    await sharing();
+    await bed.settle();
+    await bed.preferences.set("loadSharing", null);
+    bed.clock.set(new Date(NOW.getTime() + HOUR_MS));
+    await hours([
+      { hour: "2026-12-07T12:00:00.000Z" },
+      { hour: "2026-12-07T13:00:00.000Z" },
+      { hour: "2026-12-07T14:00:00.000Z" },
+    ]);
+    await bed.settle();
+
+    await bed.share("2026-12-07T12:30:00.000Z");
+    await bed.settle();
+
+    expect(sent()).toEqual([
+      ["2026-12-07T11:00:00.000Z app all"],
+      ["2026-12-07T13:00:00.000Z app all", "2026-12-07T14:00:00.000Z app all"],
+    ]);
+  });
+
+  it("keeps its place when a batch is not stored, and sends it again the next time", async () => {
+    await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
+    await sharing();
+    const { api } = bed;
+    api.failing = { ok: false, failure: "unreachable" };
+    await bed.settle();
+    api.failing = null;
+    await bed.server.check();
+
+    await bed.settle();
+
+    expect(sent()).toEqual([
+      ["2026-12-07T12:00:00.000Z app all"],
+      ["2026-12-07T12:00:00.000Z app all"],
+    ]);
+    expect(await sentThrough()).toEqual([hourAt("2026-12-07T12:00:00.000Z")]);
+  });
+
+  it("sends at most 500 rows a call and never splits an hour across a stored position", async () => {
+    await manyHoursOf("2026-12-07T11:00:00.000Z", 300);
+    await manyHoursOf("2026-12-07T12:00:00.000Z", 300);
+    await manyHoursOf("2026-12-07T13:00:00.000Z", 501);
+    await sharing();
+
+    await bed.settle();
+
+    expect(bed.api.batches.map((batch) => batch.length)).toEqual([
+      300, 300, 500, 1,
+    ]);
+    expect(await sentThrough()).toEqual([hourAt("2026-12-07T13:00:00.000Z")]);
+  });
+
+  it("gives a repo's hour the commit of a task whose row goes in the next call of the same hour", async () => {
+    const hour = "2026-12-07T12:00:00.000Z";
+    await hours([
+      { hour, subject: "repo", subjectId: UPLOAD_REPO },
+      ...Array.from({ length: 499 }, (_, index) => ({
+        hour,
+        subject: "task",
+        subjectId: `0000-${String(index).padStart(4, "0")}`,
+      })),
+      { hour, subject: "task", subjectId: UPLOAD_TASK },
+    ]);
+    await bed.db
+      .insertInto("load_annotation")
+      .values({
+        id: "01",
+        at: new Date("2026-12-07T12:10:00.000Z"),
+        task_id: UPLOAD_TASK,
+        kind: "commit",
+        value: "bbb222 feat/cart",
+      })
+      .execute();
+    await sharing();
+
+    await bed.settle();
+
+    expect(bed.api.batches.map((batch) => batch.length)).toEqual([500, 1]);
+    expect(bed.api.batches[0]?.[0]).toMatchObject({
+      subject: "repo",
+      commits: ["bbb222"],
+    });
+  });
+
+  it("sends on its own every hour", async () => {
+    await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
+    await sharing();
+
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+
+    await expect.poll(sent).toEqual([["2026-12-07T12:00:00.000Z app all"]]);
+  });
+
+  it("sends once the link to the server changes", async () => {
+    await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
+    await sharing();
+
+    bed.module.get(EventBus).publish(new ServerStateChangedEvent(true));
+
+    await expect.poll(sent).toEqual([["2026-12-07T12:00:00.000Z app all"]]);
+  });
+});

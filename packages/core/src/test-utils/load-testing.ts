@@ -1,0 +1,187 @@
+import { type DynamicModule, Module } from "@nestjs/common";
+import { CqrsModule, EventBus } from "@nestjs/cqrs";
+import type { TestingModule } from "@nestjs/testing";
+import type { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
+import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
+import type { FlowRunView } from "@repo/core/modules/flow/flow.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { GitService } from "@repo/core/modules/git/git.service";
+import { CONTAINER_PORT } from "@repo/core/modules/load/adapters/container/container.port";
+import { FakeContainerAdapter } from "@repo/core/modules/load/adapters/container/fake-container.adapter";
+import { FakeProcessUsageAdapter } from "@repo/core/modules/load/adapters/process-usage/fake-process-usage.adapter";
+import { PROCESS_USAGE_PORT } from "@repo/core/modules/load/adapters/process-usage/process-usage.port";
+import {
+  LOAD_DB,
+  type LoadDb,
+} from "@repo/core/modules/load/database/load.tables";
+import type { LoadContext } from "@repo/core/modules/load/domain/services/load-group/load-group.domain-service";
+import type {
+  LoadRetention,
+  LoadTimings,
+} from "@repo/core/modules/load/load.config";
+import { loadProviders } from "@repo/core/modules/load/load.module";
+import { LoadAnnotationService } from "@repo/core/modules/load/services/load-annotation/load-annotation.service";
+import { LoadContextService } from "@repo/core/modules/load/services/load-context/load-context.service";
+import { LoadHistoryService } from "@repo/core/modules/load/services/load-history/load-history.service";
+import { LoadSamplerService } from "@repo/core/modules/load/services/load-sampler/load-sampler.service";
+import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
+import {
+  ProcessService,
+  type ProcessSnapshot,
+} from "@repo/core/modules/process/process.service";
+import { FakeSystemAdapter } from "@repo/core/modules/system/adapters/system/fake-system.adapter";
+import { SystemService } from "@repo/core/modules/system/system.service";
+import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
+import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
+
+export const LOAD_APP_ROOT = 100;
+
+export class FakeSnapshots {
+  public current: ProcessSnapshot = { rows: [], owned: [] };
+  public reads = 0;
+  private gate: Promise<void> | null = null;
+
+  public hold(): () => void {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    this.gate = promise;
+    return () => {
+      this.gate = null;
+      resolve(undefined);
+    };
+  }
+
+  public async snapshot(): Promise<ProcessSnapshot> {
+    this.reads += 1;
+    await this.gate;
+    return this.current;
+  }
+}
+
+export class FakeLoadContext {
+  public current: LoadContext = {
+    tasks: [],
+    sessionTask: new Map(),
+    appRootPid: LOAD_APP_ROOT,
+  };
+
+  public refreshes = 0;
+  private failure: Error | null = null;
+
+  public failWith(failure: Error | null): void {
+    this.failure = failure;
+  }
+
+  public currentContext(): Promise<LoadContext> {
+    return this.failure === null
+      ? Promise.resolve(this.current)
+      : Promise.reject(this.failure);
+  }
+
+  public refresh(): Promise<LoadContext> {
+    this.refreshes += 1;
+    return Promise.resolve(this.current);
+  }
+}
+
+export class FakeLoadSources {
+  public readonly heads = new Map<string, string>();
+  public readonly flows = new Map<string, FlowRunView>();
+
+  public head(path: string): Promise<string | null> {
+    return Promise.resolve(this.heads.get(path) ?? null);
+  }
+
+  public run(sessionId: string): Promise<FlowRunView | null> {
+    return Promise.resolve(this.flows.get(sessionId) ?? null);
+  }
+}
+
+export interface LoadBed {
+  module: TestingModule;
+  logger: FakeLoggerAdapter;
+  clock: FakeClockAdapter;
+  usage: FakeProcessUsageAdapter;
+  containers: FakeContainerAdapter;
+  sources: FakeLoadSources;
+  system: FakeSystemAdapter;
+  snapshots: FakeSnapshots;
+  context: FakeLoadContext;
+  sampler: LoadSamplerService;
+  history: LoadHistoryService;
+  annotations: LoadAnnotationService;
+  events: EventBus;
+  db: LoadDb;
+}
+
+@Module({})
+class LoadTestingModule {
+  public static with(options: {
+    timings?: Partial<LoadTimings>;
+    retention?: Partial<LoadRetention>;
+    snapshots: FakeSnapshots;
+    sources: FakeLoadSources;
+    system: FakeSystemAdapter;
+  }): DynamicModule {
+    return {
+      module: LoadTestingModule,
+      imports: [CqrsModule.forRoot()],
+      providers: [
+        ...loadProviders(options),
+        { provide: ProcessService, useValue: options.snapshots },
+        { provide: GitService, useValue: options.sources },
+        { provide: FlowService, useValue: options.sources },
+        { provide: SystemService, useValue: new SystemService(options.system) },
+      ],
+    };
+  }
+}
+
+export async function bootLoad(
+  options: {
+    timings?: Partial<LoadTimings>;
+    retention?: Partial<LoadRetention>;
+    env?: Record<string, string>;
+  } = {},
+): Promise<LoadBed> {
+  const usage = new FakeProcessUsageAdapter();
+  const containers = new FakeContainerAdapter();
+  const sources = new FakeLoadSources();
+  const system = new FakeSystemAdapter();
+  const snapshots = new FakeSnapshots();
+  const context = new FakeLoadContext();
+  const { module, clock, logger } = await createCoreTestingModule({
+    dialect: new InMemoryDatabaseDialectAdapter(),
+    migrations: sqliteMigrations,
+    ...(options.env === undefined ? {} : { env: options.env }),
+    imports: [
+      LoadTestingModule.with({ ...options, snapshots, sources, system }),
+    ],
+    overrides: [
+      { provide: PROCESS_USAGE_PORT, useValue: usage },
+      { provide: CONTAINER_PORT, useValue: containers },
+      {
+        provide: LoadContextService,
+        useValue: {
+          current: () => context.currentContext(),
+          refresh: () => context.refresh(),
+        },
+      },
+    ],
+  });
+  return {
+    module,
+    logger,
+    clock,
+    usage,
+    containers,
+    sources,
+    system,
+    snapshots,
+    context,
+    sampler: module.get(LoadSamplerService),
+    history: module.get(LoadHistoryService),
+    annotations: module.get(LoadAnnotationService),
+    events: module.get(EventBus),
+    db: module.get(LOAD_DB),
+  };
+}

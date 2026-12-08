@@ -99,4 +99,5 @@ export interface GitPort {
   removeWorktree(input: GitRemoveInput): Promise<GitRemoval>;
   uncommitted(input: GitUncommittedInput): Promise<GitUncommitted>;
   branchPlace(input: GitBranchInput): Promise<GitBranchPlace | null>;
+  head(input: GitRepositoryInput): Promise<string | null>;
 }

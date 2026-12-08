@@ -92,7 +92,8 @@ function readTestSeam(
   key:
     | typeof HOST_ENV.testServer
     | typeof HOST_ENV.testSync
-    | typeof HOST_ENV.testReleases,
+    | typeof HOST_ENV.testReleases
+    | typeof HOST_ENV.testLoad,
 ): string | null {
   const file = env[key];
   return file === undefined || file === "" ? null : file;
@@ -221,6 +222,7 @@ async function main({
         testServerFile: readTestSeam(process.env, HOST_ENV.testServer),
         testSyncFile: readTestSeam(process.env, HOST_ENV.testSync),
         testReleasesUrl: readTestSeam(process.env, HOST_ENV.testReleases),
+        testLoad: readTestSeam(process.env, HOST_ENV.testLoad),
         onMigrating: () => channel.send({ type: HOST_MIGRATING }),
         pickFolder: () => folders.pick(),
         notifier: {

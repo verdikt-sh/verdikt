@@ -903,6 +903,47 @@ describe("ProcessService", () => {
     });
   });
 
+  describe("snapshot", () => {
+    it("gives the table it read and the members of each process it records, by owner, read from that same table", async () => {
+      await boot();
+      const script = await service.start(INPUT);
+      const agent = await service.start({ ...INPUT, owner: SESSION });
+      port.addRow({ pid: 7000, ppid: script.pid, pgid: 7000 });
+
+      const snapshot = await service.snapshot();
+
+      expect(snapshot.rows.map((row) => row.pid)).toEqual(
+        expect.arrayContaining([script.pid, agent.pid, 7000]),
+      );
+      expect(snapshot.owned).toEqual([
+        {
+          owner: INPUT.owner,
+          members: [
+            { pid: script.pid, startedAtSeconds: port.now },
+            { pid: 7000, startedAtSeconds: port.now },
+          ],
+        },
+        {
+          owner: SESSION,
+          members: [{ pid: agent.pid, startedAtSeconds: port.now }],
+        },
+      ]);
+    });
+
+    it("leaves out a zombie and a process another one took the pid of", async () => {
+      await boot();
+      const script = await service.start(INPUT);
+      port.addRow({ pid: 7000, ppid: script.pid, pgid: 7000 }).isZombie = true;
+      port.remove(script.pid);
+      port.addRow({ pid: script.pid, startedAtSeconds: port.now + 60 });
+
+      const snapshot = await service.snapshot();
+
+      expect(snapshot.owned).toEqual([{ owner: INPUT.owner, members: [] }]);
+      expect(snapshot.rows.map((row) => row.pid)).not.toContain(7000);
+    });
+  });
+
   describe("the watchdog", () => {
     it("is restarted when it dies, with the current list", async () => {
       await boot();

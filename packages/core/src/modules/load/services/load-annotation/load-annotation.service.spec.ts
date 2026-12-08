@@ -1,0 +1,272 @@
+import { ScriptRunStartedEvent } from "@repo/core/modules/script/domain/script-run/script-run-started.event";
+import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
+import {
+  bootLoad,
+  LOAD_APP_ROOT,
+  type LoadBed,
+} from "@repo/core/test-utils/load-testing";
+import { sql } from "kysely";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const TASK = "task-a";
+const SHA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+const TOKEN = `ghp_${"a1B2".repeat(9)}`;
+
+describe("LoadAnnotationService", () => {
+  let bed: LoadBed;
+
+  async function annotations() {
+    return bed.db
+      .selectFrom("load_annotation")
+      .select(["task_id", "kind", "value"])
+      .orderBy("at")
+      .orderBy("kind")
+      .execute();
+  }
+
+  async function ofKinds(...kinds: string[]) {
+    return (await annotations()).filter((row) => kinds.includes(row.kind));
+  }
+
+  function onTask(branch: string | null): void {
+    bed.context.current = {
+      tasks: [
+        {
+          taskId: TASK,
+          repoId: "repo-1",
+          worktreePath: "/work/a",
+          branch,
+          ports: null,
+        },
+      ],
+      sessionTask: new Map([
+        ["session-a", TASK],
+        ["session-b", TASK],
+      ]),
+      appRootPid: LOAD_APP_ROOT,
+    };
+  }
+
+  beforeEach(async () => {
+    bed = await bootLoad({
+      env: { VERDIKT_APP_VERSION: "1.4.2" },
+      timings: { sampleMs: 3_600_000, flushMs: 3_600_000 },
+    });
+    bed.clock.set(new Date("2026-05-04T09:00:00.000Z"));
+    await bed.module.init();
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+  });
+
+  it("records the version and the machine Verdikt starts on", async () => {
+    expect(await ofKinds("version", "machine")).toEqual([
+      {
+        task_id: null,
+        kind: "machine",
+        value: JSON.stringify({
+          chip: "Fake M1",
+          cores: 8,
+          memoryBytes: 17_179_869_184,
+          os: "darwin",
+          osVersion: "24.1.0",
+        }),
+      },
+      { task_id: null, kind: "version", value: "1.4.2" },
+    ]);
+  });
+
+  it("records a task turned on and off, a repeated state once", async () => {
+    bed.events.publish(new TaskStateChangedEvent(TASK, "on"));
+    await expect.poll(() => ofKinds("turn")).toHaveLength(1);
+    bed.clock.advance(1000);
+    bed.events.publish(new TaskStateChangedEvent(TASK, "on"));
+    bed.events.publish(new TaskStateChangedEvent(TASK, "off"));
+
+    await expect
+      .poll(() => ofKinds("turn"))
+      .toEqual([
+        { task_id: TASK, kind: "turn", value: "on" },
+        { task_id: TASK, kind: "turn", value: "off" },
+      ]);
+  });
+
+  it("records the script a task runs with the fingerprint of its bytes", async () => {
+    bed.events.publish(new ScriptRunStartedEvent(TASK, "launch", "f1"));
+    await expect.poll(() => ofKinds("script")).toHaveLength(1);
+    bed.clock.advance(1000);
+    bed.events.publish(new ScriptRunStartedEvent(TASK, "launch", "f1"));
+    bed.events.publish(new ScriptRunStartedEvent(TASK, "launch", "f2"));
+
+    await expect
+      .poll(() => ofKinds("script"))
+      .toEqual([
+        { task_id: TASK, kind: "script", value: "launch f1" },
+        { task_id: TASK, kind: "script", value: "launch f2" },
+      ]);
+  });
+
+  it("records the commit, the skills and the flows of a task at each flush, only when they change", async () => {
+    onTask("ada/login");
+    bed.sources.heads.set("/work/a", SHA);
+    bed.sources.flows.set("session-a", {
+      flowName: "rpi",
+      steps: [
+        { skill: "research", transition: "waits" },
+        { skill: "outline", transition: "waits" },
+      ],
+      stepIndex: 1,
+      done: false,
+      nextSessionId: null,
+    });
+    bed.sources.flows.set("session-b", {
+      flowName: "review",
+      steps: [{ skill: "code-review", transition: "waits" }],
+      stepIndex: 0,
+      done: false,
+      nextSessionId: null,
+    });
+
+    await bed.history.flush();
+    await bed.history.flush();
+
+    expect(await ofKinds("commit", "skill", "flow")).toEqual([
+      { task_id: TASK, kind: "commit", value: `${SHA} ada/login` },
+      { task_id: TASK, kind: "flow", value: "review, rpi" },
+      { task_id: TASK, kind: "skill", value: "code-review, outline" },
+    ]);
+  });
+
+  it("strips the list separator from a skill or flow name, so one name never reads as two", async () => {
+    onTask(null);
+    bed.sources.flows.set("session-a", {
+      flowName: "fix, then ship",
+      steps: [{ skill: "plan,review", transition: "waits" }],
+      stepIndex: 0,
+      done: false,
+      nextSessionId: null,
+    });
+
+    await bed.history.flush();
+
+    expect(await ofKinds("skill", "flow")).toEqual([
+      { task_id: TASK, kind: "flow", value: "fix then ship" },
+      { task_id: TASK, kind: "skill", value: "planreview" },
+    ]);
+  });
+
+  it("leaves out a flow run handed over to the session of its next step", async () => {
+    onTask(null);
+    bed.sources.flows.set("session-a", {
+      flowName: "rpi",
+      steps: [
+        { skill: "research", transition: "waits" },
+        { skill: "outline", transition: "waits" },
+      ],
+      stepIndex: 0,
+      done: false,
+      nextSessionId: "session-b",
+    });
+    bed.sources.flows.set("session-b", {
+      flowName: "rpi",
+      steps: [
+        { skill: "research", transition: "waits" },
+        { skill: "outline", transition: "waits" },
+      ],
+      stepIndex: 1,
+      done: false,
+      nextSessionId: null,
+    });
+
+    await bed.history.flush();
+
+    expect(await ofKinds("skill", "flow")).toEqual([
+      { task_id: TASK, kind: "flow", value: "rpi" },
+      { task_id: TASK, kind: "skill", value: "outline" },
+    ]);
+  });
+
+  it("writes an empty skill and flow once for a task whose sessions run none, and no commit outside a repository", async () => {
+    onTask(null);
+
+    await bed.history.flush();
+    await bed.history.flush();
+
+    expect(await ofKinds("commit", "skill", "flow")).toEqual([
+      { task_id: TASK, kind: "flow", value: "" },
+      { task_id: TASK, kind: "skill", value: "" },
+    ]);
+  });
+
+  it("records the end of a task's skills and flows once its sessions run none", async () => {
+    onTask(null);
+    bed.sources.flows.set("session-a", {
+      flowName: "rpi",
+      steps: [{ skill: "research", transition: "waits" }],
+      stepIndex: 0,
+      done: false,
+      nextSessionId: null,
+    });
+    await bed.history.flush();
+    bed.clock.advance(1000);
+    bed.sources.flows.delete("session-a");
+
+    await bed.history.flush();
+    await bed.history.flush();
+
+    expect(await ofKinds("skill", "flow")).toEqual([
+      { task_id: TASK, kind: "flow", value: "rpi" },
+      { task_id: TASK, kind: "skill", value: "research" },
+      { task_id: TASK, kind: "flow", value: "" },
+      { task_id: TASK, kind: "skill", value: "" },
+    ]);
+  });
+
+  it("redacts a secret-looking branch name before it is written", async () => {
+    onTask(`fix/${TOKEN}`);
+    bed.sources.heads.set("/work/a", SHA);
+
+    await bed.history.flush();
+
+    const written = JSON.stringify(await annotations());
+    expect(written).not.toContain(TOKEN);
+    expect(await ofKinds("commit")).toEqual([
+      {
+        task_id: TASK,
+        kind: "commit",
+        value: expect.stringMatching(new RegExp(`^${SHA} fix/`, "u")),
+      },
+    ]);
+  });
+
+  it("records each change of Docker's reachability, the first state included", async () => {
+    await bed.annotations.dockerChanged(true);
+    await bed.annotations.dockerChanged(true);
+    bed.clock.advance(1000);
+    await bed.annotations.dockerChanged(false);
+
+    expect(await ofKinds("docker")).toEqual([
+      { task_id: null, kind: "docker", value: "reachable" },
+      { task_id: null, kind: "docker", value: "unreachable" },
+    ]);
+  });
+
+  it("logs an annotation it could not write, and writes it at the next change", async () => {
+    await sql`create trigger refuse_annotation before insert on load_annotation begin select raise(abort, 'disk I/O error'); end`.execute(
+      bed.db,
+    );
+
+    await bed.annotations.dockerChanged(true);
+    await sql`drop trigger refuse_annotation`.execute(bed.db);
+    bed.clock.advance(1000);
+    await bed.annotations.dockerChanged(true);
+
+    expect(bed.logger.messages("warn")).toEqual([
+      "a load annotation could not be written",
+    ]);
+    expect(await ofKinds("docker")).toEqual([
+      { task_id: null, kind: "docker", value: "reachable" },
+    ]);
+  });
+});

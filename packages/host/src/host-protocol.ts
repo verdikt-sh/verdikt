@@ -84,6 +84,7 @@ export const HOST_ENV = {
   testServer: "VERDIKT_TEST_SERVER",
   testSync: "VERDIKT_TEST_SYNC",
   testReleases: "VERDIKT_TEST_RELEASES",
+  testLoad: "VERDIKT_TEST_LOAD",
 } as const satisfies Record<
   string,
   | CoreEnvironmentKey
@@ -93,6 +94,7 @@ export const HOST_ENV = {
   | "VERDIKT_TEST_SERVER"
   | "VERDIKT_TEST_SYNC"
   | "VERDIKT_TEST_RELEASES"
+  | "VERDIKT_TEST_LOAD"
 >;
 
 export type FolderPickedMessage = {
