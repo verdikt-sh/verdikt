@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796765267172,
+  "lastUpdate": 1796765852783,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -33166,6 +33166,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 793.405616,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4abf340c6c1d7499dbf8171c6d06a51fe640a3df",
+          "message": "feat(load): record the load of each task, repo and Verdikt itself, and send it to the server (#250)\n\nCloses #52\n\n## Summary\n\n**Before**: Verdikt kept no record of how much CPU and memory its tasks,\ntheir scripts and containers, or the app itself took, so nobody could\ntell which task slows the machine or what a task costs to run.\n**After**: Every 10 s the host samples the processes and Docker\ncontainers on the device, attributes each one to one task part (session,\nscript, container, other), its repo, or Verdikt itself, and keeps\nminutes for 7 days and hours for 90 days in `app.db`, along with\nannotations that explain changes: version, machine, turn, script,\ncommit, skill, flow and Docker. For a member who agreed to share it, the\nended hours go to the organisation's server. There is no screen yet.\n\n## File map\n\n> [!IMPORTANT]\n> **Review 13 files, ~2333 lines, top to bottom.** The tests, fakes,\ndocs, glossaries and wiring are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`load/domain/services/load-group/load-group.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-4509cef5ec09a0463ae2c43d0ad9484baeb87317744cbe12a3d470c83f603c53)**\n| +241 −0 | The attribution rules: each process goes to one task part,\nrepo or Verdikt itself |\n| 🟢 |\n**[`load/services/load-sampler/load-sampler.service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-cfe6d05ebe59ab1c31d865b7b850d07857c3040b2f7112e0753107963f9512ca)**\n| +400 −0 | The 10 s tick: snapshot, attribution, usage, containers, one\nsample per group |\n| 🟢 |\n**[`load/domain/services/load-summary/load-summary.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-a92b7816541302c3284e65b2bb76bef8ce5cbab59f1e284d80dcc33691c80123)**\n| +92 −0 | Median and peak of a minute, roll-up of an hour, merge of a\nminute written twice |\n| 🟢 |\n**[`load/services/load-history/load-history.service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-fe61c3a580735d1f020fdbec413706a7e0a171b216cda653e540f77da2a91f56)**\n| +312 −0 | Writes minutes each minute, rolls up hours, trims by age,\nlast write at shutdown |\n| 🟢 |\n**[`load/services/load-annotation/load-annotation.service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-f86930b464dd03189263168e9dc50ef294c1c359dad3a966a774f3f031f76739)**\n| +184 −0 | Version, machine, turn, script, commit, skill, flow and\ndocker annotations |\n| 🟢 |\n**[`load/adapters/process-usage/node-process-usage.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-11b658247f7a12a777c9e35279b3334dc4a007e6d37257cddd02b933dbd2c8cd)**\n| +92 −0 | CPU time and memory per pid: libproc, /proc, or ps as\nfallback |\n| 🟢 |\n**[`load/adapters/container/docker-engine-container.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-7383651b3be812188679830681b8ccfc1592be9345028e0f4dca43d504f3d3cd)**\n| +151 −0 | Containers and their stats over Docker's unix socket, \"not\nrunning\" on any failure |\n| 🟢 |\n**[`load/domain/services/load-upload/load-upload.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-d6e07d804f55cf4a374219121334cdab7f804554a0f83122d951b4921f172522)**\n| +258 −0 | Builds the wire rows of an hour: hash only, lists capped, no\npath |\n| 🟢 |\n**[`load/services/load-upload/load-upload.service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-ee2b7c3fb94229a33d14d7ac3954b9765d280e1061022506d35b39056a9a8879)**\n| +343 −0 | Sends ended hours under the load sharing, 500 rows a call,\nadvances on stored |\n| 🟢 |\n**[`server-contract/src/load.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-68b50a3b3f017f61e4d213c79053dfdca5305e24f3fed459f7cd8637139c95cb)**\n| +67 −0 | The `POST /load/hours` contract and its limits |\n| 🟢 |\n**[`load/database/member-load-hour.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-d2bd81a96d83e0f8d3578cd12aaa65ed05eca5198c9fad012216b7ff1473096a)**\n| +82 −0 | Server side: insert-ignore keyed by device, hour, subject,\npart |\n| 🟢 |\n**[`db/src/sqlite/migrations/0050-create-load-history.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-ec7c7bf33845014acb6da4275907b9378e99211c56acbe8b9e5d382c87d6143b)**\n| +68 −0 | The four device tables |\n| 🟢 |\n**[`db/src/postgres/migrations/0018-create-member-load-hour.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-9333eb26473ef57d36ceb99a42e5519b597884c4f191dd62fe058319ab7578e1)**\n| +43 −0 | The server table |\n\n<sub>Paths under `packages/core/src/modules/`, `apps/server/src/` or\n`packages/` unless written in full · 🟢 added · 🟡 modified · 🔴\ndeleted</sub>\n\n<details><summary>Tests: 41 files, +4497 −62</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`apps/desktop/e2e/load-history.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-20c1d04ac5e6c5b8ae79d6fd137abd65a2d8b29b05413baf3f65abdc20dedc6b)\n| +164 −0 | In the real app: app, repo and task script rows and the\nannotations appear in `app.db` |\n| 🟢 |\n[`load/commands/store-load-hours/store-load-hours.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-bff5d2c0dbe103ade4b53fb6daa4501bf61fb4d3e30b604a676942e85fd75455)\n| +118 −0 | The member comes from the session; the batch is stored |\n| 🟢 |\n[`load/database/member-load-hour.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-a8c973f767a867f6e0916bf76319c38bb0a3f16f3c450bbfc630ea79adb1b551)\n| +144 −0 | A resend is a no-op; the key is device, hour, subject, part\n|\n| 🟡 |\n[`apps/server/test/access.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-e8e377024e61d207fb29f7a5fb14dfb1e915263fb065573075a5d6516c261a22)\n| +1 −0 | `load.putHours` needs a member |\n| 🟡 |\n[`apps/server/test/app.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-d2c5f8e82469e8b4f3351de2afe3c8fdad8d8e3309d2cacb193f227137c639eb)\n| +2 −2 | The server now offers the `load` feature |\n| 🟡 |\n[`apps/server/test/conversations.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-7ef9ad7dcbbc807180fe157cf427c0884abed7eb60afcd9f25e1f7962054005b)\n| +2 −2 | Same, the feature list |\n| 🟢 |\n[`apps/server/test/load.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-0f4a0c0df885eb9c76f8b6668f41716f222cd7be7af60073e30d22aa505992cf)\n| +137 −0 | The route end to end: stored, resend, refusals |\n| 🟡 |\n[`git/adapters/git/fake-git.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-5ab786b7a2c85407f9102e5f8bc5d9e2740bba5a79ab4c00bf0bf74cfa6a6e02)\n| +19 −0 | Fake `head` |\n| 🟡 |\n[`git/adapters/git/git-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-e955a25f595c708aadc11e4a9ea7641013cc61368b8398a2f8ee72ee15445c4c)\n| +16 −0 | `head` on the real and fake git |\n| 🟢 |\n[`load/adapters/container/container-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-66f683e5b2659277fcba40a2b6016e74297735b876ff82c21b9f366541dbbaa6)\n| +270 −0 | Docker adapter and fake agree; any failure reads as not\nrunning |\n| 🟢 |\n[`load/adapters/container/docker-socket.client.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-83558ce097d47ab1e3efe32bc0293f06bae0a54526f6dedb7fe8c655cf3caa90)\n| +145 −0 | Socket found in the docker CLI order; timeout |\n| 🟢 |\n[`load/adapters/container/fake-container.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-418a161d75e085e0b060815174d18023a8bc2f11b4896c817154adec7a9ab7a4)\n| +47 −0 | Fake containers |\n| 🟢 |\n[`load/adapters/process-usage/fake-process-usage.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-30a7da3ef3aebadd12a1fd6de1aea9e295b6bddc419a3fa8a7e0d270e97ac12c)\n| +47 −0 | Fake usage |\n| 🟢 |\n[`load/adapters/process-usage/process-usage-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-3c589bdbd48e64089456092ea7aeb473b77d51edb0e83c2b3f09f61926a41faa)\n| +184 −0 | Native reader and fake agree on a busy child process |\n| 🟢 |\n[`load/adapters/process-usage/procfs-process-usage.client.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-2c522b481639cb5d39c6fc64dc80614db2647f2e677f4ad6b3d7f49aefa0c0ad)\n| +38 −0 | Linux `/proc` parsing |\n| 🟢 |\n[`load/adapters/process-usage/ps-process-usage.mapper.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-bbbddfa310854747aff02f95996f97f8ceec79bfc6f82c4e971a92876679c36c)\n| +26 −0 | `ps` output parsing |\n| 🟢 |\n[`load/domain/services/load-group/load-group.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-1ccbafc0dfdcb495d520f2caadfc40a042a9292937e69b99a20d4f0514cde3e2)\n| +385 −0 | Each attribution rule, its order, reused pids, containers |\n| 🟢 |\n[`load/domain/services/load-summary/load-summary.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-0a5a4b965f23fdd56f0fe253bc11218c6119b6a3faebbc8baf09f7e352ed16f0)\n| +180 −0 | Median, peak, roll-up and merge |\n| 🟢 |\n[`load/domain/services/load-upload/load-upload.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-279f81ed1ee69907b5db4d4b6f195fca741de60c5481a6983302991e615ddecf)\n| +309 −0 | Hash only, caps, no path, Windows remotes dropped |\n| 🟢 |\n[`load/services/load-annotation/load-annotation.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-5ebc9e0bb7ef1ea8c6b64d9805946f7549f921b3fee3adbd4c2037e7e815c2de)\n| +272 −0 | Each annotation written on change only; handed-over flow\nsteps skipped |\n| 🟢 |\n[`load/services/load-history/load-history.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-60587081686ef0d8d1d6fefe2c27ac9bbba9ffe9cf7c98db6e1db33383d5ac91)\n| +321 −0 | Flush, roll-up, trim by age, restore on a failed write |\n| 🟢 |\n[`load/services/load-sampler/load-sampler.service.perf.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-f70a85dc4670ce6641eebb41bfab6676c9e8c4929bc53ba761e72f7083a6c32d)\n| +78 −0 | A tick over many processes and 20 containers stays within\nbudget |\n| 🟢 |\n[`load/services/load-sampler/load-sampler.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-7404d5b027870ecb4e4c98c82d091d4defdc3e5df57e76d57770faf5a8d7ae11)\n| +358 −0 | Ticks, late ticks dropped, Docker retry, failure logged |\n| 🟢 |\n[`load/services/load-upload/load-upload.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-0f573813f31e80273a29700f4faa76204921360c7d7f9b82a124d68d123b08c7)\n| +352 −0 | Sends only under a matching load sharing, from `since`, 500\na call |\n| 🟡 |\n[`preference/domain/preference/preference.catalog.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-080bcc8a3b3d46567ced014186816802e46d72611dd794a7be257fb70f4dab30)\n| +3 −1 | `loadSharing` defaults to null |\n| 🟡 |\n[`preference/preference.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-e7c9311dfac1810b195825782769830c33c02a2f8b04e7cde201c429d6ca9e11)\n| +16 −0 | `loadSharing` round trip |\n| 🟡 |\n[`process/process.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-e6c2ab432e337aecfcce6dcfd573ae2a154d058f45f19604c52599aa27b9592f)\n| +41 −0 | `snapshot()` returns the table and owned trees |\n| 🟡 |\n[`script/script.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-e66b37b518841b03033cf347c5329b9c455d9428d4e020e2a2e11996006e6c23)\n| +23 −0 | `ScriptRunStartedEvent` with fingerprint |\n| 🟢 |\n[`server/adapters/server-api/fake-accounts.fixture.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-123d793a68152a06e96d1a46274169e86012452c2aa42066290b773471a6d785)\n| +65 −0 | Fake accounts moved out of the fake adapter (500-line cap) |\n| 🟢 |\n[`server/adapters/server-api/fake-load-shelf.fixture.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-a722cc5088db676f2006f8ad4f82d484d854f960d4935ef87478d52ee9e0bf96)\n| +28 −0 | Fake server load storage |\n| 🟡 |\n[`server/adapters/server-api/fake-server-api.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-bc8cfda77f83b3e79eed7e9869b447d91debd4e538fe57e54b2da44125b299e4)\n| +29 −57 | Fake `putLoadHours`; accounts moved out |\n| 🟢 |\n[`server/adapters/server-api/server-api-load-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-331d227176a7805ce73d58a0e1581d02f6f20066637a08bd051e5ba301461dab)\n| +115 −0 | HTTP adapter and fake agree on `putLoadHours` |\n| 🟡 |\n[`system/adapters/system/fake-system.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-d3019639b5c22fa9520ced084937327e62d2f16e9409936aed90d3f2a52c1c27)\n| +13 −0 | Fake machine and parent pid |\n| 🟢 |\n[`system/adapters/system/system-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-207bdb208173c6f9246facaf3ceedaf033144ba3d0d1fbfe72a798199ed6357c)\n| +25 −0 | Machine and parent pid on the real and fake |\n| 🟡 |\n[`system/system.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-a68bd9db4c7db1cb8359ef20d6e6310c79bd0b4380d08e9790d2cdde79cf1fc1)\n| +13 −0 | `machine()` and `parentPid()` |\n| 🟢 |\n[`core/src/test-utils/contract-server-load.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-3c0edad0ce76fdf2d0642da48b00ab8c4cc38205a72ebbc268899cc97fc373e4)\n| +19 −0 | Contract server answers for `load.putHours` |\n| 🟡 |\n[`core/src/test-utils/contract-server.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-023b748f6ab2ba4d87aa5158968bf7bf3ce78b2b90bded3c4d2ccda9151edbd5)\n| +2 −0 | Wires it in |\n| 🟢 |\n[`core/src/test-utils/load-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-c1edbeeefcaf8d4c12d0b6ef8a82f4fb91d82053d4fe6095e398dd4a889a3873)\n| +187 −0 | Test bed for the sampler and history |\n| 🟢 |\n[`core/src/test-utils/load-upload-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-b33cd0f1ede1abb8945d2edbe54d94e1e58f56dc89a01463cc37a4fcafe7be1d)\n| +201 −0 | Test bed for the upload |\n| 🟡 |\n[`db/src/migrator/database-migrator.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-31812d8b9676bcc35640108b547b991b73b428a681190171d718175de258d19d)\n| +74 −0 | The new tables on SQLite and Postgres |\n| 🟡 |\n[`host/src/host.module.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-745ff97b5544c2ba27df058425a63aa2a976b04d25b5e23603acbb2d86bf3033)\n| +28 −0 | `VERDIKT_TEST_LOAD` parsed, defaults otherwise |\n\n</details>\n\n<details><summary>Plumbing: 65 files, +2029 −115</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +16 −0 | Load and Server load contexts and their edges |\n| 🟡 |\n[`app.module.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-78df1650737779983d0952f52cb7456dc17f1e00a17a0bdd5d9f74ee3bab0185)\n| +2 −0 | Registers the load module |\n| 🟢 |\n[`load/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-028d69579d98452bb4e1fe3d0b65e267d1d37359e510f3d29f6273c07d95dfdf)\n| +9 −0 | Member load hour |\n| 🟢 |\n[`load/commands/store-load-hours/store-load-hours.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-5d8f928b482e68f911373eb618121d158e88d1a38606b08a11cb7e9a2e7dc766)\n| +31 −0 | Stores a batch for the session's member and device |\n| 🟢 |\n[`load/commands/store-load-hours/store-load-hours.command.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-bcad290de8c5f884e42e4d1d59e0fd615f605f15dd9b57d697a4b2c8843b3bbd)\n| +21 −0 | The command |\n| 🟢 |\n[`load/commands/store-load-hours/store-load-hours.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-753cee968886a67c5487e033b8860eef690cac2ff5239a7cfc6190fdfb65b09f)\n| +3 −0 | `{ stored }` |\n| 🟢 |\n[`load/database/load.tables.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-fa27b294d52b70187246d8363d78c0f6d7192c5299a10b12f7e265e60d2ccea4)\n| +8 −0 | Table claim |\n| 🟢 |\n[`load/load.module.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-669215658dd01b5cdab9234e1a82383cd1297a0f7afab8f75d70294873627814)\n| +15 −0 | The server load module |\n| 🟢 |\n[`rpc/load.router.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-37c69bc0b65bd51cf65ccfdc32001e8679d585437c41c7fa64555c7f3bf920b4)\n| +27 −0 | `load.putHours` route, member access |\n| 🟢 |\n[`rpc/mappers/load.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-0cec2791c9b7e54dee844e32089442c317df035f8c372d27338f2a354ffe5700)\n| +43 −0 | Wire rows to command |\n| 🟡 |\n[`rpc/server.router.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-dcb036ce91764aa4868cb3d157fb5a0fa76360a7747d94c30c282556c92f9b32)\n| +2 −0 | Mounts the route |\n| 🟡 |\n[`apps/server/vitest.config.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-70c51e762f9cebcd8c54f32949d3a8826a6de17d5bd593ad4d3db851af35a415)\n| +2 −0 | Test project paths |\n| 🟢 |\n[`docs/adr/0170-the-load-history-attributes-each-process-to-one-group-and-keeps-minutes-and-hours-by-age.md`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-91fa9d4d1e89d5bb7a8845a185320cbaf6794ab79f70cdd0a7f7df905bdbbf2a)\n| +19 −0 | Attribution, storage and trimming by age |\n| 🟢 |\n[`docs/adr/0171-the-load-goes-to-the-server-one-way-hourly-only-for-a-member-who-shares.md`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-5c1518e3985b20a641f753c4e9db249dfe4d854ceef6e3514b3a6b5738a82891)\n| +15 −0 | Load sharing and upload |\n| 🟢 |\n[`docs/load-history.md`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-3fd1bd7f4861ee3b4e74bc73d9a84bfa3dddd817beaee6161245f6e879b8b1ed)\n| +95 −0 | Tables, units and example queries |\n| 🟡 |\n[`git/adapters/git/cli-git.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-19d29029ddb680738c6e9e2c28e31ee07495d99b67bb80bbfbbcaa83f67e8959)\n| +14 −14 | `head`; output parsing moved to the mapper |\n| 🟢 |\n[`git/adapters/git/git-output.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-7aa2bc450eeeba5842b9ebc0def13d168145da797a967414e46a36851289af3d)\n| +17 −0 | Parsing moved here, plus `head` |\n| 🟡 |\n[`git/adapters/git/git.port.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-04e6a1e2ba5aa396439b9497134f90d2e1e3b14278f55be843fb092dd93fdf9c)\n| +1 −0 | `head` on the port |\n| 🟡 |\n[`git/git.service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-237cd5dac0b37a09ea879315908cd3881362ff4bfe82ea80d0299283f75a2bbf)\n| +4 −0 | `GitService.head` |\n| 🟢 |\n[`load/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-1bf8b653011d572c3275ca9519e6178b1e880f76874e2d03333c5c9398cb8a36)\n| +41 −0 | The load vocabulary |\n| 🟢 |\n[`load/adapters/container/container.port.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-20cfc889d89c7d6b2824b0adbe0ac79a6daffb2b2a58873ef2b31c956aec039e)\n| +18 −0 | Container port |\n| 🟢 |\n[`load/adapters/container/docker-engine.schema.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-a4643d810a9e3932c0092e14e8532dc3d3627ba82291cca627530afcc87267bf)\n| +36 −0 | zod schemas of the Docker answers |\n| 🟢 |\n[`load/adapters/container/docker-socket.client.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-2a01f603b79424931e58e0d728abd61cf12e116c52df8ab44befbff89b252f04)\n| +108 −0 | Finds and calls the Docker socket |\n| 🟢 |\n[`load/adapters/process-usage/libproc-process-usage.client.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-92d980ee188922319c1c7de6667bce98b9bda4c30639c32fb7cb429f478923e9)\n| +101 −0 | macOS `proc_pid_rusage` through koffi |\n| 🟢 |\n[`load/adapters/process-usage/process-usage.port.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-d290c03263e4ff4482f96ec9c71d0e2a6872af136cb47a5ca65691bfd26de1c0)\n| +13 −0 | Process usage port |\n| 🟢 |\n[`load/adapters/process-usage/procfs-process-usage.client.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-57f1a56d5466f9316cc9bf9bec05ebddee6fa51661f670ba64a3dce40c6aa972)\n| +72 −0 | Linux `/proc` reader |\n| 🟢 |\n[`load/adapters/process-usage/ps-process-usage.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-8e3107b4344c05b5faa82b0384a239a60d343cae8a848e86bf34cf7e823e0f3e)\n| +41 −0 | `ps` output parser |\n| 🟢 |\n[`load/database/load.tables.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-e791a93d9979a1d2c88e280ee193283f2f934d85f95d5b2eb31f6cae91748de6)\n| +8 −0 | Table claim |\n| 🟢 |\n[`load/domain/load.types.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-665c3fc10bf91e2db51a7a4ddcd9503898043245bde3e6238f128d51ad40c279)\n| +74 −0 | Load group, part, sample types |\n| 🟢 |\n[`load/load.config.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-ee3cd908159fe8f6f5719b575811729f7695b6629279c50d4899a14eac8505f2)\n| +40 −0 | Timings and the `VERDIKT_TEST_LOAD` seam |\n| 🟢 |\n[`load/load.module.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-4247dffa6b7deb63a621ef5234ee57d3fb9072591845e43843d4b0d9611ed242)\n| +116 −0 | Module wiring |\n| 🟢 |\n[`load/services/load-context/load-context.service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-4b715895c9bfaf0300e0b761ad1df4fcbceaf2e861494f8f7e00c9afe90e3427)\n| +66 −0 | Gathers tasks, worktrees, sessions and ports for a tick |\n| 🟡 |\n[`preference/domain/preference/preference.catalog.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-1c0f79fbae7ff6d1159e9ff58dcd6e9f2647a6b132465f69b3ad5c74dcaa5fd3)\n| +12 −0 | `loadSharing` preference |\n| 🟡 |\n[`process/adapters/process-registry/file-process-registry.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-149896344b3064f364cf9fb3664bcb7c24168932de831dc5df0118f5fc19bed0)\n| +1 −0 | New owner kind `load` |\n| 🟡 |\n[`process/adapters/process-registry/process-registry.port.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-0fcef0452676bc4ec3beb9fc6f6260fdddca4d05fd6405e1421ce1d3f4e95d21)\n| +2 −1 | Same |\n| 🟡 |\n[`process/process.service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-e3ec333e6482ea1b89d0ae19a6cb1521ff2dce0f58a20c0d4e703d5829954d58)\n| +8 −8 | `snapshot()` |\n| 🟡 |\n[`process/services/process-launch/process-launch.types.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-641881dc1a5658c16cf9bf3b30b000476566b4a0c3dce398f454a34003f7e941)\n| +15 −1 | Owner kind `load` |\n| 🟡 |\n[`process/services/process-scan/process-scan.service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-f31f98c4fe5bed5665112bdf376a558332871a0514c627defc88362baf6b564c)\n| +25 −0 | Keeps the last process table for `snapshot()` |\n| 🟢 |\n[`script/domain/script-run/script-run-started.event.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-3a759a1be0bef897cb3b2d7d35fc1964f423d6b0e8d87cabd522b0571a60d859)\n| +9 −0 | New `ScriptRunStartedEvent` |\n| 🟡 |\n[`script/services/script-runner/script-runner.service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-ff97468ffdf2cd6a80fb1a8086e1b2a750cb9367a27615796fe49e8c4d37ebe7)\n| +6 −0 | Publishes it |\n| 🟢 |\n[`server/adapters/server-api/http-server-answer.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-f010547c03b66980bcdf400c39e5cca5ba990dafe2e5b628ef67bed50be8ea2c)\n| +81 −0 | Outcome translation moved out of the adapter (500-line cap) |\n| 🟡 |\n[`server/adapters/server-api/http-server-api.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-870e1acc8364b922d28ff255d5cfdf054646fe5e03f14b487f95cd84bd3543e9)\n| +25 −71 | `putLoadHours`; translation moved out |\n| 🟢 |\n[`server/adapters/server-api/http-server-load.client.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-1b8831780ec79646377eceee70bd2eb9bf63cfddb3c8a5a2e9457662720fe3c2)\n| +25 −0 | The HTTP call |\n| 🟡 |\n[`server/adapters/server-api/server-api.port.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-814b031dc67140e50ec9a00f6521a4d208ff9b177be1b3d4d3d476d9096f917b)\n| +38 −0 | `putLoadHours` on the port |\n| 🟡 |\n[`server/domain/services/server-answer/server-answer.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-2fa9334c9aa64a07da7af8b3b9611dc74fc7c7e312ce3df603c9fb32c3dc296f)\n| +18 −0 | Refusal maps moved here (500-line cap) |\n| 🟡 |\n[`server/server.service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-17d88bb15c749dcceb2563a1157fe1e4b4b4ba37f28ff5c147bfab9b8c1f4f80)\n| +18 −17 | `ServerService.putLoadHours` |\n| 🟡 |\n[`system/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-8e3e2abe5498c65c217ec0cc6afba833a3b0715b3235dc3c356efa2de2868be3)\n| +5 −1 | Machine |\n| 🟡 |\n[`system/adapters/system/node-system.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-1f0f4225ba39efb74071df95ac7600757c0163f75112e903f13d4486a67b2d71)\n| +14 −0 | Reads the machine and parent pid |\n| 🟡 |\n[`system/adapters/system/system.port.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-b21e39876d6b2f94688d1ca5dc75cd6d73be3948338a75a459aff23841ad0c66)\n| +10 −0 | Same, on the port |\n| 🟡 |\n[`system/system.service.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-1c158dfeaf37c4ba8191cb3c5c379a5f0a099a5e2a4725966ee8147e5d752047)\n| +9 −0 | `machine()`, `parentPid()` |\n| 🟡 |\n[`db/src/postgres/postgres.database.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-c82a7d94a74599dcea3fcf6d5b59c3a51eb30f71a19f53f632a710777c09beff)\n| +6 −0 | Table type |\n| 🟡 |\n[`db/src/postgres/postgres.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-18e8f55b34722a6d56714ae7cb4736bc1a8384d441a52e5adfa84162d3a5cc40)\n| +2 −0 | Registers 0018 |\n| 🟢 |\n[`db/src/postgres/tables/member-load-hour.table.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-75ad5c04f99493d4a58cefa39642c28efa7a02d7f753e9ffdceb40d1a44372d1)\n| +55 −0 | Table type |\n| 🟡 |\n[`db/src/sqlite/sqlite.database.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-7424d12a028a66065577df8cce635959fc71f44c832b50c7eda8edc17f66edb7)\n| +24 −0 | Table types |\n| 🟡 |\n[`db/src/sqlite/sqlite.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-4116f450940c286ba8fc85e3530c842e670eae5fe62f2668fa63460d3c9c5cf7)\n| +2 −0 | Registers 0050 |\n| 🟢 |\n[`db/src/sqlite/tables/load-annotation.table.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-9c114e6d29068aa1a873382938ccd420980663af650018aeb862d22544e5a795)\n| +17 −0 | Table type |\n| 🟢 |\n[`db/src/sqlite/tables/load-hour.table.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-ad0ee82c61f10d89b646f91181676e75b87edfccd3dc88b238e43da6e982c8b3)\n| +25 −0 | Table type |\n| 🟢 |\n[`db/src/sqlite/tables/load-minute.table.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-87f8c56b1e47e6e0c4c7b5c052e2dc15c3a2713706ce6aaf13a260809c44773a)\n| +25 −0 | Table type |\n| 🟢 |\n[`db/src/sqlite/tables/load-upload.table.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-50d7177009a6a93b3578230c225f7e6c30f744032d31d784d97c4f7042b52d90)\n| +13 −0 | Table type |\n| 🟡 |\n[`host/src/host-protocol.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-e4da5cfaae50a99b61f3e65d54629c59f80e3f955b16af4059a7be04bcb84adb)\n| +2 −0 | Passes `VERDIKT_TEST_LOAD` |\n| 🟡 |\n[`host/src/host.module.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-3e0744559ef3895a479bb249e3d46626177edeb29c4b01f345f3df132bd23988)\n| +5 −0 | Imports the load module |\n| 🟡 |\n[`host/src/main.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-e163c2eaac39eb6e789eda1d7f43ec42af05b37d62fa624885cdc5bcc0b815fe)\n| +3 −1 | Same |\n| 🟡 |\n[`server-contract/openapi/server.openapi.json`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-8f64cafac50a58035137462104334a6b9a59aadfb31470ea6e7276c9a2b607cc)\n| +442 −0 | Generated |\n| 🟡 |\n[`server-contract/src/index.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-eaf751d02343e57d9cbfa9015dc777ff1c85a90ddaa17330517d3523fa878541)\n| +2 −0 | Exports the contract |\n| 🟡 |\n[`server-contract/src/protocol.ts`](https://github.com/verdikt-sh/verdikt/pull/250/files#diff-8e6b9495f2e2534b92cf2b67409927f57c32d9dde77c2dd114570da94e666ab3)\n| +7 −1 | `load` feature |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Load group**, **Part** (`load/domain/load.types.ts`,\n`load-group.domain-service.ts`) | — | Each process goes to one group at\nmost, by the first rule that matches (ADR-0170) |\n| **Sample**, **Roll-up** (`load-summary.domain-service.ts`) | — |\nMedian and peak per minute; an hour's median of medians and its highest\npeak |\n| **Load upload** (`load-upload.domain-service.ts`) | — | Ended hours\nunder a **Load sharing**, one way, hash only, no path (ADR-0171) |\n| Script run (`script-run-started.event.ts`) | no event at start |\n`ScriptRunStartedEvent` with the fingerprint of the script's bytes |\n| **Member load hour** (server `load`) | — | Kept per device, hour,\nsubject and part; a resend is ignored |\n\n```mermaid\nflowchart LR\n  P[Processes] --> G[Load group]\n  C[Containers] --> G\n  G --> S[Sample 10 s]\n  S --> M[load_minute 7 d]\n  M --> H[load_hour 90 d]\n  H -->|load sharing| U[Server]\n```\n\n## Glossary\n\n- **Load** (`load/GLOSSARY.md`): the CPU and memory a group of processes\ntakes, as a share of one core and as bytes held. New context; not used\nelsewhere on `main`.\n- **Load group** (`load/GLOSSARY.md`): the task, repo or Verdikt itself\nthat a process's load is counted for, with the **Part** it belongs to.\nNew.\n- **Part** (`load/GLOSSARY.md`): the side of a task a share of its load\ncomes from: sessions, scripts, containers, other processes in its\nworktree, or the whole. New.\n- **Usage** (`load/GLOSSARY.md`): the CPU time a process or container\nhas spent and the memory it holds, as the system reports them. Kept\nbecause it is the systems' own word (`getrusage`, `proc_pid_rusage`,\nDocker's `cpu_usage`).\n- **Sample**, **Roll-up**, **Annotation** (`load/GLOSSARY.md`): one\ngroup's load at a tick; one hour summed up; a fact that may explain a\nchange of load. New.\n- **Load sharing**, **Load upload** (`load/GLOSSARY.md`): a member's\nagreement to send this device's load, and the sending itself. New;\n\"consent\" and \"telemetry\" are avoided.\n- **Machine** (`system/GLOSSARY.md`): the kind of computer the host runs\non (chip, cores, memory, OS). Distinct from the device, the install that\nsigns in.\n- **Member load hour** (`apps/server/src/load/GLOSSARY.md`): one ended\nhour of load of one group, on one device of a member, as the server\nkeeps it. New.\n\n## Technical decisions\n\nAll of these were taken by the agent; the issue settled the rest.\n\n- **Sampling every 10 s, fixed; a tick more than three periods late\n(after sleep) is dropped.** *Set aside*: slowing down on battery or\nidle, which the issue did not ask for.\n- **Usage read natively per pid behind a new port**: libproc\n`proc_pid_rusage` through koffi on macOS, `/proc` on Linux, `ps` through\n`ProcessService` only when the native check fails. *Set aside*: `ps`\nevery tick, which starts a process each time.\n- **Docker read over its unix socket with `node:http`, found in the\ndocker CLI's order at each try; any failure means \"not running\", retry\nafter 30 s.** *Set aside*: `docker stats` (a process per tick, seconds\nto answer) and a Docker client library (a dependency for two read-only\ncalls).\n- **Attribution order**: task-owned trees, then terminals and \"open in\"\nexcluded, then other Verdikt owners count as Verdikt itself, then Linux\ncontainer processes left to containers, then processes working in a\nworktree count as the task's `other`, then descendants of the host's\nparent pid count as Verdikt itself. *Set aside*: counting a process in\nevery group it could belong to, which would make a repo smaller than the\nsum of its tasks.\n- **\"Verdikt itself\" is rooted at the host's parent pid** (the Electron\nmain). *Set aside*: a new main-to-host message.\n- **Storage**: `load_minute` (median and peak, 7 days), `load_hour` (90\ndays), `load_annotation` (90 days) and `load_upload`. Written once a\nminute in one statement per table, trimmed by age after each hourly\nroll-up. This is the first age-trimmed table in `app.db` (ADR-0170).\n*Set aside*: keeping every sample.\n- **No repositories for the load tables**: they are history rows, not\naggregates, so the services write one statement per step. *Set aside*: a\nrepository per table, which the persistence rules reserve for\naggregates.\n- **A minute that is written twice** (a restart within the minute, or a\nlate sample) **is merged, not replaced**: counts add up, the higher peak\nis kept, and medians are weighed by their sample counts. A failed write\nputs its minutes back into the sampler. *Set aside*: overwriting the\nrow.\n- **No tick, annotation or flush failure can stop the host**; each is\nlogged. The sampler stops before the last write at shutdown.\n- **Annotations change only when their value changes**, with the last\nvalues held in memory, so each start writes version, machine and Docker\nagain. Skill and flow are written as `\"\"` when a task has none left. A\nflow step handed over to the next session (ADR-0175) no longer counts as\nrunning. Process arguments are never stored.\n- **Speed of work** (setup and launch durations, time to first push)\n**is not recorded** here; the issue says the first step is only to\nrecord load.\n- **Load sharing is a `loadSharing` preference** (`{organisationId,\nmemberId, since}` or null, default null) with no screen and no SDK yet\n(#140). Only hours from `since` are sent, and only while it names the\nsigned-in membership.\n- **Upload through its own route `POST /load/hours` (the `load`\nfeature), not through the sync.** It sends at most 500 rows a call,\nhourly and whenever the server link changes. The position advances only\non `stored`, and a batch never ends inside an hour. *Set aside*: the\nsync outbox, which is meant for rows that are edited and read back.\n- **What leaves the device**: the commit hash only, never the branch;\nthe repo remote without its user, and no remote at all when it looks\nlike a disk or Windows path; lists deduped and capped at 100 names of\n500 characters. No path, no process argument, no account.\n- **The server table is `member_load_hour`, keyed by device (the\nviewer's session id), hour, subject and part, with insert-ignore.** The\nmember comes from the session. Lists are stored as `jsonb`, since the\ncore JSON-encodes arrays. Rows have no age limit until #103.\n- **`ServerService`, the HTTP adapter and the fake were at the 500-line\ncap**, so refusal maps, outcome translation and fake accounts moved to\ntheir own files without any change in behaviour. *Set aside*: raising\nthe cap.\n- **Test seam `VERDIKT_TEST_LOAD`** (sample and flush periods), parsed\nwith zod in `load.config.ts`, as the other `VERDIKT_TEST_*` seams are.\n- **The SQLite migration is 0050**, since `main` took 0049 for flow\nruns.\n\n## Checklist\n\n- [x] `pnpm check` passes (forced, no cache) after rebasing on `main`.\n- [x] The docs this change makes wrong are updated: the Load and Server\nload glossaries, Machine in System, GLOSSARY-MAP, ADR-0170, ADR-0171 and\n`docs/load-history.md`.\n- [x] `e2e/load-history.spec.ts` fails on `main` (\"no such table:\nload_minute\") and passes on this branch, three times in a row.\n- [x] Checked in the real app (temporary HOME): samples merge across a\nrestart within the same minute; Docker is annotated as reachable or\nunreachable; with no task, only Verdikt's own rows are written; no load\ntable holds a home path, a repo path or a process argument.\n- [ ] Not checked: the behaviour e2e project after the rebase on `main`.\nOnly `load-history.spec.ts` ran after it; before it, all 141 passed.\nAlso not checked: `test:compose`, and an upload to a live local server,\nwhich only the server e2e and contract specs cover.\n- [ ] Not checked: the packaged app's \"Verdikt itself\" root (checked in\n`pnpm dev`); the Linux `/proc` and cgroup paths against a live Linux\nDocker (unit cases only).\n- [ ] Known gap: no `turn on` annotation when a task is created already\non, because creation emits no `TaskStateChangedEvent`.\n- [ ] Seen on `main` too, not caused by this branch:\n`task-view-budget.spec.ts` times out; some server specs time out under\nload and pass alone.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-08T21:51:40+01:00",
+          "tree_id": "1d249abff239e4bdd1b3a9bdea714ecb10c17731",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/4abf340c6c1d7499dbf8171c6d06a51fe640a3df"
+        },
+        "date": 1796765851703,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20926,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267697,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 25.29999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 521,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 254.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 25,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 248,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 63,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 701.7999999999884,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 75,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 15.687250000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3606.6442910000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 437,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 375.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 51.567792000000736,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 5.041,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.21741700000001174,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.7065839999999923,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.5287500000000023,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.4851250000000107,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 10.639834000000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.31262499999999704,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7889160000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.33987500000000637,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 1.1087090000000046,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 8.598749999999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.1165420000000097,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.6826250000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.7874590000000126,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.632542000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 6.4280419999999765,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.5402919999999938,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3620420000000024,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 57.38366700000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 142.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 54,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 5,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 166,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 495.0999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 303.6000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 36.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 36.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 41,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 78,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 226.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 0.9567400000000026,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 282.751953125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.8999999999068677,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 7.599999999860302,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 46,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 400,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 608,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 450.94230000000016,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
