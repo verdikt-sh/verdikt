@@ -1,6 +1,6 @@
 # Releasing
 
-Verdikt ships one version for the whole repository (ADR-0117). A version goes out as one or more betas first, which only the people who installed Verdikt Beta receive, then as a stable release for everyone (ADR-0178). This page is for the maintainer who cuts them.
+Verdikt ships one version for the whole repository (ADR-0117). A version goes out as one or more betas first, which only the people who installed Verdikt Beta receive, then as a stable release for everyone (ADR-0179). This page is for the maintainer who cuts them.
 
 ## How a version moves
 

@@ -2,7 +2,7 @@
 
 Capability: tells whether a newer release of Verdikt is published.
 
-`ReleaseService` answers `FindNewerReleaseQuery` from the project's GitHub Releases, asked at most once a day and only by a stable or a beta build, and answers nothing when they cannot be read, nor before the downloads of the build's release channel for the host platform are up (ADR-0117, ADR-0150, ADR-0152, ADR-0178).
+`ReleaseService` answers `FindNewerReleaseQuery` from the project's GitHub Releases, asked at most once a day and only by a stable or a beta build, and answers nothing when they cannot be read, nor before the downloads of the build's release channel for the host platform are up (ADR-0117, ADR-0150, ADR-0152, ADR-0179).
 
 ## Language
 
