@@ -9,6 +9,14 @@ How code is written in Verdikt, for what no tool can check. A rule a machine can
 - **Every process has an owner that kills it.** The process module kills a process's whole tree, descendants that left its group included, on every exit path (stop, natural exit, error, timeout, quit), and keeps it on record until it is confirmed gone. A test, an e2e helper and a dev script own what they start. The one exception is what the user opens through Open in: the process module owns it for a second at most, then releases it to the user (ADR-0061).
 - **A safety rule has one implementation.** A rule that must never drift, such as which processes a kill reaches in a tree, is written once and called from every side that applies it.
 
+## macOS and Linux
+
+Every feature and fix works on macOS and on Linux. A change that works on one platform alone is accepted only when its issue says why, such as an integration with a macOS app. Where the platforms must differ, the code holds the difference this way:
+
+- **What differs is a table, not a fallback.** Each platform's value is chosen: in the core, a `Record<HostPlatform, …>` fed by `CoreConfigService.getHostPlatform()` (ADR-0152), so a new platform fails to compile until it has its entry. Never a test of `darwin` whose other branch Linux takes because nobody thought of it.
+- **A branch a unit test can reach takes the platform as an argument**, as `NodeProcessAdapter` in `packages/core/src/modules/process/adapters/process/node-process.adapter.ts` does, so its spec checks each platform on any machine. What only the real platform shows gets an end-to-end spec tagged `@linux` or `@macos`.
+- **A difference is written down** in the issue or the pull request, and in an ADR when the choice is hard to reverse, as ADR-0148 does for the shortcuts on Linux.
+
 ## Naming
 
 Where glossaries, the map and ADRs live, and the format the linters hold them to: [`docs/agents/domain.md`](docs/agents/domain.md).
