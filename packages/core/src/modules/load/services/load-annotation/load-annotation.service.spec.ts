@@ -113,8 +113,18 @@ describe("LoadAnnotationService", () => {
     bed.sources.flows.set("session-a", {
       flowName: "rpi",
       steps: [
-        { skill: "research", transition: "waits" },
-        { skill: "outline", transition: "waits" },
+        {
+          skill: "research",
+          args: null,
+          prompt: "/research",
+          transition: "waits",
+        },
+        {
+          skill: "outline",
+          args: null,
+          prompt: "/outline",
+          transition: "waits",
+        },
       ],
       stepIndex: 1,
       done: false,
@@ -122,7 +132,14 @@ describe("LoadAnnotationService", () => {
     });
     bed.sources.flows.set("session-b", {
       flowName: "review",
-      steps: [{ skill: "code-review", transition: "waits" }],
+      steps: [
+        {
+          skill: "code-review",
+          args: null,
+          prompt: "/code-review",
+          transition: "waits",
+        },
+      ],
       stepIndex: 0,
       done: false,
       nextSessionId: null,
@@ -142,7 +159,14 @@ describe("LoadAnnotationService", () => {
     onTask(null);
     bed.sources.flows.set("session-a", {
       flowName: "fix, then ship",
-      steps: [{ skill: "plan,review", transition: "waits" }],
+      steps: [
+        {
+          skill: "plan,review",
+          args: null,
+          prompt: "/plan,review",
+          transition: "waits",
+        },
+      ],
       stepIndex: 0,
       done: false,
       nextSessionId: null,
@@ -161,8 +185,18 @@ describe("LoadAnnotationService", () => {
     bed.sources.flows.set("session-a", {
       flowName: "rpi",
       steps: [
-        { skill: "research", transition: "waits" },
-        { skill: "outline", transition: "waits" },
+        {
+          skill: "research",
+          args: null,
+          prompt: "/research",
+          transition: "waits",
+        },
+        {
+          skill: "outline",
+          args: null,
+          prompt: "/outline",
+          transition: "waits",
+        },
       ],
       stepIndex: 0,
       done: false,
@@ -171,8 +205,18 @@ describe("LoadAnnotationService", () => {
     bed.sources.flows.set("session-b", {
       flowName: "rpi",
       steps: [
-        { skill: "research", transition: "waits" },
-        { skill: "outline", transition: "waits" },
+        {
+          skill: "research",
+          args: null,
+          prompt: "/research",
+          transition: "waits",
+        },
+        {
+          skill: "outline",
+          args: null,
+          prompt: "/outline",
+          transition: "waits",
+        },
       ],
       stepIndex: 1,
       done: false,
@@ -203,7 +247,14 @@ describe("LoadAnnotationService", () => {
     onTask(null);
     bed.sources.flows.set("session-a", {
       flowName: "rpi",
-      steps: [{ skill: "research", transition: "waits" }],
+      steps: [
+        {
+          skill: "research",
+          args: null,
+          prompt: "/research",
+          transition: "waits",
+        },
+      ],
       stepIndex: 0,
       done: false,
       nextSessionId: null,
