@@ -1,0 +1,440 @@
+{
+  "updated": "2026-12-08",
+  "version": "0.7.0",
+  "tracks": [
+    {
+      "id": "core",
+      "name": "Plugin-first core",
+      "hint": "Hexagonal core, everything through the CLI and logged, headless host, plugins, providers, cloud servers",
+      "epics": [
+        {
+          "id": "S0",
+          "h": "done",
+          "title": "Hexagonal architecture",
+          "why": "Ports and adapters across the app, the host and the server: any piece can be swapped or extended.",
+          "shipped": "0.1 → 0.7",
+          "issues": [[0, "Ports & adapters in app, host and server"]]
+        },
+        {
+          "id": "S2",
+          "h": "next",
+          "title": "Everything via CLI",
+          "why": "Every action in the app is a command, so agents inside Verdikt can start tasks and flows; every command leaves a log (who, what, which config).",
+          "issues": [
+            [219, "verdikt CLI"],
+            [265, "Log every action"]
+          ],
+          "needs": ["S0"]
+        },
+        {
+          "id": "S1",
+          "h": "next",
+          "title": "Headless host",
+          "why": "Sessions run with no window open and the host outlives the app: the base for automations, chat and a remote host.",
+          "issues": [
+            [225, "Session with no page open"],
+            [226, "Local socket, outlives the window"]
+          ],
+          "needs": ["S2"]
+        },
+        {
+          "id": "S3",
+          "h": "next",
+          "title": "Plugins",
+          "why": "Everything configurable end to end; anyone can write a plugin; an agent repairs a broken one.",
+          "issues": [
+            [229, "Versioned plugin API"],
+            [99, "Plugin-first study"],
+            [266, "Create a plugin from the app"],
+            [267, "An agent repairs a broken plugin"]
+          ],
+          "needs": ["S2"]
+        },
+        {
+          "id": "S5",
+          "h": "later",
+          "title": "Servers on cloud providers",
+          "why": "Deploy the organization's server to a cloud provider through a plugin: Google Cloud first, AWS, Azure and others later.",
+          "issues": [[149, "Deploy to Google Cloud"]],
+          "needs": ["S3", "O3"]
+        },
+        {
+          "id": "S4",
+          "h": "later",
+          "title": "Providers as plugins",
+          "why": "Claude Code behind a port; Codex, OpenCode, Grok… added by the people who use them; several accounts to switch between.",
+          "issues": [
+            [227, "AgentProviderPort"],
+            [210, "Several Claude accounts"]
+          ],
+          "needs": ["S3"]
+        }
+      ]
+    },
+    {
+      "id": "flows",
+      "name": "Agentic flows",
+      "hint": "n8n for agents: steps, outputs, branches, connectors, automations",
+      "epics": [
+        {
+          "id": "F0",
+          "h": "done",
+          "title": "Flows v1",
+          "why": "Chain skills one after another, each step in a fresh session with its own arguments.",
+          "shipped": "0.4 → 0.7",
+          "issues": [
+            [96, "Chain skills into a flow"],
+            [204, "A fresh session per step"],
+            [253, "Per-step args and $ARGUMENTS"],
+            [214, "Next step never skips a step"],
+            [166, "Say what is wrong in an invalid flow"],
+            [167, "No Next step without a worktree"]
+          ]
+        },
+        {
+          "id": "F1",
+          "h": "next",
+          "title": "Flows as graphs",
+          "why": "Skill steps and run steps (any command, any Verdikt action through the CLI); each step's output is JSON the next steps can read.",
+          "issues": [
+            [230, "A flow as a graph of steps"],
+            [209, "Run step: any command"],
+            [202, "Current skill in the sidebar"],
+            [257, "Read flows from the base branch"],
+            [261, "Stop hook failed at end of step"],
+            [262, "Titles of step sessions"]
+          ],
+          "needs": ["F0", "S2"]
+        },
+        {
+          "id": "F2",
+          "h": "next",
+          "title": "Outcomes & branches",
+          "why": "A step declares its outcomes (A, B, C…); its output or a small judge model picks one. A fallback branch and a loop limit keep it deterministic.",
+          "issues": [[215, "Evaluate, branch, loop"]],
+          "needs": ["F1"]
+        },
+        {
+          "id": "F3",
+          "h": "later",
+          "title": "Reusable steps",
+          "why": "A step is a folder: a script and an optional step.yaml (inputs, outputs, outcomes, secrets), shared through the org plugin. Slack, Linear or a webhook are just steps; MCP gives tools to agent steps.",
+          "issues": [
+            [274, "Reusable steps with step.yaml"],
+            [268, "MCP tools for a skill step"],
+            [269, "Send the result back to the app"],
+            [221, "Connect Linear"],
+            [222, "Task from a Linear issue"]
+          ],
+          "needs": ["F1"]
+        },
+        {
+          "id": "F4",
+          "h": "later",
+          "title": "Secrets",
+          "why": "Stored in the keychain, injected only into the step that declares them, never given to an agent, masked in logs and transcripts. Team secrets on the org server later.",
+          "issues": [[275, "Secrets per step"]],
+          "needs": ["F3"]
+        },
+        {
+          "id": "F5",
+          "h": "later",
+          "title": "Automations",
+          "why": "A schedule or an event (GitHub, Linear, a webhook) starts a flow, a skill or any CLI command.",
+          "issues": [
+            [216, "Automations"],
+            [223, "Linear trigger"],
+            [220, "Bots"]
+          ],
+          "needs": ["F4"]
+        }
+      ]
+    },
+    {
+      "id": "obs",
+      "name": "Observability & self-repair",
+      "hint": "Bug reports with their trace, logs, bugs fixed automatically, user journeys",
+      "epics": [
+        {
+          "id": "R1",
+          "h": "next",
+          "title": "Report a bug",
+          "why": "A button reports a bug: it opens the issue with the trace of how you got there (steps, logs, warnings, errors), ready to reproduce. No error swallowed.",
+          "issues": [
+            [256, "Report a problem button"],
+            [94, "Every failure in the logs"],
+            [161, "Every failure says what and why"]
+          ]
+        },
+        {
+          "id": "R2",
+          "h": "later",
+          "title": "Error reports",
+          "why": "Errors and crashes to the maintainers or your own server (Sentry or GlitchTip), with consent.",
+          "issues": [
+            [228, "Two ports, two consents"],
+            [95, "Error reports to maintainers"]
+          ],
+          "needs": ["R1"]
+        },
+        {
+          "id": "R3",
+          "h": "later",
+          "title": "Self-repairing bugs",
+          "why": "A bug report becomes a well-formed issue that the night bot picks up and fixes.",
+          "issues": [[95, "Report → issue → fixed by the bot"]],
+          "needs": ["R2", "S2"]
+        },
+        {
+          "id": "R4",
+          "h": "later",
+          "title": "User journeys in PostHog",
+          "why": "Product analytics last: journeys and funnels in PostHog, with their own consent.",
+          "issues": [[228, "PostHog adapter and journey events"]],
+          "needs": ["R3"]
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "name": "Analytics & insights",
+      "hint": "What the team does, how the machine copes, where flows can improve",
+      "epics": [
+        {
+          "id": "A0",
+          "h": "done",
+          "title": "Collected today",
+          "why": "Agent frictions, session transcripts and the load of each task, repo and of Verdikt reach the organization's server.",
+          "shipped": "0.6 → 0.7",
+          "issues": [
+            [51, "Agent frictions"],
+            [0, "Session transcripts"],
+            [52, "CPU / memory history"]
+          ],
+          "needs": ["O0"]
+        },
+        {
+          "id": "A1",
+          "h": "now",
+          "title": "Usage collection",
+          "why": "Every skill and flow run, and the account's usage in the bottom bar.",
+          "issues": [
+            [98, "Every skill and flow run"],
+            [211, "Account usage in the bottom bar"]
+          ],
+          "needs": ["A0"]
+        },
+        {
+          "id": "A2",
+          "h": "now",
+          "title": "Insights",
+          "why": "An organization dashboard and a personal one; visible to admins or to everyone.",
+          "issues": [
+            [103, "Organization insights"],
+            [140, "My insights"],
+            [231, "Shared by default, private by choice"]
+          ],
+          "needs": ["A1"]
+        },
+        {
+          "id": "A3",
+          "h": "later",
+          "title": "Conversation analysis",
+          "why": "Analyze transcripts in one click; later, insights suggested regularly to people who opt in.",
+          "issues": [
+            [136, "Measure the exchanges"],
+            [139, "Claude gives advice"]
+          ],
+          "needs": ["A2"]
+        }
+      ]
+    },
+    {
+      "id": "org",
+      "name": "Organizations & server",
+      "hint": "Organizations, board, several orgs, GCP, remote host, web",
+      "epics": [
+        {
+          "id": "O0",
+          "h": "done",
+          "title": "Organization & board",
+          "why": "An organization created from the app, its server, and the board of what each member is working on.",
+          "shipped": "0.2 → 0.7",
+          "issues": [
+            [190, "Create the organization from the app"],
+            [0, "Members' board"]
+          ]
+        },
+        {
+          "id": "O1",
+          "h": "now",
+          "title": "Multiple organizations",
+          "why": "Be a member of several organizations, each with its own way of working.",
+          "issues": [
+            [97, "Signed in to several organizations"],
+            [218, "Accept an invite while signed in"]
+          ],
+          "needs": ["O0"]
+        },
+        {
+          "id": "O2",
+          "h": "now",
+          "title": "Choose the storage",
+          "why": "Choose where the organization's files live: disk or Google Cloud Storage.",
+          "issues": [
+            [188, "Blobs in Google Cloud Storage"],
+            [189, "Copy blobs between storages"],
+            [191, "Pick storage at creation"],
+            [192, "Change storage in settings"]
+          ],
+          "needs": ["O0"]
+        },
+        {
+          "id": "O3",
+          "h": "now",
+          "title": "Server on GCP",
+          "why": "Behind a proxy, shared limits, reachable from the internet, deployed on Google Cloud.",
+          "issues": [
+            [117, "Limits shared across instances"],
+            [118, "Port 3000 behind a proxy"],
+            [148, "Server reachable from the internet"],
+            [149, "Deploy to Google Cloud"]
+          ],
+          "needs": ["O2"]
+        },
+        {
+          "id": "O4",
+          "h": "later",
+          "title": "Remote host",
+          "why": "Claude Code and programs run on another machine.",
+          "issues": [
+            [138, "Remote host"],
+            [143, "Terminals in tabs"]
+          ],
+          "needs": ["S1", "O3"]
+        },
+        {
+          "id": "O5",
+          "h": "later",
+          "title": "Web version",
+          "why": "Metrics and documents first; then everything from a browser on a remote host (which also covers Windows).",
+          "issues": [
+            [137, "Web version"],
+            [147, "Public link to a document"],
+            [146, "Review requested on Slack"],
+            [138, "Full web on a remote host"]
+          ],
+          "needs": ["A2", "O3"]
+        }
+      ]
+    },
+    {
+      "id": "ux",
+      "name": "Experience",
+      "hint": "Daily work, updates, any branch, UX, onboarding, chat, mobile",
+      "epics": [
+        {
+          "id": "U0",
+          "h": "done",
+          "title": "Tasks, docs & comments",
+          "why": "Tasks come back as you left them; comment documents, approve, see what's unread; notifications; on macOS and Linux.",
+          "shipped": "0.1 → 0.7",
+          "issues": [
+            [53, "Resume tasks and sessions"],
+            [61, "Resolve a comment, Approve"],
+            [86, "Unread comments"],
+            [150, "Approve resolves the thread"],
+            [62, "Notifications"],
+            [48, "Document header"],
+            [45, "Verdikt on Linux"]
+          ]
+        },
+        {
+          "id": "U2",
+          "h": "done",
+          "title": "Beta version",
+          "why": "A beta version of the app, installed next to the stable one, before every release.",
+          "shipped": "0.7",
+          "issues": [[171, "Publish a beta"]]
+        },
+        {
+          "id": "U4",
+          "h": "now",
+          "title": "Auto-updates",
+          "why": "A signed, notarized macOS app that installs new versions in place.",
+          "issues": [[151, "Sign, notarize, update"]],
+          "needs": ["U2"]
+        },
+        {
+          "id": "U7",
+          "h": "now",
+          "title": "Start from any branch",
+          "why": "Base a task on any branch of the project, local or remote, fetched first.",
+          "issues": [
+            [263, "Pick the base branch"],
+            [257, "Read flows from the base branch"]
+          ],
+          "needs": ["U0"]
+        },
+        {
+          "id": "U1",
+          "h": "next",
+          "title": "Richer documents & prompt",
+          "why": "Every file of the task is a document you can comment; images and Markdown in the prompt and comments.",
+          "issues": [
+            [142, "Every file is a document"],
+            [200, "Comment on other files"],
+            [212, "Markdown while typing"],
+            [258, "Images in the prompt"]
+          ],
+          "needs": ["U0"]
+        },
+        {
+          "id": "U3",
+          "h": "next",
+          "title": "UX overhaul & onboarding",
+          "why": "Rework the weak spots of the UX; a first launch that guides you to your first task.",
+          "issues": [
+            [270, "First-launch onboarding"],
+            [172, "Visual design pass"],
+            [259, "Aligned task page rows"]
+          ]
+        },
+        {
+          "id": "U5",
+          "h": "later",
+          "title": "Chat view",
+          "why": "Read and talk to the agent in a real chat view instead of its terminal.",
+          "issues": [[271, "Chat view of a session"]],
+          "needs": ["S1"]
+        },
+        {
+          "id": "U6",
+          "h": "later",
+          "title": "On your phone",
+          "why": "Follow your tasks and answer an agent from your phone.",
+          "issues": [[138, "Phone layout, PWA, notifications"]],
+          "needs": ["O5", "U5"]
+        }
+      ]
+    }
+  ],
+  "upkeep": [
+    {
+      "name": "Security (waits for electron-builder 27)",
+      "issues": [119, 120, 157]
+    },
+    {
+      "name": "Sessions & tasks fixes",
+      "issues": [201, 213, 260, 115]
+    },
+    {
+      "name": "CI & tooling",
+      "issues": [102, 104, 106, 107, 145, 187]
+    },
+    {
+      "name": "This roadmap",
+      "issues": [232]
+    }
+  ]
+}
