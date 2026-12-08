@@ -22,6 +22,7 @@ const SHIP: FlowDefinition = {
     {
       kind: "skill",
       skill: "research",
+      args: null,
       transition: "goes-on",
       model: "haiku",
       effort: "high",
@@ -29,6 +30,7 @@ const SHIP: FlowDefinition = {
     {
       kind: "skill",
       skill: "implement",
+      args: null,
       transition: "waits",
       model: null,
       effort: null,
@@ -56,6 +58,25 @@ function flow(
 
 const expansion = new FlowExpansionDomainService();
 
+function promptOf(args: string | null, argument: string): string {
+  return expansion.stepStart(
+    {
+      name: "rpi-flow",
+      argument,
+      steps: [
+        {
+          skill: "rpi",
+          args,
+          transition: "goes-on",
+          model: "opus",
+          effort: "medium",
+        },
+      ],
+    },
+    0,
+  ).prompt;
+}
+
 describe("FlowExpansionDomainService", () => {
   it("turns a flow token and its argument into the first step, titled by the argument", () => {
     const launch = expansion.expanded({
@@ -75,12 +96,14 @@ describe("FlowExpansionDomainService", () => {
         steps: [
           {
             skill: "research",
+            args: null,
             transition: "goes-on",
             model: "haiku",
             effort: "high",
           },
           {
             skill: "implement",
+            args: null,
             transition: "waits",
             model: "opus",
             effort: "medium",
@@ -135,6 +158,7 @@ describe("FlowExpansionDomainService", () => {
           steps: [
             {
               skill: "implement",
+              args: null,
               transition: "waits",
               model: "opus",
               effort: "max",
@@ -198,5 +222,71 @@ describe("FlowExpansionDomainService", () => {
         choices: TOOLBAR,
       }),
     ).toBeNull();
+  });
+  describe("the text a step starts with", () => {
+    it("passes the flow's text to a step with no args, as before", () => {
+      expect(promptOf(null, "TECH-1234 add X")).toBe("/rpi TECH-1234 add X");
+      expect(promptOf(null, "")).toBe("/rpi");
+    });
+
+    it("passes a step's args alone, without the flow's text", () => {
+      expect(promptOf("create-research", "TECH-1234 add X")).toBe(
+        "/rpi create-research",
+      );
+    });
+
+    it("puts the flow's text where $ARGUMENTS stands, every time it stands there", () => {
+      expect(
+        promptOf(
+          "create-research-questions flow: design-discussion. $ARGUMENTS",
+          "TECH-1234 add X",
+        ),
+      ).toBe(
+        "/rpi create-research-questions flow: design-discussion. TECH-1234 add X",
+      );
+      expect(promptOf("$ARGUMENTS, then again: $ARGUMENTS", "add X")).toBe(
+        "/rpi add X, then again: add X",
+      );
+    });
+
+    it("takes the flow's text as it is, even when it holds a $ pattern", () => {
+      expect(promptOf("check $ARGUMENTS", "price $& $1 $$")).toBe(
+        "/rpi check price $& $1 $$",
+      );
+    });
+
+    it("drops $ARGUMENTS and its extra spaces when the flow was started with no text", () => {
+      expect(promptOf("create-research-questions. $ARGUMENTS", "")).toBe(
+        "/rpi create-research-questions.",
+      );
+      expect(promptOf("before $ARGUMENTS after", "")).toBe("/rpi before after");
+      expect(promptOf("$ARGUMENTS", "")).toBe("/rpi");
+    });
+
+    it("copies each step's args into the snapshot when the flow starts", () => {
+      const launch = expansion.expanded({
+        prompt: "/ship add a button",
+        flows: [
+          flow("ship", {
+            definition: {
+              ...SHIP,
+              steps: SHIP.steps.map((step, index) =>
+                step.kind === "skill" && index === 0
+                  ? { ...step, args: "scope $ARGUMENTS" }
+                  : step,
+              ),
+            },
+          }),
+        ],
+        choices: TOOLBAR,
+      });
+
+      expect(launch?.flow.steps.map(({ args }) => args)).toEqual([
+        "scope $ARGUMENTS",
+        null,
+      ]);
+      expect(launch?.first.prompt).toBe("/research scope add a button");
+      expect(launch?.first.instruction).toBe(STEP_DONE_INSTRUCTION);
+    });
   });
 });

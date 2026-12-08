@@ -31,6 +31,7 @@ const MAX_KEY_DISTANCE = 2;
 
 const skillStepSchema = z.strictObject({
   skill: z.string().trim().min(1),
+  args: z.string().trim().min(1).nullable().default(null),
   transition: z.enum(TRANSITIONS).default("waits"),
   model: z.string().trim().min(1).nullable().default(null),
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),

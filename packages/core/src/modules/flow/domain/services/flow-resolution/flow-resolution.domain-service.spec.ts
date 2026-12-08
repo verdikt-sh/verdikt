@@ -17,6 +17,7 @@ function definition(...skills: string[]): FlowDefinition {
     steps: skills.map((skill) => ({
       kind: "skill",
       skill,
+      args: null,
       transition: "waits",
       model: null,
       effort: null,

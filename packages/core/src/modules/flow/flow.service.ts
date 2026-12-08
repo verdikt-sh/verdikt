@@ -44,9 +44,16 @@ export type {
   FlowLaunch,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 
+export interface FlowRunStepView {
+  skill: string;
+  args: string | null;
+  prompt: string;
+  transition: Transition;
+}
+
 export interface FlowRunView {
   flowName: string;
-  steps: { skill: string; transition: Transition }[];
+  steps: FlowRunStepView[];
   stepIndex: number;
   done: boolean;
   nextSessionId: string | null;
@@ -333,8 +340,10 @@ export class FlowService implements OnApplicationBootstrap {
   private viewOf(run: FlowRunAggregate): FlowRunView {
     return {
       flowName: run.snapshot.name,
-      steps: run.snapshot.steps.map(({ skill, transition }) => ({
+      steps: run.snapshot.steps.map(({ skill, args, transition }, index) => ({
         skill,
+        args,
+        prompt: this.expansion.stepStart(run.snapshot, index).prompt,
         transition,
       })),
       stepIndex: run.stepIndex,

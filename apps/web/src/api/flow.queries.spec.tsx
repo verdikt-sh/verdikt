@@ -21,7 +21,9 @@ vi.mock("~/lib/host", async () => {
 
 const RUN: FlowRun = {
   flowName: "ship",
-  steps: [{ skill: "research", transition: "waits" }],
+  steps: [
+    { skill: "research", args: null, prompt: "/research", transition: "waits" },
+  ],
   stepIndex: 0,
   done: false,
   nextSessionId: null,

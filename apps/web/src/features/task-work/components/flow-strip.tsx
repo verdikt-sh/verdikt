@@ -1,18 +1,51 @@
-import type { FlowRun } from "@repo/sdk";
+import type { FlowRun, FlowRunStep } from "@repo/sdk";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { FastForward, Workflow } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { useNextStep } from "~/api/flow.mutations";
 import { useFlowRun } from "~/api/flow.queries";
 import { Button } from "~/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip";
 import { notify } from "~/lib/notify";
+
+const ARGS_SHOWN = 40;
 
 type FlowStripProps = {
   taskId: string;
   sessionId: string;
   offersNextStep: boolean;
 };
+
+function argsShown(args: string): string {
+  const shown = args.replaceAll("$ARGUMENTS", "…");
+  return shown.length > ARGS_SHOWN
+    ? `${shown.slice(0, ARGS_SHOWN - 1).trimEnd()}…`
+    : shown;
+}
+
+function stepLabel({ skill, args }: FlowRunStep): string {
+  return args === null ? `/${skill}` : `/${skill} ${argsShown(args)}`;
+}
+
+function WithPrompt({
+  step,
+  children,
+}: {
+  step: FlowRunStep;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{step.prompt}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 export function FlowStrip({
   taskId,
@@ -109,14 +142,16 @@ function FlowProgress({
     return (
       <>
         {position}
-        <Button asChild size="sm" variant="outline">
-          <Link
-            to="/tasks/$taskId/sessions/$sessionId"
-            params={{ taskId, sessionId: run.nextSessionId }}
-          >
-            Open step {run.stepIndex + 2}: /{next.skill}
-          </Link>
-        </Button>
+        <WithPrompt step={next}>
+          <Button asChild size="sm" variant="outline">
+            <Link
+              to="/tasks/$taskId/sessions/$sessionId"
+              params={{ taskId, sessionId: run.nextSessionId }}
+            >
+              Open step {run.stepIndex + 2}: {stepLabel(next)}
+            </Link>
+          </Button>
+        </WithPrompt>
       </>
     );
   }
@@ -131,18 +166,20 @@ function FlowProgress({
         </span>
       ) : null}
       {offersNextStep ? (
-        <Button
-          size="sm"
-          variant="outline"
-          aria-disabled={advancing ? true : undefined}
-          onClick={() => {
-            if (!advancing) {
-              onNext();
-            }
-          }}
-        >
-          Next step: /{next.skill}
-        </Button>
+        <WithPrompt step={next}>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-disabled={advancing ? true : undefined}
+            onClick={() => {
+              if (!advancing) {
+                onNext();
+              }
+            }}
+          >
+            Next step: {stepLabel(next)}
+          </Button>
+        </WithPrompt>
       ) : null}
     </>
   );

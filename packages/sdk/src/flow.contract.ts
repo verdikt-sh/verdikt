@@ -40,14 +40,16 @@ export const nextStepInputSchema = z.object({
   fromStep: z.number().int().min(0),
 });
 
+export const flowRunStepSchema = z.strictObject({
+  skill: z.string(),
+  args: z.string().nullable(),
+  prompt: z.string(),
+  transition: transitionSchema,
+});
+
 export const flowRunSchema = z.strictObject({
   flowName: z.string(),
-  steps: z.array(
-    z.strictObject({
-      skill: z.string(),
-      transition: transitionSchema,
-    }),
-  ),
+  steps: z.array(flowRunStepSchema),
   stepIndex: z.number().int().nonnegative(),
   done: z.boolean(),
   nextSessionId: z.string().nullable(),
@@ -89,6 +91,7 @@ export const flowDefaultsSchema = z.strictObject({
 
 export const flowStepSchema = z.strictObject({
   skill: z.string(),
+  args: z.string().nullable(),
   description: z.string().nullable(),
   transition: transitionSchema,
   model: z.string().nullable(),
@@ -154,6 +157,7 @@ export type FlowList = z.infer<typeof flowListSchema>;
 export type FlowRunInput = z.infer<typeof flowRunInputSchema>;
 export type NextStepInput = z.infer<typeof nextStepInputSchema>;
 export type FlowRun = z.infer<typeof flowRunSchema>;
+export type FlowRunStep = z.infer<typeof flowRunStepSchema>;
 export type FlowRunRead = z.infer<typeof flowRunReadSchema>;
 export type FlowRunChange = z.infer<typeof flowRunChangeSchema>;
 export type FlowEntry = z.infer<typeof flowEntrySchema>;

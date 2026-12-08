@@ -37,6 +37,15 @@ steps:
   - skill: review
 `;
 
+const STEPS_WITH_ARGS = `steps:
+  - skill: rpi
+    args: "create-research-questions. $ARGUMENTS"
+    then: goes-on
+  - skill: rpi
+    args: create-research
+  - skill: review
+`;
+
 const PAIR = `steps:
   - skill: research
   - skill: implement
@@ -74,10 +83,12 @@ describe("FlowService", () => {
       { folder: "research", text: "" },
       { folder: "implement", text: "" },
       { folder: "review", text: "" },
+      { folder: "rpi", text: "" },
     ]);
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "ship", text: SHIP },
       { name: "pair", text: PAIR },
+      { name: "steps-with-args", text: STEPS_WITH_ARGS },
     ]);
   });
 
@@ -197,9 +208,24 @@ describe("FlowService", () => {
       await expect(runOf()).resolves.toEqual({
         flowName: "ship",
         steps: [
-          { skill: "research", transition: "goes-on" },
-          { skill: "implement", transition: "goes-on" },
-          { skill: "review", transition: "waits" },
+          {
+            skill: "research",
+            args: null,
+            prompt: "/research add a button",
+            transition: "goes-on",
+          },
+          {
+            skill: "implement",
+            args: null,
+            prompt: "/implement add a button",
+            transition: "goes-on",
+          },
+          {
+            skill: "review",
+            args: null,
+            prompt: "/review add a button",
+            transition: "waits",
+          },
         ],
         stepIndex: 0,
         done: false,
@@ -265,6 +291,37 @@ describe("FlowService", () => {
     expect(last[0]).toBe("--session-id");
     expect(last.slice(-2)).toEqual(["--", "/review add a button"]);
     await expect(sessionsOfTask()).resolves.toHaveLength(3);
+  });
+
+  it("starts each step with its own args, the flow's text only where $ARGUMENTS stands or where a step has no args", async () => {
+    await createTask("/steps-with-args TECH-1234 add X");
+
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.toMatchObject({
+        steps: [
+          {
+            skill: "rpi",
+            args: "create-research-questions. $ARGUMENTS",
+            prompt: "/rpi create-research-questions. TECH-1234 add X",
+          },
+          {
+            skill: "rpi",
+            args: "create-research",
+            prompt: "/rpi create-research",
+          },
+          { skill: "review", args: null, prompt: "/review TECH-1234 add X" },
+        ],
+      });
+    });
+    const first = await started();
+    expect(first.slice(-2)).toEqual([
+      "--",
+      "/rpi create-research-questions. TECH-1234 add X",
+    ]);
+    replyEnds(DONE_REPLY);
+    const second = await handedOver();
+    const step = await started(second);
+    expect(step.slice(-2)).toEqual(["--", "/rpi create-research"]);
   });
 
   it("stays on a goes-on step whose reply ends without the marker", async () => {

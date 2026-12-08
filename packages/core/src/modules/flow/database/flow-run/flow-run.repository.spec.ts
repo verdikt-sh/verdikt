@@ -37,17 +37,25 @@ function run(index: number, at = AT): FlowRunAggregate {
       steps: [
         {
           skill: "research",
+          args: null,
           transition: "goes-on",
           model: "haiku",
           effort: "high",
         },
         {
           skill: "implement",
+          args: null,
           transition: "waits",
           model: "opus",
           effort: "max",
         },
-        { skill: "review", transition: "waits", model: "opus", effort: "max" },
+        {
+          skill: "review",
+          args: null,
+          transition: "waits",
+          model: "opus",
+          effort: "max",
+        },
       ],
     },
     at,

@@ -126,6 +126,7 @@ describe.each([
             {
               kind: "skill",
               skill: "research",
+              args: null,
               transition: "goes-on",
               model: null,
               effort: "high",
@@ -133,6 +134,7 @@ describe.each([
             {
               kind: "skill",
               skill: "implement",
+              args: null,
               transition: "waits",
               model: null,
               effort: null,
@@ -317,6 +319,79 @@ describe.each([
     expect(file?.definition).toBeNull();
     expect(file?.problem?.reason).toMatch(
       /^The flow is not valid at steps\.0\.then:/u,
+    );
+    expect(file?.problem?.place?.line).toBe(3);
+  });
+
+  it("reads a step's args, trimmed, and keeps $ARGUMENTS as written", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "rpi-flow",
+        text: [
+          "steps:",
+          "  - skill: rpi",
+          '    args: "  create-research-questions. $ARGUMENTS  "',
+          "  - skill: rpi",
+          "    args: create-research",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const [file] = await disk.port.files(flows);
+
+    expect(file?.problem).toBeNull();
+    expect(
+      file?.definition?.steps.map((step) =>
+        step.kind === "skill" ? step.args : null,
+      ),
+    ).toEqual(["create-research-questions. $ARGUMENTS", "create-research"]);
+  });
+
+  it("reports an empty or non-string args as a problem of its step, with its line", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "blank",
+        text: 'steps:\n  - skill: rpi\n    args: "  "\n',
+      },
+      {
+        name: "listed",
+        text: "steps:\n  - skill: rpi\n    args: [create-research]\n",
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+
+    expect(
+      files.map(({ name, definition, problem }) => [
+        name,
+        definition,
+        problem?.reason.startsWith("The flow is not valid at steps.0.args:"),
+        problem?.place?.line,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["blank", null, true, 3],
+        ["listed", null, true, 3],
+      ]),
+    );
+  });
+
+  it("names a misspelt args with the step's key it is closest to", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "odd",
+        text: "steps:\n  - skill: rpi\n    arg: create-research\n",
+      },
+    ]);
+
+    const [file] = await disk.port.files(flows);
+
+    expect(file?.problem?.reason).toBe(
+      "Unknown key `arg`. Did you mean `args`?",
     );
     expect(file?.problem?.place?.line).toBe(3);
   });
