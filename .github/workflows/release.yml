@@ -2,7 +2,7 @@
 # macOS app for each arch, signed ad hoc, as a dmg and a zip, the Linux app for
 # each arch as a deb (ADR-0150), their SHA-256 sums, the install steps in the
 # notes, and the server's image on GHCR.
-# release-please publishes a stable release, beta.yml a beta (ADR-0178); a
+# release-please publishes a stable release, beta.yml a beta (ADR-0179); a
 # release can also be filled again by hand from its tag. A stable release gets
 # the Verdikt and the Verdikt Beta downloads, so a beta build can install the
 # stable version it became and stay Verdikt Beta; a beta gets only Verdikt

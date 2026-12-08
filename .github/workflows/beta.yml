@@ -1,4 +1,4 @@
-# Cuts a beta of the next release, by hand, from main (ADR-0178). It tags the
+# Cuts a beta of the next release, by hand, from main (ADR-0179). It tags the
 # commit main is at `vX.Y.Z-beta.N`, where X.Y.Z is the version of the open
 # release pull request and N counts that version's betas, publishes it as a
 # GitHub pre-release, then has release.yml fill it with the Verdikt Beta

@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0178 — A beta is cut by hand from main and hears of betas
+# 0179 — A beta is cut by hand from main and hears of betas
 
 Release 0.4.0 shipped straight to stable with bugs a few days of use would have caught. The `beta` release channel (Verdikt Beta, its own bundle id, `verdikt-beta://` scheme and data) existed, but nothing published it, so the stable release was the first build anyone but its author ran.
 
