@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Verdikt roadmap</title>
+    <meta
+      name="description"
+      content="Where Verdikt is going: six tracks, their epics from shipped to later, and the issue behind each one."
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f7f7f5;
+        --panel: #ffffff;
+        --ink: #1b1b1f;
+        --mute: #66666f;
+        --line: #e3e3e0;
+        --core: #6d4aff;
+        --flows: #c9551d;
+        --obs: #d23f63;
+        --data: #1a8571;
+        --org: #2b6fd6;
+        --ux: #9a7014;
+        --closed: #1a8571;
+        --pr: #7a52e0;
+        --open: #66666f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg: #121215;
+          --panel: #1b1b20;
+          --ink: #ececf1;
+          --mute: #9a9aa6;
+          --line: #2d2d34;
+          --core: #9c83ff;
+          --flows: #ff8a52;
+          --obs: #ff6f8f;
+          --data: #3fc4a8;
+          --org: #6ea3ff;
+          --ux: #e2b545;
+          --closed: #3fc4a8;
+          --pr: #b19cff;
+          --open: #9a9aa6;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #121215;
+        --panel: #1b1b20;
+        --ink: #ececf1;
+        --mute: #9a9aa6;
+        --line: #2d2d34;
+        --core: #9c83ff;
+        --flows: #ff8a52;
+        --obs: #ff6f8f;
+        --data: #3fc4a8;
+        --org: #6ea3ff;
+        --ux: #e2b545;
+        --closed: #3fc4a8;
+        --pr: #b19cff;
+        --open: #9a9aa6;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          15px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Inter",
+          "Segoe UI",
+          sans-serif;
+      }
+      a {
+        color: inherit;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      header {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 28px 20px 8px;
+        display: flex;
+        gap: 16px;
+        align-items: flex-end;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      h1 {
+        margin: 0;
+        font-size: 26px;
+        letter-spacing: -0.02em;
+      }
+      .sub {
+        margin: 4px 0 0;
+        color: var(--mute);
+        max-width: 620px;
+      }
+      .legend {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+        align-items: center;
+        font-size: 13px;
+        color: var(--mute);
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .dot {
+        width: 12px;
+        height: 12px;
+        flex: none;
+        display: inline-block;
+        border-radius: 50%;
+        border: 2px solid var(--c, var(--ink));
+        background: var(--panel);
+      }
+      .dot.done {
+        background: var(--c, var(--ink));
+      }
+      .dot.now {
+        border-width: 3.5px;
+      }
+      .dot.later {
+        border-style: dashed;
+        border-color: var(--mute);
+      }
+      .theme {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        border-radius: 8px;
+        padding: 4px 10px;
+        cursor: pointer;
+        font-size: 13px;
+      }
+      .wrap {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 12px;
+      }
+      #radar {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .ring {
+        fill: none;
+        stroke: var(--line);
+      }
+      .rl {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        fill: var(--mute);
+      }
+      .sec {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+      .ep {
+        cursor: pointer;
+        outline: none;
+        transition: opacity 0.15s;
+      }
+      .ep .lb {
+        font-size: 12.5px;
+        font-weight: 600;
+        fill: var(--ink);
+      }
+      .ep .hit {
+        fill: transparent;
+      }
+      .ep:hover .lb,
+      .ep:focus-visible .lb,
+      .ep.sel .lb {
+        text-decoration: underline;
+      }
+      .ep:focus-visible .hit {
+        stroke: var(--ink);
+        stroke-width: 1.5;
+      }
+      .dep {
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 1.6;
+        stroke-dasharray: 5 4;
+        opacity: 0;
+        transition: opacity 0.15s;
+      }
+      #radar.focus .ep:not(.on) {
+        opacity: 0.18;
+      }
+      #radar.focus .dep.on {
+        opacity: 0.7;
+      }
+      .hubtxt {
+        font-weight: 800;
+        font-size: 20px;
+        fill: var(--bg);
+      }
+      .hubver {
+        font-size: 10.5px;
+        fill: var(--bg);
+        opacity: 0.75;
+      }
+      .tracks {
+        max-width: 1180px;
+        margin: 8px auto 0;
+        padding: 0 20px 16px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 14px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-top: 4px solid var(--c);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+      .card h2 {
+        margin: 0;
+        font-size: 15px;
+        color: var(--c);
+      }
+      .card p {
+        margin: 2px 0 10px;
+        color: var(--mute);
+        font-size: 13px;
+      }
+      .card ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .card li {
+        border-top: 1px solid var(--line);
+      }
+      .card li button {
+        width: 100%;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 7px 0;
+        border: 0;
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .card li button:hover .nm {
+        text-decoration: underline;
+      }
+      .card .nm {
+        flex: 1;
+        min-width: 0;
+      }
+      .card .pr {
+        color: var(--mute);
+        font-size: 12.5px;
+        white-space: nowrap;
+      }
+      footer {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 6px 20px 40px;
+        color: var(--mute);
+        font-size: 13px;
+      }
+      footer b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      footer p {
+        margin: 0 0 6px;
+      }
+      #drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        z-index: 10;
+        width: min(440px, 100%);
+        height: 100%;
+        overflow: auto;
+        padding: 22px 22px 40px;
+        background: var(--panel);
+        border-left: 1px solid var(--line);
+        box-shadow: -12px 0 40px rgba(0, 0, 0, 0.12);
+        transform: translateX(105%);
+        visibility: hidden;
+        transition:
+          transform 0.2s,
+          visibility 0s 0.2s;
+      }
+      #drawer.open {
+        transform: none;
+        visibility: visible;
+        transition: transform 0.2s;
+      }
+      #drawer .x {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        border: 0;
+        background: none;
+        color: var(--mute);
+        font-size: 24px;
+        line-height: 1;
+        padding: 4px 8px;
+        cursor: pointer;
+      }
+      #drawer .k {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--c);
+      }
+      #drawer h2 {
+        margin: 4px 0 6px;
+        font-size: 21px;
+      }
+      #drawer .badge {
+        display: inline-block;
+        margin-bottom: 10px;
+        padding: 2px 8px;
+        border: 1px solid var(--c);
+        border-radius: 99px;
+        color: var(--c);
+        font-size: 12px;
+      }
+      #drawer .why {
+        margin: 0 0 14px;
+        color: var(--mute);
+      }
+      #drawer ul {
+        margin: 0 0 16px;
+        padding: 0;
+        list-style: none;
+      }
+      #drawer li {
+        display: flex;
+        gap: 10px;
+        padding: 7px 0;
+        border-top: 1px solid var(--line);
+        font-size: 14px;
+      }
+      #drawer li .n {
+        min-width: 44px;
+        font-variant-numeric: tabular-nums;
+      }
+      #drawer li .t {
+        flex: 1;
+        min-width: 0;
+      }
+      #drawer li.closed .t {
+        color: var(--mute);
+        text-decoration: line-through;
+      }
+      .st {
+        font-size: 12px;
+        white-space: nowrap;
+        color: var(--open);
+      }
+      .st.closed {
+        color: var(--closed);
+      }
+      .st.pr {
+        color: var(--pr);
+      }
+      #drawer h3 {
+        margin: 14px 0 6px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--mute);
+      }
+      #drawer .chips button {
+        margin: 0 6px 6px 0;
+        padding: 3px 9px;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        background: var(--bg);
+        font-size: 13px;
+        cursor: pointer;
+      }
+      #drawer .take {
+        margin: 18px 0 0;
+        color: var(--mute);
+        font-size: 13px;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .error {
+        max-width: 1180px;
+        margin: 20px auto;
+        padding: 0 20px;
+        color: var(--mute);
+      }
+      @media (max-width: 760px) {
+        header {
+          padding: 18px 16px 6px;
+        }
+        h1 {
+          font-size: 22px;
+        }
+        .wrap {
+          padding: 0 4px;
+        }
+        .tracks {
+          grid-template-columns: 1fr;
+          padding: 0 16px 16px;
+        }
+        footer {
+          padding: 6px 16px 40px;
+        }
+      }
+      @media (max-width: 640px) {
+        #radar .lb,
+        #radar .rl,
+        #radar .sec {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #drawer,
+        #drawer.open,
+        .ep,
+        .dep {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Verdikt roadmap</h1>
+        <p class="sub">
+          The app in the middle, one slice per track, and rings from shipped (center) to later
+          (edge). On each track, epics are ordered by what unlocks what. No dates: the order is
+          firm, the timing isn't. Hover an epic to see what it needs and unlocks; click it for its
+          issues.
+        </p>
+      </div>
+      <div class="legend">
+        <span><i class="dot done"></i>Shipped</span>
+        <span><i class="dot now"></i>Now</span>
+        <span><i class="dot next"></i>Next</span>
+        <span><i class="dot later"></i>Later</span>
+        <button class="theme" id="theme" type="button" aria-label="Switch between light and dark">
+          ◐
+        </button>
+      </div>
+    </header>
+    <main>
+      <div class="wrap">
+        <svg id="radar" viewBox="-660 -490 1320 980" role="group" aria-label="Roadmap radar"></svg>
+      </div>
+      <section class="tracks" id="tracks" aria-label="Tracks and their epics"></section>
+    </main>
+    <footer id="foot"></footer>
+    <aside id="drawer" role="dialog" aria-labelledby="drawer-title" aria-hidden="true">
+      <button class="x" type="button" aria-label="Close">×</button>
+      <div id="drawer-body"></div>
+    </aside>
+    <script>
+      "use strict";
+      const REPO = "verdikt-sh/verdikt";
+      const ISSUE_URL = `https://github.com/${REPO}/issues/`;
+      const NS = "http://www.w3.org/2000/svg";
+      const HORIZON = { done: "Shipped", now: "Now", next: "Next", later: "Later" };
+      const RING = { done: [56, 140], now: [140, 240], next: [240, 340], later: [340, 440] };
+      const STATE_LABEL = { closed: "closed", pr: "open, PR", open: "open", unknown: "unknown" };
+      const CACHE_KEY = "verdikt-roadmap-states";
+      const CACHE_MS = 10 * 60 * 1000;
+      const MAX_PAGES = 10;
+
+      const svg = document.getElementById("radar");
+      const byId = {};
+      let states = null;
+      let statesNote = "Reading issue states from GitHub…";
+      let selected = null;
+      let opener = null;
+
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+      const color = (track) => `var(--${track.id})`;
+      const stateOf = (num) => (states ? states[num] || "unknown" : "unknown");
+      const unlocks = (id) => Object.values(byId).filter((e) => (e.needs || []).includes(id));
+
+      function el(name, attrs, parent = svg) {
+        const node = document.createElementNS(NS, name);
+        for (const k in attrs) node.setAttribute(k, attrs[k]);
+        parent.appendChild(node);
+        return node;
+      }
+
+      function progress(epic) {
+        if (epic.h === "done") return epic.shipped ? `Shipped in ${epic.shipped}` : "Shipped";
+        // Number 0 marks an item that has no issue yet: it is listed but not counted.
+        const tracked = epic.issues.filter(([n]) => n > 0);
+        if (!tracked.length) return "No issue yet";
+        if (!states) return `${tracked.length} issue${tracked.length === 1 ? "" : "s"}`;
+        const closed = tracked.filter(([n]) => stateOf(n) === "closed").length;
+        return `${closed}/${tracked.length} closed`;
+      }
+
+      // ---- Radar -------------------------------------------------------------
+      function overlaps(a, b, gap = 1) {
+        return !(
+          a.x + a.width + gap <= b.x ||
+          b.x + b.width + gap <= a.x ||
+          a.y + a.height + gap <= b.y ||
+          b.y + b.height + gap <= a.y
+        );
+      }
+
+      function overlapArea(a, b) {
+        const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+        const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+        return w > 0 && h > 0 ? w * h : 0;
+      }
+
+      function placeLabel(text, candidates, obstacles, own) {
+        for (const c of candidates) {
+          text.setAttribute("x", c.x);
+          text.setAttribute("y", c.y);
+          text.setAttribute("text-anchor", c.anchor);
+          const box = text.getBBox();
+          if (!obstacles.some((o) => o !== own && overlaps(box, o))) {
+            obstacles.push(box);
+            return;
+          }
+        }
+        // Nowhere free: take the candidate that covers the least.
+        let best = candidates[0];
+        let least = Infinity;
+        for (const c of candidates) {
+          text.setAttribute("x", c.x);
+          text.setAttribute("y", c.y);
+          text.setAttribute("text-anchor", c.anchor);
+          const box = text.getBBox();
+          const covered = obstacles
+            .filter((o) => o !== own)
+            .reduce((sum, o) => sum + overlapArea(box, o), 0);
+          if (covered < least) [best, least] = [c, covered];
+        }
+        text.setAttribute("x", best.x);
+        text.setAttribute("y", best.y);
+        text.setAttribute("text-anchor", best.anchor);
+        obstacles.push(text.getBBox());
+      }
+
+      function drawRadar(R) {
+        svg.replaceChildren();
+        svg.setAttribute("viewBox", "-660 -490 1320 980");
+        const obstacles = [{ x: -52, y: -52, width: 104, height: 104 }];
+        const n = R.tracks.length;
+        el("defs", {}).innerHTML =
+          '<marker id="arrow" viewBox="0 0 10 10" refX="16" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker>';
+        Object.entries(RING).forEach(([h, [, outer]]) => {
+          el("circle", { cx: 0, cy: 0, r: outer, class: "ring" });
+          const t = el("text", { x: 4, y: -outer + 14, class: "rl" });
+          t.textContent = HORIZON[h];
+          obstacles.push(t.getBBox());
+        });
+        const deps = el("g", { "aria-hidden": "true" });
+        const pos = {};
+        const dotBox = {};
+        R.tracks.forEach((track, i) => {
+          const a0 = ((-90 - 180 / n + (i * 360) / n) * Math.PI) / 180;
+          const a1 = a0 + (2 * Math.PI) / n;
+          const c = color(track);
+          el("line", {
+            x1: 70 * Math.cos(a0),
+            y1: 70 * Math.sin(a0),
+            x2: 430 * Math.cos(a0),
+            y2: 430 * Math.sin(a0),
+            stroke: "var(--line)",
+          });
+          const am = (a0 + a1) / 2;
+          const sec = el("text", {
+            x: 462 * Math.cos(am),
+            y: 455 * Math.sin(am),
+            class: "sec",
+            fill: c,
+            "text-anchor":
+              Math.abs(Math.cos(am)) < 0.2 ? "middle" : Math.cos(am) > 0 ? "start" : "end",
+            "dominant-baseline": "middle",
+          });
+          sec.textContent = track.name;
+          obstacles.push(sec.getBBox());
+          track.epics.forEach((e, k) => {
+            const [r0, r1] = RING[e.h];
+            const same = track.epics.filter((x) => x.h === e.h);
+            const j = same.indexOf(e);
+            const a = a0 + ((a1 - a0) * (k + 1)) / (track.epics.length + 1);
+            // Three or more epics in one ring zigzag between its inner and outer part, so
+            // neighbours sit apart and their labels find room.
+            const f = same.length > 2 ? (j % 2 ? 0.74 : 0.26) : (j + 1) / (same.length + 1);
+            const r = r0 + (r1 - r0) * f;
+            pos[e.id] = { x: r * Math.cos(a), y: r * Math.sin(a) };
+            dotBox[e.id] = { x: pos[e.id].x - 8, y: pos[e.id].y - 8, width: 16, height: 16 };
+            obstacles.push(dotBox[e.id]);
+          });
+        });
+        // Every dot is placed before the first label, so no label lands on a dot of a later track.
+        R.tracks.forEach((track) => {
+          const c = color(track);
+          track.epics.forEach((e) => {
+            const { x, y } = pos[e.id];
+            const g = el("g", {
+              class: `ep ${e.h}`,
+              "data-id": e.id,
+              tabindex: 0,
+              role: "button",
+              "aria-label": `${e.title}, ${track.name}, ${HORIZON[e.h]}`,
+            });
+            el("circle", { cx: x, cy: y, r: 14, class: "hit" }, g);
+            el(
+              "circle",
+              {
+                cx: x,
+                cy: y,
+                r: 7,
+                fill: e.h === "done" ? c : "var(--panel)",
+                stroke: e.h === "later" ? "var(--mute)" : c,
+                "stroke-width": e.h === "now" ? 4 : 2.5,
+                "stroke-dasharray": e.h === "later" ? "2 2" : "",
+              },
+              g,
+            );
+            const label = el("text", { class: "lb" }, g);
+            label.textContent = e.title;
+            // The prototype's placement first: beside the dot, away from the epic of the same ring,
+            // or under it when it is alone in its ring; then the other sides if that one collides.
+            const same = track.epics.filter((o) => o.h === e.h);
+            const right = { x: x + 12, y: y + 4, anchor: "start" };
+            const left = { x: x - 12, y: y + 4, anchor: "end" };
+            const below = { x, y: y + 20, anchor: "middle" };
+            const above = { x, y: y - 13, anchor: "middle" };
+            const farBelow = { x, y: y + 32, anchor: "middle" };
+            const farAbove = { x, y: y - 24, anchor: "middle" };
+            const rightLow = { x: x + 10, y: y + 18, anchor: "start" };
+            const leftLow = { x: x - 10, y: y + 18, anchor: "end" };
+            const rightHigh = { x: x + 10, y: y - 10, anchor: "start" };
+            const leftHigh = { x: x - 10, y: y - 10, anchor: "end" };
+            let first = below;
+            if (same.length > 1) {
+              const j = same.indexOf(e);
+              const other = pos[same[j ? j - 1 : 1].id];
+              first = x > other.x ? right : left;
+            }
+            placeLabel(
+              label,
+              [first, below, above, right, left, farBelow, farAbove, rightLow, leftLow, rightHigh, leftHigh].filter((c, i, all) => all.indexOf(c) === i),
+              obstacles,
+              dotBox[e.id],
+            );
+            g.addEventListener("mouseenter", () => focusChain(e.id));
+            g.addEventListener("mouseleave", () => focusChain(selected));
+            g.addEventListener("focus", () => focusChain(e.id));
+            g.addEventListener("blur", () => focusChain(selected));
+            g.addEventListener("click", () => openDrawer(e.id, g));
+            g.addEventListener("keydown", (ev) => {
+              if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                openDrawer(e.id, g);
+              }
+            });
+          });
+        });
+        Object.values(byId).forEach((e) =>
+          (e.needs || []).forEach((nid) => {
+            const from = pos[nid];
+            const to = pos[e.id];
+            if (!from || !to) return;
+            const mx = (from.x + to.x) / 2;
+            const my = (from.y + to.y) / 2;
+            el(
+              "path",
+              {
+                d: `M${from.x} ${from.y} Q${mx * 0.6} ${my * 0.6} ${to.x} ${to.y}`,
+                class: "dep",
+                "marker-end": "url(#arrow)",
+                "data-a": nid,
+                "data-b": e.id,
+              },
+              deps,
+            );
+          }),
+        );
+        el("circle", { cx: 0, cy: 0, r: 48, fill: "var(--ink)" });
+        el("text", { x: 0, y: 4, "text-anchor": "middle", class: "hubtxt" }).textContent =
+          "Verdikt";
+        el("text", { x: 0, y: 20, "text-anchor": "middle", class: "hubver" }).textContent =
+          `v${R.version}`;
+        const b = svg.getBBox();
+        const pad = 12;
+        svg.setAttribute(
+          "viewBox",
+          `${b.x - pad} ${b.y - pad} ${b.width + 2 * pad} ${b.height + 2 * pad}`,
+        );
+      }
+
+      function chain(id) {
+        const seen = new Set([id]);
+        const up = (i) =>
+          (byId[i]?.needs || []).forEach((n) => {
+            if (!seen.has(n)) {
+              seen.add(n);
+              up(n);
+            }
+          });
+        const down = (i) =>
+          unlocks(i).forEach((u) => {
+            if (!seen.has(u.id)) {
+              seen.add(u.id);
+              down(u.id);
+            }
+          });
+        up(id);
+        down(id);
+        return seen;
+      }
+
+      function focusChain(id) {
+        svg.classList.toggle("focus", !!id);
+        const on = id ? chain(id) : new Set();
+        svg.querySelectorAll(".ep").forEach((g) => g.classList.toggle("on", on.has(g.dataset.id)));
+        svg
+          .querySelectorAll(".dep")
+          .forEach((p) => p.classList.toggle("on", on.has(p.dataset.a) && on.has(p.dataset.b)));
+      }
+
+      // ---- Drawer ------------------------------------------------------------
+      const drawer = document.getElementById("drawer");
+
+      function renderDrawer() {
+        const e = byId[selected];
+        if (!e) return;
+        drawer.style.setProperty("--c", color(e.track));
+        const chips = (list) =>
+          list
+            .map((x) => `<button type="button" data-go="${esc(x.id)}">${esc(x.title)}</button>`)
+            .join("");
+        const needs = (e.needs || []).map((id) => byId[id]).filter(Boolean);
+        const next = unlocks(e.id);
+        const issue = ([num, label]) => {
+          if (!(num > 0)) return `<li class="none"><span class="n"></span><span class="t">${esc(label)}</span></li>`;
+          const st = stateOf(num);
+          return `<li class="${st}"><span class="n"><a href="${ISSUE_URL}${num}" target="_blank" rel="noopener">#${num}</a></span><span class="t">${esc(label)}</span><span class="st ${st}">${STATE_LABEL[st]}</span></li>`;
+        };
+        document.getElementById("drawer-body").innerHTML = `
+          <div class="k">${esc(e.track.name)}</div>
+          <h2 id="drawer-title">${esc(e.title)}</h2>
+          <span class="badge">${e.h === "done" ? esc(progress(e)) : `${HORIZON[e.h]} · ${esc(progress(e))}`}</span>
+          <p class="why">${esc(e.why)}</p>
+          <ul>${e.issues.map(issue).join("")}</ul>
+          ${needs.length ? `<h3>Needs first</h3><div class="chips">${chips(needs)}</div>` : ""}
+          ${next.length ? `<h3>Unlocks</h3><div class="chips">${chips(next)}</div>` : ""}
+          ${e.h !== "done" && e.issues.some(([n]) => n > 0) ? `<p class="take">To take an issue, comment <code>/assign</code> on it.</p>` : ""}`;
+        drawer.querySelectorAll("[data-go]").forEach((b) => {
+          b.addEventListener("click", () => openDrawer(b.dataset.go, opener));
+        });
+      }
+
+      function openDrawer(id, from) {
+        selected = id;
+        opener = from || opener;
+        renderDrawer();
+        svg.querySelectorAll(".ep").forEach((g) => g.classList.toggle("sel", g.dataset.id === id));
+        focusChain(id);
+        drawer.classList.add("open");
+        drawer.setAttribute("aria-hidden", "false");
+        drawer.querySelector(".x").focus();
+      }
+
+      function closeDrawer() {
+        if (!drawer.classList.contains("open")) return;
+        selected = null;
+        drawer.classList.remove("open");
+        drawer.setAttribute("aria-hidden", "true");
+        svg.querySelectorAll(".ep.sel").forEach((g) => g.classList.remove("sel"));
+        focusChain(null);
+        if (opener) opener.focus();
+      }
+
+      drawer.querySelector(".x").addEventListener("click", closeDrawer);
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") closeDrawer();
+      });
+
+      // ---- List and footer ---------------------------------------------------
+      function renderList(R) {
+        document.getElementById("tracks").innerHTML = R.tracks
+          .map(
+            (t) => `
+          <div class="card" style="--c:${color(t)}">
+            <h2>${esc(t.name)}</h2><p>${esc(t.hint)}</p>
+            <ol>${t.epics
+              .map(
+                (e) =>
+                  `<li><button type="button" data-go="${esc(e.id)}"><i class="dot ${e.h}" aria-hidden="true"></i><span class="nm">${esc(e.title)}<span class="sr"> (${HORIZON[e.h]})</span></span><span class="pr" data-progress="${esc(e.id)}">${esc(progress(e))}</span></button></li>`,
+              )
+              .join("")}</ol>
+          </div>`,
+          )
+          .join("");
+        document.querySelectorAll("#tracks [data-go]").forEach((b) => {
+          b.addEventListener("click", () => openDrawer(b.dataset.go, b));
+        });
+      }
+
+      function renderFoot(R) {
+        const link = (n) =>
+          `<a href="${ISSUE_URL}${n}" target="_blank" rel="noopener">#${Number(n)}</a>`;
+        document.getElementById("foot").innerHTML = `
+          <p><b>Upkeep, outside the tracks:</b> ${R.upkeep
+            .map((u) => `${esc(u.name)} (${u.issues.filter((n) => n > 0).map(link).join(" ")})`)
+            .join(" · ")}</p>
+          <p>${esc(statesNote)} Updated ${esc(R.updated)}. This roadmap shows direction, not a commitment; it lives in <a href="https://github.com/${REPO}/blob/main/docs/roadmap/roadmap.json">docs/roadmap/roadmap.json</a>.</p>`;
+      }
+
+      // ---- Issue states from GitHub ------------------------------------------
+      const CLOSES = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi;
+
+      async function fetchPage(page) {
+        const res = await fetch(
+          `https://api.github.com/repos/${REPO}/issues?state=all&per_page=100&page=${page}`,
+          { headers: { Accept: "application/vnd.github+json" } },
+        );
+        if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+        const last = /[?&]page=(\d+)>; rel="last"/.exec(res.headers.get("Link") || "");
+        return { items: await res.json(), last: last ? Number(last[1]) : page };
+      }
+
+      async function fetchStates() {
+        try {
+          const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
+          if (cached && Date.now() - cached.at < CACHE_MS) return cached.states;
+        } catch {
+          // No storage: read GitHub again.
+        }
+        const first = await fetchPage(1);
+        const rest = [];
+        for (let p = 2; p <= Math.min(first.last, MAX_PAGES); p++) rest.push(fetchPage(p));
+        const items = first.items.concat(...(await Promise.all(rest)).map((r) => r.items));
+        const result = {};
+        const withPr = new Set();
+        for (const it of items) {
+          if (it.pull_request) {
+            if (it.state === "open") {
+              for (const m of `${it.title}\n${it.body || ""}`.matchAll(CLOSES)) withPr.add(m[1]);
+            }
+          } else {
+            result[it.number] = it.state === "closed" ? "closed" : "open";
+          }
+        }
+        withPr.forEach((n) => {
+          if (result[n] === "open") result[n] = "pr";
+        });
+        try {
+          sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), states: result }));
+        } catch {
+          // No storage: nothing to keep.
+        }
+        return result;
+      }
+
+      // ---- Start -------------------------------------------------------------
+      document.getElementById("theme").addEventListener("click", () => {
+        const root = document.documentElement;
+        const dark = root.dataset.theme
+          ? root.dataset.theme === "dark"
+          : matchMedia("(prefers-color-scheme: dark)").matches;
+        root.dataset.theme = dark ? "light" : "dark";
+      });
+
+      async function start() {
+        let R;
+        try {
+          const res = await fetch("roadmap.json", { cache: "no-cache" });
+          if (!res.ok) throw new Error(String(res.status));
+          R = await res.json();
+        } catch {
+          document.querySelector("main").innerHTML =
+            '<p class="error">The roadmap could not be loaded. It is also readable as <a href="https://github.com/verdikt-sh/verdikt/blob/main/docs/roadmap/roadmap.json">roadmap.json</a>.</p>';
+          return;
+        }
+        R.tracks.forEach((t) =>
+          t.epics.forEach((e) => {
+            e.track = t;
+            byId[e.id] = e;
+          }),
+        );
+        drawRadar(R);
+        // On a phone the radar hides its labels, which changes its bounds: draw it again.
+        matchMedia("(max-width: 640px)").addEventListener("change", () => {
+          drawRadar(R);
+          svg.querySelector(`.ep[data-id="${selected}"]`)?.classList.add("sel");
+          focusChain(selected);
+        });
+        renderList(R);
+        renderFoot(R);
+        try {
+          states = await fetchStates();
+          statesNote = "Issue states are read live from GitHub.";
+        } catch {
+          states = {};
+          statesNote = "GitHub did not answer, so issue states are unknown for now.";
+        }
+        document.querySelectorAll("[data-progress]").forEach((span) => {
+          span.textContent = progress(byId[span.dataset.progress]);
+        });
+        renderFoot(R);
+        if (selected) renderDrawer();
+      }
+
+      start();
+    </script>
+  </body>
+</html>

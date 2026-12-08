@@ -97,6 +97,16 @@ Nothing personal goes in the repository: no name, email, path of your home folde
 - Verdikt follows domain-driven design. Each bounded context names its concepts in its `GLOSSARY.md`, `GLOSSARY-MAP.md` links them, and hard-to-reverse choices are recorded in `docs/adr/`. A change that settles a term, creates a module, links two modules or makes such a choice updates them in the same pull request. [`docs/agents/domain.md`](docs/agents/domain.md) gives their format.
 - A change that touches a bounded context, a glossary or an ADR can be reviewed with the `context-reviewer` sub-agent of `.claude/agents/`. A change to a screen is walked in the running app with `pnpm dev`, and runs the end-to-end specs that reach it.
 
+## The roadmap
+
+The [public roadmap](https://verdikt-sh.github.io/verdikt/) is drawn from [`docs/roadmap/roadmap.json`](docs/roadmap/roadmap.json), the only file of it edited by hand. Each issue's state (closed, open with a pull request, open) is read live from GitHub, so closing an issue needs no change to it. A pull request updates it in the same pull request when it:
+
+- **starts an epic**: set the epic's `h` to `now`;
+- **ships an epic**, the last of its issues: set `h` to `done` and `shipped` to the versions it came in, such as `0.7 → 0.8`;
+- **opens an issue that belongs to an epic**: add `[<number>, "<a short label>"]` to the epic's `issues`, or replace the `0` of the item it now tracks (`0` marks an item with no issue yet); an issue outside every track goes in `upkeep`.
+
+An epic is `{ "id", "h", "title", "why", "issues", "needs" }`, where `h` is its horizon, `done`, `now`, `next` or `later`, and `needs` lists the ids of the epics it waits for. A track lists its epics in the order they unlock one another. Set `updated` to the day of the change.
+
 ## Resolving conflicts
 
 - `pnpm-lock.yaml`: take either side, then run `pnpm install`.
