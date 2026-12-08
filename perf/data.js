@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796689426129,
+  "lastUpdate": 1796731570295,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -31750,6 +31750,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 435.395571,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "536790527c7a730eb23e3cbee04c40f18bd539c1",
+          "message": "feat(flow): a step may carry its own args, with $ARGUMENTS for the flow's text (#254)\n\nCloses #253\n\n## Summary\n\n**Before**: every step of a flow called its skill with the same text,\nthe one the flow was launched with, and a step that wrote `args:` made\nthe whole flow file a problem (\"Unknown key `args`\").\n**After**: a step may name its own `args`; each `$ARGUMENTS` in them\nstands for the flow's text, and a step without `args` gets the flow's\ntext as before. The flow strip names the next step with the start of its\nargs and shows its whole prompt on hover, and the Flows tab shows each\nstep's args under its skill.\n\n## Screenshots\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Flows tab, a flow whose steps have args, light | ![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/f782231cc7eeca9fb1ac2b5bab12fb6d54b64590/flow-detail-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/f782231cc7eeca9fb1ac2b5bab12fb6d54b64590/flow-detail-after-light.png?raw=true)\n|\n| Flow strip, next step with args, light | (a flow with args could not\nstart) | ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/f782231cc7eeca9fb1ac2b5bab12fb6d54b64590/flow-strip-after-light.png?raw=true)\n|\n| Flow strip, Next step focused: the whole prompt, light | (a flow with\nargs could not start) | ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/f782231cc7eeca9fb1ac2b5bab12fb6d54b64590/flow-strip-tooltip-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Flows tab, a flow whose steps have args, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/f782231cc7eeca9fb1ac2b5bab12fb6d54b64590/flow-detail-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/f782231cc7eeca9fb1ac2b5bab12fb6d54b64590/flow-detail-after-dark.png?raw=true)\n|\n| Flow strip, next step with args, dark | (a flow with args could not\nstart) | ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/f782231cc7eeca9fb1ac2b5bab12fb6d54b64590/flow-strip-after-dark.png?raw=true)\n|\n| Flow strip, Next step focused: the whole prompt, dark | (a flow with\nargs could not start) | ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/f782231cc7eeca9fb1ac2b5bab12fb6d54b64590/flow-strip-tooltip-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 8 files, ~177 lines, top to bottom.** The tests, the mappers,\nDTOs and docs are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`core/flow/adapters/flow-disk/flow-disk.schema.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-a018dfed1792c2b711433e9d7f70e33bbdf62b9664e4e5839927e76007637d99)**\n| +1 −0 | A step accepts `args`, a non-empty string once trimmed, or\nnone |\n| 🟡 |\n**[`core/flow/domain/flow/flow.types.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-8fc3ac19736d7fb6266218c95337641762106a650d5ee6eac7e14d16262d4125)**\n| +2 −0 | `SkillStep` and `SnapshotStep` carry `args` |\n| 🟡 |\n**[`core/flow/domain/services/flow-expansion/flow-expansion.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-a51ef419de674fbfccbf897e483f296f2efc6597b7a38fae31b121579e0dcca9)**\n| +20 −4 | The step prompt: `args` with each `$ARGUMENTS` filled, or the\nflow's text |\n| 🟡 |\n**[`core/flow/mappers/flow-run.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-57b9e4d12ae03a9f8ec282fc427af6aed43908160b07a4e323e96abbb9b99556)**\n| +19 −7 | Snapshot JSON version 2; a version 1 snapshot reads as steps\nwith no args |\n| 🟡 |\n**[`core/flow/flow.service.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-232ac292eb8fe47559a703361ec1c4e19b6fd63562b32100651329e62da2913c)**\n| +11 −2 | The run view gives each step its args and resolved prompt |\n| 🟡 |\n**[`sdk/src/flow.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-f5d943257dee417484b3db3d9d8fd546a82ec01e072de3569dc5572dcd6cb9f4)**\n| +10 −6 | Run steps gain `args` and `prompt`, flow detail steps gain\n`args` |\n| 🟡 |\n**[`web/task-work/components/flow-strip.tsx`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-d4588bea08dd2e07c65cd5f9f326f382154ee5eb7261fc561f9f8500c7365697)**\n| +59 −22 | Next step / Open step name the args, cut at 40, with the\nwhole prompt in a tooltip |\n| 🟡 |\n**[`web/flows/components/step-card.tsx`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-35bbe52da4c94d001101c757a91bb2f7f3158cea69185e011dbc05efb1daa464)**\n| +12 −2 | The step card shows the args under the skill |\n\n<sub>`core/` is `packages/core/src/modules/`, `web/` is\n`apps/web/src/features/` · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 12 files, +468 −14</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`core/flow/domain/services/flow-expansion/flow-expansion.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-82fc898cdb794b02dbb8ed407b41390be543b70d041a76c935fd78ac4d9601b3)\n| +90 −0 | Prompt rules: no args, args alone, one and several\n`$ARGUMENTS`, empty flow text, `$&` kept |\n| 🟡 |\n[`core/flow/adapters/flow-disk/flow-disk-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-e5cc647e26df4a5330a8e877066d27076808ebb222b229a4b06d79b94d12178d)\n| +75 −0 | `args` read trimmed; empty or list `args` and `arg:` are\nproblems at their line |\n| 🟢 |\n[`core/flow/mappers/flow-run.mapper.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-59dbc6ee7f5742b9f502cd2d5fd6c4565faebc979886cf0b41835eaa40b3e23a)\n| +83 −0 | A version 1 snapshot row reads with no args; args survive a\nsave and a read |\n| 🟡 |\n[`core/flow/flow.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-77ee878f1bd786c27b75651bbc286dfaea40a779fece381e5b2cb6a9a84e7f18)\n| +60 −3 | Each step's session starts with its own args; the run view's\nprompts |\n| 🟡 |\n[`core/flow/queries/get-flow/get-flow.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-01469996fa4f88700b56cc4ed5fff5921dd0cfedf67c4419b4432e79e5bf120d)\n| +16 −0 | The flow detail gives each step its args as written |\n| 🟡 |\n[`web/task-work/components/flow-strip.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-bc0997fbfc0b7ab8eabe6a232d14232dcffbfcccc2e4eacc0e735f2fbd298ed1)\n| +93 −5 | The strip's labels, the 40-character cut, the tooltip, Open\nstep |\n| 🟡 |\n[`web/flows/components/flows.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-9d58f930a33bdb6047eb99532433fc705841b59ed3f191d34496827c805bf6dc)\n| +18 −0 | The step card shows the args |\n| 🟡 |\n[`host/src/rpc/flow.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-fbc66c4e1aeab49be7904cc83350b71986dadff6ca01f9fe104a2d18984f7b6b)\n| +13 −2 | The router passes args and prompts through |\n| 🟡 |\n[`web/api/flow.queries.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-5b7f72ecc024579345aa0e4833971ffaa8b9537cbbd6de0ace5d762b2bf04ee7)\n| +3 −1 | Fixture gains `args` and `prompt` |\n| 🟡 |\n[`web/task-work/components/session-work.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-91ab45be94d3c82baad83dce0acc16220d5c695746e4513966271b3d944926ff)\n| +7 −2 | Fixture gains `args` and `prompt` |\n| 🟡 |\n[`core/flow/database/flow-run/flow-run.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-c813fb472719f0144d2d82114c9481331b4766c9a1a5858bc4c97e46943dacb5)\n| +9 −1 | Fixture gains `args` |\n| 🟡 |\n[`core/flow/domain/services/flow-resolution/flow-resolution.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-408cf7ab3045c3a9024f3240352f1258643d2ea723a0393713c81cd7f521ada2)\n| +1 −0 | Fixture gains `args` |\n\n</details>\n\n<details><summary>Plumbing: 8 files, +60 −8</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`host/src/rpc/mappers/flow.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-3879bec52ec2c095931001d5244517c1d06550d63fb29a5ec3c9bdae03e194d9)\n| +13 −2 | Maps `args` and `prompt` to the contract |\n| 🟡 |\n[`core/flow/queries/get-flow-run/get-flow-run.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-f9a1ac7640031f152106a8c281f1ae3104e88522812e0116717ea5fc23c8e0d1)\n| +6 −1 | DTO gains `args` and `prompt` |\n| 🟡 |\n[`core/flow/queries/get-flow/get-flow.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-343b8b75f0fdd03759a42ff944cc26e709162a6c742386c81412288965943a7c)\n| +1 −0 | DTO gains `args` |\n| 🟡 |\n[`core/flow/services/flow-catalog/flow-catalog.service.ts`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-5d116bb61cb54cc138337539f89a3ab09cec1026ca96f2f8336e4d2d93c70652)\n| +2 −0 | The flow detail passes `args` |\n| 🟢 |\n[`docs/adr/0178-a-flow-step-may-name-its-own-args.md`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-29d7ad64924d819405f9def838e51fb81c03fc5c31dc21c5bfdc940f05032e44)\n| +19 −0 | ADR-0178 |\n| 🟡 |\n[`docs/flows.md`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-afd200068dd3e2c22798c32283dce6c85700d2cd9da9e7a1406afeb147fc0dbc)\n| +11 −1 | `args` in the example, and what a step receives |\n| 🟡 |\n[`core/flow/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-d9d095d7b0d4045687a764f258f919ac307411c92def53429f95014bf09fa7b7)\n| +7 −3 | **Step args**; **Step** and **Flow snapshot** reworded |\n| 🟡 |\n[`core/session/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/254/files#diff-055bca0fd84dd436528238fa14556c6197f0df553e0a78b7d278e9c3bcc1002f)\n| +1 −1 | **Pending prompt** reworded |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Step** (`flow/domain/flow/flow.types.ts`) | `SkillStep { skill,\ntransition, model, effort }` | `SkillStep { skill, args: string \\| null,\ntransition, model, effort }` |\n| **Flow snapshot** (`flow/domain/flow/flow.types.ts`,\n`flow-run.mapper.ts`) | each `SnapshotStep` without text; JSON version 1\n| each `SnapshotStep` keeps `args` as written; JSON version 2, a version\n1 row reads with `args: null` |\n| Step start prompt (`FlowExpansionDomainService.stepStart`) | `/<skill>\n<flow text>` | without args: `/<skill> <flow text>`; with args:\n`/<skill> <args>`, each `$ARGUMENTS` replaced by the flow text;\n`/<skill>` alone when the text is empty |\n\n## Glossary\n\n- **Step args** (`flow/GLOSSARY.md`): The text a step calls its skill\nwith instead of the text the flow was launched with; each `$ARGUMENTS`\nin it stands for that text. | New: `git grep -i \"step args\" origin/main`\nfinds nothing. `args` and `$ARGUMENTS` are the words Claude Code skills\nalready use for the same thing.\n- **Step**, **Flow snapshot** (`flow/GLOSSARY.md`) and **Pending\nprompt** (`session/GLOSSARY.md`) now name the step args next to the\nflow's text.\n\n## Technical decisions\n\nEvery place the change reaches, and how it is covered:\n\n- **YAML schema** (`flow-disk.schema.ts`): `args:\nz.string().trim().min(1).nullable().default(null)`, as the issue writes\nit. An empty or non-string `args` is a flow problem at its line, and a\nmisspelt `arg:` gets \"Did you mean `args`?\" from the existing key list\n(`flow-disk-contract.adapter.spec.ts`). `args:` with no value reads as\nno args, like `model:`. *Set aside*: refusing a bare `args:`, which the\nissue's schema accepts.\n- **Prompt rule** (`FlowExpansionDomainService`): every `$ARGUMENTS` is\nreplaced, through a function so a `$&` or `$1` typed in the flow's text\nis inserted as is. With an empty flow text, each `$ARGUMENTS` goes with\nthe spaces or tabs around it, one space kept between two words, and the\nresult is trimmed. The step-done instruction of a `goes-on` step is\nunchanged. *Set aside*: appending the flow's text after the args when\n`$ARGUMENTS` is absent, which the issue rules out.\n- **Snapshot** (`flow-run.mapper.ts`): `nextVersion` to version 2,\nupgrading each step with `args: null`, so a run under way when the app\nupdates keeps working (`flow-run.mapper.spec.ts`). No SQL migration: the\ncolumn is JSON.\n- **The run carries a resolved prompt per step** (`flow.service.ts`,\n`get-flow-run` DTO, sdk `flowRunStepSchema`, host mapper): the tooltip\nshows `prompt`, built by the same `stepStart` that starts the step, so\nwhat the page shows is what the session receives. *Set aside*:\nrebuilding the prompt in the web app, a second copy of the rule.\n- **The strip's label still reads `args`** (`flow-strip.tsx`): the issue\nasks for the skill plus the args cut at 40 characters with `$ARGUMENTS`\nshown as `…`, so the web knows that one placeholder word for display.\n*Set aside*: deriving the label from `prompt`, which would show the\nflow's text where the issue asks for `…`.\n- **Step card** (`step-card.tsx`): the args shown as written,\n`$ARGUMENTS` included, on their own line under the skill, wrapped rather\nthan cut, since the Flows tab is where a flow is read in full. The Flows\nlist chain still names skills only.\n- **sdk contract**: `args` and `prompt` are added to the run and the\nflow detail; the host and the web app ship together, so no compatibility\nshim.\n- **Docs**: `docs/flows.md` has `args` in the example and a \"What a step\nreceives\" section next to \"How a step ends\", rather than inside it,\nsince it is about the step's start, not its end. ADR-0178 records the\nchoice and replaces the matching lines of ADR-0175.\n- Out of scope, as the issue says: the task sidebar (#202).\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] `e2e/flows.spec.ts` and `e2e/flow-session.spec.ts` pass.\n- [x] The docs this change makes wrong are updated: glossary, ADR-0178,\n`docs/flows.md`.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-08T12:40:56+01:00",
+          "tree_id": "251038aad80068635559e1f272a0152f2f7e661c",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/536790527c7a730eb23e3cbee04c40f18bd539c1"
+        },
+        "date": 1796731569654,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20924,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267559,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 11.89999999999418,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 908.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 302.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 80,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 287,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.376958000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1270.158792,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 313.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 197.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 201.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 31.725790999999845,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.23766700000001606,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6205410000000029,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.2174170000000117,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3847499999999968,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.282707999999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2635840000000087,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7002499999999827,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.23312500000000114,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8692920000000015,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 3.936125000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9006669999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.6583750000000066,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.4397500000000036,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.994166000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.7500420000000076,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.4889999999999759,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.30391700000001265,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 46.337417000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 146.20000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 90,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 131,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 412.9000000000233,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 302.3999999999651,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 520,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 35.5999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 37.89999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 37.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 71,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 193.39999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.2360900000000052,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 280.626953125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 5.299999999930151,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.9000000001396984,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 2.8999999999068677,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 41.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 236,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 332,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 459.20381199999974,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
