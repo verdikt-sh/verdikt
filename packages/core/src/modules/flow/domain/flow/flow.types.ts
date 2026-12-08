@@ -24,6 +24,7 @@ export type FlowPermission = (typeof FLOW_PERMISSIONS)[number];
 export interface SkillStep {
   kind: "skill";
   skill: string;
+  args: string | null;
   transition: Transition;
   model: string | null;
   effort: SessionEffort | null;
@@ -100,6 +101,7 @@ export interface FlowChoices {
 
 export interface SnapshotStep {
   skill: string;
+  args: string | null;
   transition: Transition;
   model: string;
   effort: SessionEffort;

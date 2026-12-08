@@ -146,6 +146,7 @@ const SHIP: FlowDetail = {
   steps: [
     {
       skill: "research",
+      args: null,
       description: "Map how the code works today.",
       transition: "goes-on",
       model: null,
@@ -154,6 +155,7 @@ const SHIP: FlowDetail = {
     },
     {
       skill: "implement",
+      args: null,
       description: null,
       transition: "waits",
       model: null,
@@ -180,6 +182,7 @@ const ORGANISATION_SHIP: FlowDetail = {
   steps: [
     {
       skill: "northwind:review",
+      args: null,
       description: "Read the diff.",
       transition: "waits",
       model: null,
@@ -315,6 +318,21 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
       .getAllByRole("button")
       .map((button) => button.textContent),
   ).toEqual(["Open in Zed"]);
+});
+
+it("shows a step's args under its skill, as written in the file", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    steps: SHIP.steps.map((step, index) =>
+      index === 0 ? { ...step, args: "create-research $ARGUMENTS" } : step,
+    ),
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  const steps = await screen.findByRole("list", { name: "Steps" });
+  expect(steps).toHaveTextContent(
+    "1/researchcreate-research $ARGUMENTSMap how the code works today.",
+  );
 });
 
 it("opens the file of a flow its repo does not host on GitHub in the default editor", async () => {

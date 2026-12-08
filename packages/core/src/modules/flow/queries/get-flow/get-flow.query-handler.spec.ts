@@ -162,6 +162,22 @@ describe("GetFlowQuery", () => {
     ]);
   });
 
+  it("gives each step its args as written, and none to a step that has no args", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "steps-with-args",
+        text: "steps:\n  - skill: rpi\n    args: scope $ARGUMENTS\n  - skill: review\n",
+      },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:steps-with-args`);
+
+    expect(flow?.steps.map(({ skill, args }) => [skill, args])).toEqual([
+      ["rpi", "scope $ARGUMENTS"],
+      ["review", null],
+    ]);
+  });
+
   it("reads a flow from its .yml file and shows that file", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "ship", text: SHIP, extension: ".yml" },

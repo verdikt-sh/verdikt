@@ -14,6 +14,9 @@ import type { SessionPermissionMode } from "@repo/core/modules/session/session.s
 
 const FLOW_TOKEN = /^\/(?<name>\S+)(?:\s+(?<argument>[\s\S]*))?$/u;
 
+const ARGUMENTS_PLACEHOLDER = /[ \t]*\$ARGUMENTS[ \t]*/gu;
+const BETWEEN_WORDS = /^[ \t].*[ \t]$/u;
+
 export interface FlowExpansionInput {
   prompt: string;
   flows: readonly Flow[];
@@ -57,16 +60,28 @@ export class FlowExpansionDomainService {
         `flow ${snapshot.name} has no step ${index}`,
       );
     }
+    const text = this.textOf(step, snapshot.argument);
     return {
       index,
-      prompt:
-        snapshot.argument === ""
-          ? `/${step.skill}`
-          : `/${step.skill} ${snapshot.argument}`,
+      prompt: text === "" ? `/${step.skill}` : `/${step.skill} ${text}`,
       model: step.model,
       effort: step.effort,
       instruction: step.transition === "goes-on" ? STEP_DONE_INSTRUCTION : null,
     };
+  }
+
+  private textOf(step: SnapshotStep, argument: string): string {
+    if (step.args === null) {
+      return argument;
+    }
+    return step.args
+      .replace(ARGUMENTS_PLACEHOLDER, (placeholder: string) => {
+        if (argument !== "") {
+          return placeholder.replace("$ARGUMENTS", () => argument);
+        }
+        return BETWEEN_WORDS.test(placeholder) ? " " : "";
+      })
+      .trim();
   }
 
   private stepsOf(
@@ -78,6 +93,7 @@ export class FlowExpansionDomainService {
         ? [
             {
               skill: step.skill,
+              args: step.args,
               transition: step.transition,
               model: step.model ?? definition.model ?? choices.model,
               effort: step.effort ?? definition.effort ?? choices.effort,

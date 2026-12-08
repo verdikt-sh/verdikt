@@ -20,18 +20,30 @@ const FLOW_REF_JSON = versionedJson<FlowRef>(
   }),
 );
 
-const FLOW_SNAPSHOT_JSON = versionedJson<FlowSnapshot>(
+const snapshotStepV1Schema = z.object({
+  skill: z.string(),
+  transition: z.enum(TRANSITIONS),
+  model: z.string(),
+  effort: z.enum(SESSION_EFFORTS),
+});
+
+const FLOW_SNAPSHOT_JSON = versionedJson(
+  z.object({
+    name: z.string(),
+    argument: z.string(),
+    steps: z.array(snapshotStepV1Schema),
+  }),
+).nextVersion<FlowSnapshot>(
   z.object({
     name: z.string(),
     argument: z.string(),
     steps: z.array(
-      z.object({
-        skill: z.string(),
-        transition: z.enum(TRANSITIONS),
-        model: z.string(),
-        effort: z.enum(SESSION_EFFORTS),
-      }),
+      snapshotStepV1Schema.extend({ args: z.string().nullable() }),
     ),
+  }),
+  (snapshot) => ({
+    ...snapshot,
+    steps: snapshot.steps.map((step) => ({ ...step, args: null })),
   }),
 );
 

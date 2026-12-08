@@ -61,7 +61,7 @@ The move of a flow to its next step, as a new session of the same task with a fr
 _Avoid_: restart, relaunch, step switch
 
 **Pending prompt**:
-The prompt a session's next start gives Claude Code, such as a flow step's skill with its argument.
+The prompt a session's next start gives Claude Code, such as a flow step's skill with its step args or the text the flow was launched with.
 _Avoid_: queued prompt, next message
 
 **Step instruction**:

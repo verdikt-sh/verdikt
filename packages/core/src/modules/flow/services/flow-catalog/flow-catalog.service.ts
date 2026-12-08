@@ -284,6 +284,7 @@ export class FlowCatalogService implements IEventHandler<RepoAddedEvent> {
         return step.kind === "skill"
           ? {
               skill: step.skill,
+              args: step.args,
               description: descriptions.get(step.skill) ?? null,
               transition: step.transition,
               model: step.model,
@@ -292,6 +293,7 @@ export class FlowCatalogService implements IEventHandler<RepoAddedEvent> {
             }
           : {
               skill: step.type,
+              args: null,
               description: null,
               transition: "waits",
               model: null,

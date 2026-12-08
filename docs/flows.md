@@ -1,6 +1,6 @@
 # Flows
 
-A flow runs Claude Code skills one after another, one per step, each in a new session of the same task. You start it by typing its token, `/<name>`, in the New task bar, followed by the text every step receives.
+A flow runs Claude Code skills one after another, one per step, each in a new session of the same task. You start it by typing its token, `/<name>`, in the New task bar, followed by the text of the flow: each step receives it, unless the step names its own text with `args`.
 
 ## Where a flow lives
 
@@ -34,9 +34,19 @@ steps:
     effort: high # low, medium, high, xhigh or max
 
   - skill: code-review
+    args: focus on $ARGUMENTS # the step's own text; $ARGUMENTS stands for the flow's text
 ```
 
 Every step names a skill the repo offers: a project skill, one of yours, or an organisation skill as `<namespace>:<skill>`. A flow whose step names a missing skill stays listed in the Flows tab with its problem, and cannot start.
+
+## What a step receives
+
+A step starts with `/<skill>` followed by its text:
+
+- without `args`, the text of the flow, as typed after `/<name>`;
+- with `args`, that text instead. Each `$ARGUMENTS` in it is replaced by the text of the flow, so `args: focus on $ARGUMENTS` started with `/ship add rate limiting` gives `/code-review focus on add rate limiting`. When the flow was started with no text, each `$ARGUMENTS` is dropped with the spaces around it.
+
+`args` holds at least one character besides spaces; a flow whose `args` is empty or not text stays listed with its problem. The flow strip shows the next step's skill and the start of its `args`, and the whole prompt on hover; the flow's page in the Flows tab shows each step's `args` under its skill.
 
 A file that is not valid YAML, or holds a key the format does not have (a misspelt `stpes`, say), stays listed with its problem and cannot start. Its page in the Flows tab shows the file, the line and the lines around it, with the faulty part underlined; fix the file and the flow comes back on its own.
 

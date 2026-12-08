@@ -145,8 +145,18 @@ describe("the flow routes", () => {
     await expect(client.flow.run({ sessionId: SESSION })).resolves.toEqual({
       flowName: "ship",
       steps: [
-        { skill: "research", transition: "waits" },
-        { skill: "implement", transition: "waits" },
+        {
+          skill: "research",
+          args: null,
+          prompt: "/research add a button",
+          transition: "waits",
+        },
+        {
+          skill: "implement",
+          args: null,
+          prompt: "/implement add a button",
+          transition: "waits",
+        },
       ],
       stepIndex: 0,
       done: false,
@@ -251,6 +261,7 @@ describe("the flow routes", () => {
         steps: [
           {
             skill: "deploy",
+            args: null,
             description: null,
             transition: "waits",
             model: null,

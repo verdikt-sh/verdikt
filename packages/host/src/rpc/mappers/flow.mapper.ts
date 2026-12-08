@@ -21,6 +21,7 @@ import type {
   FlowRun,
   FlowRunInput,
   FlowRunRead,
+  FlowRunStep,
   FlowStep,
   ListFlowsInput,
   NextStepInput,
@@ -57,10 +58,19 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
   };
 }
 
+function toFlowRunStep({
+  skill,
+  args,
+  prompt,
+  transition,
+}: FlowRunResponseDto["steps"][number]): FlowRunStep {
+  return { skill, args, prompt, transition };
+}
+
 export function toFlowRun(run: FlowRunResponseDto): FlowRun {
   return {
     flowName: run.flowName,
-    steps: run.steps.map(({ skill, transition }) => ({ skill, transition })),
+    steps: run.steps.map(toFlowRunStep),
     stepIndex: run.stepIndex,
     done: run.done,
     nextSessionId: run.nextSessionId,
@@ -73,7 +83,7 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
   }
   return {
     flowName: run.flowName,
-    steps: run.steps.map(({ skill, transition }) => ({ skill, transition })),
+    steps: run.steps.map(toFlowRunStep),
     stepIndex: run.stepIndex,
     done: run.done,
     nextSessionId: run.nextSessionId,
@@ -135,6 +145,7 @@ export function toFlowStep(
 ): FlowStep {
   return {
     skill: step.skill,
+    args: step.args,
     description: step.description,
     transition: step.transition,
     model: step.model,

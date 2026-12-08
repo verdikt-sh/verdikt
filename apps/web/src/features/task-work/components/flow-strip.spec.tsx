@@ -6,10 +6,12 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
+import { TooltipProvider } from "~/components/ui/tooltip";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
@@ -42,9 +44,14 @@ function runAt({
   return {
     flowName: "ship",
     steps: [
-      { skill: "research", transition },
-      { skill: "implement", transition: "waits" },
-      { skill: "review", transition: "waits" },
+      { skill: "research", args: null, prompt: "/research", transition },
+      {
+        skill: "implement",
+        args: null,
+        prompt: "/implement",
+        transition: "waits",
+      },
+      { skill: "review", args: null, prompt: "/review", transition: "waits" },
     ],
     stepIndex,
     done: stepIndex === 2,
@@ -53,8 +60,12 @@ function runAt({
 }
 
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
   host.run.mockReset();
   host.next.mockReset();
+  return () => {
+    vi.unstubAllGlobals();
+  };
 });
 
 function renderStrip() {
@@ -65,7 +76,9 @@ function renderStrip() {
     routeTree: createRootRoute({
       component: () => (
         <QueryClientProvider client={queryClient}>
-          <FlowStrip taskId={TASK_ID} sessionId={SESSION_ID} offersNextStep />
+          <TooltipProvider>
+            <FlowStrip taskId={TASK_ID} sessionId={SESSION_ID} offersNextStep />
+          </TooltipProvider>
           <ToasterMount />
         </QueryClientProvider>
       ),
@@ -200,4 +213,79 @@ it("says the next step could not start when the host refuses it", async () => {
   expect(screen.getByRole("region", { name: "Flow" })).toHaveTextContent(
     "Step 1 of 3",
   );
+});
+
+function argsRun(nextSessionId: string | null = null): FlowRun {
+  return {
+    flowName: "rpi-flow",
+    steps: [
+      {
+        skill: "rpi",
+        args: "create-research-questions flow: design-discussion. $ARGUMENTS",
+        prompt:
+          "/rpi create-research-questions flow: design-discussion. TECH-1234 add X",
+        transition: "goes-on",
+      },
+      {
+        skill: "rpi",
+        args: "create-research-questions flow: design-discussion. $ARGUMENTS",
+        prompt:
+          "/rpi create-research-questions flow: design-discussion. TECH-1234 add X",
+        transition: "goes-on",
+      },
+      {
+        skill: "rpi",
+        args: "create-research",
+        prompt: "/rpi create-research",
+        transition: "goes-on",
+      },
+    ],
+    stepIndex: 1,
+    done: false,
+    nextSessionId,
+  };
+}
+
+it("names the next step by its skill and its args, so steps of one skill read apart", async () => {
+  host.run.mockResolvedValue(argsRun());
+  renderStrip();
+
+  expect(
+    await screen.findByRole("button", {
+      name: "Next step: /rpi create-research",
+    }),
+  ).toBeInTheDocument();
+});
+
+it("cuts a long args with an ellipsis, and gives the full prompt in a tooltip", async () => {
+  const run = argsRun();
+  host.run.mockResolvedValue({ ...run, stepIndex: 0 });
+  renderStrip();
+
+  const next = await screen.findByRole("button", {
+    name: "Next step: /rpi create-research-questions flow: design-…",
+  });
+  act(() => {
+    next.focus();
+  });
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(
+    "/rpi create-research-questions flow: design-discussion. TECH-1234 add X",
+  );
+});
+
+it("shows $ARGUMENTS as an ellipsis in a short args", async () => {
+  const run = argsRun();
+  host.run.mockResolvedValue({
+    ...run,
+    stepIndex: 0,
+    nextSessionId: NEXT_ID,
+    steps: run.steps.map((step, index) =>
+      index === 1 ? { ...step, args: "scope $ARGUMENTS" } : step,
+    ),
+  });
+  renderStrip();
+
+  expect(
+    await screen.findByRole("link", { name: "Open step 2: /rpi scope …" }),
+  ).toBeInTheDocument();
 });

@@ -111,8 +111,13 @@ const READY = {
 const SHIP_AT_FIRST_STEP = {
   flowName: "ship",
   steps: [
-    { skill: "research", transition: "waits" },
-    { skill: "implement", transition: "waits" },
+    { skill: "research", args: null, prompt: "/research", transition: "waits" },
+    {
+      skill: "implement",
+      args: null,
+      prompt: "/implement",
+      transition: "waits",
+    },
   ],
   stepIndex: 0,
   done: false,

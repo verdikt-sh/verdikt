@@ -8,6 +8,7 @@ import type { SessionEffort } from "@repo/core/modules/session/session.service";
 
 export interface FlowStepResponseDto {
   skill: string;
+  args: string | null;
   description: string | null;
   transition: Transition;
   model: string | null;

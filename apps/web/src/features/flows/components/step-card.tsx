@@ -30,9 +30,19 @@ function settingsOf({
 export function StepCard({ index, step, defaults, models }: StepCardProps) {
   return (
     <Card size="snippet">
-      <div className="grid h-10 grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-2 pr-1 pl-3 text-item">
+      <div
+        className={cn(
+          "grid grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-2 pr-1 pl-3 text-item",
+          step.args === null ? "h-10" : "min-h-10 py-1.5",
+        )}
+      >
         <span className="text-note-muted tabular-nums">{index + 1}</span>
-        <span className="truncate font-mono">/{step.skill}</span>
+        <span className="flex min-w-0 flex-col font-mono">
+          <span className="truncate">/{step.skill}</span>
+          {step.args === null ? null : (
+            <span className="text-note-muted wrap-break-word">{step.args}</span>
+          )}
+        </span>
         <span
           className={cn(
             "truncate text-note-muted",
