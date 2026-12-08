@@ -2,8 +2,12 @@
 # macOS app for each arch, signed ad hoc, as a dmg and a zip, the Linux app for
 # each arch as a deb (ADR-0150), their SHA-256 sums, the install steps in the
 # notes, and the server's image on GHCR.
-# release-please publishes the release; a release can also be filled again by
-# hand from its tag. It runs only once the repository is public (ADR-0116).
+# release-please publishes a stable release, beta.yml a beta (ADR-0178); a
+# release can also be filled again by hand from its tag. A stable release gets
+# the Verdikt and the Verdikt Beta downloads, so a beta build can install the
+# stable version it became and stay Verdikt Beta; a beta gets only Verdikt
+# Beta's, and no server image. It runs only once the repository is public
+# (ADR-0116).
 name: Release
 
 on:
@@ -13,6 +17,12 @@ on:
     inputs:
       tag:
         description: Tag of the published release to fill, such as v0.1.0
+        required: true
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag of the published release to fill, such as v0.2.0-beta.1
+        type: string
         required: true
 
 concurrency:
@@ -27,16 +37,40 @@ env:
   GH_REPO: ${{ github.repository }}
 
 jobs:
-  desktop:
-    name: ${{ matrix.platform }} app (${{ matrix.arch }})
+  # A beta's tag reads vX.Y.Z-beta.N; any other tag is a stable release.
+  plan:
+    name: plan
     if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      beta: ${{ steps.plan.outputs.beta }}
+      channels: ${{ steps.plan.outputs.channels }}
+    steps:
+      - id: plan
+        run: |
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
+            echo "beta=true" >> "$GITHUB_OUTPUT"
+            echo 'channels=["beta"]' >> "$GITHUB_OUTPUT"
+          elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "beta=false" >> "$GITHUB_OUTPUT"
+            echo 'channels=["stable","beta"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::$TAG is neither vX.Y.Z nor vX.Y.Z-beta.N"
+            exit 1
+          fi
+
+  desktop:
+    name: ${{ matrix.target.platform }} ${{ matrix.channel }} app (${{ matrix.target.arch }})
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
+        channel: ${{ fromJSON(needs.plan.outputs.channels) }}
         # Each platform and arch builds on its own runner: scripts/stage.ts
         # copies the native modules pnpm installed for the machine it runs on.
         # A Debian package names x64 amd64.
-        include:
+        target:
           - platform: macOS
             arch: arm64
             runner: macos-15
@@ -53,12 +87,13 @@ jobs:
             arch: x64
             runner: ubuntu-24.04
             downloads: Verdikt-*-amd64.deb
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.target.runner }}
     timeout-minutes: 60
     permissions:
       contents: write
     env:
-      VERDIKT_TARGET_ARCH: ${{ matrix.arch }}
+      VERDIKT_TARGET_ARCH: ${{ matrix.target.arch }}
+      VERDIKT_CHANNEL: ${{ matrix.channel }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,21 +101,36 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          turbo-cache: release-${{ matrix.platform }}-${{ matrix.arch }}
+          turbo-cache: release-${{ matrix.channel }}-${{ matrix.target.platform }}-${{ matrix.target.arch }}
+      # A beta is tagged on main, whose version is still the last stable one:
+      # the build takes the tag's version, which the app, its build info and
+      # its downloads all read from this file. Git is told to leave the file
+      # out of its status, so the build info still calls the tagged code clean.
+      - name: Give the build the tag's version
+        run: |
+          git update-index --skip-worktree apps/desktop/package.json
+          node -e '
+            const fs = require("node:fs");
+            const file = "apps/desktop/package.json";
+            const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+            manifest.version = process.env.TAG.replace(/^v/, "");
+            fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+          '
       - run: pnpm --filter desktop package:release
       # A download the build did not name as expected fails the upload, so the
       # update check, which looks for these names, never misses a release.
+      # electron-builder writes a channel other than stable in its own folder.
       - name: Upload the downloads to the release
-        working-directory: apps/desktop/release
+        working-directory: apps/desktop/release${{ matrix.channel != 'stable' && format('/{0}', matrix.channel) || '' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          DOWNLOADS: ${{ matrix.downloads }}
+          DOWNLOADS: ${{ matrix.target.downloads }}
         run: gh release upload "$TAG" $DOWNLOADS --clobber
       # The source maps decode a crash report's stack; they are kept with the
       # run, not offered as a download.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: source-maps-${{ matrix.platform }}-${{ matrix.arch }}
+          name: source-maps-${{ matrix.channel }}-${{ matrix.target.platform }}-${{ matrix.target.arch }}
           path: apps/desktop/release/verdikt-maps-*.zip
           if-no-files-found: error
           retention-days: 90
@@ -116,7 +166,8 @@ jobs:
 
   server-image:
     name: server image
-    if: ${{ !github.event.repository.private }}
+    needs: plan
+    if: ${{ needs.plan.outputs.beta == 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:

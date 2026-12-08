@@ -1,0 +1,92 @@
+# Cuts a beta of the next release, by hand, from main (ADR-0178). It tags the
+# commit main is at `vX.Y.Z-beta.N`, where X.Y.Z is the version of the open
+# release pull request and N counts that version's betas, publishes it as a
+# GitHub pre-release, then has release.yml fill it with the Verdikt Beta
+# downloads. Promoting it is merging the release pull request, as for any
+# release. docs/releasing.md says when to cut one. It runs only once the repository
+# is public (ADR-0116).
+name: Beta
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: beta
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: tag the beta
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+      checks: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check the run is on main, and main's CI passed
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::A beta is cut from main only: run this workflow on main."
+            exit 1
+          fi
+          passed="$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/check-runs?check_name=ci-ok" \
+            --jq '[.check_runs[] | select(.conclusion == "success")] | length')"
+          if [ "$passed" = "0" ]; then
+            echo "::error::ci-ok has not passed on $GITHUB_SHA yet: wait for main's CI, then run this again."
+            exit 1
+          fi
+      - name: Read the version of the release pull request
+        id: version
+        run: |
+          pr="$(gh pr list --state open --label "autorelease: pending" --json number,headRefName --jq '.[0] // empty')"
+          if [ -z "$pr" ]; then
+            echo "::error::No release pull request is open, so there is no next version to beta."
+            exit 1
+          fi
+          branch="$(jq -r .headRefName <<< "$pr")"
+          version="$(gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$GH_REPO/contents/.release-please-manifest.json?ref=$branch" | jq -r '."."')"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The release pull request's manifest gives \"$version\", not a version X.Y.Z."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "pr=$(jq -r .number <<< "$pr")" >> "$GITHUB_OUTPUT"
+      - name: Tag and publish the pre-release
+        id: tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PR: ${{ steps.version.outputs.pr }}
+        run: |
+          last="$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSION-beta." --jq '.[].ref' \
+            | sed -n "s|^refs/tags/v$VERSION-beta\.\([0-9][0-9]*\)$|\1|p" | sort -n | tail -n 1)"
+          tag="v$VERSION-beta.$(( ${last:-0} + 1 ))"
+          {
+            echo "Beta of $VERSION, cut from \`$GITHUB_SHA\` on main. It installs as Verdikt Beta, next to Verdikt, with its own data, and tells of the next beta or stable release."
+            echo
+            echo "What it changes since the last release is in the release pull request, #$PR."
+          } > notes.md
+          gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  # A release this workflow publishes with its own token starts no workflow, so
+  # it fills the release itself.
+  release:
+    name: release
+    needs: tag
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}

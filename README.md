@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/verdikt-sh/verdikt/actions/workflows/ci.yml"><img src="https://github.com/verdikt-sh/verdikt/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/verdikt-sh/verdikt/releases"><img src="https://img.shields.io/github/v/release/verdikt-sh/verdikt?include_prereleases&amp;sort=semver" alt="Release" /></a>
+  <a href="https://github.com/verdikt-sh/verdikt/releases"><img src="https://img.shields.io/github/v/release/verdikt-sh/verdikt?sort=semver" alt="Release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
 </p>
 
@@ -54,6 +54,10 @@ sudo apt install ./Verdikt-<version>-amd64.deb
 Verdikt keeps your sign-in to an organisation in the system keyring, such as GNOME Keyring or KWallet, which most desktops start for you.
 
 `SHA256SUMS.txt` lists the SHA-256 sum of each download. Verdikt does not update itself yet: install a newer release the same way.
+
+### Verdikt Beta
+
+Each release also offers Verdikt Beta, and the betas published ahead of a release, tagged `vX.Y.Z-beta.N` and marked as pre-releases, offer only it. Verdikt Beta installs next to Verdikt, keeps its own data, and tells you of the next beta or stable release, whichever is higher. Install it the same way from the `Verdikt-Beta-<version>-…` downloads: on macOS it opens as `/Applications/Verdikt Beta.app`, and on Linux it installs as the `verdikt-beta` package.
 
 To build it from source, see [Development](#development).
 

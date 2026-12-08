@@ -15,9 +15,34 @@ function inspectable(): unknown {
   return Reflect.get(Object(fuses), "enableNodeCliInspectArguments");
 }
 
+function configOf(channel: string): unknown {
+  vi.stubEnv("VERDIKT_CHANNEL", channel);
+  return loadConfig();
+}
+
+function configAtVersion(version: string): unknown {
+  const manifest: unknown = require("../../package.json");
+  const real: unknown = Reflect.get(Object(manifest), "version");
+  Reflect.set(Object(manifest), "version", version);
+  try {
+    return loadConfig();
+  } finally {
+    Reflect.set(Object(manifest), "version", real);
+  }
+}
+
 describe("the packaged app's build config", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it("versions a beta's deb below the release it leads to, as dpkg orders versions", () => {
+    expect(configAtVersion("0.7.0-beta.2")).toMatchObject({
+      deb: { fpm: ["--version", "0.7.0~beta.2"] },
+    });
+    expect(configAtVersion("0.7.0")).toMatchObject({
+      deb: { fpm: ["--version", "0.7.0"] },
+    });
   });
 
   it("builds stable unless a channel is asked for", () => {
@@ -67,6 +92,17 @@ describe("the packaged app's build config", () => {
       extraMetadata: { productName: "Verdikt Beta" },
       protocols: [{ schemes: ["verdikt-beta"] }],
       directories: { output: "release/beta" },
+    });
+  });
+
+  it("names the downloads after the product, with no space a release would rename", () => {
+    expect(configOf("stable")).toMatchObject({
+      mac: { artifactName: "Verdikt-${version}-${arch}.${ext}" },
+      linux: { artifactName: "Verdikt-${version}-${arch}.${ext}" },
+    });
+    expect(configOf("beta")).toMatchObject({
+      mac: { artifactName: "Verdikt-Beta-${version}-${arch}.${ext}" },
+      linux: { artifactName: "Verdikt-Beta-${version}-${arch}.${ext}" },
     });
   });
 
@@ -125,7 +161,7 @@ describe("the packaged app's build config", () => {
     vi.stubEnv("VERDIKT_TARGET_ARCH", "x64");
 
     expect(Reflect.get(Object(loadConfig()), "mac")).toMatchObject({
-      artifactName: "${productName}-${version}-${arch}.${ext}",
+      artifactName: "Verdikt-${version}-${arch}.${ext}",
       target: [
         { target: "dmg", arch: ["x64"] },
         { target: "zip", arch: ["x64"] },
