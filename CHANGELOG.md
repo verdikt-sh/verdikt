@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/verdikt-sh/verdikt/compare/v0.6.0...v0.7.0) (2026-12-08)
+
+
+### Features
+
+* **flow:** a step may carry its own args, with $ARGUMENTS for the flow's text ([#254](https://github.com/verdikt-sh/verdikt/issues/254)) ([5367905](https://github.com/verdikt-sh/verdikt/commit/536790527c7a730eb23e3cbee04c40f18bd539c1))
+
 ## [0.6.0](https://github.com/verdikt-sh/verdikt/compare/v0.5.0...v0.6.0) (2026-12-07)
 
 
