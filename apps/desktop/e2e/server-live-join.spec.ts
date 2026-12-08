@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { withApp } from "./launch-app.js";
 import { readLog } from "./log-files.js";
@@ -65,6 +65,76 @@ test("the first admin's link opens Join, and the owner who creates a password is
       JSON.stringify(readLog(join(userData, "logs"), "main.log")),
     ).not.toContain(token);
     expect(readIfThere(join(userData, "secrets.json"))).not.toContain(token);
+  });
+});
+
+async function setUpWith(page: Page, link: string): Promise<void> {
+  const form = page.getByRole("form", { name: "Set up a new organization" });
+  await form.getByLabel("First admin link").fill(link);
+  await form.getByRole("button", { name: "Continue" }).click();
+}
+
+test("the first admin's link pasted in Set up a new organization opens Join, and connects the owner", async () => {
+  await withRealServer(async (server) => {
+    const link = await server.firstAdminLink();
+    const userData = test.info().outputPath("user-data");
+
+    await withApp(userData, async (app) => {
+      const page = await openApp(app, "light");
+      await openOrganization(app, page);
+
+      await setUpWith(page, `  ${link}\n`);
+
+      await expect(joinScreen(page)).toBeVisible();
+      await expect(
+        page.getByText(
+          `You are the owner of ${ORGANIZATION} on ${new URL(server.origin).host}.`,
+        ),
+      ).toBeVisible();
+      await createPassword(page, OWNER);
+
+      await expect(heading(page)).toBeVisible();
+      await openOrganization(app, page);
+      const card = page.getByLabel("Organization", { exact: true });
+      await expect(card).toContainText(OWNER.email);
+      await expect(card).toContainText("Owner");
+      await expect(
+        page.getByRole("form", { name: "Set up a new organization" }),
+      ).toHaveCount(0);
+    });
+
+    const token = link.slice(link.lastIndexOf("/") + 1);
+    expect(
+      JSON.stringify(readLog(join(userData, "logs"), "main.log")),
+    ).not.toContain(token);
+    expect(readIfThere(join(userData, "secrets.json"))).not.toContain(token);
+  });
+});
+
+test("Set up a new organization says what is wrong with a pasted link, and a spent one opens no form", async () => {
+  await withRealServer(async (server) => {
+    const link = await server.firstAdminLink();
+    await server.createOwner(OWNER);
+
+    await withApp(test.info().outputPath("user-data"), async (app) => {
+      const page = await openApp(app, "light");
+      await openOrganization(app, page);
+
+      await setUpWith(page, server.origin);
+      await expect(
+        page.getByText(
+          "Paste the first admin link from your server's logs, such as https://verdikt.your-company.com/invite/…",
+        ),
+      ).toBeVisible();
+      await expect(page).toHaveURL(/settings\/organization$/u);
+
+      await setUpWith(page, link);
+
+      await expect(
+        page.getByRole("heading", { name: "This invitation was already used" }),
+      ).toBeVisible();
+      await expect(page.getByLabel("Password")).toHaveCount(0);
+    });
   });
 });
 

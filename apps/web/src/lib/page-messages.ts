@@ -14,6 +14,7 @@ export type PageCode =
   | "HOST.RESTARTING"
   | "HOST.STOPPED"
   | "CONNECT.UNREACHABLE"
+  | "SET_UP.NOT_A_FIRST_ADMIN_LINK"
   | "DEVICE.SIGNED_OUT"
   | "CHANGE.NOT_SAVED"
   | "TASKS.NOT_LOADED"
@@ -143,6 +144,9 @@ export const PAGE_MESSAGES = {
   },
   "CONNECT.UNREACHABLE": {
     text: "Can't reach {server}. Check the address and your network, then try again.",
+  },
+  "SET_UP.NOT_A_FIRST_ADMIN_LINK": {
+    text: "Paste the first admin link from your server's logs, such as https://verdikt.your-company.com/invite/…",
   },
   "DEVICE.SIGNED_OUT": { text: "Signed out of {device}" },
   "INVITATION.COPIED": {

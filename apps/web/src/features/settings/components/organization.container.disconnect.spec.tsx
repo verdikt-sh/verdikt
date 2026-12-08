@@ -74,7 +74,7 @@ function openOrganization(): void {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <OrganizationContainer upload={null} />
+      <OrganizationContainer upload={null} setUp={null} />
     </QueryClientProvider>,
   );
 }

@@ -22,7 +22,7 @@ You need a machine with Docker and the compose plugin, and a copy of this reposi
 
    `--wait` returns once `GET /ready` answers 200, which is after the database is migrated and the first admin link is written to the logs.
 
-3. Read the first admin link and open it on the computer where Verdikt is installed (see below). Whoever accepts it becomes the owner of the organization.
+3. Read the first admin link (see below) and, on the computer where Verdikt is installed, open it or paste it under **Set up a new organization** in Settings → Organization. Whoever accepts it becomes the owner of the organization.
 
 With no `.env` at all, `docker compose up` still works, for a try on your own machine: the server answers on `http://localhost:3000`, for an organization named "My organization".
 
@@ -70,6 +70,8 @@ Find it with:
 ```bash
 docker compose logs --no-log-prefix server | grep "Open this link"
 ```
+
+Open it on the computer where Verdikt is installed, or paste it under **Set up a new organization** in Settings → Organization: both lead to the same screen, where you create the owner's account.
 
 The link works once and for 24 hours, and makes whoever accepts it the owner. A restart does not write a new one while it is valid: the logs say a link is waiting, and how to issue another one. Once it has expired, the next restart revokes it and writes a new one.
 
