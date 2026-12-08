@@ -36,6 +36,10 @@ it("reads the first heading above all of them and the last one at the end", () =
   ).toBeNull();
 });
 
+it("reads the first heading at the very top, even when the list looks at its end", () => {
+  expect(currentAnchor(reading(0, true))).toBe("plan");
+});
+
 it("reports no anchor at the very top of the document", () => {
   expect(reportedAnchor(reading(0))).toBeNull();
   expect(reportedAnchor(reading(380))).toBe("goals");

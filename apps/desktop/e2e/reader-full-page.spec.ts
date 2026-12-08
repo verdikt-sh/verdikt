@@ -80,7 +80,7 @@ function tableOfContents(page: Page): Locator {
   });
 }
 
-function outlineRail(page: Page): Locator {
+function outlineEdge(page: Page): Locator {
   return taskPanel(page).getByRole("button", { name: "Table of contents" });
 }
 
@@ -154,7 +154,8 @@ test("the full page covers everything right of the sidebar from its button, â‡§â
         x: WINDOW.width - READING,
         width: READING,
       });
-      await expect(outlineRail(page)).toBeVisible();
+      await expect(outlineEdge(page)).toBeVisible();
+      await expect(tableOfContents(page)).toHaveCount(0);
       const terminal = await boxOf(terminalScreen(page));
 
       await fullPageButton(page).click();
@@ -173,11 +174,14 @@ test("the full page covers everything right of the sidebar from its button, â‡§â
         taskPanel(page).getByRole("button", { name: "Hide right panel" }),
       ).toBeVisible();
       await expect(reader(page, "plan.md")).toBeFocused();
-      await expect(outlineRail(page)).toHaveCount(0);
+      await expect(tableOfContents(page)).toHaveCount(0);
+      await outlineEdge(page).hover();
       await expect(tableOfContents(page)).toBeVisible();
       await expect(
         tableOfContents(page).locator("[aria-current='location']"),
       ).toHaveCount(1);
+      await reader(page, "plan.md").hover();
+      await expect(tableOfContents(page)).toHaveCount(0);
       expect(search(page)).toMatchObject({ full: "true" });
       expect(await boxOf(terminalScreen(page))).toEqual(terminal);
 

@@ -17,7 +17,8 @@ export function currentAnchor({
 }: Reading): string | null {
   const first = headings[0];
   if (first === undefined) return null;
-  if (atEnd) return headings[headings.length - 1]?.anchor ?? null;
+  if (atEnd && scrollOffset > 0)
+    return headings[headings.length - 1]?.anchor ?? null;
   let anchor = first.anchor;
   for (const heading of headings) {
     if (heading.top > scrollOffset + READ_SLACK) break;
