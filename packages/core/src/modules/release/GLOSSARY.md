@@ -2,14 +2,22 @@
 
 Capability: tells whether a newer release of Verdikt is published.
 
-`ReleaseService` answers `FindNewerReleaseQuery` from the latest release on the project's GitHub Releases, asked at most once a day and only by a stable build, and answers nothing when it cannot be read, nor before the downloads of the host platform are up (ADR-0117, ADR-0150, ADR-0152).
+`ReleaseService` answers `FindNewerReleaseQuery` from the project's GitHub Releases, asked at most once a day and only by a stable or a beta build, and answers nothing when they cannot be read, nor before the downloads of the build's release channel for the host platform are up (ADR-0117, ADR-0150, ADR-0152, ADR-0178).
 
 ## Language
 
 **Release**:
-A version of Verdikt published on the project's GitHub Releases with its downloads, tagged `vX.Y.Z`.
+A version of Verdikt published on the project's GitHub Releases with its downloads: a stable release tagged `vX.Y.Z`, or a beta.
 _Avoid_: build, version
 
+**Beta**:
+A release published ahead of a stable release so its code can be tried, with the downloads of the beta release channel only. GitHub shows it as a pre-release, and its version carries a `-beta.N` suffix (`v0.7.0-beta.2`).
+_Avoid_: preview, release candidate
+
+**Release version**:
+The version a release's tag gives, ordered as semver orders it: `0.7.0-beta.2` is above `0.7.0-beta.1` and below `0.7.0`.
+_Avoid_: semver
+
 **Newer release**:
-The latest release when its version is above the running app's.
+The highest release a build of its release channel can install, when its version is above the running app's: the latest stable release for a stable build, the highest beta or stable release for a beta build.
 _Avoid_: update, upgrade

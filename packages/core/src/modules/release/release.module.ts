@@ -9,13 +9,15 @@ import {
 } from "@repo/core/modules/release/adapters/release/release.port";
 import { FindNewerReleaseQueryHandler } from "@repo/core/modules/release/queries/find-newer-release/find-newer-release.query-handler";
 import {
-  CHECKED_CHANNEL,
+  TEST_URL_CHANNEL,
   RELEASE_CHANNEL,
   ReleaseService,
 } from "@repo/core/modules/release/release.service";
 
 const LATEST_RELEASE_URL =
   "https://api.github.com/repos/verdikt-sh/verdikt/releases/latest";
+const RELEASES_URL =
+  "https://api.github.com/repos/verdikt-sh/verdikt/releases?per_page=30";
 const LATEST_RELEASE_TIMEOUT_MS = 10_000;
 const TEST_URL_CHANNELS: readonly ReleaseChannel[] = ["dev", "test"];
 
@@ -44,7 +46,9 @@ export class CoreReleaseModule {
             config.getAdapterMode() === "fake"
               ? new FakeReleaseAdapter()
               : new GithubReleaseAdapter({
-                  url: honoredTestUrl(config, testUrl) ?? LATEST_RELEASE_URL,
+                  latestUrl:
+                    honoredTestUrl(config, testUrl) ?? LATEST_RELEASE_URL,
+                  releasesUrl: RELEASES_URL,
                   timeoutMs: LATEST_RELEASE_TIMEOUT_MS,
                   platform: config.getHostPlatform(),
                 }),
@@ -55,7 +59,7 @@ export class CoreReleaseModule {
           useFactory: (config: CoreConfigService): ReleaseChannel =>
             honoredTestUrl(config, testUrl) === null
               ? config.getReleaseChannel()
-              : CHECKED_CHANNEL,
+              : TEST_URL_CHANNEL,
           inject: [CoreConfigService],
         },
         ReleaseService,

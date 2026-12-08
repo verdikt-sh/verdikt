@@ -124,8 +124,8 @@ describe("FindNewerReleaseQueryHandler", () => {
     expect(releases.asked).toBe(1);
   });
 
-  it("never asks from a build of another channel than stable", async () => {
-    for (const channel of ["dev", "beta", "test"]) {
+  it("never asks from a dev or test build", async () => {
+    for (const channel of ["dev", "test"]) {
       const queryBus = await start({
         VERDIKT_APP_VERSION: "0.2.1",
         VERDIKT_APP_CHANNEL: channel,
@@ -140,12 +140,71 @@ describe("FindNewerReleaseQueryHandler", () => {
     }
   });
 
-  it("checks as a stable build from a dev or test build given a test releases URL, and only from those", async () => {
-    for (const [channel, asked] of [
-      ["dev", 1],
-      ["test", 1],
-      ["beta", 0],
-    ] as const) {
+  it("asks a stable build for stable releases only", async () => {
+    const queryBus = await start();
+
+    await queryBus.execute(new FindNewerReleaseQuery());
+
+    expect(releases.askedFor).toEqual(["stable"]);
+  });
+
+  describe("from a beta build", () => {
+    const BETA_URL =
+      "https://github.com/verdikt-sh/verdikt/releases/tag/v0.3.0-beta.2";
+
+    it("asks for the highest beta or stable release", async () => {
+      const queryBus = await start({
+        VERDIKT_APP_CHANNEL: "beta",
+        VERDIKT_APP_VERSION: "0.3.0-beta.1",
+      });
+
+      await queryBus.execute(new FindNewerReleaseQuery());
+
+      expect(releases.askedFor).toEqual(["beta"]);
+    });
+
+    it("tells of a newer beta", async () => {
+      const queryBus = await start({
+        VERDIKT_APP_CHANNEL: "beta",
+        VERDIKT_APP_VERSION: "0.3.0-beta.1",
+      });
+      releases.published = { version: "0.3.0-beta.2", url: BETA_URL };
+
+      await expect(
+        queryBus.execute(new FindNewerReleaseQuery()),
+      ).resolves.toEqual({ version: "0.3.0-beta.2", url: BETA_URL });
+    });
+
+    it("tells of the stable release its beta became", async () => {
+      const queryBus = await start({
+        VERDIKT_APP_CHANNEL: "beta",
+        VERDIKT_APP_VERSION: "0.3.0-beta.2",
+      });
+      releases.published = { version: "0.3.0", url: RELEASE_URL };
+
+      await expect(
+        queryBus.execute(new FindNewerReleaseQuery()),
+      ).resolves.toEqual({ version: "0.3.0", url: RELEASE_URL });
+    });
+
+    it("tells of nothing when it runs the highest release or newer", async () => {
+      const queryBus = await start({
+        VERDIKT_APP_CHANNEL: "beta",
+        VERDIKT_APP_VERSION: "0.3.0-beta.2",
+      });
+      for (const version of ["0.3.0-beta.2", "0.3.0-beta.1", "0.2.1"]) {
+        releases.published = { version, url: BETA_URL };
+        clock.advance(DAY_MS);
+
+        await expect(
+          queryBus.execute(new FindNewerReleaseQuery()),
+        ).resolves.toBeNull();
+      }
+    });
+  });
+
+  it("checks as a stable build from a dev or test build given a test releases URL", async () => {
+    for (const channel of ["dev", "test"]) {
       const queryBus = await start(
         { VERDIKT_APP_VERSION: "0.2.1", VERDIKT_APP_CHANNEL: channel },
         "http://127.0.0.1:9/releases/latest",
@@ -154,11 +213,20 @@ describe("FindNewerReleaseQueryHandler", () => {
 
       await expect(
         queryBus.execute(new FindNewerReleaseQuery()),
-      ).resolves.toEqual(
-        asked === 1 ? { version: "0.3.0", url: RELEASE_URL } : null,
-      );
-      expect(releases.asked).toBe(asked);
+      ).resolves.toEqual({ version: "0.3.0", url: RELEASE_URL });
+      expect(releases.askedFor).toEqual(["stable"]);
       await module.close();
     }
+  });
+
+  it("keeps a beta build a beta build given a test releases URL", async () => {
+    const queryBus = await start(
+      { VERDIKT_APP_VERSION: "0.2.1", VERDIKT_APP_CHANNEL: "beta" },
+      "http://127.0.0.1:9/releases/latest",
+    );
+
+    await queryBus.execute(new FindNewerReleaseQuery());
+
+    expect(releases.askedFor).toEqual(["beta"]);
   });
 });

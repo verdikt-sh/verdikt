@@ -4,39 +4,31 @@ import type { ReleaseChannel } from "@repo/core/modules/config/config.config";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
+  CHECKED_CHANNELS,
+  type CheckedChannel,
   type PublishedRelease,
   RELEASE_PORT,
   type ReleasePort,
 } from "@repo/core/modules/release/adapters/release/release.port";
+import { ReleaseVersionVO } from "@repo/core/modules/release/domain/release-version/release-version.vo";
 
 const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
-export const CHECKED_CHANNEL = "stable";
+export const TEST_URL_CHANNEL = "stable";
 export const RELEASE_CHANNEL = Symbol("RELEASE_CHANNEL");
-const VERSION = /^v?(\d+)\.(\d+)\.(\d+)/;
 
 interface Check {
   at: number;
   latest: Promise<PublishedRelease | null>;
 }
 
-function versionParts(version: string): number[] | null {
-  const match = VERSION.exec(version);
-  return match === null ? null : match.slice(1).map(Number);
+function isChecked(channel: ReleaseChannel): channel is CheckedChannel {
+  return CHECKED_CHANNELS.some((checked) => checked === channel);
 }
 
 function isNewer(candidate: string, current: string): boolean {
-  const next = versionParts(candidate);
-  const running = versionParts(current);
-  if (next === null || running === null) {
-    return false;
-  }
-  for (const [index, part] of next.entries()) {
-    const runningPart = running[index] ?? 0;
-    if (part !== runningPart) {
-      return part > runningPart;
-    }
-  }
-  return false;
+  const next = ReleaseVersionVO.parse(candidate);
+  const running = ReleaseVersionVO.parse(current);
+  return next !== null && running !== null && next.isAbove(running);
 }
 
 @Injectable()
@@ -52,27 +44,28 @@ export class ReleaseService {
   ) {}
 
   public async newer(): Promise<PublishedRelease | null> {
-    if (this.channel !== CHECKED_CHANNEL) {
+    const { channel } = this;
+    if (!isChecked(channel)) {
       return null;
     }
-    const latest = await this.latest();
+    const latest = await this.latest(channel);
     return latest !== null &&
       isNewer(latest.version, this.config.getAppVersion())
       ? latest
       : null;
   }
 
-  private latest(): Promise<PublishedRelease | null> {
+  private latest(channel: CheckedChannel): Promise<PublishedRelease | null> {
     const now = this.clock.now().getTime();
     if (this.#check === null || now - this.#check.at >= CHECK_EVERY_MS) {
-      this.#check = { at: now, latest: this.ask() };
+      this.#check = { at: now, latest: this.ask(channel) };
     }
     return this.#check.latest;
   }
 
-  private async ask(): Promise<PublishedRelease | null> {
+  private async ask(channel: CheckedChannel): Promise<PublishedRelease | null> {
     try {
-      return await this.releases.latest();
+      return await this.releases.latest(channel);
     } catch (error) {
       this.logging.debug("could not read the latest release", {
         error: String(error),

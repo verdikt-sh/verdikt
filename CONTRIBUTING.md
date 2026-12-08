@@ -48,6 +48,8 @@ The title of a pull request follows [Conventional Commits](https://www.conventio
 
 The CI runs on each push to a pull request. For a first-time contributor, a maintainer approves the first run. The end-to-end tests that need macOS run only on the release pull request and on `main`, so a regression only macOS shows may surface there, after your merge.
 
+How a version is released, as betas then as a stable release, is in [docs/releasing.md](docs/releasing.md).
+
 ### Coding agents
 
 You may write code with a coding agent. What you submit is yours: you read it, you can explain it, and you answer the review. [`AGENTS.md`](AGENTS.md) is what an agent working on this repo must know; point yours at it.

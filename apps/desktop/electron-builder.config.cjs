@@ -1,4 +1,5 @@
 const channels = require("./channels.json");
+const version = require("./package.json").version;
 
 const testBuild = process.env.VERDIKT_TEST_BUILD === "1";
 const channelName =
@@ -16,6 +17,7 @@ if (channelName === "test" && !testBuild) {
 }
 const updateUrl = process.env.VERDIKT_UPDATE_URL;
 const executableName = channel.productName.toLowerCase().replaceAll(" ", "-");
+const artifactName = `${channel.productName.replaceAll(" ", "-")}-\${version}-\${arch}.\${ext}`;
 const arch = process.env.VERDIKT_TARGET_ARCH ?? process.arch;
 const notarize = Boolean(
   process.env.APPLE_TEAM_ID &&
@@ -65,7 +67,7 @@ module.exports = {
   mac: {
     category: "public.app-category.developer-tools",
     identity: "-",
-    artifactName: "${productName}-${version}-${arch}.${ext}",
+    artifactName,
     target: [
       { target: "dmg", arch: [arch] },
       { target: "zip", arch: [arch] },
@@ -82,7 +84,7 @@ module.exports = {
   linux: {
     category: "Development",
     executableName,
-    artifactName: "${productName}-${version}-${arch}.${ext}",
+    artifactName,
     icon: "build/icon.png",
     synopsis: "Runs coding agents on your machine",
     description:
@@ -99,6 +101,7 @@ module.exports = {
     packageName: executableName,
     packageCategory: "devel",
     maintainer: "Verdikt contributors",
+    fpm: ["--version", version.replace("-", "~")],
   },
   publish: updateUrl ? [{ provider: "generic", url: updateUrl }] : null,
 };
