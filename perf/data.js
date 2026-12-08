@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796732563033,
+  "lastUpdate": 1796765267172,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -32698,6 +32698,474 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 473.74567100000013,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "52a5fd224995d7a9e759372be1c208e1e3d48b7c",
+          "message": "feat(reader): open the table of contents only while the pointer is at the reader's left edge (#141)\n\nCloses #50\n\n## Summary\n\n**Before**: the table of contents always took room beside the text: a\nwhole column in a wide reader (the text sat off-centre in full page), a\nrail of at most 36 marks in a narrow one, whose hover popover stayed in\nthe page while invisible. A document opened at its top marked its last\nsection as the current one.\n**After**: the text gets the full width. A reader at least 800px wide\nkeeps one faint mark per heading at its left edge, a narrower one only\nan invisible 16px strip. Resting the pointer there for 150 ms opens the\nlist over the text; it stays open while the pointer is on the marks or\nthe list, keeps open after a heading is picked, and closes 250 ms after\nthe pointer leaves. A tap opens and closes it on a touch screen. A\nclosed list is not in the page, a document without headings keeps no\ngutter and no edge, and a document opened at its top marks its first\nsection.\n\n## Screenshots\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Narrow reader, at rest, light | ![Before: the rail of\nmarks](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-narrow-rest-before-light.png?raw=true)\n| ![After: no marks, the text starts at the\nedge](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-narrow-rest-after-light.png?raw=true)\n|\n| Narrow reader, pointer at the left edge, light | ![Before: the list\nmarks the last\nsection](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-narrow-open-before-light.png?raw=true)\n| ![After: the list opens over the text, the title is\ncurrent](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-narrow-open-after-light.png?raw=true)\n|\n| Full page, at rest, light | ![Before: the column beside the\ntext](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-full-rest-before-light.png?raw=true)\n| ![After: the marks at the edge, the text\ncentred](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-full-rest-after-light.png?raw=true)\n|\n| Full page, pointer on the marks, light | _No hover state: the column\nis always open._ | ![After: the list opens over the\ntext](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-full-open-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Narrow reader, at rest, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-narrow-rest-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-narrow-rest-after-dark.png?raw=true)\n|\n| Narrow reader, pointer at the left edge, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-narrow-open-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-narrow-open-after-dark.png?raw=true)\n|\n| Full page, at rest, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-full-rest-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-full-rest-after-dark.png?raw=true)\n|\n| Full page, pointer on the marks, dark | _No hover state._ | ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/470783aebcb6532812c58b609a8fc3f45a7d64b9/toc-full-open-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 5 files, ~190 lines, top to bottom.** The tests and the\ndeleted column and rail are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`toc/outline-edge.tsx`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-75d4655717d469fe0a0a4dfee1826d7e64c1fb1722f9f41319630af1b710fb3e)**\n| +135 −0 | The marks or the invisible strip, the hover-intent timers,\ntap, keyboard and Escape, the list over the text |\n| 🟡 |\n**[`markdown/rendered-view.tsx`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-586ccac0d272d79561ad23e6c50e6d228fb7a5f37d00bf1dadb88165d5bdf25b)**\n| +15 −21 | Places the edge instead of the column or the rail, at 800px;\none gutter; reads heading positions from the list's window; gives the\nfocus back to the document after a pick |\n| 🟡 |\n**[`reading/current-anchor.ts`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-5d0b49470c35f19a056f3bf104d8c12fa0fbd6f5bf1633f9ec75bca0a439e044)**\n| +2 −1 | \"At the end\" no longer wins at the very top |\n| 🟡 |\n**[`components/virtual-list.tsx`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-17e54ce03d8cab862d9f2be6983d4f9f94b9953b19dea6152926ff7cdd47c567)**\n| +16 −3 | The window it reports carries `startOfKey`, read from the\nsame measurements |\n| 🟡 |\n**[`components/ui/button.tsx`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-7eedccc2b49d7116e34e431c4d35c952723c7d4101de809118aeb956cf37a822)**\n| +3 −0 | An `edge-zone` variant and size for the invisible strip |\n\n<sub>Paths under `apps/web/src/` (and `apps/web/src/features/reader/`\nfor `toc/`, `markdown/`, `reading/`) · 🟢 added · 🟡 modified · 🔴\ndeleted</sub>\n\n<details><summary>Tests: 5 files, +236 −44</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`toc/outline-edge.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-1a3c1682a8fad9d94a5ccb664a1242bd1ea9414eddcf24cda4e76260217878e5)\n| +170 −0 | 48 marks for 48 headings, none in a narrow reader; opens at\n150 ms, not on a passing pointer; stays open from the marks to the list\nand after a pick; closes 250 ms after leaving; tap toggles; keyboard\nopens, Escape closes and gives the focus back; blur closes only a\nkeyboard-opened list |\n| 🟡 |\n[`markdown-reader-reading.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-5f22b0ced9b9ab344a540b13f6b2425d51459d2b4a558222343332a52c90fd4e)\n| +54 −41 | Marks in a wide reader and no list until asked; only the\nedge in a narrow one; marks appear once the reader grows to 800px; the\nfirst section, not the last, at the top; no edge without headings; the\nfocus returns to the document after a pick |\n| 🟡 |\n[`reading/current-anchor.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-1be866c1ea6a0ae094a6312c68a7f5a171afac3168d74e1e334ae68389483b07)\n| +4 −0 | The first heading at the very top, even when the list looks at\nits end |\n| 🟡 |\n[`components/virtual-list.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-1253fd7bda0f2e8b95e155c51f242d228ab76f5e54475d329cfa545d31a40fef)\n| +1 −0 | The reported window gives a row's start |\n| 🟡 |\n[`desktop/e2e/reader-full-page.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-960de8ff7b15bcffe5685816f1ab83ff2dd38bff6620192347e9f0e0ac9cb332)\n| +7 −3 | In the app: the edge in the panel, no list at rest in full\npage, the list on hover with one current entry, gone once the pointer\nleaves |\n\n</details>\n\n<details><summary>Plumbing: 3 files, +0 −52</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🔴 |\n[`toc/outline-column.tsx`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-58128877958cff86ba1975e6d97042ed266ae84267ffd00fe77c7cfbc814b4e5)\n| +0 −12 | The always-open column, replaced by the edge |\n| 🔴 |\n[`toc/outline-rail.tsx`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-96108a819fb93e1bef57d0c9c539b19c4cfaaf29b91d271531fb3bd1d34984c6)\n| +0 −39 | The rail and its `MARKS = 36` cap, replaced by the edge |\n| 🟡 |\n[`index.css`](https://github.com/verdikt-sh/verdikt/pull/141/files#diff-70ad657a634ce55957729ff8d1c93f697cc7e3ca2a5cb5fe6b00c90d7d515fcd)\n| +0 −1 | Drops the column width token |\n\n</details>\n\n## Technical decisions\n\n- **Marks from 800px of reader width, as the issue asks**, measured by\nthe existing `useReaderAtLeast` (868px before, for the column). The task\npanel at its default width is under 800px, so it now shows no marks,\nwhere it showed the rail before (first screenshot row). *Set aside*:\nkeeping the rail in the panel, which the issue drops below about 800px.\n- **The edge is still a `<button>`, invisible and labelled \"Table of\ncontents\", though the issue says \"no button\".** It carries no visible\ncontrol: it is the marks themselves, or the transparent 16px strip.\nKeeping it a button lets the keyboard (Enter, then Escape) and a screen\nreader reach the list, and gives the tap on a touch screen its target.\n*Set aside*: a bare `div` with pointer handlers, which would lock\nkeyboard and screen-reader users out of the outline.\n- **A mouse click on the edge opens the list at once**; a tap or a\nkeyboard press toggles it. *Set aside*: ignoring the click and waiting\nfor the 150 ms hover, which feels broken to someone who clicks.\n- **Every heading gets a mark; the marks shrink to fit the reader's\nheight** (each slot is `shrink` with `min-h-0`), so a very long document\npacks them tighter instead of overflowing. *Set aside*: a scrolling\nrail, which would hide marks again.\n- **A closed list is unmounted**, not hidden, so it can never take the\npointer over the text. *Set aside*: `invisible` with\n`pointer-events-none`, one forgotten class away from the old glitch.\n- **The current section is read from the measurements the list reports\nwith its window** (`VirtualWindow.startOfKey`). Before, it read them\nthrough the list's imperative handle, which is not attached yet when the\nlist reports its first window: every heading came back at 0, so the last\none won. This was already wrong on `main` (see \"Before\" in the second\nscreenshot row). `currentAnchor` also ignores \"at the end\" at offset 0,\nfor a document shorter than the reader. *Set aside*: waiting for a\nsecond window to correct it, which shows the wrong mark for a frame and\nnever comes if nothing scrolls.\n- **After a heading is picked, the focus goes back to the document**\n(without scrolling), so the arrow keys scroll the text, and the list\nstays open while the pointer is on it. *Set aside*: leaving the focus on\nthe list entry.\n- **One gutter rule, `textGutter`**: `px-11` beside marks, `px-6`\notherwise, and `px-6` for a document without headings. It lives next to\nthe edge so the two widths change together.\n- **The popover is written by hand, not Radix `Popover`**: Radix opens\non click and closes on outside click or focus loss; it has no hover\nintent with an open and a close delay over two zones. *Set aside*: Radix\n`HoverCard`, which has the delays but opens a separate layer and does\nnot treat the marks and the list as one zone.\n- **The 150 ms / 250 ms hover intent is a third copy** of a pattern two\nother places in `apps/web` hand-roll. *Set aside*: extracting a shared\nhook in this PR, a refactor the issue does not ask for.\n- **Escape closes the list only while the focus is inside it.** A list\nopened by hover closes by moving the pointer away; a global Escape\nlistener would fight the reader's own Escape (closing find, leaving full\npage).\n- **The token `w-toc-rail` keeps its name** for the width of the marks,\nto keep the diff to what the issue asks.\n- **The specs use `fireEvent`, not `user-event`**: the timings are\ndriven by fake timers, and `user-event`'s own delays fight them; clicks\npass `detail: 1` to stand for a mouse, as jsdom sends 0 like a keyboard.\n- **The popover card keeps no shadow**, as the rail's popover had none.\n- **Places reached, and how they are covered**: `rendered-view.tsx`\n(reading specs), `toc/` (`outline-edge.spec.tsx`), `current-anchor.ts`\n(its spec), `virtual-list.tsx` (its spec; `code-reader.tsx` still uses\nthe handle's `startOfKey`, unchanged), `button.tsx` (lint; new variant\nonly), `index.css` (one unused token removed), and in the app\n`reader-full-page`, `reader-panel`, `reader-find`, `reader-mermaid`,\n`comments-document`, `comments-menu` (47 e2e tests green). No domain\nmodule, glossary or ADR is touched: the reader has no glossary.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] The e2e specs of the reader and of comments on a document pass (47\ntests).\n- [x] The docs this change makes wrong are updated: no doc describes\nthis behaviour.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-08T21:49:27+01:00",
+          "tree_id": "4283e8e23b4be367335d556b475689e51fac9421",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/52a5fd224995d7a9e759372be1c208e1e3d48b7c"
+        },
+        "date": 1796765265990,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20926,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267607,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 16.499999999941792,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 8,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 135,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 562.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 318.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 7,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 123,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 5,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 66,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 489.79999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 16.081500000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 2505.736,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 379.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 268.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 283.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 52.01291599999968,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.2381249999999966,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6789169999999842,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.493124999999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.38433299999999804,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.716332999999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.26508299999997575,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.8225419999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.2587079999999844,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 1.0972920000000101,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 5.638417000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9501660000000243,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.7056670000000054,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.5716250000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.162417000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 4.228207999999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.49587499999998386,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3602499999999793,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 59.18495900000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 190.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 87,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 81,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 417.20000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 229.79999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 44.89999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 73.29999999981374,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 97.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 65,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 169,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.0966800000000017,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 281.642578125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 6.299999999930151,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 3.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 40.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 444,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 620,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 793.405616,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
