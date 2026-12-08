@@ -23,7 +23,12 @@ const SPIN_ON_DEMAND_FOR_CPU_MS = [
   process.stdout.write("ready\\n");`,
 ];
 const SPIN_MS = 300;
-const PS_RESOLUTION_AND_IDLE_WORK_MS = 40;
+const IDLE_WORK_MS = 40;
+const PS_CPU_TIME_STEP_MS: Partial<Record<NodeJS.Platform, number>> = {
+  darwin: 10,
+  linux: 1000,
+};
+const PS_RESOLUTION_MS = PS_CPU_TIME_STEP_MS[process.platform] ?? 0;
 const NS_PER_MS = 1_000_000;
 const US_PER_MS = 1000;
 
@@ -43,6 +48,7 @@ interface Harness {
   adapter: ProcessUsagePort;
   spendCpu(ms: number): Promise<number>;
   readsCwd: boolean;
+  resolutionMs: number;
 }
 
 function nextLine(child: ChildProcess): Promise<string> {
@@ -77,7 +83,7 @@ function readOutput(input: {
 async function nodeHarness(
   child: Child,
   native: boolean,
-): Promise<Omit<Harness, "readsCwd">> {
+): Promise<Omit<Harness, "readsCwd" | "resolutionMs">> {
   const adapter = new NodeProcessUsageAdapter({
     platform: hostPlatform(),
     logger: new FakeLoggerAdapter(),
@@ -97,7 +103,9 @@ async function nodeHarness(
   return { adapter, spendCpu: (ms) => spinChild(child.process, ms) };
 }
 
-function fakeHarness(child: Child): Promise<Omit<Harness, "readsCwd">> {
+function fakeHarness(
+  child: Child,
+): Promise<Omit<Harness, "readsCwd" | "resolutionMs">> {
   const adapter = new FakeProcessUsageAdapter();
   let cpuNs = 1;
   adapter.set({ pid: child.pid, cpuNs, memoryBytes: 4096 });
@@ -113,72 +121,82 @@ function fakeHarness(child: Child): Promise<Omit<Harness, "readsCwd">> {
 }
 
 describe.runIf(["darwin", "linux"].includes(process.platform)).each([
-  { name: "FakeProcessUsageAdapter", create: fakeHarness, readsCwd: true },
+  {
+    name: "FakeProcessUsageAdapter",
+    create: fakeHarness,
+    readsCwd: true,
+    resolutionMs: 0,
+  },
   {
     name: "NodeProcessUsageAdapter",
     create: (child: Child) => nodeHarness(child, true),
     readsCwd: true,
+    resolutionMs: 0,
   },
   {
     name: "NodeProcessUsageAdapter over ps",
     create: (child: Child) => nodeHarness(child, false),
     readsCwd: false,
+    resolutionMs: PS_RESOLUTION_MS,
   },
-])("$name keeps the process usage port's contract", ({ create, readsCwd }) => {
-  let child: Child;
-  let harness: Harness;
-  let gonePid: number;
+])(
+  "$name keeps the process usage port's contract",
+  ({ create, readsCwd, resolutionMs }) => {
+    let child: Child;
+    let harness: Harness;
+    let gonePid: number;
 
-  beforeEach(async () => {
-    const cwd = await realpath(tmpdir());
-    const spinner = spawn(process.execPath, SPIN_ON_DEMAND_FOR_CPU_MS, {
-      cwd,
-      stdio: ["pipe", "pipe", "ignore"],
+    beforeEach(async () => {
+      const cwd = await realpath(tmpdir());
+      const spinner = spawn(process.execPath, SPIN_ON_DEMAND_FOR_CPU_MS, {
+        cwd,
+        stdio: ["pipe", "pipe", "ignore"],
+      });
+      await nextLine(spinner);
+      gonePid = await deadPid();
+      child = { pid: spinner.pid ?? gonePid, cwd, process: spinner };
+      harness = { ...(await create(child)), readsCwd, resolutionMs };
     });
-    await nextLine(spinner);
-    gonePid = await deadPid();
-    child = { pid: spinner.pid ?? gonePid, cwd, process: spinner };
-    harness = { ...(await create(child)), readsCwd };
-  });
 
-  afterEach(() => {
-    child.process.kill("SIGKILL");
-  });
+    afterEach(() => {
+      child.process.kill("SIGKILL");
+    });
 
-  it("counts the CPU time a busy process spends, in nanoseconds", async () => {
-    const [before] = await harness.adapter.read([child.pid]);
-    const spunMs = await harness.spendCpu(SPIN_MS);
-    const [after] = await harness.adapter.read([child.pid]);
+    it("counts the CPU time a busy process spends, in nanoseconds", async () => {
+      const [before] = await harness.adapter.read([child.pid]);
+      const spunMs = await harness.spendCpu(SPIN_MS);
+      const [after] = await harness.adapter.read([child.pid]);
 
-    const spentMs = ((after?.cpuNs ?? 0) - (before?.cpuNs ?? 0)) / NS_PER_MS;
-    expect(spunMs).toBeGreaterThanOrEqual(SPIN_MS);
-    expect(Math.abs(spentMs - spunMs)).toBeLessThan(
-      PS_RESOLUTION_AND_IDLE_WORK_MS,
-    );
-  });
+      const spentMs = ((after?.cpuNs ?? 0) - (before?.cpuNs ?? 0)) / NS_PER_MS;
+      expect(spunMs).toBeGreaterThanOrEqual(SPIN_MS);
+      expect(Math.abs(spentMs - spunMs)).toBeLessThan(
+        harness.resolutionMs + IDLE_WORK_MS,
+      );
+    });
 
-  it("gives the memory a process holds", async () => {
-    const [usage] = await harness.adapter.read([child.pid]);
+    it("gives the memory a process holds", async () => {
+      const [usage] = await harness.adapter.read([child.pid]);
 
-    expect(usage?.pid).toBe(child.pid);
-    expect(usage?.memoryBytes).toBeGreaterThan(0);
-  });
+      expect(usage?.pid).toBe(child.pid);
+      expect(usage?.memoryBytes).toBeGreaterThan(0);
+    });
 
-  it("leaves out a process that is gone", async () => {
-    const usages = await harness.adapter.read([gonePid, child.pid]);
+    it("leaves out a process that is gone", async () => {
+      const usages = await harness.adapter.read([gonePid, child.pid]);
 
-    expect(usages.map((usage) => usage.pid)).toEqual([child.pid]);
-  });
+      expect(usages.map((usage) => usage.pid)).toEqual([child.pid]);
+    });
 
-  it("gives the folder a process works in, when it can read it", async () => {
-    expect(await harness.adapter.cwd(child.pid)).toBe(
-      harness.readsCwd ? child.cwd : null,
-    );
-    expect(await harness.adapter.cwd(gonePid)).toBeNull();
-  });
+    it("gives the folder a process works in, when it can read it", async () => {
+      expect(await harness.adapter.cwd(child.pid)).toBe(
+        harness.readsCwd ? child.cwd : null,
+      );
+      expect(await harness.adapter.cwd(gonePid)).toBeNull();
+    });
 
-  it("names no container for a process that runs on the machine itself", async () => {
-    expect(await harness.adapter.container(child.pid)).toBeNull();
-    expect(await harness.adapter.container(gonePid)).toBeNull();
-  });
-});
+    it("names no container for a process that runs on the machine itself", async () => {
+      expect(await harness.adapter.container(child.pid)).toBeNull();
+      expect(await harness.adapter.container(gonePid)).toBeNull();
+    });
+  },
+);
