@@ -1,0 +1,184 @@
+import { randomUUID } from "node:crypto";
+
+import {
+  Inject,
+  Injectable,
+  type OnApplicationBootstrap,
+} from "@nestjs/common";
+import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { GitService } from "@repo/core/modules/git/git.service";
+import {
+  LOAD_DB,
+  type LoadDb,
+} from "@repo/core/modules/load/database/load.tables";
+import type {
+  LoadContext,
+  LoadTask,
+} from "@repo/core/modules/load/domain/services/load-group/load-group.domain-service";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { ScriptRunStartedEvent } from "@repo/core/modules/script/domain/script-run/script-run-started.event";
+import { SystemService } from "@repo/core/modules/system/system.service";
+import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
+import { redactText } from "@repo/logging/redact";
+
+export type LoadAnnotationKind =
+  | "version"
+  | "machine"
+  | "commit"
+  | "script"
+  | "skill"
+  | "flow"
+  | "turn"
+  | "docker";
+
+type AnnotatedEvent = TaskStateChangedEvent | ScriptRunStartedEvent;
+
+const LIST_SEPARATOR = ",";
+
+function listed(names: readonly string[]): string {
+  const kept = names.map((name) => name.replaceAll(LIST_SEPARATOR, ""));
+  return redactText([...new Set(kept)].toSorted().join(`${LIST_SEPARATOR} `));
+}
+
+@EventsHandler(TaskStateChangedEvent, ScriptRunStartedEvent)
+@Injectable()
+export class LoadAnnotationService
+  implements IEventHandler<AnnotatedEvent>, OnApplicationBootstrap
+{
+  private readonly last = new Map<string, string>();
+
+  public constructor(
+    @Inject(LOAD_DB) private readonly db: LoadDb,
+    private readonly clock: ClockService,
+    private readonly config: CoreConfigService,
+    private readonly system: SystemService,
+    private readonly git: GitService,
+    private readonly flows: FlowService,
+    private readonly logger: LoggingService,
+  ) {}
+
+  public async onApplicationBootstrap(): Promise<void> {
+    await this.annotate({
+      taskId: null,
+      kind: "version",
+      value: this.config.getAppVersion(),
+    });
+    await this.annotate({
+      taskId: null,
+      kind: "machine",
+      value: JSON.stringify(this.system.machine()),
+    });
+  }
+
+  public async handle(event: AnnotatedEvent): Promise<void> {
+    await (event instanceof TaskStateChangedEvent
+      ? this.annotate({
+          taskId: event.taskId,
+          kind: "turn",
+          value: event.state,
+        })
+      : this.annotate({
+          taskId: event.taskId,
+          kind: "script",
+          value: `${event.script} ${event.fingerprint}`,
+        }));
+  }
+
+  public async dockerChanged(reachable: boolean): Promise<void> {
+    await this.annotate({
+      taskId: null,
+      kind: "docker",
+      value: reachable ? "reachable" : "unreachable",
+    });
+  }
+
+  public async atFlush(context: LoadContext): Promise<void> {
+    await Promise.all(
+      context.tasks.map(async (task) => {
+        const sessions = [...context.sessionTask]
+          .filter(([, taskId]) => taskId === task.taskId)
+          .map(([sessionId]) => sessionId);
+        await this.atFlushOf(task, sessions);
+      }),
+    );
+  }
+
+  private async atFlushOf(
+    task: LoadTask,
+    sessions: readonly string[],
+  ): Promise<void> {
+    const [head, runs] = await Promise.all([
+      this.git.head(task.worktreePath),
+      Promise.all(sessions.map(async (id) => this.flows.run(id))),
+    ]);
+    const live = runs.flatMap((run) =>
+      run === null || run.done || run.nextSessionId !== null ? [] : [run],
+    );
+    if (head !== null) {
+      await this.annotate({
+        taskId: task.taskId,
+        kind: "commit",
+        value:
+          task.branch === null ? head : `${head} ${redactText(task.branch)}`,
+      });
+    }
+    await this.annotateList({
+      taskId: task.taskId,
+      kind: "skill",
+      names: live.flatMap((run) => run.steps[run.stepIndex]?.skill ?? []),
+    });
+    await this.annotateList({
+      taskId: task.taskId,
+      kind: "flow",
+      names: live.map((run) => run.flowName),
+    });
+  }
+
+  private async annotateList({
+    taskId,
+    kind,
+    names,
+  }: {
+    taskId: string;
+    kind: LoadAnnotationKind;
+    names: readonly string[];
+  }): Promise<void> {
+    await this.annotate({ taskId, kind, value: listed(names) });
+  }
+
+  private async annotate({
+    taskId,
+    kind,
+    value,
+  }: {
+    taskId: string | null;
+    kind: LoadAnnotationKind;
+    value: string;
+  }): Promise<void> {
+    const key = `${taskId ?? ""}:${kind}`;
+    if (this.last.get(key) === value) {
+      return;
+    }
+    try {
+      await this.db
+        .insertInto("load_annotation")
+        .values({
+          id: randomUUID(),
+          at: this.clock.now(),
+          task_id: taskId,
+          kind,
+          value,
+        })
+        .execute();
+      this.last.set(key, value);
+    } catch (error) {
+      this.logger.warn("a load annotation could not be written", {
+        err: error,
+        kind,
+      });
+    }
+  }
+}

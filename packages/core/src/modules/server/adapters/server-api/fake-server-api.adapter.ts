@@ -1,6 +1,8 @@
 import { FakeAccessLinks } from "@repo/core/modules/server/adapters/server-api/fake-access-links.fixture";
+import { FakeAccounts } from "@repo/core/modules/server/adapters/server-api/fake-accounts.fixture";
 import { FakeConversationShelf } from "@repo/core/modules/server/adapters/server-api/fake-conversation-shelf.fixture";
 import { FakeDocumentShelf } from "@repo/core/modules/server/adapters/server-api/fake-document-shelf.fixture";
+import { FakeLoadShelf } from "@repo/core/modules/server/adapters/server-api/fake-load-shelf.fixture";
 import { FakeMemberDirectory } from "@repo/core/modules/server/adapters/server-api/fake-member-directory.fixture";
 import { FakeMutationLedger } from "@repo/core/modules/server/adapters/server-api/fake-mutation-ledger.fixture";
 import {
@@ -24,7 +26,6 @@ import {
   sessionTokenOf,
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type {
-  Acceptance,
   Account,
   Aimed,
   Granted,
@@ -35,6 +36,8 @@ import type {
   Device,
   DevicesSignedOut,
   ConversationChunkUpload,
+  LoadHoursStored,
+  LoadHourUpload,
   DirectoryMember,
   DocumentContent,
   DocumentUpload,
@@ -69,8 +72,7 @@ import type {
 
 export class FakeServerApiAdapter implements ServerApiPort {
   private readonly signedOutDevices = new Set<string>();
-  private readonly joined: Account[] = [];
-  private readonly newPasswords = new Map<string, string>();
+  private readonly accounts = new FakeAccounts();
   private readonly members = new FakeMemberDirectory();
   private readonly links = new FakeAccessLinks();
   private readonly ledger = new FakeMutationLedger((orgId, hash) =>
@@ -80,6 +82,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
     this.ledger.rowsOf(orgId, "document"),
   );
   private readonly conversations = new FakeConversationShelf();
+  private readonly load = new FakeLoadShelf();
 
   public constructor(private readonly scriptFile: string | null) {}
 
@@ -103,10 +106,12 @@ export class FakeServerApiAdapter implements ServerApiPort {
       return script === BUSY ? { ...BUSY, retryAfterMs: null } : script;
     }
     const account =
-      this.accountsOf(script).find(
-        ({ email, password }) =>
-          email === input.email && password === input.password,
-      ) ?? null;
+      this.accounts
+        .of(script)
+        .find(
+          ({ email, password }) =>
+            email === input.email && password === input.password,
+        ) ?? null;
     return account === null
       ? refused("credentials")
       : { ok: true, value: { token: sessionTokenOf(account.email, input) } };
@@ -196,9 +201,14 @@ export class FakeServerApiAdapter implements ServerApiPort {
     if (state !== "valid") {
       return refused(state === "used" ? "link-used" : "link-expired");
     }
-    return link.kind === "reset"
-      ? this.reset({ script, link, input })
-      : this.join({ script, link, input });
+    const answer =
+      link.kind === "reset"
+        ? this.accounts.reset({ script, link, input })
+        : this.accounts.join({ script, link, input });
+    if (answer.ok) {
+      this.links.spend(link.token);
+    }
+    return answer;
   }
 
   public async listMembers(
@@ -362,6 +372,13 @@ export class FakeServerApiAdapter implements ServerApiPort {
     );
   }
 
+  public async putLoadHours(
+    session: SessionKey,
+    rows: readonly LoadHourUpload[],
+  ): Promise<ServerAnswer<LoadHoursStored>> {
+    return this.asMember(session, () => this.load.put(session.token, rows));
+  }
+
   private async asMember<Value, Refusal extends string>(
     session: SessionKey,
     answer: (
@@ -425,52 +442,6 @@ export class FakeServerApiAdapter implements ServerApiPort {
     return member === undefined ? null : this.members.nameOf(member);
   }
 
-  private reset({
-    script,
-    link,
-    input,
-  }: Acceptance): ServerAnswer<{ token: string }, AcceptAccessLinkRefusal> {
-    const account =
-      this.accountsOf(script).find(({ email }) => email === link.email) ?? null;
-    if (account === null) {
-      return LINK_UNKNOWN;
-    }
-    this.links.spend(link.token);
-    this.newPasswords.set(account.email, input.password);
-    return {
-      ok: true,
-      value: { token: sessionTokenOf(account.email, input) },
-    };
-  }
-
-  private join({
-    script,
-    link,
-    input,
-  }: Acceptance): ServerAnswer<{ token: string }, AcceptAccessLinkRefusal> {
-    const email = link.email ?? input.email;
-    if (email === null) {
-      return refused("email-required");
-    }
-    if (this.accountsOf(script).some((account) => account.email === email)) {
-      return refused("email-taken");
-    }
-    this.links.spend(link.token);
-    this.joined.push({
-      email,
-      password: input.password,
-      role: link.kind === "first-admin" ? "owner" : "member",
-    });
-    return { ok: true, value: { token: sessionTokenOf(email, input) } };
-  }
-
-  private accountsOf(script: FakeServerScript): Account[] {
-    return [...script.accounts, ...this.joined].map((account) => ({
-      ...account,
-      password: this.newPasswords.get(account.email) ?? account.password,
-    }));
-  }
-
   private accountOf(
     script: FakeServerScript,
     session: SessionKey,
@@ -486,7 +457,8 @@ export class FakeServerApiAdapter implements ServerApiPort {
       return null;
     }
     return (
-      this.accountsOf(script).find(({ email }) => email === token.email) ?? null
+      this.accounts.of(script).find(({ email }) => email === token.email) ??
+      null
     );
   }
 

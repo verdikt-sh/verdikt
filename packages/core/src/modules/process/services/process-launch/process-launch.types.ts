@@ -1,4 +1,8 @@
 import type {
+  ProcessIdentity,
+  ProcessRow,
+} from "@repo/core/libs/process/process-tree";
+import type {
   ProcessOwner,
   RegisteredProcess,
 } from "@repo/core/modules/process/adapters/process-registry/process-registry.port";
@@ -8,7 +12,17 @@ import type {
 } from "@repo/core/modules/process/adapters/process/process.port";
 import type { ReapOutcome } from "@repo/core/modules/process/services/process-reaper/process-reaper.service";
 
-export type { OutputPiece };
+export type { OutputPiece, ProcessIdentity, ProcessOwner, ProcessRow };
+
+export interface OwnedProcesses {
+  owner: ProcessOwner;
+  members: ProcessIdentity[];
+}
+
+export interface ProcessSnapshot {
+  rows: ProcessRow[];
+  owned: OwnedProcesses[];
+}
 
 export type AfterExit = "reap" | "keep";
 

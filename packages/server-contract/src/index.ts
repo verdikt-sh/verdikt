@@ -4,6 +4,7 @@ import { conversationsContract } from "./conversations.contract.js";
 import { devicesContract } from "./devices.contract.js";
 import { documentsContract } from "./documents.contract.js";
 import { linksContract } from "./links.contract.js";
+import { loadContract } from "./load.contract.js";
 import { membersContract } from "./members.contract.js";
 import { syncContract } from "./sync.contract.js";
 
@@ -18,6 +19,7 @@ export const serverContract = {
   sync: syncContract,
   documents: documentsContract,
   conversations: conversationsContract,
+  load: loadContract,
 };
 
 export type ServerContract = typeof serverContract;

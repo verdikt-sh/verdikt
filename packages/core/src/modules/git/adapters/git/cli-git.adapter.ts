@@ -3,6 +3,11 @@ import { access, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { GitAddFailureClient } from "@repo/core/modules/git/adapters/git/git-add-failure.client";
+import {
+  lines,
+  succeeded,
+  text,
+} from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import { GitUncommittedClient } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import {
   branchPlaceOf,
@@ -82,14 +87,6 @@ const INTERNAL_ENV = {
 
 const decoder = new TextDecoder();
 
-function text(bytes: Uint8Array): string {
-  return decoder.decode(bytes).trim();
-}
-
-function succeeded(ran: RunOutput): boolean {
-  return ran.exit.code === 0 && !ran.truncated && !ran.timedOut;
-}
-
 async function isRunnableFile(path: string): Promise<boolean> {
   try {
     const [found] = await Promise.all([
@@ -100,12 +97,6 @@ async function isRunnableFile(path: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-function lines(ran: RunOutput): string[] {
-  return text(ran.output)
-    .split("\n")
-    .filter((line) => line !== "");
 }
 
 export class CliGitAdapter implements GitPort {
@@ -378,6 +369,15 @@ export class CliGitAdapter implements GitPort {
       });
     }
     return branchPlaceOf({ branch, remotes, found: lines(ran) });
+  }
+
+  public async head({ git, root }: GitRepositoryInput): Promise<string | null> {
+    const ran = await this.internal({
+      git,
+      args: ["rev-parse", "--verify", "--quiet", "HEAD"],
+      cwd: root,
+    });
+    return succeeded(ran) ? text(ran.output) : null;
   }
 
   private async resolves(

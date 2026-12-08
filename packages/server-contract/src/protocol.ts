@@ -23,6 +23,12 @@ export function floorOf(protocol: number): ProtocolFloor {
 
 export const MEMBER_NAMES_FEATURE = "member-names";
 
-export const FEATURES: readonly string[] = ["sync", MEMBER_NAMES_FEATURE];
+export const LOAD_FEATURE = "load";
+
+export const FEATURES: readonly string[] = [
+  "sync",
+  MEMBER_NAMES_FEATURE,
+  LOAD_FEATURE,
+];
 
 export const CONVERSATIONS_FEATURE = "conversations";

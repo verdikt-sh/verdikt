@@ -47,6 +47,7 @@ interface World {
   occupy: (path: string) => Promise<void>;
   place: (name: string) => string;
   worktree: (root: string, path: string) => Promise<Worktree | null>;
+  commitOf: (root: string) => string;
   close: () => Promise<void>;
 }
 
@@ -252,6 +253,7 @@ async function onDisk(): Promise<World> {
             ?.replace(/^locked ?/u, "") ?? "",
       };
     },
+    commitOf: (root) => git(root, "rev-parse", "HEAD").trim(),
     close: async () => {
       await bed.close();
       await rm(top, { recursive: true, force: true });
@@ -317,6 +319,7 @@ function inMemory(): Promise<World> {
           : { branch: found.branch, lockReason: found.lockReason ?? "" },
       );
     },
+    commitOf: (root) => port.headOf(root) ?? "",
     close: () => Promise.resolve(),
   };
   return Promise.resolve(world);
@@ -434,6 +437,19 @@ describe.each([
     ).resolves.toBe("git@github.com:verdikt-sh/verdikt.git");
     await expect(
       world.port.originUrl({ git: world.git, root: local }),
+    ).resolves.toBeNull();
+  });
+
+  it("reads the commit HEAD points at, and null in a plain folder", async () => {
+    const root = await repository();
+    const plain = await world.plainFolder();
+
+    const head = await world.port.head({ git: world.git, root });
+
+    expect(head).toMatch(/^[0-9a-f]{40}$/u);
+    expect(head).toBe(world.commitOf(root));
+    await expect(
+      world.port.head({ git: world.git, root: plain }),
     ).resolves.toBeNull();
   });
 

@@ -12,13 +12,13 @@ import {
   type DirectoryMember,
   type DocumentContent,
   type DocumentUpload,
+  type LoadHourUpload,
   type PokeListener,
   type PokeWatch,
   type PullResult,
   type PullWindow,
   type PushAnswer,
   type PushBatch,
-  type ReadDocumentRefusal,
   SERVER_API_PORT,
   type ServerAnswer,
   type ServerApiPort,
@@ -52,8 +52,11 @@ import type {
 import { CompatibilityDomainService } from "@repo/core/modules/server/domain/services/compatibility/compatibility.domain-service";
 import {
   CONVERSATION_CHUNK_REFUSALS,
+  PUT_DOCUMENT_REFUSALS,
+  READ_DOCUMENT_REFUSALS,
   type Refusals,
   ServerAnswerDomainService,
+  SIGN_OUT_DEVICE_REFUSALS,
 } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
 import { MemberDirectoryService } from "@repo/core/modules/server/services/member-directory/member-directory.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
@@ -62,8 +65,6 @@ import { SessionSecretService } from "@repo/core/modules/server/services/session
 export type { Device, ServerIncompatibility, ServerLink, ServerSession };
 
 export type { Refusals, SentConversationChunk };
-
-const NOT_STORED = { value: false } as const;
 
 function keyOf({ origin, token }: ServerSession): SessionKey {
   return { origin, token };
@@ -176,13 +177,10 @@ export class ServerService {
   }
 
   public putDocument(upload: DocumentUpload): Promise<boolean> {
-    return this.call(
-      async (session) => {
-        const put = await this.api.putDocument(session, upload);
-        return put.ok ? { ok: true, value: true } : put;
-      },
-      { "hash-mismatch": () => NOT_STORED, "not-text": () => NOT_STORED },
-    );
+    return this.call(async (session) => {
+      const put = await this.api.putDocument(session, upload);
+      return put.ok ? { ok: true, value: true } : put;
+    }, PUT_DOCUMENT_REFUSALS);
   }
 
   public listDocuments(taskId: string): Promise<ServerDocument[]> {
@@ -190,10 +188,8 @@ export class ServerService {
   }
 
   public readDocument(id: string): Promise<DocumentContent | null> {
-    return this.call<DocumentContent | null, ReadDocumentRefusal>(
-      (session) => this.api.readDocument(session, id),
-      { "document-gone": () => ({ value: null }) },
-    );
+    const read = (key: SessionKey) => this.api.readDocument(key, id);
+    return this.call(read, READ_DOCUMENT_REFUSALS);
   }
 
   public offers(feature: string): boolean {
@@ -209,6 +205,12 @@ export class ServerService {
     }, CONVERSATION_CHUNK_REFUSALS);
   }
 
+  public putLoadHours(
+    rows: readonly LoadHourUpload[],
+  ): Promise<{ stored: number }> {
+    return this.call((session) => this.api.putLoadHours(session, rows), {});
+  }
+
   public async watchPokes(listener: PokeListener): Promise<PokeWatch | null> {
     const session = await this.current();
     return session === null
@@ -217,9 +219,8 @@ export class ServerService {
   }
 
   public async signOutDevice(deviceId: string): Promise<void> {
-    await this.call((session) => this.api.signOutDevice(session, deviceId), {
-      "device-gone": () => ({ value: null }),
-    });
+    const signOut = (key: SessionKey) => this.api.signOutDevice(key, deviceId);
+    await this.call(signOut, SIGN_OUT_DEVICE_REFUSALS);
   }
 
   public async connect(input: ConnectInput): Promise<void> {

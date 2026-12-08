@@ -666,6 +666,80 @@ describe("DatabaseMigrator", () => {
       await expect(insert("other")).rejects.toThrow(/UNIQUE/u);
     });
 
+    it("creates the load history as STRICT tables keyed by time and group", async () => {
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+      const tables = [
+        "load_minute",
+        "load_hour",
+        "load_annotation",
+        "load_upload",
+      ];
+      const columnsOf = async (table: string) =>
+        (
+          await sql<{
+            name: string;
+            type: string;
+            notnull: number;
+            pk: number;
+          }>`select name, type, "notnull", pk from pragma_table_info(${table})`.execute(
+            db,
+          )
+        ).rows;
+      const insertMinute = () =>
+        sql`insert into load_minute (minute, subject, subject_id, part, samples, cpu_median, cpu_peak, memory_median, memory_peak) values ('m', 'task', 't', 'all', 6, 1.5, 3.25, 10, 20)`.execute(
+          db,
+        );
+
+      const { rows } = await sql<{
+        name: string;
+        strict: number;
+      }>`select name, strict from pragma_table_list where name like 'load_%' order by name`.execute(
+        db,
+      );
+      await insertMinute();
+
+      expect(rows).toEqual(
+        tables.toSorted().map((name) => ({ name, strict: 1 })),
+      );
+      expect(await columnsOf("load_minute")).toEqual([
+        { name: "minute", type: "TEXT", notnull: 1, pk: 1 },
+        { name: "subject", type: "TEXT", notnull: 1, pk: 2 },
+        { name: "subject_id", type: "TEXT", notnull: 1, pk: 3 },
+        { name: "part", type: "TEXT", notnull: 1, pk: 4 },
+        { name: "samples", type: "INTEGER", notnull: 1, pk: 0 },
+        { name: "cpu_median", type: "REAL", notnull: 1, pk: 0 },
+        { name: "cpu_peak", type: "REAL", notnull: 1, pk: 0 },
+        { name: "memory_median", type: "INTEGER", notnull: 1, pk: 0 },
+        { name: "memory_peak", type: "INTEGER", notnull: 1, pk: 0 },
+      ]);
+      expect(
+        (await columnsOf("load_hour")).map(({ name, pk }) => [name, pk]),
+      ).toEqual([
+        ["hour", 1],
+        ["subject", 2],
+        ["subject_id", 3],
+        ["part", 4],
+        ["minutes", 0],
+        ["cpu_median", 0],
+        ["cpu_peak", 0],
+        ["memory_median", 0],
+        ["memory_peak", 0],
+      ]);
+      expect(await columnsOf("load_annotation")).toEqual([
+        { name: "id", type: "TEXT", notnull: 1, pk: 1 },
+        { name: "at", type: "TEXT", notnull: 1, pk: 0 },
+        { name: "task_id", type: "TEXT", notnull: 0, pk: 0 },
+        { name: "kind", type: "TEXT", notnull: 1, pk: 0 },
+        { name: "value", type: "TEXT", notnull: 1, pk: 0 },
+      ]);
+      expect(await columnsOf("load_upload")).toEqual([
+        { name: "organisation_id", type: "TEXT", notnull: 1, pk: 1 },
+        { name: "member_id", type: "TEXT", notnull: 1, pk: 2 },
+        { name: "sent_through", type: "TEXT", notnull: 1, pk: 0 },
+      ]);
+      await expect(insertMinute()).rejects.toThrow(/UNIQUE/u);
+    });
+
     it("keeps the old table untouched when the rebuild fails halfway", async () => {
       await new DatabaseMigrator(db, {
         "0001-create-preference": createPreference,

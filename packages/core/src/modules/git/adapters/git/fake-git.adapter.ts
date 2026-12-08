@@ -56,6 +56,7 @@ interface FakeRepository {
 export const FAKE_GIT = "/fake/bin/git";
 const FAKE_VERSION = "git version 2.50.0";
 const LISTED_FILES = 200;
+export const FAKE_HEAD = "0123456789abcdef0123456789abcdef01234567";
 const MODIFIED: UncommittedFile = {
   path: "file.txt",
   status: "modified",
@@ -70,6 +71,7 @@ export class FakeGitAdapter implements GitPort {
   public developerTools = true;
   public readonly takenPaths = new Set<string>();
   private readonly repositories = new Map<string, FakeRepository>();
+  private readonly heads = new Map<string, string>();
 
   public addRepository(input: FakeGitRepositoryInput): void {
     const current = input.current === undefined ? "main" : input.current;
@@ -265,6 +267,23 @@ export class FakeGitAdapter implements GitPort {
       files: found.files.slice(0, LISTED_FILES),
       total: found.files.length,
     });
+  }
+
+  public moveHead(path: string, commit: string): void {
+    this.heads.set(path, commit);
+  }
+
+  public headOf(path: string): string | null {
+    const known =
+      this.repositories.has(path) ||
+      [...this.repositories.values()].some((repository) =>
+        repository.worktrees.some((worktree) => worktree.path === path),
+      );
+    return known ? (this.heads.get(path) ?? FAKE_HEAD) : null;
+  }
+
+  public head({ root }: GitRepositoryInput): Promise<string | null> {
+    return Promise.resolve(this.headOf(root));
   }
 
   public branchPlace({

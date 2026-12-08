@@ -1,7 +1,10 @@
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import {
+  answerOf,
+  type Translation,
+} from "@repo/core/modules/server/adapters/server-api/http-server-answer.mapper";
+import {
   ACCEPT_ACCESS_LINK_REFUSALS,
-  BUSY,
   FORBIDDEN_REFUSALS,
   INSPECT_ACCESS_LINK_REFUSALS,
   LINK_KINDS,
@@ -10,18 +13,20 @@ import {
   PUT_DOCUMENT_REFUSALS,
   READ_DOCUMENT_REFUSALS,
   REVOKE_ACCESS_LINK_REFUSALS,
-  type RefusalRule,
   SIGN_IN_REFUSALS,
   SIGN_OUT_DEVICE_REFUSALS,
 } from "@repo/core/modules/server/adapters/server-api/http-server-api.constants";
 import { HttpServerConversationsClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversations.client";
 import { HttpServerDocumentsClient } from "@repo/core/modules/server/adapters/server-api/http-server-documents.client";
+import { HttpServerLoadClient } from "@repo/core/modules/server/adapters/server-api/http-server-load.client";
 import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
   Device,
   DirectoryMember,
   ConversationChunkUpload,
+  LoadHoursStored,
+  LoadHourUpload,
   DocumentContent,
   DocumentUpload,
   DevicesSignedOut,
@@ -50,7 +55,6 @@ import type {
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
-  type HttpOutcome,
   ServerHttpClient,
   type ServerHttpClientOptions,
 } from "@repo/core/modules/server/adapters/server-api/server-http.client";
@@ -63,32 +67,9 @@ import { z } from "zod";
 
 const CALL_TIMEOUT_MS = 10_000;
 
-const MIGRATING = "SERVER.MIGRATING";
-
 const OUT_OF_ORDER = "SYNC.MUTATION_OUT_OF_ORDER";
 
 const outOfOrderSchema = z.object({ lastMutationId: z.number().int() });
-
-const retryLaterSchema = z.object({
-  retryAfterSeconds: z.number().int().min(0),
-});
-
-const MS_PER_SECOND = 1_000;
-
-const UNAUTHORIZED_STATUS = 401;
-
-const SERVER_ERROR_STATUS = 500;
-
-const UNREACHABLE = { ok: false, failure: "unreachable" } as const;
-
-const UNAUTHORIZED = { ok: false, failure: "unauthorized" } as const;
-
-interface Translation<Payload, Value, Refusal extends string> {
-  procedure: string;
-  outcome: HttpOutcome<Payload>;
-  refusals: readonly RefusalRule<Refusal>[];
-  toValue: (payload: Payload) => Value;
-}
 
 export interface HttpServerApiOptions {
   logger: Pick<LoggerPort, "warn">;
@@ -101,6 +82,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
   private readonly pokes: WsPokeClient;
   private readonly documents: HttpServerDocumentsClient;
   private readonly conversations: HttpServerConversationsClient;
+  private readonly load: HttpServerLoadClient;
 
   public constructor(private readonly options: HttpServerApiOptions) {
     const timeoutMs = options.timeoutMs ?? CALL_TIMEOUT_MS;
@@ -112,6 +94,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
     });
     this.documents = new HttpServerDocumentsClient(this.http);
     this.conversations = new HttpServerConversationsClient(this.http);
+    this.load = new HttpServerLoadClient(this.http);
     this.pokes = new WsPokeClient({
       handshakeTimeoutMs: timeoutMs,
       logger: options.logger,
@@ -449,50 +432,21 @@ export class HttpServerApiAdapter implements ServerApiPort {
     });
   }
 
-  private answer<Payload, Value, Refusal extends string = never>({
-    procedure,
-    outcome,
-    refusals,
-    toValue,
-  }: Translation<Payload, Value, Refusal>): ServerAnswer<Value, Refusal> {
-    if (outcome.kind === "answered") {
-      return { ok: true, value: toValue(outcome.value) };
-    }
-    if (outcome.kind === "lost") {
-      if (outcome.cause === "unreadable") {
-        this.options.logger.warn(
-          "the server answered what the app cannot read",
-          { procedure },
-        );
-      }
-      return UNREACHABLE;
-    }
-    const { status, code, data } = outcome;
-    const refusal =
-      refusals.find(({ when }) => when === code || when === status) ?? null;
-    if (refusal !== null) {
-      return { ok: false, failure: "refused", reason: refusal.reason };
-    }
-    if (status === BUSY.when) {
-      const retryLater = retryLaterSchema.safeParse(data);
-      return {
-        ok: false,
-        failure: "refused",
-        reason: BUSY.reason,
-        retryAfterMs: retryLater.success
-          ? retryLater.data.retryAfterSeconds * MS_PER_SECOND
-          : null,
-      };
-    }
-    if (status === UNAUTHORIZED_STATUS) {
-      return UNAUTHORIZED;
-    }
-    if (status < SERVER_ERROR_STATUS || code !== MIGRATING) {
-      this.options.logger.warn(
-        "the server gave an answer the app does not expect",
-        { procedure, status, code },
-      );
-    }
-    return UNREACHABLE;
+  public async putLoadHours(
+    session: SessionKey,
+    rows: readonly LoadHourUpload[],
+  ): Promise<ServerAnswer<LoadHoursStored>> {
+    return this.answer({
+      procedure: "load.putHours",
+      outcome: await this.load.putHours(session, rows),
+      refusals: [],
+      toValue: (stored) => stored,
+    });
+  }
+
+  private answer<Payload, Value, Refusal extends string = never>(
+    translation: Translation<Payload, Value, Refusal>,
+  ): ServerAnswer<Value, Refusal> {
+    return answerOf(translation, this.options.logger);
   }
 }

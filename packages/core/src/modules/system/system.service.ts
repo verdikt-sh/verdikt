@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   SYSTEM_PORT,
+  type SystemMachine,
   type SystemPort,
 } from "@repo/core/modules/system/adapters/system/system.port";
 
@@ -15,6 +16,14 @@ export class SystemService {
   public markReady(): number {
     this.readyAfterMs ??= this.system.elapsedMs();
     return this.readyAfterMs;
+  }
+
+  public parentPid(): number {
+    return this.system.describeProcess().parentPid;
+  }
+
+  public machine(): SystemMachine {
+    return this.system.describeMachine();
   }
 
   public bootMs(): number | null {

@@ -48,6 +48,7 @@ import * as createFlowRun from "@repo/db/sqlite/migrations/0046-create-flow-run"
 import * as addSessionStepStart from "@repo/db/sqlite/migrations/0047-add-session-step-start";
 import * as dropOutsideDocument from "@repo/db/sqlite/migrations/0048-drop-outside-document";
 import * as addFlowRunNextSession from "@repo/db/sqlite/migrations/0049-add-flow-run-next-session";
+import * as createLoadHistory from "@repo/db/sqlite/migrations/0050-create-load-history";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -99,4 +100,5 @@ export const sqliteMigrations: Migrations = {
   "0047-add-session-step-start": addSessionStepStart,
   "0048-drop-outside-document": dropOutsideDocument,
   "0049-add-flow-run-next-session": addFlowRunNextSession,
+  "0050-create-load-history": createLoadHistory,
 };

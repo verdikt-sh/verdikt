@@ -27,6 +27,10 @@ import {
   type LinkTable,
 } from "@repo/db/postgres/tables/link.table";
 import {
+  MEMBER_LOAD_HOUR_COLUMNS,
+  type MemberLoadHourTable,
+} from "@repo/db/postgres/tables/member-load-hour.table";
+import {
   SERVER_SETTING_COLUMNS,
   type ServerSettingTable,
 } from "@repo/db/postgres/tables/server-setting.table";
@@ -71,6 +75,7 @@ export interface ServerTables {
   server_setting: ServerSettingTable;
   conversation_copy: ConversationCopyTable;
   conversation_chunk: ConversationChunkTable;
+  member_load_hour: MemberLoadHourTable;
 }
 
 export type PostgresDatabase = SyncedDatabase &
@@ -90,4 +95,5 @@ export const POSTGRES_COLUMNS = {
   server_setting: SERVER_SETTING_COLUMNS,
   conversation_copy: CONVERSATION_COPY_COLUMNS,
   conversation_chunk: CONVERSATION_CHUNK_COLUMNS,
+  member_load_hour: MEMBER_LOAD_HOUR_COLUMNS,
 } as const satisfies DatabaseColumns<PostgresDatabase>;

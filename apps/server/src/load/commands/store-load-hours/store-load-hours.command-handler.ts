@@ -1,0 +1,31 @@
+import { Injectable } from "@nestjs/common";
+import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+
+import { StoreLoadHoursCommand } from "~/load/commands/store-load-hours/store-load-hours.command";
+import type { StoreLoadHoursResponseDto } from "~/load/commands/store-load-hours/store-load-hours.response.dto";
+import { MemberLoadHourRepository } from "~/load/database/member-load-hour.repository";
+
+@CommandHandler(StoreLoadHoursCommand)
+@Injectable()
+export class StoreLoadHoursCommandHandler implements ICommandHandler<StoreLoadHoursCommand> {
+  public constructor(
+    private readonly hours: MemberLoadHourRepository,
+    private readonly clock: ClockService,
+  ) {}
+
+  public async execute({
+    props,
+  }: StoreLoadHoursCommand): Promise<StoreLoadHoursResponseDto> {
+    const createdAt = this.clock.now();
+    const stored = await this.hours.insertMany(
+      props.hours.map((hour) => ({
+        ...hour,
+        memberId: props.memberId,
+        deviceId: props.deviceId,
+        createdAt,
+      })),
+    );
+    return { stored };
+  }
+}

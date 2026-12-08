@@ -177,6 +177,40 @@ export type PutConversationChunkRefusal =
 
 export type SentConversationChunk = "stored" | PutConversationChunkRefusal;
 
+export type LoadHourSubject = "app" | "repo" | "task";
+
+export type LoadHourPart = "all" | "session" | "script" | "container" | "other";
+
+export type LoadMachine = {
+  chip: string;
+  cores: number;
+  memoryBytes: number;
+  os: string;
+  osVersion: string;
+};
+
+export type LoadHourUpload = {
+  hour: string;
+  subject: LoadHourSubject;
+  subjectKey: string;
+  part: LoadHourPart;
+  repoName: string | null;
+  repoRemote: string | null;
+  taskId: string | null;
+  cpuMedian: number;
+  cpuPeak: number;
+  memoryMedian: number;
+  memoryPeak: number;
+  minutes: number;
+  versions: string[];
+  commits: string[];
+  skills: string[];
+  flows: string[];
+  machine: LoadMachine;
+};
+
+export type LoadHoursStored = { stored: number };
+
 export type PokeClosure = "signed-out" | "refused" | "lost" | "unreachable";
 
 export interface PokeListener {
@@ -260,4 +294,8 @@ export interface ServerApiPort {
     session: SessionKey,
     chunk: ConversationChunkUpload,
   ): Promise<ServerAnswer<null, PutConversationChunkRefusal>>;
+  putLoadHours(
+    session: SessionKey,
+    rows: readonly LoadHourUpload[],
+  ): Promise<ServerAnswer<LoadHoursStored>>;
 }

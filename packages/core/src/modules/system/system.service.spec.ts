@@ -20,4 +20,17 @@ describe("SystemService", () => {
     expect(service.markReady()).toBe(10);
     expect(service.bootMs()).toBe(10);
   });
+
+  it("names the process that started the host, the root of the app's own processes", () => {
+    const service = new SystemService(
+      new FakeSystemAdapter({
+        pid: 4242,
+        parentPid: 4100,
+        platform: "fake",
+        startedAt: "2026-01-01T00:00:00.000Z",
+      }),
+    );
+
+    expect(service.parentPid()).toBe(4100);
+  });
 });

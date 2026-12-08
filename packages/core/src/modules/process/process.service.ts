@@ -37,6 +37,7 @@ import type {
   OutputPiece,
   ProcessOutput,
   ProcessRecord,
+  ProcessSnapshot,
   ReadOutputInput,
   RunInput,
   RunOutput,
@@ -59,6 +60,7 @@ export type {
   Dialogue,
   ManagedProcess,
   OutputPiece,
+  ProcessSnapshot,
   ReapOutcome,
   RunInput,
   RunOutput,
@@ -222,6 +224,10 @@ export class ProcessService
     );
   }
 
+  public snapshot(): Promise<ProcessSnapshot> {
+    return this.scanner.snapshot(this.records.values());
+  }
+
   public changed(): Promise<void> {
     return this.changes.promise;
   }
@@ -353,14 +359,10 @@ export class ProcessService
     if (await this.scanner.adoptExitedGroup(record)) {
       this.sync();
     }
-    this.markAdopted(record);
+    this.scanner.markAdopted(record);
     if (afterExit === "reap") {
       await this.reap(record.id);
     }
-  }
-
-  private markAdopted(record: ProcessRecord): void {
-    record.adoptedAt = this.scanner.nextLogicalTime();
   }
 
   private reapWith(
@@ -462,9 +464,7 @@ export class ProcessService
       this.launcher.withdraw(intent.id);
       throw new Error(
         "the process registry cannot be written, nothing started",
-        {
-          cause: error,
-        },
+        { cause: error },
       );
     }
     return intent;

@@ -65,6 +65,16 @@ const permissionModeSchema = z.enum([
 
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
+const loadSharingSchema = z
+  .strictObject({
+    organisationId: z.uuid(),
+    memberId: z.uuid(),
+    since: z.iso.datetime(),
+  })
+  .nullable();
+
+export type LoadSharing = z.infer<typeof loadSharingSchema>;
+
 export interface PreferenceValues {
   theme: Theme;
   openIn: StoredOpenIn;
@@ -80,6 +90,7 @@ export interface PreferenceValues {
   notifyNeedsYou: boolean;
   notifyComments: boolean;
   notificationSound: boolean;
+  loadSharing: LoadSharing;
 }
 
 export type PreferenceName = keyof PreferenceValues;
@@ -132,6 +143,7 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   notifyNeedsYou: new PreferenceDefinition(z.boolean(), true),
   notifyComments: new PreferenceDefinition(z.boolean(), true),
   notificationSound: new PreferenceDefinition(z.boolean(), true),
+  loadSharing: new PreferenceDefinition(loadSharingSchema, null),
 };
 
 export const PREFERENCE_NAMES: readonly PreferenceName[] =

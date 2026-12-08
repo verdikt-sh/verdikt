@@ -1,5 +1,9 @@
 import type { INestApplicationContext } from "@nestjs/common";
 import { ModulesContainer, NestFactory } from "@nestjs/core";
+import {
+  DEFAULT_LOAD_TIMINGS,
+  LOAD_TIMINGS,
+} from "@repo/core/modules/load/load.config";
 import { reportMessageHandlers } from "@repo/core/test-utils/message-handlers";
 import { HostModule } from "@repo/host/host.module";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -180,6 +184,30 @@ describe("HostModule", () => {
       expect(builtAdapters(fakeTeam)).toContain("InMemoryBoardCatalogAdapter");
     } finally {
       await fakeTeam.close();
+    }
+  });
+
+  it("samples the load at the pace VERDIKT_TEST_LOAD names, and at the default pace without it", async () => {
+    const paced = await NestFactory.createApplicationContext(
+      HostModule.forRoot({
+        env: { VERDIKT_APP_VERSION: "9.9.9", VERDIKT_HOST_ADAPTERS: "fake" },
+        run: null,
+        cipher: SILENT_KEYCHAIN,
+        testServerFile: null,
+        testLoad: '{"sampleMs":500,"flushMs":2000}',
+      }),
+      { logger: false },
+    );
+
+    try {
+      expect(app.get(LOAD_TIMINGS)).toEqual(DEFAULT_LOAD_TIMINGS);
+      expect(paced.get(LOAD_TIMINGS)).toEqual({
+        ...DEFAULT_LOAD_TIMINGS,
+        sampleMs: 500,
+        flushMs: 2000,
+      });
+    } finally {
+      await paced.close();
     }
   });
 });

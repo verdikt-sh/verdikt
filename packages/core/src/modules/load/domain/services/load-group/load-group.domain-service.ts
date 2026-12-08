@@ -1,0 +1,241 @@
+import { Injectable } from "@nestjs/common";
+import type {
+  LoadContainer,
+  LoadGroupKey,
+} from "@repo/core/modules/load/domain/load.types";
+import type { ProcessSnapshot } from "@repo/core/modules/process/process.service";
+
+type ProcessRow = ProcessSnapshot["rows"][number];
+type OwnedProcesses = ProcessSnapshot["owned"][number];
+type OwnerKind = OwnedProcesses["owner"]["kind"];
+
+export interface LoadPortRange {
+  base: number;
+  size: number;
+}
+
+export interface LoadTask {
+  taskId: string;
+  repoId: string;
+  worktreePath: string;
+  branch: string | null;
+  ports: LoadPortRange | null;
+}
+
+export interface LoadContext {
+  tasks: LoadTask[];
+  sessionTask: ReadonlyMap<string, string>;
+  appRootPid: number;
+}
+
+export interface AttributeInput {
+  snapshot: ProcessSnapshot;
+  context: LoadContext;
+  cwdOf: (process: ProcessRow) => string | null;
+  containerOf: (process: ProcessRow) => string | null;
+  containers: readonly LoadContainer[];
+}
+
+export interface ContainerGroupsInput {
+  containers: readonly LoadContainer[];
+  context: LoadContext;
+}
+
+type Claim =
+  | { kind: "group"; group: LoadGroupKey }
+  | { kind: "by-cwd" }
+  | { kind: "none" };
+
+const APP: LoadGroupKey = { subject: "app", subjectId: "", part: "all" };
+
+type OwnerRule = "session" | "task" | "by-cwd" | "app";
+
+const OWNER_RULE: Record<OwnerKind, OwnerRule> = {
+  session: "session",
+  worktree: "task",
+  "worktree-files": "task",
+  terminal: "by-cwd",
+  "open-in": "by-cwd",
+  "claude-code": "app",
+  server: "app",
+  git: "app",
+  "account-name": "app",
+  load: "app",
+};
+
+const RULE_ORDER: Record<OwnerRule, number> = {
+  session: 0,
+  task: 0,
+  "by-cwd": 1,
+  app: 2,
+};
+
+function inside(path: string, folder: string): boolean {
+  return path === folder || path.startsWith(`${folder}/`);
+}
+
+function byLongestPath(tasks: readonly LoadTask[]): LoadTask[] {
+  return tasks.toSorted(
+    (left, right) => right.worktreePath.length - left.worktreePath.length,
+  );
+}
+
+function pathsOf(container: LoadContainer): string[] {
+  return [
+    ...(container.composeWorkingDir === null
+      ? []
+      : [container.composeWorkingDir]),
+    ...container.composeConfigFiles,
+    ...container.bindSources,
+  ];
+}
+
+function taskGroup(taskId: string, part: LoadGroupKey["part"]): LoadGroupKey {
+  return { subject: "task", subjectId: taskId, part };
+}
+
+@Injectable()
+export class LoadGroupDomainService {
+  public containerGroups({
+    containers,
+    context,
+  }: ContainerGroupsInput): Map<string, LoadGroupKey> {
+    const byPath = byLongestPath(context.tasks);
+    const groups = new Map<string, LoadGroupKey>();
+    for (const container of containers) {
+      const paths = pathsOf(container);
+      const task =
+        byPath.find(({ worktreePath }) =>
+          paths.some((path) => inside(path, worktreePath)),
+        ) ??
+        context.tasks.find(
+          ({ ports }) =>
+            ports !== null &&
+            container.publicPorts.some(
+              (port) => port >= ports.base && port < ports.base + ports.size,
+            ),
+        );
+      if (task !== undefined) {
+        groups.set(container.id, taskGroup(task.taskId, "container"));
+      }
+    }
+    return groups;
+  }
+
+  public attribute({
+    snapshot,
+    context,
+    cwdOf,
+    containerOf,
+    containers,
+  }: AttributeInput): Map<number, LoadGroupKey> {
+    const rows = new Map(snapshot.rows.map((row) => [row.pid, row]));
+    const claims = this.claims({ snapshot, rows, context });
+    const byPath = byLongestPath(context.tasks);
+    const running = new Set(containers.map((container) => container.id));
+    const inContainer = (row: ProcessRow): boolean => {
+      const id = running.size === 0 ? null : containerOf(row);
+      return id !== null && running.has(id);
+    };
+    const taskAt = (row: ProcessRow): string | null => {
+      const cwd = cwdOf(row);
+      if (cwd === null) return null;
+      const task = byPath.find(({ worktreePath }) => inside(cwd, worktreePath));
+      return task?.taskId ?? null;
+    };
+    const decided = new Map<number, LoadGroupKey | null>();
+    const decide = (row: ProcessRow): LoadGroupKey | null => {
+      const known = decided.get(row.pid);
+      if (known !== undefined) return known;
+      decided.set(row.pid, null);
+      const group = this.groupOf(row, {
+        claims,
+        rows,
+        context,
+        taskAt,
+        inContainer,
+        parentGroup: decide,
+      });
+      decided.set(row.pid, group);
+      return group;
+    };
+    const groups = new Map<number, LoadGroupKey>();
+    for (const row of snapshot.rows) {
+      const group = decide(row);
+      if (group !== null) groups.set(row.pid, group);
+    }
+    return groups;
+  }
+
+  private groupOf(
+    row: ProcessRow,
+    scope: {
+      claims: Map<number, Claim>;
+      rows: Map<number, ProcessRow>;
+      context: LoadContext;
+      taskAt: (row: ProcessRow) => string | null;
+      inContainer: (row: ProcessRow) => boolean;
+      parentGroup: (parent: ProcessRow) => LoadGroupKey | null;
+    },
+  ): LoadGroupKey | null {
+    const claim = scope.claims.get(row.pid);
+    if (claim?.kind === "group") return claim.group;
+    if (claim?.kind === "none") return null;
+    if (scope.inContainer(row)) return null;
+    const taskId = scope.taskAt(row);
+    if (taskId !== null) return taskGroup(taskId, "other");
+    if (claim === undefined && row.pid === scope.context.appRootPid) return APP;
+    const parent = scope.rows.get(row.ppid);
+    const inherited = parent === undefined ? null : scope.parentGroup(parent);
+    if (claim?.kind === "by-cwd" && inherited?.part !== "other") return null;
+    return inherited;
+  }
+
+  private claims({
+    snapshot,
+    rows,
+    context,
+  }: {
+    snapshot: ProcessSnapshot;
+    rows: Map<number, ProcessRow>;
+    context: LoadContext;
+  }): Map<number, Claim> {
+    const taskIds = new Set(context.tasks.map((task) => task.taskId));
+    const claims = new Map<number, Claim>();
+    const ordered = snapshot.owned.toSorted(
+      (left, right) =>
+        RULE_ORDER[OWNER_RULE[left.owner.kind]] -
+        RULE_ORDER[OWNER_RULE[right.owner.kind]],
+    );
+    for (const { owner, members } of ordered) {
+      const claim = this.claimOf(owner, { context, taskIds });
+      for (const member of members) {
+        const row = rows.get(member.pid);
+        if (row?.startedAtSeconds !== member.startedAtSeconds) continue;
+        if (!claims.has(member.pid)) claims.set(member.pid, claim);
+      }
+    }
+    return claims;
+  }
+
+  private claimOf(
+    owner: OwnedProcesses["owner"],
+    { context, taskIds }: { context: LoadContext; taskIds: Set<string> },
+  ): Claim {
+    const rule = OWNER_RULE[owner.kind];
+    if (rule === "session") {
+      const taskId = context.sessionTask.get(owner.id);
+      return taskId === undefined
+        ? { kind: "none" }
+        : { kind: "group", group: taskGroup(taskId, "session") };
+    }
+    if (rule === "task") {
+      return taskIds.has(owner.id)
+        ? { kind: "group", group: taskGroup(owner.id, "script") }
+        : { kind: "none" };
+    }
+    return rule === "by-cwd"
+      ? { kind: "by-cwd" }
+      : { kind: "group", group: APP };
+  }
+}

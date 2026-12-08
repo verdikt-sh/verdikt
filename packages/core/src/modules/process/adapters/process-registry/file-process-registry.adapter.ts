@@ -26,6 +26,7 @@ const ownerSchema = z.object({
     "git",
     "worktree-files",
     "account-name",
+    "load",
   ]),
   id: z.string(),
 });
