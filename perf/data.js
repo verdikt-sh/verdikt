@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796845831481,
+  "lastUpdate": 1796846494737,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -38914,6 +38914,474 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 599.7327499999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "81403228a0fea7e72900b17c5d257e161b92ee7f",
+          "message": "fix(session): title the session of each flow step by its skill (#278)\n\nCloses #262\n\n## Summary\n\n**Before**: in a flow, the session of the first step was titled by the\nbare argument (`add a button`), so it looked like the task and not like\na step, and the short title Claude Code's small model wrote could still\nretitle the sessions of later steps.\n**After**: every session a flow makes for a step is titled `/<skill>\n<argument>` (`/research add a button`, `/implement add a button`) and\nkeeps that title; the task is still titled by its short title.\n\n## Screenshots\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| `/demo` flow at step 2, light | ![Before, light: the first step's\nsession reads \"add a\nbutton\"](https://github.com/verdikt-sh/verdikt/blob/b5996e48ce74a5e366bdf66e71ce81191c8825f0/flow-step-sessions-before-light.png?raw=true)\n| ![After, light: the first step's session reads \"/research add a\nbutton\"](https://github.com/verdikt-sh/verdikt/blob/b5996e48ce74a5e366bdf66e71ce81191c8825f0/flow-step-sessions-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| `/demo` flow at step 2, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/b5996e48ce74a5e366bdf66e71ce81191c8825f0/flow-step-sessions-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/b5996e48ce74a5e366bdf66e71ce81191c8825f0/flow-step-sessions-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 3 files, ~37 lines, top to bottom.** The tests and the docs\nare folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`session/domain/session/session.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/278/files#diff-246e87d89b00e08aa30605ea9d1b3b7c88de3e52ec90eeb876caeff9c5f26f36)**\n| +14 −1 | `prepareStep` titles the session by its pending prompt;\n`shorten` refuses a step's session; two predicates say who asks and who\ntakes a short title |\n| 🟡 |\n**[`session/services/session-title/session-title.service.ts`](https://github.com/verdikt-sh/verdikt/pull/278/files#diff-126365a365684e54dc1fdd4585a3477812373bf28696927a55ffffeb4424797a)**\n| +4 −1 | no Haiku call for a later step; no \"came after a rename\" log\nfor a step's session |\n| 🟢 |\n**[`docs/adr/0186-a-flow-steps-session-is-titled-by-its-step.md`](https://github.com/verdikt-sh/verdikt/pull/278/files#diff-ff3884dc817f67f738e072756da192fee950e0361e9a0234bfa3f7acfd5b2d76)**\n| +19 −0 | the new decision, replacing a sentence of ADR-0160 and one of\nADR-0175 |\n\n<sub>Paths under `packages/core/src/modules/` unless they start with\n`docs/` · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 7 files, +70 −13</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`session/services/session-title/session-title.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/278/files#diff-a54bfbef965154cc5a14cf68563f599a9f7ca2cf25579a40c6cd8a73480a8f06)\n| +51 −2 | the first step's session keeps `/research …` yet publishes\nthe short title for its task; a later step's session asks for none |\n| 🟡 |\n[`session/session.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/278/files#diff-00edbadf70a4b7ff75afe3357424f7a20829faab168993c1c267ebfb795db058)\n| +2 −2 | a step's session is created titled `/research add a button` |\n| 🟡 |\n[`flow/flow.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/278/files#diff-77ee878f1bd786c27b75651bbc286dfaea40a779fece381e5b2cb6a9a84e7f18)\n| +6 −4 | through the flow: the task is `add a button`, its first\nsession `/research add a button`, an added flow session `/research the\nlogout` |\n| 🟡 |\n[`packages/core/src/test-utils/flow-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/278/files#diff-852b589ae2a4fd35e3f4ff60def4d9bf9c501ec23d17bd425b6ee4cacdb0e3b7)\n| +6 −0 | `taskTitles(bed)` helper, read through `ListTasksQuery` |\n| 🟡 |\n[`packages/host/src/rpc/flow.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/278/files#diff-fbc66c4e1aeab49be7904cc83350b71986dadff6ca01f9fe104a2d18984f7b6b)\n| +1 −1 | the RPC answer carries `/research the logout` |\n| 🟡 |\n[`apps/desktop/e2e/flow-session.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/278/files#diff-054139b539e62bd8f9d168c2e0a2ff0c3ae988cdc5b309fb23ca9cb0baed3f25)\n| +4 −1 | the sidebar shows `/research …` and `/implement …` rows at\nstep 2 |\n| 🟡 |\n[`apps/desktop/e2e/new-session.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/278/files#diff-0230fbd7d47f8ebae3e527d43dd62e9a56eb0a6845ebda468d50592059dec0ec)\n| +2 −2 | a new session started on a flow step is titled by that step |\n\n</details>\n\n<details><summary>Docs: 2 files, +4 −4</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`session/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/278/files#diff-055bca0fd84dd436528238fa14556c6197f0df553e0a78b7d278e9c3bcc1002f)\n| +3 −3 | the intro, **Title** and **Short title** say how a step's\nsession is titled |\n| 🟡 |\n[`task/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/278/files#diff-bad063bc0b6bd461359b03eed5b49a45eb5a5eb9c813abc57dea2316290eec06)\n| +1 −1 | the first step's prompt titles the first session (ADR-0186) |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Title** of a session made for a step (`session.aggregate.ts`,\n`prepareStep`) | first line of the session's prompt: the argument for\nthe first step | first line of its pending prompt, `/<skill> …`, for\nevery step |\n| **Short title** (`session.aggregate.ts`, `shorten`) | written while\nthe title is still the prompt's first line, step or not | also refused\nwhen the session is made for a step |\n| **Short title** asked (`SessionTitleService.ask`) | once per session |\nonce per session not made for a step, and for a flow's first step (for\nits task); never for a later step |\n\n## Glossary\n\n- **Title** (`session/GLOSSARY.md`): meaning moved for a step's session:\n\"for a flow step's session, the first line of the pending prompt it was\nmade with\". **Pending prompt** is the term ADR-0175 and the glossary\nalready use for a step's `/<skill> …` prompt, reused rather than \"step\nprompt\", which the glossary lists under _Avoid_.\n- **Short title** (`session/GLOSSARY.md`): \"for a flow's first step they\ntitle only the task, and a later step gets none.\"\n\n## Technical decisions\n\n- **The issue's author settled the expected behaviour** (every step's\nsession reads `/<skill> …`), so this overturns part of two accepted ADRs\ninstead of declining. ADR-0186 replaces only \"so its title and its short\ntitle come from the argument\" in ADR-0160 and \"The new session is titled\nfrom its prompt as any session\" in ADR-0175; both stay `accepted`, as\n`docs/agents/domain.md` asks of a partial replacement. *Set aside*:\nsuperseding them whole, which would drop their other rules.\n- **The title is set in `SessionAggregate.prepareStep`**, the one place\nevery step's session is made (the first step through\n`FlowService.createSession`, later ones through\n`SessionService.startStep`, and a session added to a task through\n`addFlowSession`). It survives the first start, which consumes the\npending prompt. *Set aside*: the issue's lead in\n`FlowExpansionDomainService`, which only covers the first step.\n- **The first step's session keeps the argument as its prompt.** The\ntask is titled by that session's short title through\n`SessionTitledEvent`, whose `from` must match the task's title (the\nargument). *Set aside*: making the prompt `/<skill> …` too, which would\ngive the task a title derived from the skill.\n- **`shorten` refuses a step's session in the aggregate**, so no later\ncaller can retitle one. The first step still asks Haiku and publishes\n`SessionTitledEvent` for its task. *Set aside*: a guard in the service\nonly, which a second caller could miss.\n- **No Haiku call for a later step** (`asksShortTitle`): its pending\nprompt titles no task and its title is fixed, so the call would be\nwasted. A flow now asks for one short title, not one per step.\n- **The \"came after a rename\" log is skipped for a step's session**,\nwhose title never takes the short title by design.\n- **Every caller is covered by a test**: the aggregate and service\n(unit), `SessionService.startStep` and `FlowService` (integration), the\nhost's `flow.router` (RPC), the sidebar (two e2e specs). The sdk\ncontract and the server are not reached: the title is still a string on\nthe session row.\n\n## Left for later\n\n- A first-step session added by `addFlowSession` to an existing task\nstill asks Haiku for a short title nobody uses (the task is already\ntitled, the session keeps its step's title):\n`packages/core/src/modules/session/domain/session/session.aggregate.ts`.\n*Why not now*: skipping it would need the session to know whether it\nopened its task.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] Every hard finding of the code review is fixed, and a review of\nthe fixes found none left.\n- [x] The docs this change makes wrong are updated: the session and task\nglossaries, and ADR-0186 for ADR-0160 and ADR-0175.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>\nCo-authored-by: verdikt-adr-bot[bot] <363025342+verdikt-adr-bot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-09T20:38:27+01:00",
+          "tree_id": "5e48e388a4a764d26b2e89ac31a575006974b8de",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/81403228a0fea7e72900b17c5d257e161b92ee7f"
+        },
+        "date": 1796846493412,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20948,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 303822,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 27.600000000034925,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 654.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 711.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 20,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 146,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 77,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 593.2999999999884,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 60,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 20.41970900000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3623.6624170000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 443,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 322.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 337.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 47.21220799999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 8.489,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.24454200000002402,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6294589999999971,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.4696250000000077,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.39408400000002075,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 10.298500000000047,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2628750000000082,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 1.3997079999999755,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.25245899999998755,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.9165840000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 3.8350409999999897,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.1603749999999877,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 3.0925419999999804,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.6176249999999754,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.62741699999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 4.230000000000018,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.5898339999999962,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.31024999999999636,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 79.10845899999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 130.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 90,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 10,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 104,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 517.2000000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 430.5999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 219,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 63,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 67.5999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 79.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 78,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 270.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 3.000499999999999,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 289.595703125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 7.400000000139698,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 11.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 50.5999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 68,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 500,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 524,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 455.11894900000016,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
