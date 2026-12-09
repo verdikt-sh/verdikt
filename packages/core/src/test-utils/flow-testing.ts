@@ -16,6 +16,7 @@ import {
   CreateTaskCommand,
   type CreateTaskProps,
 } from "@repo/core/modules/task/commands/create-task/create-task.command";
+import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
 import type { PluginBedOptions } from "@repo/core/test-utils/organisation-plugin-testing";
 import {
   bootTaskCreation,
@@ -84,6 +85,11 @@ export async function createFlowTask(
   await bed.commands.execute(
     new CreateTaskCommand({ ...props, repoId: bed.repoId }),
   );
+}
+
+export async function taskTitles(bed: FlowBed): Promise<string[]> {
+  const { tasks } = await bed.queries.execute(new ListTasksQuery());
+  return tasks.map((task) => task.title);
 }
 
 export function addFlowSession(

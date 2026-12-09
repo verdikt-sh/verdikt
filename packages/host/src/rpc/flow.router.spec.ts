@@ -213,7 +213,7 @@ describe("the flow routes", () => {
       ...CHOICES,
     });
 
-    expect(added.title).toBe("the logout");
+    expect(added.title).toBe("/research the logout");
     await vi.waitFor(async () => {
       await expect(client.flow.run({ sessionId: ADDED })).resolves.toEqual(
         expect.objectContaining({ flowName: "ship", stepIndex: 0 }),

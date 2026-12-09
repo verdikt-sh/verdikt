@@ -17,6 +17,7 @@ import {
   argumentAfter,
   claudeStarts,
   nextClaudeStart,
+  sessionRow,
   sessionTerminal,
 } from "./session-screen.js";
 import { comeBackToTheApp, typeHook } from "./session-status-screen.js";
@@ -74,7 +75,7 @@ async function endStepWithMarker(page: Page, reply: string): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
-test("a flow token starts its first step named after the argument, goes on at the step-done marker in a new session with a fresh conversation, waits for Next step, and reads Done on its last step", async () => {
+test("a flow token starts its task named after the argument and its first step's session titled by its skill, goes on at the step-done marker in a new session with a fresh conversation, waits for Next step, and reads Done on its last step", async () => {
   const platform = repoWithDemoFlow();
   scratch.push(platform);
   await withApp(test.info().outputPath("user-data"), async (app) => {
@@ -126,6 +127,8 @@ test("a flow token starts its first step named after the argument, goes on at th
     );
     const secondUrl = page.url();
     await expect(flowStrip(page)).toContainText("Step 2 of 3");
+    await expect(sessionRow(page, `/research ${ARGUMENT}`)).toBeVisible();
+    await expect(sessionRow(page, `/implement ${ARGUMENT}`)).toBeVisible();
     await expect(flowStrip(page)).not.toContainText("Goes on by itself");
 
     await goBackTo(page, firstUrl);
