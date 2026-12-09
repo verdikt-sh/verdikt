@@ -1,5 +1,5 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
-import type { ScriptName } from "@repo/core/modules/script/script.config";
+import type { ScriptName } from "@repo/core/modules/script/domain/script-run/script-run.types";
 
 export const SCRIPT_FAILURES = [
   "exit",

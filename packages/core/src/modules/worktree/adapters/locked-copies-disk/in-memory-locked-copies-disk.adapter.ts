@@ -5,13 +5,13 @@ import {
   type LockedCopiesWriteInput,
   type LockedCopiesWritten,
 } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
-import type { LockedCopiesPathDomainService } from "@repo/core/modules/worktree/domain/services/locked-copies-path/locked-copies-path.domain-service";
+import type { LockedCopiesPathService } from "@repo/core/modules/worktree/services/locked-copies-path/locked-copies-path.service";
 
 export class InMemoryLockedCopiesDiskAdapter implements LockedCopiesDiskPort {
   readonly #worktrees = new Map<string, Map<string, Uint8Array>>();
   public readonly writes: LockedCopiesWriteInput[] = [];
 
-  public constructor(private readonly paths: LockedCopiesPathDomainService) {}
+  public constructor(private readonly paths: LockedCopiesPathService) {}
 
   public write(input: LockedCopiesWriteInput): Promise<LockedCopiesWritten> {
     return Promise.resolve().then(() => this.written(input));

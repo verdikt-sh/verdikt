@@ -12,7 +12,7 @@ import type {
   SentFrictions,
   SignInRefusal,
   SignOutDeviceRefusal,
-} from "@repo/core/modules/server/adapters/server-api/server-api.port";
+} from "@repo/core/modules/server/domain/server/server-answer.types";
 import {
   ServerAppTooOldException,
   ServerEmailInvalidException,

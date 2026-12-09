@@ -47,6 +47,7 @@
     "lint:root": "oxlint --format=default --deny-warnings --report-unused-disable-directives-severity=error -c config/oxlint/root.json scripts",
     "lint:coverage": "tsx scripts/lint/coverage.mts",
     "lint:touched": "tsx scripts/lint/lint-touched.mts",
+    "lint:pushed": "tsx scripts/lint/lint-pushed.mts",
     "lint:rule-fixtures": "tsx scripts/lint/rule-fixtures.mts",
     "lint:css-boundaries": "tsx scripts/lint/css-boundaries.mts",
     "lint:single-consumer-lib": "tsx scripts/lint/single-consumer-lib.mts",
@@ -58,6 +59,7 @@
     "format:check": "oxfmt --check .",
     "format:fix": "oxfmt .",
     "check": "pnpm run lint && pnpm run typecheck && pnpm run test",
+    "check:push": "pnpm run lint:pushed && pnpm run typecheck && pnpm run test",
     "check:ci": "pnpm run check && pnpm run test:integration && pnpm run test:compose && pnpm run build"
   },
   "devDependencies": {

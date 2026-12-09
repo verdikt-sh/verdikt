@@ -14,7 +14,7 @@ export const memberSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
-  role: z.enum(ROLES),
+  role: z.enum(ROLES).catch("member"),
 });
 
 export const accountSchema = z.object({

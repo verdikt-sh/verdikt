@@ -4877,13 +4877,9 @@
                             "maximum": 9007199254740991
                           },
                           "table": {
-                            "enum": [
-                              "task",
-                              "comment_thread",
-                              "comment",
-                              "document"
-                            ],
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
                           },
                           "row": {
                             "type": "object",

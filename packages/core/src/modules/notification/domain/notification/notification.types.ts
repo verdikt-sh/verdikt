@@ -1,0 +1,20 @@
+export type NotificationTarget =
+  | { kind: "session"; taskId: string; sessionId: string }
+  | {
+      kind: "thread";
+      orgId: string;
+      taskId: string;
+      memberTask: boolean;
+      path: string;
+      threadId: string;
+    };
+
+export interface Notification {
+  id: string;
+  kind: "reply-finished" | "needs-you" | "comment";
+  title: string;
+  subtitle: string;
+  body: string;
+  target: NotificationTarget;
+  sound: boolean;
+}

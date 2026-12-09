@@ -1,9 +1,5 @@
 import { Injectable } from "@nestjs/common";
 import type { ConversationTail } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.types";
-import {
-  CONVERSATION_CHUNK_LARGEST_BYTES,
-  CONVERSATION_COPY_LARGEST_BYTES,
-} from "@repo/server-contract/conversations.contract";
 
 export const CONVERSATION_TAIL_BYTES = 64 * 1024;
 
@@ -16,6 +12,15 @@ export interface FollowedPosition {
 export interface ConversationFileFacts {
   size: number;
   tailHash: string | null;
+}
+
+export interface ConversationLimits {
+  copyLargestBytes: number;
+  chunkLargestBytes: number;
+}
+
+export interface FollowCheck extends ConversationFileFacts {
+  limits: ConversationLimits;
 }
 
 export interface ByteRange {
@@ -42,9 +47,9 @@ export class ConversationFollowDomainService {
 
   public next(
     { offset, pendingEnd, tail }: FollowedPosition,
-    { size, tailHash }: ConversationFileFacts,
+    { size, tailHash, limits }: FollowCheck,
   ): FollowStep {
-    if (size > CONVERSATION_COPY_LARGEST_BYTES) {
+    if (size > limits.copyLargestBytes) {
       return { kind: "too-large" };
     }
     if (
@@ -62,7 +67,7 @@ export class ConversationFollowDomainService {
     return {
       kind: "send",
       start: offset,
-      end: Math.min(size, offset + CONVERSATION_CHUNK_LARGEST_BYTES),
+      end: Math.min(size, offset + limits.chunkLargestBytes),
     };
   }
 

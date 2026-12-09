@@ -1,5 +1,9 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import {
+  readVisibility,
+  type Visibility,
+} from "@repo/core/libs/visibility/visibility";
+import {
   type CommentAnchorProps,
   CommentAnchorVO,
 } from "@repo/core/modules/comment/domain/comment-thread/comment-anchor.vo";
@@ -12,10 +16,6 @@ import {
   type CommentAuthorship,
   CommentEntity,
 } from "@repo/core/modules/comment/domain/comment-thread/comment/comment.entity";
-import {
-  readVisibility,
-  type Visibility,
-} from "@repo/db/synced-table/synced-table";
 
 const COMMENTED_DOCUMENT = /\.md$/iu;
 

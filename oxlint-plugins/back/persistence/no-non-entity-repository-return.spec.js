@@ -25,6 +25,16 @@ export class SqlCommentRepository {
 }`,
     },
     {
+      title:
+        "The comment store resolves a whole thread at once and says how many rows it changed",
+      file: repositoryFile,
+      source: `export class SqlCommentRepository {
+  async markAllResolved(threadId: string): Promise<number> { return 0; }
+  async deleteOlderThan(before: Date): Promise<void> {}
+  async purgeDeleted(): Promise<number> { return 0; }
+}`,
+    },
+    {
       title: "The comment port answers with replies from an entity module",
       file: portFile,
       source: `import type { Reply } from "../../domain/reply.entity";
@@ -120,6 +130,15 @@ export class SqlCommentRepository {
   async total(): Promise<number> { return 0; }
 }`,
       problems: 1,
+    },
+    {
+      title: "The comment store counts comments under a write-like name",
+      file: repositoryFile,
+      source: `export class SqlCommentRepository {
+  async deleted(): Promise<number> { return 0; }
+  async updateCount(): Promise<string> { return ""; }
+}`,
+      problems: 2,
     },
     {
       title: "The comment port answers with a digest DTO",

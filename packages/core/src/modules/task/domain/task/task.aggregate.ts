@@ -1,10 +1,10 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
-import { TaskNotPersonalException } from "@repo/core/modules/task/domain/task/task.exceptions";
-import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import {
   readVisibility,
   type Visibility,
-} from "@repo/db/synced-table/synced-table";
+} from "@repo/core/libs/visibility/visibility";
+import { TaskNotPersonalException } from "@repo/core/modules/task/domain/task/task.exceptions";
+import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 
 const TITLE_LENGTH = 120;
 

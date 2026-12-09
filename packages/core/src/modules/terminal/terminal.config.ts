@@ -1,3 +1,4 @@
-export const TERMINAL_PROGRAMS = ["claude", "shell"] as const;
-
-export type TerminalProgram = (typeof TERMINAL_PROGRAMS)[number];
+export {
+  TERMINAL_PROGRAMS,
+  type TerminalProgram,
+} from "@repo/core/modules/terminal/domain/terminal/terminal.types";

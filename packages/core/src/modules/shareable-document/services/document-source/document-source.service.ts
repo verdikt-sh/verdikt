@@ -5,7 +5,7 @@ import {
 } from "@repo/core/libs/async/in-batches";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import type { DocumentReadInput } from "@repo/core/modules/shareable-document/domain/document/document.types";
-import { ShareableDocumentDomainService } from "@repo/core/modules/shareable-document/domain/services/shareable-document/shareable-document.domain-service";
+import { ShareableContentService } from "@repo/core/modules/shareable-document/services/shareable-content/shareable-content.service";
 import type { ShareableTask } from "@repo/core/modules/task/task.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
@@ -38,7 +38,7 @@ export class DocumentSourceService {
   public constructor(
     private readonly worktrees: WorktreeService,
     private readonly documents: DocumentService,
-    private readonly shareable: ShareableDocumentDomainService,
+    private readonly shareable: ShareableContentService,
   ) {}
 
   public async files({

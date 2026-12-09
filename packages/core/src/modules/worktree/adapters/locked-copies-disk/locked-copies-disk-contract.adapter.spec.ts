@@ -8,7 +8,7 @@ import type {
   LockedCopiesDiskPort,
 } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
 import { NodeLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/node-locked-copies-disk.adapter";
-import { LockedCopiesPathDomainService } from "@repo/core/modules/worktree/domain/services/locked-copies-path/locked-copies-path.domain-service";
+import { LockedCopiesPathService } from "@repo/core/modules/worktree/services/locked-copies-path/locked-copies-path.service";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const FOLDER = "0193f5a0-7c1e-7a00-8000-000000000001";
@@ -47,7 +47,7 @@ async function nodeDisk(): Promise<Disk> {
     await mkdtemp(join(tmpdir(), "verdikt-locked-copies-")),
   );
   return {
-    port: new NodeLockedCopiesDiskAdapter(new LockedCopiesPathDomainService()),
+    port: new NodeLockedCopiesDiskAdapter(new LockedCopiesPathService()),
     worktreePath,
     shown: () =>
       walk(join(worktreePath, ".verdikt", "tasks"), "").catch(() => ({})),
@@ -57,7 +57,7 @@ async function nodeDisk(): Promise<Disk> {
 
 function memoryDisk(): Promise<Disk> {
   const port = new InMemoryLockedCopiesDiskAdapter(
-    new LockedCopiesPathDomainService(),
+    new LockedCopiesPathService(),
   );
   const worktreePath = "/worktrees/platform/swift-otter";
   return Promise.resolve({

@@ -1,5 +1,5 @@
-import type { SkillCaller } from "@repo/core/modules/session/session.service";
-import type { SkillLevel } from "@repo/core/modules/skill/skill.service";
+import type { SkillCaller } from "@repo/core/modules/session/domain/session/session.types";
+import type { SkillLevel } from "@repo/core/modules/skill/domain/skill/skill.types";
 
 export type SkillUseCaller = SkillCaller;
 

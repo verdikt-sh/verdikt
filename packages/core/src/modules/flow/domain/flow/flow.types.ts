@@ -1,11 +1,11 @@
 import type {
   SessionEffort,
   SessionPermissionMode,
-} from "@repo/core/modules/session/session.service";
+} from "@repo/core/modules/session/domain/session/session.types";
 import {
   SKILL_LEVELS,
   type SkillLevel,
-} from "@repo/core/modules/skill/skill.service";
+} from "@repo/core/modules/skill/domain/skill/skill.types";
 
 export const FLOW_LEVELS = SKILL_LEVELS;
 

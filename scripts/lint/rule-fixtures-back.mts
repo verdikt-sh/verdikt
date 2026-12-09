@@ -305,6 +305,31 @@ function moduleLayout(home: string, modules: string): Sample[] {
       fires: [],
     },
     {
+      guards: "a domain file reads the server contract and a port",
+      path: `${home}/domain/lint-fixture-outward/lint-fixture-outward.types.ts`,
+      source: lines(
+        `import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";`,
+        `import { CURRENT_PROTOCOL } from "@repo/server-contract/protocol";`,
+        "",
+        "export type LintFixtureOutward = LoggerPort;",
+        "export const LINT_FIXTURE_PROTOCOL = CURRENT_PROTOCOL;",
+      ),
+      fires: ["verdikt-core/domain-imports-only-domain"],
+      silent: [],
+    },
+    {
+      guards: "a domain file reads a lib and another module's event",
+      path: `${home}/domain/lint-fixture-inward/lint-fixture-inward.types.ts`,
+      source: lines(
+        `import type { Visibility } from "@repo/core/libs/visibility/visibility";`,
+        `import type { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";`,
+        "",
+        "export type LintFixtureInward = [Visibility, ServerCheckedEvent];",
+      ),
+      silent: ["verdikt-core/domain-imports-only-domain"],
+      fires: [],
+    },
+    {
       guards: "a module class lacks the Core prefix",
       path: `${modules}/lint-fixture-module/lint-fixture-module.module.ts`,
       source: emptyModuleSource("LintFixtureModuleModule"),

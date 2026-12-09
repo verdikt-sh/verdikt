@@ -32,7 +32,7 @@ export const documentContentSchema = z.object({
   headers: z.object({
     "x-content-type-options": z.literal("nosniff"),
     "cache-control": z.literal("no-store"),
-    "x-verdikt-document-type": z.enum(["markdown", "html"]),
+    "x-verdikt-document-type": z.enum(["markdown", "html"]).catch("markdown"),
   }),
   body: z.file(),
 });

@@ -23,6 +23,7 @@ import { HttpServerDocumentsClient } from "@repo/core/modules/server/adapters/se
 import { HttpServerFrictionsClient } from "@repo/core/modules/server/adapters/server-api/http-server-frictions.client";
 import { HttpServerLoadClient } from "@repo/core/modules/server/adapters/server-api/http-server-load.client";
 import { HttpServerSkillUsesClient } from "@repo/core/modules/server/adapters/server-api/http-server-skill-uses.client";
+import { knownChangesOf } from "@repo/core/modules/server/adapters/server-api/http-server-sync.mapper";
 import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
@@ -391,7 +392,10 @@ export class HttpServerApiAdapter implements ServerApiPort {
       procedure: "sync.pull",
       outcome: await this.http.pull(session, window),
       refusals: [],
-      toValue: (pulled) => pulled,
+      toValue: (pulled) => ({
+        ...pulled,
+        changes: knownChangesOf(pulled.changes, this.options.logger),
+      }),
     });
   }
 

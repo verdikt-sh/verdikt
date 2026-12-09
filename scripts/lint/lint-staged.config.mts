@@ -10,7 +10,7 @@ import {
   workspaceScripts,
 } from "./lint-targets.mts";
 
-function oxlintCommands(files: readonly string[]): string[] {
+export function oxlintCommands(files: readonly string[]): string[] {
   const targets = lintTargets(workspaceScripts());
   const byTarget = new Map<LintTarget, string[]>();
   for (const file of files.map((path) => relative(process.cwd(), path))) {
@@ -25,7 +25,7 @@ function oxlintCommands(files: readonly string[]): string[] {
 
 const KNIP_INPUT = /(?:^|\/)package\.json$|\.[cm]?[jt]sx?$/u;
 
-function knipCommands(files: readonly string[]): string[] {
+export function knipCommands(files: readonly string[]): string[] {
   return files.some((file) => KNIP_INPUT.test(file))
     ? ["pnpm --loglevel silent lint:knip"]
     : [];

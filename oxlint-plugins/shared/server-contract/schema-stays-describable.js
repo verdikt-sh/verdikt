@@ -33,7 +33,7 @@ export const schemaStaysDescribable = {
       transform:
         "`.{{method}}()` changes the value after it is read, which the OpenAPI document cannot show, so an app and a server could read the same field differently. Keep the contract to plain shapes and convert in the mapper.",
       refine:
-        "`.{{method}}()` adds a rule the OpenAPI document cannot show, so oasdiff cannot see it narrow what is accepted. Use a constraint zod describes (`.min()`, `.max()`, `.regex()`, `z.enum()`) or check it in the server.",
+        "`.{{method}}()` adds a rule the OpenAPI document cannot show, so oasdiff cannot see it narrow what is accepted. Use a constraint zod describes (`.min()`, `.max()`, `.regex()`, or an enum with a `.catch()` fallback, `enum-tolerates-new-values`) or check it in the server.",
     },
   },
   create(context) {

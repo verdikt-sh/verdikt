@@ -4,23 +4,9 @@ import type {
   ServerCompatibility,
   ServerIncompatibility,
 } from "@repo/core/modules/server/domain/server/server.types";
-import {
-  APP_PROTOCOL,
-  SERVER_FLOOR,
-} from "@repo/core/modules/server/domain/services/compatibility/compatibility.catalog";
 
 @Injectable()
 export class CompatibilityDomainService {
-  public judge(
-    release: string,
-    server: ServerCompatibility,
-  ): ServerIncompatibility | null {
-    return this.compare(
-      { release, protocol: APP_PROTOCOL, serverFloor: SERVER_FLOOR },
-      server,
-    );
-  }
-
   public compare(
     app: AppCompatibility,
     server: ServerCompatibility,

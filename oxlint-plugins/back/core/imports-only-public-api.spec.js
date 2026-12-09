@@ -114,6 +114,13 @@ suite(rule, {
       source:
         'import { FakePtyAdapter } from "@repo/core/modules/pty/adapters/pty/fake-pty.adapter";',
     },
+    {
+      title:
+        "a domain reading the types and catalog of another module's domain",
+      file: core("flow/domain/flow/flow.types.ts"),
+      source:
+        'import type { SessionEffort } from "@repo/core/modules/session/domain/session/session.types";\nimport { SKILL_LEVELS } from "@repo/core/modules/skill/domain/skill/skill.catalog";\nimport { SessionGoneException } from "@repo/core/modules/session/domain/session/session.exceptions";\n',
+    },
   ],
   rejects: [
     {
@@ -122,7 +129,9 @@ suite(rule, {
       source:
         'import { PtyRunnerService } from "@repo/core/modules/pty/services/pty-runner/pty-runner.service";',
       problems: [
-        { says: /is private to core module `pty`[^]*import that type\.$/ },
+        {
+          says: /is private to core module `pty`[^]*a domain imports no port \(`domain-imports-only-domain`\)\.$/,
+        },
       ],
     },
     {
@@ -262,6 +271,27 @@ suite(rule, {
       source:
         'import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";',
       problems: [{ says: /is private to core module `logging`/ }],
+    },
+    {
+      title: "the types of another module's domain, from outside a domain",
+      file: core("flow/flow.service.ts"),
+      source:
+        'import type { SessionEffort } from "@repo/core/modules/session/domain/session/session.types";',
+      problems: [{ says: /is private to core module `session`/ }],
+    },
+    {
+      title: "an aggregate of another module, from a domain",
+      file: core("flow/domain/flow/flow.types.ts"),
+      source:
+        'import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";',
+      problems: [{ says: /is private to core module `session`/ }],
+    },
+    {
+      title: "a mapper of another module, from a domain",
+      file: core("flow/domain/flow/flow.types.ts"),
+      source:
+        'import { toDto } from "@repo/core/modules/session/mappers/session.types";',
+      problems: [{ says: /is private to core module `session`/ }],
     },
     {
       title: "an aggregate of another module",

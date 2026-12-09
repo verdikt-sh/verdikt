@@ -40,6 +40,28 @@ export function serverContractSamples(pkg: ServerContractPackage): Sample[] {
       silent: [],
     },
     {
+      guards: "a server schema lists an enum an older peer cannot read past",
+      path: `${src}/lint-fixture-enum.contract.ts`,
+      source: lines(
+        `import { z } from "zod";`,
+        "",
+        `export const lintFixtureRole = z.enum(["owner", "member"]);`,
+      ),
+      fires: ["verdikt-server-contract/enum-tolerates-new-values"],
+      silent: [],
+    },
+    {
+      guards: "a server schema falls back to its safest value",
+      path: `${src}/lint-fixture-caught.contract.ts`,
+      source: lines(
+        `import { z } from "zod";`,
+        "",
+        `export const lintFixtureRole = z.enum(["owner", "member"]).catch("member");`,
+      ),
+      silent: ["verdikt-server-contract/enum-tolerates-new-values"],
+      fires: [],
+    },
+    {
       guards: "a server procedure declares neither a route nor an output",
       path: `${src}/lint-fixture-procedure.contract.ts`,
       source: lines(

@@ -1,5 +1,4 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
-import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 
 export interface DocumentProps {
   orgId: string;
@@ -16,8 +15,13 @@ export interface DocumentContent {
   size: number;
 }
 
+export interface DocumentWriter {
+  orgId: string;
+  owner: string;
+}
+
 export interface DocumentWrite {
-  identity: WriteIdentity;
+  identity: DocumentWriter;
   at: Date;
 }
 

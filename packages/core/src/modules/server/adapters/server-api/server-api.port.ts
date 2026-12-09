@@ -1,3 +1,19 @@
+import type {
+  AppendedSkillUses,
+  AppendSkillUsesRefusal,
+  DocumentContent,
+  DocumentKind,
+  FrictionsStored,
+  FrictionUpload,
+  PutConversationChunkRefusal,
+  PutFrictionsRefusal,
+  PutDocumentRefusal,
+  ReadDocumentRefusal,
+  SentConversationChunk,
+  SentFrictions,
+  SignInRefusal,
+  SignOutDeviceRefusal,
+} from "@repo/core/modules/server/domain/server/server-answer.types";
 import type { ServerRole } from "@repo/core/modules/server/domain/server/server.catalog";
 import type {
   ServerAnswer,
@@ -16,9 +32,22 @@ import type { z } from "zod";
 
 export const SERVER_API_PORT = Symbol("SERVER_API_PORT");
 
-export type SignInRefusal = "credentials" | "email-invalid" | "bad-request";
-
-export type SignOutDeviceRefusal = "device-gone";
+export type {
+  AppendedSkillUses,
+  AppendSkillUsesRefusal,
+  DocumentContent,
+  DocumentKind,
+  FrictionsStored,
+  FrictionUpload,
+  PutConversationChunkRefusal,
+  PutFrictionsRefusal,
+  PutDocumentRefusal,
+  ReadDocumentRefusal,
+  SentConversationChunk,
+  SentFrictions,
+  SignInRefusal,
+  SignOutDeviceRefusal,
+};
 
 export type InspectAccessLinkRefusal = "link-unknown";
 
@@ -135,11 +164,7 @@ export type PullResult = {
   directory: number | null;
 };
 
-export type DocumentKind = "markdown" | "html";
-
 export type DocumentUpload = { hash: string; bytes: Uint8Array };
-
-export type PutDocumentRefusal = "hash-mismatch" | "not-text";
 
 export type ServerDocument = {
   id: string;
@@ -148,10 +173,6 @@ export type ServerDocument = {
   size: number;
   updatedAt: string;
 };
-
-export type DocumentContent = { kind: DocumentKind; bytes: Uint8Array };
-
-export type ReadDocumentRefusal = "document-gone";
 
 export type ConversationChunkUpload = {
   copyId: string;
@@ -163,14 +184,6 @@ export type ConversationChunkUpload = {
   hash: string;
   gzip: Uint8Array;
 };
-
-export type PutConversationChunkRefusal =
-  | "hash-mismatch"
-  | "too-large"
-  | "conflict"
-  | "store-full";
-
-export type SentConversationChunk = "stored" | PutConversationChunkRefusal;
 
 export type LoadHourMachine = z.infer<typeof loadMachineSchema>;
 
@@ -213,27 +226,6 @@ export type SharedSkillUse = {
   model: string | null;
   effort: string | null;
 };
-
-export type AppendedSkillUses = { stored: number; unfit: readonly string[] };
-
-export type AppendSkillUsesRefusal = "invalid";
-
-export type FrictionUpload = {
-  id: string;
-  reportedAt: string;
-  sentence: string;
-  taskId: string;
-  sessionId: string;
-  repo: { name: string; remote: string | null };
-  model: string | null;
-  claudeCodeVersion: string | null;
-};
-
-export type FrictionsStored = { stored: number };
-
-export type PutFrictionsRefusal = "invalid";
-
-export type SentFrictions = FrictionsStored | PutFrictionsRefusal;
 
 export type PokeClosure = "signed-out" | "refused" | "lost" | "unreachable";
 

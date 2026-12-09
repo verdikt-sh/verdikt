@@ -1,5 +1,5 @@
+import type { ServerAnswer } from "@repo/core/modules/server/domain/server/server-answer.types";
 import type {
-  ServerAnswer,
   ServerSession,
   SessionKey,
 } from "@repo/core/modules/server/domain/server/server.types";

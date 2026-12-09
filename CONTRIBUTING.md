@@ -81,7 +81,7 @@ The CI is the truth, and the git hooks run a fast subset of it:
 
 - the **pre-commit** hook formats and lints the files you staged, and runs knip for unused exports and files;
 - the **commit-msg** hook checks the Conventional Commits format;
-- the **pre-push** hook runs `pnpm check`: the whole lint, the typecheck and the unit tests.
+- the **pre-push** hook runs `pnpm check:push`: the lint of the files changed since `origin/main`, the typecheck and the unit tests; the CI runs the whole lint.
 
 [`docs/agents/testing.md`](docs/agents/testing.md) says which command runs which tests, and how to run a single spec with `pnpm test:one`. [`docs/agents/lint.md`](docs/agents/lint.md) maps every guard of the repo: the lint rules, the scripts that check what a linter cannot, and how to add a rule. When a guard blocks you for a bad reason, say so in the pull request rather than silencing it.
 

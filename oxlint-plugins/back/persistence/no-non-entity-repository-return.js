@@ -18,10 +18,13 @@ export const noNonEntityRepositoryReturn = {
     function inspectSignature(member, returnType, genericNames) {
       if (!returnType) return;
       const name = readMemberName(member);
-      if (!returnsDomainShape(returnType, { genericNames, bindings })) {
+      if (
+        !returnsDomainShape(returnType, { genericNames, bindings }) &&
+        !(yieldsNumber(returnType) && namesABulkWrite(name))
+      ) {
         context.report({
           node: member,
-          message: `Repository method ${name} hands back a type that is no domain entity. Return an entity or aggregate brought in from a *.entity or *.aggregate module, optionally inside a Promise, Array or ReadonlyArray wrapper, or in a union with null or undefined; void and boolean are accepted as well. Ids, DTOs, projections and raw rows let storage details escape the aggregate: give back the entity, rebuild it with the mapper, or move this query into the adapter of a port made for it. A module table that is no aggregate, such as a registry or an outbox, has no repository: a service that injects \`<MODULE>_DB\` reads and writes it, one query per call and no transaction.`,
+          message: `Repository method ${name} hands back a type that is no domain entity. Return an entity or aggregate brought in from a *.entity or *.aggregate module, optionally inside a Promise, Array or ReadonlyArray wrapper, or in a union with null or undefined; void and boolean are accepted as well, and a number from a bulk write whose name opens with a write verb, such as deleteExpired or markAllRead, which says how many rows it changed. Ids, DTOs, projections and raw rows let storage details escape the aggregate: give back the entity, rebuild it with the mapper, or move this query into the adapter of a port made for it. A module table that is no aggregate, such as a registry or an outbox, has no repository: a service that injects \`<MODULE>_DB\` reads and writes it, one query per call and no transaction.`,
         });
         return;
       }
@@ -132,6 +135,14 @@ function isImportedFromDomainModule(binding) {
 }
 
 function yieldsBoolean(type) {
+  return unwrapPromise(type).type === "TSBooleanKeyword";
+}
+
+function yieldsNumber(type) {
+  return unwrapPromise(type).type === "TSNumberKeyword";
+}
+
+function unwrapPromise(type) {
   let current = type;
   for (;;) {
     if (current.type === "TSParenthesizedType") {
@@ -139,7 +150,7 @@ function yieldsBoolean(type) {
     } else if (isFilledPromise(current)) {
       current = current.typeArguments.params[0];
     } else {
-      return current.type === "TSBooleanKeyword";
+      return current;
     }
   }
 }
@@ -151,6 +162,26 @@ function isFilledPromise(type) {
     type.typeName.name === "Promise" &&
     (type.typeArguments?.params.length ?? 0) > 0
   );
+}
+
+const BULK_WRITE_VERBS = [
+  "delete",
+  "insert",
+  "update",
+  "upsert",
+  "remove",
+  "purge",
+  "prune",
+  "mark",
+  "clear",
+  "reset",
+  "expire",
+  "revoke",
+  "archive",
+];
+
+function namesABulkWrite(name) {
+  return BULK_WRITE_VERBS.some((verb) => startsWithWord(name, verb));
 }
 
 function readsAsQuestion(name) {

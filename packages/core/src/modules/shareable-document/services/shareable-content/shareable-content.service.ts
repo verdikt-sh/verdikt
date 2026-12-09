@@ -15,7 +15,7 @@ export interface ShareableContent {
 }
 
 @Injectable()
-export class ShareableDocumentDomainService {
+export class ShareableContentService {
   public isTaskDocument(folder: string, path: string): boolean {
     if (documentPathRefusal(path) !== null || documentKindOf(path) === null) {
       return false;

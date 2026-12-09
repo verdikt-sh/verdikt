@@ -23,7 +23,6 @@ import type {
   DocumentReadInput,
   DocumentUploadScope,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
-import { ShareableDocumentDomainService } from "@repo/core/modules/shareable-document/domain/services/shareable-document/shareable-document.domain-service";
 import {
   type DocumentFileStamp,
   DocumentFilesService,
@@ -33,6 +32,7 @@ import {
   DocumentSourceService,
   type DocumentSourceFile,
 } from "@repo/core/modules/shareable-document/services/document-source/document-source.service";
+import { ShareableContentService } from "@repo/core/modules/shareable-document/services/shareable-content/shareable-content.service";
 import {
   type ShareableTask,
   TaskService,
@@ -76,7 +76,7 @@ export class DocumentScanService
     private readonly clock: ClockService,
     private readonly events: EventBus,
     private readonly signals: DocumentService,
-    private readonly shareable: ShareableDocumentDomainService,
+    private readonly shareable: ShareableContentService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "document" });

@@ -1,4 +1,4 @@
-import type { ScriptName } from "@repo/core/modules/script/script.config";
+import type { ScriptName } from "@repo/core/modules/script/domain/script-run/script-run.types";
 
 export class ScriptRunStartedEvent {
   public constructor(

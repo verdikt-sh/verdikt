@@ -11,7 +11,6 @@ import type {
   DocumentSaveArgs,
   DocumentUploadScope,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
-import { ShareableDocumentDomainService } from "@repo/core/modules/shareable-document/domain/services/shareable-document/shareable-document.domain-service";
 import { DocumentFactsService } from "@repo/core/modules/shareable-document/services/document-facts/document-facts.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
 import {
@@ -19,6 +18,7 @@ import {
   DocumentSourceService,
 } from "@repo/core/modules/shareable-document/services/document-source/document-source.service";
 import { DocumentSyncOutboxesService } from "@repo/core/modules/shareable-document/services/document-sync-outboxes/document-sync-outboxes.service";
+import { ShareableContentService } from "@repo/core/modules/shareable-document/services/shareable-content/shareable-content.service";
 import type { ShareableTask } from "@repo/core/modules/task/task.service";
 
 export type {
@@ -40,7 +40,7 @@ export class ShareableDocumentService {
     private readonly syncs: DocumentSyncOutboxesService,
     private readonly source: DocumentSourceService,
     private readonly scans: DocumentScanService,
-    private readonly shareable: ShareableDocumentDomainService,
+    private readonly shareable: ShareableContentService,
     private readonly facts: DocumentFactsService,
     @Inject(DOCUMENT_REPOSITORY)
     private readonly documents: DocumentRepositoryPort,

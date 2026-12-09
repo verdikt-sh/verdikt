@@ -30,9 +30,9 @@ import { WORKTREE_DB } from "@repo/core/modules/worktree/database/worktree.table
 import { WorktreeRepository } from "@repo/core/modules/worktree/database/worktree/worktree.repository";
 import { WORKTREE_REPOSITORY } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { BranchNameDomainService } from "@repo/core/modules/worktree/domain/services/branch-name/branch-name.domain-service";
-import { LockedCopiesPathDomainService } from "@repo/core/modules/worktree/domain/services/locked-copies-path/locked-copies-path.domain-service";
 import { WorktreePathDomainService } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 import { WorktreeRemovalDomainService } from "@repo/core/modules/worktree/domain/services/worktree-removal/worktree-removal.domain-service";
+import { LockedCopiesPathService } from "@repo/core/modules/worktree/services/locked-copies-path/locked-copies-path.service";
 import { WorktreeCreationService } from "@repo/core/modules/worktree/services/worktree-creation/worktree-creation.service";
 import { WorktreeDocumentsService } from "@repo/core/modules/worktree/services/worktree-documents/worktree-documents.service";
 import { WorktreeFileService } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
@@ -96,14 +96,14 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
       provide: LOCKED_COPIES_DISK_PORT,
       useFactory: (
         config: CoreConfigService,
-        paths: LockedCopiesPathDomainService,
+        paths: LockedCopiesPathService,
       ): LockedCopiesDiskPort =>
         config.getAdapterMode() === "fake"
           ? new InMemoryLockedCopiesDiskAdapter(paths)
           : new NodeLockedCopiesDiskAdapter(paths),
-      inject: [CoreConfigService, LockedCopiesPathDomainService],
+      inject: [CoreConfigService, LockedCopiesPathService],
     },
-    LockedCopiesPathDomainService,
+    LockedCopiesPathService,
     WorktreeLockedCopiesService,
   ],
   exports: [WorktreeService],
