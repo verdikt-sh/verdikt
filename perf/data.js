@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796782553680,
+  "lastUpdate": 1796785578257,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -36526,6 +36526,492 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 445.7565919999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "438213abd4346b2006662bd16d4dbfdb6bb4ead4",
+          "message": "feat(organisation): be connected to several organisations at once (#153)\n\nCloses #97\n\n## Summary\n\n**Before**: Verdikt connects to one organisation at a time. Joining\nanother means leaving the first and losing sight of its tasks, documents\nand comments, and joining restamps every existing task into the new\norganisation.\n**After**: Verdikt stays connected and synced to several organisations\nat once, each with its own server session. A switcher at the bottom left\nof the sidebar and ⌘K \"Switch to\" pick the one shown, Personal included.\nEach task belongs to one organisation, or to Personal, and a Personal\ntask can be moved into an organisation. Disconnecting from one\norganisation leaves the others alone.\n\n## Screenshots\n\n| State | Before | After |\n| --- | --- | --- |\n| Sidebar footer: a link before, the switcher after | ![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/536cb6bc497d679efa764929afe5c1f8e0288890/switcher-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/536cb6bc497d679efa764929afe5c1f8e0288890/switcher-after-light.png?raw=true)\n|\n| Joining an organisation: the settings page before, \"Join another\norganization\" after | ![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/536cb6bc497d679efa764929afe5c1f8e0288890/join-form-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/536cb6bc497d679efa764929afe5c1f8e0288890/join-form-after-light.png?raw=true)\n|\n\nNew screens, light:\n\n![⌘K Switch to,\nlight](https://github.com/verdikt-sh/verdikt/blob/536cb6bc497d679efa764929afe5c1f8e0288890/command-switch-after-light.png?raw=true)\n![Move to organization on a Personal task,\nlight](https://github.com/verdikt-sh/verdikt/blob/536cb6bc497d679efa764929afe5c1f8e0288890/move-to-after-light.png?raw=true)\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| --- | --- | --- |\n| Sidebar footer, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/536cb6bc497d679efa764929afe5c1f8e0288890/switcher-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/536cb6bc497d679efa764929afe5c1f8e0288890/switcher-after-dark.png?raw=true)\n|\n| Joining an organisation, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/536cb6bc497d679efa764929afe5c1f8e0288890/join-form-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/536cb6bc497d679efa764929afe5c1f8e0288890/join-form-after-dark.png?raw=true)\n|\n\n![⌘K Switch to,\ndark](https://github.com/verdikt-sh/verdikt/blob/536cb6bc497d679efa764929afe5c1f8e0288890/command-switch-after-dark.png?raw=true)\n![Move to organization on a Personal task,\ndark](https://github.com/verdikt-sh/verdikt/blob/536cb6bc497d679efa764929afe5c1f8e0288890/move-to-after-dark.png?raw=true)\n\n</details>\n\n\n## File map\n\n> [!IMPORTANT]\n> **Review 18 files, ~1,796 lines, top to bottom.** Start with the ADR,\nthen the domain, the core services, the contract and the screens. The\ntests and the plumbing are folded below, one row per folder.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`docs/adr/0165-each-task-belongs-to-one-organisation.md`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-d44e74652a364284a5134c5358f2338dad076a4ff580e988291d7c7827e18b3f)**\n| +41 −0 | The decision: one task, one organisation; what it replaces in\nADR-0096, 0033, 0162 |\n| 🟡 |\n**[`core/task/domain/task/task.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-a44c1f1913c09745ac3de43e4dac39497994b72fb743f4d6eef44befc3230730)**\n| +22 −0 | `moveToOrganisation`: Personal → organisation only |\n| 🟢 |\n**[`core/task/services/task-organisation/task-organisation.service.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-875f44260084855fdba1b3c956d89f42ffba6711d5aacc750f6199a7dbd38319)**\n| +63 −0 | Move to an organisation: guards, write identity, event |\n| 🟡 |\n**[`core/server/services/session-secret/session-secret.service.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-2ffbdfb4fdd6c50876a59b20139c9d43894b98f4585b39fca7e82a9d5b6d2896)**\n| +80 −20 | One session per organisation in the `server-sessions`\nsecret, migrated from `server-session` |\n| 🟢 |\n**[`core/server/services/server-connections/server-connections.service.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-0b1726b4b7a0443bdc3cd846a731349be0dbc195ecc54eb66204cd2b8ba4cc3b)**\n| +134 −0 | The registry of connections, keyed by orgId |\n| 🟡 |\n**[`core/server/server.service.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-17d88bb15c749dcceb2563a1157fe1e4b4b4ba37f28ff5c147bfab9b8c1f4f80)**\n| +228 −319 | Connect, check and disconnect per organisation |\n| 🟢 |\n**[`core/sync/services/sync-runners/sync-runners.service.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-0910dec3b73dcc093a8a7fb6767e741f89d708e9e131839b2f6636ddf1f848cf)**\n| +93 −0 | One sync runner per organisation |\n| 🟡 |\n**[`core/sync/services/sync-engine/sync-engine.service.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-7ed691d36e885912a9cf87242053a5cc512a51a48973c6b569dd940543bb3fd4)**\n| +82 −81 | The engine drives every runner; attach no longer restamps |\n| 🟡 |\n**[`core/sync/domain/sync-organisation/sync-organisation.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-2e2ae496744e400a33d49812cb22c292077e03020fefaa669cee2ba2a1ee1f61)**\n| +11 −0 | `leave()` marks the organisation Leaving |\n| 🟢 |\n**[`core/sync/services/sync-leave/sync-leave.service.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-242e635bf7cd329c771f6f030368c1d15d12b37aedc455fcb5371d04868a1acf)**\n| +84 −0 | Durable Disconnect: give my tasks back to Personal, purge the\nrest, resume at start |\n| 🟢 |\n**[`packages/db/src/sqlite/migrations/0050-add-sync-organisation-leaving-at.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-6a2d3d72f38fb0e70a186ef601906be6506dbd10d1ad679e7e44d6a3bc4efc51)**\n| +8 −0 | `leaving_at` column |\n| 🟡 |\n**[`core/conversation-upload/services/conversation-upload/conversation-upload.service.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-51fd142b924d13190294d55fd4a8cae042ddefb06b703e462b966f1d9f167a0c)**\n| +144 −36 | Each organisation uploads only its own tasks'\nconversations; they follow a moved task |\n| 🟡 |\n**[`packages/sdk/src/server.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-6e007e3b3811f17ab2fb4d9e9470fc08ce3fe9c2a71f739fd819844925a30332)**\n| +34 −11 | The contract takes an orgId where one organisation is meant\n|\n| 🟢 |\n**[`web/hooks/use-current-organisation.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-6fd750f2751977c4e0bb74806e106c803f33cfeb2aa9654c7c0b7f544008fa0d)**\n| +52 −0 | The space shown, from the `currentOrganisation` preference |\n| 🟢 |\n**[`web/features/sidebar/components/organisation-menu.tsx`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-3ffad6f04c4039ed2d8563da68be8b74849232ad499206d7d976f9dcc595c83f)**\n| +104 −0 | The switcher: Personal, each organisation, Join, dots |\n| 🟢 |\n**[`web/features/command-menu/lib/switch-source.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-d582e0e300d2f6488488b086bc9a0f6944d4e6a95d880f60418ba1c9805d3614)**\n| +46 −0 | ⌘K \"Switch to <organisation>\" |\n| 🟢 |\n**[`web/hooks/use-move-to-organisation.ts`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-22ab8a24ad68a72328864bdb936faf510efc69f4323fd443339ae6969c3674c9)**\n| +53 −0 | Move to <organisation>, optimistic, with an Open toast |\n| 🟡 |\n**[`web/components/ui/dropdown-menu.tsx`](https://github.com/verdikt-sh/verdikt/pull/153/files#diff-c4bab67c6939236465eb757d33cd3c194d09f20da79032a7277fbead4486dbd7)**\n| +42 −8 | A click on a closing menu's trigger reopens it |\n\n<sub>`core/` is `packages/core/src/modules/`, `web/` is `apps/web/src/`\n· 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 233 files, +5712 −1892</summary>\n\n| Folder | Lines | Files |\n| --- | --: | --- |\n| `apps/desktop/e2e/` | +614 −345 | 🟡&nbsp;`comments-document.spec.ts`\n🟡&nbsp;`host-client-probe.page.ts` 🟡&nbsp;`join.spec.ts`\n🟢&nbsp;`personal-connect.spec.ts` 🟡&nbsp;`pick-up-budget.spec.ts`\n🟡&nbsp;`real-server.ts` 🟡&nbsp;`restore-from-server.spec.ts`\n🟡&nbsp;`seed-tasks.ts` 🟡&nbsp;`server-connect.spec.ts`\n🟡&nbsp;`server-live-board.spec.ts` 🟡&nbsp;`server-live-comments.spec.ts`\n🟡&nbsp;`server-live-compat.spec.ts`\n🟡&nbsp;`server-live-doc-link.spec.ts`\n🟡&nbsp;`server-member-copies.spec.ts` 🟡&nbsp;`server-pick-up.spec.ts`\n🟡&nbsp;`server-screen.ts` 🟢&nbsp;`several-organisations.spec.ts`\n🔴&nbsp;`sync-announcement.spec.ts` 🟡&nbsp;`sync-disconnect.spec.ts`\n🟡&nbsp;`sync-pull.spec.ts` 🟡&nbsp;`sync-synced-means-pulled.spec.ts`\n🟡&nbsp;`sync-upload.spec.ts` |\n| `web/__tests__/` | +55 −4 | 🟢&nbsp;`current-connection.ts`\n🟡&nbsp;`fake-host.spec.tsx` 🟢&nbsp;`server-state.ts` |\n| `web/api/` | +126 −34 | 🟡&nbsp;`comment.mutations.spec.tsx`\n🟡&nbsp;`comment.queries.spec.tsx` 🟡&nbsp;`doc-link.queries.spec.tsx`\n🟡&nbsp;`preference.mutations.spec.tsx`\n🟡&nbsp;`session-title.mutations.spec.tsx`\n🟡&nbsp;`session.mutations.spec.tsx` 🟡&nbsp;`sync.mutations.spec.tsx`\n🟡&nbsp;`task.mutations.spec.tsx` 🟡&nbsp;`task.queries.spec.tsx`\n🟡&nbsp;`team.mutations.spec.tsx` |\n| `web/components/` | +0 −51 | 🔴&nbsp;`sync-announcement.spec.tsx` |\n| `web/components/ui/` | +71 −0 | 🟢&nbsp;`dropdown-menu.spec.tsx` |\n| `web/features/archive/components/` | +2 −0 |\n🟡&nbsp;`archive-confirm-dialog.spec.tsx`\n🟡&nbsp;`archive-confirm.container.spec.tsx` |\n| `web/features/board/api/` | +7 −3 | 🟡&nbsp;`board.queries.spec.tsx` |\n| `web/features/board/components/` | +8 −3 |\n🟡&nbsp;`board-card.spec.tsx` 🟡&nbsp;`board.container.spec.tsx` |\n| `web/features/command-menu/components/` | +57 −16 |\n🟡&nbsp;`command-menu.container.archived.spec.tsx`\n🟡&nbsp;`command-menu.container.spec.tsx`\n🟡&nbsp;`command-menu.link.spec.tsx` 🟡&nbsp;`command-menu.spec.tsx` |\n| `web/features/command-menu/lib/` | +114 −5 | 🟡&nbsp;`commands.spec.ts`\n🟡&nbsp;`link-source.spec.ts` 🟡&nbsp;`sources.spec.ts`\n🟢&nbsp;`switch-source.spec.ts` |\n| `web/features/comments/components/menu/` | +3 −3 |\n🟡&nbsp;`menu-portal.spec.tsx` |\n| `web/features/comments/components/thread/` | +3 −3 |\n🟡&nbsp;`copy-for-agent-action.spec.tsx`\n🟡&nbsp;`document-comments-source.spec.tsx`\n🟡&nbsp;`document-comments.spec.tsx` |\n| `web/features/new-task/components/` | +24 −0 |\n🟡&nbsp;`new-session.container.spec.tsx`\n🟡&nbsp;`new-task-refusal.container.spec.tsx`\n🟡&nbsp;`new-task.container.spec.tsx` 🟡&nbsp;`preference-menus.spec.tsx`\n|\n| `web/features/notifications/components/` | +86 −1 |\n🟡&nbsp;`notification-banners.container.spec.tsx` |\n| `web/features/reader/components/panel/` | +50 −14 |\n🟡&nbsp;`header-comments.spec.tsx` 🟡&nbsp;`member-panel.spec.tsx`\n🟡&nbsp;`panel-find.spec.tsx` 🟡&nbsp;`panel-offers.spec.tsx`\n🟡&nbsp;`panel.spec.tsx` 🟡&nbsp;`tab-comments-source.spec.tsx`\n🟡&nbsp;`tab-comments.spec.tsx` 🟡&nbsp;`tab-header-comments.spec.tsx`\n🟡&nbsp;`tab-member.spec.tsx` |\n| `web/features/server/components/` | +50 −90 |\n🟡&nbsp;`join-form.spec.tsx` 🟡&nbsp;`join.container.spec.tsx`\n🟡&nbsp;`server-banner.container.spec.tsx`\n🟡&nbsp;`server-compatibility.container.spec.tsx` |\n| `web/features/session-status/components/` | +2 −0 |\n🟡&nbsp;`quit-confirm-slow-dialog.spec.tsx`\n🟡&nbsp;`quit-confirm.container.spec.tsx` |\n| `web/features/settings/components/` | +295 −115 |\n🟡&nbsp;`appearance.container.spec.tsx` 🟡&nbsp;`connect-form.spec.tsx`\n🟢&nbsp;`connect.container.spec.tsx` 🟡&nbsp;`disconnect-card.spec.tsx`\n🟡&nbsp;`disconnect-dialog.spec.tsx` 🟡&nbsp;`invite-dialog.spec.tsx`\n🟡&nbsp;`notifications.container.spec.tsx`\n🟡&nbsp;`organization-card.spec.tsx`\n🟡&nbsp;`organization.container.disconnect.spec.tsx`\n🟡&nbsp;`organization.container.solo.spec.tsx`\n🟡&nbsp;`organization.container.spec.tsx`\n🟡&nbsp;`reset-password-dialog.spec.tsx`\n🟡&nbsp;`upload-card.container.spec.tsx` |\n| `web/features/shortcuts/components/` | +1 −0 |\n🟡&nbsp;`shortcuts.container.spec.tsx` |\n| `web/features/sidebar/components/` | +568 −29 |\n🟡&nbsp;`new-session-row.spec.tsx` 🟢&nbsp;`organisation-menu.spec.tsx`\n🟡&nbsp;`row-menu.spec.tsx` 🟡&nbsp;`session-row.spec.tsx`\n🟡&nbsp;`sidebar-footer.container.spec.tsx`\n🟡&nbsp;`sidebar-footer.spec.tsx` 🟡&nbsp;`sidebar.container.spec.tsx`\n🟡&nbsp;`task-row.spec.tsx` 🟡&nbsp;`task-tree.spec.tsx` |\n| `web/features/sidebar/lib/` | +1 −0 | 🟡&nbsp;`tree-rows.spec.ts` |\n| `web/features/sync/components/` | +40 −3 |\n🟡&nbsp;`sync-status.container.spec.tsx` |\n| `web/features/task-view/components/` | +72 −9 |\n🟡&nbsp;`member-task.container.spec.tsx` 🟡&nbsp;`task-menu.spec.tsx`\n🟡&nbsp;`task-view-missing.container.spec.tsx`\n🟡&nbsp;`task-view.container.spec.tsx` |\n| `web/features/task-work/components/` | +5 −0 |\n🟡&nbsp;`missing-work.container.spec.tsx`\n🟡&nbsp;`restore-work.container.spec.tsx`\n🟡&nbsp;`session-work.container.spec.tsx`\n🟡&nbsp;`task-work.container.spec.tsx`\n🟡&nbsp;`teardown-question.container.spec.tsx` |\n| `web/features/terminal/components/` | +2 −0 |\n🟡&nbsp;`session-terminal.container.spec.tsx`\n🟡&nbsp;`task-shell.container.spec.tsx` |\n| `web/hooks/` | +370 −23 | 🟡&nbsp;`use-app-link.spec.tsx`\n🟡&nbsp;`use-archive.spec.tsx` 🟢&nbsp;`use-current-connection.spec.tsx`\n🟡&nbsp;`use-document-copy.spec.tsx`\n🟢&nbsp;`use-move-to-organisation.spec.tsx`\n🟡&nbsp;`use-open-path.spec.tsx` 🟡&nbsp;`use-put-down.spec.tsx`\n🟡&nbsp;`use-remember-last-place.spec.tsx` 🟡&nbsp;`use-restore.spec.tsx`\n🟡&nbsp;`use-row-actions.spec.tsx` 🟡&nbsp;`use-server-check.spec.tsx`\n🟡&nbsp;`use-sharing-pause.spec.tsx` 🟡&nbsp;`use-task-on-screen.spec.tsx`\n🟡&nbsp;`use-turn-task.spec.tsx` |\n| `web/lib/` | +97 −86 | 🟡&nbsp;`doc-link.spec.ts`\n🟡&nbsp;`host-queries.spec.ts` 🟢&nbsp;`in-space.spec.ts`\n🟡&nbsp;`last-task.spec.tsx` 🟡&nbsp;`page-messages.spec.ts`\n🟡&nbsp;`put-down-task.spec.tsx` 🟡&nbsp;`row-actions.spec.ts`\n🟡&nbsp;`sync-counts.spec.ts` 🟡&nbsp;`task-cache.spec.ts`\n🟡&nbsp;`title-cache.spec.ts` |\n| `packages/core/src/libs/exceptions/` | +3 −0 |\n🟡&nbsp;`exception.codes.spec.ts` |\n| `packages/core/src/libs/sync/` | +3 −30 | 🟡&nbsp;`sync-outbox.spec.ts`\n|\n| `core/comment/` | +4 −24 | 🟡&nbsp;`comment.service.spec.ts` |\n| `core/comment/database/comment-thread/` | +1 −1 |\n🟡&nbsp;`comment-thread.repository.spec.ts` |\n| `core/comment/services/comment-author/` | +4 −2 |\n🟡&nbsp;`comment-author.service.spec.ts` |\n| `core/comment/services/comment-outbox/` | +1 −39 |\n🟡&nbsp;`comment-outbox.service.spec.ts` |\n| `core/comment/services/comment-thread-outbox/` | +6 −32 |\n🟡&nbsp;`comment-thread-outbox.service.spec.ts` |\n| `core/conversation-upload/database/conversation-upload/` | +23 −0 |\n🟡&nbsp;`conversation-upload.repository.spec.ts` |\n| `core/conversation-upload/services/conversation-upload/` | +208 −11 |\n🟡&nbsp;`conversation-upload.service.spec.ts` |\n| `core/flow/` | +2 −0 | 🟡&nbsp;`flow.service.spec.ts` |\n| `core/notification/domain/services/notification-text/` | +3 −0 |\n🟡&nbsp;`notification-text.domain-service.spec.ts` |\n| `core/notification/` | +3 −1 | 🟡&nbsp;`notification.service.spec.ts` |\n| `core/organisation-plugin/adapters/organisation-plugin/` | +28 −0 |\n🟡&nbsp;`organisation-plugin-contract.adapter.spec.ts` |\n| `core/organisation-plugin/` | +67 −17 |\n🟡&nbsp;`organisation-plugin.service.spec.ts` |\n| `core/preference/domain/preference/` | +5 −3 |\n🟡&nbsp;`preference.catalog.spec.ts` |\n| `core/preference/` | +43 −10 | 🟡&nbsp;`preference.service.spec.ts` |\n| `core/preference/queries/get-preferences/` | +2 −0 |\n🟡&nbsp;`get-preferences.query-handler.spec.ts` |\n| `core/server/commands/check-server/` | +14 −7 |\n🟡&nbsp;`check-server.command-handler.spec.ts` |\n| `core/server/commands/connect-server/` | +1 −1 |\n🟡&nbsp;`connect-server.command-handler.spec.ts` |\n| `core/server/commands/sign-out-device/` | +6 −1 |\n🟡&nbsp;`sign-out-device.command-handler.spec.ts` |\n| `core/server/domain/server/` | +41 −36 |\n🟡&nbsp;`server.catalog.spec.ts` |\n| `core/server/queries/get-server/` | +39 −25 |\n🟡&nbsp;`get-server.query-handler.spec.ts` |\n| `core/server/queries/list-devices/` | +7 −4 |\n🟡&nbsp;`list-devices.query-handler.spec.ts` |\n| `core/server/` | +372 −175 | 🟡&nbsp;`server.service.spec.ts` |\n| `core/server/services/access-link/` | +10 −6 |\n🟡&nbsp;`access-link.service.spec.ts` |\n| `core/server/services/member-directory/` | +46 −31 |\n🟡&nbsp;`member-directory.service.spec.ts` |\n| `core/server/services/member/` | +53 −36 |\n🟡&nbsp;`member.service.spec.ts` |\n| `core/server/services/server-features/` | +22 −14 |\n🟡&nbsp;`server-features.service.spec.ts` |\n| `core/server/services/session-secret/` | +100 −0 |\n🟢&nbsp;`session-secret.service.spec.ts` |\n| `core/shareable-document/services/document-scan/` | +4 −4 |\n🟡&nbsp;`document-scan.service.spec.ts` |\n| `core/sync/commands/disconnect/` | +16 −10 |\n🟡&nbsp;`disconnect.command-handler.spec.ts` |\n| `core/sync/commands/wake-sync/` | +3 −3 |\n🟡&nbsp;`wake-sync.command-handler.spec.ts` |\n| `core/sync/database/sync-organisation/` | +46 −15 |\n🟡&nbsp;`sync-organisation.repository.spec.ts` |\n| `core/sync/domain/sync-organisation/` | +10 −0 |\n🟡&nbsp;`sync-organisation.aggregate.spec.ts` |\n| `core/sync/mappers/` | +1 −0 |\n🟡&nbsp;`sync-organisation.mapper.spec.ts` |\n| `core/sync/queries/get-sync-mode/` | +0 −57 |\n🔴&nbsp;`get-sync-mode.query-handler.spec.ts` |\n| `core/sync/services/sync-engine/` | +126 −102 |\n🟡&nbsp;`sync-engine-window.service.spec.ts`\n🟡&nbsp;`sync-engine.service.spec.ts` |\n| `core/sync/services/sync-leave/` | +413 −0 |\n🟢&nbsp;`sync-leave.service.spec.ts` |\n| `core/sync/services/sync-poke/` | +25 −23 |\n🟡&nbsp;`sync-poke.service.spec.ts` |\n| `core/sync/services/sync-pull/` | +55 −44 |\n🟡&nbsp;`sync-pull.service.spec.ts` |\n| `core/sync/services/sync-restore/` | +33 −9 |\n🟡&nbsp;`sync-restore.service.spec.ts` |\n| `core/sync/services/sync-session/` | +94 −51 |\n🟡&nbsp;`sync-session.service.spec.ts` |\n| `core/sync/services/sync-status/` | +14 −4 |\n🟡&nbsp;`sync-status.service.spec.ts` |\n| `core/task/commands/create-task/` | +17 −2 |\n🟡&nbsp;`create-task.command-handler.spec.ts` |\n| `core/task/commands/move-task-to-organisation/` | +124 −0 |\n🟢&nbsp;`move-task-to-organisation.command-handler.spec.ts` |\n| `core/task/commands/move-task/` | +1 −0 |\n🟡&nbsp;`move-task.command-handler.spec.ts` |\n| `core/task/commands/pin-task/` | +1 −0 |\n🟡&nbsp;`pin-task.command-handler.spec.ts` |\n| `core/task/commands/rename-task/` | +1 −0 |\n🟡&nbsp;`rename-task.command-handler.spec.ts` |\n| `core/task/commands/turn-task/` | +1 −0 |\n🟡&nbsp;`turn-task.command-handler.spec.ts` |\n| `core/task/commands/unpin-task/` | +1 −0 |\n🟡&nbsp;`unpin-task.command-handler.spec.ts` |\n| `core/task/database/task/` | +2 −2 | 🟡&nbsp;`task.repository.spec.ts`\n|\n| `core/task/domain/task/` | +31 −0 | 🟡&nbsp;`task.aggregate.spec.ts` |\n| `core/task/queries/list-archived/` | +1 −0 |\n🟡&nbsp;`list-archived.query-handler.spec.ts` |\n| `core/task/queries/list-tasks/` | +5 −0 |\n🟡&nbsp;`list-tasks.query-handler.spec.ts` |\n| `core/task/services/task-outbox/` | +28 −40 |\n🟡&nbsp;`task-outbox.service.spec.ts` |\n| `core/task/services/task-session-title/` | +1 −0 |\n🟡&nbsp;`task-session-title.service.spec.ts` |\n| `core/task/services/task-session-turn/` | +1 −0 |\n🟡&nbsp;`task-session-turn.service.spec.ts` |\n| `core/task/` | +7 −0 | 🟡&nbsp;`task.service.spec.ts` |\n| `core/team/services/board-events/` | +42 −0 |\n🟢&nbsp;`board-events.service.spec.ts` |\n| `core/team/services/board/` | +6 −2 |\n🟡&nbsp;`stored-board.service.spec.ts` |\n| `core/team/services/locked-copies/` | +19 −6 |\n🟡&nbsp;`locked-copies.service.spec.ts` |\n| `core/team/services/member-document-copy/` | +17 −8 |\n🟡&nbsp;`member-document-copy.service.spec.ts` |\n| `core/team/services/member-task/` | +4 −1 |\n🟡&nbsp;`member-task.service.spec.ts` |\n| `packages/core/src/test-utils/` | +416 −68 |\n🟡&nbsp;`archive-run-testing.ts` 🟡&nbsp;`comment-testing.ts`\n🟡&nbsp;`conversation-upload-testing.ts` 🟡&nbsp;`document-testing.ts`\n🟡&nbsp;`open-in-testing.ts` 🟡&nbsp;`organisation-plugin-testing.ts`\n🟢&nbsp;`organisation-testing.ts` 🟡&nbsp;`script-testing.ts`\n🟡&nbsp;`server-service-testing.ts` 🟡&nbsp;`server-testing.ts`\n🟡&nbsp;`sync-testing.ts` 🟡&nbsp;`team-testing.ts` |\n| `packages/db/src/sqlite/` | +138 −0 |\n🟢&nbsp;`sqlite.migrations.spec.ts` |\n| `packages/host/src/` | +1 −1 | 🟡&nbsp;`host.module.spec.ts` |\n| `packages/host/src/rpc/` | +148 −93 | 🟡&nbsp;`document.router.spec.ts`\n🟡&nbsp;`flow.router.spec.ts` 🟡&nbsp;`host.router.spec.ts`\n🟡&nbsp;`open-in.router.spec.ts` 🟡&nbsp;`repo.router.spec.ts`\n🟡&nbsp;`script.router.spec.ts` 🟡&nbsp;`server.router.spec.ts`\n🟡&nbsp;`session-archive.router.spec.ts`\n🟡&nbsp;`session-restore.router.spec.ts` 🟡&nbsp;`session.router.spec.ts`\n🟡&nbsp;`sync.router.spec.ts` 🟡&nbsp;`task-archive.router.spec.ts`\n🟡&nbsp;`task-archived.router.spec.ts`\n🟡&nbsp;`task-restore.router.spec.ts`\n🟡&nbsp;`task-worktree.router.spec.ts` 🟡&nbsp;`team.router.perf.spec.ts`\n🟡&nbsp;`team.router.spec.ts` |\n| `packages/host/src/rpc/mappers/` | +18 −4 |\n🟡&nbsp;`preference.mapper.spec.ts` 🟡&nbsp;`server.mapper.spec.ts`\n🟡&nbsp;`task.mapper.spec.ts` |\n| `packages/sdk/src/` | +1 −0 | 🟡&nbsp;`session.contract.spec.ts` |\n\n</details>\n\n<details><summary>Plumbing: 225 files, +3147 −1120</summary>\n\n| Folder | Lines | Files |\n| --- | --: | --- |\n| `./` | +16 −10 | 🟡&nbsp;`GLOSSARY-MAP.md` |\n| `web/api/` | +157 −50 | 🟡&nbsp;`comment.queries.ts`\n🟡&nbsp;`doc-link.queries.ts` 🟡&nbsp;`server.mutations.ts`\n🟡&nbsp;`server.queries.ts` 🟡&nbsp;`sync.mutations.ts`\n🟡&nbsp;`sync.queries.ts` 🟡&nbsp;`task-list.queries.ts`\n🟡&nbsp;`task.mutations.ts` 🟡&nbsp;`task.queries.ts`\n🟡&nbsp;`team.mutations.ts` |\n| `web/components/` | +0 −44 | 🔴&nbsp;`sync-announcement.tsx` |\n| `web/components/ui/` | +42 −0 | 🟡&nbsp;`context-menu.tsx` |\n| `web/features/board/api/` | +3 −2 | 🟡&nbsp;`board.queries.ts` |\n| `web/features/board/` | +4 −4 | 🟡&nbsp;`board.container.tsx` |\n| `web/features/command-menu/components/` | +32 −6 |\n🟡&nbsp;`command-menu.tsx` |\n| `web/features/command-menu/lib/` | +11 −0 | 🟡&nbsp;`commands.ts`\n🟡&nbsp;`sources.ts` |\n| `web/features/new-task/hooks/` | +1 −0 | 🟡&nbsp;`use-composer.tsx` |\n| `web/features/reader/components/panel/` | +2 −2 |\n🟡&nbsp;`member-panel.tsx` |\n| `web/features/server/components/` | +1 −4 | 🟡&nbsp;`join-form.tsx` |\n| `web/features/server/` | +5 −21 | 🟡&nbsp;`join.container.tsx`\n🟡&nbsp;`server-banner.container.tsx`\n🟡&nbsp;`server-compatibility.container.tsx` |\n| `web/features/settings/components/` | +72 −15 |\n🟡&nbsp;`connect-form.tsx` 🟡&nbsp;`disconnect-card.tsx`\n🟡&nbsp;`disconnect-dialog.tsx` 🟡&nbsp;`invite-dialog.tsx`\n🟢&nbsp;`organisation-list.tsx` 🟡&nbsp;`reset-password-dialog.tsx` |\n| `web/features/settings/` | +159 −111 | 🟢&nbsp;`connect.container.tsx`\n🟡&nbsp;`organization.container.tsx` 🟡&nbsp;`upload-card.container.tsx` |\n| `web/features/settings/hooks/` | +15 −8 | 🟡&nbsp;`use-issued-link.ts`\n🟡&nbsp;`use-member-refusal.ts` |\n| `web/features/sidebar/components/` | +122 −25 | 🟡&nbsp;`row-menu.tsx`\n🟡&nbsp;`sidebar-footer.tsx` |\n| `web/features/sidebar/` | +61 −16 |\n🟡&nbsp;`sidebar-footer.container.tsx` 🟡&nbsp;`sidebar.container.tsx` |\n| `web/features/sync/` | +4 −3 | 🟡&nbsp;`sync-status.container.tsx` |\n| `web/features/task-view/components/` | +55 −1 | 🟡&nbsp;`task-menu.tsx`\n|\n| `web/features/task-view/` | +12 −6 |\n🟡&nbsp;`member-task.container.tsx` 🟡&nbsp;`task-view.container.tsx` |\n| `web/hooks/` | +95 −18 | 🟢&nbsp;`use-current-connection.ts`\n🟡&nbsp;`use-document-copy.ts` 🟡&nbsp;`use-open-notification-target.ts`\n🟡&nbsp;`use-remember-last-place.ts` 🟡&nbsp;`use-server-check.ts`\n🟡&nbsp;`use-session-statuses.ts` 🟡&nbsp;`use-sharing-pause.ts` |\n| `web/lib/` | +110 −68 | 🟡&nbsp;`host-queries.ts` 🟢&nbsp;`in-space.ts`\n🟡&nbsp;`last-task.ts` 🟡&nbsp;`messages.ts` 🟡&nbsp;`page-messages.ts`\n🟡&nbsp;`sync-counts.ts` 🟡&nbsp;`task-cache.ts` |\n| `web/` | +26 −0 | 🟡&nbsp;`routeTree.gen.ts` |\n| `web/routes/` | +0 −2 | 🟡&nbsp;`__root.tsx` |\n| `web/routes/settings/` | +25 −0 |\n🟢&nbsp;`organization_.connect.lazy.tsx` |\n| `packages/core/src/libs/exceptions/` | +6 −0 |\n🟡&nbsp;`exception.codes.ts` |\n| `packages/core/src/libs/sync/` | +1 −2 | 🟡&nbsp;`sync-outbox.ts` |\n| `core/comment/commands/create-comment-thread/` | +4 −1 |\n🟡&nbsp;`create-comment-thread.command-handler.ts` |\n| `core/comment/commands/delete-comment/` | +2 −2 |\n🟡&nbsp;`delete-comment.command-handler.ts` |\n| `core/comment/commands/edit-comment/` | +2 −2 |\n🟡&nbsp;`edit-comment.command-handler.ts` |\n| `core/comment/commands/reopen-comment-thread/` | +1 −1 |\n🟡&nbsp;`reopen-comment-thread.command-handler.ts` |\n| `core/comment/commands/reply-to-comment-thread/` | +2 −2 |\n🟡&nbsp;`reply-to-comment-thread.command-handler.ts` |\n| `core/comment/commands/resolve-comment-thread/` | +2 −2 |\n🟡&nbsp;`resolve-comment-thread.command-handler.ts` |\n| `core/comment/` | +10 −1 | 🟡&nbsp;`comment.module.ts`\n🟡&nbsp;`comment.service.ts` |\n| `core/comment/database/comment-thread/` | +21 −17 |\n🟡&nbsp;`comment-thread.repository.ts` |\n| `core/comment/queries/list-comment-threads/` | +4 −1 |\n🟡&nbsp;`list-comment-threads.query-handler.ts` |\n| `core/comment/services/comment-author/` | +29 −6 |\n🟡&nbsp;`comment-author.service.ts` |\n| `core/comment/services/comment-outbox-queue/` | +5 −6 |\n🟡&nbsp;`comment-outbox-queue.service.ts` |\n| `core/comment/services/comment-outbox/` | +2 −35 |\n🟡&nbsp;`comment-outbox.service.ts` |\n| `core/comment/services/comment-relabel/` | +157 −0 |\n🟢&nbsp;`comment-relabel.service.ts` |\n| `core/comment/services/comment-resolution-outbox/` | +2 −7 |\n🟡&nbsp;`comment-resolution-outbox.service.ts` |\n| `core/comment/services/comment-thread-outbox/` | +2 −44 |\n🟡&nbsp;`comment-thread-outbox.service.ts` |\n| `core/config/` | +5 −0 | 🟡&nbsp;`config.service.ts` |\n| `core/conversation-upload/` | +5 −2 | 🟡&nbsp;`GLOSSARY.md`\n🟡&nbsp;`conversation-upload.module.ts` |\n| `core/conversation-upload/database/conversation-upload/` | +22 −0 |\n🟡&nbsp;`conversation-upload.repository.port.ts`\n🟡&nbsp;`conversation-upload.repository.ts` |\n| `core/flow/services/flow-catalog/` | +1 −1 |\n🟡&nbsp;`flow-catalog.service.ts` |\n| `core/notification/adapters/notifier/` | +1 −0 |\n🟡&nbsp;`notifier.port.ts` |\n| `core/notification/domain/services/notification-text/` | +2 −0 |\n🟡&nbsp;`notification-text.domain-service.ts` |\n| `core/notification/services/comment-notification/` | +2 −1 |\n🟡&nbsp;`comment-notification.service.ts` |\n| `core/organisation-plugin/adapters/organisation-plugin/` | +45 −2 |\n🟡&nbsp;`fake-organisation-plugin.adapter.ts`\n🟡&nbsp;`git-organisation-plugin.adapter.ts`\n🟡&nbsp;`organisation-plugin.port.ts` |\n| `core/organisation-plugin/` | +103 −35 |\n🟡&nbsp;`organisation-plugin.module.ts`\n🟡&nbsp;`organisation-plugin.service.ts` |\n| `core/organisation-plugin/services/plugin-refresh/` | +24 −4 |\n🟡&nbsp;`plugin-refresh.service.ts` |\n| `core/preference/commands/set-preference/` | +1 −0 |\n🟡&nbsp;`set-preference.command.ts` |\n| `core/preference/domain/preference/` | +21 −2 |\n🟡&nbsp;`preference.catalog.ts` |\n| `core/preference/` | +47 −6 | 🟡&nbsp;`preference.service.ts` |\n| `core/preference/queries/get-preferences/` | +4 −0 |\n🟡&nbsp;`get-preferences.query-handler.ts`\n🟡&nbsp;`get-preferences.response.dto.ts` |\n| `core/secret-store/adapters/secret-store/` | +1 −1 |\n🟡&nbsp;`secret-store.port.ts` |\n| `core/server/` | +15 −3 | 🟡&nbsp;`GLOSSARY.md`\n🟡&nbsp;`server.module.ts` |\n| `core/server/commands/accept-access-link/` | +10 −3 |\n🟡&nbsp;`accept-access-link.command-handler.ts`\n🟡&nbsp;`accept-access-link.command.ts`\n🟢&nbsp;`accept-access-link.response.dto.ts` |\n| `core/server/commands/check-server/` | +11 −3 |\n🟡&nbsp;`check-server.command-handler.ts`\n🟡&nbsp;`check-server.command.ts` |\n| `core/server/commands/connect-server/` | +10 −3 |\n🟡&nbsp;`connect-server.command-handler.ts`\n🟡&nbsp;`connect-server.command.ts`\n🟢&nbsp;`connect-server.response.dto.ts` |\n| `core/server/commands/create-invitation-link/` | +13 −5 |\n🟡&nbsp;`create-invitation-link.command-handler.ts`\n🟡&nbsp;`create-invitation-link.command.ts` |\n| `core/server/commands/create-reset-link/` | +2 −1 |\n🟡&nbsp;`create-reset-link.command-handler.ts`\n🟡&nbsp;`create-reset-link.command.ts` |\n| `core/server/commands/remove-member/` | +2 −1 |\n🟡&nbsp;`remove-member.command-handler.ts`\n🟡&nbsp;`remove-member.command.ts` |\n| `core/server/commands/rename-account/` | +2 −1 |\n🟡&nbsp;`rename-account.command-handler.ts`\n🟡&nbsp;`rename-account.command.ts` |\n| `core/server/commands/reset-member-password/` | +2 −1 |\n🟡&nbsp;`reset-member-password.command-handler.ts`\n🟡&nbsp;`reset-member-password.command.ts` |\n| `core/server/commands/revoke-access-link/` | +2 −1 |\n🟡&nbsp;`revoke-access-link.command-handler.ts`\n🟡&nbsp;`revoke-access-link.command.ts` |\n| `core/server/commands/sign-out-device/` | +2 −1 |\n🟡&nbsp;`sign-out-device.command-handler.ts`\n🟡&nbsp;`sign-out-device.command.ts` |\n| `core/server/domain/server/` | +43 −10 | 🟡&nbsp;`server-call.types.ts`\n🟡&nbsp;`server-checked.event.ts` 🟡&nbsp;`server-state-changed.event.ts`\n🟡&nbsp;`server.catalog.ts` 🟡&nbsp;`server.exceptions.ts`\n🟡&nbsp;`server.types.ts` |\n| `core/server/queries/get-server/` | +47 −29 |\n🟡&nbsp;`get-server.query-handler.ts` 🟡&nbsp;`get-server.response.dto.ts`\n|\n| `core/server/queries/list-devices/` | +13 −5 |\n🟡&nbsp;`list-devices.query-handler.ts` 🟡&nbsp;`list-devices.query.ts` |\n| `core/server/queries/list-members/` | +13 −5 |\n🟡&nbsp;`list-members.query-handler.ts` 🟡&nbsp;`list-members.query.ts` |\n| `core/server/services/access-link/` | +19 −18 |\n🟡&nbsp;`access-link.service.ts` 🟡&nbsp;`access-link.types.ts` |\n| `core/server/services/member/` | +83 −43 | 🟡&nbsp;`member.service.ts`\n🟡&nbsp;`member.types.ts` |\n| `core/server/services/server-calls/` | +266 −0 |\n🟢&nbsp;`server-calls.service.ts` |\n| `core/server/services/server-features/` | +11 −7 |\n🟡&nbsp;`server-features.service.ts` |\n| `core/session/` | +7 −2 | 🟡&nbsp;`GLOSSARY.md`\n🟡&nbsp;`session.service.ts` |\n| `core/session/domain/session/` | +6 −0 | 🟡&nbsp;`session.types.ts` |\n| `core/session/services/session-conversation/` | +16 −0 |\n🟡&nbsp;`session-conversation.service.ts` |\n| `core/shareable-document/` | +11 −2 | 🟡&nbsp;`GLOSSARY.md`\n🟡&nbsp;`shareable-document.module.ts`\n🟡&nbsp;`shareable-document.service.ts` |\n| `core/shareable-document/database/document/` | +6 −1 |\n🟡&nbsp;`document.repository.ts` |\n| `core/shareable-document/services/document-outbox/` | +8 −41 |\n🟡&nbsp;`document-outbox.service.ts` |\n| `core/shareable-document/services/document-relabel/` | +114 −0 |\n🟢&nbsp;`document-relabel.service.ts` |\n| `core/shareable-document/services/document-scan/` | +8 −2 |\n🟡&nbsp;`document-scan.service.ts` |\n| `core/shareable-document/services/document-sync-outboxes/` | +2 −4 |\n🟡&nbsp;`document-sync-outboxes.service.ts` |\n| `core/skill/` | +1 −1 | 🟡&nbsp;`skill.service.ts` |\n| `core/sync/` | +17 −11 | 🟡&nbsp;`GLOSSARY.md` 🟡&nbsp;`sync.module.ts`\n|\n| `core/sync/commands/disconnect/` | +13 −5 |\n🟡&nbsp;`disconnect.command-handler.ts` 🟡&nbsp;`disconnect.command.ts` |\n| `core/sync/commands/wake-sync/` | +21 −7 |\n🟡&nbsp;`wake-sync.command-handler.ts` 🟡&nbsp;`wake-sync.command.ts` |\n| `core/sync/database/sync-organisation/` | +46 −2 |\n🟡&nbsp;`sync-organisation.repository.port.ts`\n🟡&nbsp;`sync-organisation.repository.ts` |\n| `core/sync/domain/sync-organisation/` | +22 −0 |\n🟢&nbsp;`organisation-left.event.ts` 🟡&nbsp;`sync-organisation.types.ts`\n|\n| `core/sync/mappers/` | +2 −0 | 🟡&nbsp;`sync-organisation.mapper.ts` |\n| `core/sync/queries/get-sync-mode/` | +0 −26 |\n🔴&nbsp;`get-sync-mode.query-handler.ts` 🔴&nbsp;`get-sync-mode.query.ts`\n🔴&nbsp;`get-sync-mode.response.dto.ts` |\n| `core/sync/services/sync-engine/` | +9 −0 |\n🟡&nbsp;`sync-engine.types.ts` |\n| `core/sync/services/sync-outboxes/` | +2 −18 |\n🟡&nbsp;`sync-outboxes.service.ts` |\n| `core/sync/services/sync-poke/` | +87 −28 |\n🟡&nbsp;`sync-poke.service.ts` |\n| `core/sync/services/sync-progress/` | +4 −3 |\n🟡&nbsp;`sync-progress.service.ts` |\n| `core/sync/services/sync-pull/` | +4 −3 |\n🟡&nbsp;`sync-pull.service.ts` |\n| `core/sync/services/sync-restore/` | +9 −3 |\n🟡&nbsp;`sync-restore.service.ts` |\n| `core/sync/services/sync-session/` | +97 −66 |\n🟡&nbsp;`fake-sync-session.service.ts` 🟡&nbsp;`sync-session.service.ts`\n🟡&nbsp;`sync-session.types.ts` |\n| `core/sync/services/sync-status/` | +3 −2 |\n🟡&nbsp;`sync-status.service.ts` |\n| `core/task/` | +36 −0 | 🟡&nbsp;`GLOSSARY.md` 🟡&nbsp;`task.module.ts`\n🟡&nbsp;`task.service.ts` |\n| `core/task/commands/create-task/` | +1 −0 |\n🟡&nbsp;`create-task.command.ts` |\n| `core/task/commands/move-task-to-organisation/` | +26 −0 |\n🟢&nbsp;`move-task-to-organisation.command-handler.ts`\n🟢&nbsp;`move-task-to-organisation.command.ts` |\n| `core/task/database/task/` | +69 −3 | 🟡&nbsp;`task.repository.port.ts`\n🟡&nbsp;`task.repository.ts` |\n| `core/task/domain/task/` | +17 −0 |\n🟢&nbsp;`task-moved-to-organisation.event.ts` 🟡&nbsp;`task.exceptions.ts`\n|\n| `core/task/mappers/` | +6 −2 | 🟡&nbsp;`task.mapper.ts`\n🟡&nbsp;`task.response.dto.ts` |\n| `core/task/services/task-creation/` | +8 −3 |\n🟡&nbsp;`task-creation.service.ts` |\n| `core/task/services/task-list/` | +18 −5 |\n🟡&nbsp;`stored-task-list.service.ts` |\n| `core/task/services/task-outbox/` | +6 −39 |\n🟡&nbsp;`task-outbox.service.ts` |\n| `core/task/services/task-pick-up/` | +17 −1 |\n🟡&nbsp;`task-pick-up.service.ts` |\n| `core/team/commands/pick-up-member-task/` | +1 −3 |\n🟡&nbsp;`pick-up-member-task.command-handler.ts` |\n| `core/team/database/member-document-copy/` | +10 −0 |\n🟡&nbsp;`member-document-copy.repository.port.ts`\n🟡&nbsp;`member-document-copy.repository.ts` |\n| `core/team/database/member-task/` | +15 −0 |\n🟡&nbsp;`member-task.repository.port.ts`\n🟡&nbsp;`member-task.repository.ts` |\n| `core/team/services/board-events/` | +18 −1 |\n🟡&nbsp;`board-events.service.ts` |\n| `core/team/services/board/` | +13 −4 | 🟡&nbsp;`board.service.ts`\n🟡&nbsp;`stored-board.service.ts` |\n| `core/team/services/member-document-copy/` | +10 −0 |\n🟡&nbsp;`member-document-copy.service.ts` |\n| `core/team/services/member-document/` | +7 −1 |\n🟡&nbsp;`server-member-document-source.service.ts` |\n| `core/team/services/picked-up-state/` | +1 −3 |\n🟡&nbsp;`picked-up-state.service.ts` |\n| `core/team/` | +9 −0 | 🟡&nbsp;`team.module.ts`\n🟡&nbsp;`team.service.ts` |\n| `packages/core/src/test-utils/` | +0 −8 |\n🟡&nbsp;`sync-outbox-implementations.ts` |\n| `packages/db/src/sqlite/migrations/` | +44 −0 |\n🟢&nbsp;`0048-drop-sync-organisation-one-attached.ts`\n🟢&nbsp;`0049-current-organisation-from-attached.ts` |\n| `packages/db/src/sqlite/` | +6 −0 | 🟡&nbsp;`sqlite.migrations.ts` |\n| `packages/db/src/sqlite/tables/` | +2 −0 |\n🟡&nbsp;`sync-organisation.table.ts` |\n| `packages/host/src/` | +5 −3 | 🟡&nbsp;`main.ts` |\n| `packages/host/src/rpc/` | +28 −19 | 🟡&nbsp;`host.router.ts`\n🟡&nbsp;`sync.router.ts` |\n| `packages/host/src/rpc/mappers/` | +86 −49 |\n🟡&nbsp;`preference.mapper.ts` 🟡&nbsp;`server.mapper.ts`\n🟡&nbsp;`sync.mapper.ts` 🟡&nbsp;`task.mapper.ts` |\n| `packages/sdk/src/` | +41 −10 | 🟡&nbsp;`exception-codes.ts`\n🟡&nbsp;`index.ts` 🟡&nbsp;`notification.contract.ts`\n🟡&nbsp;`preference.contract.ts` 🟡&nbsp;`sync.contract.ts`\n🟡&nbsp;`task.contract.ts` |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Move to an organisation** (`task/domain/task/task.aggregate.ts`) | —\n| `moveToOrganisation({ to, attached, at })`: a Personal task only,\notherwise `TaskNotPersonalException` |\n| Task moved to an organisation\n(`task/domain/task/task-moved-to-organisation.event.ts`) | — | Emitted\non a move. Comments, documents and conversation copies follow the task.\n|\n| **Sync organisation**\n(`sync/domain/sync-organisation/sync-organisation.aggregate.ts`) | At\nmost one attached (`sync_organisation_one_attached_uidx`). Attaching\nrestamps every task. | Any number attached. Attaching never restamps.\n`leave(at)` detaches it and marks it **Leaving**. |\n| Organisation left\n(`sync/domain/sync-organisation/organisation-left.event.ts`) | — |\nEmitted once a **Leave** finishes. Conversation upload and the\norganisation plugin clean up what they held for it. |\n| Server session (`server/domain/server/server.types.ts`) | One session\n(`server-session` secret) | One session per orgId (`server-sessions`\nsecret, migrated) |\n| **Current organisation**\n(`preference/domain/preference/preference.catalog.ts`) | — | The\n`currentOrganisation` preference, where `null` is **Personal** |\n\n```mermaid\nstateDiagram-v2\n    [*] --> Personal: created in Personal\n    [*] --> InOrg: created in an org\n    Personal --> InOrg: Move to\n    InOrg --> Personal: Disconnect (mine)\n    InOrg --> [*]: Disconnect (others')\n```\n\n## Glossary\n\n- **Current organisation** (`server/GLOSSARY.md`): The space the screen\nshows, one connected **Organisation** or **Personal**, to which a new\ntask belongs (ADR-0165). | New: not on `origin/main`.\n- **Personal** (`server/GLOSSARY.md`): The space of the tasks that\nbelong to no **Organisation**, always there whether connected or not:\nthey stay on this device and never go up to a server. | It replaces\n\"solo\" for a space. On `origin/main` the word only appears as **Personal\nflow** and **Personal skill** (where a file comes from), and the\ndefinition sets the two apart.\n- **Disconnect** (`server/GLOSSARY.md`): Ending, at the user's request,\nthis device's session with one organisation, while the other\norganisations stay connected. | Already the term of the UI and of\nADR-0095 and ADR-0096. It is now per organisation, and \"leave\" is no\nlonger listed under _Avoid_.\n- **Leave** (`sync/GLOSSARY.md`): Removing from this device what it held\nfor one organisation whose session ended: my tasks, comments and\ndocuments of it go back to **Personal**, and what waited for its server\nand what its other members shared are deleted. | New. The issue says\n\"Leaving an organisation\", and the code uses `SyncLeaveService`,\n`leaveOrganisation` and `OrganisationLeftEvent`.\n- **Leaving** (`sync/GLOSSARY.md`): A **Sync organisation** whose\n**Leave** has started and not finished, which is never attached again. |\nNew, as the `leaving_at` column.\n- **Move to an organisation** (`task/GLOSSARY.md`): The one-way change\nof a Personal task of mine, not picked up, into a task of one connected\norganisation, keeping its id, threads, comments and documents. | New. It\nis set apart from **Move**, the reordering of a task within a\n**Section**.\n- **Sync mode** (`sync/GLOSSARY.md`): removed. The app is no longer\neither solo or connected: Personal and the organisations exist side by\nside.\n- **First upload**, **Announcement** and **Inventory**\n(`sync/GLOSSARY.md`) are redefined. The first upload sends only one\norganisation's own tasks, never Personal work. The announcement is the\ncounts the host answers, which no screen shows any more.\n\n## Technical decisions\n\n- **One server session per organisation, in a `server-sessions` keychain\nsecret** migrated from `server-session`, so `ServerService` is a\nregistry keyed by orgId. *Set aside*: one secret per organisation, which\nmeans more keychain entries and more prompts on macOS.\n- **One sync runner per organisation**, each with its own coalesced run,\npoke socket, retry and status. The shown organisation syncs first. *Set\naside*: one runner that loops over organisations, where a slow server\nwould hold up the others.\n- **The outboxes keep one row per organisation.** The\n`sync_organisation_one_attached_uidx` index is dropped (migration 0048),\nand attaching no longer restamps (`SyncOutbox.restamp`,\n`GetSyncModeQuery` and `sync.mode` are removed). *Set aside*: one outbox\nper organisation, which would mean new tables in every writing module.\n- **The current organisation is a host preference,\n`currentOrganisation`** (null is Personal). It is written\noptimistically, like `lastRepo`, and seeded from the attached row by\nmigration 0049. The last task opened is remembered per space. *Set\naside*: keeping it in the web state only, which would not reopen on the\nlast space after a relaunch.\n- **The write identity is per organisation.** It lives in the preference\nmodule's `organisationIdentities` map, not in `sync_organisation`,\nbecause `module-imports-only-its-tables` forbids the read. Comments,\ndocuments and conversation copies follow `TaskService.ownerOf(taskId)`.\n- **Move to an organisation goes from Personal to an organisation\nonly.** It is refused for a picked-up task. It keeps the ids and\nrelabels comments and documents in `CommentRelabelService` and\n`DocumentRelabelService`, because the persistence lint only lets a\nrepository return an entity. In the page it is optimistic, with a \"Moved\nto {organisation}\" toast that has an Open action.\n- **Disconnect is durable.** `SyncLeaveService` first marks the rows\nLeaving (`leaving_at`, migration 0050, kept by `coalesce` on upsert). It\nthen drops the session, the runner and the outboxes without sending\nthem, gives my tasks, comments and documents back to Personal, and asks\ntask, comment, shareable-document and team to `leaveOrganisation`.\nConversation upload and the organisation plugin react to\n`OrganisationLeftEvent`. A leave interrupted by a quit resumes at start.\nA picked-up task of a left organisation keeps its worktree on disk. *Set\naside*: a one-shot purge, which a quit in the middle would leave half\ndone.\n- **Joining no longer takes my tasks.** Tasks created before connecting\nstay in Personal until moved. The e2e specs that created tasks before\nconnecting and expected them shared now connect first, or move the task.\n- **The Connect and Join screens no longer show the announcement**\n(\"Connecting shares what is already on this device\"), because it is no\nlonger true. The host plumbing (`sync.announcement`,\n`SyncAnnouncementService`) stays without a reader, because removing it\nreaches about 15 more files and ADR-0095. *Set aside*: removing it in\nthis PR.\n- **Conversation upload runs once per organisation, each in its own\ntry/catch**, so one failing server does not stop the others. A moved\ntask's earlier conversations are uploaded to its new organisation.\nPersonal conversations never go up.\n- **Notifications carry an orgId** for comment notifications, and\nopening one switches space first. Session notifications are always\nlocal.\n- **The switcher is a `DropdownMenu` in the sidebar footer.** It shows a\ndot on another space where a session waits or a comment is unread. Join\nopens `/settings/organization/connect`, which reuses `ConnectForm`. ⌘K\nhas a \"Switch to\" source, shown on search only.\n- **The shared `DropdownMenuContent` ignores an outside pointer-down on\nits own trigger.** Without it, reopening a Radix menu during its closing\nanimation closed it again at once. Radix's Popover does the same.\n- **User-facing copy says \"organization\"** (US), as the rest of the UI\ndoes. Code identifiers keep \"organisation\".\n- **ADR-0165 partly replaces ADR-0096, ADR-0033 and ADR-0162.** Those\nstay `accepted` and unedited, as `docs/agents/domain.md` asks for a\npartial replacement.\n- **Frictions (#51) are out of scope.** They do not exist in the code\nyet, and will follow `ownerOf(taskId)` when they arrive.\n\n## Checklist\n\n- [x] `pnpm check` passes. `bundled-zip.spec.ts` timed out once under\nload and passes alone.\n- [x] `pnpm test:integration` and `pnpm test:e2e:all` pass. The only\nfailures are `artifact-capture.spec.ts:92` and `:126` and\n`missing-worktree.spec.ts:279` and `:326`, which also fail on\n`origin/main`, and `sidebar.spec.ts:214`, which passes alone.\n- [x] The docs this change makes wrong are updated: ADR-0165, and the\nserver, sync, task, session, shareable-document and conversation-upload\nglossaries, plus `GLOSSARY-MAP.md`.\n- [ ] Not checked: no e2e covers \"sessions keep running in another\norganisation\" or \"a system notification opens the right organisation\".\nComponent tests only.\n- [ ] Not checked: the migration of the `server-session` secret to\n`server-sessions` on a real keychain from an existing install. Unit\ntests only.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-09T03:46:31+01:00",
+          "tree_id": "d423d09a1a536f4acdaade09bc062bdc5da72a45",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/438213abd4346b2006662bd16d4dbfdb6bb4ead4"
+        },
+        "date": 1796785577318,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20943,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 303790,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 15.100000000034925,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 745,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 646.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 13,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 78,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 593.6999999999534,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.451624999999979,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 2158.2834159999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 1318.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 290,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 424.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 51.381750000000466,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 7.177,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.217708000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6629169999999931,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.8230419999999867,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.37616599999998357,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.605583999999993,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2650830000000042,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.6927090000000078,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.23383300000000418,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8807909999999879,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 4.380499999999984,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.1869999999999834,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.5251670000000104,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.444874999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.9568749999999966,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 4.383250000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.6478329999999914,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.2888749999999902,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 62.59083300000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 124,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 50,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 119,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 515.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 243.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 103.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 63.700000000186265,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 50.20000000006985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 9,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 115,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 244.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.140740000000009,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 285.705078125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 25.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 5.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 6.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 43.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 924,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 1764,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 855.0072090000003,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
