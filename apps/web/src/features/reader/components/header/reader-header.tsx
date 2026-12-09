@@ -38,7 +38,10 @@ export function ReaderHeader({
   more,
 }: ReaderHeaderProps) {
   return (
-    <div className="@container flex h-10 shrink-0 items-center gap-2 border-b pr-2 pl-4">
+    <div
+      data-slot="reader-header"
+      className="@container flex h-header-row shrink-0 items-center gap-2 border-b pr-2 pl-4"
+    >
       {lines !== null && <LinesChip lines={lines} onClear={onClearLines} />}
       {origin}
       <div className="flex min-w-0 flex-1 items-center gap-2 text-note-muted">

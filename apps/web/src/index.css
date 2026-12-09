@@ -184,6 +184,7 @@
   --color-document-html: var(--document-html);
 
   --spacing-notice: 14vh;
+  --spacing-header-row: calc(var(--spacing) * 10);
   --spacing-reader-column: 680px;
   --spacing-toc-rail: 36px;
   --spacing-toc-popover: 248px;
