@@ -23,6 +23,7 @@ export const SERVER_ERROR_CODES = {
   CONVERSATIONS_TOO_LARGE: "CONVERSATIONS.TOO_LARGE",
   CONVERSATIONS_CONFLICT: "CONVERSATIONS.CONFLICT",
   CONVERSATIONS_STORE_FULL: "CONVERSATIONS.STORE_FULL",
+  SKILL_USES_PERSONAL: "SKILL_USES.PERSONAL",
 } as const;
 
 export type ServerErrorCode =
@@ -160,6 +161,13 @@ export const conversationChunkErrors = {
   [SERVER_ERROR_CODES.CONVERSATIONS_STORE_FULL]: {
     status: 507,
     message: "The server keeps no more conversations: its cap is reached.",
+  },
+} as const;
+
+export const skillUsesErrors = {
+  [SERVER_ERROR_CODES.SKILL_USES_PERSONAL]: {
+    status: 400,
+    message: "A personal skill use never leaves its device.",
   },
 } as const;
 

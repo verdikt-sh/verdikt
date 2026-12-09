@@ -4,7 +4,7 @@ import {
   Injectable,
   type OnApplicationBootstrap,
 } from "@nestjs/common";
-import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { EventBus, EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
 import { RetryOnce } from "@repo/core/libs/async/retry-once";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
@@ -34,13 +34,13 @@ import {
   type SyncPushPage,
   SyncPushPageDomainService,
 } from "@repo/core/modules/sync/domain/services/sync-push-page/sync-push-page.domain-service";
+import { SyncOrganisationAttachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation-attached.event";
 import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import {
   nextUploadPhase,
+  sentIn,
   SYNC_UPLOAD_PHASES,
-  type SyncUploadPhase,
   type SyncUploadPosition,
-  type SyncUploadTotals,
 } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
 import type {
   Carried,
@@ -68,13 +68,6 @@ function refusedIds(rows: readonly SyncRow[], pushed: Pushed | null): string[] {
   return rows
     .filter((_row, index) => pushed?.outcomes[index] === "refused")
     .map(({ id }) => id);
-}
-
-function sentIn(phase: SyncUploadPhase, counted: number): SyncUploadTotals {
-  return {
-    tasks: phase === "tasks" ? counted : 0,
-    documents: phase === "markdown" || phase === "html" ? counted : 0,
-  };
 }
 
 const BUSY_RETRY = { unsaidMs: 5_000, ceilingMs: 120_000 };
@@ -116,6 +109,7 @@ export class SyncEngineService
     private readonly pages: SyncPushPageDomainService,
     private readonly pokes: SyncPokeService,
     private readonly pulls: SyncPullService,
+    private readonly events: EventBus,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });
@@ -494,6 +488,7 @@ export class SyncEngineService
     });
     organisation.restamped(this.clock.now(), total);
     await this.saved(organisation);
+    this.events.publish(new SyncOrganisationAttachedEvent());
     return organisation;
   }
 }

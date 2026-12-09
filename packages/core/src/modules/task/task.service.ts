@@ -16,6 +16,7 @@ import {
 import type {
   TaskAggregate,
   TaskArchive,
+  TaskOwnership,
 } from "@repo/core/modules/task/domain/task/task.aggregate";
 import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
@@ -41,7 +42,7 @@ export type { CreateTaskProps } from "@repo/core/modules/task/commands/create-ta
 
 export type { CreateTaskOptions, MemberTaskState, PickedUpTask, PickUpInput };
 
-export type { TaskArchive, TaskResponseDto, TaskState };
+export type { TaskArchive, TaskOwnership, TaskResponseDto, TaskState };
 
 export interface RemoteTaskRows {
   orgId: string;
@@ -204,6 +205,11 @@ export class TaskService implements OnApplicationBootstrap {
 
   public async titleOf(taskId: string): Promise<string | null> {
     return (await this.tasks.getById(taskId))?.title ?? null;
+  }
+
+  public async ownershipOf(taskId: string): Promise<TaskOwnership | null> {
+    const task = await this.tasks.getById(taskId);
+    return task === null ? null : { orgId: task.orgId, owner: task.owner };
   }
 
   public async shareable(): Promise<ShareableTask[]> {

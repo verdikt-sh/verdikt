@@ -22,6 +22,7 @@ import type {
   Flow,
   FlowChoices,
   FlowLaunch,
+  FlowLevel,
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
@@ -42,6 +43,7 @@ export type {
   Flow,
   FlowChoices,
   FlowLaunch,
+  FlowLevel,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 
 export interface FlowRunStepView {
@@ -57,6 +59,14 @@ export interface FlowRunView {
   stepIndex: number;
   done: boolean;
   nextSessionId: string | null;
+}
+
+export interface FlowStepOf {
+  flow: string;
+  level: FlowLevel;
+  run: string;
+  step: number;
+  skill: string;
 }
 
 export interface ExpandInput {
@@ -187,6 +197,23 @@ export class FlowService implements OnApplicationBootstrap {
   public async run(sessionId: string): Promise<FlowRunView | null> {
     const run = await this.runs.getById(sessionId);
     return run === null ? null : this.viewOf(run);
+  }
+
+  public async stepOf(
+    sessionId: string,
+    stepIndex: number,
+  ): Promise<FlowStepOf | null> {
+    const run = await this.runs.getById(sessionId);
+    const step = run?.snapshot.steps[stepIndex] ?? null;
+    return run === null || step === null
+      ? null
+      : {
+          flow: run.snapshot.name,
+          level: run.ref.level,
+          run: run.sessionId,
+          step: stepIndex,
+          skill: step.skill,
+        };
   }
 
   public next({ sessionId, fromStep }: NextStepInput): Promise<FlowRunView> {

@@ -1,0 +1,184 @@
+import {
+  SkillCallDomainService,
+  type StepPrompt,
+} from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
+import type { SkillCallFacts } from "@repo/core/modules/session/domain/session/session.types";
+import { describe, expect, it } from "vitest";
+
+const rule = new SkillCallDomainService();
+
+const STEP_PROMPT = "a14ae62f-be25-4519-bf91-505f279f60ca";
+const LATER_PROMPT = "7486d141-b3ee-4f50-8d09-ef94310dcf6a";
+const NO_STEP: StepPrompt = { pending: false, promptId: null };
+
+function typed(
+  commandName: string,
+  more: Partial<SkillCallFacts> = {},
+): SkillCallFacts {
+  return {
+    expansionType: "slash_command",
+    commandName,
+    commandSource: "projectSettings",
+    toolSkill: null,
+    ...more,
+  };
+}
+
+function used(skill: string): SkillCallFacts {
+  return {
+    expansionType: null,
+    commandName: null,
+    commandSource: null,
+    toolSkill: skill,
+  };
+}
+
+describe("SkillCallDomainService", () => {
+  describe("which skill a report calls, and who called it", () => {
+    it("gives a skill the person typed to the person", () => {
+      expect(
+        rule.callOf({
+          event: "UserPromptExpansion",
+          promptId: LATER_PROMPT,
+          skillCall: typed("zebra-note"),
+          step: NO_STEP,
+        }),
+      ).toEqual({ skill: "zebra-note", caller: "person" });
+    });
+
+    it("keeps the name a plugin skill was called with", () => {
+      expect(
+        rule.callOf({
+          event: "UserPromptExpansion",
+          promptId: LATER_PROMPT,
+          skillCall: typed("zp:okapi", { commandSource: "plugin" }),
+          step: NO_STEP,
+        }),
+      ).toEqual({ skill: "zp:okapi", caller: "person" });
+    });
+
+    it("gives the skill of a step's own prompt to the flow", () => {
+      expect(
+        rule.callOf({
+          event: "UserPromptExpansion",
+          promptId: STEP_PROMPT,
+          skillCall: typed("review"),
+          step: { pending: false, promptId: STEP_PROMPT },
+        }),
+      ).toEqual({ skill: "review", caller: "flow" });
+    });
+
+    it("gives the skill of a step's prompt to the flow when its submit was not heard", () => {
+      expect(
+        rule.callOf({
+          event: "UserPromptExpansion",
+          promptId: STEP_PROMPT,
+          skillCall: typed("review"),
+          step: { pending: true, promptId: null },
+        }),
+      ).toEqual({ skill: "review", caller: "flow" });
+    });
+
+    it("gives a skill the person types later in a step to the person", () => {
+      expect(
+        rule.callOf({
+          event: "UserPromptExpansion",
+          promptId: LATER_PROMPT,
+          skillCall: typed("review"),
+          step: { pending: false, promptId: STEP_PROMPT },
+        }),
+      ).toEqual({ skill: "review", caller: "person" });
+    });
+
+    it("gives a skill the agent called through the Skill tool to the agent, even in a step", () => {
+      expect(
+        rule.callOf({
+          event: "PreToolUse",
+          promptId: STEP_PROMPT,
+          skillCall: used("zebra-note"),
+          step: { pending: true, promptId: null },
+        }),
+      ).toEqual({ skill: "zebra-note", caller: "agent" });
+    });
+
+    it.each([
+      {
+        kind: "a built-in command",
+        event: "UserPromptExpansion",
+        skillCall: typed("model", { commandSource: "builtin" }),
+      },
+      {
+        kind: "an expansion that is not a slash command",
+        event: "UserPromptExpansion",
+        skillCall: typed("zebra-note", { expansionType: "mcp_prompt" }),
+      },
+      {
+        kind: "an expansion with no name",
+        event: "UserPromptExpansion",
+        skillCall: typed(""),
+      },
+      {
+        kind: "a Skill tool with no skill",
+        event: "PreToolUse",
+        skillCall: used(""),
+      },
+      {
+        kind: "the Skill tool after it ran",
+        event: "PostToolUse",
+        skillCall: used("zebra-note"),
+      },
+      { kind: "a report with no skill", event: "PreToolUse", skillCall: null },
+    ])("calls no skill on $kind", ({ event, skillCall }) => {
+      expect(
+        rule.callOf({
+          event,
+          promptId: LATER_PROMPT,
+          skillCall,
+          step: NO_STEP,
+        }),
+      ).toBeNull();
+    });
+  });
+
+  describe("the step's prompt", () => {
+    it("is the first prompt submitted to a step's claude, and only that one", () => {
+      const pending: StepPrompt = { pending: true, promptId: null };
+
+      const sent = rule.stepPromptAfter({
+        event: "UserPromptSubmit",
+        promptId: STEP_PROMPT,
+        step: pending,
+      });
+      const later = rule.stepPromptAfter({
+        event: "UserPromptSubmit",
+        promptId: LATER_PROMPT,
+        step: sent,
+      });
+
+      expect(sent).toEqual({ pending: false, promptId: STEP_PROMPT });
+      expect(later).toEqual(sent);
+    });
+
+    it("waits for a submit, whatever reports come before it", () => {
+      const pending: StepPrompt = { pending: true, promptId: null };
+
+      expect(
+        rule.stepPromptAfter({
+          event: "PreToolUse",
+          promptId: null,
+          step: pending,
+        }),
+      ).toEqual(pending);
+    });
+
+    it("is consumed by the step's skill when its submit was not heard", () => {
+      expect(
+        rule.stepPromptAfter({
+          event: "UserPromptExpansion",
+          promptId: STEP_PROMPT,
+          step: { pending: true, promptId: null },
+        }),
+      ).toEqual({ pending: false, promptId: STEP_PROMPT });
+    });
+  });
+});

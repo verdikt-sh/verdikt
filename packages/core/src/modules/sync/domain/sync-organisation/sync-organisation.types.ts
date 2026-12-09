@@ -20,6 +20,16 @@ export function nextUploadPhase(
   return SYNC_UPLOAD_PHASES[SYNC_UPLOAD_PHASES.indexOf(phase) + 1] ?? null;
 }
 
+export function sentIn(
+  phase: SyncUploadPhase,
+  counted: number,
+): SyncUploadTotals {
+  return {
+    tasks: phase === "tasks" ? counted : 0,
+    documents: phase === "markdown" || phase === "html" ? counted : 0,
+  };
+}
+
 export interface SyncUploadAfter {
   updatedAt: Date;
   id: string;

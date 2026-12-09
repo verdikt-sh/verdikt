@@ -12,6 +12,7 @@ import {
   type DirectoryMember,
   type DocumentContent,
   type DocumentUpload,
+  type SharedSkillUse,
   type LoadHourUpload,
   type PokeListener,
   type PokeWatch,
@@ -27,10 +28,11 @@ import {
   type SessionKey,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerOriginVO } from "@repo/core/modules/server/domain/server-origin/server-origin.vo";
-import type {
-  ConnectInput,
-  OriginCall,
-  Turn,
+import {
+  type ConnectInput,
+  keyOf,
+  type OriginCall,
+  type Turn,
 } from "@repo/core/modules/server/domain/server/server-call.types";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
@@ -51,6 +53,7 @@ import type {
 } from "@repo/core/modules/server/domain/server/server.types";
 import { CompatibilityDomainService } from "@repo/core/modules/server/domain/services/compatibility/compatibility.domain-service";
 import {
+  APPEND_SKILL_USES_REFUSALS,
   CONVERSATION_CHUNK_REFUSALS,
   PUT_DOCUMENT_REFUSALS,
   READ_DOCUMENT_REFUSALS,
@@ -65,10 +68,6 @@ import { SessionSecretService } from "@repo/core/modules/server/services/session
 export type { Device, ServerIncompatibility, ServerLink, ServerSession };
 
 export type { Refusals, SentConversationChunk };
-
-function keyOf({ origin, token }: ServerSession): SessionKey {
-  return { origin, token };
-}
 
 @Injectable()
 export class ServerService {
@@ -93,9 +92,7 @@ export class ServerService {
   ) {}
 
   public async current(): Promise<ServerSession | null> {
-    if (this.session !== null) {
-      return this.session;
-    }
+    if (this.session !== null) return this.session;
     const generation = this.generation;
     const read = await this.kept.read();
     if (generation !== this.generation) return this.session;
@@ -147,9 +144,7 @@ export class ServerService {
   }
 
   public check(): Promise<void> {
-    if (this.checking !== null) {
-      return this.checking;
-    }
+    if (this.checking !== null) return this.checking;
     const checking: Promise<void> = this.runCheck().finally(() => {
       if (this.checking === checking) {
         this.checking = null;
@@ -209,6 +204,13 @@ export class ServerService {
     rows: readonly LoadHourUpload[],
   ): Promise<{ stored: number }> {
     return this.call((session) => this.api.putLoadHours(session, rows), {});
+  }
+
+  public appendSkillUses(
+    uses: readonly SharedSkillUse[],
+  ): Promise<{ stored: number; unfit: readonly string[] }> {
+    const send = (key: SessionKey) => this.api.appendSkillUses(key, uses);
+    return this.call(send, APPEND_SKILL_USES_REFUSALS);
   }
 
   public async watchPokes(listener: PokeListener): Promise<PokeWatch | null> {
@@ -443,9 +445,7 @@ export class ServerService {
     this.generation += 1;
     await this.kept.forget();
     const dropped = this.session;
-    if (dropped !== null) {
-      this.forgetSession();
-    }
+    if (dropped !== null) this.forgetSession();
     return dropped;
   }
 

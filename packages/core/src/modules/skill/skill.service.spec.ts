@@ -1,9 +1,14 @@
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
-import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
+import {
+  PLUGIN_CLONE,
+  PLUGIN_REPOSITORY,
+} from "@repo/core/test-utils/organisation-plugin-testing";
 import {
   bootSkills,
+  enableClaudePlugins,
   IN_MEMORY_HOME,
+  installClaudePlugins,
   SKILL_BED_ROOT,
   type SkillBed,
 } from "@repo/core/test-utils/skill-testing";
@@ -86,6 +91,123 @@ describe("SkillService", () => {
     await expect(
       bed.module.get(SkillService).list(bed.repoId),
     ).resolves.toEqual([]);
+  });
+
+  describe("the level of a skill called by name", () => {
+    it("tells a project skill, a personal one, which wins a shared name, and one it does not know", async () => {
+      bed = await bootSkills({ plugin: { namespace: "northwind" } });
+      bed.disk.put(`${SKILL_BED_ROOT}/.claude/skills`, [
+        { folder: "deploy", text: "" },
+        { folder: "tdd", text: "" },
+      ]);
+      bed.disk.put(`${IN_MEMORY_HOME}/.claude/skills`, [
+        { folder: "tdd", text: "" },
+      ]);
+      const skills = bed.module.get(SkillService);
+
+      await expect(skills.levelOf(bed.repoId, "deploy")).resolves.toBe(
+        "project",
+      );
+      await expect(skills.levelOf(bed.repoId, "tdd")).resolves.toBe("personal");
+      await expect(skills.levelOf(bed.repoId, "unknown")).resolves.toBe(
+        "personal",
+      );
+      await expect(skills.levelOf(null, "deploy")).resolves.toBe("personal");
+    });
+
+    it("gives a skill under the organisation plugin's namespace the organisation level, and another plugin's the personal one", async () => {
+      bed = await bootSkills({ plugin: { namespace: "northwind" } });
+      const skills = bed.module.get(SkillService);
+
+      await expect(
+        skills.levelOf(bed.repoId, "northwind:review"),
+      ).resolves.toBe("organisation");
+      await expect(skills.levelOf(bed.repoId, "zp:okapi")).resolves.toBe(
+        "personal",
+      );
+    });
+
+    it("reads the installed plugins and the ones the repo enables", async () => {
+      bed = await bootSkills({ plugin: { namespace: "northwind" } });
+      bed.disk.put(`${PLUGIN_CLONE}/skills`, [{ folder: "review", text: "" }]);
+      installClaudePlugins(bed.claudePlugins, {
+        plugins: [
+          {
+            key: "nw-tools@northwind",
+            name: "northwind-tools",
+            githubRepository: PLUGIN_REPOSITORY.toUpperCase(),
+            skills: ["release"],
+          },
+          {
+            key: "lab@local",
+            name: "lab",
+            githubRepository: null,
+            skills: ["probe", "review"],
+          },
+          {
+            key: "zp@zoo",
+            name: "zp",
+            githubRepository: "zoo/plugins",
+            skills: ["okapi"],
+          },
+        ],
+      });
+      enableClaudePlugins(bed.claudePlugins, {
+        repoRoot: SKILL_BED_ROOT,
+        keys: ["lab@local"],
+      });
+      const skills = bed.module.get(SkillService);
+
+      await expect(
+        skills.levelOf(bed.repoId, "northwind-tools:release"),
+      ).resolves.toBe("organisation");
+      await expect(skills.levelOf(bed.repoId, "release")).resolves.toBe(
+        "organisation",
+      );
+      await expect(skills.levelOf(bed.repoId, "lab:probe")).resolves.toBe(
+        "project",
+      );
+      await expect(skills.levelOf(bed.repoId, "probe")).resolves.toBe(
+        "project",
+      );
+      await expect(skills.levelOf(null, "probe")).resolves.toBe("personal");
+      await expect(skills.levelOf(bed.repoId, "review")).resolves.toBe(
+        "personal",
+      );
+      await expect(skills.levelOf(bed.repoId, "okapi")).resolves.toBe(
+        "personal",
+      );
+    });
+
+    it("reads the installed plugins under the folder CLAUDE_CONFIG_DIR names", async () => {
+      bed = await bootSkills({
+        plugin: { namespace: "northwind" },
+        launchEnv: { CLAUDE_CONFIG_DIR: "/elsewhere/claude" },
+      });
+      installClaudePlugins(bed.claudePlugins, {
+        configFolder: "/elsewhere/claude",
+        plugins: [
+          {
+            key: "nw-tools@northwind",
+            name: "northwind-tools",
+            githubRepository: PLUGIN_REPOSITORY,
+            skills: ["release"],
+          },
+        ],
+      });
+
+      await expect(
+        bed.module.get(SkillService).levelOf(bed.repoId, "release"),
+      ).resolves.toBe("organisation");
+    });
+
+    it("gives every plugin skill the personal level while the organisation plugin is not cloned", async () => {
+      bed = await bootSkills();
+
+      await expect(
+        bed.module.get(SkillService).levelOf(bed.repoId, "northwind:review"),
+      ).resolves.toBe("personal");
+    });
   });
 
   it("says a repo it does not know is gone", async () => {

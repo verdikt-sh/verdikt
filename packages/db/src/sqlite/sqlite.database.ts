@@ -121,6 +121,10 @@ import {
   type SessionTable,
 } from "@repo/db/sqlite/tables/session.table";
 import {
+  SKILL_USE_UPLOAD_COLUMNS,
+  type SkillUseUploadTable,
+} from "@repo/db/sqlite/tables/skill-use-upload.table";
+import {
   SYNC_ORGANISATION_COLUMNS,
   type SyncOrganisationTable,
 } from "@repo/db/sqlite/tables/sync-organisation.table";
@@ -188,6 +192,7 @@ export interface HostTables {
   load_hour: LoadHourTable;
   load_annotation: LoadAnnotationTable;
   load_upload: LoadUploadTable;
+  skill_use_upload: SkillUseUploadTable;
 }
 
 export type SqliteDatabase = SyncedDatabase & HostTables;
@@ -231,4 +236,5 @@ export const SQLITE_COLUMNS = {
   load_hour: LOAD_HOUR_COLUMNS,
   load_annotation: LOAD_ANNOTATION_COLUMNS,
   load_upload: LOAD_UPLOAD_COLUMNS,
+  skill_use_upload: SKILL_USE_UPLOAD_COLUMNS,
 } as const satisfies DatabaseColumns<SqliteDatabase>;

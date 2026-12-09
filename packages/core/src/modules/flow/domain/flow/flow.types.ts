@@ -2,10 +2,14 @@ import type {
   SessionEffort,
   SessionPermissionMode,
 } from "@repo/core/modules/session/session.service";
+import {
+  SKILL_LEVELS,
+  type SkillLevel,
+} from "@repo/core/modules/skill/skill.service";
 
-export const FLOW_LEVELS = ["organisation", "project", "personal"] as const;
+export const FLOW_LEVELS = SKILL_LEVELS;
 
-export type FlowLevel = (typeof FLOW_LEVELS)[number];
+export type FlowLevel = SkillLevel;
 
 export const TRANSITIONS = ["waits", "goes-on"] as const;
 

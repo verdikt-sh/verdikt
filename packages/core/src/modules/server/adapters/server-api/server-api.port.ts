@@ -211,6 +211,28 @@ export type LoadHourUpload = {
 
 export type LoadHoursStored = { stored: number };
 
+export type SharedSkillUse = {
+  id: string;
+  at: string;
+  skill: string;
+  level: string;
+  caller: string;
+  flow: string | null;
+  flowLevel: string | null;
+  flowRun: string | null;
+  flowStep: number | null;
+  repo: string | null;
+  task: string;
+  session: string;
+  conversation: string | null;
+  model: string | null;
+  effort: string | null;
+};
+
+export type AppendedSkillUses = { stored: number; unfit: readonly string[] };
+
+export type AppendSkillUsesRefusal = "invalid";
+
 export type PokeClosure = "signed-out" | "refused" | "lost" | "unreachable";
 
 export interface PokeListener {
@@ -298,4 +320,8 @@ export interface ServerApiPort {
     session: SessionKey,
     rows: readonly LoadHourUpload[],
   ): Promise<ServerAnswer<LoadHoursStored>>;
+  appendSkillUses(
+    session: SessionKey,
+    uses: readonly SharedSkillUse[],
+  ): Promise<ServerAnswer<AppendedSkillUses, AppendSkillUsesRefusal>>;
 }

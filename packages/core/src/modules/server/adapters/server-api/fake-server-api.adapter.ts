@@ -31,9 +31,12 @@ import type {
   Aimed,
   Granted,
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
+import { FakeSkillUseShelf } from "@repo/core/modules/server/adapters/server-api/fake-skill-use-shelf.fixture";
 import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
+  AppendedSkillUses,
+  AppendSkillUsesRefusal,
   Device,
   DevicesSignedOut,
   ConversationChunkUpload,
@@ -65,7 +68,9 @@ import type {
   SignInInput,
   SignInRefusal,
   SignOutDeviceRefusal,
+  SharedSkillUse,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import { skillUsesByFit } from "@repo/core/modules/server/adapters/server-api/server-skill-use.mapper";
 import type {
   ServerCompatibility,
   ServerIdentity,
@@ -84,6 +89,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
   );
   private readonly conversations = new FakeConversationShelf();
   private readonly load = new FakeLoadShelf();
+  private readonly skillUses = new FakeSkillUseShelf();
 
   public constructor(private readonly scriptFile: string | null) {}
 
@@ -378,6 +384,22 @@ export class FakeServerApiAdapter implements ServerApiPort {
     rows: readonly LoadHourUpload[],
   ): Promise<ServerAnswer<LoadHoursStored>> {
     return this.asMember(session, () => this.load.put(session.token, rows));
+  }
+
+  public async appendSkillUses(
+    session: SessionKey,
+    uses: readonly SharedSkillUse[],
+  ): Promise<ServerAnswer<AppendedSkillUses, AppendSkillUsesRefusal>> {
+    const { fit, unfit } = skillUsesByFit(uses);
+    return this.asMember(session, ({ script, account }) => {
+      const stored = this.skillUses.append(
+        { orgId: script.organisationId, memberId: memberIdOf(account.email) },
+        fit,
+      );
+      return stored === "invalid"
+        ? { ok: false, failure: "refused", reason: stored }
+        : { ok: true, value: { stored, unfit } };
+    });
   }
 
   private async asMember<Value, Refusal extends string>(

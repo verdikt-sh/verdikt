@@ -17,7 +17,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const TEST_TIMEOUT_MS = 15_000;
 const TOKEN = "a-token-only-the-environment-holds";
 const CONVERSATION = "4b1f6c1e-8d3a-4c55-9a6e-2f0f6f3f8a10";
-const EVENTS = ["Stop", "PreToolUse", "PostToolUse"] as const;
+const EVENTS = [
+  "Stop",
+  "PreToolUse",
+  "PostToolUse",
+  "UserPromptExpansion",
+] as const;
 
 type Received = {
   method: string;
@@ -212,6 +217,35 @@ describe("the fake claude's hooks", () => {
         hook_event_name: "PreToolUse",
         tool_name: "Bash",
         tool_use_id: "t1",
+      });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "posts a skill typed in a prompt as the versioned UserPromptExpansion its --settings declares",
+    async () => {
+      const agent = signedAgent();
+
+      type(
+        agent,
+        'hook UserPromptExpansion {"expansion_type":"slash_command","command_name":"review","command_source":"projectSettings","prompt_id":"p1"}',
+      );
+
+      await vi.waitFor(
+        () => {
+          expect(agent.output()).toContain("hooked:UserPromptExpansion:200");
+        },
+        { timeout: TEST_TIMEOUT_MS },
+      );
+      expect(received[0]?.url).toBe("/hook/UserPromptExpansion");
+      expect(received[0]?.body).toEqual({
+        session_id: CONVERSATION,
+        hook_event_name: "UserPromptExpansion",
+        expansion_type: "slash_command",
+        command_name: "review",
+        command_source: "projectSettings",
+        prompt_id: "p1",
       });
     },
     TEST_TIMEOUT_MS,
