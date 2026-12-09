@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0186 — A flow step's session is titled by its step
+# 0187 — A flow step's session is titled by its step
 
 [ADR-0160](0160-a-flow-step-resumes-the-same-conversation-in-a-new-process.md) titled the session of a flow's first step from the argument, and [ADR-0175](0175-each-flow-step-starts-a-new-session-with-a-fresh-conversation.md) titled the session of each later step from its prompt, `/<skill> …`, as any session. In the sidebar the first step's session then read as a copy of its task, the row above it, and did not say which step it played, while the later ones said their skill (#262). A later step's session could also lose its skill to the short title Haiku gave its prompt.
 
