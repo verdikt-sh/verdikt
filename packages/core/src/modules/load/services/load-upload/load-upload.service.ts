@@ -8,15 +8,33 @@ import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
-  LOAD_DB,
-  type LoadDb,
-} from "@repo/core/modules/load/database/load.tables";
-import { readGroupKey } from "@repo/core/modules/load/domain/load.types";
+  ANNOTATION_REPOSITORY,
+  type AnnotationRepositoryPort,
+} from "@repo/core/modules/load/database/annotation/annotation.repository.port";
 import {
-  type HourToSend,
+  LOAD_UPLOAD_REPOSITORY,
+  type LoadUploadRepositoryPort,
+} from "@repo/core/modules/load/database/load-upload/load-upload.repository.port";
+import {
+  ROLL_UP_REPOSITORY,
+  type RollUpRepositoryPort,
+} from "@repo/core/modules/load/database/roll-up/roll-up.repository.port";
+import { LoadGroupVO } from "@repo/core/modules/load/domain/load-group/load-group.vo";
+import {
+  LoadUploadAggregate,
+  type LoadUploadPosition,
+} from "@repo/core/modules/load/domain/load-upload/load-upload.aggregate";
+import {
+  HOUR_MS,
+  LoadMachines,
+  LoadTime,
+} from "@repo/core/modules/load/domain/load.catalog";
+import type { RollUpAggregate } from "@repo/core/modules/load/domain/roll-up/roll-up.aggregate";
+import {
   LoadUploadDomainService,
-  type SentAnnotation,
+  type LoadUploadLimits,
   type SentRepo,
+  type SharedLoadHour,
 } from "@repo/core/modules/load/domain/services/load-upload/load-upload.domain-service";
 import {
   LOAD_TIMINGS,
@@ -31,12 +49,23 @@ import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
-import { LOAD_HOURS_LARGEST_BATCH } from "@repo/server-contract/load.contract";
+import {
+  LOAD_CHIP_LONGEST,
+  LOAD_HOURS_LARGEST_BATCH,
+  LOAD_NAME_LONGEST,
+  LOAD_NAMES_MOST,
+  LOAD_OS_LONGEST,
+} from "@repo/server-contract/load.contract";
 import { LOAD_FEATURE } from "@repo/server-contract/protocol";
 
-const HOUR_MS = 3_600_000;
-
 const SHUTDOWN_WAIT_MS = 5000;
+
+const LIMITS: LoadUploadLimits = {
+  nameLongest: LOAD_NAME_LONGEST,
+  namesMost: LOAD_NAMES_MOST,
+  chipLongest: LOAD_CHIP_LONGEST,
+  osLongest: LOAD_OS_LONGEST,
+};
 
 type UploadEvent = ServerStateChangedEvent | ServerCheckedEvent;
 
@@ -46,47 +75,12 @@ interface Sharer {
   since: Date;
 }
 
-interface HourRow {
-  hour: Date;
-  subject: string;
-  subject_id: string;
-  part: string;
-  minutes: number;
-  cpu_median: number;
-  cpu_peak: number;
-  memory_median: number;
-  memory_peak: number;
-}
-
-function startOfHour(at: Date): Date {
-  return new Date(Math.floor(at.getTime() / HOUR_MS) * HOUR_MS);
-}
-
 function chunksOf<Item>(items: readonly Item[], size: number): Item[][] {
   const chunks: Item[][] = [];
   for (let start = 0; start < items.length; start += size) {
     chunks.push(items.slice(start, start + size));
   }
   return chunks;
-}
-
-function toSend(row: HourRow): HourToSend | null {
-  const group = readGroupKey({
-    subject: row.subject,
-    subjectId: row.subject_id,
-    part: row.part,
-  });
-  return group === null
-    ? null
-    : {
-        hour: row.hour,
-        ...group,
-        minutes: row.minutes,
-        cpuMedian: row.cpu_median,
-        cpuPeak: row.cpu_peak,
-        memoryMedian: row.memory_median,
-        memoryPeak: row.memory_peak,
-      };
 }
 
 @EventsHandler(ServerStateChangedEvent, ServerCheckedEvent)
@@ -104,7 +98,11 @@ export class LoadUploadService
   private latest: Promise<void> = Promise.resolve();
 
   public constructor(
-    @Inject(LOAD_DB) private readonly db: LoadDb,
+    @Inject(ROLL_UP_REPOSITORY) private readonly hours: RollUpRepositoryPort,
+    @Inject(ANNOTATION_REPOSITORY)
+    private readonly annotations: AnnotationRepositoryPort,
+    @Inject(LOAD_UPLOAD_REPOSITORY)
+    private readonly sent: LoadUploadRepositoryPort,
     private readonly rows: LoadUploadDomainService,
     private readonly server: ServerService,
     private readonly preferences: PreferenceService,
@@ -161,69 +159,56 @@ export class LoadUploadService
     if (sharer === null) {
       return;
     }
-    const before = startOfHour(this.clock.now());
-    let after = await this.sentThrough(sharer);
+    const before = LoadTime.hourOf(this.clock.now());
+    const upload =
+      (await this.sent.getById(
+        LoadUploadAggregate.idOf(sharer.organisationId, sharer.memberId),
+      )) ?? LoadUploadAggregate.start(sharer);
     while (await this.mayUpload(sharer.organisationId)) {
-      const batch = await this.nextBatch(after, before);
-      const last = batch.at(-1)?.hour;
+      const batch = await this.nextBatch(upload.from(sharer.since), before);
+      const last = batch.at(-1);
       if (last === undefined) {
         return;
       }
-      const rows = await this.wireRowsOf(batch);
-      for (const chunk of chunksOf(rows, LOAD_HOURS_LARGEST_BATCH)) {
+      const hours = batch.filter(
+        ({ group }) => new LoadGroupVO(group).known() !== null,
+      );
+      const rows = await this.rowsOf(hours);
+      const chunks = chunksOf(rows, LOAD_HOURS_LARGEST_BATCH);
+      for (const [index, chunk] of chunks.entries()) {
         await this.server.putLoadHours({
           orgId: sharer.organisationId,
           rows: chunk,
         });
+        const end = hours[(index + 1) * LOAD_HOURS_LARGEST_BATCH - 1];
+        upload.sentThrough(
+          end === undefined || index === chunks.length - 1
+            ? { hour: last.hour, group: null }
+            : { hour: end.hour, group: end.group },
+          this.clock.now(),
+        );
+        await this.sent.save(upload);
       }
-      await this.advance(sharer, last);
-      after = last;
+      if (chunks.length === 0) {
+        upload.sentThrough({ hour: last.hour, group: null }, this.clock.now());
+        await this.sent.save(upload);
+      }
     }
   }
 
-  private async nextBatch(after: Date, before: Date): Promise<HourRow[]> {
-    const rows = await this.hoursBetween(
-      { after, before },
-      LOAD_HOURS_LARGEST_BATCH,
-    );
-    const first = rows.at(0)?.hour;
-    const last = rows.at(-1)?.hour;
-    if (
-      rows.length < LOAD_HOURS_LARGEST_BATCH ||
-      first === undefined ||
-      last === undefined
-    ) {
-      return rows;
+  private async rowsOf(
+    hours: readonly RollUpAggregate[],
+  ): Promise<SharedLoadHour[]> {
+    const first = hours.at(0);
+    const last = hours.at(-1);
+    if (first === undefined || last === undefined) {
+      return [];
     }
-    if (first.getTime() === last.getTime()) {
-      const end = new Date(last.getTime() + HOUR_MS);
-      return this.hoursBetween({ after, before: end }, null);
-    }
-    return rows.filter((row) => row.hour.getTime() !== last.getTime());
-  }
-
-  private hoursBetween(
-    { after, before }: { after: Date; before: Date },
-    limit: number | null,
-  ): Promise<HourRow[]> {
-    const query = this.db
-      .selectFrom("load_hour")
-      .selectAll()
-      .where("hour", ">", after)
-      .where("hour", "<", before)
-      .orderBy("hour")
-      .orderBy("subject")
-      .orderBy("subject_id")
-      .orderBy("part");
-    return (limit === null ? query : query.limit(limit)).execute();
-  }
-
-  private async wireRowsOf(batch: readonly HourRow[]) {
-    const hours = batch.flatMap((row) => toSend(row) ?? []);
-    const start = hours.at(0)?.hour ?? new Date(0);
-    const end = new Date((hours.at(-1)?.hour ?? start).getTime() + HOUR_MS);
     const [annotations, { repos, taskRepos }] = await Promise.all([
-      this.annotationsFor(start, end),
+      this.annotations.findInEffect(
+        first.hour,
+        new Date(last.hour.getTime() + HOUR_MS),
+      ),
       this.reposOf(),
     ]);
     return this.rows.rowsOf({
@@ -231,40 +216,34 @@ export class LoadUploadService
       annotations,
       repos,
       taskRepos,
-      machine: this.system.machine(),
+      machine: LoadMachines.of(this.system.machine()),
+      limits: LIMITS,
     });
   }
 
-  private async annotationsFor(
-    start: Date,
-    end: Date,
-  ): Promise<SentAnnotation[]> {
-    const rows = await this.db
-      .selectFrom("load_annotation as a")
-      .select(["a.at", "a.task_id", "a.kind", "a.value"])
-      .where("a.at", "<", end)
-      .where((eb) =>
-        eb.or([
-          eb("a.at", ">=", start),
-          eb(
-            "a.at",
-            "=",
-            eb
-              .selectFrom("load_annotation as b")
-              .select((inner) => inner.fn.max("b.at").as("at"))
-              .whereRef("b.kind", "=", "a.kind")
-              .whereRef("b.task_id", "is", "a.task_id")
-              .where("b.at", "<", start),
-          ),
-        ]),
-      )
-      .execute();
-    return rows.map((row) => ({
-      at: row.at,
-      taskId: row.task_id,
-      kind: row.kind,
-      value: row.value,
-    }));
+  private async nextBatch(
+    after: LoadUploadPosition,
+    before: Date,
+  ): Promise<RollUpAggregate[]> {
+    const rollUps = await this.hours.findAfter({
+      after,
+      before,
+      limit: LOAD_HOURS_LARGEST_BATCH,
+    });
+    const first = rollUps.at(0)?.hour;
+    const last = rollUps.at(-1)?.hour;
+    if (
+      rollUps.length < LOAD_HOURS_LARGEST_BATCH ||
+      first === undefined ||
+      last === undefined
+    ) {
+      return rollUps;
+    }
+    if (first.getTime() === last.getTime()) {
+      const end = new Date(last.getTime() + HOUR_MS);
+      return this.hours.findAfter({ after, before: end, limit: null });
+    }
+    return rollUps.filter((rollUp) => rollUp.hour.getTime() !== last.getTime());
   }
 
   private async reposOf(): Promise<{
@@ -307,33 +286,6 @@ export class LoadUploadService
       (await this.mayUpload(membership.organisationId))
       ? { ...membership, since: new Date(sharing.since) }
       : null;
-  }
-
-  private async sentThrough(sharer: Sharer): Promise<Date> {
-    const row = await this.db
-      .selectFrom("load_upload")
-      .select("sent_through")
-      .where("organisation_id", "=", sharer.organisationId)
-      .where("member_id", "=", sharer.memberId)
-      .executeTakeFirst();
-    const sent = row?.sent_through ?? sharer.since;
-    return sent > sharer.since ? sent : sharer.since;
-  }
-
-  private async advance(sharer: Sharer, hour: Date): Promise<void> {
-    await this.db
-      .insertInto("load_upload")
-      .values({
-        organisation_id: sharer.organisationId,
-        member_id: sharer.memberId,
-        sent_through: hour,
-      })
-      .onConflict((conflict) =>
-        conflict
-          .columns(["organisation_id", "member_id"])
-          .doUpdateSet({ sent_through: hour }),
-      )
-      .execute();
   }
 
   private async mayUpload(orgId: string): Promise<boolean> {

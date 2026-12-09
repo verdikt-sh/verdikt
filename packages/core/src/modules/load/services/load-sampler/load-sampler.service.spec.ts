@@ -159,6 +159,15 @@ describe("LoadSamplerService", () => {
 
     await tickAfter(SAMPLE_MS * 3 + 1);
     expect(bed.sampler.drain().size).toBe(0);
+    expect(
+      bed.logger.entries.filter(({ message }) => message.includes("dropped")),
+    ).toEqual([
+      {
+        level: "info",
+        message: "a load sample was dropped, its tick came too late",
+        fields: { wallMs: SAMPLE_MS * 3 + 1, sampleMs: SAMPLE_MS },
+      },
+    ]);
 
     busy(200, { share: 0.5, memoryMib: 300 });
     await tickAfter(SAMPLE_MS);

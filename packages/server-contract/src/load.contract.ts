@@ -12,6 +12,8 @@ export const LOAD_CHIP_LONGEST = 200;
 
 export const LOAD_OS_LONGEST = 100;
 
+export const LOAD_KIND_LONGEST = 32;
+
 const nameSchema = z.string().max(LOAD_NAME_LONGEST);
 
 const namesSchema = z.array(nameSchema).max(LOAD_NAMES_MOST);
@@ -26,9 +28,9 @@ export const loadMachineSchema = z.object({
 
 export const loadHourRowSchema = z.object({
   hour: z.iso.datetime(),
-  subject: z.enum(["app", "repo", "task"]),
+  subject: z.string().min(1).max(LOAD_KIND_LONGEST),
   subjectKey: z.string().max(200),
-  part: z.enum(["all", "session", "script", "container", "other"]),
+  part: z.string().min(1).max(LOAD_KIND_LONGEST),
   repoName: nameSchema.nullable(),
   repoRemote: nameSchema.nullable(),
   taskId: z.string().max(200).nullable(),

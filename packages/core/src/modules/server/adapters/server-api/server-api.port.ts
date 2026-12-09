@@ -11,6 +11,8 @@ export type {
   ServerAnswer,
   SessionKey,
 } from "@repo/core/modules/server/domain/server/server.types";
+import type { loadMachineSchema } from "@repo/server-contract/load.contract";
+import type { z } from "zod";
 
 export const SERVER_API_PORT = Symbol("SERVER_API_PORT");
 
@@ -170,23 +172,13 @@ export type PutConversationChunkRefusal =
 
 export type SentConversationChunk = "stored" | PutConversationChunkRefusal;
 
-export type LoadHourSubject = "app" | "repo" | "task";
-
-export type LoadHourPart = "all" | "session" | "script" | "container" | "other";
-
-export type LoadMachine = {
-  chip: string;
-  cores: number;
-  memoryBytes: number;
-  os: string;
-  osVersion: string;
-};
+export type LoadHourMachine = z.infer<typeof loadMachineSchema>;
 
 export type LoadHourUpload = {
   hour: string;
-  subject: LoadHourSubject;
+  subject: string;
   subjectKey: string;
-  part: LoadHourPart;
+  part: string;
   repoName: string | null;
   repoRemote: string | null;
   taskId: string | null;
@@ -199,7 +191,7 @@ export type LoadHourUpload = {
   commits: string[];
   skills: string[];
   flows: string[];
-  machine: LoadMachine;
+  machine: LoadHourMachine;
 };
 
 export type LoadHoursStored = { stored: number };

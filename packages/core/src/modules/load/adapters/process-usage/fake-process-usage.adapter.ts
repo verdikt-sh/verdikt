@@ -8,6 +8,16 @@ export class FakeProcessUsageAdapter implements ProcessUsagePort {
   private readonly usage = new Map<number, ProcessUsage>();
   private readonly cwds = new Map<number, string>();
   private readonly containers = new Map<number, string>();
+  private gate: Promise<void> | null = null;
+
+  public hold(): () => void {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    this.gate = promise;
+    return () => {
+      this.gate = null;
+      resolve(undefined);
+    };
+  }
 
   public set(usage: ProcessUsage): void {
     this.usage.set(usage.pid, usage);
@@ -27,14 +37,13 @@ export class FakeProcessUsageAdapter implements ProcessUsagePort {
     this.containers.delete(pid);
   }
 
-  public read(pids: readonly number[]): Promise<ProcessUsage[]> {
+  public async read(pids: readonly number[]): Promise<ProcessUsage[]> {
     this.reads.push(pids);
-    return Promise.resolve(
-      pids.flatMap((pid) => {
-        const usage = this.usage.get(pid);
-        return usage === undefined ? [] : [{ ...usage }];
-      }),
-    );
+    await this.gate;
+    return pids.flatMap((pid) => {
+      const usage = this.usage.get(pid);
+      return usage === undefined ? [] : [{ ...usage }];
+    });
   }
 
   public cwd(pid: number): Promise<string | null> {

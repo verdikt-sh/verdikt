@@ -268,3 +268,68 @@ describe("DockerEngineContainerAdapter when Docker does not answer", () => {
     await expect(port.list()).resolves.toEqual([WEB, DB]);
   });
 });
+
+describe("DockerEngineContainerAdapter, light on Docker", () => {
+  it("reuses its list of the containers for a few seconds", async () => {
+    let lists = 0;
+    let now = 0;
+    const { socket } = await engine((path) => {
+      if (path === "/containers/json") lists += 1;
+      return cannedEngine(path);
+    });
+    const port = new DockerEngineContainerAdapter({
+      environment: () => ({
+        home: "/nowhere",
+        dockerHost: `unix://${socket}`,
+        dockerContext: null,
+        xdgRuntimeDir: null,
+      }),
+      files: NODE_DOCKER_FILES,
+      listReuseMs: 10_000,
+      now: () => now,
+    });
+
+    await port.list();
+    now = 9999;
+    await expect(port.list()).resolves.toEqual([WEB, DB]);
+    expect(lists).toBe(1);
+
+    now = 10_000;
+    await port.list();
+    expect(lists).toBe(2);
+  });
+
+  it("asks Docker for at most four containers' stats at once", async () => {
+    let inFlight = 0;
+    let most = 0;
+    const socket = join(await folder(), "docker.sock");
+    const server = createServer((_request, response) => {
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      setTimeout(() => {
+        inFlight -= 1;
+        response.writeHead(200);
+        response.end(JSON.stringify(STATS[WEB_ID]));
+      }, 20);
+    });
+    await new Promise<void>((resolve) => {
+      server.listen(socket, resolve);
+    });
+    opened.push(
+      () =>
+        new Promise<void>((resolve) => {
+          server.closeAllConnections();
+          server.close(() => {
+            resolve();
+          });
+        }),
+    );
+
+    const usages = await adapterAt(socket).usage(
+      Array.from({ length: 10 }, (_, index) => `c${String(index)}`),
+    );
+
+    expect(usages).toHaveLength(10);
+    expect(most).toBe(4);
+  });
+});

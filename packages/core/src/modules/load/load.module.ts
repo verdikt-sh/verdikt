@@ -15,9 +15,17 @@ import {
   PROCESS_USAGE_PORT,
   type ProcessUsagePort,
 } from "@repo/core/modules/load/adapters/process-usage/process-usage.port";
+import { AnnotationRepository } from "@repo/core/modules/load/database/annotation/annotation.repository";
+import { ANNOTATION_REPOSITORY } from "@repo/core/modules/load/database/annotation/annotation.repository.port";
+import { LoadMinuteRepository } from "@repo/core/modules/load/database/load-minute/load-minute.repository";
+import { LOAD_MINUTE_REPOSITORY } from "@repo/core/modules/load/database/load-minute/load-minute.repository.port";
+import { LoadUploadRepository } from "@repo/core/modules/load/database/load-upload/load-upload.repository";
+import { LOAD_UPLOAD_REPOSITORY } from "@repo/core/modules/load/database/load-upload/load-upload.repository.port";
 import { LOAD_DB } from "@repo/core/modules/load/database/load.tables";
+import { RollUpRepository } from "@repo/core/modules/load/database/roll-up/roll-up.repository";
+import { ROLL_UP_REPOSITORY } from "@repo/core/modules/load/database/roll-up/roll-up.repository.port";
 import { LoadGroupDomainService } from "@repo/core/modules/load/domain/services/load-group/load-group.domain-service";
-import { LoadSummaryDomainService } from "@repo/core/modules/load/domain/services/load-summary/load-summary.domain-service";
+import { LoadRollUpDomainService } from "@repo/core/modules/load/domain/services/load-roll-up/load-roll-up.domain-service";
 import { LoadUploadDomainService } from "@repo/core/modules/load/domain/services/load-upload/load-upload.domain-service";
 import {
   DEFAULT_LOAD_RETENTION,
@@ -45,12 +53,22 @@ export interface LoadModuleOptions {
   retention?: Partial<LoadRetention>;
 }
 
+export function loadRepositories(): Provider[] {
+  return [
+    CoreDatabaseModule.provideTables(LOAD_DB),
+    { provide: LOAD_MINUTE_REPOSITORY, useClass: LoadMinuteRepository },
+    { provide: ROLL_UP_REPOSITORY, useClass: RollUpRepository },
+    { provide: ANNOTATION_REPOSITORY, useClass: AnnotationRepository },
+    { provide: LOAD_UPLOAD_REPOSITORY, useClass: LoadUploadRepository },
+  ];
+}
+
 export function loadProviders({
   timings,
   retention,
 }: LoadModuleOptions): Provider[] {
   return [
-    CoreDatabaseModule.provideTables(LOAD_DB),
+    ...loadRepositories(),
     {
       provide: PROCESS_USAGE_PORT,
       useFactory: (
@@ -84,7 +102,7 @@ export function loadProviders({
       useValue: { ...DEFAULT_LOAD_RETENTION, ...retention },
     },
     LoadGroupDomainService,
-    LoadSummaryDomainService,
+    LoadRollUpDomainService,
     LoadContextService,
     LoadAnnotationService,
     LoadSamplerService,

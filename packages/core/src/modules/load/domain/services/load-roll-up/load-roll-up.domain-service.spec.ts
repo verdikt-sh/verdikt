@@ -1,4 +1,4 @@
-import { LoadSummaryDomainService } from "@repo/core/modules/load/domain/services/load-summary/load-summary.domain-service";
+import { LoadRollUpDomainService } from "@repo/core/modules/load/domain/services/load-roll-up/load-roll-up.domain-service";
 import { describe, expect, it } from "vitest";
 
 const MB = 1024 * 1024;
@@ -15,13 +15,13 @@ function usage(
   return { pid: 10, cpuNs, memoryBytes };
 }
 
-describe("LoadSummaryDomainService", () => {
-  const summary = new LoadSummaryDomainService();
+describe("LoadRollUpDomainService", () => {
+  const rollUps = new LoadRollUpDomainService();
 
   describe("the CPU share of a process", () => {
     it("is the CPU time it used over the wall time, in % of one core", () => {
       expect(
-        summary.cpuShare({
+        rollUps.cpuShare({
           previous: usage(SECOND_NS),
           current: usage(SECOND_NS * 6),
           wallNs: 10 * SECOND_NS,
@@ -31,7 +31,7 @@ describe("LoadSummaryDomainService", () => {
 
     it("is 0 the first time the process is seen", () => {
       expect(
-        summary.cpuShare({
+        rollUps.cpuShare({
           previous: null,
           current: usage(SECOND_NS * 6),
           wallNs: SECOND_NS,
@@ -41,7 +41,7 @@ describe("LoadSummaryDomainService", () => {
 
     it("is 0 when its CPU counter went backwards", () => {
       expect(
-        summary.cpuShare({
+        rollUps.cpuShare({
           previous: usage(SECOND_NS * 6),
           current: usage(SECOND_NS),
           wallNs: SECOND_NS,
@@ -51,7 +51,7 @@ describe("LoadSummaryDomainService", () => {
 
     it("is 0 when no wall time passed", () => {
       expect(
-        summary.cpuShare({
+        rollUps.cpuShare({
           previous: usage(0),
           current: usage(SECOND_NS),
           wallNs: 0,
@@ -60,10 +60,10 @@ describe("LoadSummaryDomainService", () => {
     });
   });
 
-  describe("the summary of a minute", () => {
+  describe("the load minute of a group", () => {
     it("takes the middle sample of an odd count as its median, and the highest as its peak", () => {
       expect(
-        summary.summarize([
+        rollUps.minuteOf([
           { cpu: 30, memoryBytes: 5 * MB },
           { cpu: 10, memoryBytes: 1 * MB },
           { cpu: 20, memoryBytes: 9 * MB },
@@ -79,7 +79,7 @@ describe("LoadSummaryDomainService", () => {
 
     it("takes the mean of the two middle samples of an even count, rounding memory to a whole byte", () => {
       expect(
-        summary.summarize([
+        rollUps.minuteOf([
           { cpu: 40, memoryBytes: 4 },
           { cpu: 10, memoryBytes: 1 },
           { cpu: 20, memoryBytes: 2 },
@@ -105,7 +105,7 @@ describe("LoadSummaryDomainService", () => {
         memoryPeak: at * 3 * MB,
       }));
 
-      expect(summary.rollUp(minutes)).toEqual({
+      expect(rollUps.rollUp(minutes)).toEqual({
         minutes: 60,
         cpuMedian: 29.5,
         cpuPeak: 118,
@@ -116,7 +116,7 @@ describe("LoadSummaryDomainService", () => {
 
     it("counts only the minutes it was given", () => {
       expect(
-        summary.rollUp([
+        rollUps.rollUp([
           {
             samples: 6,
             cpuMedian: 5,
@@ -152,7 +152,7 @@ describe("LoadSummaryDomainService", () => {
   describe("a minute written in two parts", () => {
     it("counts every sample, keeps the higher peaks and weighs each part's median by its samples", () => {
       expect(
-        summary.merge(
+        rollUps.merge(
           {
             samples: 1,
             cpuMedian: 10,

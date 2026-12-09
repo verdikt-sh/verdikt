@@ -6685,22 +6685,18 @@
                           "format": "date-time"
                         },
                         "subject": {
-                          "enum": ["app", "repo", "task"],
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
                         },
                         "subjectKey": {
                           "type": "string",
                           "maxLength": 200
                         },
                         "part": {
-                          "enum": [
-                            "all",
-                            "session",
-                            "script",
-                            "container",
-                            "other"
-                          ],
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
                         },
                         "repoName": {
                           "anyOf": [

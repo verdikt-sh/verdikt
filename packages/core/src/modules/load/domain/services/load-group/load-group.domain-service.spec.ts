@@ -5,12 +5,10 @@ import type {
 import {
   type LoadContext,
   LoadGroupDomainService,
+  type LoadOwnedProcesses,
+  type LoadProcessRow,
 } from "@repo/core/modules/load/domain/services/load-group/load-group.domain-service";
-import type { ProcessSnapshot } from "@repo/core/modules/process/process.service";
 import { describe, expect, it } from "vitest";
-
-type ProcessRow = ProcessSnapshot["rows"][number];
-type OwnedProcesses = ProcessSnapshot["owned"][number];
 
 const START = 1000;
 const APP_ROOT = 100;
@@ -42,11 +40,14 @@ function task(taskId: string, part: LoadGroupKey["part"]): LoadGroupKey {
   return { subject: "task", subjectId: taskId, part };
 }
 
-function row(pid: number, ppid = 1): ProcessRow {
-  return { pid, ppid, pgid: pid, startedAtSeconds: START, isZombie: false };
+function row(pid: number, ppid = 1): LoadProcessRow {
+  return { pid, ppid, startedAtSeconds: START };
 }
 
-function owned(owner: OwnedProcesses["owner"], pids: number[]): OwnedProcesses {
+function owned(
+  owner: LoadOwnedProcesses["owner"],
+  pids: number[],
+): LoadOwnedProcesses {
   return {
     owner,
     members: pids.map((pid) => ({ pid, startedAtSeconds: START })),
@@ -54,8 +55,8 @@ function owned(owner: OwnedProcesses["owner"], pids: number[]): OwnedProcesses {
 }
 
 function attribute(input: {
-  rows: ProcessRow[];
-  owned?: OwnedProcesses[];
+  rows: LoadProcessRow[];
+  owned?: LoadOwnedProcesses[];
   cwds?: Record<number, string>;
   cgroups?: Record<number, string>;
   containers?: LoadContainer[];

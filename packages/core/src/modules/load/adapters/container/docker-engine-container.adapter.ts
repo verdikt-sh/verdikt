@@ -1,6 +1,7 @@
 import { request } from "node:http";
 import { homedir } from "node:os";
 
+import { inBatches } from "@repo/core/libs/async/in-batches";
 import type {
   ContainerList,
   ContainerPort,
@@ -29,7 +30,13 @@ export interface DockerEngineContainerOptions {
   environment?: () => DockerEnvironment;
   files?: DockerFiles;
   timeoutMs?: number;
+  listReuseMs?: number;
+  now?: () => number;
 }
+
+const STATS_AT_ONCE = 4;
+
+const DEFAULT_LIST_REUSE_MS = 25_000;
 
 function variable(value: string | undefined): string | null {
   return value === undefined || value === "" ? null : value;
@@ -73,12 +80,24 @@ function usageOf(id: string, stats: ContainerStatsAnswer): ContainerUsage {
 
 export class DockerEngineContainerAdapter implements ContainerPort {
   private socket: string | null = null;
+  private listed: { list: ContainerList; at: number } | null = null;
 
   public constructor(
     private readonly options: DockerEngineContainerOptions = {},
   ) {}
 
   public async list(): Promise<ContainerList> {
+    const now = (this.options.now ?? Date.now)();
+    const reuseMs = this.options.listReuseMs ?? DEFAULT_LIST_REUSE_MS;
+    if (this.listed !== null && now - this.listed.at < reuseMs) {
+      return this.listed.list;
+    }
+    const list = await this.listNow();
+    this.listed = list === "unreachable" ? null : { list, at: now };
+    return list;
+  }
+
+  private async listNow(): Promise<ContainerList> {
     this.socket = await this.resolve();
     if (this.socket === null) return "unreachable";
     const answer = containerListSchema.safeParse(
@@ -90,8 +109,9 @@ export class DockerEngineContainerAdapter implements ContainerPort {
   public async usage(ids: readonly string[]): Promise<ContainerUsage[]> {
     const socket = this.socket ?? (await this.resolve());
     if (socket === null) return [];
-    const usages = await Promise.all(
-      ids.map(async (id) => {
+    const usages = await inBatches(ids, {
+      size: STATS_AT_ONCE,
+      map: async (id) => {
         const stats = containerStatsSchema.safeParse(
           await this.get(
             socket,
@@ -99,8 +119,8 @@ export class DockerEngineContainerAdapter implements ContainerPort {
           ),
         );
         return stats.success ? usageOf(id, stats.data) : null;
-      }),
-    );
+      },
+    });
     return usages.filter((usage) => usage !== null);
   }
 

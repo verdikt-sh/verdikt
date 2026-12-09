@@ -11,9 +11,14 @@ import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GitService } from "@repo/core/modules/git/git.service";
 import {
-  LOAD_DB,
-  type LoadDb,
-} from "@repo/core/modules/load/database/load.tables";
+  ANNOTATION_REPOSITORY,
+  type AnnotationRepositoryPort,
+} from "@repo/core/modules/load/database/annotation/annotation.repository.port";
+import {
+  AnnotationAggregate,
+  type AnnotationKind,
+} from "@repo/core/modules/load/domain/annotation/annotation.aggregate";
+import { LoadMachines } from "@repo/core/modules/load/domain/load.catalog";
 import type {
   LoadContext,
   LoadTask,
@@ -23,16 +28,6 @@ import { ScriptRunStartedEvent } from "@repo/core/modules/script/domain/script-r
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { redactText } from "@repo/logging/redact";
-
-export type LoadAnnotationKind =
-  | "version"
-  | "machine"
-  | "commit"
-  | "script"
-  | "skill"
-  | "flow"
-  | "turn"
-  | "docker";
 
 type AnnotatedEvent = TaskStateChangedEvent | ScriptRunStartedEvent;
 
@@ -51,7 +46,8 @@ export class LoadAnnotationService
   private readonly last = new Map<string, string>();
 
   public constructor(
-    @Inject(LOAD_DB) private readonly db: LoadDb,
+    @Inject(ANNOTATION_REPOSITORY)
+    private readonly annotations: AnnotationRepositoryPort,
     private readonly clock: ClockService,
     private readonly config: CoreConfigService,
     private readonly system: SystemService,
@@ -66,11 +62,17 @@ export class LoadAnnotationService
       kind: "version",
       value: this.config.getAppVersion(),
     });
-    await this.annotate({
-      taskId: null,
-      kind: "machine",
-      value: JSON.stringify(this.system.machine()),
-    });
+    await this.write(
+      AnnotationAggregate.writeMachine({
+        id: randomUUID(),
+        at: this.clock.now(),
+        machine: LoadMachines.of(this.system.machine()),
+      }),
+    );
+  }
+
+  public async trim(before: Date): Promise<void> {
+    await this.annotations.deleteBefore(before);
   }
 
   public async handle(event: AnnotatedEvent): Promise<void> {
@@ -143,7 +145,7 @@ export class LoadAnnotationService
     names,
   }: {
     taskId: string;
-    kind: LoadAnnotationKind;
+    kind: AnnotationKind;
     names: readonly string[];
   }): Promise<void> {
     await this.annotate({ taskId, kind, value: listed(names) });
@@ -155,30 +157,37 @@ export class LoadAnnotationService
     value,
   }: {
     taskId: string | null;
-    kind: LoadAnnotationKind;
+    kind: AnnotationKind;
     value: string;
   }): Promise<void> {
     const key = `${taskId ?? ""}:${kind}`;
     if (this.last.get(key) === value) {
       return;
     }
-    try {
-      await this.db
-        .insertInto("load_annotation")
-        .values({
-          id: randomUUID(),
-          at: this.clock.now(),
-          task_id: taskId,
-          kind,
-          value,
-        })
-        .execute();
+    const written = await this.write(
+      AnnotationAggregate.write({
+        id: randomUUID(),
+        at: this.clock.now(),
+        taskId,
+        kind,
+        value,
+      }),
+    );
+    if (written) {
       this.last.set(key, value);
+    }
+  }
+
+  private async write(annotation: AnnotationAggregate): Promise<boolean> {
+    try {
+      await this.annotations.save(annotation);
+      return true;
     } catch (error) {
       this.logger.warn("a load annotation could not be written", {
         err: error,
-        kind,
+        kind: annotation.kind,
       });
+      return false;
     }
   }
 }

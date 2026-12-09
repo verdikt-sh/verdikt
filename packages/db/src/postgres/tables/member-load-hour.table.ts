@@ -15,10 +15,10 @@ export interface MemberLoadHourTable {
   memory_median: string;
   memory_peak: string;
   minutes: number;
-  versions: string[];
-  commits: string[];
-  skills: string[];
-  flows: string[];
+  versions_json: string;
+  commits_json: string;
+  skills_json: string;
+  flows_json: string;
   machine_chip: string;
   machine_cores: number;
   machine_memory: string;
@@ -42,10 +42,10 @@ export const MEMBER_LOAD_HOUR_COLUMNS = {
   memory_median: { kind: "text", nullable: false, optional: false },
   memory_peak: { kind: "text", nullable: false, optional: false },
   minutes: { kind: "number", nullable: false, optional: false },
-  versions: { kind: "json", nullable: false, optional: false },
-  commits: { kind: "json", nullable: false, optional: false },
-  skills: { kind: "json", nullable: false, optional: false },
-  flows: { kind: "json", nullable: false, optional: false },
+  versions_json: { kind: "text", nullable: false, optional: false },
+  commits_json: { kind: "text", nullable: false, optional: false },
+  skills_json: { kind: "text", nullable: false, optional: false },
+  flows_json: { kind: "text", nullable: false, optional: false },
   machine_chip: { kind: "text", nullable: false, optional: false },
   machine_cores: { kind: "number", nullable: false, optional: false },
   machine_memory: { kind: "text", nullable: false, optional: false },

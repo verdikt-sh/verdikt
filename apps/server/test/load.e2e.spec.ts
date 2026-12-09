@@ -81,7 +81,7 @@ describe("the hourly load a member's devices send to the server, one way", () =>
 
   function stored(): Promise<{ member_id: string; device_id: string }[]> {
     return fixtures.query(
-      "select member_id, device_id, part, memory_peak, versions from member_load_hour order by device_id, part",
+      "select member_id, device_id, part, memory_peak, versions_json from member_load_hour order by device_id, part",
     );
   }
 
@@ -115,7 +115,7 @@ describe("the hourly load a member's devices send to the server, one way", () =>
         device_id: device,
         part: "all",
         memory_peak: "7000000000",
-        versions: ["0.5.0"],
+        versions_json: '{"v":1,"value":["0.5.0"]}',
       },
       expect.objectContaining({ device_id: device, part: "script" }),
     ]);
@@ -133,5 +133,26 @@ describe("the hourly load a member's devices send to the server, one way", () =>
 
     const devices = new Set((await stored()).map((row) => row.device_id));
     expect(devices.size).toBe(2);
+  });
+
+  it("stores the hour of a subject and a part a newer app knows and this server does not", async () => {
+    await expect(
+      alex.client.load.putHours({
+        rows: [
+          hourRow({
+            subject: "robot",
+            subjectKey: "r-1",
+            part: "arm",
+            taskId: null,
+          }),
+        ],
+      }),
+    ).resolves.toEqual({ stored: 1 });
+
+    await expect(
+      fixtures.query(
+        "select subject, part from member_load_hour where subject = 'robot'",
+      ),
+    ).resolves.toEqual([{ subject: "robot", part: "arm" }]);
   });
 });

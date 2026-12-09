@@ -6,17 +6,26 @@ import {
 } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
-  LOAD_DB,
-  type LoadDb,
-} from "@repo/core/modules/load/database/load.tables";
+  LOAD_MINUTE_REPOSITORY,
+  type LoadMinuteRepositoryPort,
+} from "@repo/core/modules/load/database/load-minute/load-minute.repository.port";
 import {
-  groupKeyOf,
-  type LoadGroupKey,
-  type MinuteSamples,
-  type MinuteSummary,
-  readGroupKey,
+  ROLL_UP_REPOSITORY,
+  type RollUpRepositoryPort,
+} from "@repo/core/modules/load/database/roll-up/roll-up.repository.port";
+import { LoadGroupVO } from "@repo/core/modules/load/domain/load-group/load-group.vo";
+import { LoadMinuteAggregate } from "@repo/core/modules/load/domain/load-minute/load-minute.aggregate";
+import {
+  DAY_MS,
+  HOUR_MS,
+  LoadTime,
+} from "@repo/core/modules/load/domain/load.catalog";
+import type {
+  LoadMinuteFigures,
+  MinuteSamples,
 } from "@repo/core/modules/load/domain/load.types";
-import { LoadSummaryDomainService } from "@repo/core/modules/load/domain/services/load-summary/load-summary.domain-service";
+import { RollUpAggregate } from "@repo/core/modules/load/domain/roll-up/roll-up.aggregate";
+import { LoadRollUpDomainService } from "@repo/core/modules/load/domain/services/load-roll-up/load-roll-up.domain-service";
 import {
   LOAD_RETENTION,
   LOAD_TIMINGS,
@@ -28,40 +37,6 @@ import { LoadContextService } from "@repo/core/modules/load/services/load-contex
 import { LoadSamplerService } from "@repo/core/modules/load/services/load-sampler/load-sampler.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
-const MS_PER_MINUTE = 60_000;
-const MS_PER_HOUR = 3_600_000;
-const MS_PER_DAY = 86_400_000;
-const FIGURE_KEY = ["subject", "subject_id", "part"] as const;
-
-interface FiguresRow {
-  subject: string;
-  subject_id: string;
-  part: string;
-  cpu_median: number;
-  cpu_peak: number;
-  memory_median: number;
-  memory_peak: number;
-}
-
-function startOf(at: Date, unitMs: number): Date {
-  return new Date(Math.floor(at.getTime() / unitMs) * unitMs);
-}
-
-function figuresRow(
-  group: LoadGroupKey,
-  summary: MinuteSummary | Omit<MinuteSummary, "samples">,
-): FiguresRow {
-  return {
-    subject: group.subject,
-    subject_id: group.subjectId,
-    part: group.part,
-    cpu_median: summary.cpuMedian,
-    cpu_peak: summary.cpuPeak,
-    memory_median: summary.memoryMedian,
-    memory_peak: summary.memoryPeak,
-  };
-}
-
 @Injectable()
 export class LoadHistoryService
   implements OnApplicationBootstrap, BeforeApplicationShutdown
@@ -69,12 +44,14 @@ export class LoadHistoryService
   private rolledUpHour: number | null = null;
   private timer: NodeJS.Timeout | null = null;
   private flushing: Promise<void> | null = null;
-  private readonly written = new Map<string, MinuteSummary | null>();
+  private readonly written = new Map<string, LoadMinuteFigures | null>();
 
   public constructor(
-    @Inject(LOAD_DB) private readonly db: LoadDb,
+    @Inject(LOAD_MINUTE_REPOSITORY)
+    private readonly minutes: LoadMinuteRepositoryPort,
+    @Inject(ROLL_UP_REPOSITORY) private readonly hours: RollUpRepositoryPort,
     private readonly sampler: LoadSamplerService,
-    private readonly summary: LoadSummaryDomainService,
+    private readonly rollUps: LoadRollUpDomainService,
     private readonly context: LoadContextService,
     private readonly annotations: LoadAnnotationService,
     private readonly clock: ClockService,
@@ -115,9 +92,10 @@ export class LoadHistoryService
 
   public async flush(): Promise<void> {
     await this.annotations.atFlush(await this.context.refresh());
+    await this.sampler.settled();
     const now = this.clock.now();
-    await this.writeMinutes(startOf(now, MS_PER_MINUTE).toISOString());
-    const hour = startOf(now, MS_PER_HOUR);
+    await this.writeMinutes(LoadTime.minuteOf(now));
+    const hour = LoadTime.hourOf(now);
     if (this.rolledUpHour !== hour.getTime()) {
       await this.rollUp(hour);
       await this.trim(now);
@@ -151,162 +129,102 @@ export class LoadHistoryService
 
   private async write(minutes: Map<string, MinuteSamples>): Promise<void> {
     const parts = [...minutes].flatMap(([minute, groups]) =>
-      [...groups].map(([key, { group, samples }]) => ({
-        key: `${minute}/${key}`,
-        minute,
+      [...groups.values()].map(({ group, samples }) => ({
+        minute: new Date(minute),
         group,
-        summary: this.summary.summarize(samples),
+        figures: this.rollUps.minuteOf(samples),
       })),
     );
     if (parts.length === 0) {
       return;
     }
     await this.readWritten(parts);
-    const rows = parts.map(({ key, minute, group, summary }) => {
-      const before = this.written.get(key) ?? null;
-      const merged =
-        before === null ? summary : this.summary.merge(before, summary);
-      return {
-        minute: new Date(minute),
-        samples: merged.samples,
-        ...figuresRow(group, merged),
-      };
-    });
-    await this.db
-      .insertInto("load_minute")
-      .values(rows)
-      .onConflict((conflict) =>
-        conflict.columns(["minute", ...FIGURE_KEY]).doUpdateSet((update) => ({
-          samples: update.ref("excluded.samples"),
-          cpu_median: update.ref("excluded.cpu_median"),
-          cpu_peak: update.ref("excluded.cpu_peak"),
-          memory_median: update.ref("excluded.memory_median"),
-          memory_peak: update.ref("excluded.memory_peak"),
-        })),
-      )
-      .execute();
+    await this.minutes.save(
+      parts.map(({ minute, group, figures }) => {
+        const before =
+          this.written.get(LoadMinuteAggregate.idOf(minute, group)) ?? null;
+        return LoadMinuteAggregate.record({
+          minute,
+          group,
+          figures:
+            before === null ? figures : this.rollUps.merge(before, figures),
+        });
+      }),
+    );
   }
 
   private async readWritten(
-    parts: readonly { key: string; minute: string }[],
+    parts: readonly { minute: Date; group: LoadMinuteAggregate["group"] }[],
   ): Promise<void> {
-    const unknown = parts.filter(({ key }) => !this.written.has(key));
+    const unknown = parts
+      .map(({ minute, group }) => LoadMinuteAggregate.idOf(minute, group))
+      .filter((id) => !this.written.has(id));
     if (unknown.length === 0) {
       return;
     }
-    const rows = await this.db
-      .selectFrom("load_minute")
-      .selectAll()
-      .where(
-        "minute",
-        "in",
-        [...new Set(unknown.map(({ minute }) => minute))].map(
-          (minute) => new Date(minute),
-        ),
-      )
-      .execute();
-    const found = new Map<string, MinuteSummary>();
-    for (const row of rows) {
-      const group = readGroupKey({
-        subject: row.subject,
-        subjectId: row.subject_id,
-        part: row.part,
-      });
-      if (group !== null) {
-        found.set(`${row.minute.toISOString()}/${groupKeyOf(group)}`, {
-          samples: row.samples,
-          cpuMedian: row.cpu_median,
-          cpuPeak: row.cpu_peak,
-          memoryMedian: row.memory_median,
-          memoryPeak: row.memory_peak,
-        });
-      }
-    }
-    for (const { key } of unknown) {
-      this.written.set(key, found.get(key) ?? null);
+    const minutes = [
+      ...new Set(
+        parts
+          .filter(({ minute, group }) =>
+            unknown.includes(LoadMinuteAggregate.idOf(minute, group)),
+          )
+          .map(({ minute }) => minute.getTime()),
+      ),
+    ].map((time) => new Date(time));
+    const found = new Map(
+      (await this.minutes.findInMinutes(minutes)).map((minute) => [
+        minute.id,
+        minute.figures,
+      ]),
+    );
+    for (const id of unknown) {
+      this.written.set(id, found.get(id) ?? null);
     }
   }
 
   private async rollUp(currentHour: Date): Promise<void> {
-    const latest = await this.db
-      .selectFrom("load_hour")
-      .select("hour")
-      .orderBy("hour", "desc")
-      .limit(1)
-      .executeTakeFirst();
+    const latest = await this.hours.findLatest();
     const from =
-      latest === undefined
-        ? new Date(
-            currentHour.getTime() - this.retention.minuteDays * MS_PER_DAY,
-          )
-        : new Date(latest.hour.getTime() + MS_PER_HOUR);
-    const minutes = await this.db
-      .selectFrom("load_minute")
-      .selectAll()
-      .where("minute", ">=", from)
-      .where("minute", "<", currentHour)
-      .execute();
-    const hours = new Map<
+      latest === null
+        ? new Date(currentHour.getTime() - this.retention.minuteDays * DAY_MS)
+        : new Date(latest.hour.getTime() + HOUR_MS);
+    const byHour = new Map<
       string,
-      { hour: Date; group: LoadGroupKey; minutes: MinuteSummary[] }
+      {
+        hour: Date;
+        group: LoadMinuteAggregate["group"];
+        minutes: LoadMinuteFigures[];
+      }
     >();
-    for (const row of minutes) {
-      const hour = startOf(row.minute, MS_PER_HOUR);
-      const group = readGroupKey({
-        subject: row.subject,
-        subjectId: row.subject_id,
-        part: row.part,
-      });
-      if (group === null) {
+    for (const minute of await this.minutes.findBetween(from, currentHour)) {
+      if (new LoadGroupVO(minute.group).known() === null) {
         continue;
       }
-      const key = `${hour.toISOString()}/${groupKeyOf(group)}`;
-      const known = hours.get(key) ?? { hour, group, minutes: [] };
-      known.minutes.push({
-        samples: row.samples,
-        cpuMedian: row.cpu_median,
-        cpuPeak: row.cpu_peak,
-        memoryMedian: row.memory_median,
-        memoryPeak: row.memory_peak,
-      });
-      hours.set(key, known);
+      const hour = LoadTime.hourOf(minute.minute);
+      const id = RollUpAggregate.idOf(hour, minute.group);
+      const known = byHour.get(id) ?? {
+        hour,
+        group: minute.group,
+        minutes: [],
+      };
+      known.minutes.push(minute.figures);
+      byHour.set(id, known);
     }
-    const rows = [...hours.values()].map(({ hour, group, minutes: those }) => {
-      const summary = this.summary.rollUp(those);
-      return { hour, minutes: summary.minutes, ...figuresRow(group, summary) };
-    });
-    if (rows.length === 0) {
-      return;
-    }
-    await this.db
-      .insertInto("load_hour")
-      .values(rows)
-      .onConflict((conflict) =>
-        conflict.columns(["hour", ...FIGURE_KEY]).doUpdateSet((update) => ({
-          minutes: update.ref("excluded.minutes"),
-          cpu_median: update.ref("excluded.cpu_median"),
-          cpu_peak: update.ref("excluded.cpu_peak"),
-          memory_median: update.ref("excluded.memory_median"),
-          memory_peak: update.ref("excluded.memory_peak"),
-        })),
-      )
-      .execute();
+    await this.hours.save(
+      [...byHour.values()].map(({ hour, group, minutes }) =>
+        RollUpAggregate.make({
+          hour,
+          group,
+          figures: this.rollUps.rollUp(minutes),
+        }),
+      ),
+    );
   }
 
   private async trim(now: Date): Promise<void> {
-    const before = (days: number) =>
-      new Date(now.getTime() - days * MS_PER_DAY);
-    await this.db
-      .deleteFrom("load_minute")
-      .where("minute", "<", before(this.retention.minuteDays))
-      .execute();
-    await this.db
-      .deleteFrom("load_hour")
-      .where("hour", "<", before(this.retention.hourDays))
-      .execute();
-    await this.db
-      .deleteFrom("load_annotation")
-      .where("at", "<", before(this.retention.hourDays))
-      .execute();
+    const before = (days: number) => new Date(now.getTime() - days * DAY_MS);
+    await this.minutes.deleteBefore(before(this.retention.minuteDays));
+    await this.hours.deleteBefore(before(this.retention.hourDays));
+    await this.annotations.trim(before(this.retention.hourDays));
   }
 }
