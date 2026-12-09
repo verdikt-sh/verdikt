@@ -10,6 +10,7 @@ const LINK = {
 };
 
 const CONNECTION: ServerConnection = {
+  orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
   organisation: { name: "Northwind" },
   server: {
     origin: "https://verdikt.northwind.dev",

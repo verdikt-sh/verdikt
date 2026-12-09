@@ -9,9 +9,9 @@ import { MemberService } from "@repo/core/modules/server/services/member/member.
 export class CreateInvitationLinkCommandHandler implements ICommandHandler<CreateInvitationLinkCommand> {
   public constructor(private readonly members: MemberService) {}
 
-  public execute(
-    _command: CreateInvitationLinkCommand,
-  ): Promise<CreateInvitationLinkResponseDto> {
-    return this.members.createInvitationLink();
+  public execute({
+    props,
+  }: CreateInvitationLinkCommand): Promise<CreateInvitationLinkResponseDto> {
+    return this.members.createInvitationLink(props.orgId);
   }
 }

@@ -34,6 +34,7 @@ function task(id: string, options: Partial<Task> = {}): Task {
   return {
     id,
     title: `Task ${id}`,
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions: [session(`${id}1`)],

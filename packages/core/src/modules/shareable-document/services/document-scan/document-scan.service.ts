@@ -101,8 +101,10 @@ export class DocumentScanService
   }
 
   public async scan(taskId: string): Promise<void> {
+    const owner = await this.tasks.ownerOf(taskId);
     if (
-      (await this.outbox.target()) === null ||
+      owner === null ||
+      !(await this.outbox.targets(owner.orgId)) ||
       (await this.tasks.isPickedUp(taskId))
     ) {
       return;
@@ -167,7 +169,11 @@ export class DocumentScanService
       return;
     }
     const at = this.clock.now();
-    const identity = await this.preferences.writeIdentity(at);
+    const owner = await this.tasks.ownerOf(task.taskId);
+    const identity = await this.preferences.writeIdentity(
+      at,
+      owner?.orgId ?? null,
+    );
     const scan = { task, identity, at };
     const [stamps, documents] = await Promise.all([
       this.files.stampsOf(task.taskId),

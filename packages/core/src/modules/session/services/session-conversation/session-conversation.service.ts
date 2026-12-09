@@ -12,9 +12,14 @@ import {
   type ConversationStorePort,
   type PutBackConversation,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
+import {
+  SESSION_REPOSITORY,
+  type SessionRepositoryPort,
+} from "@repo/core/modules/session/database/session/session.repository.port";
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
+import type { SessionConversation } from "@repo/core/modules/session/domain/session/session.types";
 import {
   type QueuedSession,
   SessionWriteService,
@@ -53,6 +58,8 @@ export class SessionConversationService {
   public constructor(
     @Inject(CONVERSATION_STORE_PORT)
     private readonly store: ConversationStorePort,
+    @Inject(SESSION_REPOSITORY)
+    private readonly sessions: SessionRepositoryPort,
     private readonly files: ConversationFileDomainService,
     private readonly writer: SessionWriteService,
     private readonly shellEnvironment: ShellEnvironmentService,
@@ -96,6 +103,15 @@ export class SessionConversationService {
         err: error,
       });
     }
+  }
+
+  public async conversationsOf(taskId: string): Promise<SessionConversation[]> {
+    const sessions = await this.sessions.findEveryByTasks([taskId]);
+    return sessions.flatMap(({ id, conversationId, conversationFile }) =>
+      conversationFile === null
+        ? []
+        : [{ sessionId: id, conversationId, file: conversationFile }],
+    );
   }
 
   public replied(sessionId: string): void {

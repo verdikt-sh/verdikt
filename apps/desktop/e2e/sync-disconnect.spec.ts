@@ -81,7 +81,7 @@ async function askToDisconnect(page: Page): Promise<Locator> {
 async function disconnected(page: Page): Promise<void> {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(toast(page, "Disconnected")).toContainText(
-    "Verdikt is in solo mode. Your work is on this device.",
+    "Your tasks are back in Personal, on this device.",
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Organization",
@@ -115,7 +115,7 @@ test("Disconnect asks first, then goes back to solo on ⌘↵ and keeps the task
 
       const dialog = await askToDisconnect(page);
       await expect(dialog).toContainText(
-        "Verdikt goes back to solo mode on this device.",
+        "Your tasks in Northwind come back to Personal.",
       );
       await expect(
         dialog.getByRole("button", { name: "Cancel" }),
@@ -176,35 +176,42 @@ test("Disconnect asks first, then goes back to solo on ⌘↵ and keeps the task
 test.describe("against a real server", () => {
   useRealPostgres();
 
-  test("Disconnect while offline keeps what waits, sends nothing solo, and sends both once connected again", async () => {
-    test.setTimeout(3 * CREATES_A_TASK);
+  test("Disconnect while offline drops what waited for the organization, keeps every task in Personal, and sends none of them once connected again", async () => {
+    test.setTimeout(4 * CREATES_A_TASK);
     await withRealServer(async (server) => {
       await server.createOwner(OWNER);
 
       await withApp(test.info().outputPath("user-data"), async (app) => {
         const page = await openApp(app, "light");
-        const shared = await createTask(app, page, "Implement the middleware");
+        await createTask(app, page, "Written in Personal");
         await openOrganization(app, page);
         await connectTo(page, server, OWNER);
         await expect(
           page.getByLabel("Organization", { exact: true }),
         ).toBeVisible();
         await leaveSettings(page);
+        const shared = await createTask(app, page, "Implement the middleware");
         await expect(syncStatus(page)).toHaveText("Synced");
 
         await server.stop();
         await comeToTheFront(page);
         await expect(syncStatus(page)).toHaveText("Offline");
-        const waiting = await createTask(app, page, "Written while offline");
+        await createTask(app, page, "Written while offline");
         await openOrganization(app, page);
         await expect(serverRow(page)).toContainText("on this device");
 
         await askToDisconnect(page);
         await page.keyboard.press("ControlOrMeta+Enter");
         await disconnected(page);
+        for (const title of [
+          "Written in Personal",
+          "Implement the middleware",
+          "Written while offline",
+        ]) {
+          await expect(sessionRow(page, title)).toBeVisible();
+        }
 
         await server.restart();
-        const solo = await createTask(app, page, "Written solo");
         expect(idsOf(rowsOf(await server.dump(), "task"))).toEqual([
           shared.taskId,
         ]);
@@ -216,9 +223,9 @@ test.describe("against a real server", () => {
         ).toBeVisible();
         await leaveSettings(page);
         await expect(syncStatus(page)).toHaveText("Synced");
-        expect(idsOf(rowsOf(await server.dump(), "task")).toSorted()).toEqual(
-          [shared.taskId, waiting.taskId, solo.taskId].toSorted(),
-        );
+        expect(idsOf(rowsOf(await server.dump(), "task"))).toEqual([
+          shared.taskId,
+        ]);
       });
     });
   });

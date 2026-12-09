@@ -1,3 +1,5 @@
+import type { Task } from "@repo/sdk";
+import { FolderInput } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef } from "react";
 
 import {
@@ -6,10 +8,14 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "~/components/ui/context-menu";
 import { pressesRowShortcut } from "~/features/sidebar/lib/row-shortcut";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
+import type { MoveTarget } from "~/hooks/use-move-to-organisation";
 import type { RunRowAction } from "~/hooks/use-row-actions";
 import { hostPlatform } from "~/lib/host";
 import { rowActionIcon } from "~/lib/row-action-icons";
@@ -22,7 +28,58 @@ type RowMenuProps = {
   actions: readonly RowAction[];
   onRun: RunRowAction<unknown>;
   onClose: () => void;
+  moveTargets: readonly MoveTarget[];
+  onMoveToOrganisation: (task: Task, target: MoveTarget) => void;
 };
+
+function endsTheMenu(action: RowAction): boolean {
+  return action.id === "archive" || action.id === "put-down";
+}
+
+function MoveItems({
+  targets,
+  onMove,
+}: {
+  targets: readonly MoveTarget[];
+  onMove: (target: MoveTarget) => void;
+}) {
+  const [only] = targets;
+  if (only === undefined) {
+    return null;
+  }
+  if (targets.length === 1) {
+    return (
+      <ContextMenuItem
+        onSelect={() => {
+          onMove(only);
+        }}
+      >
+        <FolderInput aria-hidden="true" />
+        Move to {only.name}
+      </ContextMenuItem>
+    );
+  }
+  return (
+    <ContextMenuSub>
+      <ContextMenuSubTrigger>
+        <FolderInput aria-hidden="true" />
+        Move to organization
+      </ContextMenuSubTrigger>
+      <ContextMenuSubContent>
+        {targets.map((each) => (
+          <ContextMenuItem
+            key={each.orgId}
+            onSelect={() => {
+              onMove(each);
+            }}
+          >
+            {each.name}
+          </ContextMenuItem>
+        ))}
+      </ContextMenuSubContent>
+    </ContextMenuSub>
+  );
+}
 
 export function RowMenu({
   menu,
@@ -30,9 +87,22 @@ export function RowMenu({
   actions,
   onRun,
   onClose,
+  moveTargets,
+  onMoveToOrganisation,
 }: RowMenuProps) {
   const trigger = useRef<HTMLSpanElement>(null);
   const renaming = useRef(false);
+
+  const moves =
+    target?.kind === "task" ? (
+      <MoveItems
+        targets={moveTargets}
+        onMove={(each) => {
+          onMoveToOrganisation(target.task, each);
+        }}
+      />
+    ) : null;
+  const movesBefore = actions.findIndex(endsTheMenu);
 
   const run = (action: RowAction): boolean => {
     if (target === null) return false;
@@ -88,13 +158,12 @@ export function RowMenu({
         }}
       >
         {target !== null &&
-          actions.map((action) => {
+          actions.map((action, index) => {
             const Icon = rowActionIcon(action, null);
             return (
               <Fragment key={action.id}>
-                {(action.id === "archive" || action.id === "put-down") && (
-                  <ContextMenuSeparator />
-                )}
+                {index === movesBefore && moves}
+                {endsTheMenu(action) && <ContextMenuSeparator />}
                 <ContextMenuItem
                   disabled={action.disabled}
                   onSelect={() => {
@@ -112,6 +181,7 @@ export function RowMenu({
               </Fragment>
             );
           })}
+        {movesBefore === -1 && moves}
       </ContextMenuContent>
     </ContextMenu>
   );

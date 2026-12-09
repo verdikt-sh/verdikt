@@ -2,7 +2,6 @@ import { ofType } from "@nestjs/cqrs";
 import {
   type SyncOutbox,
   syncOutboxNamed,
-  type SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import { ReopenCommentThreadCommand } from "@repo/core/modules/comment/commands/reopen-comment-thread/reopen-comment-thread.command";
 import { ResolveCommentThreadCommand } from "@repo/core/modules/comment/commands/resolve-comment-thread/resolve-comment-thread.command";
@@ -12,9 +11,11 @@ import {
   type CommentDb,
 } from "@repo/core/modules/comment/database/comment.tables";
 import { CommentsPulledEvent } from "@repo/core/modules/comment/domain/comment-thread/comments-pulled.event";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import {
   bootComments,
   COMMENT_TASK_ID,
+  createTaskOwnedBy,
   deleteComment,
   sharedTasks,
   writeCommentThread,
@@ -60,12 +61,6 @@ describe("CommentService", () => {
 
   function outbox(name: SyncMutationName): SyncOutbox {
     return syncOutboxNamed(comments.syncOutboxes(), name);
-  }
-
-  async function restampAll(writer: SyncWriter, limit: number): Promise<void> {
-    for (const each of comments.syncOutboxes()) {
-      await each.restamp(writer, limit);
-    }
   }
 
   it("counts nothing before the first comment", async () => {
@@ -235,23 +230,6 @@ describe("CommentService", () => {
       });
     }
 
-    it("leaves their rows alone when it restamps what was written solo", async () => {
-      await theirThread();
-      const before = await db()
-        .selectFrom("member_comment_thread")
-        .selectAll()
-        .execute();
-
-      await restampAll({ orgId: "another-org", owner: "another" }, 10);
-
-      await expect(
-        db().selectFrom("member_comment_thread").selectAll().execute(),
-      ).resolves.toEqual(before);
-      await expect(
-        db().selectFrom("member_comment").select("owner").execute(),
-      ).resolves.toEqual([{ owner: "someone" }]);
-    });
-
     it("queues the resolution of their thread apart from the outbox of my own writes, one revision per change", async () => {
       await theirThread();
 
@@ -301,6 +279,10 @@ describe("CommentService", () => {
     });
 
     it("still queues the resolution of my own thread in the outbox of my writes", async () => {
+      await bed.module
+        .get(PreferenceService)
+        .attachOrganisation({ orgId: ORG, owner: ME });
+      await createTaskOwnedBy(bed, { taskId: COMMENT_TASK_ID, orgId: ORG });
       await outbox("comment.save").open(ORG);
       await writeCommentThread(bed.commands, {
         threadId: id(20),

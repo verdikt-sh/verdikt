@@ -18,7 +18,10 @@ import {
   type DirectoryAccess,
   MemberDirectoryService,
 } from "@repo/core/modules/server/services/member-directory/member-directory.service";
-import type { ListedMember } from "@repo/core/modules/server/services/member/member.types";
+import type {
+  ListedMember,
+  MemberTarget,
+} from "@repo/core/modules/server/services/member/member.types";
 
 function notAllowed(): ServerNotAllowedException {
   return new ServerNotAllowedException("The server no longer allows this");
@@ -40,67 +43,99 @@ export class MemberService {
     private readonly directory: MemberDirectoryService,
   ) {}
 
-  public async rename(name: string): Promise<void> {
-    await this.server.call(
-      (session) => this.api.renameAccount(session, name),
-      {},
-    );
-    const access = await this.directoryAccess();
+  public async rename({
+    orgId,
+    name,
+  }: {
+    orgId: string;
+    name: string;
+  }): Promise<void> {
+    await this.server.call({
+      orgId,
+      send: (session) => this.api.renameAccount(session, name),
+      refusals: {},
+    });
+    const access = await this.directoryAccess(orgId);
     if (access !== null) {
       await this.directory.reread(access);
     }
   }
 
-  public async list(): Promise<ListedMember[]> {
-    const members = await this.server.call(
-      (session) => this.api.listMembers(session),
-      { forbidden: notAllowed },
-    );
-    const session = await this.server.current();
+  public async list(orgId: string): Promise<ListedMember[]> {
+    const members = await this.server.call({
+      orgId,
+      send: (session) => this.api.listMembers(session),
+      refusals: { forbidden: notAllowed },
+    });
+    const connection = await this.server.connection(orgId);
     return members.map((member) => ({
       ...member,
-      you: member.email === session?.email,
+      you: member.email === connection?.session.email,
     }));
   }
 
-  public remove(memberId: string): Promise<DevicesSignedOut> {
-    return this.server.call(
-      (session) => this.api.removeMember(session, memberId),
-      memberRefusals(),
-    );
+  public remove({ orgId, memberId }: MemberTarget): Promise<DevicesSignedOut> {
+    return this.server.call({
+      orgId,
+      send: (session) => this.api.removeMember(session, memberId),
+      refusals: memberRefusals(),
+    });
   }
 
-  public resetPassword(memberId: string): Promise<DevicesSignedOut> {
-    return this.server.call(
-      (session) => this.api.resetMemberPassword(session, memberId),
-      memberRefusals(),
-    );
+  public resetPassword({
+    orgId,
+    memberId,
+  }: MemberTarget): Promise<DevicesSignedOut> {
+    return this.server.call({
+      orgId,
+      send: (session) => this.api.resetMemberPassword(session, memberId),
+      refusals: memberRefusals(),
+    });
   }
 
-  public createInvitationLink(): Promise<IssuedAccessLink> {
-    return this.server.call(
-      (session) => this.api.createInvitationLink(session),
-      { forbidden: notAllowed },
-    );
+  public createInvitationLink(orgId: string): Promise<IssuedAccessLink> {
+    return this.server.call({
+      orgId,
+      send: (session) => this.api.createInvitationLink(session),
+      refusals: { forbidden: notAllowed },
+    });
   }
 
-  public createResetLink(memberId: string): Promise<IssuedAccessLink> {
-    return this.server.call(
-      (session) => this.api.createResetLink(session, memberId),
-      memberRefusals(),
-    );
+  public createResetLink({
+    orgId,
+    memberId,
+  }: MemberTarget): Promise<IssuedAccessLink> {
+    return this.server.call({
+      orgId,
+      send: (session) => this.api.createResetLink(session, memberId),
+      refusals: memberRefusals(),
+    });
   }
 
-  public async revokeAccessLink(linkId: string): Promise<void> {
-    await this.server.call(
-      (session) => this.api.revokeAccessLink(session, linkId),
-      { forbidden: notAllowed, "link-unknown": () => ({ value: null }) },
-    );
+  public async revokeAccessLink({
+    orgId,
+    linkId,
+  }: {
+    orgId: string;
+    linkId: string;
+  }): Promise<void> {
+    await this.server.call({
+      orgId,
+      send: (session) => this.api.revokeAccessLink(session, linkId),
+      refusals: {
+        forbidden: notAllowed,
+        "link-unknown": () => ({ value: null }),
+      },
+    });
   }
 
-  private async directoryAccess(): Promise<DirectoryAccess | null> {
-    const session = await this.server.current();
-    const incompatibility = await this.server.incompatibility();
-    return this.directory.accessOf(session, incompatibility === null);
+  private async directoryAccess(
+    orgId: string,
+  ): Promise<DirectoryAccess | null> {
+    const connection = await this.server.connection(orgId);
+    return this.directory.accessOf(
+      connection?.session ?? null,
+      connection?.incompatibility === null,
+    );
   }
 }

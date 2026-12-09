@@ -9,6 +9,11 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  NORTHWIND_ID,
+  SHOWING_NORTHWIND,
+  serverWith,
+} from "~/__tests__/server-state";
 import { OrganizationContainer } from "~/features/settings/organization.container";
 
 const CONNECTION = {
@@ -68,7 +73,9 @@ const MEMBERS = [
 
 const host = vi.hoisted(() => ({
   get: vi.fn<() => Promise<unknown>>(),
-  connect: vi.fn<(input: unknown) => Promise<null>>(),
+  connect: vi.fn<(input: unknown) => Promise<unknown>>(),
+  current: null as string | null,
+  setPreference: vi.fn<(input: unknown) => Promise<null>>(),
   check: vi.fn<() => Promise<null>>(),
   listDevices: vi.fn<() => Promise<unknown>>(),
   signOutDevice: vi.fn<(input: unknown) => Promise<null>>(),
@@ -85,6 +92,14 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    preference: {
+      get: () =>
+        Promise.resolve({
+          ...SHOWING_NORTHWIND,
+          currentOrganisation: host.current,
+        }),
+      set: (input: unknown) => host.setPreference(input),
+    },
     server: {
       get: () => host.get(),
       connect: (input: unknown) => host.connect(input),
@@ -102,7 +117,6 @@ vi.mock("~/lib/host", async () => {
     sync: {
       mode: () => Promise.resolve("solo"),
       status: () => host.syncStatus(),
-      announcement: host.never,
       disconnect: host.never,
     },
     export: { run: host.never, reveal: host.never },
@@ -117,7 +131,13 @@ vi.mock("~/lib/notify", () => ({ notify: host.notify }));
 
 beforeEach(() => {
   host.get.mockReset();
-  host.get.mockResolvedValue({ connection: null });
+  host.get.mockResolvedValue(serverWith(null));
+  host.current = NORTHWIND_ID;
+  host.setPreference.mockReset();
+  host.setPreference.mockImplementation(() => {
+    host.current = NORTHWIND_ID;
+    return Promise.resolve(null);
+  });
   host.connect.mockReset();
   host.check.mockReset();
   host.check.mockResolvedValue(null);
@@ -177,10 +197,11 @@ it("renders nothing until the host says whether the app is connected", () => {
   expect(screen.queryByRole("heading")).not.toBeInTheDocument();
 });
 
-it("connects, then shows the connected view", async () => {
+it("connects, then shows the connected view of the organisation it now shows", async () => {
+  host.current = null;
   host.connect.mockImplementation(() => {
-    host.get.mockResolvedValue({ connection: CONNECTION });
-    return Promise.resolve(null);
+    host.get.mockResolvedValue(serverWith(CONNECTION));
+    return Promise.resolve({ orgId: NORTHWIND_ID });
   });
   renderOrganization();
 
@@ -196,12 +217,17 @@ it("connects, then shows the connected view", async () => {
     email: "alex@northwind.dev",
     password: "correct-horse",
   });
+  expect(host.setPreference).toHaveBeenCalledExactlyOnceWith({
+    name: "currentOrganisation",
+    value: NORTHWIND_ID,
+  });
 });
 
 it("accepts an email pasted with a space after it, and sends it without the space", async () => {
+  host.current = null;
   host.connect.mockImplementation(() => {
-    host.get.mockResolvedValue({ connection: CONNECTION });
-    return Promise.resolve(null);
+    host.get.mockResolvedValue(serverWith(CONNECTION));
+    return Promise.resolve({ orgId: NORTHWIND_ID });
   });
   renderOrganization();
 
@@ -442,17 +468,17 @@ function deviceRow(name: string): HTMLElement {
 describe("connected", () => {
   beforeEach(() => {
     host.get.mockImplementation(() =>
-      Promise.resolve({ connection: { ...CONNECTION } }),
+      Promise.resolve(serverWith({ ...CONNECTION })),
     );
   });
 
   it("renames the account from Your name, then reads the server again", async () => {
-    host.get.mockResolvedValue({
-      connection: {
+    host.get.mockResolvedValue(
+      serverWith({
         ...CONNECTION,
         account: { ...CONNECTION.account, name: "Alex Martin" },
-      },
-    });
+      }),
+    );
     renderOrganization();
     const field = await screen.findByRole("textbox", { name: "Your name" });
     const reads = host.get.mock.calls.length;
@@ -462,6 +488,7 @@ describe("connected", () => {
 
     await waitFor(() => {
       expect(host.renameAccount).toHaveBeenCalledExactlyOnceWith({
+        orgId: NORTHWIND_ID,
         name: "Alex M.",
       });
     });
@@ -471,12 +498,12 @@ describe("connected", () => {
   });
 
   it("says why a rename failed, and shows the name the server kept", async () => {
-    host.get.mockResolvedValue({
-      connection: {
+    host.get.mockResolvedValue(
+      serverWith({
         ...CONNECTION,
         account: { ...CONNECTION.account, name: "Alex Martin" },
-      },
-    });
+      }),
+    );
     host.renameAccount.mockRejectedValue(
       new ORPCError("SERVER.UNREACHABLE", { message: "unreachable" }),
     );
@@ -524,9 +551,9 @@ describe("connected", () => {
   });
 
   it("says at once that a server already unreachable cannot be reached, and checks it again on Retry", async () => {
-    host.get.mockResolvedValue({
-      connection: { ...CONNECTION, link: "unreachable" },
-    });
+    host.get.mockResolvedValue(
+      serverWith({ ...CONNECTION, link: "unreachable" }),
+    );
     renderOrganization();
 
     expect(await screen.findByText("Unreachable")).toBeInTheDocument();
@@ -538,9 +565,9 @@ describe("connected", () => {
   });
 
   it("puts the upload above the card and says what waits while unreachable", async () => {
-    host.get.mockResolvedValue({
-      connection: { ...CONNECTION, link: "unreachable" },
-    });
+    host.get.mockResolvedValue(
+      serverWith({ ...CONNECTION, link: "unreachable" }),
+    );
     host.syncStatus.mockResolvedValue({
       status: { state: "offline", waiting: 2, lastSyncedAt: null },
       next: 2,
@@ -602,6 +629,7 @@ describe("connected", () => {
     expect(host.notify).not.toHaveBeenCalled();
     signedOut.resolve(null);
     expect(host.signOutDevice).toHaveBeenCalledExactlyOnceWith({
+      orgId: NORTHWIND_ID,
       deviceId: "mac-mini",
     });
     await waitFor(() => {
@@ -637,7 +665,7 @@ describe("connected", () => {
 
   it("says once that the user was signed out of the organisation when listing the devices finds the session ended", async () => {
     host.listDevices.mockImplementation(() => {
-      host.get.mockResolvedValue({ connection: null });
+      host.get.mockResolvedValue(serverWith(null));
       return Promise.reject(new ORPCError("SERVER.SESSION_ENDED"));
     });
     renderOrganization();
@@ -651,7 +679,7 @@ describe("connected", () => {
 
   it("says once that the user was signed out when Retry finds the session ended", async () => {
     host.get.mockImplementation(() =>
-      Promise.resolve({ connection: { ...CONNECTION, link: "unreachable" } }),
+      Promise.resolve(serverWith({ ...CONNECTION, link: "unreachable" })),
     );
     host.check.mockRejectedValue(new ORPCError("SERVER.SESSION_ENDED"));
     renderOrganization();
@@ -693,12 +721,12 @@ async function removeThomas(): Promise<number> {
 describe("connected as an admin", () => {
   beforeEach(() => {
     host.get.mockImplementation(() =>
-      Promise.resolve({
-        connection: {
+      Promise.resolve(
+        serverWith({
           ...CONNECTION,
           account: { email: "alex@northwind.dev", role: "admin", name: null },
-        },
-      }),
+        }),
+      ),
     );
   });
 
@@ -946,7 +974,7 @@ describe("connected as an admin", () => {
 
 describe("connected as a member", () => {
   it("shows no members and never asks for them", async () => {
-    host.get.mockResolvedValue({ connection: CONNECTION });
+    host.get.mockResolvedValue(serverWith(CONNECTION));
     renderOrganization();
 
     await screen.findByText("Mac mini (office)");
@@ -969,14 +997,12 @@ describe("connected while sharing is paused", () => {
     role: "owner" | "admin" | "member",
     link: "reachable" | "unreachable" = "reachable",
   ) {
-    return {
-      connection: {
-        ...CONNECTION,
-        account: { email: "alex@northwind.dev", role, name: null },
-        link,
-        incompatibility: SERVER_TOO_OLD,
-      },
-    };
+    return serverWith({
+      ...CONNECTION,
+      account: { email: "alex@northwind.dev", role, name: null },
+      link,
+      incompatibility: SERVER_TOO_OLD,
+    });
   }
 
   it.each(["owner", "admin"] as const)(
@@ -1011,12 +1037,12 @@ describe("connected while sharing is paused", () => {
   });
 
   it("keeps the devices it already listed, without listing them again", async () => {
-    host.get.mockResolvedValue({
-      connection: {
+    host.get.mockResolvedValue(
+      serverWith({
         ...CONNECTION,
         account: { email: "alex@northwind.dev", role: "admin", name: null },
-      },
-    });
+      }),
+    );
     const { queryClient } = renderOrganization();
     await screen.findByText("Mac mini (office)");
 
@@ -1071,12 +1097,12 @@ describe("connected while sharing is paused", () => {
   ] as const)(
     "no longer shows $what that was open when the pause came",
     async ({ name, open }) => {
-      host.get.mockResolvedValue({
-        connection: {
+      host.get.mockResolvedValue(
+        serverWith({
           ...CONNECTION,
           account: { email: "alex@northwind.dev", role: "admin", name: null },
-        },
-      });
+        }),
+      );
       const { queryClient } = renderOrganization();
       await open();
       await screen.findByRole("dialog", { name });
@@ -1092,12 +1118,10 @@ describe("connected while sharing is paused", () => {
   );
 
   it("pause then resume: no dialog comes back", async () => {
-    const reachableAdmin = {
-      connection: {
-        ...CONNECTION,
-        account: { email: "alex@northwind.dev", role: "admin", name: null },
-      },
-    };
+    const reachableAdmin = serverWith({
+      ...CONNECTION,
+      account: { email: "alex@northwind.dev", role: "admin", name: null },
+    });
     host.get.mockResolvedValue(reachableAdmin);
     const { queryClient } = renderOrganization();
     fireEvent.click(await screen.findByRole("button", { name: "Invite" }));

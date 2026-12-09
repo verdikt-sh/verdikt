@@ -1,10 +1,16 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
-import type { DocumentRepositoryPort } from "@repo/core/modules/shareable-document/database/document/document.repository.port";
+import type {
+  DocumentRepositoryPort,
+  DocumentWriter,
+  TaskWriter,
+} from "@repo/core/modules/shareable-document/database/document/document.repository.port";
 import {
   SHAREABLE_DOCUMENT_DB,
   type ShareableDocumentDb,
 } from "@repo/core/modules/shareable-document/database/shareable-document.tables";
+import { DocumentSavedEvent } from "@repo/core/modules/shareable-document/domain/document/document-saved.event";
 import { DocumentAggregate } from "@repo/core/modules/shareable-document/domain/document/document.aggregate";
 import { DocumentMapper } from "@repo/core/modules/shareable-document/mappers/document.mapper";
 import { sql } from "kysely";
@@ -15,6 +21,7 @@ export class DocumentRepository implements DocumentRepositoryPort {
 
   public constructor(
     @Inject(SHAREABLE_DOCUMENT_DB) private readonly db: ShareableDocumentDb,
+    private readonly events: EventBus,
   ) {}
 
   public async findAll(): Promise<DocumentAggregate[]> {
@@ -84,7 +91,12 @@ export class DocumentRepository implements DocumentRepositoryPort {
         .columns(["org_id", "document_id", "revision"])
         .expression(
           trx
-            .selectFrom(["document_outbox_target", "document"])
+            .selectFrom("document")
+            .innerJoin(
+              "document_outbox_target",
+              "document_outbox_target.org_id",
+              "document.org_id",
+            )
             .select([
               "document_outbox_target.org_id",
               "document.id",
@@ -123,6 +135,76 @@ export class DocumentRepository implements DocumentRepositoryPort {
         })),
       )
       .execute();
+  }
+
+  public async followTasks(tasks: readonly TaskWriter[]): Promise<void> {
+    const moved: string[] = [];
+    await this.db.transaction().execute(async (trx) => {
+      for (const { taskId, orgId, owner } of tasks) {
+        const documents = await trx
+          .updateTable("document")
+          .set({ org_id: orgId, owner })
+          .where("task_id", "=", taskId)
+          .where("org_id", "<>", orgId)
+          .returning("id")
+          .execute();
+        await trx
+          .insertInto("document_outbox")
+          .columns(["org_id", "document_id", "revision"])
+          .expression(
+            trx
+              .selectFrom("document")
+              .innerJoin(
+                "document_outbox_target",
+                "document_outbox_target.org_id",
+                "document.org_id",
+              )
+              .select([
+                "document_outbox_target.org_id",
+                "document.id",
+                sql.lit(1).as("revision"),
+              ])
+              .where("document.id", "in", [
+                "",
+                ...documents.map(({ id }) => id),
+              ]),
+          )
+          .onConflict((conflict) =>
+            conflict.columns(["org_id", "document_id"]).doUpdateSet({
+              revision: sql`document_outbox.revision + 1`,
+            }),
+          )
+          .execute();
+        if (documents.length > 0) {
+          moved.push(taskId);
+        }
+      }
+    });
+    this.events.publishAll(
+      moved.map((taskId) => new DocumentSavedEvent(taskId)),
+    );
+  }
+
+  public async leaveOrganisation(
+    orgId: string,
+    to: DocumentWriter,
+  ): Promise<void> {
+    const returned = await this.db.transaction().execute(async (trx) => {
+      await trx
+        .deleteFrom("document_outbox")
+        .where("org_id", "=", orgId)
+        .execute();
+      return trx
+        .updateTable("document")
+        .set({ org_id: to.orgId, owner: to.owner })
+        .where("org_id", "=", orgId)
+        .returning("task_id")
+        .execute();
+    });
+    const taskIds = new Set(returned.map(({ task_id }) => task_id));
+    this.events.publishAll(
+      [...taskIds].map((taskId) => new DocumentSavedEvent(taskId)),
+    );
   }
 
   public async delete(document: DocumentAggregate): Promise<boolean> {

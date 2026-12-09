@@ -7,6 +7,9 @@ export const SYNC_ORGANISATION_REPOSITORY = Symbol(
 );
 
 export interface SyncOrganisationRepositoryPort extends RepositoryPort<SyncOrganisationAggregate> {
-  findAttached(): Promise<SyncOrganisationAggregate | null>;
+  findAttached(): Promise<SyncOrganisationAggregate[]>;
+  findAttachedTo(orgId: string): Promise<SyncOrganisationAggregate | null>;
   find(identity: WriteIdentity): Promise<SyncOrganisationAggregate | null>;
+  findLeaving(): Promise<SyncOrganisationAggregate[]>;
+  findOfOrganisation(orgId: string): Promise<SyncOrganisationAggregate[]>;
 }

@@ -11,6 +11,7 @@ import {
 import { CoreProcessModule } from "@repo/core/modules/process/process.module";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { ServerService } from "@repo/core/modules/server/server.service";
+import { OrganisationLeftEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-left.event";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import {
   type FakeClockAdapter,
@@ -23,16 +24,23 @@ import {
   PLUGIN_CLONE,
   PLUGIN_DATA_PATH,
   PLUGIN_ORGANISATION,
+  PLUGIN_ORGANISATION_ID,
   PLUGIN_REPOSITORY,
   PluginServerStub,
 } from "@repo/core/test-utils/organisation-plugin-testing";
-import { soloServerModules } from "@repo/core/test-utils/server-testing";
+import {
+  CONNECTED_ORGANISATION_ID,
+  soloServerModules,
+} from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const REPOSITORY = PLUGIN_REPOSITORY;
 const CLONE = PLUGIN_CLONE;
 const TEN_MINUTES = 10 * 60 * 1000;
+const CLONES = "/data/organisation-plugins";
+const CONTOSO_ID = "0193f5a0-7c1e-7a00-8000-000000000002";
+const CONTOSO_CLONE = `${CLONES}/${CONTOSO_ID}/northwind/agent-skills`;
 
 interface Bed {
   module: TestingModule;
@@ -107,14 +115,14 @@ describe("OrganisationPluginService", () => {
     bed = await boot(signedOut);
     bed.server.signedIn = true;
 
-    expect(await bed.service.folder()).toBeNull();
+    expect(await bed.service.folder(CONNECTED_ORGANISATION_ID)).toBeNull();
   });
 
   it("never reaches the network to find the plugin folder", async () => {
     bed = await boot(signedOut);
     bed.server.signedIn = true;
 
-    await bed.service.folder();
+    await bed.service.folder(CONNECTED_ORGANISATION_ID);
 
     expect(bed.plugins.fetches).toEqual([]);
   });
@@ -125,7 +133,7 @@ describe("OrganisationPluginService", () => {
     await bed.service.refresh();
 
     expect(bed.plugins.fetches).toEqual([REPOSITORY]);
-    expect(await bed.service.folder()).toEqual({
+    expect(await bed.service.folder(CONNECTED_ORGANISATION_ID)).toEqual({
       path: CLONE,
       namespace: "northwind",
       repository: REPOSITORY,
@@ -139,14 +147,18 @@ describe("OrganisationPluginService", () => {
 
     await bed.service.refresh();
 
-    expect((await bed.service.folder())?.namespace).toBe("northwind");
+    expect(
+      (await bed.service.folder(CONNECTED_ORGANISATION_ID))?.namespace,
+    ).toBe("northwind");
   });
 
   it("fetches the plugin as soon as the server state changes", async () => {
     bed = await boot(signedOut);
     bed.server.signedIn = true;
 
-    bed.module.get(EventBus).publish(new ServerStateChangedEvent(true));
+    bed.module
+      .get(EventBus)
+      .publish(new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, true));
 
     await vi.waitFor(() => {
       expect(bed.plugins.fetches).toEqual([REPOSITORY]);
@@ -197,7 +209,9 @@ describe("OrganisationPluginService", () => {
     await bed.service.refresh();
 
     expect(bed.plugins.fetches).toEqual([REPOSITORY]);
-    expect((await bed.service.folder())?.namespace).toBe("northwind");
+    expect(
+      (await bed.service.folder(CONNECTED_ORGANISATION_ID))?.namespace,
+    ).toBe("northwind");
   });
 
   it("updates the clone once ten minutes have passed", async () => {
@@ -209,7 +223,9 @@ describe("OrganisationPluginService", () => {
     await bed.service.refresh();
 
     expect(bed.plugins.fetches).toEqual([REPOSITORY, REPOSITORY]);
-    expect((await bed.service.folder())?.namespace).toBe("acme");
+    expect(
+      (await bed.service.folder(CONNECTED_ORGANISATION_ID))?.namespace,
+    ).toBe("acme");
   });
 
   it("fetches once for refreshes asked while one runs", async () => {
@@ -229,8 +245,8 @@ describe("OrganisationPluginService", () => {
     bed.server.pluginRepository = "acme/skills";
     await bed.service.refresh();
 
-    expect(await bed.service.folder()).toEqual({
-      path: "/data/organisation-plugins/acme/skills",
+    expect(await bed.service.folder(CONNECTED_ORGANISATION_ID)).toEqual({
+      path: `/data/organisation-plugins/${PLUGIN_ORGANISATION_ID}/acme/skills`,
       namespace: "acme",
       repository: "acme/skills",
       organisation: PLUGIN_ORGANISATION,
@@ -245,7 +261,7 @@ describe("OrganisationPluginService", () => {
     await bed.service.refresh();
 
     expect(bed.plugins.fetches).toEqual([]);
-    expect(await bed.service.folder()).toBeNull();
+    expect(await bed.service.folder(CONNECTED_ORGANISATION_ID)).toBeNull();
   });
 
   it("has no plugin folder once signed out of the server", async () => {
@@ -255,7 +271,7 @@ describe("OrganisationPluginService", () => {
 
     server.signedIn = false;
 
-    expect(await service.folder()).toBeNull();
+    expect(await service.folder(CONNECTED_ORGANISATION_ID)).toBeNull();
   });
 
   it("logs a clone that fails and still has no plugin folder", async () => {
@@ -263,7 +279,7 @@ describe("OrganisationPluginService", () => {
 
     await bed.service.refresh();
 
-    expect(await bed.service.folder()).toBeNull();
+    expect(await bed.service.folder(CONNECTED_ORGANISATION_ID)).toBeNull();
     expect(bed.logger.entries).toContainEqual(
       expect.objectContaining({
         level: "warn",
@@ -284,7 +300,9 @@ describe("OrganisationPluginService", () => {
     bed.clock.advance(1);
     await bed.service.refresh();
     expect(bed.plugins.fetches).toEqual([REPOSITORY, REPOSITORY]);
-    expect((await bed.service.folder())?.namespace).toBe("northwind");
+    expect(
+      (await bed.service.folder(CONNECTED_ORGANISATION_ID))?.namespace,
+    ).toBe("northwind");
   });
 
   it("tries a failed clone of the app's start again on its own after a short wait", async () => {
@@ -302,7 +320,9 @@ describe("OrganisationPluginService", () => {
       await vi.waitFor(() => {
         expect(bed.plugins.fetches).toEqual([REPOSITORY, REPOSITORY]);
       });
-      expect((await bed.service.folder())?.namespace).toBe("northwind");
+      expect(
+        (await bed.service.folder(CONNECTED_ORGANISATION_ID))?.namespace,
+      ).toBe("northwind");
     } finally {
       vi.useRealTimers();
     }
@@ -369,7 +389,9 @@ describe("OrganisationPluginService", () => {
     bed.clock.advance(FETCH_RETRY_MS);
     await bed.service.refresh();
 
-    expect((await bed.service.folder())?.namespace).toBe("northwind");
+    expect(
+      (await bed.service.folder(CONNECTED_ORGANISATION_ID))?.namespace,
+    ).toBe("northwind");
   });
 
   it("logs a refresh that throws instead of leaving it unhandled", async () => {
@@ -379,7 +401,9 @@ describe("OrganisationPluginService", () => {
       new Error("no space left on the disk"),
     );
 
-    bed.module.get(EventBus).publish(new ServerStateChangedEvent(true));
+    bed.module
+      .get(EventBus)
+      .publish(new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, true));
 
     await vi.waitFor(() => {
       expect(bed.logger.entries).toContainEqual(
@@ -431,5 +455,31 @@ describe("OrganisationPluginService", () => {
     await bed.service.refresh();
 
     expect(told).toBe(0);
+  });
+
+  it("removes the plugin of an organisation left, and keeps another organisation's", async () => {
+    bed = await boot(published);
+    await bed.service.refresh();
+    await bed.plugins.clone({ repository: REPOSITORY, folder: CONTOSO_CLONE });
+
+    bed.module
+      .get(EventBus)
+      .publish(new OrganisationLeftEvent(PLUGIN_ORGANISATION_ID));
+
+    await vi.waitFor(async () => {
+      expect(await bed.plugins.folders(CLONES)).toEqual([CONTOSO_ID]);
+    });
+    expect(await bed.plugins.namespace(CLONE)).toBeNull();
+  });
+
+  it("removes at start the plugins of the organisations it holds no session of", async () => {
+    bed = await boot(({ plugins, server }) => {
+      signedOut({ plugins, server });
+      void plugins.clone({ repository: REPOSITORY, folder: CONTOSO_CLONE });
+    });
+
+    await vi.waitFor(async () => {
+      expect(await bed.plugins.folders(CLONES)).toEqual([]);
+    });
   });
 });

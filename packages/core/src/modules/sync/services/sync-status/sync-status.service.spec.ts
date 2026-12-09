@@ -29,7 +29,10 @@ import {
   createCoreTestingModule,
 } from "@repo/core/test-utils/core-testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapters";
-import { withoutComputerName } from "@repo/core/test-utils/server-testing";
+import {
+  CONNECTED_ORGANISATION_ID,
+  withoutComputerName,
+} from "@repo/core/test-utils/server-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const MUTED = {
@@ -93,6 +96,10 @@ class ScriptedSyncSession {
   public facts: SyncLinkFacts | SyncFacts = SYNCED;
   public fails = false;
   public reads = 0;
+
+  public shown(): Promise<string | null> {
+    return Promise.resolve(null);
+  }
 
   public status(): Promise<SyncSessionStatus> {
     this.reads += 1;
@@ -192,8 +199,11 @@ describe("SyncStatusService", () => {
   });
 
   it.each([
-    ["a change of the server's state", new ServerStateChangedEvent(false)],
-    ["the end of a check", new ServerCheckedEvent()],
+    [
+      "a change of the server's state",
+      new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, false),
+    ],
+    ["the end of a check", new ServerCheckedEvent(CONNECTED_ORGANISATION_ID)],
   ])("reads the status again on %s, and streams it", async (_name, event) => {
     const { next } = await shown();
     const changes = watchFrom(next);
@@ -394,7 +404,7 @@ describe("SyncStatusService", () => {
     const before = await shown();
     port.fails = true;
 
-    await statuses.handle(new ServerCheckedEvent());
+    await statuses.handle(new ServerCheckedEvent(CONNECTED_ORGANISATION_ID));
 
     expect(logger.messages("warn")).toContain(
       "the sync status could not be read",

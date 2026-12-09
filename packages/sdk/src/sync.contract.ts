@@ -1,10 +1,6 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-export const syncModeSchema = z.strictObject({
-  mode: z.enum(["solo", "organisation"]),
-});
-
 export const syncSentSchema = z.strictObject({
   sent: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
@@ -49,20 +45,24 @@ export const watchSyncStatusInputSchema = z.object({
   after: z.number().int().nonnegative(),
 });
 
+export const disconnectInputSchema = z.object({ orgId: z.uuid() });
+
+export const wakeSyncInputSchema = z.object({ orgId: z.uuid().nullable() });
+
 export const syncContract = {
-  mode: oc.output(syncModeSchema),
   status: oc.output(syncStatusSnapshotSchema),
   watchStatus: oc
     .input(watchSyncStatusInputSchema)
     .output(eventIterator(syncStatusSnapshotSchema)),
   announcement: oc.output(syncAnnouncementSchema),
-  disconnect: oc.output(syncDoneSchema),
-  wake: oc.output(syncDoneSchema),
+  disconnect: oc.input(disconnectInputSchema).output(syncDoneSchema),
+  wake: oc.input(wakeSyncInputSchema).output(syncDoneSchema),
 };
 
+export type DisconnectInput = z.infer<typeof disconnectInputSchema>;
+export type WakeSyncInput = z.infer<typeof wakeSyncInputSchema>;
 export type SyncAnnouncement = z.infer<typeof syncAnnouncementSchema>;
 export type SyncDone = z.infer<typeof syncDoneSchema>;
-export type SyncMode = z.infer<typeof syncModeSchema>;
 export type SyncSent = z.infer<typeof syncSentSchema>;
 export type SyncStatus = z.infer<typeof syncStatusSchema>;
 export type SyncStatusSnapshot = z.infer<typeof syncStatusSnapshotSchema>;

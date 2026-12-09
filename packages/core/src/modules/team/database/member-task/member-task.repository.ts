@@ -110,6 +110,20 @@ export class MemberTaskRepository implements MemberTaskRepositoryPort {
     return result.numDeletedRows > 0n;
   }
 
+  public async leaveOrganisation(orgId: string): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .deleteFrom("member_document")
+        .where("org_id", "=", orgId)
+        .execute();
+      await trx.deleteFrom("member_task").where("org_id", "=", orgId).execute();
+      await trx
+        .deleteFrom("member_task_outside")
+        .where("org_id", "=", orgId)
+        .execute();
+    });
+  }
+
   public async applyRemote(page: MemberTaskPage): Promise<void> {
     const stored = page.tasks.map((task) => this.#mapper.toPersistence(task));
     const left = [...page.outside, ...page.gone];

@@ -31,7 +31,9 @@ const machineSchema = z.object({
   osVersion: z.string(),
 });
 
-type LoadHourUpload = Parameters<ServerService["putLoadHours"]>[0][number];
+type LoadHourUpload = Parameters<
+  ServerService["putLoadHours"]
+>[0]["rows"][number];
 
 type SentMachine = LoadHourUpload["machine"];
 

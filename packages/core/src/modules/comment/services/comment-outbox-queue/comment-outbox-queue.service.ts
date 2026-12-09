@@ -14,18 +14,17 @@ export class CommentOutboxQueueService {
 
   public async open(orgId: string): Promise<void> {
     await this.db
-      .deleteFrom("comment_outbox_target")
-      .where("org_id", "<>", orgId)
-      .execute();
-    await this.db
       .insertInto("comment_outbox_target")
       .values({ org_id: orgId })
       .onConflict((conflict) => conflict.column("org_id").doNothing())
       .execute();
   }
 
-  public async close(): Promise<void> {
-    await this.db.deleteFrom("comment_outbox_target").execute();
+  public async close(orgId: string): Promise<void> {
+    await this.db
+      .deleteFrom("comment_outbox_target")
+      .where("org_id", "=", orgId)
+      .execute();
   }
 
   public async waiting({ orgId, kind }: CommentQueue): Promise<number> {

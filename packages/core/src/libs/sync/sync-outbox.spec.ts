@@ -16,7 +16,7 @@ function idsOf(rows: readonly { id: string }[]): string[] {
 
 describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
   "SyncOutbox, on $name",
-  ({ queues, writableWhenClosed, uploads, restamps, boot }) => {
+  ({ queues, writableWhenClosed, uploads, boot }) => {
     let bed: SyncOutboxBed;
 
     beforeEach(async () => {
@@ -47,7 +47,7 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
         const first = await bed.write(1);
         const second = await bed.write(2);
 
-        await bed.outbox.close();
+        await bed.outbox.close(ORGANISATION.orgId);
 
         await expect(bed.outbox.waiting(ORGANISATION.orgId)).resolves.toBe(2);
         await expect(bed.outbox.waiting(OTHER_ORG_ID)).resolves.toBe(0);
@@ -65,7 +65,7 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
         await opened();
         const first = await bed.write(1);
 
-        await bed.outbox.close();
+        await bed.outbox.close(ORGANISATION.orgId);
         await bed.write(2);
 
         expect(idsOf(await queued(ORGANISATION.orgId))).toEqual([first]);
@@ -179,33 +179,6 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
         bed.outbox.uploadPage({ ...scope, after: null, limit: 10 }),
       ).resolves.toEqual([]);
       await expect(bed.outbox.uploadCount(scope)).resolves.toBe(0);
-    });
-
-    it.runIf(restamps)(
-      "restamps what was written under another identity by pages, and says when none is left",
-      async () => {
-        const written = [await bed.write(1), await bed.write(2)];
-        const scope = { orgId: ORGANISATION.orgId, since: null };
-        await bed.write(3);
-
-        await expect(bed.outbox.restamp(ORGANISATION, 2)).resolves.toBe(true);
-        await expect(bed.outbox.restamp(ORGANISATION, 2)).resolves.toBe(false);
-        await expect(bed.outbox.restamp(ORGANISATION, 2)).resolves.toBe(false);
-
-        const page = await bed.outbox.uploadPage({
-          ...scope,
-          after: null,
-          limit: 10,
-        });
-        expect(idsOf(page)).toEqual(expect.arrayContaining(written));
-        expect(page).toHaveLength(3);
-      },
-    );
-
-    it.runIf(!restamps)("has nothing to restamp", async () => {
-      await bed.write(1);
-
-      await expect(bed.outbox.restamp(ORGANISATION, 2)).resolves.toBe(false);
     });
   },
 );

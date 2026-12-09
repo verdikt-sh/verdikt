@@ -40,6 +40,17 @@ export type LocalIdentity = z.infer<typeof localIdentitySchema>;
 
 export type WriteIdentity = NonNullable<LocalIdentity>;
 
+const organisationIdentitiesSchema = z.record(
+  z.uuid(),
+  z.strictObject({ orgId: z.uuid(), owner: z.uuid() }),
+);
+
+export type OrganisationIdentities = z.infer<
+  typeof organisationIdentitiesSchema
+>;
+
+const currentOrganisationSchema = z.uuid().nullable();
+
 const lastRepoSchema = z.uuid().nullable();
 
 const modelSchema = z
@@ -80,7 +91,8 @@ export interface PreferenceValues {
   openIn: StoredOpenIn;
   firstLaunch: FirstLaunch;
   localIdentity: LocalIdentity;
-  organisationIdentity: LocalIdentity;
+  organisationIdentities: OrganisationIdentities;
+  currentOrganisation: string | null;
   lastRepo: string | null;
   model: Model;
   effort: Effort;
@@ -133,7 +145,14 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   openIn: new PreferenceDefinition(storedOpenInSchema, []),
   firstLaunch: new PreferenceDefinition(firstLaunchSchema, "pending"),
   localIdentity: new PreferenceDefinition(localIdentitySchema, null),
-  organisationIdentity: new PreferenceDefinition(localIdentitySchema, null),
+  organisationIdentities: new PreferenceDefinition(
+    organisationIdentitiesSchema,
+    {},
+  ),
+  currentOrganisation: new PreferenceDefinition(
+    currentOrganisationSchema,
+    null,
+  ),
   lastRepo: new PreferenceDefinition(lastRepoSchema, null),
   model: new PreferenceDefinition(modelSchema, "opus"),
   effort: new PreferenceDefinition(effortSchema, "high"),

@@ -13,8 +13,11 @@ import { ConversationChunkDomainService } from "@repo/core/modules/conversation-
 import { ConversationFollowDomainService } from "@repo/core/modules/conversation-upload/domain/services/conversation-follow/conversation-follow.domain-service";
 import { ConversationUploadService } from "@repo/core/modules/conversation-upload/services/conversation-upload/conversation-upload.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreSessionModule } from "@repo/core/modules/session/session.module";
+import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 
 @Module({
+  imports: [CoreTaskModule, CoreSessionModule],
   providers: [
     CoreDatabaseModule.provideTables(CONVERSATION_UPLOAD_DB),
     {

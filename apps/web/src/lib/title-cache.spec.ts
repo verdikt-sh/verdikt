@@ -12,6 +12,7 @@ function list(task: string, session: string): TaskList {
       {
         id: TASK,
         title: task,
+        orgId: null,
         pinned: false,
         pickedUp: null,
         sessions: [

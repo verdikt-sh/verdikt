@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
@@ -21,7 +21,6 @@ type ConnectFormProps = {
   pending: boolean;
   error: ConnectError | null;
   failedBefore: boolean;
-  announcement: ReactNode;
 };
 
 const SERVER_ERROR_ID = "connect-server-error";
@@ -80,7 +79,6 @@ export function ConnectForm({
   pending,
   error,
   failedBefore,
-  announcement,
 }: ConnectFormProps) {
   const [server, setServer] = useState("");
   const [email, setEmail] = useState("");
@@ -165,7 +163,6 @@ export function ConnectForm({
               />
             )}
           </div>
-          {announcement}
           {formError !== null && (
             <ErrorLine
               id={FORM_ERROR_ID}
@@ -175,7 +172,7 @@ export function ConnectForm({
           )}
           <div className="flex items-center justify-end gap-3">
             <span className="text-note-muted">
-              Disconnect brings you back to solo at any time.
+              Disconnect at any time: your tasks come back to Personal.
             </span>
             <Button type="submit" size="sm" disabled={pending}>
               {failedBefore ? "Try again" : "Connect"}

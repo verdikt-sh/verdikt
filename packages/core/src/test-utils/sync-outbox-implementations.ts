@@ -36,7 +36,6 @@ export interface SyncOutboxImplementation {
   queues: boolean;
   writableWhenClosed: boolean;
   uploads: boolean;
-  restamps: boolean;
   boot: () => Promise<SyncOutboxBed>;
 }
 
@@ -113,12 +112,30 @@ async function bootWith(choose: Choose, write: Writer): Promise<SyncOutboxBed> {
   };
 }
 
-async function writeTask({ bed, index }: WriteContext): Promise<string> {
-  await bed.createTask({ index, title: `Task ${String(index)}` });
+function createTaskOf(
+  { bed, writer }: { bed: DocumentBed; writer: SyncWriter },
+  task: { index: number; title: string },
+): Promise<void> {
+  return writer === SOLO_WRITER
+    ? bed.createTask(task)
+    : bed.createTask({ ...task, orgId: writer.orgId });
+}
+
+async function writeTask({
+  bed,
+  index,
+  writer,
+}: WriteContext): Promise<string> {
+  await createTaskOf(
+    { bed, writer },
+    { index, title: `Task ${String(index)}` },
+  );
   return documentTaskId(index);
 }
 
-async function writeThread({ bed, index }: WriteContext): Promise<string> {
+async function writeThread(context: WriteContext): Promise<string> {
+  const { bed, index } = context;
+  await writeTask(context);
   const threadId = rowId(1, index);
   await writeCommentThread(bed.commands, {
     threadId,
@@ -169,7 +186,10 @@ async function scannedDocument(
 function documentWriter(extra: string | null, watched: boolean): Writer {
   return async ({ bed, index, writer, signal }) => {
     const taskId = documentTaskId(index);
-    await bed.createTask({ index, title: `Document ${String(index)}` });
+    await createTaskOf(
+      { bed, writer },
+      { index, title: `Document ${String(index)}` },
+    );
     if (extra !== null) {
       bed.disk.writeFile({
         path: `${bed.taskFolderOf(`document-${String(index)}`)}/${extra}`,
@@ -201,7 +221,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
-    restamps: true,
     boot: () => bootWith(named("task.save"), writeTask),
   },
   {
@@ -209,7 +228,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
-    restamps: true,
     boot: () => bootWith(named("commentThread.save"), writeThread),
   },
   {
@@ -217,7 +235,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
-    restamps: true,
     boot: () => bootWith(named("comment.save"), writeComment),
   },
   {
@@ -225,7 +242,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: false,
     uploads: false,
-    restamps: false,
     boot: () => bootWith(named("commentThread.resolve"), resolveTheirs),
   },
   {
@@ -233,7 +249,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
-    restamps: true,
     boot: () => bootWith(documentAt(0), documentWriter(null, true)),
   },
   {
@@ -241,7 +256,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: false,
     writableWhenClosed: true,
     uploads: true,
-    restamps: false,
     boot: () => bootWith(documentAt(1), documentWriter(null, false)),
   },
   {
@@ -249,7 +263,6 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: false,
     writableWhenClosed: true,
     uploads: true,
-    restamps: false,
     boot: () => bootWith(documentAt(2), documentWriter("page.html", false)),
   },
 ];

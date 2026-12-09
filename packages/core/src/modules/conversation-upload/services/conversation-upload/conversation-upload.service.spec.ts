@@ -3,22 +3,30 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
+import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
+import { ConversationUploadAggregate } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.aggregate";
 import type {
   ConversationChunkUpload,
   PutConversationChunkRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
+import { OrganisationLeftEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-left.event";
 import {
   bootUploads,
   bytesOf,
   MIB,
   UPLOAD_CONVERSATION,
   UPLOAD_FILE,
+  UPLOAD_SESSION,
+  UPLOAD_TASK,
   type UploadBed,
   writeUploadScript,
 } from "@repo/core/test-utils/conversation-upload-testing";
+import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const CONTOSO_ID = "0193f5a0-7c1e-7a00-8000-000000000002";
 
 const UNREACHABLE = { ok: false, failure: "unreachable" } as const;
 
@@ -38,6 +46,28 @@ function refused(reason: PutConversationChunkRefusal) {
 
 function rangeOf({ seq, start, gzip, copyId }: ConversationChunkUpload) {
   return { copyId, seq, start, length: gunzipSync(gzip).length };
+}
+
+async function uploadIn(bed: UploadBed, orgId: string): Promise<void> {
+  const at = bed.clock.now();
+  await bed.repository.save(
+    ConversationUploadAggregate.follow({
+      id: uuidV7(at),
+      owner: { orgId, owner: "m2" },
+      kept: {
+        conversationId: THIRD_CONVERSATION,
+        sessionId: UPLOAD_SESSION,
+        taskId: UPLOAD_TASK,
+        file: THIRD_FILE,
+      },
+      copyId: uuidV7(at),
+      at,
+    }),
+  );
+}
+
+async function orgIdsOf(bed: UploadBed): Promise<string[]> {
+  return (await bed.rows()).map(({ orgId }) => orgId);
 }
 
 describe("ConversationUploadService", () => {
@@ -95,6 +125,7 @@ describe("ConversationUploadService", () => {
         email: "alex@northwind.dev",
         password: "correct-horse",
       });
+      await bed.task(UPLOAD_TASK, CONNECTED_ORGANISATION_ID);
       bed.files.write(UPLOAD_FILE, bytesOf(100));
 
       await bed.kept();
@@ -184,7 +215,7 @@ describe("ConversationUploadService", () => {
       const release = bed.api.holdChunk();
       const first = bed.kept();
       await vi.waitFor(() => expect(bed.api.chunks).toHaveLength(1));
-      const rounds = vi.spyOn(bed.server, "membership");
+      const rounds = vi.spyOn(bed.server, "connections");
 
       const more = [bed.kept(), bed.kept()];
       release();
@@ -317,7 +348,7 @@ describe("ConversationUploadService", () => {
       expect(bed.api.chunks).toHaveLength(2);
       bed.files.append(UPLOAD_FILE, bytesOf(0.5 * MIB));
 
-      await bed.server.check();
+      await bed.server.check(CONNECTED_ORGANISATION_ID);
       await bed.settle();
 
       const [, lost, again, rest] = bed.api.chunks;
@@ -342,7 +373,7 @@ describe("ConversationUploadService", () => {
 
       const restarted = await boot({ api: bed.api, files: bed.files });
       restarted.clock.advance(31 * DAY_MS);
-      await restarted.server.check();
+      await restarted.server.check(CONNECTED_ORGANISATION_ID);
       await restarted.settle();
       const sizes = restarted.files.sizes;
       await restarted.settle();
@@ -363,14 +394,176 @@ describe("ConversationUploadService", () => {
       bed.files.append(UPLOAD_FILE, bytesOf(0.5 * MIB));
 
       const restarted = await boot({ api: bed.api, files: bed.files });
-      await restarted.server.check();
-      await restarted.uploads.handle(new ServerCheckedEvent());
+      await restarted.server.check(CONNECTED_ORGANISATION_ID);
+      await restarted.uploads.handle(
+        new ServerCheckedEvent(CONNECTED_ORGANISATION_ID),
+      );
 
       const [, lost, again] = bed.api.chunks;
       expect(again).toEqual(lost);
       expect(await restarted.rows()).toMatchObject([
         { offset: 2 * MIB, nextSeq: 3, state: "following" },
       ]);
+    });
+  });
+
+  describe("sending each conversation to its task's organisation", () => {
+    const CONTOSO_TASK = "0190a3c2-7b1e-7c00-8000-0000000000d2";
+    const PERSONAL_TASK = "0190a3c2-7b1e-7c00-8000-0000000000d3";
+    const CONTOSO_SERVER = "https://verdikt.contoso.dev";
+
+    it("sends a Contoso task's conversation to Contoso's server only, and a Personal task's to none", async () => {
+      const bed = await connected();
+      await bed.script({ organisationId: CONTOSO_ID, organisation: "Contoso" });
+      await bed.connect("alex@northwind.dev", CONTOSO_SERVER);
+      await bed.task(CONTOSO_TASK, CONTOSO_ID);
+      await bed.task(PERSONAL_TASK, null);
+      bed.files.write(UPLOAD_FILE, bytesOf(100));
+      bed.files.write(OTHER_FILE, bytesOf(200));
+      bed.files.write(THIRD_FILE, bytesOf(300));
+
+      await bed.kept(UPLOAD_FILE, UPLOAD_CONVERSATION);
+      await bed.keptOn({
+        taskId: CONTOSO_TASK,
+        file: OTHER_FILE,
+        conversationId: OTHER_CONVERSATION,
+      });
+      await bed.keptOn({
+        taskId: PERSONAL_TASK,
+        file: THIRD_FILE,
+        conversationId: THIRD_CONVERSATION,
+      });
+
+      expect(
+        bed.api.chunks.map(({ conversationId }, index) => ({
+          conversationId,
+          server: bed.api.origins[index],
+        })),
+      ).toEqual([
+        {
+          conversationId: UPLOAD_CONVERSATION,
+          server: "https://verdikt.northwind.dev",
+        },
+        { conversationId: OTHER_CONVERSATION, server: CONTOSO_SERVER },
+      ]);
+      expect(
+        (await bed.rows()).map(({ conversationId, orgId }) => ({
+          conversationId,
+          orgId,
+        })),
+      ).toEqual(
+        expect.arrayContaining([
+          {
+            conversationId: UPLOAD_CONVERSATION,
+            orgId: CONNECTED_ORGANISATION_ID,
+          },
+          { conversationId: OTHER_CONVERSATION, orgId: CONTOSO_ID },
+        ]),
+      );
+      await expect(bed.rows()).resolves.toHaveLength(2);
+    });
+
+    it("sends the conversations of a Personal task once it is moved to Northwind", async () => {
+      const bed = await connected();
+      await bed.task(PERSONAL_TASK, null);
+      bed.files.write(THIRD_FILE, bytesOf(300));
+      const conversationId = await bed.converse({
+        taskId: PERSONAL_TASK,
+        file: THIRD_FILE,
+      });
+      await bed.keptOn({
+        taskId: PERSONAL_TASK,
+        file: THIRD_FILE,
+        conversationId,
+      });
+      expect(bed.api.chunks).toEqual([]);
+
+      await bed.move({
+        taskId: PERSONAL_TASK,
+        orgId: CONNECTED_ORGANISATION_ID,
+      });
+
+      await vi.waitFor(() => {
+        expect(bed.api.chunks.map(rangeOf)).toEqual([
+          expect.objectContaining({ seq: 0, start: 0, length: 300 }),
+        ]);
+      });
+      expect(bed.api.chunks[0]).toMatchObject({
+        conversationId,
+        taskId: PERSONAL_TASK,
+      });
+      expect(await bed.rows()).toMatchObject([
+        { conversationId, orgId: CONNECTED_ORGANISATION_ID },
+      ]);
+    });
+
+    it("goes on with Contoso's uploads when Northwind's keep failing", async () => {
+      const bed = await boot();
+      const findFollowedSince = bed.repository.findFollowedSince.bind(
+        bed.repository,
+      );
+      vi.spyOn(bed.repository, "findFollowedSince").mockImplementation(
+        (owner, since) =>
+          owner.orgId === CONNECTED_ORGANISATION_ID
+            ? Promise.reject(new Error("disk I/O error"))
+            : findFollowedSince(owner, since),
+      );
+      await bed.connect();
+      await bed.script({ organisationId: CONTOSO_ID, organisation: "Contoso" });
+      await bed.connect("alex@northwind.dev", CONTOSO_SERVER);
+      await bed.task(CONTOSO_TASK, CONTOSO_ID);
+      bed.files.write(UPLOAD_FILE, bytesOf(100));
+      bed.files.write(OTHER_FILE, bytesOf(200));
+
+      await bed.kept(UPLOAD_FILE, UPLOAD_CONVERSATION);
+      await bed.keptOn({
+        taskId: CONTOSO_TASK,
+        file: OTHER_FILE,
+        conversationId: OTHER_CONVERSATION,
+      });
+
+      expect(
+        bed.api.chunks.map(({ conversationId }) => conversationId),
+      ).toEqual([OTHER_CONVERSATION]);
+      expect(bed.logger.entries).toContainEqual(
+        expect.objectContaining({
+          level: "warn",
+          message: "the conversations of an organisation could not be uploaded",
+          fields: expect.objectContaining({ orgId: CONNECTED_ORGANISATION_ID }),
+        }),
+      );
+    });
+  });
+
+  describe("leaving an organisation", () => {
+    it("forgets the uploads of the organisation left, and keeps another organisation's", async () => {
+      const bed = await connected();
+      bed.files.write(UPLOAD_FILE, bytesOf(100));
+      await bed.kept();
+      await uploadIn(bed, CONTOSO_ID);
+
+      await bed.uploads.handle(
+        new OrganisationLeftEvent(CONNECTED_ORGANISATION_ID),
+      );
+
+      await expect(orgIdsOf(bed)).resolves.toEqual([CONTOSO_ID]);
+    });
+
+    it("forgets at start the uploads of an organisation it holds no session of", async () => {
+      const bed = await connected();
+      beds.splice(beds.indexOf(bed), 1);
+      bed.files.write(UPLOAD_FILE, bytesOf(100));
+      await bed.kept();
+      await uploadIn(bed, CONTOSO_ID);
+      await bed.module.close();
+
+      const restarted = await boot({ api: bed.api, files: bed.files });
+
+      await vi.waitFor(async () => {
+        await expect(orgIdsOf(restarted)).resolves.toEqual([
+          CONNECTED_ORGANISATION_ID,
+        ]);
+      });
     });
   });
 
@@ -454,7 +647,7 @@ describe("ConversationUploadService", () => {
       await bed.kept();
 
       await bed.kept("/conversations/other.jsonl");
-      await bed.server.check();
+      await bed.server.check(CONNECTED_ORGANISATION_ID);
       await bed.settle();
 
       expect(bed.api.chunks).toHaveLength(1);
@@ -473,8 +666,12 @@ describe("ConversationUploadService", () => {
       const chunks = bed.api.chunks.length;
       const sizes = bed.files.sizes;
 
-      await bed.uploads.handle(new ServerCheckedEvent());
-      await bed.uploads.handle(new ServerStateChangedEvent(true));
+      await bed.uploads.handle(
+        new ServerCheckedEvent(CONNECTED_ORGANISATION_ID),
+      );
+      await bed.uploads.handle(
+        new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, true),
+      );
 
       expect(bed.api.calls).toHaveLength(calls);
       expect(bed.api.chunks).toHaveLength(chunks);
@@ -505,7 +702,7 @@ describe("ConversationUploadService", () => {
       const bed = await connected();
       bed.files.write(UPLOAD_FILE, bytesOf(100));
       await bed.script({ appFloor: { protocol: 2, release: "0.4.0" } });
-      await bed.server.check();
+      await bed.server.check(CONNECTED_ORGANISATION_ID);
 
       await bed.kept();
 
@@ -517,7 +714,7 @@ describe("ConversationUploadService", () => {
       const bed = await connected();
       bed.files.write(UPLOAD_FILE, bytesOf(100));
       await bed.kept();
-      await bed.server.disconnect();
+      await bed.server.disconnect(CONNECTED_ORGANISATION_ID);
       await bed.script({});
 
       await bed.connect("sam@northwind.dev");
@@ -530,7 +727,7 @@ describe("ConversationUploadService", () => {
       const bed = await connected();
       bed.files.write(UPLOAD_FILE, bytesOf(100));
       await bed.kept();
-      await bed.server.disconnect();
+      await bed.server.disconnect(CONNECTED_ORGANISATION_ID);
       await bed.script({
         organisationId: "0193f5a0-7c1e-7a00-8000-0000000000ff",
       });

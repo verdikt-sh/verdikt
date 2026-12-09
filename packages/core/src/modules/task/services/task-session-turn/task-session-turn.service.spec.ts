@@ -27,6 +27,7 @@ describe("TaskSessionTurnService", () => {
     const repo = await bed.addRepo({ root: "/code/platform" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: ID,
         prompt: "Fix the login",
         repoId: repo.id,

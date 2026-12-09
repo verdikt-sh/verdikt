@@ -8,7 +8,6 @@ import {
   missingWorktreeTaskIds,
   openInQuery,
   serverQuery,
-  syncModeQuery,
   worktreePresenceQuery,
 } from "~/lib/host-queries";
 
@@ -28,7 +27,6 @@ const host = vi.hoisted(() => ({
   server: vi.fn<() => Promise<unknown>>(),
   openInList: vi.fn<(signal: AbortSignal | null) => Promise<unknown>>(),
   worktreePresence: vi.fn<() => Promise<unknown>>(),
-  syncMode: vi.fn<() => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -41,7 +39,6 @@ vi.mock("~/lib/host", async () => {
       list: (_input: unknown, options?: { signal?: AbortSignal }) =>
         host.openInList(options?.signal ?? null),
     },
-    sync: { mode: () => host.syncMode() },
     task: { worktreePresence: () => host.worktreePresence() },
   };
   return {
@@ -55,8 +52,6 @@ beforeEach(() => {
   host.openInList.mockReset();
   host.openInList.mockResolvedValue({ items: [] });
   host.worktreePresence.mockReset();
-  host.syncMode.mockReset();
-  host.syncMode.mockResolvedValue({ mode: "organisation" });
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
@@ -126,21 +121,6 @@ it("opens Settings while Check again asks the server twice over", async () => {
   ]);
   await Promise.all([checking, checkingAgain]);
   unsubscribe();
-});
-
-it("reads the sync mode again when the server state changes, even while no screen shows it", async () => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  host.server.mockResolvedValue(CONNECTED);
-  queryClient.getQueryCache().build(queryClient, syncModeQuery());
-  queryClient.setQueryData(syncModeQuery().queryKey, { mode: "solo" });
-
-  await invalidateServerState(queryClient);
-
-  expect(queryClient.getQueryData(syncModeQuery().queryKey)).toEqual({
-    mode: "organisation",
-  });
 });
 
 it("lets the host finish the Open in list when the screen that asked for it is left, and gives it to the next screen", async () => {

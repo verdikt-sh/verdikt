@@ -14,7 +14,14 @@ import {
 } from "@repo/core/modules/session/database/session-event/session-event.repository.port";
 import { SessionEventPayloadDomainService } from "@repo/core/modules/session/domain/services/session-event-payload/session-event-payload.domain-service";
 import { SessionEventAggregate } from "@repo/core/modules/session/domain/session-event/session-event.aggregate";
-import type { SessionStatus } from "@repo/core/modules/session/domain/session/session.types";
+import {
+  PROCESS_EXIT_EVENT,
+  PROCESS_EXIT_N,
+} from "@repo/core/modules/session/domain/session-event/session-event.types";
+import type {
+  SessionExit,
+  SessionStatus,
+} from "@repo/core/modules/session/domain/session/session.types";
 import {
   SESSION_EVENT_LOG_LIMITS,
   type SessionEventLogLimits,
@@ -103,6 +110,22 @@ export class SessionEventLogService
       this.dropped += 1;
     }
     this.schedule();
+  }
+
+  public recordExit({
+    exit,
+    ...record
+  }: Pick<
+    SessionEventRecord,
+    "at" | "conversationId" | "sessionId" | "status"
+  > & { exit: SessionExit | null }): void {
+    this.record({
+      ...record,
+      n: PROCESS_EXIT_N,
+      event: PROCESS_EXIT_EVENT,
+      body: exit,
+      bytes: null,
+    });
   }
 
   private schedule(): void {

@@ -8,6 +8,7 @@ import {
 } from "@repo/core/modules/sync/database/sync.tables";
 import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import { SyncOrganisationMapper } from "@repo/core/modules/sync/mappers/sync-organisation.mapper";
+import { sql } from "kysely";
 
 @Injectable()
 export class SyncOrganisationRepository implements SyncOrganisationRepositoryPort {
@@ -25,11 +26,26 @@ export class SyncOrganisationRepository implements SyncOrganisationRepositoryPor
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 
-  public async findAttached(): Promise<SyncOrganisationAggregate | null> {
+  public async findAttached(): Promise<SyncOrganisationAggregate[]> {
+    const rows = await this.db
+      .selectFrom("sync_organisation")
+      .selectAll()
+      .where("attached", "=", true)
+      .where("leaving_at", "is", null)
+      .orderBy("org_id")
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findAttachedTo(
+    orgId: string,
+  ): Promise<SyncOrganisationAggregate | null> {
     const row = await this.db
       .selectFrom("sync_organisation")
       .selectAll()
       .where("attached", "=", true)
+      .where("leaving_at", "is", null)
+      .where("org_id", "=", orgId)
       .executeTakeFirst();
     return row === undefined ? null : this.#mapper.toDomain(row);
   }
@@ -43,8 +59,32 @@ export class SyncOrganisationRepository implements SyncOrganisationRepositoryPor
       .selectAll()
       .where("org_id", "=", orgId)
       .where("owner", "=", owner)
+      .where("leaving_at", "is", null)
       .executeTakeFirst();
     return row === undefined ? null : this.#mapper.toDomain(row);
+  }
+
+  public async findLeaving(): Promise<SyncOrganisationAggregate[]> {
+    const rows = await this.db
+      .selectFrom("sync_organisation")
+      .selectAll()
+      .where("leaving_at", "is not", null)
+      .orderBy("leaving_at")
+      .orderBy("org_id")
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findOfOrganisation(
+    orgId: string,
+  ): Promise<SyncOrganisationAggregate[]> {
+    const rows = await this.db
+      .selectFrom("sync_organisation")
+      .selectAll()
+      .where("org_id", "=", orgId)
+      .orderBy("owner")
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
   }
 
   public async getById(
@@ -88,6 +128,7 @@ export class SyncOrganisationRepository implements SyncOrganisationRepositoryPor
             cursor: update.ref("excluded.cursor"),
             last_synced_at: update.ref("excluded.last_synced_at"),
             detached_at: update.ref("excluded.detached_at"),
+            leaving_at: sql<Date | null>`coalesce(sync_organisation.leaving_at, excluded.leaving_at)`,
             updated_at: update.ref("excluded.updated_at"),
           })),
         )

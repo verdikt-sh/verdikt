@@ -70,6 +70,7 @@ describe("a missing worktree over the host router", () => {
     picker.answer(ROOT);
     const repo = await client.repo.add();
     await client.task.create({
+      orgId: null,
       id: TASK,
       prompt: "Fix the login",
       repoId: repo?.id ?? "",

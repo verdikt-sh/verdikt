@@ -9,6 +9,6 @@ export class SignOutDeviceCommandHandler implements ICommandHandler<SignOutDevic
   public constructor(private readonly server: ServerService) {}
 
   public async execute({ props }: SignOutDeviceCommand): Promise<void> {
-    await this.server.signOutDevice(props.deviceId);
+    await this.server.signOutDevice(props);
   }
 }

@@ -70,3 +70,7 @@ export class ServerMemberGoneException extends ExceptionBase {
 }
 
 export class ServerSkillUsesRefusedException extends ArgumentInvalidException {}
+
+export class ServerOriginTakenException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SERVER_ORIGIN_TAKEN;
+}

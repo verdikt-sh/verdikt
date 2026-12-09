@@ -4,7 +4,6 @@ import type {
   SyncSent,
   SyncUploadPageInput,
   SyncUploadScope,
-  SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import {
   COMMENT_DB,
@@ -29,8 +28,8 @@ export class CommentResolutionOutboxService implements SyncOutbox<CommentResolve
     return this.queue.open(orgId);
   }
 
-  public close(): Promise<void> {
-    return this.queue.close();
+  public close(orgId: string): Promise<void> {
+    return this.queue.close(orgId);
   }
 
   public async waiting(orgId: string): Promise<number> {
@@ -40,10 +39,6 @@ export class CommentResolutionOutboxService implements SyncOutbox<CommentResolve
       .where("org_id", "=", orgId)
       .executeTakeFirstOrThrow();
     return Number(row.waiting);
-  }
-
-  public restamp(_writer: SyncWriter, _limit: number): Promise<boolean> {
-    return Promise.resolve(false);
   }
 
   public uploadPage(

@@ -31,3 +31,12 @@ export interface UploadedPage {
   passed: readonly SyncRow[];
   counted: number;
 }
+
+export function refusedIds(
+  rows: readonly SyncRow[],
+  pushed: Pushed | null,
+): string[] {
+  return rows
+    .filter((_row, index) => pushed?.outcomes[index] === "refused")
+    .map(({ id }) => id);
+}

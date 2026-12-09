@@ -45,6 +45,7 @@ describe("GetPreferencesQueryHandler", () => {
       notifyNeedsYou: true,
       notifyComments: true,
       notificationSound: true,
+      currentOrganisation: null,
     });
   });
 
@@ -76,6 +77,7 @@ describe("GetPreferencesQueryHandler", () => {
       notifyNeedsYou: false,
       notifyComments: false,
       notificationSound: false,
+      currentOrganisation: null,
     });
   });
 

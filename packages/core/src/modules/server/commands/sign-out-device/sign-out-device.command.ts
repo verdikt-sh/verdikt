@@ -1,6 +1,7 @@
 import { Command } from "@nestjs/cqrs";
 
 export interface SignOutDeviceProps {
+  orgId: string;
   deviceId: string;
 }
 

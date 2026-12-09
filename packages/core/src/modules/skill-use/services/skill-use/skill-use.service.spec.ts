@@ -76,6 +76,7 @@ describe("SkillUseService", () => {
   async function createTask(prompt: string): Promise<void> {
     await createFlowTask(bed, {
       id: TASK_ID,
+      orgId: null,
       prompt,
       session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
     });
@@ -121,7 +122,9 @@ describe("SkillUseService", () => {
   }
 
   async function member(): Promise<{ member: string; org: string }> {
-    const identity = await bed.module.get(PreferenceService).writeIdentity(AT);
+    const identity = await bed.module
+      .get(PreferenceService)
+      .writeIdentity(AT, null);
     return { member: identity.owner, org: identity.orgId };
   }
 
@@ -258,6 +261,7 @@ describe("SkillUseService", () => {
     bed.git.removeRepository(FLOW_BED_ROOT);
     await createFlowTask(bed, {
       id: TASK_ID,
+      orgId: null,
       prompt: "Fix the login",
       session: firstSessionOf(TASK_ID),
     });

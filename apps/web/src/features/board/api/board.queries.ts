@@ -2,8 +2,8 @@ import type { BoardMember, Card } from "@repo/sdk";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { useServer } from "~/api/server.queries";
 import { useBoardWrites } from "~/features/board/stores/board";
+import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
@@ -48,7 +48,8 @@ export function useFollowBoard(following: boolean): void {
   const queryClient = useQueryClient();
   const writes = useBoardWrites();
   const connection = useHostConnectionStatus();
-  const organisation = useServer().data?.connection?.organisation.name ?? null;
+  const organisation =
+    useCurrentConnection().connection?.organisation.name ?? null;
   useEffect(() => {
     if (!following || connection !== "connected" || organisation === null) {
       return;

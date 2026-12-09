@@ -12,6 +12,7 @@ import {
   EMAIL,
   openApp,
   openOrganization,
+  openOrganizationFromFoot,
   sidebar,
   tokenColor,
 } from "./server-screen.js";
@@ -213,8 +214,7 @@ for (const theme of ["light", "dark"] as const) {
         );
         await expectNoAccessibilityViolations(page, { electron: true });
 
-        await foot.getByRole("link", { name: "Northwind" }).click();
-        await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+        await openOrganizationFromFoot(page, "Northwind");
       },
       { env: server.env },
     );

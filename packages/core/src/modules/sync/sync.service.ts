@@ -22,11 +22,9 @@ export class SyncService {
     private readonly organisations: SyncOrganisationRepositoryPort,
   ) {}
 
-  public async attachedOrganisation(): Promise<string | null> {
-    const attached = await this.organisations.findAttached();
-    return attached === null || attached.stage === "restamping"
-      ? null
-      : attached.orgId;
+  public async isAttached(orgId: string): Promise<boolean> {
+    const attached = await this.organisations.findAttachedTo(orgId);
+    return attached !== null && attached.stage !== "restamping";
   }
 
   public watchStatus(

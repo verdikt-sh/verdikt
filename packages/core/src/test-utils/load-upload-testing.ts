@@ -124,6 +124,9 @@ export interface LoadUploadBed {
   preferences: PreferenceService;
   uploads: LoadUploadService;
   connect: () => Promise<void>;
+  orgId: () => string;
+  check: () => Promise<void>;
+  membership: () => ReturnType<ServerService["membership"]>;
   share: (since: string) => Promise<void>;
   settle: () => Promise<void>;
 }
@@ -172,6 +175,7 @@ export async function bootLoadUploads(
   const server = module.get(ServerService);
   const preferences = module.get(PreferenceService);
   const settle = () => uploads.handle();
+  let orgId = "";
   return {
     module,
     logger,
@@ -181,16 +185,19 @@ export async function bootLoadUploads(
     server,
     preferences,
     uploads,
+    orgId: () => orgId,
+    check: () => server.check(orgId),
+    membership: () => server.membership(orgId),
     connect: async () => {
-      await server.connect({
+      ({ orgId } = await server.connect({
         server: "https://verdikt.northwind.dev",
         email: ACCOUNTS[0].email,
         password: ACCOUNTS[0].password,
-      });
-      await server.check();
+      }));
+      await server.check(orgId);
     },
     share: async (since) => {
-      const membership = await server.membership();
+      const membership = await server.membership(orgId);
       await preferences.set(
         "loadSharing",
         membership === null ? null : { ...membership, since },

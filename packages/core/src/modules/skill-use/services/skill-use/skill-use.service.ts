@@ -56,20 +56,21 @@ export class SkillUseService implements IEventHandler<SessionSkillCalledEvent> {
   }
 
   private async record(called: Called): Promise<void> {
-    const [identity, ownership, repo, step] = await Promise.all([
-      this.preferences.writeIdentity(called.at),
+    const [ownership, repo, step] = await Promise.all([
       this.tasks.ownershipOf(called.taskId),
       this.repoOf(called.taskId),
       called.stepIndex === null
         ? null
         : this.flows.stepOf(called.sessionId, called.stepIndex),
     ]);
+    const identity =
+      ownership ?? (await this.preferences.writeIdentity(called.at, null));
     const level = await this.skills.levelOf(repo?.id ?? null, called.skill);
     const use: SkillUse = {
       id: uuidV7(called.at),
       at: called.at,
       member: identity.owner,
-      org: ownership?.orgId ?? identity.orgId,
+      org: identity.orgId,
       skill: called.skill,
       level,
       caller:

@@ -73,6 +73,7 @@ function listWith(worktree: TaskList["tasks"][number]["worktree"]): TaskList {
       {
         id: TASK_ID,
         title: "Fix the login",
+        orgId: null,
         pinned: false,
         pickedUp: null,
         sessions: [],

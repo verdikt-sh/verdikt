@@ -103,12 +103,13 @@ function inTransaction<T>(database: DatabaseSync, write: () => T): T {
 export function seedTasks(
   userData: string,
   tasks: readonly SeedTaskInput[],
+  writtenIn?: Identity,
 ): string[] {
   const database = new DatabaseSync(join(userData, SEED_DATABASE));
   try {
     const now = Date.now();
     const at = new Date(now).toISOString();
-    const { orgId, owner } = localIdentityOf(database, at);
+    const { orgId, owner } = writtenIn ?? localIdentityOf(database, at);
     const insertTask = database.prepare(
       "insert into task (id, org_id, owner, created_at, updated_at, title, repo_name, position, state, pinned, archived_at, archived_documents) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     );
@@ -183,7 +184,15 @@ export function seedTasks(
 
 export function seedArchivedTasks(
   userData: string,
-  { count, titleOf }: { count: number; titleOf: (index: number) => string },
+  {
+    count,
+    titleOf,
+    writtenIn,
+  }: {
+    count: number;
+    titleOf: (index: number) => string;
+    writtenIn?: Identity;
+  },
 ): string[] {
   const archivedAt = new Date();
   return seedTasks(
@@ -192,5 +201,6 @@ export function seedArchivedTasks(
       title: titleOf(index),
       archivedAt,
     })),
+    writtenIn,
   );
 }

@@ -2,24 +2,15 @@ import { DisconnectCommand } from "@repo/core/modules/sync/commands/disconnect/d
 import { WakeSyncCommand } from "@repo/core/modules/sync/commands/wake-sync/wake-sync.command";
 import { GetSyncAnnouncementQuery } from "@repo/core/modules/sync/queries/get-sync-announcement/get-sync-announcement.query";
 import type { GetSyncAnnouncementResponseDto } from "@repo/core/modules/sync/queries/get-sync-announcement/get-sync-announcement.response.dto";
-import { GetSyncModeQuery } from "@repo/core/modules/sync/queries/get-sync-mode/get-sync-mode.query";
-import type { GetSyncModeResponseDto } from "@repo/core/modules/sync/queries/get-sync-mode/get-sync-mode.response.dto";
 import { GetSyncStatusQuery } from "@repo/core/modules/sync/queries/get-sync-status/get-sync-status.query";
 import type { GetSyncStatusResponseDto } from "@repo/core/modules/sync/queries/get-sync-status/get-sync-status.response.dto";
 import type {
+  DisconnectInput,
   SyncAnnouncement,
   SyncDone,
-  SyncMode,
   SyncStatusSnapshot,
+  WakeSyncInput,
 } from "@repo/sdk";
-
-export function toGetSyncModeQuery(): GetSyncModeQuery {
-  return new GetSyncModeQuery();
-}
-
-export function toSyncMode(sync: GetSyncModeResponseDto): SyncMode {
-  return { mode: sync.mode };
-}
 
 export function toGetSyncStatusQuery(): GetSyncStatusQuery {
   return new GetSyncStatusQuery();
@@ -45,12 +36,12 @@ export function toSyncAnnouncement({
   return { tasks, documents, comments };
 }
 
-export function toDisconnectCommand(): DisconnectCommand {
-  return new DisconnectCommand();
+export function toDisconnectCommand(input: DisconnectInput): DisconnectCommand {
+  return new DisconnectCommand({ orgId: input.orgId });
 }
 
-export function toWakeSyncCommand(): WakeSyncCommand {
-  return new WakeSyncCommand();
+export function toWakeSyncCommand(input: WakeSyncInput): WakeSyncCommand {
+  return new WakeSyncCommand({ orgId: input.orgId });
 }
 
 export function toSyncDone(_done: void): SyncDone {

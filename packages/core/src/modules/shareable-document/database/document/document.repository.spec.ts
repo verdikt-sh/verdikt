@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { DocumentRepository } from "@repo/core/modules/shareable-document/database/document/document.repository";
@@ -29,6 +30,7 @@ import {
 } from "vitest";
 
 @Module({
+  imports: [CqrsModule],
   providers: [
     CoreDatabaseModule.provideTables(SHAREABLE_DOCUMENT_DB),
     { provide: DOCUMENT_REPOSITORY, useClass: DocumentRepository },
@@ -102,6 +104,34 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         .orderBy("document_id")
         .execute();
     }
+
+    it("gives a left organisation's documents back to Personal, then has the documents of a moved task follow it, once", async () => {
+      const local = {
+        orgId: "0193f5a0-7c1e-7a00-8000-0000000000cc",
+        owner: "0193f5a0-7c1e-7a00-8000-0000000000dd",
+      };
+      const moved = document(1);
+      const stayed = document(2, OTHER_TASK_ID);
+      await documents.save([moved, stayed]);
+
+      await documents.leaveOrganisation(ORG_ID, local);
+
+      await expect(entries()).resolves.toEqual([]);
+      await expect(documents.getById(moved.id)).resolves.toMatchObject(local);
+
+      await documents.followTasks([{ taskId: TASK_ID, ...IDENTITY }]);
+      const queued = await entries();
+      await documents.followTasks([{ taskId: TASK_ID, ...IDENTITY }]);
+
+      await expect(documents.getById(moved.id)).resolves.toMatchObject(
+        IDENTITY,
+      );
+      await expect(documents.getById(stayed.id)).resolves.toMatchObject(local);
+      expect(queued).toEqual([
+        { org_id: ORG_ID, document_id: moved.id, revision: expect.any(Number) },
+      ]);
+      await expect(entries()).resolves.toEqual(queued);
+    });
 
     it("gives back a saved document with its synced columns, and queues it at a new revision each time", async () => {
       const saved = document(1);

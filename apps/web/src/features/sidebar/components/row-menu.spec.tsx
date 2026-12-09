@@ -14,6 +14,7 @@ import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { Input } from "~/components/ui/input";
 import { RowMenu } from "~/features/sidebar/components/row-menu";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
+import type { MoveTarget } from "~/hooks/use-move-to-organisation";
 import type { RunRowAction } from "~/hooks/use-row-actions";
 import { rowActions, type RowTarget } from "~/lib/row-actions";
 
@@ -39,6 +40,7 @@ const SESSION: Session = {
 const TASK: Task = {
   id: "0190a4c0-0000-7000-8000-000000000001",
   title: "Fix the login",
+  orgId: null,
   pinned: false,
   pickedUp: null,
   sessions: [SESSION],
@@ -55,6 +57,7 @@ type Aim = {
   menu: RowMenuPoint | null;
   target: RowTarget | null;
   status?: SessionStatus;
+  moveTargets?: readonly MoveTarget[];
 };
 
 const CLOSED: Aim = { menu: null, target: null };
@@ -67,6 +70,7 @@ const AT_SESSION: Aim = {
 type Spies = {
   onRun: RunRowAction<void>;
   onClose: () => void;
+  onMoveToOrganisation: (task: Task, target: MoveTarget) => void;
 };
 
 function Harness({ aim, spies }: { aim: Aim; spies: Spies }) {
@@ -106,6 +110,8 @@ function Harness({ aim, spies }: { aim: Aim; spies: Spies }) {
           spies.onClose();
           setClosed(aim);
         }}
+        moveTargets={aim.moveTargets ?? []}
+        onMoveToOrganisation={spies.onMoveToOrganisation}
       />
     </>
   );
@@ -121,6 +127,7 @@ function renderMenu(aim: Aim) {
           : { kind: "ran" },
       ),
     onClose: vi.fn<Spies["onClose"]>(),
+    onMoveToOrganisation: vi.fn<Spies["onMoveToOrganisation"]>(),
   };
   const view = render(<Harness aim={aim} spies={spies} />);
   return {
@@ -369,4 +376,62 @@ it("leaves U held down or with a modifier to the menu", async () => {
   fireEvent.keyDown(menu, { key: "u", code: "KeyU", isComposing: true });
 
   expect(onRun).not.toHaveBeenCalled();
+});
+
+const NORTHWIND = {
+  orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
+  name: "Northwind",
+};
+const CONTOSO = {
+  orgId: "0193f5a0-7c1e-7a00-8000-000000000002",
+  name: "Contoso",
+};
+
+it("offers to move a Personal task to the one organisation connected, before Archive", async () => {
+  const { onMoveToOrganisation, onClose } = renderMenu({
+    ...AT_TASK,
+    moveTargets: [NORTHWIND],
+  });
+  await screen.findByRole("menu");
+
+  expect(itemNames()).toEqual([
+    "Turn off",
+    "Pin",
+    "Rename",
+    "Mark comments as read",
+    "Move to Northwind",
+    "Archive",
+  ]);
+
+  fireEvent.click(screen.getByRole("menuitem", { name: "Move to Northwind" }));
+
+  expect(onMoveToOrganisation).toHaveBeenCalledWith(TASK, NORTHWIND);
+  await waitFor(() => {
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
+it("offers each organisation in a submenu when there are several", async () => {
+  const { onMoveToOrganisation } = renderMenu({
+    ...AT_TASK,
+    moveTargets: [NORTHWIND, CONTOSO],
+  });
+  await screen.findByRole("menu");
+
+  fireEvent.keyDown(
+    screen.getByRole("menuitem", { name: "Move to organization" }),
+    { key: "ArrowRight" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Contoso" }));
+
+  expect(onMoveToOrganisation).toHaveBeenCalledWith(TASK, CONTOSO);
+});
+
+it("offers no move on a session row", async () => {
+  renderMenu({ ...AT_SESSION, moveTargets: [NORTHWIND] });
+  await screen.findByRole("menu");
+
+  expect(
+    screen.queryByRole("menuitem", { name: /^Move to/u }),
+  ).not.toBeInTheDocument();
 });

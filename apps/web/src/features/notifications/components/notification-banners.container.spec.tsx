@@ -16,13 +16,19 @@ import { resetStores } from "~/__tests__/resettable-stores";
 import { BANNER_DURATION_MS } from "~/features/notifications/components/notification-banner";
 import { NotificationBannersContainer } from "~/features/notifications/notification-banners.container";
 import { useRequestedThread } from "~/hooks/use-comment-view";
-import { taskListQuery } from "~/lib/host-queries";
+import {
+  preferencesQuery,
+  serverQuery,
+  taskListQuery,
+} from "~/lib/host-queries";
 
 const TASK = "0196a3c0-0000-7000-8000-000000000001";
 const SESSION = "0196a3c0-0000-7000-8000-000000000002";
 const OTHER_SESSION = "0196a3c0-0000-7000-8000-000000000003";
 const THREAD = "0196a3c0-0000-7000-8000-000000000004";
 const PATH = "docs/plan.md";
+const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
+const CONTOSO = "0193f5a0-7c1e-7a00-8000-000000000002";
 
 const host = vi.hoisted(() => ({
   listener: null as ((notification: Notification) => void) | null,
@@ -59,6 +65,7 @@ const SESSION_TARGET: NotificationTarget = {
 
 const THREAD_TARGET: NotificationTarget = {
   kind: "thread",
+  orgId: NORTHWIND,
   taskId: TASK,
   memberTask: false,
   path: PATH,
@@ -539,4 +546,83 @@ it("stays silent when the notification asks for no sound", async () => {
 
   expect(banner("Done")).toBeInTheDocument();
   expect(chime.play).not.toHaveBeenCalled();
+});
+
+function shownIn(queryClient: QueryClient, currentOrganisation: string | null) {
+  queryClient.setQueryData(serverQuery().queryKey, {
+    connections: [{ orgId: NORTHWIND }],
+    shown: currentOrganisation,
+  } as never);
+  queryClient.setQueryData(preferencesQuery().queryKey, {
+    currentOrganisation,
+  } as never);
+}
+
+function shownSpace(queryClient: QueryClient): unknown {
+  return queryClient.getQueryData<{ currentOrganisation: unknown }>(
+    preferencesQuery().queryKey,
+  )?.currentOrganisation;
+}
+
+it("switches to the organisation of a member's thread before it opens it", async () => {
+  const { router, queryClient } = await renderBanners();
+  shownIn(queryClient, null);
+  arrive(
+    notification({
+      title: "Comment",
+      kind: "comment",
+      target: { ...THREAD_TARGET, memberTask: true },
+    }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Open thread" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(`/board/tasks/${TASK}`);
+  });
+  await vi.waitFor(() => {
+    expect(shownSpace(queryClient)).toBe(NORTHWIND);
+  });
+});
+
+it("opens in Personal a thread whose organisation is no longer connected", async () => {
+  const { router, queryClient } = await renderBanners();
+  shownIn(queryClient, NORTHWIND);
+  arrive(
+    notification({
+      title: "Comment",
+      kind: "comment",
+      target: { ...THREAD_TARGET, orgId: CONTOSO },
+    }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Open thread" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(`/tasks/${TASK}`);
+  });
+  await vi.waitFor(() => {
+    expect(shownSpace(queryClient)).toBeNull();
+  });
+});
+
+it("opens a session in the space of its task", async () => {
+  const { router, queryClient } = await renderBanners();
+  shownIn(queryClient, null);
+  const list = taskList([SESSION]);
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: list.tasks.map((task) => ({ ...task, orgId: NORTHWIND })),
+  });
+  arrive(notification({ title: "Reply" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Open session" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK}/sessions/${SESSION}`,
+    );
+  });
+  await vi.waitFor(() => {
+    expect(shownSpace(queryClient)).toBe(NORTHWIND);
+  });
 });

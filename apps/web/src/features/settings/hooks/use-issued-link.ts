@@ -9,10 +9,17 @@ type IssuedLink = {
   release: () => void;
 };
 
-export function useIssuedLink(
-  issue: () => Promise<IssuedAccessLink>,
-  onRefused: (error: unknown) => void,
-): IssuedLink {
+type IssuedLinkOptions = {
+  orgId: string;
+  issue: () => Promise<IssuedAccessLink>;
+  onRefused: (error: unknown) => void;
+};
+
+export function useIssuedLink({
+  orgId,
+  issue,
+  onRefused,
+}: IssuedLinkOptions): IssuedLink {
   const revoke = useRevokeAccessLink();
   const issuing = useRef<Promise<IssuedAccessLink> | null>(null);
   const kept = useRef(false);
@@ -21,7 +28,7 @@ export function useIssuedLink(
   const withdraw = (pending: Promise<IssuedAccessLink>): void => {
     pending.then(
       (link) =>
-        revoke.mutateAsync({ linkId: link.id }).catch(() => {
+        revoke.mutateAsync({ orgId, linkId: link.id }).catch(() => {
           notify("ACCESS_LINK.NOT_REVOKED");
         }),
       () => undefined,

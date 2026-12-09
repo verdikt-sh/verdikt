@@ -123,6 +123,7 @@ function task(state: Task["state"], sessionState: Session["state"]): Task {
   return {
     id: TASK_ID,
     title: "Fix the login",
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions: [session(sessionState)],

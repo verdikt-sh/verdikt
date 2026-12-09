@@ -28,11 +28,15 @@ it("describes the connection the same way in core and in the contract", () => {
 });
 
 it("says when the app is solo", () => {
-  expect(toServer({ connection: null })).toEqual({ connection: null });
+  expect(toServer({ connections: [], shown: null })).toEqual({
+    connections: [],
+    shown: null,
+  });
 });
 
-it("passes the organisation, the server and the account through", () => {
+it("passes each organisation, its server and its account through", () => {
   const connection = {
+    orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
     organisation: { name: "Northwind" },
     server: {
       origin: "https://verdikt.northwind.dev",
@@ -47,7 +51,9 @@ it("passes the organisation, the server and the account through", () => {
     incompatibility: null,
   };
 
-  expect(toServer({ connection })).toEqual({ connection });
+  expect(
+    toServer({ connections: [connection], shown: connection.orgId }),
+  ).toEqual({ connections: [connection], shown: connection.orgId });
 });
 
 it.each([
@@ -55,6 +61,7 @@ it.each([
   { outdated: "server" as const, version: "0.2.3", neededVersion: "0.3.0" },
 ])("passes the $outdated being too old through", (incompatibility) => {
   const connection = {
+    orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
     organisation: { name: "Northwind" },
     server: {
       origin: "https://verdikt.northwind.dev",
@@ -69,7 +76,9 @@ it.each([
     incompatibility,
   };
 
-  expect(toServer({ connection })).toEqual({ connection });
+  expect(
+    toServer({ connections: [connection], shown: connection.orgId }),
+  ).toEqual({ connections: [connection], shown: connection.orgId });
 });
 
 it("passes each device through", () => {

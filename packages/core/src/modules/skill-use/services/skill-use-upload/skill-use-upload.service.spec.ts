@@ -92,13 +92,12 @@ describe("SkillUseUploadService", () => {
   }
 
   async function signIn(): Promise<void> {
-    await server.connect({
+    ({ orgId } = await server.connect({
       server: "https://verdikt.northwind.dev",
       email: "alex@northwind.dev",
       password: "correct-horse",
-    });
-    await server.check();
-    orgId = (await server.membership())?.organisationId ?? "";
+    }));
+    await server.check(orgId);
   }
 
   async function connect(): Promise<void> {
@@ -107,7 +106,7 @@ describe("SkillUseUploadService", () => {
     tasks.orgs.set(TASK, orgId);
     tasks.orgs.set(OTHER_TASK, OTHER_ORG);
     tasks.orgs.set(PERSONAL_TASK, LOCAL_ORG);
-    await uploads.handle(new ServerCheckedEvent());
+    await uploads.handle(new ServerCheckedEvent(orgId));
   }
 
   beforeEach(async () => {
@@ -151,7 +150,7 @@ describe("SkillUseUploadService", () => {
     const before = record({ org: LOCAL_ORG });
     await signIn();
 
-    await uploads.handle(new ServerCheckedEvent());
+    await uploads.handle(new ServerCheckedEvent(orgId));
 
     expect(api.batches).toEqual([]);
     expect(await offset()).toBeNull();
@@ -178,7 +177,7 @@ describe("SkillUseUploadService", () => {
   it("sends the shared calls recorded while the server was out of reach once it answers again", async () => {
     await connect();
     await script({ answers: "unreachable" });
-    await server.check();
+    await server.check(orgId);
     const first = record();
     const second = record({ level: "project" });
 
@@ -186,8 +185,8 @@ describe("SkillUseUploadService", () => {
     expect(api.batches).toEqual([]);
 
     await script();
-    await server.check();
-    await uploads.handle(new ServerCheckedEvent());
+    await server.check(orgId);
+    await uploads.handle(new ServerCheckedEvent(orgId));
 
     expect(api.batches).toEqual([
       [
@@ -230,8 +229,8 @@ describe("SkillUseUploadService", () => {
     expect(await offset()).toBe(kept);
 
     api.failing = false;
-    await server.check();
-    await uploads.handle(new ServerCheckedEvent());
+    await server.check(orgId);
+    await uploads.handle(new ServerCheckedEvent(orgId));
 
     expect(sent()).toEqual([first.id, use.id, use.id]);
     expect(await offset()).toBe(file.text().length);

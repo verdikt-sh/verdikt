@@ -1,6 +1,5 @@
 import { LayoutGrid } from "lucide-react";
 
-import { useSyncMode } from "~/api/sync.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
 import { HeaderTitle } from "~/components/app-shell/page";
@@ -10,16 +9,17 @@ import { Stage } from "~/components/ui/stage";
 import { useFollowBoard } from "~/features/board/api/board.queries";
 import { BoardColumns } from "~/features/board/components/board-columns";
 import { useBoardEmpty } from "~/features/board/stores/board";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 
 export function BoardContainer() {
-  const syncMode = useSyncMode();
+  const space = useShownSpace();
   const pause = useSharingPause();
-  const organisation = syncMode.data?.mode === "organisation";
+  const organisation = space.current !== null;
   useFollowBoard(organisation && pause === null);
   const empty = useBoardEmpty();
 
-  if (syncMode.data === undefined) {
+  if (space.isPending) {
     return null;
   }
   if (!organisation) {

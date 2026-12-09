@@ -2,6 +2,7 @@ import type { EventBus } from "@nestjs/cqrs";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import type { ClockService } from "@repo/core/modules/clock/clock.service";
+import type { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { PickedUpTaskRepositoryPort } from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
 import type { TaskRepositoryPort } from "@repo/core/modules/task/database/task/task.repository.port";
@@ -12,10 +13,10 @@ import type {
 import type { TaskOrderDomainService } from "@repo/core/modules/task/domain/services/task-order/task-order.domain-service";
 import { TaskRelaunchAskedEvent } from "@repo/core/modules/task/domain/task/task-relaunch-asked.event";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
-import type {
+import {
   TaskAggregate,
-  TaskArchive,
-  TaskRetitling,
+  type TaskArchive,
+  type TaskRetitling,
 } from "@repo/core/modules/task/domain/task/task.aggregate";
 import {
   TaskMapper,
@@ -50,6 +51,7 @@ export class StoredTaskListService implements TaskListPort {
     private readonly events: EventBus,
     private readonly pickedUp: PickedUpTaskRepositoryPort,
     private readonly pickUps: TaskPickUpService,
+    private readonly preferences: PreferenceService,
   ) {}
 
   public async list(): Promise<TaskResponseDto[]> {
@@ -71,23 +73,34 @@ export class StoredTaskListService implements TaskListPort {
       ...tasks.map((task) => task.id),
       ...pickedUp.map((task) => task.taskId),
     ];
-    const [worktrees, sessions] = await Promise.all([
+    const [worktrees, sessions, attached] = await Promise.all([
       this.worktrees.forTasks(taskIds),
       this.sessions.forTasks(taskIds),
+      this.preferences.attachedOrganisations(),
     ]);
-    const surroundingsOf = (taskId: string): TaskSurroundings => {
+    const surroundingsOf = (
+      taskId: string,
+      orgId: string,
+    ): TaskSurroundings => {
       const worktree = worktrees.get(taskId);
       if (worktree === undefined) {
         throw new Error(`no worktree view was given for task ${taskId}`);
       }
-      return { worktree, sessions: sessions.get(taskId) ?? [] };
+      return {
+        orgId: TaskAggregate.spaceOf(orgId, attached),
+        worktree,
+        sessions: sessions.get(taskId) ?? [],
+      };
     };
     return [
       ...tasks.map((task) =>
-        this.#mapper.toResponse(task, surroundingsOf(task.id)),
+        this.#mapper.toResponse(task, surroundingsOf(task.id, task.orgId)),
       ),
       ...pickedUp.map((task) =>
-        this.#mapper.toPickedUpResponse(task, surroundingsOf(task.taskId)),
+        this.#mapper.toPickedUpResponse(
+          task,
+          surroundingsOf(task.taskId, task.orgId),
+        ),
       ),
     ];
   }

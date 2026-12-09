@@ -31,6 +31,7 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 import { AccessLinkService } from "@repo/core/modules/server/services/access-link/access-link.service";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapters";
+import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SERVER = "https://verdikt.northwind.dev";
@@ -105,6 +106,10 @@ class CountingServer extends FakeServerApiAdapter {
   }
 }
 
+async function sessionNow(server: ServerService): Promise<unknown> {
+  return (await server.connections())[0]?.session ?? null;
+}
+
 describe("AccessLinkService", () => {
   let directory: string;
   let scriptFile: string;
@@ -132,6 +137,7 @@ describe("AccessLinkService", () => {
     accountName = new FakeAccountNameAdapter("Sam Rivera");
     ({ module } = await createCoreTestingModule({
       dialect: new InMemoryDatabaseDialectAdapter(),
+      migrations: sqliteMigrations,
       env: {
         VERDIKT_HOST_ADAPTERS: "native",
         VERDIKT_APP_VERSION: "0.1.0",
@@ -302,7 +308,7 @@ describe("AccessLinkService", () => {
       name: null,
     });
 
-    await expect(server.current()).resolves.toMatchObject({
+    await expect(sessionNow(server)).resolves.toMatchObject({
       organisation: "Northwind",
       email: "sam@northwind.dev",
       role: "member",
@@ -341,7 +347,7 @@ describe("AccessLinkService", () => {
 
     await links.accept({ email: null, password: PASSWORD, name: null });
 
-    await expect(server.current()).resolves.toMatchObject({
+    await expect(sessionNow(server)).resolves.toMatchObject({
       email: "ines@northwind.dev",
     });
   });
@@ -385,7 +391,7 @@ describe("AccessLinkService", () => {
       name: null,
     });
 
-    await expect(server.current()).resolves.toMatchObject({
+    await expect(sessionNow(server)).resolves.toMatchObject({
       email: "sam@northwind.dev",
     });
     await expect(links.current()).resolves.toBeNull();
@@ -415,7 +421,7 @@ describe("AccessLinkService", () => {
       state: "used",
       organisation: "Northwind",
     });
-    await expect(server.current()).resolves.toBeNull();
+    await expect(sessionNow(server)).resolves.toBeNull();
   });
 
   it.each([
@@ -560,7 +566,7 @@ describe("AccessLinkService", () => {
       name: null,
     });
 
-    await expect(server.current()).resolves.toMatchObject({
+    await expect(sessionNow(server)).resolves.toMatchObject({
       email: "sam@northwind.dev",
     });
   });
@@ -570,7 +576,7 @@ describe("AccessLinkService", () => {
 
     await links.accept({ email: null, password: PASSWORD, name: null });
 
-    await expect(server.current()).resolves.toMatchObject({
+    await expect(sessionNow(server)).resolves.toMatchObject({
       email: "alex@northwind.dev",
       role: "admin",
     });

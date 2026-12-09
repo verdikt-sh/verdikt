@@ -62,6 +62,7 @@ describe("CreateTaskCommandHandler", () => {
   function create(id = TASK_ID, prompt = PROMPT) {
     return bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id,
         prompt,
         repoId,
@@ -87,6 +88,7 @@ describe("CreateTaskCommandHandler", () => {
       title: "Rate limit the public API",
       pinned: false,
       pickedUp: null,
+      orgId: null,
       sessions: [
         {
           id: firstSessionIdOf(TASK_ID),
@@ -123,6 +125,7 @@ describe("CreateTaskCommandHandler", () => {
     });
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: OTHER_ID,
         prompt: PROMPT,
         repoId: cloned.id,
@@ -148,6 +151,7 @@ describe("CreateTaskCommandHandler", () => {
 
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: TASK_ID,
         prompt: PROMPT,
         repoId,
@@ -193,6 +197,7 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          orgId: null,
           id: OTHER_ID,
           prompt: PROMPT,
           repoId,
@@ -278,14 +283,22 @@ describe("CreateTaskCommandHandler", () => {
     ]);
   });
 
-  it("writes a task under the organisation's identity once one is attached", async () => {
+  it("writes a task under the identity of the organisation it belongs to", async () => {
     const organisation = {
       orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
       owner: "0193f5a0-7c1e-7a00-8000-000000000002",
     };
     await bed.module.get(PreferenceService).attachOrganisation(organisation);
 
-    await create();
+    await bed.commands.execute(
+      new CreateTaskCommand({
+        orgId: organisation.orgId,
+        id: TASK_ID,
+        prompt: PROMPT,
+        repoId,
+        session: firstSessionOf(TASK_ID),
+      }),
+    );
 
     const rows = await bed.module
       .get<symbol, TaskDb>(TASK_DB)
@@ -353,6 +366,7 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          orgId: null,
           id: TASK_ID,
           prompt: PROMPT,
           repoId: "0190a3c2-7b1e-7c00-8000-0000000000ff",
@@ -385,6 +399,7 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          orgId: null,
           id: TASK_ID,
           prompt: "Another",
           repoId,

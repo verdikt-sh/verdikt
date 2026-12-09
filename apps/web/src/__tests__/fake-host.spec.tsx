@@ -95,10 +95,10 @@ it("cancels a query of a procedure nobody overrode", async () => {
 
 it("passes a refusal of an overridden procedure on to the caller", async () => {
   const client = fakeHostClient({
-    sync: { mode: () => Promise.reject(new Error("refused")) },
+    sync: { announcement: () => Promise.reject(new Error("refused")) },
   });
 
-  await expect(client.sync.mode()).rejects.toThrow("refused");
+  await expect(client.sync.announcement()).rejects.toThrow("refused");
 });
 
 it("lets a spec replace the other exports of the host module", () => {
@@ -115,8 +115,8 @@ function counts() {
 it("refuses, at typecheck, a procedure the contract does not have or a wrong answer", () => {
   // @ts-expect-error -- no procedure of the comment router is named countOpened
   const renamed = fakeHost({ comment: { countOpened: counts } });
-  // @ts-expect-error -- sync.mode answers a mode, not counts
-  const wrongAnswer = fakeHost({ sync: { mode: counts } });
+  // @ts-expect-error -- server.get answers the connections, not counts
+  const wrongAnswer = fakeHost({ server: { get: counts } });
 
   expect([renamed.hostAvailable, wrongAnswer.hostAvailable]).toEqual([
     true,

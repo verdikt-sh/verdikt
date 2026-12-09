@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent } from "react";
 
-import { useServer } from "~/api/server.queries";
 import { BannerPortal } from "~/components/app-shell/banner-slot";
 import { useWindowFocus } from "~/features/server/hooks/use-window-focus";
+import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useServerCheck } from "~/hooks/use-server-check";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
@@ -18,7 +18,7 @@ const CompatibilityBanner = loadedComponent(
 );
 
 export function ServerCompatibilityContainer() {
-  const connection = useServer().data?.connection ?? null;
+  const { connection } = useCurrentConnection();
   const connected = connection !== null;
   const pause = useSharingPause();
   const { check, checking } = useServerCheck(pause !== null);

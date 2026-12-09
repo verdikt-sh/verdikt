@@ -26,9 +26,9 @@ export class ReplyToCommentThreadCommandHandler implements ICommandHandler<Reply
     props,
   }: ReplyToCommentThreadCommand): Promise<ReplyToCommentThreadResponseDto> {
     const at = this.clock.now();
-    const naming = await this.authors.naming(at);
-    const { author } = naming;
     const thread = await this.threads.getByIdOrThrow(props.threadId);
+    const naming = await this.authors.naming({ at, orgId: thread.orgId });
+    const { author } = naming;
     thread.reply({
       id: props.id,
       body: props.body,

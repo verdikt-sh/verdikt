@@ -46,7 +46,7 @@ vi.mock("~/lib/host", async () => {
       reopen: (input: ThreadInput) => host.reopen(input),
       author: () => new Promise(() => undefined),
     },
-    sync: { mode: () => new Promise(() => undefined) },
+    server: { get: () => new Promise(() => undefined) },
   };
   return { orpc: createTanstackQueryUtils(client as never) };
 });

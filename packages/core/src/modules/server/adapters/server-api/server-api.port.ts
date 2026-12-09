@@ -1,23 +1,18 @@
 import type { ServerRole } from "@repo/core/modules/server/domain/server/server.catalog";
 import type {
+  ServerAnswer,
   ServerCompatibility,
   ServerIdentity,
+  SessionKey,
+} from "@repo/core/modules/server/domain/server/server.types";
+
+export type {
+  CommonRefusal,
+  ServerAnswer,
+  SessionKey,
 } from "@repo/core/modules/server/domain/server/server.types";
 
 export const SERVER_API_PORT = Symbol("SERVER_API_PORT");
-
-export type CommonRefusal = "busy";
-
-export type ServerAnswer<Value, Refusal extends string = never> =
-  | { ok: true; value: Value }
-  | { ok: false; failure: "unreachable" | "unauthorized" }
-  | { ok: false; failure: "refused"; reason: Refusal }
-  | {
-      ok: false;
-      failure: "refused";
-      reason: CommonRefusal;
-      retryAfterMs: number | null;
-    };
 
 export type SignInRefusal = "credentials" | "email-invalid" | "bad-request";
 
@@ -37,8 +32,6 @@ export type ForbiddenRefusal = "forbidden";
 export type MemberRefusal = "forbidden" | "member-gone";
 
 export type RevokeAccessLinkRefusal = "forbidden" | "link-unknown";
-
-export type SessionKey = { origin: string; token: string };
 
 export type SignInInput = {
   email: string;

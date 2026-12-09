@@ -1,5 +1,11 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
+import {
+  DOCUMENT_REPOSITORY,
+  type DocumentRepositoryPort,
+  type DocumentWriter,
+  type TaskWriter,
+} from "@repo/core/modules/shareable-document/database/document/document.repository.port";
 import type {
   DocumentReadInput,
   DocumentSaveArgs,
@@ -36,7 +42,17 @@ export class ShareableDocumentService {
     private readonly scans: DocumentScanService,
     private readonly shareable: ShareableDocumentDomainService,
     private readonly facts: DocumentFactsService,
+    @Inject(DOCUMENT_REPOSITORY)
+    private readonly documents: DocumentRepositoryPort,
   ) {}
+
+  public leaveOrganisation(orgId: string, to: DocumentWriter): Promise<void> {
+    return this.documents.leaveOrganisation(orgId, to);
+  }
+
+  public followTasks(tasks: readonly TaskWriter[]): Promise<void> {
+    return this.documents.followTasks(tasks);
+  }
 
   public updatedAts(taskIds: readonly string[]): Promise<Map<string, Date[]>> {
     return this.facts.updatedAts(taskIds);

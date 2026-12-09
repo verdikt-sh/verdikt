@@ -56,8 +56,10 @@ export function bootComments(
 
 export async function createTaskOwnedBy(
   bed: TaskCreationBed,
-  taskId: string,
+  task: string | { taskId: string; orgId: string },
 ): Promise<{ org_id: string; owner: string }[]> {
+  const { taskId, orgId } =
+    typeof task === "string" ? { taskId: task, orgId: null } : task;
   const repo = await bed.addRepo({
     root: "/code/platform",
     userName: "Ada Lovelace",
@@ -66,6 +68,7 @@ export async function createTaskOwnedBy(
   });
   await bed.commands.execute(
     new CreateTaskCommand({
+      orgId,
       id: taskId,
       prompt: "Rate limit the public API",
       repoId: repo.id,

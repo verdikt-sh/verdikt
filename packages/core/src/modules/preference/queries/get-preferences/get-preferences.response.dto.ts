@@ -18,4 +18,5 @@ export interface GetPreferencesResponseDto {
   notifyNeedsYou: boolean;
   notifyComments: boolean;
   notificationSound: boolean;
+  currentOrganisation: string | null;
 }

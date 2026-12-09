@@ -21,6 +21,15 @@ export interface PulledCommentThreads {
   away: readonly string[];
 }
 
+export interface CommentWriter {
+  orgId: string;
+  owner: string;
+}
+
+export interface TaskWriter extends CommentWriter {
+  taskId: string;
+}
+
 export const COMMENT_THREAD_REPOSITORY = Symbol("COMMENT_THREAD_REPOSITORY");
 
 export interface CommentThreadRepositoryPort extends RepositoryPort<CommentThreadAggregate> {
@@ -32,4 +41,6 @@ export interface CommentThreadRepositoryPort extends RepositoryPort<CommentThrea
   findByTask(taskId: string): Promise<CommentThreadAggregate[]>;
   applyRemote(pulled: PulledCommentThreads): Promise<void>;
   forgetMemberTasks(taskIds: readonly string[]): Promise<void>;
+  followTasks(tasks: readonly TaskWriter[]): Promise<void>;
+  leaveOrganisation(orgId: string, to: CommentWriter): Promise<void>;
 }

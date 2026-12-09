@@ -22,6 +22,7 @@ import { type MessageValues, messageOf } from "~/lib/messages";
 import { notify } from "~/lib/notify";
 
 type InviteDialogProps = {
+  orgId: string;
   values: MessageValues & { organisation: string };
   opener: HTMLElement | null;
   onClose: () => void;
@@ -30,6 +31,7 @@ type InviteDialogProps = {
 };
 
 export function InviteDialog({
+  orgId,
   values,
   opener,
   onClose,
@@ -38,10 +40,11 @@ export function InviteDialog({
 }: InviteDialogProps) {
   const create = useCreateInvitationLink();
   const cancel = useRef<HTMLButtonElement>(null);
-  const { keep, release } = useIssuedLink(
-    () => create.mutateAsync(),
+  const { keep, release } = useIssuedLink({
+    orgId,
+    issue: () => create.mutateAsync(orgId),
     onRefused,
-  );
+  });
   const link = create.data ?? null;
   const copy = (): void => {
     if (link === null) {

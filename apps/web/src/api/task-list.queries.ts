@@ -1,17 +1,24 @@
-import type { Session } from "@repo/sdk";
+import type { Session, Task } from "@repo/sdk";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { taskListQuery } from "~/lib/host-queries";
+import { inSpace, type Space } from "~/lib/in-space";
 
 const NO_SESSIONS: readonly Session[] = [];
+const NO_TASKS: readonly Task[] = [];
 
 export function useReadTaskList() {
   const queryClient = useQueryClient();
   return () => queryClient.query({ ...taskListQuery(), staleTime: "static" });
 }
 
-export function useCachedTaskList() {
-  return useQuery({ ...taskListQuery(), staleTime: "static" });
+export function useCachedTasksIn(space: Space): readonly Task[] {
+  const { data } = useQuery({
+    ...taskListQuery(),
+    staleTime: "static",
+    select: ({ tasks }) => tasks.filter((task) => inSpace(task, space)),
+  });
+  return data ?? NO_TASKS;
 }
 
 export function useCachedWorktreePath(taskId: string | null): string | null {

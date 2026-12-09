@@ -41,18 +41,22 @@ const host = vi.hoisted(() => ({
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { serverWith, SHOWING_NORTHWIND } =
+    await import("~/__tests__/server-state");
   const client = {
+    preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
     server: {
       get: () =>
-        Promise.resolve({
-          connection:
+        Promise.resolve(
+          serverWith(
             host.mode === "solo"
               ? null
               : {
                   organisation: { name: "Northwind" },
                   incompatibility: host.incompatibility,
                 },
-        }),
+          ),
+        ),
     },
     sync: { mode: () => Promise.resolve({ mode: host.mode }) },
     task: { list: () => new Promise(() => undefined) },

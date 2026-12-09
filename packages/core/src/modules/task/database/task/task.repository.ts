@@ -6,7 +6,10 @@ import {
   TASK_DB,
   type TaskDb,
 } from "@repo/core/modules/task/database/task.tables";
-import type { TaskRepositoryPort } from "@repo/core/modules/task/database/task/task.repository.port";
+import type {
+  TaskRepositoryPort,
+  TaskReturn,
+} from "@repo/core/modules/task/database/task/task.repository.port";
 import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.event";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
@@ -90,7 +93,12 @@ export class TaskRepository implements TaskRepositoryPort {
         .columns(["org_id", "task_id", "revision"])
         .expression(
           trx
-            .selectFrom(["task_outbox_target", "task"])
+            .selectFrom("task")
+            .innerJoin(
+              "task_outbox_target",
+              "task_outbox_target.org_id",
+              "task.org_id",
+            )
             .select([
               "task_outbox_target.org_id",
               "task.id",
@@ -147,6 +155,53 @@ export class TaskRepository implements TaskRepositoryPort {
     });
   }
 
+  public async moveToOrganisation(task: TaskAggregate): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable("task")
+        .set({
+          org_id: task.orgId,
+          owner: task.owner,
+          updated_at: task.updatedAt,
+        })
+        .where("id", "=", task.id)
+        .execute();
+      await trx
+        .insertInto("task_outbox")
+        .columns(["org_id", "task_id", "revision"])
+        .expression(
+          trx
+            .selectFrom("task_outbox_target")
+            .select([
+              "org_id",
+              sql<string>`${task.id}`.as("task_id"),
+              sql.lit(1).as("revision"),
+            ])
+            .where("org_id", "=", task.orgId),
+        )
+        .onConflict((conflict) =>
+          conflict.columns(["org_id", "task_id"]).doUpdateSet({
+            revision: sql`task_outbox.revision + 1`,
+          }),
+        )
+        .execute();
+    });
+    this.announce([task.id]);
+  }
+
+  public async returnToPersonal({ orgId, to }: TaskReturn): Promise<void> {
+    const returned = await this.db.transaction().execute(async (trx) => {
+      await trx.deleteFrom("task_outbox").where("org_id", "=", orgId).execute();
+      return trx
+        .updateTable("task")
+        .set({ org_id: to.orgId, owner: to.owner })
+        .where("org_id", "=", orgId)
+        .returning("id")
+        .execute();
+    });
+    this.announce(returned.map(({ id }) => id));
+  }
+
   public async delete(task: TaskAggregate): Promise<boolean> {
     if (task.deletedAt === null) {
       throw new ArgumentInvalidException(
@@ -166,6 +221,7 @@ export class TaskRepository implements TaskRepositoryPort {
               sql<string>`${task.id}`.as("task_id"),
               sql.lit(1).as("revision"),
             ])
+            .where("org_id", "=", task.orgId)
             .where((where) =>
               where.exists(
                 where

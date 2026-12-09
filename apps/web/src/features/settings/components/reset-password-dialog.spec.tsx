@@ -5,6 +5,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { ResetPasswordDialog } from "~/features/settings/components/reset-password-dialog";
 
+const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
+
 const THOMAS = {
   id: "thomas",
   name: "Thomas Petit",
@@ -31,11 +33,14 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     server: {
-      get: () => Promise.resolve({ connection: null }),
+      get: () => Promise.resolve({ connections: [] }),
       listMembers: () => Promise.resolve({ members: [] }),
       createResetLink: (input: unknown) => host.createResetLink(input),
       resetMemberPassword: (input: unknown) => host.resetMemberPassword(input),
       revokeAccessLink: (input: unknown) => host.revokeAccessLink(input),
+    },
+    preference: {
+      get: () => Promise.resolve({ currentOrganisation: null }),
     },
     sync: { mode: () => Promise.resolve("solo") },
   };
@@ -73,6 +78,7 @@ function renderDialog(member = THOMAS) {
   const view = render(
     <QueryClientProvider client={new QueryClient()}>
       <ResetPasswordDialog
+        orgId={NORTHWIND}
         member={member}
         opener={null}
         values={{ organisation: "Northwind", server: "verdikt.northwind.dev" }}
@@ -96,6 +102,7 @@ it("names the member and their devices, without a close button, and issues the l
   ).not.toBeInTheDocument();
   expect(await screen.findByText(LINK.url)).toBeInTheDocument();
   expect(host.createResetLink).toHaveBeenCalledExactlyOnceWith({
+    orgId: NORTHWIND,
     memberId: "thomas",
   });
   expect(host.resetMemberPassword).not.toHaveBeenCalled();
@@ -120,6 +127,7 @@ it("resets the password, then copies the link and keeps it", async () => {
     expect(onCopied).toHaveBeenCalledOnce();
   });
   expect(host.resetMemberPassword).toHaveBeenCalledExactlyOnceWith({
+    orgId: NORTHWIND,
     memberId: "thomas",
   });
   expect(host.writeText).toHaveBeenCalledExactlyOnceWith(LINK.url);
@@ -154,6 +162,7 @@ it("revokes the link on Cancel, without touching the password", async () => {
 
   await waitFor(() => {
     expect(host.revokeAccessLink).toHaveBeenCalledExactlyOnceWith({
+      orgId: NORTHWIND,
       linkId: LINK.id,
     });
   });
@@ -196,6 +205,7 @@ it("revokes the link when the reset fails after the dialog is gone", async () =>
 
   await waitFor(() => {
     expect(host.revokeAccessLink).toHaveBeenCalledExactlyOnceWith({
+      orgId: NORTHWIND,
       linkId: LINK.id,
     });
   });

@@ -19,6 +19,7 @@ import {
 } from "@repo/core/test-utils/core-testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapters";
 import { withoutComputerName } from "@repo/core/test-utils/server-testing";
+import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const OPEN = {
@@ -46,6 +47,7 @@ describe("WakeSyncCommandHandler", () => {
     await writeFile(scriptFile, JSON.stringify(SCRIPT));
     ({ module, logger } = await createCoreTestingModule({
       dialect: new InMemoryDatabaseDialectAdapter(),
+      migrations: sqliteMigrations,
       env: { VERDIKT_HOST_ADAPTERS: "fake", VERDIKT_APP_VERSION: "0.1.0" },
       imports: [
         CqrsModule.forRoot(),
@@ -81,7 +83,7 @@ describe("WakeSyncCommandHandler", () => {
     });
     const { check, close } = spied();
 
-    await module.get(CommandBus).execute(new WakeSyncCommand());
+    await module.get(CommandBus).execute(new WakeSyncCommand({ orgId: null }));
 
     expect([close.mock.calls.length, check.mock.calls.length]).toEqual([1, 1]);
   });
@@ -95,7 +97,7 @@ describe("WakeSyncCommandHandler", () => {
     const { check } = spied();
     check.mockRejectedValueOnce(new Error("the keychain is locked"));
 
-    await module.get(CommandBus).execute(new WakeSyncCommand());
+    await module.get(CommandBus).execute(new WakeSyncCommand({ orgId: null }));
 
     expect(logger.messages("warn")).toContain(
       "the server could not be checked after a wake",
@@ -105,7 +107,7 @@ describe("WakeSyncCommandHandler", () => {
   it("does nothing while the app is solo", async () => {
     const { check, close } = spied();
 
-    await module.get(CommandBus).execute(new WakeSyncCommand());
+    await module.get(CommandBus).execute(new WakeSyncCommand({ orgId: null }));
 
     expect([close.mock.calls.length, check.mock.calls.length]).toEqual([0, 0]);
   });

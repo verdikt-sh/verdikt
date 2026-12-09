@@ -56,6 +56,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
         repoId: repo.id,
@@ -74,6 +75,7 @@ describe("TaskService", () => {
     bed.git.removeRepository("/code/platform");
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
         repoId: repo.id,
@@ -90,6 +92,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
         repoId: repo.id,
@@ -138,6 +141,7 @@ describe("TaskService", () => {
       await bed.commands.execute(
         new CreateTaskCommand({
           id: id(index),
+          orgId: null,
           prompt: `My task ${String(index)}`,
           repoId: repo.id,
           session: firstSessionOf(id(index)),
@@ -161,6 +165,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
         repoId: repo.id,
@@ -183,6 +188,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
         repoId: repo.id,
@@ -214,7 +220,7 @@ describe("TaskService", () => {
     const tasks = await created();
     const identity = await bed.module
       .get(PreferenceService)
-      .writeIdentity(new Date());
+      .writeIdentity(new Date(), null);
 
     await expect(tasks.ownershipOf(TASK_ID)).resolves.toEqual({
       orgId: identity.orgId,
@@ -235,6 +241,7 @@ describe("TaskService", () => {
     const tasks = await created();
     await bed.commands.execute(
       new CreateTaskCommand({
+        orgId: null,
         id: OTHER_ID,
         prompt: "Add dark mode",
         repoId: (await bed.addRepo({ root: "/code/other" })).id,
@@ -282,6 +289,7 @@ describe("TaskService", () => {
       await tasks.archive(TASK_ID, { documents: 2 });
       await bed.commands.execute(
         new CreateTaskCommand({
+          orgId: null,
           id: OTHER_ID,
           prompt: "Add dark mode",
           repoId: (await bed.addRepo({ root: "/code/other" })).id,

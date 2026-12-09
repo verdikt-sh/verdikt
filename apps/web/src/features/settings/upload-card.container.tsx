@@ -1,8 +1,8 @@
 import type { SyncStatus } from "@repo/sdk";
 
-import { useServer } from "~/api/server.queries";
 import { useSyncStatus } from "~/api/sync.queries";
 import { UploadCard } from "~/features/settings/components/upload-card";
+import { useCurrentConnection } from "~/hooks/use-current-connection";
 
 type Upload = Extract<SyncStatus, { state: "uploading" }>;
 
@@ -12,7 +12,8 @@ function uploadOf(status: SyncStatus): Upload | null {
 
 export function UploadCardContainer() {
   const upload = useSyncStatus(uploadOf).data ?? null;
-  const organisation = useServer().data?.connection?.organisation.name ?? null;
+  const organisation =
+    useCurrentConnection().connection?.organisation.name ?? null;
   if (upload === null || organisation === null) {
     return null;
   }

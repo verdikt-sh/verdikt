@@ -4,13 +4,14 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { usePinTask } from "~/api/task.mutations";
+import { useMoveTaskToOrganisation, usePinTask } from "~/api/task.mutations";
 import { taskListQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<unknown>>(),
   pin: vi.fn<(input: unknown) => Promise<unknown>>(),
   unpin: vi.fn<(input: unknown) => Promise<unknown>>(),
+  moveToOrganisation: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -20,6 +21,7 @@ vi.mock("~/lib/host", async () => {
       list: () => host.list(),
       pin: (input: unknown) => host.pin(input),
       unpin: (input: unknown) => host.unpin(input),
+      moveToOrganisation: (input: unknown) => host.moveToOrganisation(input),
     },
   };
   return { orpc: createTanstackQueryUtils(client as never) };
@@ -35,6 +37,7 @@ function task(id: string, pinned: boolean): Task {
   return {
     id,
     title: id,
+    orgId: null,
     pinned,
     pickedUp: null,
     sessions: [],
@@ -157,5 +160,56 @@ describe("usePinTask", () => {
     await vi.waitFor(() => {
       expect(calls).toEqual(["pin", "unpin"]);
     });
+  });
+});
+
+function spaces(): { id: string; orgId: string | null }[] {
+  return (
+    queryClient
+      .getQueryData<TaskList>(taskListQuery().queryKey)
+      ?.tasks.map(({ id, orgId }) => ({ id, orgId })) ?? []
+  );
+}
+
+describe("useMoveTaskToOrganisation", () => {
+  const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
+
+  it("moves the task into the organisation at once, before the host answers", async () => {
+    host.moveToOrganisation.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(() => useMoveTaskToOrganisation(), {
+      wrapper,
+    });
+
+    act(() => {
+      result.current.mutate({ taskId: SECOND_ID, orgId: NORTHWIND });
+    });
+
+    await vi.waitFor(() => {
+      expect(spaces()).toEqual([
+        { id: FIRST_ID, orgId: null },
+        { id: SECOND_ID, orgId: NORTHWIND },
+        { id: THIRD_ID, orgId: null },
+      ]);
+    });
+    expect(host.moveToOrganisation).toHaveBeenCalledWith({
+      taskId: SECOND_ID,
+      orgId: NORTHWIND,
+    });
+  });
+
+  it("gives the task back to Personal when the host refuses", async () => {
+    host.moveToOrganisation.mockRejectedValue(new Error("not connected"));
+    const { result } = renderHook(() => useMoveTaskToOrganisation(), {
+      wrapper,
+    });
+
+    act(() => {
+      result.current.mutate({ taskId: SECOND_ID, orgId: NORTHWIND });
+    });
+
+    await vi.waitFor(() => {
+      expect(result.current.isError).toBe(true);
+    });
+    expect(spaces().every(({ orgId }) => orgId === null)).toBe(true);
   });
 });

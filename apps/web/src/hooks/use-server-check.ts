@@ -3,7 +3,7 @@ import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { useCheckServer } from "~/api/server.mutations";
-import { useServer } from "~/api/server.queries";
+import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { notify } from "~/lib/notify";
 
 const noticedErrors = new WeakSet<object>();
@@ -34,16 +34,15 @@ export function useServerCheck(showsChecking: boolean): {
   check: () => void;
   checking: boolean;
 } {
-  const server = useServer();
+  const { connection } = useCurrentConnection();
   const { check, checking } = useCheckServer(showsChecking);
-  const connection = server.data?.connection ?? null;
   return {
     checking,
     check: () => {
       if (connection === null) {
         return;
       }
-      check({
+      check(connection.orgId, {
         onError: (error) => {
           noticeSessionEnded(error, connection);
         },
@@ -53,8 +52,7 @@ export function useServerCheck(showsChecking: boolean): {
 }
 
 export function useSessionEndedNotice(error: unknown): void {
-  const server = useServer();
-  const connection = server.data?.connection ?? null;
+  const { connection } = useCurrentConnection();
   const [lastConnection, setLastConnection] = useState(connection);
 
   if (connection !== null && connection !== lastConnection) {

@@ -12,6 +12,6 @@ export class CreateResetLinkCommandHandler implements ICommandHandler<CreateRese
   public execute({
     props,
   }: CreateResetLinkCommand): Promise<CreateResetLinkResponseDto> {
-    return this.members.createResetLink(props.memberId);
+    return this.members.createResetLink(props);
   }
 }

@@ -5,8 +5,6 @@ import {
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import { EventBus, EventsHandler, type IEventHandler } from "@nestjs/cqrs";
-import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
-import { RetryOnce } from "@repo/core/libs/async/retry-once";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import type { SyncOutbox, SyncRow } from "@repo/core/libs/sync/sync-outbox";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
@@ -37,21 +35,24 @@ import {
 import { SyncOrganisationAttachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation-attached.event";
 import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import {
+  afterRow,
   nextUploadPhase,
   sentIn,
   SYNC_UPLOAD_PHASES,
   type SyncUploadPosition,
 } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
-import type {
-  Carried,
-  PushInput,
-  Pushed,
-  UploadedPage,
-  UploadPageInput,
+import {
+  refusedIds,
+  type PushInput,
+  type Pushed,
+  type UploadedPage,
+  type UploadPageInput,
 } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
+import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sync-leave.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncPullService } from "@repo/core/modules/sync/services/sync-pull/sync-pull.service";
+import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runners/sync-runners.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import type { SyncPushed } from "@repo/core/modules/sync/services/sync-session/sync-session.types";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
@@ -63,18 +64,6 @@ type SyncTrigger =
   | TaskSavedEvent
   | CommentThreadSavedEvent
   | DocumentSavedEvent;
-
-function refusedIds(rows: readonly SyncRow[], pushed: Pushed | null): string[] {
-  return rows
-    .filter((_row, index) => pushed?.outcomes[index] === "refused")
-    .map(({ id }) => id);
-}
-
-const BUSY_RETRY = { unsaidMs: 5_000, ceilingMs: 120_000 };
-
-function afterRow({ id, updatedAt }: SyncRow): SyncUploadPosition["after"] {
-  return { updatedAt: new Date(updatedAt), id };
-}
 
 @EventsHandler(
   ServerStateChangedEvent,
@@ -91,12 +80,6 @@ export class SyncEngineService
     BeforeApplicationShutdown
 {
   private readonly logger: LoggerPort;
-  private readonly runs = new CoalescedRun(() => this.runAndShow());
-  private latest: Promise<void> = Promise.resolve();
-  private closed = false;
-  private readonly busy = new RetryOnce(() => {
-    void this.wake();
-  }, BUSY_RETRY);
 
   public constructor(
     private readonly sync: SyncSessionService,
@@ -109,6 +92,8 @@ export class SyncEngineService
     private readonly pages: SyncPushPageDomainService,
     private readonly pokes: SyncPokeService,
     private readonly pulls: SyncPullService,
+    private readonly runners: SyncRunnersService,
+    private readonly leaves: SyncLeaveService,
     private readonly events: EventBus,
     logging: LoggingService,
   ) {
@@ -116,65 +101,85 @@ export class SyncEngineService
   }
 
   public onApplicationBootstrap(): void {
-    void this.wake();
+    this.runners.serve((orgId) => this.runAndShow(orgId));
+    void this.leaves.resume().then(() => this.wake(null));
   }
 
   public async beforeApplicationShutdown(): Promise<void> {
-    this.closed = true;
-    this.busy.stop();
-    this.pokes.close();
-    await this.latest;
+    await this.runners.close();
+    this.pokes.closeAll();
   }
 
-  public handle(_event: SyncTrigger): Promise<void> {
-    return this.wake();
-  }
-
-  public wake(): Promise<void> {
-    this.busy.triggered();
-    if (this.closed) {
-      return Promise.resolve();
+  public handle(event: SyncTrigger): Promise<void> {
+    if (event instanceof ServerStateChangedEvent && !event.connected) {
+      return this.leave(event.orgId);
     }
-    this.latest = this.runs.run().catch((error: unknown) => {
-      this.logger.warn("the sync engine could not run", { err: error });
-    });
-    return this.latest;
+    return this.wake("orgId" in event ? event.orgId : null);
   }
 
-  private async runAndShow(): Promise<void> {
-    if (this.closed) {
+  public async wake(orgId: string | null): Promise<void> {
+    if (this.runners.isClosed) {
+      return;
+    }
+    if (orgId !== null) {
+      await this.runners.wake(orgId);
+      return;
+    }
+    try {
+      const organisations = await this.sync.organisations();
+      const attached = await this.organisations.findAttached();
+      await Promise.all([
+        ...attached
+          .filter(({ orgId: kept }) => !organisations.includes(kept))
+          .map(({ orgId: gone }) => this.leave(gone)),
+        ...organisations.map((connected) => this.runners.wake(connected)),
+      ]);
+    } catch (error) {
+      this.logger.warn("the sync engine could not run", { err: error });
+    }
+  }
+
+  private async leave(orgId: string): Promise<void> {
+    if (await this.sync.unreadable()) return;
+    await this.runners.remove(orgId);
+    this.pokes.close(orgId);
+    await this.detach(orgId);
+    await this.showStatus();
+  }
+
+  private async runAndShow(orgId: string): Promise<void> {
+    if (this.runners.isClosed) {
       return;
     }
     try {
       await this.showStatus();
-      await this.run();
+      await this.run(orgId);
     } finally {
       await this.showStatus();
     }
   }
 
-  private async run(): Promise<void> {
-    const attached = await this.organisations.findAttached();
-    const { mode, identity, unreadable } = await this.sync.snapshot();
-    if (mode === "solo") {
-      this.pokes.close();
-      await this.detach(attached);
+  private async run(orgId: string): Promise<void> {
+    if (!(await this.sync.organisations()).includes(orgId)) {
+      this.pokes.close(orgId);
+      await this.detach(orgId);
       return;
     }
-    if (unreadable) return;
+    const identity = await this.sync.memberIdentity(orgId);
     if (identity === null) {
       this.logger.warn(
         "the server named no organisation or member id, so nothing is shared",
       );
       return;
     }
+    const attached = await this.organisations.findAttachedTo(orgId);
     const organisation =
       attached?.isFor(identity) === true && attached.stage !== "restamping"
         ? attached
         : await this.attach(attached, identity);
     await this.pulls.prune(organisation.orgId);
     if (organisation.stage === "uploading") {
-      const finished = await this.upload(organisation, identity);
+      const finished = await this.upload(organisation);
       if (!finished) {
         return;
       }
@@ -185,39 +190,40 @@ export class SyncEngineService
         return;
       }
     }
-    if (this.closed) {
+    if (this.runners.isClosed) {
       return;
     }
-    this.pokes.open(() => {
+    this.pokes.open(orgId, () => {
       void this.showStatus();
-      void this.wake();
+      void this.wake(orgId);
     });
-    if (!this.pokes.behind(organisation.cursor)) {
+    if (!this.pokes.behind(orgId, organisation.cursor)) {
       return;
     }
     const pulled = await this.pulls.pull({
       organisation,
-      open: () => !this.closed,
+      open: () => !this.runners.isClosed,
       announced: (reached) => {
-        this.pokes.announced(reached);
+        this.pokes.announced(orgId, reached);
       },
-      busy: this.busy.refused.bind(this.busy),
+      busy: (retryAfterMs) => {
+        this.runners.refused(orgId, retryAfterMs);
+      },
     });
     if (pulled) {
-      this.pokes.pulled();
+      this.pokes.pulled(orgId);
     }
   }
 
   private async upload(
     organisation: SyncOrganisationAggregate,
-    identity: WriteIdentity,
   ): Promise<boolean> {
     const upload = organisation.upload;
     let position: SyncUploadPosition = {
       phase: upload?.phase ?? "tasks",
       after: upload?.after ?? null,
     };
-    while (!this.closed) {
+    while (!this.runners.isClosed) {
       const outbox = this.outboxes.of(position.phase);
       const page = await outbox.uploadPage({
         orgId: organisation.orgId,
@@ -228,7 +234,6 @@ export class SyncEngineService
       if (page.length === 0) {
         const next = nextUploadPhase(position.phase);
         if (next === null) {
-          await this.outboxes.restampAll(identity);
           organisation.uploadFinished(this.clock.now());
           await this.saved(organisation);
           return true;
@@ -266,7 +271,10 @@ export class SyncEngineService
       this.tooLarge(name, tooLarge.id);
       return { passed: [tooLarge], counted: 0 };
     }
-    const carried = await this.carried(organisation, { outbox, rows: kept });
+    const carried = await this.outboxes.carry(organisation, {
+      outbox,
+      rows: kept,
+    });
     if (carried === null) {
       return null;
     }
@@ -284,18 +292,11 @@ export class SyncEngineService
     return { passed: kept, counted: carried.rows.length + carried.refused };
   }
 
-  private carried(
-    { orgId, owner }: SyncOrganisationAggregate,
-    { outbox, rows }: UploadPageInput,
-  ): Promise<Carried | null> {
-    return this.outboxes.carry({ orgId, owner }, { outbox, rows });
-  }
-
   private async drain(
     organisation: SyncOrganisationAggregate,
     outbox: SyncOutbox,
   ): Promise<boolean> {
-    while (!this.closed) {
+    while (!this.runners.isClosed) {
       const entries = await outbox.outboxPage(
         organisation.orgId,
         PUSH_MUTATIONS_MAX,
@@ -313,7 +314,10 @@ export class SyncEngineService
         continue;
       }
       const sent = entries.slice(0, kept.length);
-      const carried = await this.carried(organisation, { outbox, rows: kept });
+      const carried = await this.outboxes.carry(organisation, {
+        outbox,
+        rows: kept,
+      });
       if (carried === null) {
         return false;
       }
@@ -366,7 +370,7 @@ export class SyncEngineService
   ): void {
     const at = this.clock.now();
     organisation.pushed(pushed.lastMutationId, at);
-    this.pokes.announced(pushed.reached);
+    this.pokes.announced(organisation.orgId, pushed.reached);
     if (pushed.applied) {
       organisation.synced(at);
     }
@@ -394,7 +398,7 @@ export class SyncEngineService
       return this.push(organisation, { name, rows, realign: false });
     }
     if (answer.failure === "busy") {
-      this.busy.refused(answer.retryAfterMs);
+      this.runners.refused(organisation.orgId, answer.retryAfterMs);
     }
     this.logger.info("the sync engine waits for the next trigger", {
       failure: answer.failure,
@@ -439,7 +443,7 @@ export class SyncEngineService
   }
 
   private async showStatus(): Promise<void> {
-    if (this.closed) {
+    if (this.runners.isClosed) {
       return;
     }
     await this.statuses.refresh().catch((error: unknown) => {
@@ -447,14 +451,13 @@ export class SyncEngineService
     });
   }
 
-  private async detach(
-    attached: SyncOrganisationAggregate | null,
-  ): Promise<void> {
+  private async detach(orgId: string): Promise<void> {
+    const attached = await this.organisations.findAttachedTo(orgId);
     if (attached === null) {
       return;
     }
-    await this.outboxes.close();
-    await this.preferences.detachOrganisation();
+    await this.outboxes.close(orgId);
+    await this.preferences.detachOrganisation(orgId);
     attached.detach(this.clock.now());
     await this.saved(attached);
   }
@@ -465,7 +468,7 @@ export class SyncEngineService
   ): Promise<SyncOrganisationAggregate> {
     const at = this.clock.now();
     if (attached !== null && !attached.isFor(identity)) {
-      this.pokes.close();
+      this.pokes.close(identity.orgId);
       attached.detach(at);
       await this.organisations.save(attached);
     }
@@ -481,7 +484,6 @@ export class SyncEngineService
     await this.saved(organisation);
     await this.outboxes.open(identity.orgId);
     await this.preferences.attachOrganisation(identity);
-    await this.outboxes.restampAll(identity);
     const total = await this.outboxes.totals({
       orgId: identity.orgId,
       since: organisation.upload?.since ?? null,

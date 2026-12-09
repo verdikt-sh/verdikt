@@ -54,7 +54,7 @@ const AUTHOR = {
   owner: "0190a3c2-7b1e-7c00-8000-0000000000a2",
 };
 
-const OUTBOX_ORG_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
+const OUTBOX_ORG_ID = AUTHOR.orgId;
 const MAPPER = new CommentThreadMapper();
 
 let ids = 0;

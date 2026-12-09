@@ -26,9 +26,9 @@ export class EditCommentCommandHandler implements ICommandHandler<EditCommentCom
     props,
   }: EditCommentCommand): Promise<EditCommentResponseDto> {
     const at = this.clock.now();
-    const naming = await this.authors.naming(at);
-    const { author } = naming;
     const thread = await this.threads.getByIdOrThrow(props.threadId);
+    const naming = await this.authors.naming({ at, orgId: thread.orgId });
+    const { author } = naming;
     thread.editComment({
       commentId: props.commentId,
       body: props.body,

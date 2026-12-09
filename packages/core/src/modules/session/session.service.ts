@@ -24,10 +24,6 @@ import {
   type TaskLock,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import {
-  PROCESS_EXIT_EVENT,
-  PROCESS_EXIT_N,
-} from "@repo/core/modules/session/domain/session-event/session-event.types";
-import {
   SessionAggregate,
   type SessionChoices,
 } from "@repo/core/modules/session/domain/session/session.aggregate";
@@ -37,6 +33,7 @@ import {
   SessionOffException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type {
+  SessionConversation,
   SessionExit,
   SessionState,
   SessionStatus,
@@ -196,6 +193,10 @@ export class SessionService implements OnApplicationBootstrap {
     return this.views.countsFor(taskIds);
   }
 
+  public conversationsOf(taskId: string): Promise<SessionConversation[]> {
+    return this.conversations.conversationsOf(taskId);
+  }
+
   public firstPromptOf(taskId: string): Promise<string | null> {
     return this.prompts.firstPromptOf(taskId);
   }
@@ -339,7 +340,7 @@ export class SessionService implements OnApplicationBootstrap {
         model: session.model,
         effort: accepted.effort,
       }),
-      this.plugins.folder(),
+      this.plugins.currentFolder(),
     ]);
     return {
       taskId: session.taskId,
@@ -469,14 +470,11 @@ export class SessionService implements OnApplicationBootstrap {
     { exit, status }: { exit: SessionExit | null; status: SessionStatus },
   ): Promise<void> {
     const session = await this.writer.found(queued.sessionId);
-    this.log.record({
+    this.log.recordExit({
       sessionId: queued.sessionId,
       conversationId: session.conversationId,
-      n: PROCESS_EXIT_N,
-      event: PROCESS_EXIT_EVENT,
+      exit,
       status,
-      body: exit,
-      bytes: null,
       at: this.clock.now(),
     });
   }

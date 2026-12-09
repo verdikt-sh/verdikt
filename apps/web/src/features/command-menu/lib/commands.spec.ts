@@ -71,6 +71,7 @@ function task([id, title]: [string, string], sessions: Session[] = []): Task {
   return {
     id,
     title,
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions,
@@ -100,6 +101,7 @@ const TASKS_ONLY: MenuContext = {
   recent: [],
   rowContext: ROW_CONTEXT,
   shownDocument: null,
+  spaces: { organisations: [], current: null },
 };
 
 const WITH_ARCHIVED: MenuContext = { ...TASKS_ONLY, archived: ARCHIVED };
@@ -117,7 +119,11 @@ function destinationOf(item: MenuItem): Destination | undefined {
     });
     return Promise.resolve("navigated");
   };
-  void item.run({ go, runRowAction: () => ({ kind: "refused" }) });
+  void item.run({
+    go,
+    runRowAction: () => ({ kind: "refused" }),
+    switchTo: () => Promise.resolve("stayed"),
+  });
   return destinations[0];
 }
 
@@ -444,6 +450,7 @@ it("runs a task action through the menu's row actions, and takes a rename's outc
         ? { kind: "renamed", renamed: Promise.resolve("navigated") }
         : { kind: "ran" };
     },
+    switchTo: () => Promise.resolve("stayed"),
   };
   const context: MenuContext = {
     ...TASKS_ONLY,
@@ -663,6 +670,7 @@ it("runs the right copy, says what it copied, and stays where it is", async () =
   const effects: MenuEffects = {
     go: () => Promise.resolve("navigated"),
     runRowAction: () => ({ kind: "ran" }),
+    switchTo: () => Promise.resolve("stayed"),
   };
   const items =
     menuGroups("", onDocument(LINK, PATH)).find(

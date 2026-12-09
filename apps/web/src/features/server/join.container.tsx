@@ -7,9 +7,7 @@ import {
   useDismissAccessLink,
 } from "~/api/server.mutations";
 import { useAccessLink, useServer } from "~/api/server.queries";
-import { useSyncAnnouncement } from "~/api/sync.queries";
 import { BlockingScreen } from "~/components/app-shell/blocking-screen";
-import { SyncAnnouncement } from "~/components/sync-announcement";
 import {
   type JoinError,
   JoinForm,
@@ -106,16 +104,6 @@ function labelOf(
     : "Join an organization";
 }
 
-function JoinAnnouncement({ organisation }: { organisation: string }) {
-  const announcement = useSyncAnnouncement();
-  return (
-    <SyncAnnouncement
-      counts={announcement.data ?? null}
-      organisation={organisation}
-    />
-  );
-}
-
 export function JoinContainer() {
   const navigate = useNavigate();
   const accessLink = useAccessLink();
@@ -125,7 +113,7 @@ export function JoinContainer() {
   const opened = useLocation({
     select: (location) => location.state.accessLink ?? null,
   });
-  const connected = (server.data?.connection ?? null) !== null;
+  const connected = (server.data?.connections.length ?? 0) > 0;
   const link = accessLink.data?.link ?? null;
   const valid = link?.state === "valid" ? link : null;
   const problem =
@@ -164,9 +152,6 @@ export function JoinContainer() {
           email={valid.email}
           suggestedName={accessLink.data?.suggestedName ?? null}
           pending={accept.isPending}
-          announcement={
-            <JoinAnnouncement organisation={organisationOf(valid)} />
-          }
           error={joinErrorOf({
             error: accept.error,
             values: accept.variables,

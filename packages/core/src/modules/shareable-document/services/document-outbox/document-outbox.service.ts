@@ -1,5 +1,4 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import {
   SHAREABLE_DOCUMENT_DB,
   type ShareableDocumentDb,
@@ -66,58 +65,26 @@ export class DocumentOutboxService {
 
   public async open(orgId: string): Promise<void> {
     await this.db
-      .deleteFrom("document_outbox_target")
-      .where("org_id", "<>", orgId)
-      .execute();
-    await this.db
       .insertInto("document_outbox_target")
       .values({ org_id: orgId })
       .onConflict((conflict) => conflict.column("org_id").doNothing())
       .execute();
   }
 
-  public async close(): Promise<void> {
-    await this.db.deleteFrom("document_outbox_target").execute();
+  public async close(orgId: string): Promise<void> {
+    await this.db
+      .deleteFrom("document_outbox_target")
+      .where("org_id", "=", orgId)
+      .execute();
   }
 
-  public async target(): Promise<string | null> {
+  public async targets(orgId: string): Promise<boolean> {
     const row = await this.db
       .selectFrom("document_outbox_target")
       .select("org_id")
+      .where("org_id", "=", orgId)
       .executeTakeFirst();
-    return row?.org_id ?? null;
-  }
-
-  public async restamp(
-    { orgId, owner }: WriteIdentity,
-    limit: number,
-  ): Promise<boolean> {
-    await this.db
-      .updateTable("document")
-      .set({ org_id: orgId, owner })
-      .where("id", "in", (eb) =>
-        eb
-          .selectFrom("document")
-          .select("id")
-          .where((where) =>
-            where.or([
-              where("org_id", "<>", orgId),
-              where("owner", "<>", owner),
-            ]),
-          )
-          .orderBy("id")
-          .limit(limit),
-      )
-      .execute();
-    const left = await this.db
-      .selectFrom("document")
-      .select("id")
-      .where((where) =>
-        where.or([where("org_id", "<>", orgId), where("owner", "<>", owner)]),
-      )
-      .limit(1)
-      .executeTakeFirst();
-    return left !== undefined;
+    return row !== undefined;
   }
 
   public async waiting(orgId: string): Promise<number> {

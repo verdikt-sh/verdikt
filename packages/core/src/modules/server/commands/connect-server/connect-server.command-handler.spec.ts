@@ -46,8 +46,6 @@ describe("ConnectServerCommandHandler", () => {
         }),
       ),
     ).rejects.toThrow(ServerUnreachableException);
-    await expect(module.get(ServerService).sessionState()).resolves.toBe(
-      "signed-out",
-    );
+    await expect(module.get(ServerService).connections()).resolves.toEqual([]);
   });
 });

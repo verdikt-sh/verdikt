@@ -389,18 +389,18 @@ test("on a real server, a member task picked up keeps its id, gets read-only cop
 
     await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
       const samPage = await openApp(sam, "light");
+      await connectAs(sam, samPage, server, MEMBER);
       const shared = await createTask(sam, samPage, TITLE);
       writeTaskDocument(shared.taskFolder, "plan.md", PLAN);
       writeTaskDocument(shared.taskFolder, "notes.md", NOTES);
-      await connectAs(sam, samPage, server, MEMBER);
       await sharedOf(server, shared.taskId, ["notes.md", "plan.md"]);
 
       await withApp(
         test.info().outputPath("me", "user-data"),
         async (me) => {
           const page = await openApp(me, "light");
-          const { repo } = await createTask(me, page, MY_TITLE);
           await connectAs(me, page, server, OWNER);
+          const { repo } = await createTask(me, page, MY_TITLE);
 
           await openBoard(page);
           await boardColumns(page)
@@ -484,6 +484,7 @@ test("on a real server, a member task whose repository I have not added offers t
 
     await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
       const samPage = await openApp(sam, "light");
+      await connectAs(sam, samPage, server, MEMBER);
       const upstream = cloneOfOrigin("platform");
       await openNewTask(sam, samPage);
       await addGitRepository(sam, samPage, upstream);
@@ -492,7 +493,6 @@ test("on a real server, a member task whose repository I have not added offers t
       const second = await createTask(sam, samPage, OTHER_TITLE, {
         repo: upstream,
       });
-      await connectAs(sam, samPage, server, MEMBER);
       await sharedOf(server, first.taskId, ["plan.md"]);
 
       await withApp(
@@ -555,19 +555,19 @@ test("on a real server, a member task I picked up lists their documents and none
 
     await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
       const samPage = await openApp(sam, "light");
+      await connectAs(sam, samPage, server, MEMBER);
       const shared = await createTask(sam, samPage, TITLE);
       writeTaskDocument(shared.taskFolder, "plan.md", REVIEWED_PLAN);
       writeTaskDocument(shared.taskFolder, "notes.md", NOTES);
-      await connectAs(sam, samPage, server, MEMBER);
       await sharedOf(server, shared.taskId, ["notes.md", "plan.md", "task.md"]);
 
       await withApp(
         test.info().outputPath("me", "user-data"),
         async (me) => {
           const page = await openApp(me, "light");
+          await connectAs(me, page, server, OWNER);
           const mine = await createTask(me, page, MY_TITLE);
           writeTaskDocument(mine.taskFolder, "plan.md", MY_PLAN);
-          await connectAs(me, page, server, OWNER);
           await showTaskView(page, MY_TITLE);
           await expect(page).toHaveURL(
             new RegExp(`app/tasks/${mine.taskId}$`, "u"),
@@ -713,18 +713,18 @@ test("on a real server, a session of a task I picked up lists their documents re
 
     await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
       const samPage = await openApp(sam, "light");
+      await connectAs(sam, samPage, server, MEMBER);
       const shared = await createTask(sam, samPage, TITLE);
       writeTaskDocument(shared.taskFolder, "plan.md", PLAN);
       writeTaskDocument(shared.taskFolder, "notes.md", NOTES);
-      await connectAs(sam, samPage, server, MEMBER);
       await sharedOf(server, shared.taskId, ["notes.md", "plan.md", "task.md"]);
 
       await withApp(
         test.info().outputPath("me", "user-data"),
         async (me) => {
           const page = await openApp(me, "light");
-          const { repo } = await createTask(me, page, MY_TITLE);
           await connectAs(me, page, server, OWNER);
+          const { repo } = await createTask(me, page, MY_TITLE);
 
           await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
           await expectNoTabs(page);
@@ -778,17 +778,17 @@ test("on a real server, a picked-up task turns off and on from its page and its 
 
     await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
       const samPage = await openApp(sam, "light");
+      await connectAs(sam, samPage, server, MEMBER);
       const shared = await createTask(sam, samPage, TITLE);
       writeTaskDocument(shared.taskFolder, "plan.md", PLAN);
-      await connectAs(sam, samPage, server, MEMBER);
       await sharedOf(server, shared.taskId, ["plan.md"]);
 
       await withApp(
         test.info().outputPath("me", "user-data"),
         async (me) => {
           const page = await openApp(me, "light");
-          const { repo } = await createTask(me, page, MY_TITLE);
           await connectAs(me, page, server, OWNER);
+          const { repo } = await createTask(me, page, MY_TITLE);
 
           await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
           const worktree = await worktreeIn(repo, shared.taskId);
@@ -899,17 +899,17 @@ test("on a real server, a picked-up task its member archives shows archived, kee
 
     await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
       const samPage = await openApp(sam, "light");
+      await connectAs(sam, samPage, server, MEMBER);
       const shared = await createTask(sam, samPage, TITLE);
       writeTaskDocument(shared.taskFolder, "plan.md", PLAN);
-      await connectAs(sam, samPage, server, MEMBER);
       await sharedOf(server, shared.taskId, ["plan.md"]);
 
       await withApp(
         test.info().outputPath("me", "user-data"),
         async (me) => {
           const page = await openApp(me, "light");
-          const { repo } = await createTask(me, page, MY_TITLE);
           await connectAs(me, page, server, OWNER);
+          const { repo } = await createTask(me, page, MY_TITLE);
 
           await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
           await worktreeIn(repo, shared.taskId);

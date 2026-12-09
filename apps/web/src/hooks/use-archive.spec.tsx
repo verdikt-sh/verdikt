@@ -93,6 +93,7 @@ function task(id: string, title: string): Task {
   return {
     id,
     title,
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions: [],

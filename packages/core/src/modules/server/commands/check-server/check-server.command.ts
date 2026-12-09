@@ -1,3 +1,11 @@
 import { Command } from "@nestjs/cqrs";
 
-export class CheckServerCommand extends Command<void> {}
+export interface CheckServerProps {
+  orgId: string;
+}
+
+export class CheckServerCommand extends Command<void> {
+  public constructor(public readonly props: CheckServerProps) {
+    super();
+  }
+}

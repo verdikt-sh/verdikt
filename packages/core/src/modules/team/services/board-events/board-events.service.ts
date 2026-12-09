@@ -4,6 +4,7 @@ import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { CommentThreadSavedEvent } from "@repo/core/modules/comment/domain/comment-thread/comment-thread-saved.event";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/preference/preference-changed.event";
 import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/member-directory/member-directory-changed.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { DocumentSavedEvent } from "@repo/core/modules/shareable-document/domain/document/document-saved.event";
@@ -17,7 +18,8 @@ type BoardEvent =
   | DocumentSavedEvent
   | CommentThreadSavedEvent
   | MemberDirectoryChangedEvent
-  | ServerStateChangedEvent;
+  | ServerStateChangedEvent
+  | PreferenceChangedEvent;
 
 @EventsHandler(
   TaskSavedEvent,
@@ -25,6 +27,7 @@ type BoardEvent =
   CommentThreadSavedEvent,
   MemberDirectoryChangedEvent,
   ServerStateChangedEvent,
+  PreferenceChangedEvent,
 )
 @Injectable()
 export class BoardEventsService implements IEventHandler<BoardEvent> {
@@ -45,6 +48,12 @@ export class BoardEventsService implements IEventHandler<BoardEvent> {
       this.board.resend();
       return;
     }
+    if (event instanceof PreferenceChangedEvent) {
+      if (event.name === "currentOrganisation") {
+        this.checkViewer();
+      }
+      return;
+    }
     if (event instanceof ServerStateChangedEvent) {
       this.memberTasks.retryFailed();
       if (event.connected) {
@@ -57,6 +66,14 @@ export class BoardEventsService implements IEventHandler<BoardEvent> {
         : this.touch(event);
     void handled.catch((error: unknown) => {
       this.logger.warn("a change could not be shown on the board", {
+        err: error,
+      });
+    });
+  }
+
+  private checkViewer(): void {
+    void this.board.checkViewer().catch((error: unknown) => {
+      this.logger.warn("the board could not follow the current organisation", {
         err: error,
       });
     });

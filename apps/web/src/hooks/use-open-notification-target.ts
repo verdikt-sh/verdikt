@@ -1,16 +1,46 @@
+import type { Server, TaskList } from "@repo/sdk";
 import type { NotificationTarget } from "@repo/sdk/notification";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 
 import { useCommentViewActions } from "~/hooks/use-comment-view";
+import { useCurrentOrganisation } from "~/hooks/use-current-organisation";
+import { serverQuery, taskListQuery } from "~/lib/host-queries";
+import type { Space } from "~/lib/in-space";
 import { cleared, PANEL_KEYS, type PanelSearch } from "~/lib/panel-search";
 import { awaitArrival, linkedPanel } from "~/lib/task-panels";
+
+function spaceOfTarget(
+  queryClient: QueryClient,
+  target: NotificationTarget,
+): Space | undefined {
+  const server = queryClient.getQueryData<Server>(serverQuery().queryKey);
+  const tasks = queryClient.getQueryData<TaskList>(taskListQuery().queryKey);
+  const mine = tasks?.tasks.find((task) => task.id === target.taskId);
+  const orgId =
+    target.kind === "thread"
+      ? target.memberTask
+        ? target.orgId
+        : (mine?.orgId ?? target.orgId)
+      : mine?.orgId;
+  if (orgId === undefined || server === undefined) {
+    return undefined;
+  }
+  return server.connections.some((kept) => kept.orgId === orgId) ? orgId : null;
+}
 
 export function useOpenNotificationTarget(): (
   target: NotificationTarget,
 ) => Promise<void> {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { request } = useCommentViewActions();
+  const { showSpace } = useCurrentOrganisation();
   return async (target) => {
+    const space = spaceOfTarget(queryClient, target);
+    if (space !== undefined) {
+      showSpace(space);
+    }
     if (target.kind === "session") {
       await router.navigate({
         to: "/tasks/$taskId/sessions/$sessionId",
