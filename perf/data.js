@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796779319293,
+  "lastUpdate": 1796779808516,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -35572,6 +35572,474 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 778.9542240000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "eeaa21d0e3753a06ecbe3271a5bd5aab9a11a55d",
+          "message": "feat(task): turn a picked-up task on and off with a state kept on this device (#155)\n\nCloses #115\n\n## Summary\n\n**Before**: a task picked up from the Board has no on/off state of its\nown. Once its sessions are off it reads Off with no Turn on and no \"A\nnew session turns the task back on.\" hint, its row menu offers only a\ngreyed-out Turn off, and Turn off leaves running what `launch` started\n(no stop, no `teardown`).\n**After**: a picked-up task has its own on/off state, kept on this\ndevice only and never sent to the server. It turns off (sessions off,\nprocesses stopped, `teardown`) and on (`launch`, work view) from its\npage and its row menu, reads On, Ready, Paused or Off as an own task\ndoes, shows the hint when Off, and a new session, Put down and picking\nit up again turn it on or off. An ended picked-up task still reads\narchived or removed, with no Turn on.\n\n## Screenshots\n\nA picked-up task right after it is off (on `main`, with no session).\n\n| State | Before | After |\n| --- | --- | --- |\n| Task page, Off | ![Task page, before,\nlight](https://github.com/verdikt-sh/verdikt/blob/78203c51f8b39d31c1130702ac1b5617712f6024/picked-up-page-before-light.png?raw=true)\n| ![Task page, after, light: Off · Turn on and the\nhint](https://github.com/verdikt-sh/verdikt/blob/78203c51f8b39d31c1130702ac1b5617712f6024/picked-up-page-after-light.png?raw=true)\n|\n| Row menu in Picked up | ![Row menu, before, light: Turn off greyed\nout](https://github.com/verdikt-sh/verdikt/blob/78203c51f8b39d31c1130702ac1b5617712f6024/picked-up-menu-before-light.png?raw=true)\n| ![Row menu, after, light: Turn\non](https://github.com/verdikt-sh/verdikt/blob/78203c51f8b39d31c1130702ac1b5617712f6024/picked-up-menu-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| --- | --- | --- |\n| Task page, Off | ![Task page, before,\ndark](https://github.com/verdikt-sh/verdikt/blob/78203c51f8b39d31c1130702ac1b5617712f6024/picked-up-page-before-dark.png?raw=true)\n| ![Task page, after,\ndark](https://github.com/verdikt-sh/verdikt/blob/78203c51f8b39d31c1130702ac1b5617712f6024/picked-up-page-after-dark.png?raw=true)\n|\n| Row menu in Picked up | ![Row menu, before,\ndark](https://github.com/verdikt-sh/verdikt/blob/78203c51f8b39d31c1130702ac1b5617712f6024/picked-up-menu-before-dark.png?raw=true)\n| ![Row menu, after,\ndark](https://github.com/verdikt-sh/verdikt/blob/78203c51f8b39d31c1130702ac1b5617712f6024/picked-up-menu-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 12 files, ~250 lines, top to bottom.** The tests and the\nplumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`docs/adr/0165-a-picked-up-task-turns-on-and-off-with-a-state-kept-on-this-device.md`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-ee1469cf843f9ca84cda1de5b0ba9f7f93f12a4bc6c0cc5c5344742d8a4a461e)**\n| +24 −0 | the decision: a state of its own, on this device; amends\n0133, 0144, 0145 |\n| 🟡 |\n**[`task/domain/picked-up-task/picked-up-task.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-4e4b7bb3c740127482fdac1ed54abece9139ebd37b485e5342e3aac1830c1563)**\n| +29 −2 | `state`, `runsOn()`, `turn()`; put down and ended turn it off\n|\n| 🟡 |\n**[`task/services/task-pick-up/task-pick-up.service.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-97ddf3bb89f71d40f6db761b47779dc44a14a87e4cc590fa2f0dbbae5974a907)**\n| +39 −0 | turn, put down, pick up again, member task ended: save, then\npublish `TaskStateChangedEvent` |\n| 🟡 |\n**[`task/services/task-list/stored-task-list.service.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-3ed3997349a47f500ad6aadd795cb68cd2d2964d14a70d8cce7f5372d5d13c7f)**\n| +33 −10 | `applyTurn` takes a picked-up task through the same per-task\nqueue and events as an own task |\n| 🟡 |\n**[`task/services/task-list/task-list.port.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-354f70183d724d5dd4689f46f92ba39295b4db7edd6963b0644c11a0e472cfe8)**\n| +5 −0 | `pickUp`, `putDown`, `followMemberTask` join the port, to run\nin that queue |\n| 🟡 |\n**[`task/task.service.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-37a582da9a601e5b58c2998525acbf27632b1d198da5f8b88f79e0f77d71641d)**\n| +16 −4 | delegates the lifecycle to the port; `turnedOnIds()` for the\nrunning stream |\n| 🟡 |\n**[`task/services/task-session-turn/task-session-turn.service.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-208ebb794d0feca6f914f9430cb9a643688c71f6f4033ad44bed3e5ff481c373)**\n| +1 −4 | a session turning on turns a picked-up task back on |\n| 🟡 |\n**[`script/services/script-running/script-running.service.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-38870dcbe1f494340580c851c8abbca4f99203da96031af476b89fa4b9241c84)**\n| +1 −4 | streams the turned-on picked-up tasks too |\n| 🟡 |\n**[`features/task-view/task-view.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-c22f0979de6593410eaac3dac9d693abcced7fb22ede9f17dff9c5ad951a965d)**\n| +30 −24 | `PickedUpState` gets the reading, the disabled reason and\nthe work-view navigation of an own task; the hint |\n| 🟡 |\n**[`features/task-view/components/task-state-switch.tsx`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-3eb5f87a46b32b17c8bde32f52ea50e7eb05e3e29a71a76d9b48f675529d91f1)**\n| +4 −7 | `\"off-only\"` removed |\n| 🟡 |\n**[`lib/row-actions.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-3b8d58579c995046811d7ab700c0b3af50a82923188421756e0e4fcbfe816c02)**\n| +9 −16 | the row menu uses `turnAction`; `pickedUpTurnOffAction`\nremoved |\n| 🟡 |\n**[`lib/picked-up-task.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-89ed6306501b5e5cc539d32654c01350f6172cd89cebc49077855e36fc2d183c)**\n| +1 −12 | `pickedUpRunsOn` removed |\n\n<sub>Paths under `packages/core/src/modules/`, `apps/web/src/`,\n`packages/db/src/`, `apps/desktop/` · 🟢 added · 🟡 modified · 🔴\ndeleted</sub>\n\n<details><summary>Tests: 18 files, +840 −107</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`task/domain/picked-up-task/picked-up-task.aggregate.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-8ee67f9fd213162286bfa1f6a17734ef2497f404fb5158146c667f718f51005a)\n| +75 −0 | turn, put down, ended, pick up again set the state |\n| 🟡 |\n[`task/task.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-91e5b06620297652437fc89bde400c7f98746aeac5f1f48c9252e654bb32a389)\n| +54 −0 | turning a picked-up task off stops its processes and runs\nteardown; on runs launch |\n| 🟡 |\n[`team/commands/pick-up-member-task/pick-up-member-task.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-29561e82d2b14bde66436e304761fcca438c1203dbfaa27afa20d95ef3389e4d)\n| +153 −24 | picking up again turns it on and runs launch |\n| 🟡 |\n[`team/commands/put-down-member-task/put-down-member-task.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-8eeb6eeb82fc3b637add5f512387ff273ac4855719a5b6285c67ef795b1df04e)\n| +82 −2 | Put down turns it off with teardown, also racing a Turn on |\n| 🟡 |\n[`team/services/picked-up-state/picked-up-state.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-70e0c89f6e0ef99e331014a165da805b1e8e8ea3b0d049cce31a66c29c0fb704)\n| +61 −4 | member task archived or removed turns it off; restore leaves\nit off |\n| 🟡 |\n[`task/services/task-session-turn/task-session-turn.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-2a63de3b07c5f943347937aeeae5331bd6bd099dee03a93f575ac008cc251adb)\n| +86 −0 | a new session turns it back on |\n| 🟡 |\n[`script/services/script-running/script-running.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-5d47d22b5b6b4bf1ee44b867244f12ca175d3a4bb1998aecf680cb4fe08920ed)\n| +25 −0 | the running stream follows a picked-up task's state |\n| 🟡 |\n[`task/database/picked-up-task/picked-up-task.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-cadd804b686d701be05ae007f105f9ba00a7370c596202c17661cb35e83a2895)\n| +27 −1 | the state round-trips |\n| 🟡 |\n[`migrator/database-migrator.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-31812d8b9676bcc35640108b547b991b73b428a681190171d718175de258d19d)\n| +22 −0 | migration 0048 adds the column, default on |\n| 🟡 |\n[`features/task-view/components/task-view.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-84bdd2fbfd2cf556043e0fd52a505c0ca33df035ce043fbc1d1b1e4b80400174)\n| +93 −12 | page: Turn on/off, disabled reason, Paused, hint, ended |\n| 🟡 |\n[`features/task-view/components/task-state-switch.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-2870a22b5a92726a176d8eceb00ef874e14f5f611fa2b4d85ee4a17a7bf17651)\n| +2 −22 | `off-only` cases removed |\n| 🟡 |\n[`lib/row-actions.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-a44f9e5708dc27721c7dc673c576605955906cd8d1937a512d8fef3d529f1305)\n| +43 −19 | row menu offers Turn on / Turn off, nothing once ended |\n| 🟡 |\n[`hooks/use-row-actions.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-a71be45f5476f436bd2807945f19e50b353c896f19370576d9ad8ac5ad123e49)\n| +25 −16 | the row actions turn a picked-up task |\n| 🟡 |\n[`features/sidebar/components/row-menu.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-80d867dbe201ed1cf44d09f9f51ebb54af44ea77fd5024e6d12084a8ce68cb9c)\n| +3 −4 | Turn off is enabled for a picked-up task |\n| 🟡 |\n[`features/sidebar/lib/tree-rows.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-64b84c92586c0aff757ec84121f05520c764876b8ba6b2e9c044b45049eeccf7)\n| +15 −0 | the Picked up rows read off and paused |\n| 🟡 |\n[`e2e/server-pick-up.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-2737ade0675a6b1deefafaf7780098219a63e466fd55d770c89e680fff755e68)\n| +31 −2 | on a real server: Turn off, Off · Turn on, hint, Turn on from\nthe row menu, Put down, pick up again |\n| 🟡 |\n[`packages/core/src/test-utils/task-creation-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-9669f633496b7e469b53ba33257241835077f5a9fae5d424dda07793d187841f)\n| +21 −0 | `pickUpATask` helper |\n| 🟡 |\n[`packages/core/src/test-utils/script-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-ea24fc98094f31b9a1550fef7dbcd1b2a34588b6056b33a2a9d90e7dd01d26c6)\n| +22 −1 | `settledScript` helper |\n\n</details>\n\n<details><summary>Plumbing: 9 files</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`packages/core/src/test-utils/team-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-c49ea9c2e17da6cac1d8025fdc9c6f586c89b0a5af14c04fdcf363654f12356a)\n| +12 −1 | `turnTheirTask` helper |\n| 🟢 |\n[`sqlite/migrations/0048-add-picked-up-task-state.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-04a0fb3010bdc7ddcec66256084a18f5b02d9b2d2718602ca98fdd8caa04de28)\n| +8 −0 | `picked_up_task.state` text not null default `on` |\n| 🟡 |\n[`sqlite/sqlite.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-4116f450940c286ba8fc85e3530c842e670eae5fe62f2668fa63460d3c9c5cf7)\n| +2 −0 | registers 0048 |\n| 🟡 |\n[`sqlite/tables/picked-up-task.table.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-dff2a3bc2fc8aa287c61050c28f729b06e7b0dc26f15a3ea92f3a7528ffad476)\n| +2 −0 | `state` column |\n| 🟡 |\n[`task/database/picked-up-task/picked-up-task.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-865514854b8283d3f08b9a7df0e130291a603dd37f429da1b15815ef23b7dc30)\n| +1 −0 | writes `state` |\n| 🟡 |\n[`task/mappers/picked-up-task.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-7fa04a849b4b3fb145de0cf9c98a80464138b29675b79ad8a1eafb4601b6c16e)\n| +9 −0 | reads `state` |\n| 🟡 |\n[`task/mappers/task.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-191a3e6e1bbc0d4db8169ba5f08cda1a17377e3c00b18d378be876dc5d3be0b4)\n| +1 −1 | the DTO carries the picked-up task's own state |\n| 🟡 |\n[`task/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-bad063bc0b6bd461359b03eed5b49a45eb5a5eb9c813abc57dea2316290eec06)\n| +4 −4 | State, Picked-up task, ended task: their own state |\n| 🟡 |\n[`team/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/155/files#diff-e8290b2438fff5d8ff18fd9ee39a3d5a5094e535b69e9c88040cd851b233aed3)\n| +4 −4 | Put down, pick up again, member task ended turn it off or on |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Picked-up task**\n(`task/domain/picked-up-task/picked-up-task.aggregate.ts`) | no state;\nreads On while one of its sessions is on | `state: TaskState`, kept on\nthis device; `turn(state, at)` refused once put down or ended;\n`runsOn()` |\n| **Put down** / pick up again | sessions off only | turns the state off\n(with `teardown`) / on (with `launch`) |\n| Ended picked-up task (ADR-0145) | sessions off | also turned off, with\n`teardown`; a restored member task leaves it off |\n\n## Technical decisions\n\n- **The state is a column of the local `picked_up_task` row (migration\n0048, default `on`)**, next to `member_task_state`. *Set aside*: a row\nin `task`, which ADR-0133 keeps for own tasks only, and anything on the\nserver, which the issue forbids.\n- **Turning goes through the same `applyTurn` and the same\n`TaskStateChangedEvent` / `TaskRelaunchAskedEvent` as an own task**, so\nthe script module stops processes, runs `teardown` and `launch` without\nknowing the task is picked up. *Set aside*: a picked-up-only path into\nthe script module.\n- **Pick up, Put down and the member task ending run in the same\nper-task queue as a turn** (`TaskListPort` gains `pickUp`, `putDown`,\n`followMemberTask`). A test showed that publishing outside that queue\nlet a Turn on racing a Put down end with `launch` running on a put-down\ntask. *Set aside*: publishing from `TaskPickUpService` directly; a\nseparate injected lock, which would avoid widening the port (left for\nlater).\n- **When the member archives or removes the member task, my picked-up\ntask turns off too, with `teardown`**, and a restore leaves it off. The\nissue does not say it; an ended task offers no Turn off, so what\n`launch` started would otherwise run until the app quits. *Set aside*:\nleaving it running.\n- **A stored value it does not know reads as `on`**, as ADR-0165 says.\n*Set aside*: `off`, safer against an unwanted `launch`, but it would\nturn off tasks a later version wrote.\n- **The command menu of a picked-up task still offers no Turn on/off**;\nthe issue names only the page and the row menu.\n- **Turn on from the row menu does not open the work view**, as for an\nown task; only the page's Turn on does.\n\n## Checklist\n\n- [x] `pnpm check` passes (also run by the push hook).\n- [x] The e2e specs the diff reaches pass: `server-pick-up` (3 repeats),\n`turn-off-on`, `sidebar-menu`, `task-view`, `scripts`, `board`,\n`task-shell`, `restore-task`, `server-live-board`, `server-live-team`.\n- [ ] Not run locally: `test:integration`, `test:compose`, the core\n`test:e2e`, the rest of `test:e2e:all`, the `check:ci` build; the CI\nruns them.\n- [ ] Not walked by hand in the app: it needs a server and a colleague's\ntask; `server-pick-up.spec.ts` covers the page and the row menu.\n- [x] The docs this change makes wrong are updated: ADR-0165 (amends\nADR-0133, ADR-0144, ADR-0145), the task and team glossaries.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-09T02:09:03+01:00",
+          "tree_id": "7e76215dcd3dd8be18b6ee6a652bee1169e3f0f8",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/eeaa21d0e3753a06ecbe3271a5bd5aab9a11a55d"
+        },
+        "date": 1796779806788,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20926,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267786,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 18.000000000029104,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 82,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 524.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 375.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 107,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 57,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 927.1999999999534,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.449083000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1785.6805,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 389.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 194.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 199.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 33.0967499999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 5.43,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.23149999999998272,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 1.4384170000000154,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.262500000000017,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3710829999999987,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.714958000000024,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.25825000000000387,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 2.1343750000000057,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.2699999999999818,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8868750000000034,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 6.291415999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9981659999999977,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 3.822792000000021,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 4.685000000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.6109579999999823,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 7.649957999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.4807920000000081,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.29212499999999864,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 48.16337500000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 153.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 5,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 152,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 317.79999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 172.10000000003492,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 62.4000000001397,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 39.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 38.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 132,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 280.0999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.9960100000000074,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 281.767578125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 7.600000000093132,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 4.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 8.399999999906868,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 52.10000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 332,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 564,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 444.340005,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
