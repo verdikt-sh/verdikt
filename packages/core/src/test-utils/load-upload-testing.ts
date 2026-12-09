@@ -6,7 +6,6 @@ import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import type { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
-import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import {
   LOAD_DB,
   type LoadDb,
@@ -16,6 +15,7 @@ import {
   DEFAULT_LOAD_TIMINGS,
   LOAD_TIMINGS,
 } from "@repo/core/modules/load/load.config";
+import { loadRepositories } from "@repo/core/modules/load/load.module";
 import { LoadUploadService } from "@repo/core/modules/load/services/load-upload/load-upload.service";
 import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
@@ -65,13 +65,15 @@ type LoadAnswer = ServerAnswer<LoadHoursStored>;
 export class LoadServer extends RecordingServer {
   public readonly batches: LoadHourUpload[][] = [];
   public failing: LoadAnswer | null = null;
+  public storedBeforeFailing = 0;
 
   public override putLoadHours(
     session: SessionKey,
     rows: readonly LoadHourUpload[],
   ): Promise<LoadAnswer> {
     this.batches.push([...rows]);
-    return this.failing === null
+    return this.failing === null ||
+      this.batches.length <= this.storedBeforeFailing
       ? super.putLoadHours(session, rows)
       : Promise.resolve(this.failing);
   }
@@ -102,7 +104,7 @@ class LoadUploadTestingModule {
       module: LoadUploadTestingModule,
       imports: [CorePreferenceModule],
       providers: [
-        CoreDatabaseModule.provideTables(LOAD_DB),
+        ...loadRepositories(),
         { provide: LOAD_TIMINGS, useValue: DEFAULT_LOAD_TIMINGS },
         { provide: RepoService, useValue: new StubRepos() },
         { provide: TaskService, useValue: new StubTasks() },

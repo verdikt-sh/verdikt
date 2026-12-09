@@ -1,14 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { versionedJson } from "@repo/core/libs/json/versioned-json";
+import type { loadMachineSchema } from "@repo/server-contract/load.contract";
+import { z } from "zod";
 
 import { LOAD_DB, type LoadDb } from "~/load/database/load.tables";
 
-interface LoadMachine {
-  chip: string;
-  cores: number;
-  memoryBytes: number;
-  os: string;
-  osVersion: string;
-}
+type LoadMachine = z.infer<typeof loadMachineSchema>;
+
+const NAMES = versionedJson(z.array(z.string()));
 
 export interface MemberLoadHour {
   memberId: string;
@@ -59,10 +58,10 @@ export class MemberLoadHourRepository {
           memory_median: String(Math.round(hour.memoryMedian)),
           memory_peak: String(Math.round(hour.memoryPeak)),
           minutes: hour.minutes,
-          versions: hour.versions,
-          commits: hour.commits,
-          skills: hour.skills,
-          flows: hour.flows,
+          versions_json: NAMES.stringify(hour.versions),
+          commits_json: NAMES.stringify(hour.commits),
+          skills_json: NAMES.stringify(hour.skills),
+          flows_json: NAMES.stringify(hour.flows),
           machine_chip: hour.machine.chip,
           machine_cores: hour.machine.cores,
           machine_memory: String(Math.round(hour.machine.memoryBytes)),

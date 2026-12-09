@@ -87,7 +87,7 @@ function stored(): Promise<unknown[]> {
       "part",
       "repo_remote",
       "memory_peak",
-      "versions",
+      "versions_json",
       "machine_memory",
     ])
     .orderBy("device_id")
@@ -110,7 +110,7 @@ describe("MemberLoadHourRepository", () => {
         part: "all",
         repo_remote: "github.com/acme/shop",
         memory_peak: "7000000000",
-        versions: ["0.5.0"],
+        versions_json: '{"v":1,"value":["0.5.0"]}',
         machine_memory: "17179869184",
       },
       expect.objectContaining({ part: "script" }),

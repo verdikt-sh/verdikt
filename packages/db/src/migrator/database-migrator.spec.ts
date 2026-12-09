@@ -776,6 +776,9 @@ describe("DatabaseMigrator", () => {
         { name: "organisation_id", type: "TEXT", notnull: 1, pk: 1 },
         { name: "member_id", type: "TEXT", notnull: 1, pk: 2 },
         { name: "sent_through", type: "TEXT", notnull: 1, pk: 0 },
+        { name: "sent_subject", type: "TEXT", notnull: 0, pk: 0 },
+        { name: "sent_subject_id", type: "TEXT", notnull: 0, pk: 0 },
+        { name: "sent_part", type: "TEXT", notnull: 0, pk: 0 },
       ]);
       await expect(insertMinute()).rejects.toThrow(/UNIQUE/u);
     });

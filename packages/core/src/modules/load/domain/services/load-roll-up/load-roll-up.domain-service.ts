@@ -1,10 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import type {
   CpuTime,
-  HourSummary,
+  RollUpFigures,
   LoadFigures,
   LoadSample,
-  MinuteSummary,
+  LoadMinuteFigures,
 } from "@repo/core/modules/load/domain/load.types";
 
 const PERCENT = 100;
@@ -23,7 +23,7 @@ function peak(values: readonly number[]): number {
 }
 
 @Injectable()
-export class LoadSummaryDomainService {
+export class LoadRollUpDomainService {
   public cpuShare({
     previous,
     current,
@@ -39,7 +39,7 @@ export class LoadSummaryDomainService {
     return ((current.cpuNs - previous.cpuNs) / wallNs) * PERCENT;
   }
 
-  public summarize(samples: readonly LoadSample[]): MinuteSummary {
+  public minuteOf(samples: readonly LoadSample[]): LoadMinuteFigures {
     return {
       samples: samples.length,
       ...this.figures(
@@ -49,7 +49,7 @@ export class LoadSummaryDomainService {
     };
   }
 
-  public rollUp(minutes: readonly MinuteSummary[]): HourSummary {
+  public rollUp(minutes: readonly LoadMinuteFigures[]): RollUpFigures {
     return {
       minutes: minutes.length,
       cpuMedian: median(minutes.map((minute) => minute.cpuMedian)),
@@ -61,7 +61,10 @@ export class LoadSummaryDomainService {
     };
   }
 
-  public merge(written: MinuteSummary, more: MinuteSummary): MinuteSummary {
+  public merge(
+    written: LoadMinuteFigures,
+    more: LoadMinuteFigures,
+  ): LoadMinuteFigures {
     const samples = written.samples + more.samples;
     const weighed = (before: number, after: number): number =>
       samples === 0

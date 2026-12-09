@@ -1,10 +1,15 @@
-const LOAD_SUBJECTS = ["app", "repo", "task"] as const;
-
-const LOAD_PARTS = ["all", "session", "script", "container", "other"] as const;
+import type {
+  LOAD_MACHINE,
+  LOAD_PARTS,
+  LOAD_SUBJECTS,
+} from "@repo/core/modules/load/domain/load.catalog";
+import type { z } from "zod";
 
 export type LoadSubject = (typeof LOAD_SUBJECTS)[number];
 
 export type LoadPart = (typeof LOAD_PARTS)[number];
+
+export type LoadMachine = z.infer<typeof LOAD_MACHINE>;
 
 export interface LoadGroupKey {
   subject: LoadSubject;
@@ -24,11 +29,11 @@ export interface LoadFigures {
   memoryPeak: number;
 }
 
-export interface MinuteSummary extends LoadFigures {
+export interface LoadMinuteFigures extends LoadFigures {
   samples: number;
 }
 
-export interface HourSummary extends LoadFigures {
+export interface RollUpFigures extends LoadFigures {
   minutes: number;
 }
 
@@ -38,10 +43,6 @@ export interface LoadGroupSamples {
 }
 
 export type MinuteSamples = Map<string, LoadGroupSamples>;
-
-export function groupKeyOf(group: LoadGroupKey): string {
-  return `${group.subject}/${group.subjectId}/${group.part}`;
-}
 
 export interface LoadContainer {
   id: string;
@@ -53,22 +54,4 @@ export interface LoadContainer {
 
 export interface CpuTime {
   cpuNs: number;
-}
-
-function isSubject(value: string): value is LoadSubject {
-  return LOAD_SUBJECTS.some((subject) => subject === value);
-}
-
-function isPart(value: string): value is LoadPart {
-  return LOAD_PARTS.some((part) => part === value);
-}
-
-export function readGroupKey(row: {
-  subject: string;
-  subjectId: string;
-  part: string;
-}): LoadGroupKey | null {
-  return isSubject(row.subject) && isPart(row.part)
-    ? { subject: row.subject, subjectId: row.subjectId, part: row.part }
-    : null;
 }

@@ -1,7 +1,8 @@
+import { AnnotationAggregate } from "@repo/core/modules/load/domain/annotation/annotation.aggregate";
+import { RollUpAggregate } from "@repo/core/modules/load/domain/roll-up/roll-up.aggregate";
 import {
-  type HourToSend,
   LoadUploadDomainService,
-  type SentAnnotation,
+  type LoadUploadInput,
 } from "@repo/core/modules/load/domain/services/load-upload/load-upload.domain-service";
 import { describe, expect, it } from "vitest";
 
@@ -29,16 +30,30 @@ const FIGURES = {
   memoryPeak: 700_000_000,
 };
 
-function hourOf(overrides: Partial<HourToSend>): HourToSend {
-  return {
+const LIMITS = {
+  nameLongest: 500,
+  namesMost: 100,
+  chipLongest: 200,
+  osLongest: 100,
+};
+
+function hourOf({
+  subject = "task",
+  subjectId = TASK,
+  part = "script",
+}: {
+  subject?: string;
+  subjectId?: string;
+  part?: string;
+}): RollUpAggregate {
+  return RollUpAggregate.make({
     hour: HOUR,
-    subject: "task",
-    subjectId: TASK,
-    part: "script",
-    ...FIGURES,
-    ...overrides,
-  };
+    group: { subject, subjectId, part },
+    figures: FIGURES,
+  });
 }
+
+let notes = 0;
 
 function note(
   at: Date,
@@ -46,11 +61,25 @@ function note(
     kind,
     value,
     taskId = null,
-  }: Omit<SentAnnotation, "at" | "taskId"> & {
+  }: {
+    kind: "version" | "commit" | "script" | "skill" | "flow" | "turn";
+    value: string;
     taskId?: string | null;
   },
-): SentAnnotation {
-  return { at, taskId, kind, value };
+): AnnotationAggregate {
+  notes += 1;
+  return AnnotationAggregate.write({
+    id: `note-${notes}`,
+    at,
+    taskId,
+    kind,
+    value,
+  });
+}
+
+function machineNote(at: Date, machine: typeof MACHINE): AnnotationAggregate {
+  notes += 1;
+  return AnnotationAggregate.writeMachine({ id: `note-${notes}`, at, machine });
 }
 
 const REPOS = new Map([
@@ -64,13 +93,15 @@ const TASK_REPOS = new Map([
 
 describe("LoadUploadDomainService", () => {
   const upload = new LoadUploadDomainService();
+  const rowsOf = (input: Omit<LoadUploadInput, "limits">) =>
+    upload.rowsOf({ ...input, limits: LIMITS });
 
   it("makes a task's hour one row with its repo, the version and machine in effect, and what changed in its worktree that hour", () => {
-    const rows = upload.rowsOf({
+    const rows = rowsOf({
       hours: [hourOf({})],
       annotations: [
         note(BEFORE, { kind: "version", value: "0.4.0" }),
-        note(BEFORE, { kind: "machine", value: JSON.stringify(MACHINE) }),
+        machineNote(BEFORE, MACHINE),
         note(BEFORE, {
           kind: "commit",
           value: "aaa111 feat/cart",
@@ -116,7 +147,7 @@ describe("LoadUploadDomainService", () => {
   });
 
   it("gives a repo's hour what changed in each of its tasks with load that hour, and Verdikt's hour only the version", () => {
-    const rows = upload.rowsOf({
+    const rows = rowsOf({
       hours: [
         hourOf({ subject: "repo", subjectId: REPO, part: "all" }),
         hourOf({ subject: "app", subjectId: "", part: "all" }),
@@ -171,7 +202,7 @@ describe("LoadUploadDomainService", () => {
   });
 
   it("sends a task's commit without its branch, whose name comes from the task", () => {
-    const [row] = upload.rowsOf({
+    const [row] = rowsOf({
       hours: [hourOf({})],
       annotations: [
         note(DURING, {
@@ -191,7 +222,7 @@ describe("LoadUploadDomainService", () => {
   });
 
   it("leaves out of a repo's hour the tasks of the repo without load that hour", () => {
-    const [row] = upload.rowsOf({
+    const [row] = rowsOf({
       hours: [
         hourOf({ subject: "repo", subjectId: REPO, part: "all" }),
         hourOf({ subjectId: TASK, part: "all" }),
@@ -216,7 +247,7 @@ describe("LoadUploadDomainService", () => {
         `0195f0c4-5b7a-7000-8000-${String(index).padStart(12, "0")}`,
     );
     const longName = "s".repeat(600);
-    const rows = upload.rowsOf({
+    const rows = rowsOf({
       hours: [
         hourOf({ subject: "repo", subjectId: REPO, part: "all" }),
         ...tasks.map((task) => hourOf({ subjectId: task, part: "all" })),
@@ -247,7 +278,7 @@ describe("LoadUploadDomainService", () => {
   });
 
   it("sends each skill and flow name trimmed, never an empty one", () => {
-    const [row] = upload.rowsOf({
+    const [row] = rowsOf({
       hours: [hourOf({})],
       annotations: [
         note(DURING, {
@@ -265,7 +296,7 @@ describe("LoadUploadDomainService", () => {
   });
 
   it("sends a repo's remote without the user in it, and no remote that is a path of the disk", () => {
-    const rows = upload.rowsOf({
+    const rows = rowsOf({
       hours: [
         hourOf({ subject: "repo", subjectId: REPO, part: "all" }),
         hourOf({ subject: "repo", subjectId: "local", part: "all" }),
@@ -292,7 +323,7 @@ describe("LoadUploadDomainService", () => {
   });
 
   it("sends the hour of a task or repo it no longer knows without a repo", () => {
-    const [row] = upload.rowsOf({
+    const [row] = rowsOf({
       hours: [hourOf({ subjectId: "gone" })],
       annotations: [],
       repos: REPOS,

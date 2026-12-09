@@ -1,6 +1,6 @@
 # Load
 
-The load module keeps a history of how much CPU and memory each task, each repo and Verdikt itself took on this device, so a later screen or the organisation's server can show what a task costs to run. Every ten seconds `LoadSamplerService` reads the process table through `ProcessService.snapshot()`, puts each process in one **Load group** with `LoadGroupDomainService`, reads the **Usage** of the processes it kept through the process usage port, and adds one **Sample** per group. It also lists the running containers over Docker's unix socket and counts each one that belongs to a task in that task's container **Part**; when Docker does not answer it goes on without containers and tries again thirty seconds later. Once a minute `LoadHistoryService` writes the minutes it holds into `load_minute`, one row per group, and when an hour has ended it makes the **Roll-up** of that hour into `load_hour`; it deletes minutes older than seven days and hours older than ninety (ADR-0170). `LoadAnnotationService` writes an **Annotation** into `load_annotation` each time something that may explain a change of load takes a new value. For a member who shares, `LoadUploadService` sends the ended hours to the organisation's server, every hour and each time the link to it changes (ADR-0171). The tables, their units and example queries are in `docs/load-history.md`.
+The load module keeps a history of how much CPU and memory each task, each repo and Verdikt itself took on this device, so a later screen or the organisation's server can show what a task costs to run. Every ten seconds `LoadSamplerService` reads the process table through `ProcessService.snapshot()`, puts each process in one **Load group** with `LoadGroupDomainService`, reads the **Usage** of the processes it kept through the process usage port, and adds one **Sample** per group. It also lists the running containers over Docker's unix socket and counts each one that belongs to a task in that task's container **Part**; when Docker does not answer it goes on without containers and tries again thirty seconds later. Once a minute `LoadHistoryService` keeps the **Load minutes** it holds, and when an hour has ended it makes the **Roll-up** of that hour; it drops load minutes older than seven days and roll-ups and annotations older than ninety (ADR-0170). `LoadAnnotationService` keeps an **Annotation** each time something that may explain a change of load takes a new value. For a member who shares, `LoadUploadService` sends the ended roll-ups to the organisation's server, every hour and each time the link to it changes, and keeps the **Upload position** of each call the server stored (ADR-0171, ADR-0185). Each of the four is an aggregate behind its own repository: `LoadMinuteRepository` (`load_minute`), `RollUpRepository` (`load_hour`), `AnnotationRepository` (`load_annotation`) and `LoadUploadRepository` (`load_upload`). The tables, their units and example queries are in `docs/load-history.md`.
 
 ## Language
 
@@ -24,12 +24,16 @@ _Avoid_: counters, accounting
 The load of one **Load group** at one tick of the sampler: the CPU share since the last tick and the memory held now.
 _Avoid_: reading, measurement, data point
 
+**Load minute**:
+The load of one **Load group** over one minute: its typical and highest CPU share and memory, and how many **Samples** it had.
+_Avoid_: minute summary, row
+
 **Roll-up**:
-The row that sums up one hour of one **Load group**: the median of its minutes' medians, the highest of their peaks and how many minutes it had.
-_Avoid_: aggregate, summary, compaction
+The load of one **Load group** over one ended hour: its typical and highest CPU share and memory, and how many **Load minutes** it had.
+_Avoid_: hour summary, aggregate, compaction
 
 **Annotation**:
-A fact about the device or a task that may explain a change of load: the app version, the **Machine**, a task turned on or off, a script run with the fingerprint of its bytes, the commit and branch a task's worktree is on, the skills and flows its sessions run, and whether Docker answers.
+A fact about the device or a task, true from a moment on, that may explain a change of load: the app version, the **Machine**, a task turned on or off, a script run with the fingerprint of its bytes, the commit and branch a task's worktree is on, the skills and flows its sessions run, and whether Docker answers.
 _Avoid_: event, marker, note
 
 **Load sharing**:
@@ -37,5 +41,9 @@ A member's agreement to send the load of this device to their organisation's ser
 _Avoid_: consent, opt-in, telemetry
 
 **Load upload**:
-The sending of this device's ended hours of load, with their **Annotations**, to the organisation's server, under a **Load sharing**.
+The sending of this device's **Roll-ups**, with their **Annotations**, to the organisation's server, under a **Load sharing**.
 _Avoid_: sync, export, report
+
+**Upload position**:
+How far the **Load upload** of one membership went: the last **Roll-up** the server stored, by its hour and **Load group**, so a cut call resumes after it and never sends a stored roll-up again.
+_Avoid_: cursor, offset, watermark

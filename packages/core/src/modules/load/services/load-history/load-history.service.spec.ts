@@ -295,6 +295,76 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadHistoryService", () => {
     ]);
   });
 
+  it("counts each sample once and takes the median of all of them, however many times the minute was written", async () => {
+    for (const share of [0.1, 0.5, 0.2]) {
+      await tick(share);
+      await bed.history.flush();
+      await bed.history.flush();
+    }
+    await tick(0.4);
+    bed.clock.set(new Date("2026-05-04T09:01:05.000Z"));
+    await bed.history.flush();
+    await bed.history.flush();
+
+    expect(await minutes()).toEqual([
+      {
+        minute: new Date("2026-05-04T09:00:00.000Z"),
+        subject: "app",
+        part: "all",
+        samples: 4,
+        cpu_median: 30,
+        cpu_peak: 50,
+        memory_median: 64 * MIB,
+      },
+    ]);
+  });
+
+  it("rolls up a sample whose tick began in the hour before and ended after the flush that closed it", async () => {
+    await tick(0.1);
+    bed.clock.set(new Date("2026-05-04T09:59:40.000Z"));
+    await bed.sampler.tick();
+    bed.clock.set(new Date("2026-05-04T09:59:50.000Z"));
+    const release = bed.usage.hold();
+    const reads = bed.usage.reads.length;
+    const late = bed.sampler.tick();
+    await expect.poll(() => bed.usage.reads.length).toBe(reads + 1);
+    bed.clock.set(new Date("2026-05-04T10:00:05.000Z"));
+
+    const flushing = bed.history.flush();
+    release();
+    await Promise.all([late, flushing]);
+    bed.clock.set(new Date("2026-05-04T11:00:05.000Z"));
+    await bed.history.flush();
+
+    expect(
+      await bed.db
+        .selectFrom("load_hour")
+        .select(["hour", "minutes"])
+        .orderBy("hour")
+        .execute(),
+    ).toEqual([{ hour: new Date("2026-05-04T09:00:00.000Z"), minutes: 2 }]);
+  });
+
+  it("rolls up a minute it could not write at the end of its hour once it writes it", async () => {
+    await tick(0.1);
+    await sql`create trigger refuse_minute before insert on load_minute begin select raise(abort, 'disk I/O error'); end`.execute(
+      bed.db,
+    );
+    bed.clock.set(new Date("2026-05-04T10:00:05.000Z"));
+
+    await expect(bed.history.flush()).rejects.toThrow("disk I/O error");
+    await sql`drop trigger refuse_minute`.execute(bed.db);
+    bed.clock.set(new Date("2026-05-04T10:01:05.000Z"));
+    await bed.history.flush();
+
+    expect(
+      await bed.db
+        .selectFrom("load_hour")
+        .select(["hour", "minutes"])
+        .execute(),
+    ).toEqual([{ hour: new Date("2026-05-04T09:00:00.000Z"), minutes: 1 }]);
+  });
+
   it("adds a sample that comes after its minute was written and forgotten", async () => {
     await tick(0.1);
     await tick(0.3);

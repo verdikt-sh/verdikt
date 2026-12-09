@@ -3,11 +3,34 @@ import type {
   LoadContainer,
   LoadGroupKey,
 } from "@repo/core/modules/load/domain/load.types";
-import type { ProcessSnapshot } from "@repo/core/modules/process/process.service";
 
-type ProcessRow = ProcessSnapshot["rows"][number];
-type OwnedProcesses = ProcessSnapshot["owned"][number];
-type OwnerKind = OwnedProcesses["owner"]["kind"];
+export interface LoadProcessRow {
+  pid: number;
+  ppid: number;
+  startedAtSeconds: number;
+}
+
+export type LoadOwnerKind =
+  | "session"
+  | "worktree"
+  | "terminal"
+  | "open-in"
+  | "claude-code"
+  | "server"
+  | "git"
+  | "worktree-files"
+  | "account-name"
+  | "load";
+
+export interface LoadOwnedProcesses {
+  owner: { kind: LoadOwnerKind; id: string };
+  members: readonly { pid: number; startedAtSeconds: number }[];
+}
+
+export interface LoadProcesses<Row extends LoadProcessRow = LoadProcessRow> {
+  rows: readonly Row[];
+  owned: readonly LoadOwnedProcesses[];
+}
 
 export interface LoadPortRange {
   base: number;
@@ -28,11 +51,11 @@ export interface LoadContext {
   appRootPid: number;
 }
 
-export interface AttributeInput {
-  snapshot: ProcessSnapshot;
+export interface AttributeInput<Row extends LoadProcessRow> {
+  snapshot: LoadProcesses<Row>;
   context: LoadContext;
-  cwdOf: (process: ProcessRow) => string | null;
-  containerOf: (process: ProcessRow) => string | null;
+  cwdOf: (process: Row) => string | null;
+  containerOf: (process: Row) => string | null;
   containers: readonly LoadContainer[];
 }
 
@@ -50,7 +73,7 @@ const APP: LoadGroupKey = { subject: "app", subjectId: "", part: "all" };
 
 type OwnerRule = "session" | "task" | "by-cwd" | "app";
 
-const OWNER_RULE: Record<OwnerKind, OwnerRule> = {
+const OWNER_RULE: Record<LoadOwnerKind, OwnerRule> = {
   session: "session",
   worktree: "task",
   "worktree-files": "task",
@@ -122,29 +145,29 @@ export class LoadGroupDomainService {
     return groups;
   }
 
-  public attribute({
+  public attribute<Row extends LoadProcessRow>({
     snapshot,
     context,
     cwdOf,
     containerOf,
     containers,
-  }: AttributeInput): Map<number, LoadGroupKey> {
+  }: AttributeInput<Row>): Map<number, LoadGroupKey> {
     const rows = new Map(snapshot.rows.map((row) => [row.pid, row]));
     const claims = this.claims({ snapshot, rows, context });
     const byPath = byLongestPath(context.tasks);
     const running = new Set(containers.map((container) => container.id));
-    const inContainer = (row: ProcessRow): boolean => {
+    const inContainer = (row: Row): boolean => {
       const id = running.size === 0 ? null : containerOf(row);
       return id !== null && running.has(id);
     };
-    const taskAt = (row: ProcessRow): string | null => {
+    const taskAt = (row: Row): string | null => {
       const cwd = cwdOf(row);
       if (cwd === null) return null;
       const task = byPath.find(({ worktreePath }) => inside(cwd, worktreePath));
       return task?.taskId ?? null;
     };
     const decided = new Map<number, LoadGroupKey | null>();
-    const decide = (row: ProcessRow): LoadGroupKey | null => {
+    const decide = (row: Row): LoadGroupKey | null => {
       const known = decided.get(row.pid);
       if (known !== undefined) return known;
       decided.set(row.pid, null);
@@ -167,15 +190,15 @@ export class LoadGroupDomainService {
     return groups;
   }
 
-  private groupOf(
-    row: ProcessRow,
+  private groupOf<Row extends LoadProcessRow>(
+    row: Row,
     scope: {
       claims: Map<number, Claim>;
-      rows: Map<number, ProcessRow>;
+      rows: Map<number, Row>;
       context: LoadContext;
-      taskAt: (row: ProcessRow) => string | null;
-      inContainer: (row: ProcessRow) => boolean;
-      parentGroup: (parent: ProcessRow) => LoadGroupKey | null;
+      taskAt: (row: Row) => string | null;
+      inContainer: (row: Row) => boolean;
+      parentGroup: (parent: Row) => LoadGroupKey | null;
     },
   ): LoadGroupKey | null {
     const claim = scope.claims.get(row.pid);
@@ -196,8 +219,8 @@ export class LoadGroupDomainService {
     rows,
     context,
   }: {
-    snapshot: ProcessSnapshot;
-    rows: Map<number, ProcessRow>;
+    snapshot: LoadProcesses;
+    rows: Map<number, LoadProcessRow>;
     context: LoadContext;
   }): Map<number, Claim> {
     const taskIds = new Set(context.tasks.map((task) => task.taskId));
@@ -219,7 +242,7 @@ export class LoadGroupDomainService {
   }
 
   private claimOf(
-    owner: OwnedProcesses["owner"],
+    owner: LoadOwnedProcesses["owner"],
     { context, taskIds }: { context: LoadContext; taskIds: Set<string> },
   ): Claim {
     const rule = OWNER_RULE[owner.kind];

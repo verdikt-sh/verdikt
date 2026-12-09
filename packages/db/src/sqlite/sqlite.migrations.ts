@@ -55,6 +55,7 @@ import * as createSkillUseUpload from "@repo/db/sqlite/migrations/0053-create-sk
 import * as dropSyncOrganisationOneAttached from "@repo/db/sqlite/migrations/0054-drop-sync-organisation-one-attached";
 import * as currentOrganisationFromAttached from "@repo/db/sqlite/migrations/0055-current-organisation-from-attached";
 import * as addSyncOrganisationLeavingAt from "@repo/db/sqlite/migrations/0056-add-sync-organisation-leaving-at";
+import * as addLoadUploadSentGroup from "@repo/db/sqlite/migrations/0057-add-load-upload-sent-group";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -114,4 +115,5 @@ export const sqliteMigrations: Migrations = {
   "0054-drop-sync-organisation-one-attached": dropSyncOrganisationOneAttached,
   "0055-current-organisation-from-attached": currentOrganisationFromAttached,
   "0056-add-sync-organisation-leaving-at": addSyncOrganisationLeavingAt,
+  "0057-add-load-upload-sent-group": addLoadUploadSentGroup,
 };

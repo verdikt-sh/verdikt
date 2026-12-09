@@ -16,8 +16,9 @@ import {
   type ProcessUsage,
   type ProcessUsagePort,
 } from "@repo/core/modules/load/adapters/process-usage/process-usage.port";
+import { LoadGroupVO } from "@repo/core/modules/load/domain/load-group/load-group.vo";
+import { LoadTime } from "@repo/core/modules/load/domain/load.catalog";
 import {
-  groupKeyOf,
   type LoadGroupKey,
   type LoadGroupSamples,
   type LoadSample,
@@ -27,7 +28,7 @@ import {
   type LoadContext,
   LoadGroupDomainService,
 } from "@repo/core/modules/load/domain/services/load-group/load-group.domain-service";
-import { LoadSummaryDomainService } from "@repo/core/modules/load/domain/services/load-summary/load-summary.domain-service";
+import { LoadRollUpDomainService } from "@repo/core/modules/load/domain/services/load-roll-up/load-roll-up.domain-service";
 import {
   LOAD_TIMINGS,
   type LoadTimings,
@@ -43,7 +44,6 @@ import {
 type ProcessRow = ProcessSnapshot["rows"][number];
 
 const NS_PER_MS = 1_000_000;
-const MS_PER_MINUTE = 60_000;
 const GAP_PERIODS = 3;
 
 interface Seen {
@@ -84,12 +84,6 @@ function measuresOf<Id>(
   });
 }
 
-function minuteOf(at: Date): string {
-  return new Date(
-    Math.floor(at.getTime() / MS_PER_MINUTE) * MS_PER_MINUTE,
-  ).toISOString();
-}
-
 @Injectable()
 export class LoadSamplerService
   implements OnApplicationBootstrap, OnApplicationShutdown
@@ -112,7 +106,7 @@ export class LoadSamplerService
     private readonly annotations: LoadAnnotationService,
     private readonly context: LoadContextService,
     private readonly groups: LoadGroupDomainService,
-    private readonly summary: LoadSummaryDomainService,
+    private readonly rollUps: LoadRollUpDomainService,
     private readonly clock: ClockService,
     private readonly logger: LoggingService,
     @Inject(LOAD_TIMINGS) private readonly timings: LoadTimings,
@@ -149,6 +143,10 @@ export class LoadSamplerService
       .finally(() => {
         this.running = null;
       });
+    await this.running;
+  }
+
+  public async settled(): Promise<void> {
     await this.running;
   }
 
@@ -212,13 +210,19 @@ export class LoadSamplerService
       wallMs !== null &&
       wallMs > 0 &&
       wallMs <= this.timings.sampleMs * GAP_PERIODS;
+    if (wallMs !== null && wallMs > this.timings.sampleMs * GAP_PERIODS) {
+      this.logger.info("a load sample was dropped, its tick came too late", {
+        wallMs,
+        sampleMs: this.timings.sampleMs,
+      });
+    }
     const wallNs = (kept ? wallMs : 0) * NS_PER_MS;
     const shares = this.shares({ usages, rows, wallNs });
     const containerShares = this.containerShares(containerUsages, wallNs);
     this.lastTickAt = now.getTime();
     if (kept) {
       this.record({
-        minute: minuteOf(now),
+        minute: LoadTime.minuteOf(now),
         measures: [
           ...measuresOf(groups, shares),
           ...measuresOf(containerGroups, containerShares),
@@ -256,7 +260,7 @@ export class LoadSamplerService
     for (const usage of usages) {
       const before = this.containersSeen.get(usage.id);
       shares.set(usage.id, {
-        cpu: this.summary.cpuShare({
+        cpu: this.rollUps.cpuShare({
           previous: before === undefined ? null : { cpuNs: before },
           current: usage,
           wallNs,
@@ -289,7 +293,7 @@ export class LoadSamplerService
       const previous =
         before?.startedAtSeconds === row.startedAtSeconds ? before : null;
       shares.set(usage.pid, {
-        cpu: this.summary.cpuShare({
+        cpu: this.rollUps.cpuShare({
           previous,
           current: usage,
           wallNs,
@@ -319,7 +323,7 @@ export class LoadSamplerService
     );
     const sums = new Map<string, { group: LoadGroupKey; sample: LoadSample }>();
     const add = (group: LoadGroupKey, sample: LoadSample): void => {
-      const key = groupKeyOf(group);
+      const key = new LoadGroupVO(group).key();
       const sum = sums.get(key) ?? {
         group,
         sample: { cpu: 0, memoryBytes: 0 },

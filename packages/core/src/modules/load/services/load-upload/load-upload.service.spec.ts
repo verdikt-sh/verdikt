@@ -286,7 +286,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     expect(await sentThrough()).toEqual([hourAt("2026-12-07T12:00:00.000Z")]);
   });
 
-  it("sends at most 500 rows a call and never splits an hour across a stored position", async () => {
+  it("sends at most 500 rows a call, and splits an hour of more than 500 rows across calls", async () => {
     await manyHoursOf("2026-12-07T11:00:00.000Z", 300);
     await manyHoursOf("2026-12-07T12:00:00.000Z", 300);
     await manyHoursOf("2026-12-07T13:00:00.000Z", 501);
@@ -297,6 +297,56 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     expect(bed.api.batches.map((batch) => batch.length)).toEqual([
       300, 300, 500, 1,
     ]);
+    expect(await sentThrough()).toEqual([hourAt("2026-12-07T13:00:00.000Z")]);
+  });
+
+  it("skips a group it cannot read and sends the readable ones of the same hour", async () => {
+    const hour = "2026-12-07T12:00:00.000Z";
+    await hours([
+      { hour, subject: "robot", subjectId: "r-1", part: "arm" },
+      { hour },
+    ]);
+    await sharing();
+
+    await bed.settle();
+
+    expect(sent()).toEqual([["2026-12-07T12:00:00.000Z app all"]]);
+    expect(await sentThrough()).toEqual([hourAt(hour)]);
+  });
+
+  it("moves past hours holding only groups it cannot read, and does not read them again", async () => {
+    await hours([
+      { hour: "2026-12-07T11:00:00.000Z", subject: "robot", part: "arm" },
+      { hour: "2026-12-07T12:00:00.000Z", subject: "robot", part: "arm" },
+    ]);
+    await sharing();
+    await bed.settle();
+    expect(await sentThrough()).toEqual([hourAt("2026-12-07T12:00:00.000Z")]);
+    bed.clock.set(new Date(NOW.getTime() + HOUR_MS));
+    await hours([{ hour: "2026-12-07T14:00:00.000Z" }]);
+
+    await bed.settle();
+
+    expect(sent()).toEqual([["2026-12-07T14:00:00.000Z app all"]]);
+    expect(await sentThrough()).toEqual([hourAt("2026-12-07T14:00:00.000Z")]);
+  });
+
+  it("keeps the calls of an hour already stored when a later call of the same hour is not, and sends only the rest again", async () => {
+    await manyHoursOf("2026-12-07T13:00:00.000Z", 501);
+    await sharing();
+    const { api } = bed;
+    api.failing = { ok: false, failure: "unreachable" };
+    api.storedBeforeFailing = 1;
+    await bed.settle();
+    api.failing = null;
+    await bed.check();
+
+    await bed.settle();
+
+    expect(bed.api.batches.map((batch) => batch.length)).toEqual([500, 1, 1]);
+    expect(bed.api.batches[2]?.[0]?.taskId).toBe(
+      bed.api.batches[1]?.[0]?.taskId,
+    );
     expect(await sentThrough()).toEqual([hourAt("2026-12-07T13:00:00.000Z")]);
   });
 

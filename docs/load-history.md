@@ -25,7 +25,7 @@ The host keeps how much CPU and memory each task, each repo and Verdikt itself t
 | `kind`    | `task_id` | `value`                                                                                                  | Written                                               |
 | --------- | --------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | `version` | empty     | the app version                                                                                          | at each start                                         |
-| `machine` | empty     | JSON `{chip, cores, memoryBytes, os, osVersion}`                                                         | at each start                                         |
+| `machine` | empty     | versioned JSON `{v: 1, value: {chip, cores, memoryBytes, os, osVersion}}`                                | at each start                                         |
 | `docker`  | empty     | `reachable` or `unreachable`                                                                             | when Docker starts or stops answering                 |
 | `turn`    | the task  | `on` or `off`                                                                                            | when the task turns on or off                         |
 | `script`  | the task  | `<script> <fingerprint>`, the SHA-256 of the bytes the run starts                                        | when a script run starts                              |
@@ -35,11 +35,11 @@ The host keeps how much CPU and memory each task, each repo and Verdikt itself t
 
 The branch, skill and flow names go through the logs' redaction before they are written, and no process argument and no step argument is ever stored.
 
-`load_upload` (`organisation_id`, `member_id`, `sent_through`) holds the start of the last hour the organisation's server stored for that membership.
+`load_upload` (`organisation_id`, `member_id`, `sent_through`, `sent_subject`, `sent_subject_id`, `sent_part`) holds the upload position of that membership: the hour and group of the last `load_hour` row the organisation's server stored, the group empty once the whole hour was (ADR-0185).
 
 ## Upload to the organisation's server
 
-A member who shares their load, the `loadSharing` preference naming the organisation and the member the device is signed in with, sends the ended hours of `load_hour` to the server's `POST /load/hours`, when the server offers the `load` feature (ADR-0171). The host sends every hour and each time the link to the server changes, the hours that started after the later of the yes and `sent_through`, never the current hour, at most 500 rows a call, never stopping inside an hour, and moves `sent_through` only once the server answered. A row is one hour of `load_hour` with what explains it:
+A member who shares their load, the `loadSharing` preference naming the organisation and the member the device is signed in with, sends the ended hours of `load_hour` to the server's `POST /load/hours`, when the server offers the `load` feature (ADR-0171). The host sends every hour and each time the link to the server changes, the rows after the upload position, or from the yes when it is later, never the current hour, at most 500 rows a call, and moves the upload position after each call the server answered, so a cut upload never sends a stored row again (ADR-0185). A row is one hour of `load_hour` with what explains it:
 
 | Field                              | From                                                                                                         |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -49,7 +49,7 @@ A member who shares their load, the `loadSharing` preference naming the organisa
 | `commits`, `skills`, `flows`       | the task's annotations in effect during the hour; for a repo row those of its tasks; none for Verdikt itself |
 | `machine`                          | the last `machine` annotation before the hour ended, or the machine now                                      |
 
-The server keeps them in `member_load_hour` of its Postgres database, keyed by the device, the hour, the subject, the subject key and the part, the device being the member's session; a row sent again is ignored. To see what it holds:
+The server keeps them in `member_load_hour` of its Postgres database, keyed by the device, the hour, the subject, the subject key and the part, the device being the member's session; a row sent again is ignored. Its `versions_json`, `commits_json`, `skills_json` and `flows_json` hold versioned JSON lists, `{"v":1,"value":[...]}`. To see what it holds:
 
 ```sql
 select hour, subject, part, minutes, repo_name, cpu_median, memory_peak
