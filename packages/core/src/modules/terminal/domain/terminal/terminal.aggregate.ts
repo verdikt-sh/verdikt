@@ -1,6 +1,6 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import { TerminalGoneException } from "@repo/core/modules/terminal/domain/terminal/terminal.exceptions";
-import type { TerminalProgram } from "@repo/core/modules/terminal/terminal.config";
+import type { TerminalProgram } from "@repo/core/modules/terminal/domain/terminal/terminal.types";
 
 export type TerminalState = "attached" | "detached" | "closing" | "closed";
 

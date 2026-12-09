@@ -10,7 +10,7 @@ Everything stays modular: a new feature, library, database or client arrives as 
 
 The repo is built on guards: lint rules, checks and tests. Follow them rather than work around them, and when one blocks you for a bad reason, say so instead of silencing it.
 
-Code is formatted with oxfmt and linted with oxlint. `pnpm lint:touched` formats and lints the files you staged, changed or created, and runs knip; `pnpm lint` checks the whole repo. What each guard checks is in [`docs/agents/lint.md`](docs/agents/lint.md). `pnpm check` runs what the push hook runs, and [`docs/agents/testing.md`](docs/agents/testing.md) says which test command runs what.
+Code is formatted with oxfmt and linted with oxlint. `pnpm lint:touched` formats and lints the files you staged, changed or created, and runs knip; `pnpm lint` checks the whole repo. What each guard checks is in [`docs/agents/lint.md`](docs/agents/lint.md). `pnpm check:push` runs what the push hook runs, `pnpm check` the same with the whole lint, and [`docs/agents/testing.md`](docs/agents/testing.md) says which test command runs what.
 
 ## The running app
 

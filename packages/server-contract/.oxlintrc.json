@@ -47,6 +47,7 @@
         ]
       }
     ],
+    "verdikt-server-contract/enum-tolerates-new-values": "error",
     "verdikt-server-contract/procedure-declares-route-and-output": "error",
     "verdikt-server-contract/schema-stays-describable": "error"
   },

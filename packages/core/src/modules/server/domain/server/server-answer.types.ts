@@ -1,0 +1,45 @@
+export type {
+  CommonRefusal,
+  ServerAnswer,
+} from "@repo/core/modules/server/domain/server/server.types";
+
+export type SignInRefusal = "credentials" | "email-invalid" | "bad-request";
+
+export type SignOutDeviceRefusal = "device-gone";
+
+export type DocumentKind = "markdown" | "html";
+
+export type PutDocumentRefusal = "hash-mismatch" | "not-text";
+
+export type DocumentContent = { kind: DocumentKind; bytes: Uint8Array };
+
+export type ReadDocumentRefusal = "document-gone";
+
+export type PutConversationChunkRefusal =
+  | "hash-mismatch"
+  | "too-large"
+  | "conflict"
+  | "store-full";
+
+export type SentConversationChunk = "stored" | PutConversationChunkRefusal;
+
+export type AppendedSkillUses = { stored: number; unfit: readonly string[] };
+
+export type AppendSkillUsesRefusal = "invalid";
+
+export type FrictionUpload = {
+  id: string;
+  reportedAt: string;
+  sentence: string;
+  taskId: string;
+  sessionId: string;
+  repo: { name: string; remote: string | null };
+  model: string | null;
+  claudeCodeVersion: string | null;
+};
+
+export type FrictionsStored = { stored: number };
+
+export type PutFrictionsRefusal = "invalid";
+
+export type SentFrictions = FrictionsStored | PutFrictionsRefusal;

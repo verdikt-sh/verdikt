@@ -23,8 +23,8 @@ export const issuedLinkSchema = z.object({
 });
 
 export const inspectedLinkSchema = z.object({
-  kind: z.enum(LINK_KINDS),
-  state: z.enum(LINK_STATES),
+  kind: z.enum(LINK_KINDS).catch("invite"),
+  state: z.enum(LINK_STATES).catch("expired"),
   organization: z.object({ name: z.string() }),
   server: z.object({ url: z.string() }),
   invitedBy: z.string().nullable(),

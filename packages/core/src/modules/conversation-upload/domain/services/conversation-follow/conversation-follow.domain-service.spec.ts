@@ -8,8 +8,10 @@ const MIB = 1024 * 1024;
 
 const TAIL = { start: 36, hash: "hash of bytes 36 to 100" };
 
+const LIMITS = { copyLargestBytes: 256 * MIB, chunkLargestBytes: MIB };
+
 function sized(size: number) {
-  return { size, tailHash: null };
+  return { size, tailHash: null, limits: LIMITS };
 }
 
 describe("ConversationFollowDomainService", () => {
@@ -68,10 +70,14 @@ describe("ConversationFollowDomainService", () => {
   it("calls a file whose last bytes sent no longer match rewritten, and goes on when they do", () => {
     const position = { offset: 100, pendingEnd: null, tail: TAIL };
 
-    expect(follow.next(position, { size: 150, tailHash: "other" })).toEqual({
+    expect(
+      follow.next(position, { size: 150, tailHash: "other", limits: LIMITS }),
+    ).toEqual({
       kind: "rewritten",
     });
-    expect(follow.next(position, { size: 150, tailHash: TAIL.hash })).toEqual({
+    expect(
+      follow.next(position, { size: 150, tailHash: TAIL.hash, limits: LIMITS }),
+    ).toEqual({
       kind: "send",
       start: 100,
       end: 150,

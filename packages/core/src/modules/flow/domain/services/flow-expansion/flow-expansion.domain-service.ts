@@ -10,7 +10,7 @@ import type {
   SnapshotStep,
   StepStart,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import type { SessionPermissionMode } from "@repo/core/modules/session/session.service";
+import type { SessionPermissionMode } from "@repo/core/modules/session/domain/session/session.types";
 
 const FLOW_TOKEN = /^\/(?<name>\S+)(?:\s+(?<argument>[\s\S]*))?$/u;
 

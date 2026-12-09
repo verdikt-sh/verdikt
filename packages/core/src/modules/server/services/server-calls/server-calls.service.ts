@@ -28,6 +28,7 @@ import type {
 } from "@repo/core/modules/server/domain/server/server.types";
 import { CompatibilityDomainService } from "@repo/core/modules/server/domain/services/compatibility/compatibility.domain-service";
 import { ServerAnswerDomainService } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
+import { appCompatibility } from "@repo/core/modules/server/server.config";
 import { MemberDirectoryService } from "@repo/core/modules/server/services/member-directory/member-directory.service";
 import { ServerConnectionsService } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
@@ -257,6 +258,7 @@ export class ServerCallsService {
   }
 
   public judge(answer: ServerCompatibility): ServerIncompatibility | null {
-    return this.compatibility.judge(this.config.getAppVersion(), answer);
+    const app = appCompatibility(this.config.getAppVersion());
+    return this.compatibility.compare(app, answer);
   }
 }

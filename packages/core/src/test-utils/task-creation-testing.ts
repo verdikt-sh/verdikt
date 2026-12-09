@@ -65,7 +65,7 @@ import {
   WORKTREE_REPOSITORY,
   type WorktreeRepositoryPort,
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
-import { LockedCopiesPathDomainService } from "@repo/core/modules/worktree/domain/services/locked-copies-path/locked-copies-path.domain-service";
+import { LockedCopiesPathService } from "@repo/core/modules/worktree/services/locked-copies-path/locked-copies-path.service";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import {
   organisationPluginOverrides,
@@ -150,9 +150,7 @@ export function realDisks(keptDocuments: string): Override[] {
     },
     {
       provide: LOCKED_COPIES_DISK_PORT,
-      useValue: new NodeLockedCopiesDiskAdapter(
-        new LockedCopiesPathDomainService(),
-      ),
+      useValue: new NodeLockedCopiesDiskAdapter(new LockedCopiesPathService()),
     },
   ];
 }

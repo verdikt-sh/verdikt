@@ -35,7 +35,7 @@ const memberIdSchema = z.string().min(1).max(64);
 
 const instantSchema = z.iso.datetime();
 
-const visibilitySchema = z.enum(["private", "organization"]);
+const visibilitySchema = z.enum(["private", "organization"]).catch("private");
 
 const syncedRowSchema = {
   id: syncedIdSchema,
@@ -52,6 +52,7 @@ export const taskSaveArgsSchema = z.object({
   repoRemote: z.string().min(1).max(SYNC_NAME_MAX).nullable().optional(),
   branch: z.string().min(1).max(SYNC_NAME_MAX).nullable(),
   position: z.number(),
+  // oxlint-disable-next-line verdikt-server-contract/enum-tolerates-new-values -- a fallback would overwrite the task with a state its author never chose; the server refuses this one mutation instead (`TaskSaveReader`), and the app logs the refusal
   state: z.enum(["on", "off", "archived"]),
   pinned: z.boolean(),
   archivedAt: instantSchema.nullable(),
@@ -59,7 +60,9 @@ export const taskSaveArgsSchema = z.object({
 });
 
 export const commentAnchorSchema = z.object({
-  unit: z.enum(["block", "list-item", "table-cell", "code", "change"]),
+  unit: z
+    .enum(["block", "list-item", "table-cell", "code", "change"])
+    .catch("block"),
   exact: z.string().min(1).max(SYNC_ANCHOR_EXACT_MAX),
   prefix: z.string().max(SYNC_ANCHOR_CONTEXT_MAX).nullable(),
   suffix: z.string().max(SYNC_ANCHOR_CONTEXT_MAX).nullable(),
@@ -116,7 +119,7 @@ export const pushInputSchema = z.object({
 
 export const pushResultSchema = z.object({
   id: z.number().int(),
-  status: z.enum(["applied", "already-applied", "refused"]),
+  status: z.enum(["applied", "already-applied", "refused"]).catch("refused"),
   code: z.string().nullable(),
 });
 
@@ -151,7 +154,7 @@ export const pullInputSchema = z.object({
 
 export const syncedChangeSchema = z.object({
   seq: z.number().int(),
-  table: z.enum(SYNCED_TABLE_NAMES),
+  table: z.string().min(1).max(64),
   row: z.record(z.string(), z.unknown()),
 });
 

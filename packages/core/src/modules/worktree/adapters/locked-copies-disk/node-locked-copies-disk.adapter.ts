@@ -21,7 +21,7 @@ import {
   type LockedCopiesWriteInput,
   type LockedCopiesWritten,
 } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
-import type { LockedCopiesPathDomainService } from "@repo/core/modules/worktree/domain/services/locked-copies-path/locked-copies-path.domain-service";
+import type { LockedCopiesPathService } from "@repo/core/modules/worktree/services/locked-copies-path/locked-copies-path.service";
 
 const WRITING_SUFFIX = ".writing";
 
@@ -46,7 +46,7 @@ interface LockedCopiesDirectories {
 }
 
 export class NodeLockedCopiesDiskAdapter implements LockedCopiesDiskPort {
-  public constructor(private readonly paths: LockedCopiesPathDomainService) {}
+  public constructor(private readonly paths: LockedCopiesPathService) {}
 
   public async write({
     worktreePath,

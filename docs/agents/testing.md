@@ -2,18 +2,19 @@
 
 The CI is the truth. The git hooks run a fast subset of it, and every command the CI runs also runs on your machine, the same way. Nothing needs installing beyond `pnpm install`: it installs the hooks.
 
-| Level      | When        | What runs                                                                                                       |
-| ---------- | ----------- | --------------------------------------------------------------------------------------------------------------- |
-| pre-commit | each commit | oxfmt, oxlint and `pnpm lint:personal-info` on the staged files, and `pnpm lint:knip` when one is a source file |
-| pre-push   | each push   | `pnpm check`: the whole lint, the typecheck and the unit tests, cached by turbo; no Docker, no e2e              |
-| CI on a PR | each push   | what `pnpm check:ci` runs, plus the end-to-end core; no performance or size figure                              |
-| CI on main | each push   | the same, and the performance and size figures measured and recorded in a history, never blocking               |
+| Level      | When        | What runs                                                                                                                                  |
+| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| pre-commit | each commit | oxfmt, oxlint and `pnpm lint:personal-info` on the staged files, and `pnpm lint:knip` when one is a source file                            |
+| pre-push   | each push   | `pnpm check:push`: the lint of the files changed since `origin/main`, the typecheck and the unit tests, cached by turbo; no Docker, no e2e |
+| CI on a PR | each push   | what `pnpm check:ci` runs, plus the end-to-end core; no performance or size figure                                                         |
+| CI on main | each push   | the same, and the performance and size figures measured and recorded in a history, never blocking                                          |
 
 ## Commands
 
 | Command                     | What it runs                                                                                                                                                                                                                          |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm check`                | what the push hook runs: `pnpm lint`, `pnpm typecheck` and `pnpm test`                                                                                                                                                                |
+| `pnpm check`                | `pnpm lint`, `pnpm typecheck` and `pnpm test`: what the push hook runs, with the whole lint                                                                                                                                           |
+| `pnpm check:push`           | what the push hook runs: `pnpm lint:pushed`, `pnpm typecheck` and `pnpm test`                                                                                                                                                         |
 | `pnpm check:ci`             | what the CI runs, on your machine: `pnpm check`, `pnpm test:integration`, `pnpm test:compose`, then the build                                                                                                                         |
 | `pnpm test`                 | the unit tests of every package, with Node alone; turbo goes on past a red package and lists every failure                                                                                                                            |
 | `pnpm test:one <file>...`   | the spec files named, each with its own package's runner, console output shown; from a package folder, `pnpm -w test:one <file>`; flags such as `-t <title>` pass through                                                             |
@@ -26,6 +27,7 @@ The CI is the truth. The git hooks run a fast subset of it, and every command th
 | `pnpm perf`                 | measures and records the timings, apart from every gate: the host's boot, the built server's boot on Postgres (needs Docker), the timed specs of each package and the e2e perf specs; no figure has a ceiling (ADR-0142)              |
 | `pnpm --filter web size`    | builds the web app and prints the gzip size of its initial JS and CSS, which have no ceiling (ADR-0142)                                                                                                                               |
 | `pnpm lint:touched`         | formats and lints the files you staged, changed or created, and runs knip, as the pre-commit hook will                                                                                                                                |
+| `pnpm lint:pushed`          | the lint of the push hook: the repo guards, then the format and lint of the files changed since `origin/main`, and the whole lint with the rule tests when a rule or a lint config changed                                            |
 
 ## Unit or integration
 

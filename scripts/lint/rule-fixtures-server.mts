@@ -188,5 +188,31 @@ export function serverSamples(pkg: ServerPackage): Sample[] {
       fires: ["verdikt-nest/request-dto-stays-at-the-http-edge"],
       silent: [],
     },
+    {
+      guards: "a server service writes a table outside its repository",
+      path: `${home}/lint-fixture-write.service.ts`,
+      source: lines(
+        `import type { Kysely } from "kysely";`,
+        "",
+        "export async function lintFixtureForget(db: Kysely<Record<string, { id: string }>>): Promise<void> {",
+        `  await db.deleteFrom("lint_fixture").execute();`,
+        "}",
+      ),
+      fires: ["verdikt-server/write-only-in-repository"],
+      silent: [],
+    },
+    {
+      guards: "a server repository writes its own table",
+      path: `${home}/database/lint-fixture-write.repository.ts`,
+      source: lines(
+        `import type { Kysely } from "kysely";`,
+        "",
+        "export async function lintFixtureForget(db: Kysely<Record<string, { id: string }>>): Promise<void> {",
+        `  await db.deleteFrom("lint_fixture").execute();`,
+        "}",
+      ),
+      silent: ["verdikt-server/write-only-in-repository"],
+      fires: [],
+    },
   ];
 }

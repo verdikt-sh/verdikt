@@ -22,6 +22,19 @@ export function persistence(home: string): Sample[] {
       silent: [],
     },
     {
+      guards: "a repository says how many rows a bulk write changed",
+      path: `${database}/lint-fixture-bulk/lint-fixture-bulk.repository.ts`,
+      source: lines(
+        "export class LintFixtureBulkRepository {",
+        "  public async deleteExpired(): Promise<number> {",
+        "    return 0;",
+        "  }",
+        "}",
+      ),
+      silent: ["verdikt-persistence/no-non-entity-repository-return"],
+      fires: [],
+    },
+    {
       guards: "a repository writes a JSON column by hand",
       path: `${database}/lint-fixture-json/lint-fixture-json.repository.ts`,
       source: lines(

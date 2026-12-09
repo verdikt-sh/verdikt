@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { Notification } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
+import type { Notification } from "@repo/core/modules/notification/domain/notification/notification.types";
 
 export const NOTIFICATION_BODY_LIMIT = 180;
 

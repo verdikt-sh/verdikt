@@ -77,18 +77,18 @@ describe("a commentThread.save mutation", () => {
     ).toBeNull();
   });
 
-  it("refuses an empty anchor, an unknown anchor unit and a task id that is not a UUID", () => {
+  it("reads an anchor unit a newer app sends as a block, which its exact text still finds", () => {
+    const anchor = { unit: "page", exact: "x", prefix: null, suffix: null };
+    expect(reader.read(threadArgs({ anchor }))?.args).toEqual(
+      threadArgs({ anchor: { ...anchor, unit: "block" } }),
+    );
+  });
+
+  it("refuses an empty anchor and a task id that is not a UUID", () => {
     expect(
       reader.read(
         threadArgs({
           anchor: { unit: "block", exact: "", prefix: null, suffix: null },
-        }),
-      ),
-    ).toBeNull();
-    expect(
-      reader.read(
-        threadArgs({
-          anchor: { unit: "page", exact: "x", prefix: null, suffix: null },
         }),
       ),
     ).toBeNull();

@@ -64,9 +64,14 @@ describe("a task.save mutation", () => {
     expect(reader.read(taskArgs({ id: "task-1" }))).toBeNull();
     expect(reader.read(taskArgs({ updatedAt: "yesterday" }))).toBeNull();
     expect(reader.read(taskArgs({ state: "done" }))).toBeNull();
-    expect(reader.read(taskArgs({ visibility: "public" }))).toBeNull();
     expect(reader.read(taskArgs({ archivedDocuments: -1 }))).toBeNull();
     expect(reader.read("not an object")).toBeNull();
+  });
+
+  it("reads a visibility a newer app sends as private, the narrowest one", () => {
+    expect(reader.read(taskArgs({ visibility: "public" }))?.args).toEqual(
+      taskArgs({ visibility: "private" }),
+    );
   });
 
   it("keeps an archived task archived since a date, and only an archived one", () => {

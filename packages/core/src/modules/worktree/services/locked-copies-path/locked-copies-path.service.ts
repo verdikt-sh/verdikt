@@ -10,7 +10,7 @@ export interface LockedCopiesPaths {
 }
 
 @Injectable()
-export class LockedCopiesPathDomainService {
+export class LockedCopiesPathService {
   public refuseOutsideTheFolder({ folder, paths }: LockedCopiesPaths): void {
     if (
       folder.includes("/") ||

@@ -17,6 +17,7 @@ import { ConversationChunkDomainService } from "@repo/core/modules/conversation-
 import {
   type ByteRange,
   ConversationFollowDomainService,
+  type ConversationLimits,
   type FollowStep,
 } from "@repo/core/modules/conversation-upload/domain/services/conversation-follow/conversation-follow.domain-service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -37,11 +38,20 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { OrganisationLeftEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-left.event";
 import { TaskMovedToOrganisationEvent } from "@repo/core/modules/task/domain/task/task-moved-to-organisation.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import {
+  CONVERSATION_CHUNK_LARGEST_BYTES,
+  CONVERSATION_COPY_LARGEST_BYTES,
+} from "@repo/server-contract/conversations.contract";
 import { CONVERSATIONS_FEATURE } from "@repo/server-contract/protocol";
 
 const RECONCILE_WITHIN_MS = 30 * 24 * 60 * 60 * 1000;
 
 const SHUTDOWN_WAIT_MS = 5000;
+
+const LIMITS: ConversationLimits = {
+  copyLargestBytes: CONVERSATION_COPY_LARGEST_BYTES,
+  chunkLargestBytes: CONVERSATION_CHUNK_LARGEST_BYTES,
+};
 
 const SERVER_WIDE = [
   ServerUnreachableException,
@@ -371,7 +381,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
               length: tail.end - tail.start,
             }),
           );
-    return this.follow.next(upload, { size, tailHash });
+    return this.follow.next(upload, { size, tailHash, limits: LIMITS });
   }
 
   private async send(

@@ -39,6 +39,7 @@ Where glossaries, the map and ADRs live, and the format the linters hold them to
 - **A port exposes capabilities, not a lifecycle.** The adapter handles its own loading and fallbacks, so a caller never knows they exist.
 - **A fake adapter passes the same contract spec as the real one.** What both can show is checked by one spec run against both, so a test on the fake says something about the real thing.
 - **Dependencies point inward.** Adapters depend on the application layer, which depends on the domain. When a dependency wants to point outward, pass the data in or move the code.
+- **The domain imports only the domain.** A file under `domain/` imports `libs/`, its own domain and the domain of a module an ADR or glossary links it to, never a port, an adapter, the server contract, a service, `database/` or `mappers/` (`verdikt-core/domain-imports-only-domain`). When the domain needs a shape a port or the contract declares, declare it in the domain and let the port import it; when it needs a limit or a value from outside, the service passes it in.
 
 ## Commands and queries
 
@@ -53,7 +54,7 @@ Where glossaries, the map and ADRs live, and the format the linters hold them to
 
 ## Database migrations
 
-- **A JSON column goes through `versionedJson`.** Its value is stored with a version and validated on read, and a new shape adds a version with its upgrade (`nextVersion`) instead of changing the schema in place.
+- **Stored JSON goes through `versionedJson`.** A JSON column, and a JSON or JSONL file the app writes and reads back later, stores its value with a version and validates it on read; a new shape adds a version with its upgrade (`nextVersion`) instead of changing the schema in place. In a JSONL file each line carries its own version, so an upgrade never rewrites the lines already written.
 - **A released migration is never edited.** A mistake is fixed by the next migration, since `down` does not exist.
 - **An acknowledgement says why it is safe.** A reason in `export const acknowledged = { destructive, rawSql, locking }` names what makes the exception harmless (the table was never released, the builder lacks the statement, the table holds a handful of rows), not what the code does.
 - **A Postgres migration keeps the server answering.** The server serves queries while a release migrates, so a change that holds a lock on a populated table for as long as it scans or rewrites it is split instead (ADR-0004): an index is created with its table, a foreign key or check is added `not valid` and validated in a later migration, and a column changes type by expand and contract, a new column, a backfill and a switch.
@@ -71,6 +72,7 @@ The app and the self-hosted server ship separately, so any app can meet any serv
 - **A contract only grows.** Add a procedure or an optional field; never remove, rename or narrow one, and never make an optional field required. To replace something, add the new form beside it and remove the old one after the support window.
 - **Ask whether a six-month-old app or server still works.** Answer it for this change in both directions before writing it, because the types only ever see one version.
 - **A feature is gated once.** Check what the server announces at the one place that needs it, and say the server must be updated. No fallback path for an older server.
+- **A refused batch is never skipped in silence.** When the server refuses a batch the app sends, the app keeps it and retries, or sets aside only the line the server named and sends the rest; either way it logs what it kept or set aside. Moving the cursor past a refused batch loses data nobody will see missing.
 - **A floor is the last resort.** Raising it blocks real users, so it needs an entry in the compatibility table and a release note that says who must update, and only after adding beside the old form was shown not to work.
 
 ## Web app: platform and layout

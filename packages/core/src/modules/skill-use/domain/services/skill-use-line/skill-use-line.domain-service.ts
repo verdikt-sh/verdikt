@@ -1,9 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { VersionedJsonException } from "@repo/core/libs/exceptions/exception";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
-import { SKILL_CALLERS } from "@repo/core/modules/session/session.service";
+import { SKILL_CALLERS } from "@repo/core/modules/session/domain/session/session.types";
 import type { SkillUse } from "@repo/core/modules/skill-use/domain/skill-use/skill-use.types";
-import { SKILL_LEVELS } from "@repo/core/modules/skill/skill.service";
+import { SKILL_LEVELS } from "@repo/core/modules/skill/domain/skill/skill.types";
 import { z } from "zod";
 
 const level = z.enum(SKILL_LEVELS);

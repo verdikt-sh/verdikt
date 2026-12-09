@@ -2,7 +2,7 @@ import { Entity } from "@repo/core/libs/ddd/entity.base";
 import {
   readVisibility,
   type Visibility,
-} from "@repo/db/synced-table/synced-table";
+} from "@repo/core/libs/visibility/visibility";
 
 export interface CommentAuthorship {
   orgId: string;

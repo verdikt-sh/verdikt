@@ -1,4 +1,4 @@
-import { ShareableDocumentDomainService } from "@repo/core/modules/shareable-document/domain/services/shareable-document/shareable-document.domain-service";
+import { ShareableContentService } from "@repo/core/modules/shareable-document/services/shareable-content/shareable-content.service";
 import { documentContentHash } from "@repo/server-contract/document-content";
 import { SYNC_DOCUMENT_MAX_BYTES } from "@repo/server-contract/document-path";
 import { describe, expect, it } from "vitest";
@@ -9,8 +9,8 @@ function bytesOf(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }
 
-describe("ShareableDocumentDomainService", () => {
-  const shareable = new ShareableDocumentDomainService();
+describe("ShareableContentService", () => {
+  const shareable = new ShareableContentService();
   it("takes a Markdown or HTML file named directly in the task folder", () => {
     expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/plan.md`)).toBe(true);
     expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/review.html`)).toBe(

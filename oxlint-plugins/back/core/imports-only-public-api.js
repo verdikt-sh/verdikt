@@ -18,6 +18,7 @@ const appSourcePaths = [
 ];
 
 const privateFolders = new Set(["database", "mappers"]);
+const publishedDomainSuffixes = ["types", "catalog"];
 const sourceExtension = /\.(?:[cm]?[jt]sx?)$/;
 
 export const importsOnlyPublicApi = {
@@ -31,7 +32,7 @@ export const importsOnlyPublicApi = {
     schema: [],
     messages: {
       privateFile:
-        "`{{source}}` is private to core module `{{module}}`: its handlers, adapters, clients, domain, mappers, repositories and schemas can change without notice. From {{importer}}, a core module is reached only through {{surface}}. Ask the module's service for what you need, listen to its event, or, when the thing is a shared type, move it to the module's port and import that type.{{fromSpec}}",
+        "`{{source}}` is private to core module `{{module}}`: its handlers, adapters, clients, domain, mappers, repositories and schemas can change without notice. From {{importer}}, a core module is reached only through {{surface}}. Ask the module's service for what you need, listen to its event, or read a type its service or port exports from your service or mapper. A file under your `domain/` may also read the `*.types.ts` and `*.catalog.ts` of another module's `domain/`, its published language; any other shape your domain needs, declare it in your domain and convert in the service or mapper, since a domain imports no port (`domain-imports-only-domain`).{{fromSpec}}",
       portValue:
         "`{{source}}` is a port: another core module may read its types, never its token or its values, since only the module that owns the port binds an adapter to it. Write `import type`, and reach the capability through the service `{{module}}` exports.{{fromSpec}}",
       messageBetweenModules:
@@ -82,7 +83,11 @@ function locateImporter(filename) {
   const parts = segments(filename);
   const inModule = afterPath(parts, coreModulesPath);
   if (inModule !== null && inModule.length > 1)
-    return { kind: "module", module: inModule[0] };
+    return {
+      kind: "module",
+      module: inModule[0],
+      inDomain: inModule[1] === "domain",
+    };
   if (afterPath(parts, coreTestUtilsPath) !== null)
     return { kind: "test-utils" };
   if (appSourcePaths.some((path) => afterPath(parts, path) !== null))
@@ -116,6 +121,12 @@ function judge(importer, module, inner) {
   const suffix = readSuffix(fileName);
   const folder = inner.length > 1 ? inner[0] : null;
   if (privateFolders.has(folder)) return "privateFile";
+  if (
+    importer.inDomain &&
+    folder === "domain" &&
+    publishedDomainSuffixes.includes(suffix)
+  )
+    return "public";
   if (suffix === "port") return "port";
   if (sharedSuffixes.includes(suffix))
     return folder === "adapters" ? "privateFile" : "public";
@@ -185,6 +196,8 @@ function describeImporter(importer) {
 function describeSurface(importer) {
   const shared =
     "its root `<module>.module.ts`, `<module>.service.ts` and `<module>.config.ts`, its `*.event.ts` and `*.exceptions.ts`, plus the types of its `*.port.ts`";
+  if (importer.inDomain)
+    return `${shared}, and, from a domain, the \`*.types.ts\` and \`*.catalog.ts\` of its \`domain/\``;
   return importer.kind === "app"
     ? `${shared}, its \`*.command.ts\`, \`*.query.ts\` and \`*.response.dto.ts\`, and its runner, \`<module>.runner.ts\` or \`<folder>/<folder>.runner.ts\``
     : shared;

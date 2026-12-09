@@ -6,6 +6,7 @@ import {
   SYNC_PULL_DEFAULT_CHANGES,
   SYNC_PULL_MAX_CHANGES,
   SYNC_MUTATION_NAMES,
+  SYNCED_TABLE_NAMES,
   type Pulled,
   type SyncMutationName,
   type SyncedTableName,
@@ -58,6 +59,14 @@ const SAVE_OF: Record<SyncedTableName, SyncMutationName> = {
   comment: SYNC_MUTATION_NAMES.COMMENT_SAVE,
   document: SYNC_MUTATION_NAMES.DOCUMENT_SAVE,
 };
+
+function saveOf(table: string): SyncMutationName {
+  const known = SYNCED_TABLE_NAMES.find((name) => name === table);
+  if (known === undefined) {
+    throw new Error(`no save names the table ${table}`);
+  }
+  return SAVE_OF[known];
+}
 
 async function push(
   client: ServerClient,
@@ -187,7 +196,7 @@ describe("the changes an app pulls after a number", () => {
     for (const { table, row } of changes) {
       const { owner: rowOwner, ...args } = row;
       expect(rowOwner).toBe(ownerId);
-      expect(syncMutationArgs[SAVE_OF[table]].parse(args)).toEqual(args);
+      expect(syncMutationArgs[saveOf(table)].parse(args)).toEqual(args);
     }
   });
 

@@ -55,7 +55,6 @@ import {
   CONVERSATION_CHUNK_REFUSALS,
   PUT_DOCUMENT_REFUSALS,
   READ_DOCUMENT_REFUSALS,
-  type Refusals,
   ServerAnswerDomainService,
   SIGN_OUT_DEVICE_REFUSALS,
 } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
@@ -75,8 +74,6 @@ export type {
   ServerLink,
   ServerSession,
 };
-
-export type { Refusals, SentConversationChunk };
 
 function connectionOf(state: ConnectionState): ServerConnection {
   const { orgId, session, link, incompatibility } = state;

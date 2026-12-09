@@ -12,6 +12,7 @@ import type {
   RevokeAccessLinkRefusal,
   SignInRefusal,
   SignOutDeviceRefusal,
+  SyncTable,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { SIGN_IN_INVALID_EMAIL_CODE } from "@repo/server-contract/sign-in";
 
@@ -29,6 +30,13 @@ interface LoggedRefusalRule<
 export type RefusalRule<Refusal extends string> =
   | NamedRefusalRule<Refusal>
   | LoggedRefusalRule<Refusal>;
+
+export const SYNC_TABLES: readonly SyncTable[] = [
+  "task",
+  "comment_thread",
+  "comment",
+  "document",
+];
 
 export const BUSY: RefusalRule<CommonRefusal> = { when: 429, reason: "busy" };
 

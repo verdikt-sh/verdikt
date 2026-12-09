@@ -1,4 +1,11 @@
+import type {
+  Notification,
+  NotificationTarget,
+} from "@repo/core/modules/notification/domain/notification/notification.types";
+
 export const NOTIFIER_PORT = Symbol("NOTIFIER_PORT");
+
+export type { Notification, NotificationTarget };
 
 export const NOTIFICATION_PERMISSIONS = [
   "unknown",
@@ -7,27 +14,6 @@ export const NOTIFICATION_PERMISSIONS = [
 ] as const;
 
 export type NotificationPermission = (typeof NOTIFICATION_PERMISSIONS)[number];
-
-export type NotificationTarget =
-  | { kind: "session"; taskId: string; sessionId: string }
-  | {
-      kind: "thread";
-      orgId: string;
-      taskId: string;
-      memberTask: boolean;
-      path: string;
-      threadId: string;
-    };
-
-export interface Notification {
-  id: string;
-  kind: "reply-finished" | "needs-you" | "comment";
-  title: string;
-  subtitle: string;
-  body: string;
-  target: NotificationTarget;
-  sound: boolean;
-}
 
 export interface NotifierPort {
   notify(notification: Notification): Promise<void>;
