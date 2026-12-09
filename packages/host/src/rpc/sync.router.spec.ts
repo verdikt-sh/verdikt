@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MessageChannel } from "node:worker_threads";
@@ -112,7 +112,9 @@ describe("the sync status over the host router", () => {
   }
 
   async function sync(script: object): Promise<void> {
-    await writeFile(syncFile, JSON.stringify(script));
+    const draft = `${syncFile}.draft`;
+    await writeFile(draft, JSON.stringify(script));
+    await rename(draft, syncFile);
   }
 
   async function statusOnceIn(state: SyncStatus["state"]): Promise<SyncStatus> {
