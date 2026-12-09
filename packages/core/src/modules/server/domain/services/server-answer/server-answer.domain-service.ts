@@ -13,6 +13,8 @@ import type {
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   ServerAppTooOldException,
+  ServerEmailInvalidException,
+  ServerSignInFailedException,
   ServerSignInRefusedException,
   ServerTooManyAttemptsException,
   ServerTooOldException,
@@ -47,6 +49,17 @@ export const READ_DOCUMENT_REFUSALS: Refusals<
 
 export const SIGN_OUT_DEVICE_REFUSALS: Refusals<null, SignOutDeviceRefusal> = {
   "device-gone": () => ({ value: null }),
+};
+
+const SIGN_IN_REFUSED_AS: Record<SignInRefusal, () => ExceptionBase> = {
+  credentials: () =>
+    new ServerSignInRefusedException("The server refused the sign-in"),
+  "email-invalid": () =>
+    new ServerEmailInvalidException("The server refused a malformed email"),
+  "bad-request": () =>
+    new ServerSignInFailedException(
+      "The server refused the sign-in for a reason the app does not know",
+    ),
 };
 
 export type Failure<Refusal extends string> = Exclude<
@@ -90,9 +103,13 @@ export class ServerAnswerDomainService {
     if (failure.failure === "unreachable") {
       return new ServerUnreachableException("The server did not answer");
     }
-    return failure.failure === "refused" && failure.reason === "busy"
-      ? this.tooManyAttempts()
-      : new ServerSignInRefusedException("The server refused the sign-in");
+    if (failure.failure !== "refused") {
+      return new ServerSignInRefusedException("The server refused the sign-in");
+    }
+    if (failure.reason === "busy") {
+      return this.tooManyAttempts();
+    }
+    return SIGN_IN_REFUSED_AS[failure.reason]();
   }
 
   public tooManyAttempts(

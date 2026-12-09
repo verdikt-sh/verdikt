@@ -21,6 +21,14 @@ export class ServerSignInRefusedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SERVER_SIGN_IN_REFUSED;
 }
 
+export class ServerEmailInvalidException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SERVER_EMAIL_INVALID;
+}
+
+export class ServerSignInFailedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SERVER_SIGN_IN_FAILED;
+}
+
 export class ServerAddressInvalidException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SERVER_ADDRESS_INVALID;
 }

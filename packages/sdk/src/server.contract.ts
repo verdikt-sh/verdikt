@@ -19,6 +19,8 @@ export const serverIncompatibilitySchema = z.strictObject({
 
 export const memberNameSchema = z.string().trim().min(1).max(64);
 
+export const accountEmailSchema = z.string().trim().pipe(z.email());
+
 export const serverConnectionSchema = z.strictObject({
   organisation: z.strictObject({ name: z.string() }),
   server: z.strictObject({ origin: z.string(), host: z.string() }),
@@ -37,7 +39,7 @@ export const serverSchema = z.strictObject({
 
 export const connectServerInputSchema = z.object({
   server: z.string(),
-  email: z.string(),
+  email: accountEmailSchema,
   password: z.string(),
 });
 

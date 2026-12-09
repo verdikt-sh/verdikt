@@ -102,7 +102,7 @@ it("says why Connect failed the way the mockup's grammar does", () => {
     "Can't reach verdikt.northwind.dev. Check the address and your network, then try again.",
   );
   expect(messageOf("SERVER.SIGN_IN_REFUSED", server).text).toBe(
-    "Wrong email or password for verdikt.northwind.dev.",
+    "Wrong email or password for verdikt.northwind.dev. Your account has to exist on this server: if you have none, ask an admin for an access link.",
   );
   expect(messageOf("SERVER.APP_TOO_OLD", server).text).toBe(
     "verdikt.northwind.dev needs a newer Verdikt. Update Verdikt, then try again.",

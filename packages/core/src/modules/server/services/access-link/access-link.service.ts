@@ -19,6 +19,7 @@ import {
 import { ServerOriginVO } from "@repo/core/modules/server/domain/server-origin/server-origin.vo";
 import {
   ServerAccessLinkSpentException,
+  ServerEmailInvalidException,
   ServerEmailRequiredException,
   ServerEmailTakenException,
   ServerKeychainUnavailableException,
@@ -199,7 +200,10 @@ export class AccessLinkService {
         password: answer.password,
       });
     } catch (error) {
-      if (error instanceof ServerSignInRefusedException) {
+      if (
+        error instanceof ServerSignInRefusedException ||
+        error instanceof ServerEmailInvalidException
+      ) {
         throw this.spent(pending, "used");
       }
       throw error;

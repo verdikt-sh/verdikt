@@ -98,7 +98,7 @@ test("a wrong password says so under Connect, and never calls the server unreach
       await connectTo(page, server, { ...OWNER, password: "not-the-password" });
 
       await expect(page.getByRole("alert")).toHaveText(
-        `Wrong email or password for ${new URL(server.origin).host}.`,
+        `Wrong email or password for ${new URL(server.origin).host}. Your account has to exist on this server: if you have none, ask an admin for an access link.`,
       );
       await expect(page.getByLabel("Email")).toHaveAttribute(
         "aria-invalid",

@@ -1,4 +1,4 @@
-import type { Device, Member } from "@repo/sdk";
+import { accountEmailSchema, type Device, type Member } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { type ReactNode, useState } from "react";
 
@@ -65,6 +65,9 @@ const FIELD_OF: Partial<Record<MessageCode, ConnectError["field"]>> = {
   "SERVER.APP_TOO_OLD": "server",
   "SERVER.TOO_OLD": "server",
   "SERVER.SIGN_IN_REFUSED": "credentials",
+  "SERVER.EMAIL_REQUIRED": "email",
+  "SERVER.EMAIL_INVALID": "email",
+  "CONNECT.PASSWORD_REQUIRED": "password",
 };
 
 type OrganizationContainerProps = { upload: ReactNode; setUp: ReactNode };
@@ -84,7 +87,7 @@ function codeOfFailure(error: unknown): MessageCode {
   return code ?? "UNEXPECTED";
 }
 
-function codeOfEmpty({
+function codeOfUnfit({
   server,
   email,
   password,
@@ -92,9 +95,13 @@ function codeOfEmpty({
   if (server.trim() === "") {
     return "SERVER.ADDRESS_INVALID";
   }
-  return email.trim() === "" || password === ""
-    ? "SERVER.SIGN_IN_REFUSED"
-    : null;
+  if (email === "") {
+    return "SERVER.EMAIL_REQUIRED";
+  }
+  if (!accountEmailSchema.safeParse(email).success) {
+    return "SERVER.EMAIL_INVALID";
+  }
+  return password === "" ? "CONNECT.PASSWORD_REQUIRED" : null;
 }
 
 function errorOf(code: MessageCode, server: string): ConnectError {
@@ -383,11 +390,12 @@ export function OrganizationContainer({
         pending={connect.isPending}
         error={attempt.error}
         failedBefore={attempt.failed}
-        onConnect={(values) => {
-          const empty = codeOfEmpty(values);
-          if (empty !== null) {
+        onConnect={(typed) => {
+          const values = { ...typed, email: typed.email.trim() };
+          const unfit = codeOfUnfit(values);
+          if (unfit !== null) {
             setAttempt(({ failed }) => ({
-              error: errorOf(empty, values.server),
+              error: errorOf(unfit, values.server),
               failed,
             }));
             return;

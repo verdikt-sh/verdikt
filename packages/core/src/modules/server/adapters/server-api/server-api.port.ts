@@ -19,7 +19,7 @@ export type ServerAnswer<Value, Refusal extends string = never> =
       retryAfterMs: number | null;
     };
 
-export type SignInRefusal = "credentials";
+export type SignInRefusal = "credentials" | "email-invalid" | "bad-request";
 
 export type SignOutDeviceRefusal = "device-gone";
 

@@ -26,6 +26,8 @@ export const signInResponseSchema = z.object({
 
 export const SIGN_IN_REFUSED_CODE = "INVALID_EMAIL_OR_PASSWORD";
 
+export const SIGN_IN_INVALID_EMAIL_CODE = "INVALID_EMAIL";
+
 export type SignInRequest = z.infer<typeof signInRequestSchema>;
 
 export type SignInResponse = z.infer<typeof signInResponseSchema>;

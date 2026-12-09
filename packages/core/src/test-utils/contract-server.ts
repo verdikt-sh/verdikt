@@ -9,7 +9,9 @@ import type { Duplex } from "node:stream";
 import { OpenAPIHandler } from "@orpc/openapi/node";
 import { implement, ORPCError } from "@orpc/server";
 import type {
+  CommonRefusal,
   ServerApiPort,
+  SignInRefusal,
   SyncMutationName,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
@@ -26,6 +28,7 @@ import { SERVER_API_PREFIX, serverContract } from "@repo/server-contract/index";
 import {
   APP_VERSION_HEADER,
   DEVICE_NAME_HEADER,
+  SIGN_IN_INVALID_EMAIL_CODE,
   SIGN_IN_PATH,
   SIGN_IN_REFUSED_CODE,
 } from "@repo/server-contract/sign-in";
@@ -326,6 +329,25 @@ interface SignInExchange {
   response: ServerResponse;
 }
 
+const SIGN_IN_REFUSAL_ANSWERS: Record<
+  SignInRefusal | CommonRefusal,
+  { status: number; body: unknown }
+> = {
+  busy: { status: 429, body: { message: "Too many requests" } },
+  credentials: {
+    status: 401,
+    body: { code: SIGN_IN_REFUSED_CODE, message: "Invalid email or password" },
+  },
+  "email-invalid": {
+    status: 400,
+    body: { code: SIGN_IN_INVALID_EMAIL_CODE, message: "Invalid email" },
+  },
+  "bad-request": {
+    status: 400,
+    body: { code: "VALIDATION_ERROR", message: "Invalid body" },
+  },
+};
+
 async function signIn({
   api,
   origin,
@@ -348,18 +370,7 @@ async function signIn({
       },
     });
   } else if (answer.failure === "refused") {
-    send(
-      response,
-      answer.reason === "busy"
-        ? { status: 429, body: { message: "Too many requests" } }
-        : {
-            status: 401,
-            body: {
-              code: SIGN_IN_REFUSED_CODE,
-              message: "Invalid email or password",
-            },
-          },
-    );
+    send(response, SIGN_IN_REFUSAL_ANSWERS[answer.reason]);
   } else {
     send(response, {
       status: 503,

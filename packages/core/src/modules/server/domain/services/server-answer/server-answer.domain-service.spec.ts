@@ -1,5 +1,7 @@
 import {
   ServerAppTooOldException,
+  ServerEmailInvalidException,
+  ServerSignInFailedException,
   ServerSignInRefusedException,
   ServerTooManyAttemptsException,
   ServerTooOldException,
@@ -73,6 +75,20 @@ describe("ServerAnswerDomainService", () => {
         reason: "credentials",
       }),
     ).toBeInstanceOf(ServerSignInRefusedException);
+    expect(
+      answers.signInFailure({
+        ok: false,
+        failure: "refused",
+        reason: "email-invalid",
+      }),
+    ).toBeInstanceOf(ServerEmailInvalidException);
+    expect(
+      answers.signInFailure({
+        ok: false,
+        failure: "refused",
+        reason: "bad-request",
+      }),
+    ).toBeInstanceOf(ServerSignInFailedException);
   });
 
   it("names the side that is too old", () => {

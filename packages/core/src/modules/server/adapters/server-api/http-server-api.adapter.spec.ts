@@ -274,6 +274,24 @@ describe("HttpServerApiAdapter on the wire", () => {
       reason: "credentials",
     },
     {
+      refused: "an unknown account",
+      status: 401,
+      body: { code: "INVALID_EMAIL_OR_PASSWORD" },
+      reason: "credentials",
+    },
+    {
+      refused: "a malformed email",
+      status: 400,
+      body: { code: "INVALID_EMAIL", message: "Invalid email" },
+      reason: "email-invalid",
+    },
+    {
+      refused: "any other bad request",
+      status: 400,
+      body: { code: "VALIDATION_ERROR", message: "Invalid body" },
+      reason: "bad-request",
+    },
+    {
       refused: "too many sign-ins",
       status: 429,
       body: { message: "Too many requests" },
@@ -290,6 +308,43 @@ describe("HttpServerApiAdapter on the wire", () => {
         appVersion: "0.1.0",
       }),
     ).resolves.toMatchObject({ ok: false, failure: "refused", reason });
+  });
+
+  it("logs a sign-in refusal it does not expect, with its status and code", async () => {
+    answer = json(400, { code: "VALIDATION_ERROR", message: "Invalid body" });
+
+    await api.signIn(origin, {
+      email: "alex@northwind.dev",
+      password: "correct-horse-battery",
+      deviceName: "Mac",
+      appVersion: "0.1.0",
+    });
+
+    expect(warnings.lines).toEqual([
+      {
+        message: "the server gave an answer the app does not expect",
+        fields: { procedure: "sign-in", status: 400, code: "VALIDATION_ERROR" },
+      },
+    ]);
+  });
+
+  it("logs no expected sign-in refusal", async () => {
+    answer = json(400, { code: "INVALID_EMAIL", message: "Invalid email" });
+    await api.signIn(origin, {
+      email: "alex",
+      password: "correct-horse-battery",
+      deviceName: "Mac",
+      appVersion: "0.1.0",
+    });
+    answer = json(401, { code: "INVALID_EMAIL_OR_PASSWORD" });
+    await api.signIn(origin, {
+      email: "alex@northwind.dev",
+      password: "wrong",
+      deviceName: "Mac",
+      appVersion: "0.1.0",
+    });
+
+    expect(warnings.lines).toEqual([]);
   });
 
   it("refuses any call as busy when the server limits its rate, and says how long it asked to wait", async () => {
