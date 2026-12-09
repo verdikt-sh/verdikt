@@ -15,6 +15,7 @@ import {
   FAKE_HOME,
   FLOW_BED_ROOT,
   type FlowBed,
+  taskTitles,
 } from "@repo/core/test-utils/flow-testing";
 import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
@@ -202,7 +203,7 @@ describe("FlowService", () => {
     ]);
   });
 
-  it("creates a task from a flow token: records the run, names the task after the argument, and starts the first step with its own model", async () => {
+  it("creates a task from a flow token: records the run, names the task after the argument, and starts the first step, titled by its skill, with its own model", async () => {
     await createTask("/ship add a button");
 
     await vi.waitFor(async () => {
@@ -233,8 +234,9 @@ describe("FlowService", () => {
         nextSessionId: null,
       });
     });
+    await expect(taskTitles(bed)).resolves.toEqual(["add a button"]);
     const [listed] = await sessionsOfTask();
-    expect(listed?.title).toBe("add a button");
+    expect(listed?.title).toBe("/research add a button");
     const first = await started();
     expect(first.slice(2, 4)).toEqual(["--model", "haiku"]);
     expect(first.slice(-2)).toEqual(["--", "/research add a button"]);
@@ -569,7 +571,7 @@ describe("FlowService", () => {
     });
   });
 
-  it("adds a session to a task from a flow token, named after the argument, and records its run", async () => {
+  it("adds a session to a task from a flow token, titled by its first step, and records its run", async () => {
     await createTask("Fix the login");
 
     const added = await addFlowSession(bed, {
@@ -582,7 +584,7 @@ describe("FlowService", () => {
       fastMode: false,
     });
 
-    expect(added.title).toBe("the logout");
+    expect(added.title).toBe("/research the logout");
     await vi.waitFor(async () => {
       await expect(
         bed.queries.execute(new GetFlowRunQuery({ sessionId: ADDED_ID })),

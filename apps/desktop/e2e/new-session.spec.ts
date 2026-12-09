@@ -170,7 +170,7 @@ test("New session from the sidebar starts a second claude in the same worktree, 
   });
 });
 
-test("New session with a flow token starts the flow's first step in the task's worktree, named after the argument", async () => {
+test("New session with a flow token starts the flow's first step in the task's worktree, titled by that step", async () => {
   const platform = keep(withSkill(repoWithoutLaunch()));
   const flows = join(platform.root, ".verdikt", "flows");
   mkdirSync(flows, { recursive: true });
@@ -204,7 +204,7 @@ test("New session with a flow token starts the flow's first step in the task's w
       "/review-branch the expiry",
     ]);
     expect(secondStart.cwd).toBe(await worktreeOf(app, SLUG));
-    await expect(sessionRow(page, "the expiry")).toHaveAttribute(
+    await expect(sessionRow(page, "/review-branch the expiry")).toHaveAttribute(
       "aria-selected",
       "true",
     );

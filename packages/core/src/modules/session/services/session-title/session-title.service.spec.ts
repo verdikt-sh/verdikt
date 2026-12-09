@@ -6,6 +6,7 @@ import {
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import { SessionTitledEvent } from "@repo/core/modules/session/domain/session/session-titled.event";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
+import type { StepStart } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionTitleService } from "@repo/core/modules/session/services/session-title/session-title.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import {
@@ -64,8 +65,11 @@ describe("SessionTitleService", () => {
     return found;
   }
 
-  function create(session: NewSession = NEW_SESSION) {
-    return bed.module.get(SessionService).create(session);
+  function create(
+    session: NewSession = NEW_SESSION,
+    step: StepStart | null = null,
+  ) {
+    return bed.module.get(SessionService).create(session, step);
   }
 
   it("creates the session at once, with its first line, before Claude Code prints its title", async () => {
@@ -176,6 +180,51 @@ describe("SessionTitleService", () => {
       ),
     ]);
     controller.abort();
+  });
+
+  it("keeps the title of a session made for a flow's first step, and still announces the short title of its prompt to the task module", async () => {
+    await create(NEW_SESSION, {
+      index: 0,
+      prompt: "/research Fix the login page",
+      model: "haiku",
+      effort: "low",
+      instruction: null,
+    });
+
+    printed.resolve({ kind: "answered", text: "Login crash on Safari" });
+
+    await vi.waitFor(() => {
+      expect(titled).toEqual([
+        new SessionTitledEvent(
+          TASK,
+          SESSION,
+          FIRST_LINE,
+          "Login crash on Safari",
+        ),
+      ]);
+    });
+    expect((await stored()).title).toBe("/research Fix the login page");
+    expect(bed.logger.messages("info")).not.toContain(
+      "the short title came after the title of its session changed",
+    );
+  });
+
+  it("asks no short title for a session made for a later step, whose pending prompt titles no task, and keeps its step's title", async () => {
+    await expect(
+      create(
+        { ...NEW_SESSION, prompt: "/plan Fix the login page" },
+        {
+          index: 1,
+          prompt: "/plan Fix the login page",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+        },
+      ),
+    ).resolves.toMatchObject({ title: "/plan Fix the login page" });
+
+    expect(claudeCode.asked).toEqual([]);
+    expect((await stored()).title).toBe("/plan Fix the login page");
   });
 
   it("keeps the first line when Claude Code gives no title, and asks no second time", async () => {

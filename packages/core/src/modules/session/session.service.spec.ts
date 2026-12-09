@@ -353,7 +353,7 @@ describe("SessionService", () => {
       expect(listed?.lastActiveAt).toEqual(bed.clock.now());
     });
 
-    it("starts a session made for a step on the step's prompt and choices, then forgets the prompt once started", async () => {
+    it("starts a session made for a step on the step's prompt and choices, titles it by that prompt, then forgets the prompt once started", async () => {
       await sessions.create(newSession({ prompt: "add a button" }), {
         index: 0,
         prompt: "/research add a button",
@@ -369,7 +369,7 @@ describe("SessionService", () => {
       expect(first.args.slice(2, 4)).toEqual(["--model", "haiku"]);
       expect(first.args.slice(-2)).toEqual(["--", "/research add a button"]);
       expect(again.args).not.toContain("--");
-      expect((await firstListed())?.title).toBe("add a button");
+      expect((await firstListed())?.title).toBe("/research add a button");
     });
 
     it("starts a step in a new session of the same task, with a fresh conversation, the step's prompt, model and effort, and the previous session's permission mode and fast mode", async () => {

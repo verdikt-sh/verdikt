@@ -144,6 +144,14 @@ export class SessionAggregate extends Entity<SessionProps> {
     return this.props.stepIndex;
   }
 
+  public takesShortTitle(): boolean {
+    return this.props.stepIndex === null;
+  }
+
+  public asksShortTitle(): boolean {
+    return this.props.stepIndex === null || this.props.stepIndex === 0;
+  }
+
   public get model(): string {
     return this.props.model;
   }
@@ -212,6 +220,7 @@ export class SessionAggregate extends Entity<SessionProps> {
   public prepareStep(step: StepStart, at: Date): void {
     this.props.stepIndex = step.index;
     this.props.pendingPrompt = step.prompt;
+    this.props.title = titleOf(step.prompt);
     this.props.stepInstruction = step.instruction;
     this.props.model = step.model;
     this.props.effort = step.effort;
@@ -291,7 +300,11 @@ export class SessionAggregate extends Entity<SessionProps> {
 
   public shorten(printed: string, at: Date): SessionRetitling | null {
     const retitling = this.shortened(printed);
-    if (retitling === null || this.props.title !== retitling.from) {
+    if (
+      retitling === null ||
+      !this.takesShortTitle() ||
+      this.props.title !== retitling.from
+    ) {
       return null;
     }
     this.props.title = retitling.to;

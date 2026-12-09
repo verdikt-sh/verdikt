@@ -76,6 +76,9 @@ export class SessionTitleService {
   }
 
   public async ask(session: SessionAggregate): Promise<void> {
+    if (!session.asksShortTitle()) {
+      return;
+    }
     const printed = await this.claudeCode.print({
       model: CLAUDE_HAIKU,
       system: TITLE_INSTRUCTION,
@@ -93,7 +96,7 @@ export class SessionTitleService {
       session.id,
       (found, at) => found.shorten(printed, at) !== null,
     );
-    if (titled.title !== retitling.to) {
+    if (session.takesShortTitle() && titled.title !== retitling.to) {
       this.logger.info(
         "the short title came after the title of its session changed",
         { sessionId: session.id },
