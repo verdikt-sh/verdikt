@@ -7,14 +7,22 @@ import {
 } from "node:http";
 
 import type {
+  HookHandlers,
   HookReceiverPort,
-  OnHookReport,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 
 const HOST = "127.0.0.1";
 const HOOK_PATH = /^\/hook\/([A-Za-z]+)$/u;
 const BEARER = /^Bearer (\S+)$/u;
 const JSON_TYPE = /^application\/json\s*(?:;.*)?$/iu;
+const TEXT_TYPE = /^text\/plain\s*(?:;.*)?$/iu;
+const FRICTION_PATH = "/friction";
+
+const UTF8_BYTES_PER_CHARACTER_AT_MOST = 3;
+
+export const FRICTION_BODY_LIMIT_BYTES =
+  (UTF8_BYTES_PER_CHARACTER_AT_MOST + 1) * FRICTION_SENTENCE_LONGEST;
 
 export const HOOK_BODY_LIMIT_BYTES = 32 * 1024 * 1024;
 
@@ -32,6 +40,8 @@ interface Arrival {
   n: number;
   event: string;
 }
+
+type Refusal = 403 | 404 | 405 | 415;
 
 function digestOf(token: string): Buffer {
   return createHash("sha256").update(token).digest();
@@ -52,14 +62,14 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
   private listening: Promise<string> | null = null;
   private server: Server | null = null;
   private host: string | null = null;
-  private onReport: OnHookReport | null = null;
+  private handlers: HookHandlers | null = null;
 
   public constructor(options: NodeHttpHookReceiverOptions = {}) {
     this.maxBodyBytes = options.maxBodyBytes ?? HOOK_BODY_LIMIT_BYTES;
   }
 
-  public listen(onReport: OnHookReport): Promise<string> {
-    this.onReport = onReport;
+  public listen(handlers: HookHandlers): Promise<string> {
+    this.handlers = handlers;
     this.listening ??= this.open().catch((error: unknown) => {
       this.listening = null;
       throw error;
@@ -79,7 +89,7 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
     const { server } = this;
     this.server = null;
     this.listening = null;
-    this.onReport = null;
+    this.handlers = null;
     if (server === null) {
       return;
     }
@@ -114,6 +124,10 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
   }
 
   private receive(request: IncomingMessage, response: ServerResponse): void {
+    if (request.url === FRICTION_PATH) {
+      this.receiveFriction(request, response);
+      return;
+    }
     const arrival = this.arrivalOf(request);
     if (typeof arrival === "number") {
       response.writeHead(arrival, { "content-length": "0" }).end();
@@ -134,7 +148,7 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
     });
     request.on("end", () => {
       response.writeHead(200, { "content-length": "0" }).end();
-      this.onReport?.({
+      this.handlers?.onReport({
         ...arrival,
         body: kept ? bodyOf(chunks) : null,
         bytes,
@@ -142,15 +156,68 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
     });
   }
 
+  private receiveFriction(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): void {
+    const token = this.admittedOf(request, TEXT_TYPE);
+    if (typeof token === "number") {
+      response.writeHead(token, { "content-length": "0" }).end();
+      request.resume();
+      return;
+    }
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    request.on("data", (chunk: Buffer) => {
+      bytes += chunk.length;
+      if (bytes <= FRICTION_BODY_LIMIT_BYTES) {
+        chunks.push(chunk);
+      }
+    });
+    request.on("end", () => {
+      const handlers = this.handlers;
+      if (bytes > FRICTION_BODY_LIMIT_BYTES || handlers === null) {
+        response
+          .writeHead(handlers === null ? 403 : 413, { "content-length": "0" })
+          .end();
+        return;
+      }
+      const verdict = handlers.onFriction({
+        token,
+        text: Buffer.concat(chunks).toString("utf8"),
+      });
+      if (verdict.accepted) {
+        response.writeHead(204).end();
+        return;
+      }
+      response
+        .writeHead(verdict.reason === "too-many" ? 429 : 400, {
+          "content-type": "text/plain; charset=utf-8",
+        })
+        .end(verdict.refusal);
+    });
+  }
+
   private arrivalOf(request: IncomingMessage): Arrival | number {
+    const event = HOOK_PATH.exec(request.url ?? "")?.[1] ?? null;
+    if (event === null) {
+      return request.method === "POST" ? 404 : 405;
+    }
+    const token = this.admittedOf(request, JSON_TYPE);
+    const admitted =
+      typeof token === "number" ? null : (this.tokens.get(token) ?? null);
+    if (typeof token === "number" || admitted === null) {
+      return typeof token === "number" ? token : 403;
+    }
+    admitted.n += 1;
+    return { token, n: admitted.n, event };
+  }
+
+  private admittedOf(request: IncomingMessage, type: RegExp): string | Refusal {
     if (request.method !== "POST") {
       return 405;
     }
-    const event = HOOK_PATH.exec(request.url ?? "")?.[1] ?? null;
-    if (event === null) {
-      return 404;
-    }
-    if (!JSON_TYPE.test(request.headers["content-type"] ?? "")) {
+    if (!type.test(request.headers["content-type"] ?? "")) {
       return 415;
     }
     if (
@@ -159,13 +226,7 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
     ) {
       return 403;
     }
-    const token = this.admittedToken(request.headers.authorization ?? "");
-    const admitted = token === null ? null : (this.tokens.get(token) ?? null);
-    if (token === null || admitted === null) {
-      return 403;
-    }
-    admitted.n += 1;
-    return { token, n: admitted.n, event };
+    return this.admittedToken(request.headers.authorization ?? "") ?? 403;
   }
 
   private admittedToken(authorization: string): string | null {

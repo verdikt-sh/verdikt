@@ -18,6 +18,7 @@ import * as addTaskRepoRemote from "@repo/db/postgres/migrations/0016-add-task-r
 import * as addSyncDirectorySeq from "@repo/db/postgres/migrations/0017-add-sync-directory-seq";
 import * as createMemberLoadHour from "@repo/db/postgres/migrations/0018-create-member-load-hour";
 import * as createSkillUse from "@repo/db/postgres/migrations/0019-create-skill-use";
+import * as createFriction from "@repo/db/postgres/migrations/0020-create-friction";
 
 export const postgresMigrations: Migrations = {
   "0001-create-auth-tables": createAuthTables,
@@ -39,4 +40,5 @@ export const postgresMigrations: Migrations = {
   "0017-add-sync-directory-seq": addSyncDirectorySeq,
   "0018-create-member-load-hour": createMemberLoadHour,
   "0019-create-skill-use": createSkillUse,
+  "0020-create-friction": createFriction,
 };

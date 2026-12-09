@@ -78,6 +78,9 @@ const coreEnvironmentSchema = z.object({
   VERDIKT_FAKE_TEAM: variable(z.coerce.number().int().min(0).optional()),
   VERDIKT_FIRST_LAUNCH: variable(z.enum(["ask", "skip"]).default("ask")),
   VERDIKT_OPEN_BIN: variable(z.string().startsWith("/").optional()),
+  VERDIKT_AGENT_COMMAND_EXECUTABLE: variable(
+    z.string().startsWith("/").optional(),
+  ),
   VERDIKT_PUBLIC_URL: variable(publicUrlSchema.optional()),
   VERDIKT_ORGANIZATION_NAME: variable(z.string().optional()),
   VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY: variable(

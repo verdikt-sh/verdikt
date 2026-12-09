@@ -14,8 +14,8 @@ describe("AGENT_INSTRUCTION", () => {
     expect(AGENT_INSTRUCTION.endsWith("\n")).toBe(false);
   });
 
-  it("holds the 49 lines of the text Settings shows, eleven of them formatting rules", () => {
-    expect(lines).toHaveLength(49);
+  it("holds the 56 lines of the text Settings shows, eleven of them formatting rules", () => {
+    expect(lines).toHaveLength(56);
     expect(lines.filter((line) => line.startsWith("- "))).toHaveLength(11);
   });
 
@@ -54,5 +54,23 @@ describe("AGENT_INSTRUCTION", () => {
     expect(AGENT_INSTRUCTION).toContain('"A comment on <path>:"');
     expect(AGENT_INSTRUCTION).toContain("Keep it under 5 MiB.");
     expect(AGENT_INSTRUCTION).toContain("list it with ls.");
+  });
+
+  it("asks the agent to report what slowed it down in one sentence, with the exact command", () => {
+    expect(lines).toContain(
+      '"$VERDIKT_COMMAND" friction "<what slowed you down>"',
+    );
+    expect(AGENT_INSTRUCTION).toContain(
+      "When a tool, a doc or a convention of this repository slows you down,",
+    );
+  });
+
+  it("tells the agent to keep the friction log its project or its user already asks for, beside the command", () => {
+    expect(AGENT_INSTRUCTION).toContain(
+      "project or your user already asks you to note frictions elsewhere, keep",
+    );
+    expect(AGENT_INSTRUCTION).toContain(
+      "doing that too: this command adds to their log, it never replaces it.",
+    );
   });
 });

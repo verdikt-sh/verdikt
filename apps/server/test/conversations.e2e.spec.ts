@@ -396,6 +396,7 @@ describe("a conversation copied to the server chunk by chunk, read by no one", (
           "member-names",
           "load",
           "skill-uses",
+          "frictions",
           "conversations",
         ],
       });
@@ -421,7 +422,7 @@ describe("a conversation copied to the server chunk by chunk, read by no one", (
 
     it("does not announce the copy of conversations", async () => {
       await expect(offClient.compatibility.get()).resolves.toMatchObject({
-        features: ["sync", "member-names", "load", "skill-uses"],
+        features: ["sync", "member-names", "load", "skill-uses", "frictions"],
       });
     });
   });

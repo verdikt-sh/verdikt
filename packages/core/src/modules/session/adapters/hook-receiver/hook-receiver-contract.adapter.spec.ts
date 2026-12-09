@@ -1,5 +1,6 @@
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import type {
+  FrictionArrival,
   HookReceiverPort,
   HookReport,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
@@ -14,7 +15,14 @@ interface Receiver {
     event: string;
     body: unknown;
   }) => Promise<void>;
+  report: (input: {
+    url: string;
+    token: string;
+    text: string;
+  }) => Promise<FrictionOutcome>;
 }
+
+type FrictionOutcome = "accepted" | "unknown token" | { refused: string };
 
 function real(): Receiver {
   return {
@@ -29,6 +37,21 @@ function real(): Receiver {
         body: JSON.stringify(body),
       });
     },
+    report: async ({ url, token, text }) => {
+      const answer = await fetch(`${url}/friction`, {
+        method: "POST",
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          authorization: `Bearer ${token}`,
+        },
+        body: text,
+      });
+      const message = await answer.text();
+      if (answer.status === 204) {
+        return "accepted";
+      }
+      return answer.status === 403 ? "unknown token" : { refused: message };
+    },
   };
 }
 
@@ -39,6 +62,15 @@ function fake(): Receiver {
     send: ({ token, event, body }) => {
       port.deliver({ token, event, body });
       return Promise.resolve();
+    },
+    report: ({ token, text }) => {
+      const verdict = port.deliverFriction({ token, text });
+      if (verdict === null) {
+        return Promise.resolve("unknown token");
+      }
+      return Promise.resolve(
+        verdict.accepted ? "accepted" : { refused: verdict.refusal },
+      );
     },
   };
 }
@@ -56,20 +88,39 @@ describe.each([
   async function listening(): Promise<{
     url: string;
     reports: HookReport[];
+    frictions: FrictionArrival[];
   }> {
     receiver = make();
     const reports: HookReport[] = [];
-    const url = await receiver.port.listen((report) => {
-      reports.push(report);
+    const frictions: FrictionArrival[] = [];
+    const url = await receiver.port.listen({
+      onReport: (report) => {
+        reports.push(report);
+      },
+      onFriction: (arrival) => {
+        frictions.push(arrival);
+        return arrival.text.startsWith("refuse")
+          ? {
+              accepted: false,
+              refusal: "Write the friction in one sentence.",
+              reason: "invalid",
+            }
+          : { accepted: true, refusal: null };
+      },
     });
-    return { url, reports };
+    return { url, reports, frictions };
   }
 
   it("listens on the loopback, once whatever how often it is asked", async () => {
     const { url } = await listening();
 
     expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u);
-    await expect(receiver.port.listen(() => undefined)).resolves.toBe(url);
+    await expect(
+      receiver.port.listen({
+        onReport: () => undefined,
+        onFriction: () => ({ accepted: true, refusal: null }),
+      }),
+    ).resolves.toBe(url);
   });
 
   it("delivers the reports of an admitted token, numbered from 1 in the order they came", async () => {
@@ -135,5 +186,37 @@ describe.each([
     await receiver.send({ url, token: "token-z", event: "Stop", body: {} });
 
     expect(reports).toEqual([]);
+  });
+
+  it("hands over the friction an admitted token reports, and answers what the session hooks decided", async () => {
+    const { url, reports, frictions } = await listening();
+    receiver.port.admit("token-a");
+
+    await expect(
+      receiver.report({ url, token: "token-a", text: "the lint rule blocks" }),
+    ).resolves.toBe("accepted");
+    await expect(
+      receiver.report({ url, token: "token-a", text: "refuse this" }),
+    ).resolves.toEqual({ refused: "Write the friction in one sentence." });
+
+    expect(frictions).toEqual([
+      { token: "token-a", text: "the lint rule blocks" },
+      { token: "token-a", text: "refuse this" },
+    ]);
+    expect(reports).toEqual([]);
+  });
+
+  it("refuses the friction of a token it never admitted or revoked", async () => {
+    const { url, frictions } = await listening();
+    receiver.port.admit("token-a");
+    receiver.port.revoke("token-a");
+
+    await expect(
+      receiver.report({ url, token: "token-a", text: "slow" }),
+    ).resolves.toBe("unknown token");
+    await expect(
+      receiver.report({ url, token: "token-z", text: "slow" }),
+    ).resolves.toBe("unknown token");
+    expect(frictions).toEqual([]);
   });
 });

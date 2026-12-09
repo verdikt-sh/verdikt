@@ -37,6 +37,10 @@ import {
   type FlowRunTable,
 } from "@repo/db/sqlite/tables/flow-run.table";
 import {
+  FRICTION_UPLOAD_COLUMNS,
+  type FrictionUploadTable,
+} from "@repo/db/sqlite/tables/friction-upload.table";
+import {
   LOAD_ANNOTATION_COLUMNS,
   type LoadAnnotationTable,
 } from "@repo/db/sqlite/tables/load-annotation.table";
@@ -193,6 +197,7 @@ export interface HostTables {
   load_annotation: LoadAnnotationTable;
   load_upload: LoadUploadTable;
   skill_use_upload: SkillUseUploadTable;
+  friction_upload: FrictionUploadTable;
 }
 
 export type SqliteDatabase = SyncedDatabase & HostTables;
@@ -237,4 +242,5 @@ export const SQLITE_COLUMNS = {
   load_annotation: LOAD_ANNOTATION_COLUMNS,
   load_upload: LOAD_UPLOAD_COLUMNS,
   skill_use_upload: SKILL_USE_UPLOAD_COLUMNS,
+  friction_upload: FRICTION_UPLOAD_COLUMNS,
 } as const satisfies DatabaseColumns<SqliteDatabase>;

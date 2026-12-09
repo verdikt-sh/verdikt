@@ -218,6 +218,23 @@ export type AppendedSkillUses = { stored: number; unfit: readonly string[] };
 
 export type AppendSkillUsesRefusal = "invalid";
 
+export type FrictionUpload = {
+  id: string;
+  reportedAt: string;
+  sentence: string;
+  taskId: string;
+  sessionId: string;
+  repo: { name: string; remote: string | null };
+  model: string | null;
+  claudeCodeVersion: string | null;
+};
+
+export type FrictionsStored = { stored: number };
+
+export type PutFrictionsRefusal = "invalid";
+
+export type SentFrictions = FrictionsStored | PutFrictionsRefusal;
+
 export type PokeClosure = "signed-out" | "refused" | "lost" | "unreachable";
 
 export interface PokeListener {
@@ -309,4 +326,9 @@ export interface ServerApiPort {
     session: SessionKey,
     uses: readonly SharedSkillUse[],
   ): Promise<ServerAnswer<AppendedSkillUses, AppendSkillUsesRefusal>>;
+
+  putFrictions(
+    session: SessionKey,
+    frictions: readonly FrictionUpload[],
+  ): Promise<ServerAnswer<FrictionsStored, PutFrictionsRefusal>>;
 }

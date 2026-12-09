@@ -88,7 +88,8 @@ async function openTaskView(page: Page): Promise<void> {
 
 test("New task starts the session's claude in the worktree, with the conversation imposed, Opus at a high effort and the prompt last, and its row opens it again", async () => {
   const platform = keep(repoWithoutLaunch());
-  await withApp(test.info().outputPath("user-data"), async (app) => {
+  const userData = test.info().outputPath("user-data");
+  await withApp(userData, async (app) => {
     const page = await app.firstWindow();
     const { taskId, sessionId } = await startSession(app, page, platform);
 
@@ -105,6 +106,8 @@ test("New task starts the session's claude in the worktree, with the conversatio
       "high",
       "--settings",
       expect.any(String),
+      "--plugin-dir",
+      join(userData, "agent-plugin"),
       "--append-system-prompt",
       expect.stringMatching(/^You are running inside Verdikt/u),
       "--",

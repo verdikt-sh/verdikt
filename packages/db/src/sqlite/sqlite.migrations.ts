@@ -56,6 +56,7 @@ import * as dropSyncOrganisationOneAttached from "@repo/db/sqlite/migrations/005
 import * as currentOrganisationFromAttached from "@repo/db/sqlite/migrations/0055-current-organisation-from-attached";
 import * as addSyncOrganisationLeavingAt from "@repo/db/sqlite/migrations/0056-add-sync-organisation-leaving-at";
 import * as addLoadUploadSentGroup from "@repo/db/sqlite/migrations/0057-add-load-upload-sent-group";
+import * as createFrictionUpload from "@repo/db/sqlite/migrations/0058-create-friction-upload";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -116,4 +117,5 @@ export const sqliteMigrations: Migrations = {
   "0055-current-organisation-from-attached": currentOrganisationFromAttached,
   "0056-add-sync-organisation-leaving-at": addSyncOrganisationLeavingAt,
   "0057-add-load-upload-sent-group": addLoadUploadSentGroup,
+  "0058-create-friction-upload": createFrictionUpload,
 };

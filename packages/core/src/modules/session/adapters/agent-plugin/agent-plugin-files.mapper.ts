@@ -1,0 +1,56 @@
+import { join } from "node:path";
+
+import { AGENT_COMMAND_SCRIPT } from "@repo/core/modules/session/adapters/agent-plugin/agent-command-script.template";
+import {
+  AGENT_COMMAND_PATH,
+  AGENT_COMMAND_SCRIPT_PATH,
+  AGENT_PLUGIN_MANIFEST,
+  AGENT_PLUGIN_NAME,
+  type AgentPluginFile,
+  type AgentPluginPlace,
+} from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
+
+export class AgentPluginFilesMapper {
+  public filesOf({ folder, executable }: AgentPluginPlace): AgentPluginFile[] {
+    return [
+      {
+        path: AGENT_PLUGIN_MANIFEST,
+        content: `${JSON.stringify(
+          {
+            name: AGENT_PLUGIN_NAME,
+            description:
+              "The verdikt command, for an agent that runs in a Verdikt session.",
+          },
+          null,
+          2,
+        )}\n`,
+        mode: 0o600,
+      },
+      {
+        path: AGENT_COMMAND_PATH,
+        content: this.commandOf(
+          executable,
+          join(folder, AGENT_COMMAND_SCRIPT_PATH),
+        ),
+        mode: 0o755,
+      },
+      {
+        path: AGENT_COMMAND_SCRIPT_PATH,
+        content: AGENT_COMMAND_SCRIPT,
+        mode: 0o644,
+      },
+    ];
+  }
+
+  private commandOf(executable: string, script: string): string {
+    return [
+      "#!/bin/sh",
+      `ELECTRON_RUN_AS_NODE=1 exec ${this.shellQuoted(executable)} ${this.shellQuoted(script)} "$@"`,
+      "",
+    ].join("\n");
+  }
+
+  private shellQuoted(value: string): string {
+    return `'${value.replaceAll("'", `'\\''`)}'`;
+  }
+}

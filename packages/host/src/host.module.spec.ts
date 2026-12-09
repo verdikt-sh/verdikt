@@ -146,6 +146,8 @@ describe("HostModule", () => {
         "FakeGitAdapter",
         "FakeFolderPickerAdapter",
         "FakeHookReceiverAdapter",
+        "FakeAgentPluginAdapter",
+        "InMemoryFrictionLogAdapter",
         "InMemoryWorktreeDiskAdapter",
         "InMemoryScriptDiskAdapter",
         "InMemorySkillDiskAdapter",

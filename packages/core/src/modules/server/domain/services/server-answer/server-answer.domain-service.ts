@@ -6,8 +6,10 @@ import type {
   DocumentContent,
   PutConversationChunkRefusal,
   PutDocumentRefusal,
+  PutFrictionsRefusal,
   ReadDocumentRefusal,
   SentConversationChunk,
+  SentFrictions,
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
@@ -54,6 +56,11 @@ export const PUT_DOCUMENT_REFUSALS: Refusals<boolean, PutDocumentRefusal> = {
   "hash-mismatch": () => ({ value: false }),
   "not-text": () => ({ value: false }),
 };
+
+export const FRICTIONS_REFUSALS: Refusals<SentFrictions, PutFrictionsRefusal> =
+  {
+    invalid: () => ({ value: "invalid" }),
+  };
 
 export const READ_DOCUMENT_REFUSALS: Refusals<
   DocumentContent | null,
