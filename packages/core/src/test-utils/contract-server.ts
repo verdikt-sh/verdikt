@@ -24,6 +24,7 @@ import {
 import { conversationsRouterOf } from "@repo/core/test-utils/contract-server-conversations";
 import { documentsRouterOf } from "@repo/core/test-utils/contract-server-documents";
 import { loadRouterOf } from "@repo/core/test-utils/contract-server-load";
+import { skillUsesRouterOf } from "@repo/core/test-utils/contract-server-skill-uses";
 import { SERVER_API_PREFIX, serverContract } from "@repo/server-contract/index";
 import {
   APP_VERSION_HEADER,
@@ -284,6 +285,7 @@ function routerOf(api: ServerApiPort) {
     documents: documentsRouterOf(api),
     conversations: conversationsRouterOf(api),
     load: loadRouterOf(api),
+    skillUses: skillUsesRouterOf(api),
   });
 }
 

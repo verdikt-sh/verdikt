@@ -35,6 +35,10 @@ import {
   type ServerSettingTable,
 } from "@repo/db/postgres/tables/server-setting.table";
 import {
+  SKILL_USE_COLUMNS,
+  type SkillUseTable,
+} from "@repo/db/postgres/tables/skill-use.table";
+import {
   SYNC_CLIENT_COLUMNS,
   type SyncClientTable,
 } from "@repo/db/postgres/tables/sync-client.table";
@@ -76,6 +80,7 @@ export interface ServerTables {
   conversation_copy: ConversationCopyTable;
   conversation_chunk: ConversationChunkTable;
   member_load_hour: MemberLoadHourTable;
+  skill_use: SkillUseTable;
 }
 
 export type PostgresDatabase = SyncedDatabase &
@@ -96,4 +101,5 @@ export const POSTGRES_COLUMNS = {
   conversation_copy: CONVERSATION_COPY_COLUMNS,
   conversation_chunk: CONVERSATION_CHUNK_COLUMNS,
   member_load_hour: MEMBER_LOAD_HOUR_COLUMNS,
+  skill_use: SKILL_USE_COLUMNS,
 } as const satisfies DatabaseColumns<PostgresDatabase>;

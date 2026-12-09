@@ -13,3 +13,5 @@ Typing `/` in the prompt of New task lists the skills the prompt can call, with 
 **Nothing is kept in the host.** The page keeps the list in its query cache, loaded for the chosen repo by the `_app` loader, off the path of ⌘N, and read again in the background each time the list opens, so a skill added while Verdikt runs shows up on the next `/`. A file watcher exists in the host for task folders and flow folders only (ADR-0070, ADR-0163); none invalidates a cache of skills.
 
 [ADR-0162](0162-organisation-skills-and-flows-come-from-a-plugin-repository.md) replaces the sentence saying plugin skills are not listed: the skills of the organisation plugin are read the same way from its clone and listed as `<namespace>:<skill>`.
+
+[ADR-0180](0180-claude-code-plugin-files-tell-a-skills-level.md) replaces the sentence saying plugin skills are not read, for the level of a called skill only: the host reads Claude Code's files about its installed plugins and marketplaces to tell whether a called `<plugin>:<skill>` is an organisation, project or personal skill; the `/` list still shows no skill of another plugin than the organisation's.

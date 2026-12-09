@@ -50,6 +50,7 @@ import {
 } from "~/rpc/mappers/sync.mapper";
 import { rateLimitMiddleware } from "~/rpc/rate-limit.middleware";
 import type { ServerContext } from "~/rpc/server.context";
+import { skillUsesRouter } from "~/rpc/skill-uses.router";
 
 const os = implement(serverContract)
   .$context<ServerContext>()
@@ -188,4 +189,5 @@ export const serverRouter = os.router({
   documents: documentsRouter,
   conversations: conversationsRouter,
   load: loadRouter,
+  skillUses: skillUsesRouter,
 });

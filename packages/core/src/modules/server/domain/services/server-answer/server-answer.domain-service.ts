@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import type {
+  AppendedSkillUses,
+  AppendSkillUsesRefusal,
   CommonRefusal,
   DocumentContent,
   PutConversationChunkRefusal,
@@ -16,6 +18,7 @@ import {
   ServerEmailInvalidException,
   ServerSignInFailedException,
   ServerSignInRefusedException,
+  ServerSkillUsesRefusedException,
   ServerTooManyAttemptsException,
   ServerTooOldException,
   ServerUnreachableException,
@@ -35,6 +38,14 @@ export const CONVERSATION_CHUNK_REFUSALS: Refusals<
   "too-large": () => ({ value: "too-large" }),
   conflict: () => ({ value: "conflict" }),
   "store-full": () => ({ value: "store-full" }),
+};
+
+export const APPEND_SKILL_USES_REFUSALS: Refusals<
+  AppendedSkillUses,
+  AppendSkillUsesRefusal
+> = {
+  invalid: () =>
+    new ServerSkillUsesRefusedException("The server refused the batch"),
 };
 
 export const PUT_DOCUMENT_REFUSALS: Refusals<boolean, PutDocumentRefusal> = {

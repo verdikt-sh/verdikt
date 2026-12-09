@@ -5,6 +5,7 @@ import {
 } from "@repo/core/modules/server/adapters/server-api/http-server-answer.mapper";
 import {
   ACCEPT_ACCESS_LINK_REFUSALS,
+  APPEND_SKILL_USES_REFUSALS,
   FORBIDDEN_REFUSALS,
   INSPECT_ACCESS_LINK_REFUSALS,
   LINK_KINDS,
@@ -19,9 +20,12 @@ import {
 import { HttpServerConversationsClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversations.client";
 import { HttpServerDocumentsClient } from "@repo/core/modules/server/adapters/server-api/http-server-documents.client";
 import { HttpServerLoadClient } from "@repo/core/modules/server/adapters/server-api/http-server-load.client";
+import { HttpServerSkillUsesClient } from "@repo/core/modules/server/adapters/server-api/http-server-skill-uses.client";
 import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
+  AppendedSkillUses,
+  AppendSkillUsesRefusal,
   Device,
   DirectoryMember,
   ConversationChunkUpload,
@@ -53,11 +57,13 @@ import type {
   SignInInput,
   SignInRefusal,
   SignOutDeviceRefusal,
+  SharedSkillUse,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   ServerHttpClient,
   type ServerHttpClientOptions,
 } from "@repo/core/modules/server/adapters/server-api/server-http.client";
+import { skillUsesByFit } from "@repo/core/modules/server/adapters/server-api/server-skill-use.mapper";
 import { WsPokeClient } from "@repo/core/modules/server/adapters/server-api/ws-poke.client";
 import type {
   ServerCompatibility,
@@ -83,6 +89,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
   private readonly documents: HttpServerDocumentsClient;
   private readonly conversations: HttpServerConversationsClient;
   private readonly load: HttpServerLoadClient;
+  private readonly skillUses: HttpServerSkillUsesClient;
 
   public constructor(private readonly options: HttpServerApiOptions) {
     const timeoutMs = options.timeoutMs ?? CALL_TIMEOUT_MS;
@@ -95,6 +102,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
     this.documents = new HttpServerDocumentsClient(this.http);
     this.conversations = new HttpServerConversationsClient(this.http);
     this.load = new HttpServerLoadClient(this.http);
+    this.skillUses = new HttpServerSkillUsesClient(this.http);
     this.pokes = new WsPokeClient({
       handshakeTimeoutMs: timeoutMs,
       logger: options.logger,
@@ -441,6 +449,22 @@ export class HttpServerApiAdapter implements ServerApiPort {
       outcome: await this.load.putHours(session, rows),
       refusals: [],
       toValue: (stored) => stored,
+    });
+  }
+
+  public async appendSkillUses(
+    session: SessionKey,
+    uses: readonly SharedSkillUse[],
+  ): Promise<ServerAnswer<AppendedSkillUses, AppendSkillUsesRefusal>> {
+    const { fit, unfit } = skillUsesByFit(uses);
+    if (fit.length === 0) {
+      return { ok: true, value: { stored: 0, unfit } };
+    }
+    return this.answer({
+      procedure: "skillUses.append",
+      outcome: await this.skillUses.append(session, fit),
+      refusals: APPEND_SKILL_USES_REFUSALS,
+      toValue: ({ stored }) => ({ stored, unfit }),
     });
   }
 

@@ -6,6 +6,7 @@ import { documentsContract } from "./documents.contract.js";
 import { linksContract } from "./links.contract.js";
 import { loadContract } from "./load.contract.js";
 import { membersContract } from "./members.contract.js";
+import { skillUsesContract } from "./skill-uses.contract.js";
 import { syncContract } from "./sync.contract.js";
 
 export const SERVER_API_PREFIX = "/api/v1";
@@ -20,6 +21,7 @@ export const serverContract = {
   documents: documentsContract,
   conversations: conversationsContract,
   load: loadContract,
+  skillUses: skillUsesContract,
 };
 
 export type ServerContract = typeof serverContract;

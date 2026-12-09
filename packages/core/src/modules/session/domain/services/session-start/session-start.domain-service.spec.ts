@@ -5,6 +5,7 @@ import {
   type SessionChoices,
 } from "@repo/core/modules/session/domain/session/session.aggregate";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 const CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
 const AT = new Date("2026-11-16T10:00:00.000Z");
@@ -50,6 +51,7 @@ describe("SessionStartDomainService", () => {
         effort: "high",
         fastMode: false,
         hooksUrl: null,
+        hookEvents: [],
         theme: null,
         lockedFolder: null,
         pluginDir: null,
@@ -73,6 +75,7 @@ describe("SessionStartDomainService", () => {
       effort: null,
       fastMode: false,
       hooksUrl: null,
+      hookEvents: [],
       theme: null,
       lockedFolder: null,
       pluginDir: "/data/organisation-plugins/northwind/agent-skills",
@@ -113,6 +116,7 @@ describe("SessionStartDomainService", () => {
         effort: "max",
         fastMode: true,
         hooksUrl: null,
+        hookEvents: [],
         theme: null,
         lockedFolder: null,
         pluginDir: null,
@@ -146,6 +150,7 @@ describe("SessionStartDomainService", () => {
         effort: null,
         fastMode: false,
         hooksUrl: null,
+        hookEvents: [],
         theme: null,
         lockedFolder: null,
         pluginDir: null,
@@ -160,6 +165,7 @@ describe("SessionStartDomainService", () => {
       effort: null,
       fastMode: false,
       hooksUrl: null,
+      hookEvents: [],
       theme: null,
       lockedFolder: null,
       pluginDir: null,
@@ -183,6 +189,7 @@ describe("SessionStartDomainService", () => {
       effort: "high",
       fastMode: true,
       hooksUrl: null,
+      hookEvents: [],
       theme: null,
       lockedFolder: null,
       pluginDir: null,
@@ -191,6 +198,7 @@ describe("SessionStartDomainService", () => {
       effort: "high",
       fastMode: false,
       hooksUrl: null,
+      hookEvents: [],
       theme: null,
       lockedFolder: null,
       pluginDir: null,
@@ -206,6 +214,7 @@ describe("SessionStartDomainService", () => {
       effort: "high",
       fastMode: true,
       hooksUrl: null,
+      hookEvents: [],
       theme: "auto",
       lockedFolder: null,
       pluginDir: null,
@@ -214,6 +223,7 @@ describe("SessionStartDomainService", () => {
       effort: "high",
       fastMode: false,
       hooksUrl: null,
+      hookEvents: [],
       theme: null,
       lockedFolder: null,
       pluginDir: null,
@@ -233,6 +243,7 @@ describe("SessionStartDomainService", () => {
       effort: "high",
       fastMode: true,
       hooksUrl: null,
+      hookEvents: [],
       theme: null,
       lockedFolder: folder,
       pluginDir: null,
@@ -262,6 +273,7 @@ describe("SessionStartDomainService", () => {
       effort: "high",
       fastMode: true,
       hooksUrl: HOOKS,
+      hookEvents: [],
       theme: null,
       lockedFolder: null,
       pluginDir: null,
@@ -294,11 +306,45 @@ describe("SessionStartDomainService", () => {
     });
   });
 
+  it("declares the versioned hooks it is given after the ten, and no other", () => {
+    const args = builder.argumentsOf(session(), {
+      effort: "high",
+      fastMode: false,
+      hooksUrl: HOOKS,
+      hookEvents: ["UserPromptExpansion"],
+      theme: null,
+      lockedFolder: null,
+      pluginDir: null,
+    });
+
+    const settings = z
+      .object({ hooks: z.record(z.string(), z.unknown()) })
+      .parse(JSON.parse(args[args.indexOf("--settings") + 1] ?? ""));
+    expect(Object.keys(settings.hooks)).toEqual([
+      ...EVENTS,
+      "UserPromptExpansion",
+    ]);
+    expect(settings.hooks.UserPromptExpansion).toEqual([
+      {
+        hooks: [
+          {
+            type: "http",
+            url: `${HOOKS}/hook/UserPromptExpansion`,
+            headers: { Authorization: "Bearer $VERDIKT_HOOK_TOKEN" },
+            allowedEnvVars: ["VERDIKT_HOOK_TOKEN"],
+            timeout: 2,
+          },
+        ],
+      },
+    ]);
+  });
+
   it("leaves the fast mode out of the hooks' --settings when it is not accepted", () => {
     const args = builder.argumentsOf(session({ fastMode: true }), {
       effort: "high",
       fastMode: false,
       hooksUrl: HOOKS,
+      hookEvents: [],
       theme: null,
       lockedFolder: null,
       pluginDir: null,
@@ -316,6 +362,7 @@ describe("SessionStartDomainService", () => {
       effort: "high",
       fastMode: true,
       hooksUrl: HOOKS,
+      hookEvents: [],
       theme: null,
       lockedFolder: null,
       pluginDir: null,
@@ -350,6 +397,7 @@ describe("SessionStartDomainService", () => {
       effort: "high",
       fastMode: false,
       hooksUrl: null,
+      hookEvents: [],
       theme: null,
       lockedFolder: null,
       pluginDir: null,
@@ -363,6 +411,7 @@ describe("SessionStartDomainService", () => {
       effort: "high",
       fastMode: false,
       hooksUrl: null,
+      hookEvents: [],
       theme: null,
       lockedFolder: null,
       pluginDir: null,

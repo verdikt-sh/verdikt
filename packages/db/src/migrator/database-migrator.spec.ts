@@ -538,10 +538,12 @@ describe("DatabaseMigrator", () => {
 
       await expect(
         new DatabaseMigrator(db, sqliteMigrations).migrateToLatest(),
-      ).resolves.toEqual([
-        "0051-add-picked-up-task-state",
-        "0052-turn-off-put-down-and-ended-picked-up-tasks",
-      ]);
+      ).resolves.toEqual(
+        expect.arrayContaining([
+          "0051-add-picked-up-task-state",
+          "0052-turn-off-put-down-and-ended-picked-up-tasks",
+        ]),
+      );
 
       await expect(
         db

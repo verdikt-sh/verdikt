@@ -37,9 +37,7 @@ import {
   SessionOffException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type {
-  SessionEffort,
   SessionExit,
-  SessionPermissionMode,
   SessionState,
   SessionStatus,
   StatusReportState,
@@ -75,9 +73,8 @@ import {
 
 export type {
   ArchivedSessionView,
-  SessionEffort,
   SessionExit,
-  SessionPermissionMode,
+  SessionPlace,
   SessionState,
   SessionStatus,
   SessionStatusChange,
@@ -90,9 +87,13 @@ export type {
   WatchTitlesOptions,
 };
 
-export type { SessionPlace };
-
-export { SESSION_EFFORTS } from "@repo/core/modules/session/domain/session/session.types";
+export {
+  SESSION_EFFORTS,
+  type SessionEffort,
+  type SessionPermissionMode,
+  SKILL_CALLERS,
+  type SkillCaller,
+} from "@repo/core/modules/session/domain/session/session.types";
 
 export interface SessionStart {
   taskId: string;
@@ -335,6 +336,8 @@ export class SessionService implements OnApplicationBootstrap {
       this.hooks.open(sessionId, {
         taskId: session.taskId,
         stepIndex: session.stepIndex,
+        model: session.model,
+        effort: accepted.effort,
       }),
       this.plugins.folder(),
     ]);
@@ -345,6 +348,7 @@ export class SessionService implements OnApplicationBootstrap {
         effort: accepted.effort,
         fastMode: accepted.fastMode,
         hooksUrl: hooks?.url ?? null,
+        hookEvents: accepted.hookEvents,
         theme: accepted.theme,
         lockedFolder,
         pluginDir: plugin?.path ?? null,

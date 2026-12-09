@@ -33,6 +33,8 @@ export default defineConfig({
         "src/conversations/database/conversation-copy.repository.spec.ts",
         "src/load/commands/store-load-hours/store-load-hours.command-handler.spec.ts",
         "src/load/database/member-load-hour.repository.spec.ts",
+        "src/skill-uses/commands/append-skill-uses/append-skill-uses.command-handler.spec.ts",
+        "src/skill-uses/database/skill-use.repository.spec.ts",
         "src/sync/adapters/change-feed/change-feed-contract.adapter.spec.ts",
       ],
       perf: ["test/boot-budget.spec.ts"],

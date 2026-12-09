@@ -35,6 +35,7 @@ import { SessionAskDomainService } from "@repo/core/modules/session/domain/servi
 import { SessionEventPayloadDomainService } from "@repo/core/modules/session/domain/services/session-event-payload/session-event-payload.domain-service";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
+import { SkillCallDomainService } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
 import { GetAgentInstructionQueryHandler } from "@repo/core/modules/session/queries/get-agent-instruction/get-agent-instruction.query-handler";
 import { GetSessionScreenQueryHandler } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.query-handler";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
@@ -104,6 +105,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionStatusDomainService,
     SessionEventPayloadDomainService,
     SessionAskDomainService,
+    SkillCallDomainService,
     SessionWriteService,
     SessionEventLogService,
     SessionStatusService,

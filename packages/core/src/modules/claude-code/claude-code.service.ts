@@ -10,11 +10,16 @@ import type {
   ClaudeChoice,
   ClaudeCodeInstallation,
   ClaudeEffort,
+  ClaudeVersionedHookEvent,
   MergedModels,
   OwnSettings,
   PrintRequest,
 } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.types";
-import { CLAUDE_EFFORTS } from "@repo/core/modules/claude-code/adapters/claude-code/claude-models.constants";
+import {
+  CLAUDE_EFFORTS,
+  CLAUDE_HOOK_EVENT_SINCE,
+  CLAUDE_VERSIONED_HOOK_EVENTS,
+} from "@repo/core/modules/claude-code/adapters/claude-code/claude-models.constants";
 import { ModelListService } from "@repo/core/modules/claude-code/services/model-list/model-list.service";
 import { ModelReadingService } from "@repo/core/modules/claude-code/services/model-reading/model-reading.service";
 import { PrintService } from "@repo/core/modules/claude-code/services/print/print.service";
@@ -26,6 +31,7 @@ export type {
   ClaudeCodeInstallation,
   ClaudeEffort,
   ClaudeModel,
+  ClaudeVersionedHookEvent,
   MergedModels,
   PrintRequest,
 } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.types";
@@ -154,6 +160,7 @@ export class ClaudeCodeService {
       }),
       fastMode: choice.fastMode && row?.supportsFastMode === true,
       theme: this.acceptedTheme(last?.listing.own ?? null),
+      hookEvents: this.acceptedHookEvents(installation.version),
     };
   }
 
@@ -163,6 +170,17 @@ export class ClaudeCodeService {
       return null;
     }
     return this.prints.run(installation, request);
+  }
+
+  private acceptedHookEvents(
+    version: string | null,
+  ): ClaudeVersionedHookEvent[] {
+    if (version === null) {
+      return [];
+    }
+    return CLAUDE_VERSIONED_HOOK_EVENTS.filter((event) =>
+      this.modelList.reachesVersion(version, CLAUDE_HOOK_EVENT_SINCE[event]),
+    );
   }
 
   private acceptedTheme(own: OwnSettings | null): string | null {
