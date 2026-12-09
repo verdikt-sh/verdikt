@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796770934807,
+  "lastUpdate": 1796779283364,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -34612,6 +34612,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 627.5700420000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8049496284e696c134df9058bf2e61a50f998888",
+          "message": "feat(server): a failed sign-in says what went wrong without telling who has an account (#252)\n\nCloses #217\n\n## Summary\n\n**Before**: when signing in to a server from Settings fails, the form\nalways says \"Wrong email or password for {server}.\": for an empty field\nit never sent, for a malformed email, and for any other 400 the server\nreturns.\n**After**: an empty field or a malformed email is pointed at under its\nown field, before any call to the server. An unknown account and a wrong\npassword still share one message, so nobody learns who has an account,\nbut that message now says the account has to exist on this server and to\nask an admin for an access link. Any other 400 is logged with its code\nand shown as a generic \"Something went wrong\" message.\n\n## Screenshots\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Wrong password, light | ![Before, wrong password,\nlight](https://github.com/verdikt-sh/verdikt/blob/aa28e934da741472100de17f99750eae1245c1c8/connect-wrong-password-before-light.png?raw=true)\n| ![After, wrong password,\nlight](https://github.com/verdikt-sh/verdikt/blob/aa28e934da741472100de17f99750eae1245c1c8/connect-wrong-password-after-light.png?raw=true)\n|\n| Malformed email, light | ![Before, malformed email,\nlight](https://github.com/verdikt-sh/verdikt/blob/aa28e934da741472100de17f99750eae1245c1c8/connect-malformed-email-before-light.png?raw=true)\n| ![After, malformed email,\nlight](https://github.com/verdikt-sh/verdikt/blob/aa28e934da741472100de17f99750eae1245c1c8/connect-malformed-email-after-light.png?raw=true)\n|\n| Empty password, light | ![Before, empty password,\nlight](https://github.com/verdikt-sh/verdikt/blob/aa28e934da741472100de17f99750eae1245c1c8/connect-empty-password-before-light.png?raw=true)\n| ![After, empty password,\nlight](https://github.com/verdikt-sh/verdikt/blob/aa28e934da741472100de17f99750eae1245c1c8/connect-empty-password-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Wrong password, dark | ![Before, wrong password,\ndark](https://github.com/verdikt-sh/verdikt/blob/aa28e934da741472100de17f99750eae1245c1c8/connect-wrong-password-before-dark.png?raw=true)\n| ![After, wrong password,\ndark](https://github.com/verdikt-sh/verdikt/blob/aa28e934da741472100de17f99750eae1245c1c8/connect-wrong-password-after-dark.png?raw=true)\n|\n| Malformed email, dark | ![Before, malformed email,\ndark](https://github.com/verdikt-sh/verdikt/blob/aa28e934da741472100de17f99750eae1245c1c8/connect-malformed-email-before-dark.png?raw=true)\n| ![After, malformed email,\ndark](https://github.com/verdikt-sh/verdikt/blob/aa28e934da741472100de17f99750eae1245c1c8/connect-malformed-email-after-dark.png?raw=true)\n|\n| Empty password, dark | ![Before, empty password,\ndark](https://github.com/verdikt-sh/verdikt/blob/aa28e934da741472100de17f99750eae1245c1c8/connect-empty-password-before-dark.png?raw=true)\n| ![After, empty password,\ndark](https://github.com/verdikt-sh/verdikt/blob/aa28e934da741472100de17f99750eae1245c1c8/connect-empty-password-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 9 files, ~200 lines, top to bottom.** The tests and the\nplumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`core/…/server-api/server-api.port.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-814b031dc67140e50ec9a00f6521a4d208ff9b177be1b3d4d3d476d9096f917b)**\n| +1 −1 | `SignInRefusal` gains `email-invalid` and `unexpected` |\n| 🟡 |\n**[`core/…/server-api/http-server-api.constants.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-3cccf3cfa3a56396c856cbe46e7dd671961f0760b3726ee9c050a084cd56aac0)**\n| +11 −1 | `INVALID_EMAIL` → email-invalid, 401 → credentials, any other\n400 → unexpected |\n| 🟡 |\n**[`core/…/server-api/http-server-api.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-870e1acc8364b922d28ff255d5cfdf054646fe5e03f14b487f95cd84bd3543e9)**\n| +8 −8 | `answer()` logs an unexpected refusal (procedure, status,\ncode) and returns it as refused |\n| 🟡 |\n**[`core/…/server-answer.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-2fa9334c9aa64a07da7af8b3b9611dc74fc7c7e312ce3df603c9fb32c3dc296f)**\n| +20 −3 | `signInFailure` maps each refusal to its own exception |\n| 🟡 |\n**[`core/…/server/server.exceptions.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-a1af56252bf2f2e4e0a63f015c883954904c2342699c2b3e6754285c545ed632)**\n| +8 −0 | `ServerEmailInvalidException`, `ServerSignInFailedException` |\n| 🟡 |\n**[`core/…/access-link/access-link.service.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-3b4d2989ee2f2caefa73f0a47f18096a0d9ed0628e40b0450685e66bd96b91ad)**\n| +5 −1 | a spent link reads as \"used\" only on a credentials or email\nrefusal |\n| 🟡 |\n**[`web/…/settings/organization.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-b25c02ad411a84dc03e6b64a902f27e6b558b98b220b17897b92380abb53eeda)**\n| +15 −8 | empty email, empty password, malformed email caught before\nthe server, each on its field |\n| 🟡 |\n**[`web/…/settings/components/connect-form.tsx`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-aee270c238265362b235b34df22161212516594449b0aaa4b76dbd8a3cb300a7)**\n| +72 −35 | an error under the email or password field\n(`CredentialField`, `aria-invalid`) |\n| 🟡 |\n**[`web/src/lib/messages.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-0cb1d268e5f0c940ed0caff6c03af5d566c9ebfb1342898ed5577e7fd53c1f3f)**\n| +7 −1 | the hint, `SERVER.EMAIL_INVALID`, `SERVER.SIGN_IN_FAILED` |\n\n<sub>`core/` is `packages/core/src/modules/server/`, `web/` is\n`apps/web/src/` · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 11 files, +232 −9</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`core/…/http-server-api.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-9087202ec956d51ed117165b1418d8a9461fac4509301824df998c6ac875237b)\n| +55 −0 | each sign-in answer maps to its refusal; an unknown 400 is\nlogged and refused as unexpected |\n| 🟡 |\n[`core/…/server-api-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-f1d033e05451067dd17f4ed396326e84e6a4fefb8150ce74e758142207d27e04)\n| +15 −0 | the http adapter and the fake answer a malformed email the\nsame way |\n| 🟡 |\n[`core/…/server-answer.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-7a87021b250e6151d15b81805668718f31ea8fe91f8f46fc779f2a6edcb68928)\n| +16 −0 | each refusal becomes its exception |\n| 🟡 |\n[`core/…/access-link.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-db577318f949c3c6fe3681550eb9c202172edd22eea09d9a0a07fa3627a466a0)\n| +46 −0 | a malformed email means \"used\"; an unexpected refusal stays a\nsign-in failure |\n| 🟡 |\n[`libs/exceptions/exception.codes.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-53b95dbadca25b788dee01370ec9a7fc417b180a04fea2628984475470655e93)\n| +2 −0 | the new codes' statuses |\n| 🟡 |\n[`host/src/rpc/server.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-056868cfe96726177ff0a8c29ba026016f16ff3c2acd03874c3ac916398c9ebe)\n| +6 −0 | the new exceptions cross the RPC with their codes |\n| 🟡 |\n[`apps/server/test/access.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-e8e377024e61d207fb29f7a5fb14dfb1e915263fb065573075a5d6516c261a22)\n| +17 −1 | the real server answers a malformed email with `400\nINVALID_EMAIL` |\n| 🟡 |\n[`web/…/organization.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-1d3e527e6488c21ce6499c918e9d4884be7956edcea2a15dc22fc14e72213c41)\n| +56 −5 | each unfit field is pointed at without calling the server;\nthe generic failure shows |\n| 🟡 |\n[`web/src/lib/messages.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-ab72e022dd7dad312836873a33d763bd63a2e397625b3fae49c7d6a7c7f81aa2)\n| +1 −1 | the new wording |\n| 🟡 |\n[`desktop/e2e/server-connect.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-a3e79bedf436c97381e497cd7ef998611ff06702b25f15b3e34de176c989a1f8)\n| +1 −1 | the hint text |\n| 🟡 |\n[`desktop/e2e/server-live-session.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-999333c12008882173eaec06ea2e242316dfd82c46a00a0218560658421aeadd)\n| +1 −1 | the hint text |\n\n</details>\n\n<details><summary>Plumbing: 9 files, +72 −21</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`server-contract/src/sign-in.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-069d3259f9db9a12e8c8f23050747941dabe7b4df2712a70958906f136a17cba)\n| +2 −0 | `SIGN_IN_INVALID_EMAIL_CODE` |\n| 🟡 |\n[`sdk/src/server.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-6e007e3b3811f17ab2fb4d9e9470fc08ce3fe9c2a71f739fd819844925a30332)\n| +2 −0 | `accountEmailSchema` |\n| 🟡 |\n[`sdk/src/index.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-7defdb66d87b1af98d5f3645f0da5fec53479a6f59a38af6fd2c9b619dd5f58c)\n| +1 −0 | its export |\n| 🟡 |\n[`sdk/src/exception-codes.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-3e0eef520c8bb6881edda34eb56886447dc4f96c6beb7027368701e0de1f873b)\n| +2 −0 | the two codes in the contract |\n| 🟡 |\n[`libs/exceptions/exception.codes.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-2defa542453cf849bf40e3ee4777c98426bb0eb52a36f6e8869cec88023e5bf3)\n| +4 −0 | the two codes with their statuses |\n| 🟡 |\n[`core/…/fake-server-api.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-bc8cfda77f83b3e79eed7e9869b447d91debd4e538fe57e54b2da44125b299e4)\n| +8 −8 | the fake refuses a malformed email like the server |\n| 🟡 |\n[`core/…/fake-server-api.schema.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-11d38b205d2045cc15557a501d7cd315a437e5c7f0b97c481228e462c274c0e9)\n| +9 −0 | `signInRefusalOf` |\n| 🟡 |\n[`test-utils/contract-server.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-023b748f6ab2ba4d87aa5158968bf7bf3ce78b2b90bded3c4d2ccda9151edbd5)\n| +23 −12 | the contract server answers each refusal |\n| 🟡 |\n[`web/src/lib/page-messages.ts`](https://github.com/verdikt-sh/verdikt/pull/252/files#diff-1597f559adb75e507ef7f912d73bd840ce3afd14c68dcb434f1f3356efb459ba)\n| +2 −0 | `CONNECT.PASSWORD_REQUIRED` |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| Sign-in refusal (`server-api.port.ts`) | `\"credentials\"` |\n`\"credentials\" \\| \"email-invalid\" \\| \"unexpected\"` |\n| Sign-in failure (`server-answer.domain-service.ts`) | every refusal\nbut busy → `ServerSignInRefusedException` | credentials →\n`SignInRefused`, email-invalid → `ServerEmailInvalidException`\n(`SERVER.EMAIL_INVALID`, 400), unexpected →\n`ServerSignInFailedException` (`SERVER.SIGN_IN_FAILED`, 502) |\n\n## Technical decisions\n\n- **An unknown account and a wrong password keep one message**, with the\nhint the issue suggests. *Set aside*: two messages, which would tell\nanyone who has an account on the server.\n- **Two new exception codes in the sdk contract**:\n`SERVER.EMAIL_INVALID` (400) and `SERVER.SIGN_IN_FAILED` (502). *Set\naside*: reusing `SERVER.UNREACHABLE` for an unknown 400, which would\ntell the user the server is down when it answered.\n- **An unknown 400 on sign-in is a refusal with the reason\n`unexpected`**: `answer()` logs it with the existing warn (procedure,\nstatus, code), then the form shows a generic message at form level. *Set\naside*: an optional \"log me\" flag on the refusal rule, refused by the\nabsence-is-null lint.\n- **401 stays `credentials` whatever its code**: better-auth answers\n`INVALID_EMAIL_OR_PASSWORD`, and any 401 on sign-in means the\ncredentials did not pass.\n- **The form checks the email with the server's own rule**:\n`accountEmailSchema = z.email()` in the sdk, the same rule better-auth\napplies; the fake adapter uses `signInRequestSchema.shape.email` of\nserver-contract. *Set aside*: a hand-written regex in the web app, which\ncould drift from the server.\n- **An empty email reuses `SERVER.EMAIL_REQUIRED`** (\"Enter your\nemail.\"), already used by the access-link form; an empty password gets a\nnew page code `CONNECT.PASSWORD_REQUIRED`, since no code for it existed.\n- **The server's `INVALID_EMAIL` code is a server-contract constant**\n(`SIGN_IN_INVALID_EMAIL_CODE`), pinned by the server's own e2e so a\nbetter-auth upgrade that renames it fails there.\n- **Access link**: when a spent link falls back to signing in, a\ncredentials or malformed-email refusal still means \"this link is used\";\na `ServerSignInFailedException` propagates as itself, so an unexpected\nanswer is not shown as a used link.\n- **The desktop e2e that typed a malformed email against the live server\nis dropped**: the form now catches it first, so it no longer reached the\nserver; the server e2e and the web spec cover the two halves.\n- **Constants moved from the http adapter to its constants file**, to\nkeep the adapter under the 500-line guard.\n- **Every place reached is covered**: the http adapter, the fake and the\ncontract server (contract spec), the domain service, access-link, the\nhost RPC router, the real server (`access.e2e`), the web form and\nmessages, and the two desktop e2e specs. `server.service.ts` throws what\n`signInFailure` returns and needs no change; no other caller reads\n`SignInRefusal`.\n\n## Checklist\n\n- [x] `pnpm check` passes; server integration `access.e2e` (35 tests)\nand the desktop e2e `server-connect` and `server-live-session` (7 tests)\npass.\n- [x] The docs this change makes wrong are updated: none. The\n`context-reviewer` found no glossary term or ADR to change.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-09T02:00:51+01:00",
+          "tree_id": "671029a5dfde523b4eb198cac0b3108a40adf132",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/8049496284e696c134df9058bf2e61a50f998888"
+        },
+        "date": 1796779281968,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20926,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267815,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 15.20000000006985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 71,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 616.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 396.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 5,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 88,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 76,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 469.8999999999651,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 51,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.482167000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3006.797333,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 66,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 375.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 232.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 248.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 42.73291699999936,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 7.306,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.2524999999999977,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.5805830000000185,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.4017499999999927,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.45795899999998824,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 8.642584,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2734169999999949,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7182090000000017,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.210708000000011,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8360420000000204,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 3.4992909999999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9926669999999831,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.4513330000000053,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.2958329999999876,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.9242089999999905,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.6388330000000053,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.5316249999999911,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3328329999999937,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 53.983667000000025,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 141.69999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 7,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 76,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 536.8999999999651,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 363.5999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 35,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 37.89999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 47,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 215.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.261549999999999,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 289.611328125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 4.099999999976717,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 2.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 40.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 360,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 456,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 460.8223169999999,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
