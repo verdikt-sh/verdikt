@@ -18,11 +18,16 @@ import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   bootTaskCreation,
   firstSessionOf,
+  pickUpATask,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
+
+function id(index: number): string {
+  return `0190a3c2-7b1e-7c00-8000-00000000000${String(index)}`;
+}
 
 describe("TaskService", () => {
   let bed: TaskCreationBed;
@@ -100,6 +105,55 @@ describe("TaskService", () => {
     await expect(
       tasks.stateOf("0190a3c2-7b1e-7c00-8000-0000000000ff"),
     ).resolves.toBe("on");
+  });
+
+  it("reads the state of a task I picked up, and reads it off once put down", async () => {
+    const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
+    await pickUpATask(bed, { taskId: TASK_ID, repoId: repo.id });
+    const tasks = bed.module.get(TaskService);
+
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
+    await tasks.turnOff(TASK_ID);
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("off");
+    await tasks.turnOn(TASK_ID);
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
+    await tasks.putDown(TASK_ID);
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("off");
+  });
+
+  it("reads a task I picked up as off once its member task has ended", async () => {
+    const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
+    await pickUpATask(bed, { taskId: TASK_ID, repoId: repo.id });
+    const tasks = bed.module.get(TaskService);
+
+    await tasks.followMemberTask(TASK_ID, "gone");
+
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("off");
+  });
+
+  it("lists the tasks that are on: mine not archived, and those I picked up that are on, not put down and not ended", async () => {
+    const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
+    for (const index of [1, 2, 3]) {
+      await bed.commands.execute(
+        new CreateTaskCommand({
+          id: id(index),
+          prompt: `My task ${String(index)}`,
+          repoId: repo.id,
+          session: firstSessionOf(id(index)),
+        }),
+      );
+    }
+    for (const index of [4, 5, 6, 7]) {
+      await pickUpATask(bed, { taskId: id(index), repoId: repo.id });
+    }
+    const tasks = bed.module.get(TaskService);
+    await tasks.turnOff(id(2));
+    await tasks.archive(id(3), { documents: null });
+    await tasks.turnOff(id(5));
+    await tasks.putDown(id(6));
+    await tasks.followMemberTask(id(7), "archived");
+
+    await expect(tasks.turnedOnIds()).resolves.toEqual([id(1), id(4)]);
   });
 
   it("reads an archived task as off, whatever it was before", async () => {

@@ -1,4 +1,7 @@
-import { PickedUpTaskAggregate } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
+import {
+  PickedUpTaskAggregate,
+  type PickedUpTaskProps,
+} from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
 import { describe, expect, it } from "vitest";
 
 const AT = new Date("2026-11-20T10:00:00.000Z");
@@ -18,6 +21,26 @@ function pickedUp(): PickedUpTaskAggregate {
 }
 
 const LATER = new Date("2026-11-21T10:00:00.000Z");
+
+function stored(props: Partial<PickedUpTaskProps>): PickedUpTaskAggregate {
+  return new PickedUpTaskAggregate({
+    id: "0193f5a0-7c1e-7a00-8000-000000000001",
+    props: {
+      orgId: "org-1",
+      memberId: "member-grace",
+      memberName: "Grace",
+      title: "Fix the login",
+      repoName: "platform",
+      taskFolder: null,
+      memberTaskState: "on",
+      putDownAt: null,
+      state: "on",
+      ...props,
+    },
+    createdAt: AT,
+    updatedAt: AT,
+  });
+}
 
 describe("PickedUpTaskAggregate", () => {
   it("picks up a member task under the id the member gave it", () => {
@@ -132,5 +155,91 @@ describe("PickedUpTaskAggregate", () => {
     expect(task.hasEnded()).toBe(true);
     task.followMemberTask("on");
     expect(task.hasEnded()).toBe(false);
+  });
+
+  it("is picked up turned on", () => {
+    const task = pickedUp();
+
+    expect(task.state).toBe("on");
+    expect(task.storedState).toBe("on");
+  });
+
+  it("reads off while put down or ended, whatever state it stored", () => {
+    expect(stored({}).state).toBe("on");
+    expect(stored({ putDownAt: LATER }).state).toBe("off");
+    expect(stored({ memberTaskState: "archived" }).state).toBe("off");
+    expect(stored({ memberTaskState: "gone" }).state).toBe("off");
+    expect(stored({ memberTaskState: "gone" }).storedState).toBe("on");
+  });
+
+  it("stays off once its member restores a task it stored off", () => {
+    const task = stored({ memberTaskState: "archived", state: "off" });
+
+    task.followMemberTask("on");
+
+    expect(task.state).toBe("off");
+  });
+
+  it("turns off and on again, and says when the turn changed nothing", () => {
+    const task = pickedUp();
+
+    expect(task.turn("on", LATER)).toBe(false);
+    expect(task.turn("off", LATER)).toBe(true);
+    expect(task.state).toBe("off");
+    expect(task.turn("off", LATER)).toBe(false);
+    expect(task.turn("on", LATER)).toBe(true);
+    expect(task.state).toBe("on");
+  });
+
+  it("refuses a turn once put down", () => {
+    const task = pickedUp();
+    task.putDown(LATER);
+
+    expect(task.turn("on", LATER)).toBe(false);
+    expect(task.state).toBe("off");
+  });
+
+  it("refuses a turn once its member task has ended", () => {
+    const task = pickedUp();
+    task.followMemberTask("archived");
+
+    expect(task.turn("on", LATER)).toBe(false);
+    expect(task.state).toBe("off");
+  });
+  it("turns off once put down, and on again once picked up again", () => {
+    const task = pickedUp();
+
+    task.putDown(LATER);
+    expect(task.state).toBe("off");
+
+    task.pickUpAgain({
+      title: "Fix the login",
+      memberName: "Grace",
+      taskFolder: null,
+      memberTaskState: "on",
+    });
+    expect(task.state).toBe("on");
+  });
+
+  it("turns off once its member task ends, and stays off if they restore it", () => {
+    for (const ending of ["archived", "gone"] as const) {
+      const task = pickedUp();
+
+      task.followMemberTask(ending);
+      expect(task.state).toBe("off");
+
+      task.followMemberTask("on");
+      expect(task.state).toBe("off");
+    }
+  });
+
+  it("keeps its own state when its member turns their task off or on", () => {
+    const task = pickedUp();
+
+    task.followMemberTask("off");
+    expect(task.state).toBe("on");
+    task.turn("off", LATER);
+    task.followMemberTask("on");
+    expect(task.state).toBe("off");
   });
 });

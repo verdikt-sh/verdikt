@@ -18,7 +18,14 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from "@testing-library/react";
 import {
   afterAll,
   afterEach,
@@ -26,6 +33,7 @@ import {
   beforeEach,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 
@@ -36,6 +44,7 @@ import {
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TaskViewContainer } from "~/features/task-view/task-view.container";
+import { useTaskRunningActions } from "~/hooks/use-task-running";
 import { readDocumentView } from "~/lib/document-view-storage";
 import { scriptRunQuery, taskListQuery } from "~/lib/host-queries";
 import {
@@ -852,7 +861,7 @@ it.each([
   },
 );
 
-it("offers neither to rename, archive nor turn on a picked up task, which keeps its member's title", async () => {
+it("offers neither to rename nor archive a picked up task, which keeps its member's title", async () => {
   openView({
     tasks: [
       task(READY, {
@@ -865,9 +874,6 @@ it("offers neither to rename, archive nor turn on a picked up task, which keeps 
   expect(heading).toHaveTextContent("Fix the login");
   expect(
     within(heading).queryByRole("button", { name: "Fix the login" }),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: /^Turn/ }),
   ).not.toBeInTheDocument();
   const menu = await openMenu();
   expect(
@@ -980,26 +986,108 @@ it("says a picked up task with a session on is on, as a task of mine does, and t
     taskId: TASK_ID,
     state: "off",
   });
-  expect(main).toHaveTextContent(`Branch ${BRANCH}Off`);
-  expect(
-    screen.queryByRole("button", { name: /^Turn/ }),
-  ).not.toBeInTheDocument();
+  expect(main).toHaveTextContent(`Branch ${BRANCH}OffTurn on`);
 });
 
-it("says a picked up task with no session on is off, and offers no Turn on, which its member owns", async () => {
+const PICKED_UP = {
+  pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+} as const;
+
+it("says a picked up task turned off is off, offers to turn it on, and says a new session turns it back on", async () => {
   openView({
     tasks: [
       task(READY, {
-        pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
+        ...PICKED_UP,
+        state: "off",
         sessions: [{ ...PICKED_UP_SESSION, state: "off" }],
       }),
     ],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
+  expect(await turnButton("Turn on")).toBeInTheDocument();
+  expect(main).toHaveTextContent(`Branch ${BRANCH}OffTurn on`);
+  expect(
+    screen.getByText("A new session turns the task back on."),
+  ).toBeInTheDocument();
+});
+
+it("turns a picked up task on and stays on its page once the host answered", async () => {
+  const answer = Promise.withResolvers<null>();
+  host.turn.mockReturnValue(answer.promise);
+  const queryClient = openView({
+    tasks: [task(READY, { ...PICKED_UP, state: "off" })],
+  });
+
+  fireEvent.click(await turnButton("Turn on"));
+  await vi.waitFor(() => {
+    expect(host.turn).toHaveBeenCalledExactlyOnceWith({
+      taskId: TASK_ID,
+      state: "on",
+    });
+  });
+
+  expect(router.state.location.pathname).toBe(VIEW_PATH);
+  answer.resolve(null);
+  await vi.waitFor(() => {
+    expect(queryClient.isMutating()).toBe(0);
+  });
+
+  expect(screen.queryByText("Work route")).not.toBeInTheDocument();
+  expect(router.state.location.pathname).toBe(VIEW_PATH);
+});
+
+it("greys Turn on out on a picked up task when Claude Code is missing", async () => {
+  host.find.mockResolvedValue({ installation: null });
+  openView({ tasks: [task(READY, { ...PICKED_UP, state: "off" })] });
+
+  const button = await turnButton("Turn on");
+  await vi.waitFor(() => {
+    expect(button).toHaveAttribute("aria-disabled", "true");
+  });
+  fireEvent.click(button);
+
+  expect(host.turn).not.toHaveBeenCalled();
+});
+
+it("says a picked up task whose scripts stopped is paused, and offers to resume it", async () => {
+  const { result } = renderHook(() => useTaskRunningActions());
+  act(() => {
+    result.current.apply([{ taskId: TASK_ID, running: "stopped" }]);
+  });
+  onTestFinished(() => {
+    act(() => {
+      result.current.apply([{ taskId: TASK_ID, running: "running" }]);
+    });
+  });
+  openView({ tasks: [task(READY, PICKED_UP)] });
+
+  const main = await screen.findByRole("main", { name: "Task" });
+  expect(
+    await screen.findByRole("button", { name: "Resume" }),
+  ).toBeInTheDocument();
+  expect(main).toHaveTextContent(`Branch ${BRANCH}PausedResume`);
+});
+
+it("says a picked up task whose member archived it is off, with no turn, and says why", async () => {
+  openView({
+    tasks: [
+      task(READY, {
+        pickedUp: { memberName: "Léa Moreau", memberTaskState: "archived" },
+        state: "off",
+      }),
+    ],
+  });
+
+  const main = await screen.findByRole("main", { name: "Task" });
+  expect(
+    await within(main).findByText(
+      "Léa Moreau archived this task. Its sessions stay readable, but no new one can start.",
+    ),
+  ).toBeInTheDocument();
   expect(main).toHaveTextContent(`Branch ${BRANCH}Off`);
   expect(
-    screen.queryByRole("button", { name: /^Turn/ }),
+    screen.queryByRole("button", { name: /^(Turn|Resume)/ }),
   ).not.toBeInTheDocument();
 });
 

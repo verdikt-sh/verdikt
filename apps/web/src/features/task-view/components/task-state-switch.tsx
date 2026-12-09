@@ -15,7 +15,7 @@ export type TaskReading = "on" | "ready" | "paused" | "off";
 type TaskStateSwitchProps = {
   reading: TaskReading;
   disabledReason: string | null;
-  turns: "on-and-off" | "off-only";
+  turns: "on-and-off" | "none";
   onTurn: (state: TaskState) => void;
 };
 
@@ -36,10 +36,7 @@ const TURNS_ON_HINTS: Record<keyof typeof TURNS_ON, string> = {
   off: "Run launch, then resume",
 };
 
-const TURNS_OFF_HINTS: Record<TaskStateSwitchProps["turns"], string> = {
-  "on-and-off": "Stop its sessions and run teardown",
-  "off-only": "Stop its sessions",
-};
+const TURN_OFF_HINT = "Stop its sessions and run teardown";
 
 export function readingOf({
   state,
@@ -78,7 +75,7 @@ export function TaskStateSwitch({
         <TaskStateDot state={reading === "on" ? "on" : "off"} />
         {LABELS[reading]}
       </span>
-      {(on || turns === "on-and-off") && (
+      {turns === "on-and-off" && (
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -96,7 +93,7 @@ export function TaskStateSwitch({
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            {blocked ?? (on ? TURNS_OFF_HINTS[turns] : TURNS_ON_HINTS[reading])}
+            {blocked ?? (on ? TURN_OFF_HINT : TURNS_ON_HINTS[reading])}
           </TooltipContent>
         </Tooltip>
       )}

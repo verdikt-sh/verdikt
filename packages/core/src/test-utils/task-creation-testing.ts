@@ -46,6 +46,10 @@ import { SHELL_ENVIRONMENT_PORT } from "@repo/core/modules/shell-environment/ada
 import type { CreateTaskSession } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
+import {
+  type TaskResponseDto,
+  TaskService,
+} from "@repo/core/modules/task/task.service";
 import { InMemoryLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/in-memory-locked-copies-disk.adapter";
 import { LOCKED_COPIES_DISK_PORT } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
 import { NodeLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/node-locked-copies-disk.adapter";
@@ -311,6 +315,23 @@ export function storedTaskTitleOf(prompt: string): string {
 
 export function firstSessionIdOf(taskId: string): string {
   return `${taskId.slice(0, 19)}9${taskId.slice(20)}`;
+}
+
+export function pickUpATask(
+  bed: TaskCreationBed,
+  { taskId, repoId }: { taskId: string; repoId: string },
+): Promise<TaskResponseDto> {
+  return bed.module.get(TaskService).pickUp({
+    taskId,
+    repoId,
+    orgId: "org-1",
+    memberId: "member-grace",
+    memberName: "Grace",
+    title: "Their task",
+    taskFolder: null,
+    memberTaskState: "on",
+    lockedCopies: () => Promise.resolve(null),
+  });
 }
 
 export function firstSessionOf(

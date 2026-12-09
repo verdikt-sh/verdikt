@@ -520,6 +520,44 @@ describe("DatabaseMigrator", () => {
       ).resolves.toEqual([{ cursor: 0 }]);
     });
 
+    it("gives the picked-up tasks a state of their own, on unless put down or ended", async () => {
+      const beforeTheState = Object.fromEntries(
+        Object.entries(sqliteMigrations).filter(
+          ([name]) => name < "0051-add-picked-up-task-state",
+        ),
+      );
+      await new DatabaseMigrator(db, beforeTheState).migrateToLatest();
+      await sql`insert into picked_up_task (task_id, org_id, member_id, member_name, title, repo_name, member_task_state, put_down_at, created_at) values
+        ('task-on', 'org-1', 'member-1', 'Grace', 'Ship the sync', 'platform', 'on', null, '2026-11-20T10:00:00.000Z'),
+        ('task-member-off', 'org-1', 'member-1', 'Grace', 'Ship the sync', 'platform', 'off', null, '2026-11-20T10:00:00.000Z'),
+        ('task-put-down', 'org-1', 'member-1', 'Grace', 'Ship the sync', 'platform', 'on', '2026-11-21T10:00:00.000Z', '2026-11-20T10:00:00.000Z'),
+        ('task-archived', 'org-1', 'member-1', 'Grace', 'Ship the sync', 'platform', 'archived', null, '2026-11-20T10:00:00.000Z'),
+        ('task-gone', 'org-1', 'member-1', 'Grace', 'Ship the sync', 'platform', 'gone', null, '2026-11-20T10:00:00.000Z')`.execute(
+        db,
+      );
+
+      await expect(
+        new DatabaseMigrator(db, sqliteMigrations).migrateToLatest(),
+      ).resolves.toEqual([
+        "0051-add-picked-up-task-state",
+        "0052-turn-off-put-down-and-ended-picked-up-tasks",
+      ]);
+
+      await expect(
+        db
+          .selectFrom("picked_up_task")
+          .select(["task_id", "state"])
+          .orderBy("task_id")
+          .execute(),
+      ).resolves.toEqual([
+        { task_id: "task-archived", state: "off" },
+        { task_id: "task-gone", state: "off" },
+        { task_id: "task-member-off", state: "on" },
+        { task_id: "task-on", state: "on" },
+        { task_id: "task-put-down", state: "off" },
+      ]);
+    });
+
     it("creates the index of member document copies as a STRICT table keyed by task and path", async () => {
       await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
 

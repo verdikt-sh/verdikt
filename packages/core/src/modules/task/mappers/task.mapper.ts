@@ -108,7 +108,7 @@ export class TaskMapper implements PersistenceMapper<TaskAggregate, TaskTable> {
       sessions: this.sessionsOf(sessions),
       repoName: task.repoName,
       branch: worktree.branch,
-      state: task.hasEnded() ? "off" : "on",
+      state: task.state,
       worktree: this.worktreeOf(worktree),
       pickedUp: {
         memberName: task.memberName,

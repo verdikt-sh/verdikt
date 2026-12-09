@@ -9,7 +9,13 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
+import { ofType } from "@nestjs/cqrs";
+import { ProcessService } from "@repo/core/modules/process/process.service";
+import { CoreScriptModule } from "@repo/core/modules/script/script.module";
+import type { ScriptName } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { TaskRelaunchAskedEvent } from "@repo/core/modules/task/domain/task/task-relaunch-asked.event";
+import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import {
   type TaskResponseDto,
   TaskService,
@@ -18,12 +24,18 @@ import { PickUpMemberTaskCommand } from "@repo/core/modules/team/commands/pick-u
 import { PutDownMemberTaskCommand } from "@repo/core/modules/team/commands/put-down-member-task/put-down-member-task.command";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
+  type FakeScripts,
+  fakeScriptsOf,
+  settledScript,
+} from "@repo/core/test-utils/script-testing";
+import {
   fakeLockedCopiesDiskOf,
   realDisks,
 } from "@repo/core/test-utils/task-creation-testing";
 import {
   bootTeam,
   connectTeam,
+  listedTasks,
   pullTheirs,
   shelveTheirDocument,
   startTheirSession,
@@ -32,10 +44,15 @@ import {
   theirDocument,
   theirTask,
   theirTaskId,
+  turnTheirTask,
 } from "@repo/core/test-utils/team-testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const PLAN = "# Their plan\n\nShip the sync.\n";
+
+const LAUNCH = "#!/bin/sh\npnpm dev &\n";
+
+const TEARDOWN = "#!/bin/sh\ndocker compose down\n";
 
 const READ_ONLY = 0o444;
 
@@ -89,6 +106,53 @@ describe("PickUpMemberTaskCommand", () => {
   ) {
     const repo = await bed.addRepo({ root, originUrl });
     return repo.id;
+  }
+
+  async function bootedWithScripts(): Promise<FakeScripts> {
+    directory = await realpath(
+      await mkdtemp(join(tmpdir(), "verdikt-pick-up-")),
+    );
+    bed = await bootTeam({ directory, imports: [CoreScriptModule] });
+    await connectTeam(bed);
+    return fakeScriptsOf(bed.module);
+  }
+
+  function settled(
+    script: ScriptName,
+    statuses: string[],
+  ): ReturnType<typeof settledScript> {
+    return settledScript(bed.module, {
+      taskId: theirTaskId(1),
+      script,
+      statuses,
+    });
+  }
+
+  async function pickedUpWithScripts(
+    scripts: FakeScripts,
+  ): Promise<{ worktree: string; repoId: string }> {
+    const repoId = await repoIdOf();
+    await pullTheirs(bed, { tasks: [theirTask(1)] });
+    const task = await pickUp(bed, { repoId });
+    const worktree = task.worktree.path ?? "";
+    await settled("launch", ["absent"]);
+    scripts.scripts.write(`${worktree}/.verdikt/launch.sh`, LAUNCH);
+    scripts.scripts.write(`${worktree}/.verdikt/teardown.sh`, TEARDOWN);
+    return { worktree, repoId };
+  }
+
+  async function stateListed(): Promise<string | undefined> {
+    const tasks = await listedTasks(bed);
+    return tasks.find(({ id }) => id === theirTaskId(1))?.state;
+  }
+
+  async function sessionsOf() {
+    const sessions = await bed.module
+      .get(SessionService)
+      .forTasks([theirTaskId(1)]);
+    return sessions
+      .get(theirTaskId(1))
+      ?.map(({ id, state }) => ({ id, state }));
   }
 
   it("lists their task under its own id, picked up from them, with a worktree that copies the documents of its task folder", async () => {
@@ -394,32 +458,97 @@ describe("PickUpMemberTaskCommand", () => {
     expect(fakeLockedCopiesDiskOf(bed.module).writes).toHaveLength(written);
   });
 
-  it("turns off every session of a task I picked up when I turn it off, and still refuses to turn it on", async () => {
-    await booted();
-    const repoId = await repoIdOf();
-    await pullTheirs(bed, { tasks: [theirTask(1)] });
-    await pickUp(bed, { repoId });
-    await startTheirSession(bed);
-    const sessionsOf = async () => {
-      const sessions = await bed.module
-        .get(SessionService)
-        .forTasks([theirTaskId(1)]);
-      return sessions
-        .get(theirTaskId(1))
-        ?.map(({ id, state }) => ({ id, state }));
-    };
-    await expect(sessionsOf()).resolves.toEqual([
-      { id: THEIR_SESSION, state: "on" },
-    ]);
+  describe("turned off and on like a task of mine", () => {
+    it("turns off its sessions, stops the processes of its worktree and asks teardown, and lists it off", async () => {
+      const scripts = await bootedWithScripts();
+      const { worktree } = await pickedUpWithScripts(scripts);
+      await startTheirSession(bed);
+      const shell = await bed.module.get(ProcessService).start({
+        owner: { kind: "worktree", id: theirTaskId(1) },
+        command: "zsh",
+        args: ["-l"],
+        cwd: worktree,
+      });
 
-    await bed.module.get(TaskService).turnOff(theirTaskId(1));
+      await turnTheirTask(bed, { state: "off" });
+      const asked = await settled("teardown", ["waiting"]);
 
-    await expect(sessionsOf()).resolves.toEqual([
-      { id: THEIR_SESSION, state: "off" },
-    ]);
-    await expect(
-      bed.module.get(TaskService).turnOn(theirTaskId(1)),
-    ).rejects.toThrow(/no task has this id/u);
+      await expect(shell.exited).resolves.toMatchObject({ signal: "SIGTERM" });
+      expect(asked.state.question).toMatchObject({ content: TEARDOWN });
+      await expect(sessionsOf()).resolves.toEqual([
+        { id: THEIR_SESSION, state: "off" },
+      ]);
+      await expect(stateListed()).resolves.toBe("off");
+      await expect(
+        bed.module.get(TaskService).stateOf(theirTaskId(1)),
+      ).resolves.toBe("off");
+    });
+
+    it("asks launch again when turned back on, and lists it on", async () => {
+      const scripts = await bootedWithScripts();
+      await pickedUpWithScripts(scripts);
+      await turnTheirTask(bed, { state: "off" });
+      await settled("teardown", ["waiting"]);
+
+      await turnTheirTask(bed, { state: "on" });
+      const asked = await settled("launch", ["waiting"]);
+
+      expect(asked.state.question).toMatchObject({ content: LAUNCH });
+      await expect(stateListed()).resolves.toBe("on");
+    });
+
+    it("asks a relaunch when turned on while on, so stopped scripts run again", async () => {
+      await bootedWithScripts();
+      const repoId = await repoIdOf();
+      await pullTheirs(bed, { tasks: [theirTask(1)] });
+      await pickUp(bed, { repoId });
+      const asked: string[] = [];
+      bed.events
+        .pipe(ofType(TaskRelaunchAskedEvent))
+        .subscribe(({ taskId }) => asked.push(taskId));
+
+      await turnTheirTask(bed, { state: "on" });
+
+      expect(asked).toEqual([theirTaskId(1)]);
+      await expect(stateListed()).resolves.toBe("on");
+    });
+
+    it("turns on and asks launch again when picked up again after I put it down", async () => {
+      const scripts = await bootedWithScripts();
+      const { repoId } = await pickedUpWithScripts(scripts);
+      await bed.commands.execute(
+        new PutDownMemberTaskCommand({ taskId: theirTaskId(1) }),
+      );
+      await settled("teardown", ["waiting"]);
+
+      await pickUp(bed, { repoId });
+      const asked = await settled("launch", ["waiting"]);
+
+      expect(asked.state.question).toMatchObject({ content: LAUNCH });
+      await expect(stateListed()).resolves.toBe("on");
+    });
+
+    it("turns nothing and runs no script once put down", async () => {
+      const scripts = await bootedWithScripts();
+      await pickedUpWithScripts(scripts);
+      await bed.commands.execute(
+        new PutDownMemberTaskCommand({ taskId: theirTaskId(1) }),
+      );
+      const turns: string[] = [];
+      bed.events
+        .pipe(ofType(TaskStateChangedEvent, TaskRelaunchAskedEvent))
+        .subscribe(({ taskId }) => turns.push(taskId));
+      const spawned = scripts.processes.spawned.length;
+
+      await turnTheirTask(bed, { state: "off" });
+      await turnTheirTask(bed, { state: "on" });
+
+      expect(turns).toEqual([]);
+      expect(scripts.processes.spawned).toHaveLength(spawned);
+      await expect(
+        bed.module.get(TaskService).stateOf(theirTaskId(1)),
+      ).resolves.toBe("off");
+    });
   });
 
   it("puts the read only copies in the task folder of the worktree before it is ready", async () => {
