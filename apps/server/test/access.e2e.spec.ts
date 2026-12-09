@@ -3,7 +3,10 @@ import { isContractProcedure } from "@orpc/contract";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import type { AccessMeta } from "@repo/server-contract/access";
 import { serverContract } from "@repo/server-contract/index";
-import { SIGN_IN_REFUSED_CODE } from "@repo/server-contract/sign-in";
+import {
+  SIGN_IN_INVALID_EMAIL_CODE,
+  SIGN_IN_REFUSED_CODE,
+} from "@repo/server-contract/sign-in";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -242,6 +245,19 @@ describe("who may call what on the server", () => {
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toMatchObject({
       code: SIGN_IN_REFUSED_CODE,
+    });
+  });
+
+  it("refuses a malformed email with 400 INVALID_EMAIL", async () => {
+    const response = await signIn({
+      baseUrl,
+      email: "not-an-email",
+      password: PASSWORD,
+    });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      code: SIGN_IN_INVALID_EMAIL_CODE,
     });
   });
 

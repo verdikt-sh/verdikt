@@ -22,6 +22,7 @@ import {
   ServerEmailRequiredException,
   ServerEmailTakenException,
   ServerKeychainUnavailableException,
+  ServerSignInFailedException,
   ServerTooManyAttemptsException,
   ServerUnreachableException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
@@ -498,6 +499,51 @@ describe("AccessLinkService", () => {
     ).rejects.toThrow(ServerAccessLinkSpentException);
 
     await expect(links.current()).resolves.toMatchObject({ state: "used" });
+  });
+
+  it("says a spent link is used when the email typed to sign in with is malformed", async () => {
+    open("invitation");
+    await links.current();
+    await api.acceptAccessLink(SERVER, {
+      token: "invitation",
+      email: "sam@northwind.dev",
+      password: PASSWORD,
+      deviceName: "MacBook Pro",
+      appVersion: "0.1.0",
+      name: null,
+    });
+
+    await expect(
+      links.accept({ email: "sam", password: PASSWORD, name: null }),
+    ).rejects.toThrow(ServerAccessLinkSpentException);
+
+    await expect(links.current()).resolves.toMatchObject({ state: "used" });
+  });
+
+  it("says the sign-in failed, not that a spent link is used, when the server refuses it for a reason the app does not know", async () => {
+    open("invitation");
+    await links.current();
+    await api.acceptAccessLink(SERVER, {
+      token: "invitation",
+      email: "sam@northwind.dev",
+      password: PASSWORD,
+      deviceName: "MacBook Pro",
+      appVersion: "0.1.0",
+      name: null,
+    });
+    vi.spyOn(api, "signIn").mockResolvedValue({
+      ok: false,
+      failure: "refused",
+      reason: "bad-request",
+    });
+
+    await expect(
+      links.accept({
+        email: "sam@northwind.dev",
+        password: PASSWORD,
+        name: null,
+      }),
+    ).rejects.toThrow(ServerSignInFailedException);
   });
 
   it("replaces the session of this device when a link is accepted while connected", async () => {

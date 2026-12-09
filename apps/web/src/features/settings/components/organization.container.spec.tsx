@@ -198,6 +198,28 @@ it("connects, then shows the connected view", async () => {
   });
 });
 
+it("accepts an email pasted with a space after it, and sends it without the space", async () => {
+  host.connect.mockImplementation(() => {
+    host.get.mockResolvedValue({ connection: CONNECTION });
+    return Promise.resolve(null);
+  });
+  renderOrganization();
+
+  await connectWith({
+    server: "verdikt.northwind.dev",
+    email: "alex@northwind.dev ",
+  });
+
+  await waitFor(() => {
+    expect(host.connect).toHaveBeenCalledExactlyOnceWith({
+      server: "verdikt.northwind.dev",
+      email: "alex@northwind.dev",
+      password: "correct-horse",
+    });
+  });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
 it.each([
   {
     code: "SERVER.UNREACHABLE",
@@ -222,7 +244,17 @@ it.each([
   {
     code: "SERVER.SIGN_IN_REFUSED",
     field: "Email",
+    text: "Wrong email or password for verdikt.northwind.dev. Your account has to exist on this server: if you have none, ask an admin for an access link.",
+  },
+  {
+    code: "SERVER.SIGN_IN_REFUSED",
+    field: "Password",
     text: "Wrong email or password for verdikt.northwind.dev.",
+  },
+  {
+    code: "SERVER.EMAIL_INVALID",
+    field: "Email",
+    text: "This is not a valid email address.",
   },
 ])(
   "says $code under $field, with the host the user typed",
@@ -290,16 +322,57 @@ it("asks for the address, without calling the server, when Server is empty", asy
   expect(screen.getByRole("button", { name: /^Connect/ })).toBeEnabled();
 });
 
-it("says the sign-in is wrong, without calling the server, when the password is empty", async () => {
+it.each([
+  {
+    fault: "an empty email",
+    values: { email: "  " },
+    field: "Email",
+    other: "Password",
+    text: "Enter your email.",
+  },
+  {
+    fault: "an empty password",
+    values: { password: "" },
+    field: "Password",
+    other: "Email",
+    text: "Enter your password.",
+  },
+  {
+    fault: "an email without a domain",
+    values: { email: "alex@northwind" },
+    field: "Email",
+    other: "Password",
+    text: "This is not a valid email address.",
+  },
+])(
+  "points at $fault, without calling the server",
+  async ({ values, field, other, text }) => {
+    renderOrganization();
+
+    await connectWith({ server: "verdikt.northwind.dev", ...values });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(screen.getByLabelText(field)).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByLabelText(other)).not.toHaveAttribute("aria-invalid");
+    expect(host.connect).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /^Connect/ })).toBeEnabled();
+  },
+);
+
+it("says something went wrong when the server refused the sign-in for a reason it gave no words for", async () => {
+  host.connect.mockRejectedValue(new ORPCError("SERVER.SIGN_IN_FAILED"));
   renderOrganization();
 
-  await connectWith({ server: "verdikt.northwind.dev", password: "" });
+  await connectWith({ server: "verdikt.northwind.dev" });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Wrong email or password for verdikt.northwind.dev.",
+    "Something went wrong while signing in to verdikt.northwind.dev. Try again, or ask an admin to check the server.",
   );
-  expect(host.connect).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: /^Connect/ })).toBeEnabled();
+  expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
+  expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
 });
 
 it("keeps Try again when a field is left empty after a failed attempt", async () => {

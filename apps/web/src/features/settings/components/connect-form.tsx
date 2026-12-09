@@ -11,7 +11,7 @@ import { useConfirm } from "~/hooks/use-confirm";
 export type ConnectValues = { server: string; email: string; password: string };
 
 export type ConnectError = {
-  field: "server" | "credentials" | "form";
+  field: "server" | "email" | "password" | "credentials" | "form";
   text: string;
   offline: boolean;
 };
@@ -28,6 +28,53 @@ const SERVER_ERROR_ID = "connect-server-error";
 const CREDENTIALS_ERROR_ID = "connect-credentials-error";
 const FORM_ERROR_ID = "connect-form-error";
 
+type CredentialFieldProps = {
+  id: string;
+  label: string;
+  type: "email" | "password";
+  autoComplete: string;
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+  error: ConnectError | null;
+  credentials: ConnectError | null;
+};
+
+function CredentialField({
+  id,
+  label,
+  type,
+  autoComplete,
+  placeholder,
+  value,
+  onChange,
+  error,
+  credentials,
+}: CredentialFieldProps) {
+  const errorId = `${id}-error`;
+  const credentialsId = credentials === null ? undefined : CREDENTIALS_ERROR_ID;
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        id={id}
+        type={type}
+        autoComplete={autoComplete}
+        placeholder={placeholder}
+        aria-invalid={credentials !== null || error !== null || undefined}
+        aria-describedby={error === null ? credentialsId : errorId}
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+      {error !== null && (
+        <ErrorLine id={errorId} text={error.text} offline={error.offline} />
+      )}
+    </Field>
+  );
+}
+
 export function ConnectForm({
   onConnect,
   pending,
@@ -40,6 +87,8 @@ export function ConnectForm({
   const [password, setPassword] = useState("");
   const serverError = error?.field === "server" ? error : null;
   const credentialsError = error?.field === "credentials" ? error : null;
+  const emailError = error?.field === "email" ? error : null;
+  const passwordError = error?.field === "password" ? error : null;
   const formError = error?.field === "form" ? error : null;
   const connect = (): void => {
     onConnect({ server, email, password });
@@ -85,40 +134,28 @@ export function ConnectForm({
           </Field>
           <div className="flex flex-col gap-1.5">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="connect-email">Email</FieldLabel>
-                <Input
-                  id="connect-email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@your-company.com"
-                  aria-invalid={credentialsError !== null || undefined}
-                  aria-describedby={
-                    credentialsError === null ? undefined : CREDENTIALS_ERROR_ID
-                  }
-                  value={email}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                  }}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="connect-password">Password</FieldLabel>
-                <Input
-                  id="connect-password"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  aria-invalid={credentialsError !== null || undefined}
-                  aria-describedby={
-                    credentialsError === null ? undefined : CREDENTIALS_ERROR_ID
-                  }
-                  value={password}
-                  onChange={(event) => {
-                    setPassword(event.target.value);
-                  }}
-                />
-              </Field>
+              <CredentialField
+                id="connect-email"
+                label="Email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@your-company.com"
+                value={email}
+                onChange={setEmail}
+                error={emailError}
+                credentials={credentialsError}
+              />
+              <CredentialField
+                id="connect-password"
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="••••••••"
+                value={password}
+                onChange={setPassword}
+                error={passwordError}
+                credentials={credentialsError}
+              />
             </div>
             {credentialsError !== null && (
               <ErrorLine

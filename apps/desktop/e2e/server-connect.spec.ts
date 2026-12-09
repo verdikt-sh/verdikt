@@ -85,7 +85,7 @@ test("each refused Connect says why under the field in cause, and never blocks t
 
       await connect(page, { password: "wrong" });
       await expect(alert).toHaveText(
-        "Wrong email or password for verdikt.northwind.dev.",
+        "Wrong email or password for verdikt.northwind.dev. Your account has to exist on this server: if you have none, ask an admin for an access link.",
       );
       await expect(page.getByLabel("Email")).toHaveAttribute(
         "aria-invalid",

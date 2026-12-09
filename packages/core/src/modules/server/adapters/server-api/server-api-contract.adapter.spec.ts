@@ -291,6 +291,21 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       });
     });
 
+    it("refuses a malformed email apart from a wrong password", async () => {
+      await script();
+
+      await expect(
+        (await at(file))().signIn(ORIGIN, {
+          ...SIGN_IN,
+          email: "alex",
+        }),
+      ).resolves.toEqual({
+        ok: false,
+        failure: "refused",
+        reason: "email-invalid",
+      });
+    });
+
     it("answers that a revoked session is no longer authorized", async () => {
       await script();
       const api = (await at(file))();

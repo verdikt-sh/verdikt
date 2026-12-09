@@ -678,6 +678,22 @@ describe("server procedures over a message port", () => {
     ).resolves.toBe(EXCEPTION_CODES.SERVER_SIGN_IN_REFUSED);
   });
 
+  it("refuses a malformed email before it reaches the server", async () => {
+    await expect(codeOfConnect({ ...CONNECT, email: "alex" })).resolves.toBe(
+      "BAD_REQUEST",
+    );
+  });
+
+  it("connects with an email pasted with spaces around it", async () => {
+    await expect(
+      client.server.connect({ ...CONNECT, email: " alex@northwind.dev " }),
+    ).resolves.toBeNull();
+
+    await expect(client.server.get()).resolves.toMatchObject({
+      connection: { account: { email: "alex@northwind.dev" } },
+    });
+  });
+
   it("refuses a server that needs a newer app with SERVER.APP_TOO_OLD", async () => {
     await script({ appFloor: { protocol: 9, release: "0.9.0" } });
 

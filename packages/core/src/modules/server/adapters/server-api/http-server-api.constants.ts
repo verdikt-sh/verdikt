@@ -11,17 +11,35 @@ import type {
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import { SIGN_IN_INVALID_EMAIL_CODE } from "@repo/server-contract/sign-in";
 
-export interface RefusalRule<Refusal extends string> {
+interface NamedRefusalRule<Refusal extends string> {
   when: string | number;
   reason: Refusal;
 }
 
+interface LoggedRefusalRule<
+  Refusal extends string,
+> extends NamedRefusalRule<Refusal> {
+  log: true;
+}
+
+export type RefusalRule<Refusal extends string> =
+  | NamedRefusalRule<Refusal>
+  | LoggedRefusalRule<Refusal>;
+
 export const BUSY: RefusalRule<CommonRefusal> = { when: 429, reason: "busy" };
 
+export const MIGRATING = "SERVER.MIGRATING";
+
+export const UNAUTHORIZED_STATUS = 401;
+
+export const SERVER_ERROR_STATUS = 500;
+
 export const SIGN_IN_REFUSALS: readonly RefusalRule<SignInRefusal>[] = [
-  { when: 400, reason: "credentials" },
+  { when: SIGN_IN_INVALID_EMAIL_CODE, reason: "email-invalid" },
   { when: 401, reason: "credentials" },
+  { when: 400, reason: "bad-request", log: true },
 ];
 
 export const SIGN_OUT_DEVICE_REFUSALS: readonly RefusalRule<SignOutDeviceRefusal>[] =

@@ -279,6 +279,7 @@ export {
 export {
   acceptAccessLinkInputSchema,
   accessLinkPasswordSchema,
+  accountEmailSchema,
   accessLinkSchema,
   connectServerInputSchema,
   deviceListSchema,

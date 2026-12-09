@@ -15,6 +15,7 @@ export type PageCode =
   | "HOST.STOPPED"
   | "CONNECT.UNREACHABLE"
   | "SET_UP.NOT_A_FIRST_ADMIN_LINK"
+  | "CONNECT.PASSWORD_REQUIRED"
   | "DEVICE.SIGNED_OUT"
   | "CHANGE.NOT_SAVED"
   | "TASKS.NOT_LOADED"
@@ -148,6 +149,7 @@ export const PAGE_MESSAGES = {
   "SET_UP.NOT_A_FIRST_ADMIN_LINK": {
     text: "Paste the first admin link from your server's logs, such as https://verdikt.your-company.com/invite/…",
   },
+  "CONNECT.PASSWORD_REQUIRED": { text: "Enter your password." },
   "DEVICE.SIGNED_OUT": { text: "Signed out of {device}" },
   "INVITATION.COPIED": {
     text: "Invitation link copied",

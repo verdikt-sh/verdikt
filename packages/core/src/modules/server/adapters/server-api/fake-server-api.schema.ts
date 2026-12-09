@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import type { Device } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { SERVER_ROLES } from "@repo/core/modules/server/domain/server/server.catalog";
 import type { ServerIdentity } from "@repo/core/modules/server/domain/server/server.types";
+import { signInRequestSchema } from "@repo/server-contract/sign-in";
 import { z } from "zod";
 
 export const FAKE_ORGANISATION_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
@@ -86,6 +87,14 @@ export type FakeServerScriptInput = z.input<typeof fakeServerScriptSchema>;
 
 export function tokenOf(token: FakeToken): string {
   return `${TOKEN_PREFIX}${Buffer.from(JSON.stringify(token)).toString("base64url")}`;
+}
+
+export function signInRefusalOf(
+  email: string,
+): "credentials" | "email-invalid" {
+  return signInRequestSchema.shape.email.safeParse(email).success
+    ? "credentials"
+    : "email-invalid";
 }
 
 export function sessionTokenOf(

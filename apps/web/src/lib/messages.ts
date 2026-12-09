@@ -70,7 +70,9 @@ const EXCEPTION_MESSAGES = {
     text: "You were signed out of {organisation}.",
     detail: "Verdikt is in solo mode. Your work is on this device.",
   },
-  "SERVER.SIGN_IN_REFUSED": { text: "Wrong email or password for {server}." },
+  "SERVER.SIGN_IN_REFUSED": {
+    text: "Wrong email or password for {server}. Your account has to exist on this server: if you have none, ask an admin for an access link.",
+  },
   "SERVER.ADDRESS_INVALID": {
     text: "Enter your server's address, such as https://verdikt.your-company.com.",
   },
@@ -92,6 +94,10 @@ const EXCEPTION_MESSAGES = {
   },
   "SERVER.MEMBER_GONE": {
     text: "{name} is no longer a member of {organisation}.",
+  },
+  "SERVER.EMAIL_INVALID": { text: "This is not a valid email address." },
+  "SERVER.SIGN_IN_FAILED": {
+    text: "Something went wrong while signing in to {server}. Try again, or ask an admin to check the server.",
   },
   "GIT.MISSING": {
     text: "Git is not installed on this device.",

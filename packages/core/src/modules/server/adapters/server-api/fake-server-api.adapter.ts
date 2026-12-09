@@ -24,6 +24,7 @@ import {
   readFakeServerScript,
   readToken,
   sessionTokenOf,
+  signInRefusalOf,
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type {
   Account,
@@ -113,7 +114,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
             email === input.email && password === input.password,
         ) ?? null;
     return account === null
-      ? refused("credentials")
+      ? refused(signInRefusalOf(input.email))
       : { ok: true, value: { token: sessionTokenOf(account.email, input) } };
   }
 
