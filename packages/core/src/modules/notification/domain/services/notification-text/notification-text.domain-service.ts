@@ -50,6 +50,7 @@ export interface InputNeededText {
 export interface CommentText {
   commentId: string;
   threadId: string;
+  orgId: string;
   taskId: string;
   memberTask: boolean;
   path: string;
@@ -200,6 +201,7 @@ export class NotificationTextDomainService {
       body: startOf(plainTextOf(text.body)),
       target: {
         kind: "thread",
+        orgId: text.orgId,
         taskId: text.taskId,
         memberTask: text.memberTask,
         path: text.path,

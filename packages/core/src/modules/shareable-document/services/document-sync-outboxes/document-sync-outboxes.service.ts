@@ -19,14 +19,13 @@ type DocumentSyncOutbox = SyncOutbox<DocumentSaveArgs>;
 
 type Queue = Pick<
   DocumentSyncOutbox,
-  "open" | "close" | "waiting" | "restamp" | "outboxPage"
+  "open" | "close" | "waiting" | "outboxPage"
 >;
 
 const NO_QUEUE: Queue = {
   open: () => Promise.resolve(),
   close: () => Promise.resolve(),
   waiting: () => Promise.resolve(0),
-  restamp: () => Promise.resolve(false),
   outboxPage: () => Promise.resolve([]),
 };
 
@@ -41,9 +40,8 @@ export class DocumentSyncOutboxesService {
   ) {
     const queue: Queue = {
       open: (orgId) => outbox.open(orgId),
-      close: () => outbox.close(),
+      close: (orgId) => outbox.close(orgId),
       waiting: (orgId) => outbox.waiting(orgId),
-      restamp: (writer, limit) => outbox.restamp(writer, limit),
       outboxPage: (orgId, limit) =>
         outbox.outboxPage(orgId, Math.min(limit, DOCUMENT_PAGE_SIZE)),
     };

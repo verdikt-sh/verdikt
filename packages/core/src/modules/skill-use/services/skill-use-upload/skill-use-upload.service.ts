@@ -100,15 +100,18 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
   }
 
   private async drain(): Promise<void> {
-    const membership = await this.server.membership();
-    const orgId = membership?.organisationId ?? null;
-    if (
-      orgId === null ||
-      !this.mayUpload() ||
-      (await this.sync.attachedOrganisation()) !== orgId
-    ) {
-      return;
+    for (const { orgId, link } of await this.server.connections()) {
+      if (
+        link === "reachable" &&
+        this.mayUpload(orgId) &&
+        (await this.sync.isAttached(orgId))
+      ) {
+        await this.drainFor(orgId);
+      }
     }
+  }
+
+  private async drainFor(orgId: string): Promise<void> {
     const upload =
       (await this.uploads.getById(orgId)) ??
       SkillUseUploadAggregate.start({ orgId, at: this.clock.now() });
@@ -116,9 +119,9 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
       upload.offset,
       SKILL_USES_LARGEST_BATCH,
     );
-    while (lines.length > 0 && this.mayUpload()) {
+    while (lines.length > 0 && this.mayUpload(orgId)) {
       const batch = await this.batchOf(lines, orgId);
-      if (batch.uses.length > 0 && !(await this.sent(batch.uses))) {
+      if (batch.uses.length > 0 && !(await this.sent(orgId, batch.uses))) {
         return;
       }
       upload.advance(Math.max(upload.offset, batch.end), this.clock.now());
@@ -130,12 +133,8 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
     }
   }
 
-  private mayUpload(): boolean {
-    return (
-      !this.closed &&
-      this.server.link() === "reachable" &&
-      this.server.offers(SKILL_USES_FEATURE)
-    );
+  private mayUpload(orgId: string): boolean {
+    return !this.closed && this.server.offers(orgId, SKILL_USES_FEATURE);
   }
 
   private async batchOf(
@@ -182,9 +181,12 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
     }
   }
 
-  private async sent(uses: readonly SharedSkillUse[]): Promise<boolean> {
+  private async sent(
+    orgId: string,
+    uses: readonly SharedSkillUse[],
+  ): Promise<boolean> {
     try {
-      const { unfit } = await this.server.appendSkillUses(uses);
+      const { unfit } = await this.server.appendSkillUses({ orgId, uses });
       for (const id of unfit) {
         this.logger.warn("a skill use the server would refuse stays here", {
           id,

@@ -11,12 +11,15 @@ import {
   OrganisationPluginService,
 } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
+import { OrganisationLeftEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-left.event";
+
+type RefreshEvent = ServerStateChangedEvent | OrganisationLeftEvent;
 
 @Injectable()
-@EventsHandler(ServerStateChangedEvent)
+@EventsHandler(ServerStateChangedEvent, OrganisationLeftEvent)
 export class PluginRefreshService
   implements
-    IEventHandler<ServerStateChangedEvent>,
+    IEventHandler<RefreshEvent>,
     OnApplicationBootstrap,
     OnApplicationShutdown
 {
@@ -36,7 +39,16 @@ export class PluginRefreshService
   }
 
   public onApplicationBootstrap(): void {
-    this.request();
+    this.plugins
+      .sweep()
+      .catch((error: unknown) => {
+        this.logger.warn("the plugins of organisations left stay on disk", {
+          err: error,
+        });
+      })
+      .finally(() => {
+        this.request();
+      });
     this.timer = setInterval(() => {
       this.request();
     }, FETCH_EVERY_MS);
@@ -55,7 +67,15 @@ export class PluginRefreshService
     }
   }
 
-  public handle(): void {
+  public handle(event: RefreshEvent): void {
+    if (event instanceof OrganisationLeftEvent) {
+      this.plugins.forget(event.orgId).catch((error: unknown) => {
+        this.logger.warn("the plugin of an organisation left stays on disk", {
+          err: error,
+        });
+      });
+      return;
+    }
     this.request();
   }
 

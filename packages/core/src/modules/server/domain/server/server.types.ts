@@ -47,3 +47,24 @@ export interface ServerSession extends ServerIdentity {
 export type ServerLink = "unchecked" | "reachable" | "unreachable";
 
 export type ServerSessionState = "signed-in" | "signed-out" | "unreadable";
+export interface ServerConnection {
+  orgId: string;
+  session: ServerSession;
+  link: ServerLink;
+  incompatibility: ServerIncompatibility | null;
+}
+
+export type CommonRefusal = "busy";
+
+export type ServerAnswer<Value, Refusal extends string = never> =
+  | { ok: true; value: Value }
+  | { ok: false; failure: "unreachable" | "unauthorized" }
+  | { ok: false; failure: "refused"; reason: Refusal }
+  | {
+      ok: false;
+      failure: "refused";
+      reason: CommonRefusal;
+      retryAfterMs: number | null;
+    };
+
+export type SessionKey = { origin: string; token: string };

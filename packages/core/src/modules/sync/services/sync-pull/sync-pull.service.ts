@@ -115,13 +115,14 @@ export class SyncPullService {
   ): Promise<boolean> {
     const mine = changes.filter(({ row }) => row.owner === identity.owner);
     const theirs = changes.filter(({ row }) => row.owner !== identity.owner);
-    await this.server.learnMembers(
-      new Set(
+    await this.server.learnMembers({
+      orgId: identity.orgId,
+      owners: new Set(
         theirs.flatMap(({ row }) =>
           typeof row.owner === "string" ? [row.owner] : [],
         ),
       ),
-    );
+    });
     const here = new Set(
       (await this.tasks.shareable()).map(({ taskId }) => taskId),
     );

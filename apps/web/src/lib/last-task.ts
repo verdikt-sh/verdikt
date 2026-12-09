@@ -2,14 +2,19 @@ import type { Task } from "@repo/sdk";
 import type { QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 
-import { taskListQuery } from "~/lib/host-queries";
+import { serverQuery, taskListQuery } from "~/lib/host-queries";
+import { inSpace, type Space } from "~/lib/in-space";
 import { loadQuery } from "~/lib/load-query";
 import { type Place, rememberPlace } from "~/lib/recent-places";
 import { firstInSidebar } from "~/lib/sidebar-sections";
 
-const TASK_KEY = "verdikt:last-task";
+function taskKey(space: Space): string {
+  return `verdikt:last-task:${space ?? "personal"}`;
+}
 
-const SESSION_KEY = "verdikt:last-session";
+function sessionKey(space: Space): string {
+  return `verdikt:last-session:${space ?? "personal"}`;
+}
 
 function remembered(key: string): string | null {
   try {
@@ -19,15 +24,15 @@ function remembered(key: string): string | null {
   }
 }
 
-export function rememberLastPlace(place: Place): void {
+export function rememberLastPlace(place: Place, space: Space): void {
   rememberPlace(place);
   const { taskId, sessionId } = place;
   try {
-    localStorage.setItem(TASK_KEY, taskId);
+    localStorage.setItem(taskKey(space), taskId);
     if (sessionId === null) {
-      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(sessionKey(space));
     } else {
-      localStorage.setItem(SESSION_KEY, sessionId);
+      localStorage.setItem(sessionKey(space), sessionId);
     }
   } catch {
     return;
@@ -44,14 +49,23 @@ function landingTaskOf(
 
 async function tasksToLandOn(
   queryClient: QueryClient,
+  space: Space,
 ): Promise<readonly Task[] | null> {
   return loadQuery(queryClient, {
     ...taskListQuery(),
     staleTime: Infinity,
   }).then(
-    (list) => list.tasks,
+    (list) => list.tasks.filter((task) => inSpace(task, space)),
     () => null,
   );
+}
+
+async function spaceToLandIn(queryClient: QueryClient): Promise<Space> {
+  const server = await loadQuery(queryClient, {
+    ...serverQuery(),
+    staleTime: Infinity,
+  }).catch(() => null);
+  return server?.shown ?? null;
 }
 
 export async function landOnLastTask({
@@ -59,14 +73,15 @@ export async function landOnLastTask({
 }: {
   context: { queryClient: QueryClient };
 }): Promise<never> {
-  const tasks = await tasksToLandOn(context.queryClient);
-  const lastTaskId = remembered(TASK_KEY);
+  const space = await spaceToLandIn(context.queryClient);
+  const tasks = await tasksToLandOn(context.queryClient, space);
+  const lastTaskId = remembered(taskKey(space));
   const task = landingTaskOf(tasks, lastTaskId);
   const taskId = tasks === null ? lastTaskId : (task?.id ?? null);
   if (taskId === null) {
     throw redirect({ to: "/new-task", replace: true });
   }
-  const lastSessionId = remembered(SESSION_KEY);
+  const lastSessionId = remembered(sessionKey(space));
   const session =
     task?.id === lastTaskId
       ? task.sessions.find((candidate) => candidate.id === lastSessionId)

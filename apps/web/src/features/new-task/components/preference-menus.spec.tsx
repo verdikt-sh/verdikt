@@ -20,6 +20,7 @@ const PREFERENCES: Preferences = {
   notifyNeedsYou: true,
   notifyComments: true,
   notificationSound: true,
+  currentOrganisation: null,
 };
 
 const OPUS: ClaudeModel = {

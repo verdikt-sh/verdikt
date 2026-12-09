@@ -88,6 +88,7 @@ export class SyncOrganisationMapper implements PersistenceMapper<
         cursor: row.cursor,
         lastSyncedAt: row.last_synced_at,
         detachedAt: row.detached_at,
+        leavingAt: row.leaving_at,
       },
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -108,6 +109,7 @@ export class SyncOrganisationMapper implements PersistenceMapper<
       cursor: organisation.cursor,
       last_synced_at: organisation.lastSyncedAt,
       detached_at: organisation.detachedAt,
+      leaving_at: organisation.leavingAt,
       created_at: organisation.createdAt,
       updated_at: organisation.updatedAt,
     };

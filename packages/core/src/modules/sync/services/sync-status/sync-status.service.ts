@@ -123,9 +123,10 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
   }
 
   private async read(): Promise<void> {
+    const orgId = await this.sync.shown();
     const [progress, { played, ...link }] = await Promise.all([
-      this.progress.progress(),
-      this.sync.status(),
+      this.progress.progress(orgId),
+      this.sync.status(orgId),
     ]);
     const status = this.statuses.statusOf({ ...link, ...(played ?? progress) });
     const shown = this.stream.latest?.value ?? null;

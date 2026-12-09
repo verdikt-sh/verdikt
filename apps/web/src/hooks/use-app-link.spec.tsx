@@ -13,6 +13,7 @@ import {
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SHOWING_NORTHWIND, serverWith } from "~/__tests__/server-state";
 import { useAppLink } from "~/hooks/use-app-link";
 
 const JOIN = {
@@ -48,6 +49,10 @@ vi.mock("~/lib/host", async () => {
   const { connectElectronHost } = await import("@repo/sdk/electron-client");
   const connection = connectElectronHost();
   const client = {
+    preference: {
+      get: () => Promise.resolve(SHOWING_NORTHWIND),
+      set: () => Promise.resolve(null),
+    },
     server: {
       openAccessLink: (input: unknown) => host.openAccessLink(input),
       getAccessLink: () => host.getAccessLink(),
@@ -77,15 +82,15 @@ beforeEach(() => {
   });
   host.notify.mockReset();
   host.notifyWithAction.mockReset();
-  host.getServer.mockResolvedValue({
-    connection: {
+  host.getServer.mockResolvedValue(
+    serverWith({
       organisation: { name: "Northwind" },
       server: { origin: JOIN.server, host: "verdikt.northwind.dev" },
       account: { email: "ada@northwind.dev", role: "member", name: null },
       link: "reachable",
       incompatibility: null,
-    },
-  });
+    }),
+  );
   host.listTasks.mockResolvedValue({
     tasks: [{ id: MINE, title: "Fix the login" }],
   });
@@ -268,7 +273,7 @@ describe("a document link", () => {
   });
 
   it("in solo says so with a toast, naming no server, whose action opens Settings › Organization", async () => {
-    host.getServer.mockResolvedValue({ connection: null });
+    host.getServer.mockResolvedValue(serverWith(null));
     const { router } = openApp();
     await screen.findByText("The app");
 

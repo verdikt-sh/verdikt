@@ -107,8 +107,8 @@ export class KnownTasks {
 export class AttachedSync {
   public orgId: string | null = null;
 
-  public attachedOrganisation(): Promise<string | null> {
-    return Promise.resolve(this.orgId);
+  public isAttached(orgId: string): Promise<boolean> {
+    return Promise.resolve(this.orgId === orgId);
   }
 }
 

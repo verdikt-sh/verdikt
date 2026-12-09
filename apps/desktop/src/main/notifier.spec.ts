@@ -27,6 +27,7 @@ function sessionTarget(sessionId: string): NotificationTarget {
 function commentTarget(threadId: string): NotificationTarget {
   return {
     kind: "thread",
+    orgId: "0190a6e0-0000-7000-8000-000000000009",
     taskId: TASK_ID,
     memberTask: false,
     path: "docs/plan.md",

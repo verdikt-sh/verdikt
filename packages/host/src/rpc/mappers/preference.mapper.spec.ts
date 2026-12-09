@@ -37,6 +37,8 @@ it("names the same models, efforts and permission modes in the contract and in c
   expectTypeOf<PermissionMode>().toEqualTypeOf<CorePermissionMode>();
 });
 
+const ORGANISATION = "0193f5a0-7c1e-7a00-8000-000000000001";
+
 it("passes every preference through both ways", () => {
   const preferences = {
     theme: "dark",
@@ -50,6 +52,7 @@ it("passes every preference through both ways", () => {
     notifyNeedsYou: false,
     notifyComments: true,
     notificationSound: false,
+    currentOrganisation: ORGANISATION,
   } as const;
 
   expect(toPreferences(preferences)).toEqual(preferences);
@@ -66,6 +69,8 @@ it("passes every preference through both ways", () => {
     { name: "notifyNeedsYou", value: true },
     { name: "notifyComments", value: false },
     { name: "notificationSound", value: true },
+    { name: "currentOrganisation", value: ORGANISATION },
+    { name: "currentOrganisation", value: null },
   ] satisfies SetPreferenceInput[]) {
     expect(toSetPreferenceCommand(input).props).toEqual(input);
   }

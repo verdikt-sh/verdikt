@@ -1,6 +1,6 @@
 export const SECRET_STORE_PORT = Symbol("SECRET_STORE_PORT");
 
-export type SecretName = "server-session";
+export type SecretName = "server-session" | "server-sessions";
 
 export type SecretCipher = {
   encrypt(plain: string): Promise<string | null>;

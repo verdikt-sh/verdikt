@@ -199,8 +199,13 @@ export class BoardService {
     }
   }
 
+  public async membership(): ReturnType<ServerService["membership"]> {
+    const orgId = await this.server.shownOrganisation();
+    return orgId === null ? null : this.server.membership(orgId);
+  }
+
   private async viewer(): Promise<BoardViewer | null> {
-    const membership = await this.server.membership();
+    const membership = await this.membership();
     const viewer =
       membership === null
         ? null

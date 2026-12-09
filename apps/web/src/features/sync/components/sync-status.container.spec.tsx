@@ -3,10 +3,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { NORTHWIND_ID, SHOWING_NORTHWIND } from "~/__tests__/server-state";
 import { SyncStatusContainer } from "~/features/sync/sync-status.container";
-import { serverQuery, syncStatusQuery } from "~/lib/host-queries";
+import {
+  preferencesQuery,
+  serverQuery,
+  syncStatusQuery,
+} from "~/lib/host-queries";
 
 const CONNECTION = {
+  orgId: NORTHWIND_ID,
   organisation: { name: "Northwind" },
   server: {
     origin: "https://verdikt.northwind.dev",
@@ -34,7 +40,14 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
-    server: { get: () => Promise.resolve({ connection: host.connection }) },
+    server: {
+      get: () =>
+        Promise.resolve({
+          connections: host.connection === null ? [] : [host.connection],
+          shown: host.connection === null ? null : NORTHWIND_ID,
+        }),
+    },
+    preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
     sync: {
       status: () => Promise.resolve({ status: { state: "solo" }, next: 0 }),
       watchStatus: async (
@@ -71,8 +84,10 @@ function mount() {
   const queryClient = new QueryClient();
   if (host.connection !== null) {
     queryClient.setQueryData(serverQuery().queryKey, {
-      connection: host.connection,
+      connections: [host.connection],
+      shown: NORTHWIND_ID,
     } as never);
+    queryClient.setQueryData(preferencesQuery().queryKey, SHOWING_NORTHWIND);
   }
   const view = render(
     <QueryClientProvider client={queryClient}>
@@ -107,6 +122,30 @@ it("says everything is on the server once the upload it saw is over", async () =
       organisation: "Northwind",
     });
   });
+});
+
+it("says nothing once an upload that had nothing to send is over", async () => {
+  host.changes = [
+    snapshot(
+      {
+        state: "uploading",
+        tasks: { sent: 0, total: 0 },
+        documents: { sent: 0, total: 0 },
+        percent: 0,
+      },
+      1,
+    ),
+    snapshot({ state: "synced" }, 2),
+  ];
+
+  const { queryClient } = mount();
+
+  await waitFor(() => {
+    expect(queryClient.getQueryData(syncStatusQuery().queryKey)).toEqual(
+      snapshot({ state: "synced" }, 2),
+    );
+  });
+  expect(host.notify).not.toHaveBeenCalled();
 });
 
 it("says nothing for an upload whose organisation the page does not know", async () => {

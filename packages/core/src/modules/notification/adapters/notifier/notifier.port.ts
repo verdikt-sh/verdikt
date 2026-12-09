@@ -12,6 +12,7 @@ export type NotificationTarget =
   | { kind: "session"; taskId: string; sessionId: string }
   | {
       kind: "thread";
+      orgId: string;
       taskId: string;
       memberTask: boolean;
       path: string;

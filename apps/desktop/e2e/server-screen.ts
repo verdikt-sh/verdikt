@@ -113,6 +113,64 @@ export function sidebar(page: Page): Locator {
   return page.getByRole("complementary", { name: "Sidebar" });
 }
 
+export async function openSpaceMenu(
+  page: Page,
+  shown: string,
+): Promise<Locator> {
+  await sidebar(page)
+    .locator("footer")
+    .getByRole("button", { name: shown })
+    .click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+function shownSpace(page: Page, name: string): Locator {
+  return sidebar(page).locator("footer").getByRole("button", { name });
+}
+
+export async function moveToOrganization(
+  page: Page,
+  { title, organization }: { title: string; organization: string },
+): Promise<void> {
+  const spaces = await openSpaceMenu(page, organization);
+  await spaces.getByRole("menuitemradio", { name: /Personal/u }).click();
+  await expect(shownSpace(page, "Personal")).toBeVisible();
+  await sidebar(page)
+    .getByRole("tree", { name: "Tasks" })
+    .getByRole("treeitem", { level: 1, name: title, exact: true })
+    .click({ button: "right" });
+  await page
+    .getByRole("menu")
+    .getByRole("menuitem", { name: `Move to ${organization}` })
+    .click();
+  await page
+    .getByRole("region", { name: "Notifications" })
+    .getByRole("listitem")
+    .filter({ hasText: `Moved to ${organization}` })
+    .getByRole("button", { name: "Open" })
+    .click();
+  await expect(shownSpace(page, organization)).toBeVisible();
+}
+
+export async function openOrganizationFromFoot(
+  page: Page,
+  shown: string,
+): Promise<void> {
+  await leaveTheTerminal(page);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (document.activeElement?.closest(".xterm") ?? null) !== null,
+      ),
+    )
+    .toBe(false);
+  const menu = await openSpaceMenu(page, shown);
+  await menu.getByRole("menuitem", { name: "Organization settings" }).click();
+  await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+}
+
 export async function publicScheme(app: ElectronApplication): Promise<string> {
   const packaged = await app.evaluate(
     ({ app: electronApp }) => electronApp.isPackaged,

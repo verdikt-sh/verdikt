@@ -2,7 +2,6 @@ import { Injectable } from "@nestjs/common";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { ServerService } from "@repo/core/modules/server/server.service";
 import {
   type MemberTaskState,
   type PickedUpTask,
@@ -20,7 +19,6 @@ export class PickedUpStateService {
     private readonly tasks: TaskService,
     private readonly board: BoardService,
     private readonly team: TeamService,
-    private readonly server: ServerService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "team" });
@@ -31,7 +29,7 @@ export class PickedUpStateService {
 
   public async follow(taskIds: readonly string[] | null): Promise<void> {
     try {
-      const membership = await this.server.membership();
+      const membership = await this.board.membership();
       if (membership === null) {
         return;
       }

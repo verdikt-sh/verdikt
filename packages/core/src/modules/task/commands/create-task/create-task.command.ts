@@ -17,6 +17,7 @@ export interface CreateTaskProps {
   id: string;
   prompt: string;
   repoId: string;
+  orgId: string | null;
   session: CreateTaskSession;
 }
 

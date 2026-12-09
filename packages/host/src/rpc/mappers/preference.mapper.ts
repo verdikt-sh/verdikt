@@ -26,6 +26,7 @@ export function toPreferences(
     notifyNeedsYou: preferences.notifyNeedsYou,
     notifyComments: preferences.notifyComments,
     notificationSound: preferences.notificationSound,
+    currentOrganisation: preferences.currentOrganisation,
   };
 }
 

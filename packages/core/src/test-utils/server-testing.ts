@@ -10,6 +10,7 @@ import { FakeAccountNameAdapter } from "@repo/core/modules/server/adapters/accou
 import { DEVICE_NAME_PORT } from "@repo/core/modules/server/adapters/device-name/device-name.port";
 import { FakeDeviceNameAdapter } from "@repo/core/modules/server/adapters/device-name/fake-device-name.adapter";
 import { FakeServerApiAdapter } from "@repo/core/modules/server/adapters/server-api/fake-server-api.adapter";
+import { FAKE_ORGANISATION_ID } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import {
   SERVER_API_PORT,
   type ServerApiPort,
@@ -25,6 +26,8 @@ import type {
   ServerIdentity,
 } from "@repo/core/modules/server/domain/server/server.types";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
+
+export const CONNECTED_ORGANISATION_ID = FAKE_ORGANISATION_ID;
 
 export function serverApiOf(app: INestApplicationContext): ServerApiPort {
   return app.get<symbol, ServerApiPort>(SERVER_API_PORT);
@@ -94,6 +97,11 @@ export class RecordingServer extends FakeServerApiAdapter {
   public meFails = false;
   public readonly busy = new Set<BusyMethod>();
   public signOutFails = false;
+  public readonly organisations = new Map<
+    string,
+    { organisationId: string; organisation: string }
+  >();
+  public readonly revoked = new Set<string>();
   private readonly held: {
     [Method in HeldMethod]: Promise<ServerAnswer<HeldAnswers[Method]>> | null;
   } = { compatibility: null, me: null, listDevices: null, signOut: null };
@@ -153,8 +161,21 @@ export class RecordingServer extends FakeServerApiAdapter {
         ? Promise.resolve({ ok: false, failure: "unreachable" })
         : this.busy.has("me")
           ? Promise.resolve(BUSY)
-          : super.me(session),
+          : this.identityAt(session),
     );
+  }
+
+  private async identityAt(
+    session: SessionKey,
+  ): Promise<ServerAnswer<ServerIdentity>> {
+    if (this.revoked.has(session.origin)) {
+      return { ok: false, failure: "unauthorized" };
+    }
+    const answer = await super.me(session);
+    const organisation = this.organisations.get(session.origin);
+    return answer.ok && organisation !== undefined
+      ? { ok: true, value: { ...answer.value, ...organisation } }
+      : answer;
   }
 
   public override listDevices(
@@ -164,7 +185,9 @@ export class RecordingServer extends FakeServerApiAdapter {
     return this.release("listDevices", () =>
       this.busy.has("listDevices")
         ? Promise.resolve(BUSY)
-        : super.listDevices(session),
+        : this.revoked.has(session.origin)
+          ? Promise.resolve({ ok: false, failure: "unauthorized" } as const)
+          : super.listDevices(session),
     );
   }
 

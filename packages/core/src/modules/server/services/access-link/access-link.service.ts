@@ -32,6 +32,7 @@ import type {
   AccessLinkPassword,
   AccessLinkState,
   AccessLinkTarget,
+  Joined,
   OpenedAccessLink,
 } from "@repo/core/modules/server/services/access-link/access-link.types";
 
@@ -108,7 +109,7 @@ export class AccessLinkService {
     return pending.inspecting;
   }
 
-  public async accept(answer: AccessLinkPassword): Promise<void> {
+  public async accept(answer: AccessLinkPassword): Promise<Joined> {
     const pending = this.pending;
     const link = await this.current();
     const origin = pending?.origin ?? null;
@@ -120,7 +121,7 @@ export class AccessLinkService {
         "The keychain cannot keep a session",
       );
     }
-    await this.exchange({ pending, origin, link, answer });
+    return this.exchange({ pending, origin, link, answer });
   }
 
   public suggestedName(): Promise<string | null> {
@@ -149,7 +150,7 @@ export class AccessLinkService {
     return inspected;
   }
 
-  private async exchange(acceptance: Acceptance): Promise<void> {
+  private async exchange(acceptance: Acceptance): Promise<Joined> {
     const { pending, origin, answer } = acceptance;
     const accepted = await this.server.callAt<
       { token: string } | null,
@@ -176,11 +177,11 @@ export class AccessLinkService {
       },
     });
     if (accepted === null) {
-      await this.signInInstead(acceptance);
-      return;
+      return this.signInInstead(acceptance);
     }
-    await this.server.adopt({ origin, token: accepted.token });
+    const joined = await this.server.adopt({ origin, token: accepted.token });
     this.forget(pending);
+    return joined;
   }
 
   private async signInInstead({
@@ -188,27 +189,21 @@ export class AccessLinkService {
     origin,
     link,
     answer,
-  }: Acceptance): Promise<void> {
+  }: Acceptance): Promise<Joined> {
     const email = answer.email ?? link.email;
     if (email === null) {
       throw this.spent(pending, "used");
     }
-    try {
-      await this.server.connect({
-        server: origin,
-        email,
-        password: answer.password,
+    const joined = await this.server
+      .connect({ server: origin, email, password: answer.password })
+      .catch((error: unknown) => {
+        throw error instanceof ServerSignInRefusedException ||
+          error instanceof ServerEmailInvalidException
+          ? this.spent(pending, "used")
+          : error;
       });
-    } catch (error) {
-      if (
-        error instanceof ServerSignInRefusedException ||
-        error instanceof ServerEmailInvalidException
-      ) {
-        throw this.spent(pending, "used");
-      }
-      throw error;
-    }
     this.forget(pending);
+    return joined;
   }
 
   private spent(

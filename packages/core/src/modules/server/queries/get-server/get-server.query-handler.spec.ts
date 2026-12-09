@@ -5,7 +5,10 @@ import { join } from "node:path";
 import { CommandBus, CqrsModule, QueryBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
-import { memberIdOf } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
+import {
+  FAKE_ORGANISATION_ID,
+  memberIdOf,
+} from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import { CheckServerCommand } from "@repo/core/modules/server/commands/check-server/check-server.command";
 import { ConnectServerCommand } from "@repo/core/modules/server/commands/connect-server/connect-server.command";
 import { GetServerQuery } from "@repo/core/modules/server/queries/get-server/get-server.query";
@@ -16,6 +19,8 @@ import { withoutComputerName } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { MEMBER_NAMES_FEATURE } from "@repo/server-contract/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const ORG = FAKE_ORGANISATION_ID;
 
 const MUTED = {
   encrypt: () => Promise.resolve(null),
@@ -59,10 +64,10 @@ describe("GetServerQueryHandler", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  it("answers no connection while the app is solo", async () => {
+  it("answers no connection, and Personal shown, before any connection", async () => {
     await expect(
       module.get(QueryBus).execute(new GetServerQuery()),
-    ).resolves.toEqual({ connection: null });
+    ).resolves.toEqual({ connections: [], shown: null });
   });
 
   it("answers the organisation, the server and the account once connected", async () => {
@@ -77,16 +82,20 @@ describe("GetServerQueryHandler", () => {
     await expect(
       module.get(QueryBus).execute(new GetServerQuery()),
     ).resolves.toEqual({
-      connection: {
-        organisation: { name: "Northwind" },
-        server: {
-          origin: "https://verdikt.northwind.dev",
-          host: "verdikt.northwind.dev",
+      connections: [
+        {
+          orgId: ORG,
+          organisation: { name: "Northwind" },
+          server: {
+            origin: "https://verdikt.northwind.dev",
+            host: "verdikt.northwind.dev",
+          },
+          account: { email: "alex@northwind.dev", role: "admin", name: null },
+          link: "reachable",
+          incompatibility: null,
         },
-        account: { email: "alex@northwind.dev", role: "admin", name: null },
-        link: "reachable",
-        incompatibility: null,
-      },
+      ],
+      shown: ORG,
     });
   });
 
@@ -119,7 +128,7 @@ describe("GetServerQueryHandler", () => {
       await expect(
         module.get(QueryBus).execute(new GetServerQuery()),
       ).resolves.toMatchObject({
-        connection: { account: { name: "Alex Martin" } },
+        connections: [{ account: { name: "Alex Martin" } }],
       });
     });
   });
@@ -133,7 +142,9 @@ describe("GetServerQueryHandler", () => {
       }),
     );
     await writeFile(scriptFile, JSON.stringify({ ...SCRIPT, ...changes }));
-    await module.get(CommandBus).execute(new CheckServerCommand());
+    await module
+      .get(CommandBus)
+      .execute(new CheckServerCommand({ orgId: ORG }));
   }
 
   it("answers the app is too old once a check finds it so", async () => {
@@ -144,13 +155,15 @@ describe("GetServerQueryHandler", () => {
     await expect(
       module.get(QueryBus).execute(new GetServerQuery()),
     ).resolves.toMatchObject({
-      connection: {
-        incompatibility: {
-          outdated: "app",
-          version: "0.1.0",
-          neededVersion: "0.4.0",
+      connections: [
+        {
+          incompatibility: {
+            outdated: "app",
+            version: "0.1.0",
+            neededVersion: "0.4.0",
+          },
         },
-      },
+      ],
     });
   });
 
@@ -160,13 +173,15 @@ describe("GetServerQueryHandler", () => {
     await expect(
       module.get(QueryBus).execute(new GetServerQuery()),
     ).resolves.toMatchObject({
-      connection: {
-        incompatibility: {
-          outdated: "server",
-          version: "0.0.9",
-          neededVersion: "0.1.0",
+      connections: [
+        {
+          incompatibility: {
+            outdated: "server",
+            version: "0.0.9",
+            neededVersion: "0.1.0",
+          },
         },
-      },
+      ],
     });
   });
 });

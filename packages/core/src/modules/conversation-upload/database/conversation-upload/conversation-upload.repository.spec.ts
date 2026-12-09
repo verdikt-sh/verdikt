@@ -177,5 +177,28 @@ describe.runIf(testDatabaseKind() === "sqlite")(
 
       expect(await uploads.findAll()).toEqual([]);
     });
+
+    it("deletes the uploads of one organisation, or of every organisation but some", async () => {
+      const orgOf = (index: number) => ({
+        ...OWNER,
+        orgId: `0193f5a0-7c1e-7a00-8000-00000000000${index}`,
+      });
+      await uploads.save([
+        uploadOf(1),
+        uploadOf(2, { owner: orgOf(2) }),
+        uploadOf(3, { owner: orgOf(3) }),
+      ]);
+      const left = async () =>
+        (await uploads.findAll()).map(({ id }) => id).toSorted();
+
+      await uploads.deleteOfOrganisation(orgOf(2).orgId);
+      expect(await left()).toEqual([idOf(1), idOf(3)]);
+
+      await uploads.deleteOutside([OWNER.orgId]);
+      expect(await left()).toEqual([idOf(1)]);
+
+      await uploads.deleteOutside([]);
+      expect(await left()).toEqual([]);
+    });
   },
 );

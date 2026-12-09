@@ -1,6 +1,9 @@
 import { SESSION_JSON } from "@repo/core/modules/server/domain/server/server.catalog";
 import { describe, expect, it } from "vitest";
 
+const NORTHWIND_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
+const MEMBER_ID = "0193f5a0-7c1e-7a00-8000-000000000002";
+
 const VERSION_1 = {
   origin: "https://verdikt.northwind.dev",
   host: "verdikt.northwind.dev",
@@ -10,20 +13,20 @@ const VERSION_1 = {
   role: "member",
 };
 
-describe("SESSION_JSON", () => {
-  it("reads a session kept in version 2 without the organisation id and the member id", () => {
-    const kept = JSON.stringify({
-      v: 2,
-      value: { ...VERSION_1, incompatibility: null },
-    });
+const VERSION_4 = {
+  ...VERSION_1,
+  role: "member" as const,
+  incompatibility: null,
+  organisationId: NORTHWIND_ID,
+  pluginRepository: "northwind/agent-skills",
+  memberId: MEMBER_ID,
+};
 
-    expect(SESSION_JSON.parse(kept)).toEqual({
-      ...VERSION_1,
-      incompatibility: null,
-      organisationId: null,
-      pluginRepository: null,
-      memberId: null,
-    });
+describe("SESSION_JSON", () => {
+  it("reads a session kept in version 4 as the one session of its organisation", () => {
+    expect(
+      SESSION_JSON.parse(JSON.stringify({ v: 4, value: VERSION_4 })),
+    ).toEqual({ [NORTHWIND_ID]: VERSION_4 });
   });
 
   it("reads a session kept in version 3 without the organisation plugin repository", () => {
@@ -32,41 +35,43 @@ describe("SESSION_JSON", () => {
       value: {
         ...VERSION_1,
         incompatibility: null,
-        organisationId: "0193f5a0-7c1e-7a00-8000-000000000001",
-        memberId: "0193f5a0-7c1e-7a00-8000-000000000002",
+        organisationId: NORTHWIND_ID,
+        memberId: MEMBER_ID,
       },
     });
 
-    expect(SESSION_JSON.parse(kept)).toMatchObject({
-      organisationId: "0193f5a0-7c1e-7a00-8000-000000000001",
-      pluginRepository: null,
+    expect(SESSION_JSON.parse(kept)).toEqual({
+      [NORTHWIND_ID]: { ...VERSION_4, pluginRepository: null },
     });
   });
 
-  it("reads a session kept in version 1 the same way", () => {
+  it("drops a session kept before the server named its organisation, which no organisation can hold", () => {
     expect(
       SESSION_JSON.parse(JSON.stringify({ v: 1, value: VERSION_1 })),
-    ).toEqual({
-      ...VERSION_1,
-      incompatibility: null,
-      organisationId: null,
-      pluginRepository: null,
-      memberId: null,
-    });
+    ).toEqual({});
+    expect(
+      SESSION_JSON.parse(
+        JSON.stringify({
+          v: 2,
+          value: { ...VERSION_1, incompatibility: null },
+        }),
+      ),
+    ).toEqual({});
   });
 
-  it("keeps both ids and the organisation plugin repository", () => {
-    const session = {
-      ...VERSION_1,
-      role: "member" as const,
-      incompatibility: null,
-      organisationId: "0193f5a0-7c1e-7a00-8000-000000000001",
-      pluginRepository: "northwind/agent-skills",
-      memberId: "0193f5a0-7c1e-7a00-8000-000000000002",
+  it("keeps the session of each organisation, with both ids and the organisation plugin repository", () => {
+    const contosoId = "0193f5a0-7c1e-7a00-8000-000000000003";
+    const sessions = {
+      [NORTHWIND_ID]: VERSION_4,
+      [contosoId]: {
+        ...VERSION_4,
+        origin: "https://verdikt.contoso.dev",
+        organisationId: contosoId,
+      },
     };
 
-    expect(SESSION_JSON.parse(SESSION_JSON.stringify(session))).toEqual(
-      session,
+    expect(SESSION_JSON.parse(SESSION_JSON.stringify(sessions))).toEqual(
+      sessions,
     );
   });
 });

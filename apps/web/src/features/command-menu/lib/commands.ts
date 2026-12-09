@@ -18,6 +18,10 @@ import {
   taskOnScreen,
   tasksSource,
 } from "~/features/command-menu/lib/sources";
+import {
+  type SpaceChoices,
+  switchSource,
+} from "~/features/command-menu/lib/switch-source";
 import type { CopyChoice } from "~/hooks/use-document-copy";
 import { taskListQuery } from "~/lib/host-queries";
 import { type Candidate, type Hit, prepare, search } from "~/lib/match";
@@ -89,6 +93,8 @@ const ONLY_NEW_TASK: readonly CreateRow[] = [NEW_TASK];
 
 const NO_CHOICES: readonly CopyChoice[] = [];
 
+const NO_SPACES: SpaceChoices = { organisations: [], current: null };
+
 const createRowsByTask = new WeakMap<Task, readonly CreateRow[]>();
 
 const LISTINGS: readonly Listing[] = [
@@ -100,6 +106,7 @@ const LISTINGS: readonly Listing[] = [
   listingOf(createSource),
   listingOf(actionsSource),
   listingOf(documentSource),
+  listingOf(switchSource),
 ];
 
 export function menuGroups(
@@ -175,6 +182,7 @@ function restingContextOf({ tasks, archived }: MenuLists): MenuContext {
     recent: [],
     rowContext: RESTING_ROW_CONTEXT,
     shownDocument: null,
+    spaces: NO_SPACES,
   };
 }
 

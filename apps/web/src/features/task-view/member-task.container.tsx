@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useUnreadCommentsByPath } from "~/api/comment.queries";
 import { type MemberTask, useMemberTask } from "~/api/member-task.queries";
-import { useSyncMode } from "~/api/sync.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
 import { Page, PageHeader } from "~/components/app-shell/page";
@@ -17,6 +16,7 @@ import { MemberTaskBreadcrumb } from "~/features/task-view/components/member-tas
 import { PickUpTask } from "~/features/task-view/components/pick-up-task";
 import { TaskMeta } from "~/features/task-view/components/task-meta";
 import { TaskViewColumns } from "~/features/task-view/components/task-view-columns";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNow } from "~/hooks/use-now";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { firstNameOf } from "~/lib/member-document";
@@ -27,14 +27,14 @@ const ROUTE = "/_app/board/tasks/$taskId";
 
 export function MemberTaskContainer() {
   const taskId = useParams({ from: ROUTE, select: (params) => params.taskId });
-  const syncMode = useSyncMode();
+  const space = useShownSpace();
   const pause = useSharingPause();
-  const organisation = syncMode.data?.mode === "organisation";
+  const organisation = space.current !== null;
   const memberTask = useMemberTask(taskId, {
     follow: organisation && pause === null,
   });
 
-  if (syncMode.data === undefined) {
+  if (space.isPending) {
     return null;
   }
   if (!organisation) {

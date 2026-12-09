@@ -48,6 +48,7 @@ const MEMBER_TASK: MemberTaskView = {
 const PICKED_UP: Task = {
   id: TASK,
   title: "SSO for the console",
+  orgId: null,
   pinned: false,
   pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
   sessions: [],

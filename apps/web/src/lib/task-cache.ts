@@ -23,11 +23,18 @@ export type PickUp = PickUpInput & {
   repoName: string;
 };
 
-export function creatingTask({ id, prompt, repoName, session }: NewTask): Task {
+export function creatingTask({
+  id,
+  orgId,
+  prompt,
+  repoName,
+  session,
+}: NewTask): Task {
   const title = taskTitleOf(prompt);
   return {
     id,
     title,
+    orgId,
     pinned: false,
     pickedUp: null,
     sessions: [
@@ -53,10 +60,12 @@ export function pickingUpTask({
   title,
   memberName,
   repoName,
-}: PickUp): Task {
+  orgId,
+}: PickUp & { orgId: string | null }): Task {
   return {
     id: taskId,
     title,
+    orgId,
     pinned: false,
     pickedUp: { memberName, memberTaskState: "on" },
     sessions: [],
@@ -88,6 +97,17 @@ export function withPinned(
   return {
     tasks: list.tasks.map((task) =>
       task.id === taskId ? { ...task, pinned } : task,
+    ),
+  };
+}
+
+export function withOrganisation(
+  list: TaskList,
+  { taskId, orgId }: { taskId: string; orgId: string | null },
+): TaskList {
+  return {
+    tasks: list.tasks.map((task) =>
+      task.id === taskId ? { ...task, orgId } : task,
     ),
   };
 }

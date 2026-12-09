@@ -99,6 +99,9 @@ const EXCEPTION_MESSAGES = {
   "SERVER.SIGN_IN_FAILED": {
     text: "Something went wrong while signing in to {server}. Try again, or ask an admin to check the server.",
   },
+  "SERVER.ORIGIN_TAKEN": {
+    text: "{server} now answers for another organization. Disconnect it in Settings › Organization first.",
+  },
   "GIT.MISSING": {
     text: "Git is not installed on this device.",
     detail:
@@ -138,6 +141,12 @@ const EXCEPTION_MESSAGES = {
   },
   "TASK.OFF": {
     text: "This task is off. Its worktree and branch are kept.",
+  },
+  "TASK.NOT_PERSONAL": {
+    text: "This task already belongs to an organisation.",
+  },
+  "TASK.ORGANISATION_NOT_CONNECTED": {
+    text: "This organisation is no longer connected.",
   },
   "SESSION.OFF": {
     text: "This session is off. Its conversation is kept.",

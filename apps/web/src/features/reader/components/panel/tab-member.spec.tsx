@@ -19,7 +19,10 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     task: { list: () => new Promise(() => undefined) },
-    server: { get: () => Promise.resolve({ connection: null }) },
+    server: { get: () => Promise.resolve({ connections: [] }) },
+    preference: {
+      get: () => Promise.resolve({ currentOrganisation: null }),
+    },
     document: {
       list: () => new Promise(() => undefined),
       readFile: (input: unknown) => host.readFile(input),

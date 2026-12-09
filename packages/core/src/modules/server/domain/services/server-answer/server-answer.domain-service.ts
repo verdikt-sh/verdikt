@@ -3,13 +3,11 @@ import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
-  CommonRefusal,
   DocumentContent,
   PutConversationChunkRefusal,
   PutDocumentRefusal,
   ReadDocumentRefusal,
   SentConversationChunk,
-  ServerAnswer,
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
@@ -23,7 +21,11 @@ import {
   ServerTooOldException,
   ServerUnreachableException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
-import type { ServerIncompatibility } from "@repo/core/modules/server/domain/server/server.types";
+import type {
+  CommonRefusal,
+  ServerAnswer,
+  ServerIncompatibility,
+} from "@repo/core/modules/server/domain/server/server.types";
 
 export type Refusals<Value, Refusal extends string> = Record<
   Refusal,

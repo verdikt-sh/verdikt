@@ -26,3 +26,7 @@ export interface AccessLinkPassword {
   password: string;
   name: string | null;
 }
+
+export interface Joined {
+  orgId: string;
+}

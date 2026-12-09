@@ -17,6 +17,7 @@ vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
 const TASK: Task = {
   id: "0190a4c0-0000-7000-8000-000000000001",
   title: "Rate limiting on the public API",
+  orgId: null,
   pinned: false,
   pickedUp: null,
   sessions: [],

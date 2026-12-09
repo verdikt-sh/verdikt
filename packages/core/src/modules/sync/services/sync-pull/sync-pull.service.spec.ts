@@ -35,9 +35,11 @@ import {
   documentTaskTitle,
 } from "@repo/core/test-utils/document-testing";
 import {
+  CONNECTED_ORGANISATION_ID,
   serverApiOf,
   withoutComputerName,
 } from "@repo/core/test-utils/server-testing";
+import { writtenIn } from "@repo/core/test-utils/sync-testing";
 import {
   breakMemberTaskReads,
   mirroredDocumentIds,
@@ -108,20 +110,22 @@ describe("SyncPullService, run by the sync engine", () => {
     pushed = [];
     windows = [];
     const push = server.pushMutations.bind(server);
-    vi.spyOn(server, "pushMutations").mockImplementation((batch) => {
-      pushed.push(batch);
-      return push(batch);
+    vi.spyOn(server, "pushMutations").mockImplementation((input) => {
+      pushed.push(input.batch);
+      return push(input);
     });
-    pullAll = server.pullChanges.bind(server);
-    vi.spyOn(server, "pullChanges").mockImplementation((window) => {
+    const pullChanges = server.pullChanges.bind(server);
+    pullAll = (window) =>
+      pullChanges({ orgId: CONNECTED_ORGANISATION_ID, window });
+    vi.spyOn(server, "pullChanges").mockImplementation(({ window }) => {
       windows.push(window);
       return pullAll(window);
     });
     sockets = [];
     const watchPokes = server.watchPokes.bind(server);
-    vi.spyOn(server, "watchPokes").mockImplementation((listener) => {
-      sockets.push(listener);
-      return watchPokes(listener);
+    vi.spyOn(server, "watchPokes").mockImplementation((input) => {
+      sockets.push(input.listener);
+      return watchPokes(input);
     });
   });
 
@@ -137,7 +141,12 @@ describe("SyncPullService, run by the sync engine", () => {
       email: EMAIL,
       password: "pw",
     });
-    await engine.wake();
+    const membership = await server.membership(CONNECTED_ORGANISATION_ID);
+    await writtenIn(bed.module, {
+      orgId: membership?.organisationId ?? "",
+      owner: membership?.memberId ?? "",
+    });
+    await engine.wake(null);
     await until(async () => (await cursor()) > 0);
   }
 
@@ -150,7 +159,7 @@ describe("SyncPullService, run by the sync engine", () => {
 
   function holdPulls(): { release: () => void } {
     const held = Promise.withResolvers<void>();
-    vi.mocked(server.pullChanges).mockImplementation(async (window) => {
+    vi.mocked(server.pullChanges).mockImplementation(async ({ window }) => {
       windows.push(window);
       await held.promise;
       return pullAll(window);
@@ -163,7 +172,7 @@ describe("SyncPullService, run by the sync engine", () => {
   }
 
   async function cursor(): Promise<number> {
-    return (await organisations.findAttached())?.cursor ?? 0;
+    return (await organisations.findAttached()).at(0)?.cursor ?? 0;
   }
 
   function title(): Promise<string | null> {
@@ -175,14 +184,17 @@ describe("SyncPullService, run by the sync engine", () => {
       .flatMap(({ mutations }) => mutations)
       .find(({ args }) => args.id === documentTaskId(1));
     return server.pushMutations({
-      clientId: "0193f5a0-7c1e-7a00-8000-0000000000ee",
-      mutations: [
-        {
-          id: 1,
-          name: "task.save",
-          args: { ...sent?.args, title: name, updatedAt: ELSEWHERE },
-        },
-      ],
+      orgId: CONNECTED_ORGANISATION_ID,
+      batch: {
+        clientId: "0193f5a0-7c1e-7a00-8000-0000000000ee",
+        mutations: [
+          {
+            id: 1,
+            name: "task.save",
+            args: { ...sent?.args, title: name, updatedAt: ELSEWHERE },
+          },
+        ],
+      },
     });
   }
 
@@ -213,7 +225,7 @@ describe("SyncPullService, run by the sync engine", () => {
   });
 
   it("pulls page after page while the server says there is more", async () => {
-    vi.mocked(server.pullChanges).mockImplementation(async (window) => {
+    vi.mocked(server.pullChanges).mockImplementation(async ({ window }) => {
       windows.push(window);
       return pageOfOne(await pullAll(window));
     });
@@ -364,11 +376,9 @@ describe("SyncPullService, run by the sync engine", () => {
 
     await until(async () => pulls.mock.calls.length >= asked + 3);
     await until(async () => (await cursor()) === reached);
-    expect(pulls.mock.calls.slice(asked).map(([{ after }]) => after)).toEqual([
-      before,
-      before + 1,
-      0,
-    ]);
+    expect(
+      pulls.mock.calls.slice(asked).map(([{ window }]) => window.after),
+    ).toEqual([before, before + 1, 0]);
     await expect(mirroredTaskIds(bed.module)).resolves.toEqual([THEIR_TASK]);
   });
 
@@ -407,12 +417,9 @@ describe("SyncPullService, run by the sync engine", () => {
     await until(async () => pulls.mock.calls.length >= asked + 4);
     await until(async () => (await cursor()) === reached);
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(pulls.mock.calls.slice(asked).map(([{ after }]) => after)).toEqual([
-      before,
-      before + 1,
-      0,
-      1,
-    ]);
+    expect(
+      pulls.mock.calls.slice(asked).map(([{ window }]) => window.after),
+    ).toEqual([before, before + 1, 0, 1]);
     expect(await cursor()).toBe(reached);
     await expect(mirroredTaskIds(bed.module)).resolves.toEqual([THEIR_TASK]);
   });
@@ -532,7 +539,7 @@ describe("SyncPullService, run by the sync engine", () => {
     await renamedElsewhere("Renamed elsewhere");
     await until(async () => (await title()) === "Renamed elsewhere");
     vi.mocked(organisations.save).mockImplementation(save);
-    await engine.wake();
+    await engine.wake(null);
 
     expect(await title()).toBe("Renamed elsewhere");
     expect(await cursor()).toBeGreaterThan(before);
@@ -540,12 +547,14 @@ describe("SyncPullService, run by the sync engine", () => {
 
   it("pulls the echo of a write in the run that pushed it, with no poke from the server", async () => {
     await connectWithTask();
-    bed.module.get(SyncPokeService).close();
-    vi.mocked(server.watchPokes).mockImplementation((listener) => {
+    bed.module.get(SyncPokeService).closeAll();
+    vi.mocked(server.watchPokes).mockImplementation(({ listener }) => {
       sockets.push(listener);
       return Promise.resolve({ close: () => undefined });
     });
-    await bed.module.get(CommandBus).execute(new WakeSyncCommand());
+    await bed.module
+      .get(CommandBus)
+      .execute(new WakeSyncCommand({ orgId: null }));
     await until(() => Promise.resolve(sockets.length === 2));
     const pushes = pushed.length;
 
@@ -568,7 +577,7 @@ describe("SyncPullService, run by the sync engine", () => {
         email: EMAIL,
         password: "pw",
       });
-      void engine.wake();
+      void engine.wake(null);
       await until(() => Promise.resolve(windows.length > 0));
 
       const during = await shownState();
@@ -620,14 +629,16 @@ describe("SyncPullService, run by the sync engine", () => {
 
   it("pulls once after it opens its socket again on a wake, with no poke past its cursor", async () => {
     await connectWithTask();
-    bed.module.get(SyncPokeService).close();
+    bed.module.get(SyncPokeService).closeAll();
     await renamedElsewhere("Renamed while asleep");
-    vi.mocked(server.watchPokes).mockImplementation((listener) => {
+    vi.mocked(server.watchPokes).mockImplementation(({ listener }) => {
       sockets.push(listener);
       return Promise.resolve({ close: () => undefined });
     });
 
-    await bed.module.get(CommandBus).execute(new WakeSyncCommand());
+    await bed.module
+      .get(CommandBus)
+      .execute(new WakeSyncCommand({ orgId: null }));
 
     await until(async () => (await title()) === "Renamed while asleep");
     expect(sockets).toHaveLength(2);
@@ -665,7 +676,7 @@ describe("SyncPullService, run by the sync engine", () => {
 
       sockets.at(-1)?.closed(why, null);
       const before = sockets.length;
-      await engine.wake();
+      await engine.wake(null);
 
       expect([check.mock.calls.length, before, sockets.length]).toEqual([
         0, 1, 2,
@@ -681,7 +692,7 @@ describe("SyncPullService, run by the sync engine", () => {
 
     sockets.at(-1)?.closed("lost", null);
     const before = sockets.length;
-    await engine.wake();
+    await engine.wake(null);
 
     expect([check.mock.calls.length, before, sockets.length]).toEqual([
       1, 2, 3,
@@ -690,7 +701,7 @@ describe("SyncPullService, run by the sync engine", () => {
 
   it("asks for one retry after the wait a busy server gave to its pull", async () => {
     await connectWithTask();
-    await engine.wake();
+    await engine.wake(null);
     const refused = vi.spyOn(RetryOnce.prototype, "refused");
     vi.mocked(server.pullChanges).mockRejectedValueOnce(
       new ServerTooManyAttemptsException("slow", 2_000),
@@ -707,8 +718,8 @@ describe("SyncPullService, run by the sync engine", () => {
     await connectWithTask();
     const close = vi.spyOn(bed.module.get(SyncPokeService), "close");
 
-    await server.disconnect();
-    await engine.wake();
+    await server.disconnect(CONNECTED_ORGANISATION_ID);
+    await engine.wake(null);
 
     expect(close).toHaveBeenCalled();
   });

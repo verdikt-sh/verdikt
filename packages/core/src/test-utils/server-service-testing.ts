@@ -50,14 +50,14 @@ export const CONNECT_INPUT = {
   password: "correct-horse",
 };
 
-const SESSION_SECRET = "server-session";
+const SINGLE_SESSION_SECRET = "server-session";
+
+const SESSIONS_SECRET = "server-sessions";
+
+type SessionSecretName = typeof SINGLE_SESSION_SECRET | typeof SESSIONS_SECRET;
 
 const secretsFileSchema = z.object({
   secrets: z.record(z.string(), z.string()),
-});
-
-const keptSessionSchema = z.object({
-  value: z.looseObject({}),
 });
 
 export async function keepSessionSecret(
@@ -68,26 +68,29 @@ export async function keepSessionSecret(
     join(directory, "secrets.json"),
     JSON.stringify({
       version: 1,
-      secrets: { [SESSION_SECRET]: Buffer.from(session).toString("base64") },
+      secrets: {
+        [SINGLE_SESSION_SECRET]: Buffer.from(session).toString("base64"),
+      },
     }),
   );
 }
 
-export async function keptSessionSecret(directory: string): Promise<string> {
-  const file = secretsFileSchema.parse(
+async function keptSecrets(directory: string): Promise<Record<string, string>> {
+  return secretsFileSchema.parse(
     JSON.parse(await readFile(join(directory, "secrets.json"), "utf8")),
-  );
-  return Buffer.from(file.secrets[SESSION_SECRET] ?? "", "base64").toString();
+  ).secrets;
 }
 
-export async function keepSessionSecretInVersion2(
+export async function keptSessionSecret(
   directory: string,
-): Promise<void> {
-  const { value } = keptSessionSchema.parse(
-    JSON.parse(await keptSessionSecret(directory)),
-  );
-  const { organisationId: _org, memberId: _member, ...older } = value;
-  await keepSessionSecret(directory, JSON.stringify({ v: 2, value: older }));
+  name: SessionSecretName = SESSIONS_SECRET,
+): Promise<string | null> {
+  const kept = (await keptSecrets(directory))[name];
+  return kept === undefined ? null : Buffer.from(kept, "base64").toString();
+}
+
+export async function keptSecretNames(directory: string): Promise<string[]> {
+  return Object.keys(await keptSecrets(directory));
 }
 
 export interface BootedServer {

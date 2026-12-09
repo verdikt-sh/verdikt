@@ -37,14 +37,16 @@ const ORGANISATION = {
   owner: "0193f5a0-7c1e-7a00-8000-000000000002",
 };
 
-function task(index: number): TaskAggregate {
+const CONTOSO_ID = "0193f5a0-7c1e-7a00-8000-0000000000c1";
+
+function task(index: number, ownership = LOCAL): TaskAggregate {
   return TaskAggregate.create({
     id: `0190a3c2-7b1e-7c00-8000-00000000000${String(index)}`,
     prompt: `Task ${String(index)}`,
     repoName: "platform",
     repoRemote: null,
     position: index,
-    ownership: LOCAL,
+    ownership,
     at: CREATED,
   });
 }
@@ -65,13 +67,6 @@ const FIRST = new Date("2026-11-14T10:00:01.000Z");
 const SECOND = new Date("2026-11-14T10:00:02.000Z");
 const LEFT_AT = new Date("2026-11-14T10:00:03.000Z");
 const THIRD = new Date("2026-11-14T10:00:04.000Z");
-
-interface Stamp {
-  id: string;
-  org_id: string;
-  owner: string;
-  updated_at: Date;
-}
 
 describe("TaskOutboxService", () => {
   let module: TestingModule;
@@ -103,51 +98,44 @@ describe("TaskOutboxService", () => {
     return rows.map((row) => row.org_id);
   }
 
-  async function stamps(): Promise<Stamp[]> {
-    return db
-      .selectFrom("task")
-      .select(["id", "org_id", "owner", "updated_at"])
-      .orderBy("id")
-      .execute();
-  }
-
-  it("opens the outbox of one organisation, twice without harm, and another one in its place", async () => {
+  it("opens the outbox of each organisation beside the others, twice without harm, and closes one alone", async () => {
     await outbox.open(ORGANISATION.orgId);
     await outbox.open(ORGANISATION.orgId);
-    await expect(targets()).resolves.toEqual([ORGANISATION.orgId]);
+    await outbox.open(CONTOSO_ID);
+    expect((await targets()).toSorted()).toEqual(
+      [ORGANISATION.orgId, CONTOSO_ID].toSorted(),
+    );
 
-    await outbox.open(LOCAL.orgId);
+    await outbox.close(ORGANISATION.orgId);
 
-    await expect(targets()).resolves.toEqual([LOCAL.orgId]);
+    await expect(targets()).resolves.toEqual([CONTOSO_ID]);
+  });
+
+  it("queues each task for its own organisation alone, and a Personal task for none", async () => {
+    await outbox.open(ORGANISATION.orgId);
+    await outbox.open(CONTOSO_ID);
+
+    await tasks.save([
+      task(1, ORGANISATION),
+      task(2, { orgId: CONTOSO_ID, owner: ORGANISATION.owner }),
+      task(3),
+    ]);
+
+    await expect(outbox.waiting(ORGANISATION.orgId)).resolves.toBe(1);
+    await expect(outbox.waiting(CONTOSO_ID)).resolves.toBe(1);
+    await expect(outbox.waiting(LOCAL.orgId)).resolves.toBe(0);
   });
 
   it("counts what waits for an organisation, and keeps it once the outbox is closed", async () => {
     await outbox.open(ORGANISATION.orgId);
-    await tasks.save([task(1), task(2)]);
+    await tasks.save([task(1, ORGANISATION), task(2, ORGANISATION)]);
 
-    await outbox.close();
-    await tasks.save(task(3));
+    await outbox.close(ORGANISATION.orgId);
+    await tasks.save(task(3, ORGANISATION));
 
     await expect(targets()).resolves.toEqual([]);
     await expect(outbox.waiting(ORGANISATION.orgId)).resolves.toBe(2);
     await expect(outbox.waiting(LOCAL.orgId)).resolves.toBe(0);
-  });
-
-  it("restamps the tasks by pages, keeping their ids and their dates, and says when none is left", async () => {
-    await tasks.save([task(1), task(2), task(3)]);
-    const before = await stamps();
-
-    await expect(outbox.restamp(ORGANISATION, 2)).resolves.toBe(true);
-    await expect(outbox.restamp(ORGANISATION, 2)).resolves.toBe(false);
-    await expect(outbox.restamp(ORGANISATION, 2)).resolves.toBe(false);
-
-    await expect(stamps()).resolves.toEqual(
-      before.map((row) => ({
-        ...row,
-        org_id: ORGANISATION.orgId,
-        owner: ORGANISATION.owner,
-      })),
-    );
   });
 
   it("hands a page of the tasks to upload, in the order they changed, from where the last page ended", async () => {

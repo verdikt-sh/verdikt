@@ -71,6 +71,7 @@ function task(worktree: Task["worktree"], branch: string | null = null): Task {
   return {
     id: TASK_ID,
     title: "Fix the login",
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions: [],

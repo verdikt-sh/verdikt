@@ -2,6 +2,7 @@ import { type DynamicModule, Global, Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import {
   ACCOUNT_NAME_PORT,
@@ -46,6 +47,8 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 import { AccessLinkService } from "@repo/core/modules/server/services/access-link/access-link.service";
 import { MemberDirectoryService } from "@repo/core/modules/server/services/member-directory/member-directory.service";
 import { MemberService } from "@repo/core/modules/server/services/member/member.service";
+import { ServerCallsService } from "@repo/core/modules/server/services/server-calls/server-calls.service";
+import { ServerConnectionsService } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
 
@@ -59,6 +62,7 @@ export class CoreServerModule {
   public static forRoot({ scriptFile }: ServerModuleOptions): DynamicModule {
     return {
       module: CoreServerModule,
+      imports: [CorePreferenceModule],
       providers: [
         {
           provide: SERVER_API_PORT,
@@ -115,6 +119,8 @@ export class CoreServerModule {
         ServerAnswerDomainService,
         ServerService,
         ServerFeaturesService,
+        ServerConnectionsService,
+        ServerCallsService,
         SessionSecretService,
         GetServerQueryHandler,
         ListDevicesQueryHandler,

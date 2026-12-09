@@ -158,10 +158,17 @@ it("says the first upload is over, with what it shared and with whom", () => {
   });
 });
 
-it("says Disconnect brought the app back to solo, with the work still on this device", () => {
+it("says where a task moved, with an action that opens it there", () => {
+  expect(PAGE_MESSAGES["TASK.MOVED"]).toEqual({
+    text: "Moved to {organisation}",
+    action: "Open",
+  });
+});
+
+it("says Disconnect brought the tasks back to Personal", () => {
   expect(PAGE_MESSAGES["SYNC.DISCONNECTED"]).toEqual({
     text: "Disconnected",
-    detail: "Verdikt is in solo mode. Your work is on this device.",
+    detail: "Your tasks are back in Personal, on this device.",
   });
 });
 

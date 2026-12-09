@@ -105,12 +105,12 @@ test("a thread another member opens on my document shows with their name, and my
 
     await withApp(test.info().outputPath("owner-data"), async (app) => {
       const page = await openApp(app, "light");
-      const created = await createTask(app, page, TITLE);
-      writeTaskDocument(created.taskFolder, "plan.md", PLAN);
       await openOrganization(app, page);
       await connectTo(page, server, OWNER);
       await leaveSettings(page);
       await expect(syncStatus(page)).toHaveText("Synced");
+      const created = await createTask(app, page, TITLE);
+      writeTaskDocument(created.taskFolder, "plan.md", PLAN);
       const path = await sharedPlan(server, created.taskId);
 
       await samComments(server, {

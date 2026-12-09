@@ -68,6 +68,7 @@ describe("createTaskInputSchema", () => {
       id: "01890a5d-ac96-774b-bcce-b302099a8059",
       prompt: "Fix the login",
       repoId: "01890a5d-ac96-774b-bcce-b302099a8060",
+      orgId: null,
       session: { ...CHOICES, id: CREATE.id },
     };
 

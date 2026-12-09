@@ -8,7 +8,8 @@ import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useDocLinkTarget } from "~/api/doc-link.queries";
 import { useCachedOpenIn } from "~/api/open-in.queries";
-import { useCachedTaskList } from "~/api/task-list.queries";
+import { useServer } from "~/api/server.queries";
+import { useCachedTasksIn } from "~/api/task-list.queries";
 import {
   CommandDialog,
   CommandGroup,
@@ -33,6 +34,8 @@ import type {
   RunOutcome,
   ShownDocument,
 } from "~/features/command-menu/lib/sources";
+import type { SpaceChoices } from "~/features/command-menu/lib/switch-source";
+import { useShownSpace, useShowSpace } from "~/hooks/use-current-organisation";
 import { useDocumentCopy } from "~/hooks/use-document-copy";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { type DocLink, type DocLinkTarget, parseDocUrl } from "~/lib/doc-link";
@@ -73,8 +76,6 @@ type CommandMenuBodyProps = {
   onChoose: (item: MenuItem) => void;
 };
 
-const NO_TASKS: readonly Task[] = [];
-
 const NO_GROUPS: readonly MenuGroup[] = [];
 
 const KEYSTROKE_INDEXING_MS = 4;
@@ -87,6 +88,18 @@ export function keepMenuPrepared(queryClient: QueryClient): () => void {
   return () => {
     stopPreparingRows();
     cancelWarmUp();
+  };
+}
+
+function useSpaceChoices(): SpaceChoices {
+  const { current } = useShownSpace();
+  const connections = useServer().data?.connections ?? [];
+  return {
+    organisations: connections.map(({ orgId, organisation }) => ({
+      orgId,
+      name: organisation.name,
+    })),
+    current,
   };
 }
 
@@ -148,6 +161,11 @@ export function CommandMenu({
     await router.navigate(destination);
     return router.state.location.href === before ? "stayed" : "navigated";
   };
+  const showSpace = useShowSpace();
+  const switchTo: MenuEffects["switchTo"] = (space) => {
+    showSpace(space);
+    return go({ to: "/" });
+  };
   const runRowAction = useRunRowAction({
     context: rowContext,
     onRename: (target) =>
@@ -165,7 +183,7 @@ export function CommandMenu({
     onSearch,
     onFieldFocus,
     onChoose: (item: MenuItem) => {
-      chosen.current = item.run({ go, runRowAction });
+      chosen.current = item.run({ go, runRowAction, switchTo });
       onOpenChange(false);
     },
   };
@@ -264,7 +282,8 @@ function CommandMenuBody({
     archived: ArchivedList | null;
   } | null>(null);
   const searchable = prepared?.archived ?? null;
-  const tasks = useCachedTaskList().data?.tasks ?? NO_TASKS;
+  const spaces = useSpaceChoices();
+  const tasks = useCachedTasksIn(spaces.current);
   const listed = useDeferredValue(true, false);
   const pasted = parseDocUrl(query);
   const target = useDocLinkTarget(pasted);
@@ -273,7 +292,14 @@ function CommandMenuBody({
     query.trim() === "" ||
     prepared?.tasks === tasks ||
     preparedWithin({ tasks, archived: searchable }, KEYSTROKE_INDEXING_MS);
-  const context = { tasks, onScreen, recent, rowContext, shownDocument };
+  const context = {
+    tasks,
+    onScreen,
+    recent,
+    rowContext,
+    shownDocument,
+    spaces,
+  };
   const shown = listed && link === null && indexed;
   const groups = shown
     ? menuGroups(query, { ...context, archived: searchable })

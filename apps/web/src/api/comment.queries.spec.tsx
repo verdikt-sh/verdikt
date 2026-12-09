@@ -19,7 +19,7 @@ const host = vi.hoisted(() => ({
   countOpen: vi.fn<(input: unknown) => Promise<OpenCommentCounts>>(),
   listThreads: vi.fn<(input: unknown) => Promise<CommentThreadList>>(),
   author: vi.fn<() => Promise<CommentAuthor>>(),
-  mode: vi.fn<() => Promise<{ mode: "solo" | "organisation" }>>(),
+  server: vi.fn<() => Promise<{ connections: never[]; shown: null }>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -30,7 +30,7 @@ vi.mock("~/lib/host", async () => {
       listThreads: host.listThreads,
       author: host.author,
     },
-    sync: { mode: host.mode },
+    server: { get: host.server },
   });
 });
 
@@ -52,8 +52,8 @@ beforeEach(() => {
   host.listThreads.mockReset();
   host.author.mockReset();
   host.author.mockReturnValue(new Promise(() => undefined));
-  host.mode.mockReset();
-  host.mode.mockReturnValue(new Promise(() => undefined));
+  host.server.mockReset();
+  host.server.mockReturnValue(new Promise(() => undefined));
 });
 
 function threadOf(id: string, resolvedAt: string | null): CommentThread {
@@ -174,7 +174,7 @@ it("in solo, gives only the threads I started, with my comments", async () => {
   };
   host.listThreads.mockResolvedValue({ threads: [mine, his] });
   host.author.mockResolvedValue(ada);
-  host.mode.mockResolvedValue({ mode: "solo" });
+  host.server.mockResolvedValue({ connections: [], shown: null });
 
   const { result } = renderHook(() => useCommentThreads(TASK_ID, "plan.md"), {
     wrapper,

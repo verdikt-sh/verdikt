@@ -14,6 +14,7 @@ function task(id: string): Task {
   return {
     id,
     title: `Task ${id}`,
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions: [],

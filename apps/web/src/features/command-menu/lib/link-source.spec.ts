@@ -34,6 +34,7 @@ function effects(): MenuEffects & { went: unknown[] } {
       return Promise.resolve("navigated");
     },
     runRowAction: () => ({ kind: "refused" }),
+    switchTo: () => Promise.resolve("stayed"),
   };
 }
 

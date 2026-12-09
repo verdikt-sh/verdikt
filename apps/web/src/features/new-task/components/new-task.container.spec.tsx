@@ -89,6 +89,7 @@ const PREFERENCES: Preferences = {
   notifyNeedsYou: true,
   notifyComments: true,
   notificationSound: true,
+  currentOrganisation: null,
 };
 const ALIAS = {
   description: null,
@@ -330,6 +331,23 @@ it("launches nothing without a prompt, or without a repo, and keeps Launch looki
   ).toBeInTheDocument();
 });
 
+it("launches the task in the organisation the screen shows", async () => {
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const northwind = "0193f5a0-7c1e-7a00-8000-000000000001";
+  const { prompt } = await openNewTask({
+    preferences: { ...PREFERENCES, currentOrganisation: northwind },
+  });
+  fireEvent.change(prompt, { target: { value: "Fix the login" } });
+
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ orgId: northwind }),
+    );
+  });
+});
+
 it("launches with ⌘↵: the task is at the top of the list at once with its first session, the prompt is cleared and the session opens", async () => {
   host.create.mockReturnValue(new Promise(() => undefined));
   const { prompt, pathname, tasks } = await openNewTask();
@@ -348,6 +366,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
     id: expect.stringMatching(UUID_V7),
     prompt: "\nFix the login\nIt fails on Safari.",
     repoId: PLATFORM.id,
+    orgId: null,
     session: {
       id: expect.stringMatching(UUID_V7),
       model: "opus",
@@ -362,6 +381,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
       title: "Fix the login",
       pinned: false,
       pickedUp: null,
+      orgId: null,
       sessions: [
         {
           id: session.id,

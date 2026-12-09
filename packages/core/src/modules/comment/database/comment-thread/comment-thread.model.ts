@@ -1,0 +1,154 @@
+import type { CommentWriter } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
+import type { CommentDb } from "@repo/core/modules/comment/database/comment.tables";
+import type { MemberCommentThreadTable } from "@repo/db/sqlite/tables/member-comment-thread.table";
+import type { CommentThreadTable } from "@repo/db/synced/tables/comment-thread.table";
+import {
+  type Expression,
+  type ExpressionBuilder,
+  type Kysely,
+  type OnConflictBuilder,
+  type OnConflictDatabase,
+  type OnConflictTables,
+  type OnConflictUpdateBuilder,
+  type Selectable,
+  type SelectQueryBuilder,
+  sql,
+} from "kysely";
+
+type CommentTables = CommentDb extends Kysely<infer Tables> ? Tables : never;
+
+type Bumped<Table extends keyof CommentTables> = OnConflictUpdateBuilder<
+  OnConflictDatabase<CommentTables, Table>,
+  OnConflictTables<Table>
+>;
+
+export interface ThreadFilter {
+  id: string | null;
+  taskId: string | null;
+  path: string | null;
+}
+
+export function byPathThenId(
+  left: Selectable<CommentThreadTable>,
+  right: Selectable<CommentThreadTable>,
+): number {
+  return left.path.localeCompare(right.path) || left.id.localeCompare(right.id);
+}
+
+type ThreadRow = ExpressionBuilder<
+  { comment_thread: { owner: string; resolved_by: string | null } },
+  "comment_thread"
+>;
+
+interface ThreadWrite {
+  org_id: string;
+  owner: string;
+  resolved_by: Expression<string | null>;
+}
+
+export function writtenBy(to: CommentWriter): (eb: ThreadRow) => ThreadWrite {
+  return (eb: ThreadRow) => ({
+    org_id: to.orgId,
+    owner: to.owner,
+    resolved_by: eb
+      .case()
+      .when("resolved_by", "=", eb.ref("owner"))
+      .then(to.owner)
+      .else(eb.ref("resolved_by"))
+      .end(),
+  });
+}
+
+export function bumpRevision(
+  conflict: OnConflictBuilder<CommentTables, "comment_outbox">,
+): Bumped<"comment_outbox"> {
+  return conflict.columns(["org_id", "kind", "row_id"]).doUpdateSet({
+    revision: sql`comment_outbox.revision + 1`,
+  });
+}
+
+export function bumpResolution(
+  conflict: OnConflictBuilder<CommentTables, "comment_resolution_outbox">,
+): Bumped<"comment_resolution_outbox"> {
+  return conflict.columns(["org_id", "thread_id"]).doUpdateSet((update) => ({
+    resolved_at: update.ref("excluded.resolved_at"),
+    updated_at: update.ref("excluded.updated_at"),
+    revision: sql`comment_resolution_outbox.revision + 1`,
+  }));
+}
+
+export function updateThread(
+  conflict: OnConflictBuilder<CommentTables, "comment_thread">,
+): Bumped<"comment_thread"> {
+  return conflict.column("id").doUpdateSet((update) => ({
+    visibility: update.ref("excluded.visibility"),
+    updated_at: update.ref("excluded.updated_at"),
+    deleted_at: update.ref("excluded.deleted_at"),
+    anchor_json: update.ref("excluded.anchor_json"),
+    resolved_at: update.ref("excluded.resolved_at"),
+    resolved_by: update.ref("excluded.resolved_by"),
+  }));
+}
+
+export function updateComment(
+  conflict: OnConflictBuilder<CommentTables, "comment">,
+): Bumped<"comment"> {
+  return conflict
+    .column("id")
+    .doUpdateSet((update) => ({
+      visibility: update.ref("excluded.visibility"),
+      updated_at: update.ref("excluded.updated_at"),
+      deleted_at: update.ref("excluded.deleted_at"),
+      body: update.ref("excluded.body"),
+      edited_at: update.ref("excluded.edited_at"),
+    }))
+    .whereRef("comment.thread_id", "=", "excluded.thread_id");
+}
+
+export function myThreadsMatching(
+  db: CommentDb,
+  filter: ThreadFilter,
+): SelectQueryBuilder<
+  CommentTables,
+  "comment_thread",
+  Selectable<CommentThreadTable>
+> {
+  return db
+    .selectFrom("comment_thread")
+    .selectAll()
+    .where("deleted_at", "is", null)
+    .$if(filter.id !== null, (query) => query.where("id", "=", filter.id ?? ""))
+    .$if(filter.taskId !== null, (query) =>
+      query.where("task_id", "=", filter.taskId ?? ""),
+    )
+    .$if(filter.path !== null, (query) =>
+      query.where("path", "=", filter.path ?? ""),
+    );
+}
+
+export function theirThreadsMatching(
+  db: CommentDb,
+  filter: ThreadFilter,
+): SelectQueryBuilder<
+  CommentTables,
+  "member_comment_thread" | "comment_outbox_target",
+  Selectable<MemberCommentThreadTable>
+> {
+  return db
+    .selectFrom("member_comment_thread")
+    .innerJoin(
+      "comment_outbox_target",
+      "comment_outbox_target.org_id",
+      "member_comment_thread.org_id",
+    )
+    .selectAll("member_comment_thread")
+    .$if(filter.id !== null, (query) =>
+      query.where("member_comment_thread.id", "=", filter.id ?? ""),
+    )
+    .$if(filter.taskId !== null, (query) =>
+      query.where("member_comment_thread.task_id", "=", filter.taskId ?? ""),
+    )
+    .$if(filter.path !== null, (query) =>
+      query.where("member_comment_thread.path", "=", filter.path ?? ""),
+    );
+}

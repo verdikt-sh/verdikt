@@ -25,15 +25,19 @@ const host = vi.hoisted(() => ({
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { serverWith, SHOWING_NORTHWIND } =
+    await import("~/__tests__/server-state");
   const client = {
+    preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
     server: {
       get: () =>
-        Promise.resolve({
-          connection:
+        Promise.resolve(
+          serverWith(
             host.organisation === null
               ? null
               : { organisation: { name: host.organisation } },
-        }),
+          ),
+        ),
     },
     team: {
       board: () => Promise.resolve({ members: [], cards: [], next: 0 }),

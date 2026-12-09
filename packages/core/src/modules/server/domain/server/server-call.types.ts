@@ -1,8 +1,8 @@
 import type {
   ServerAnswer,
+  ServerSession,
   SessionKey,
-} from "@repo/core/modules/server/adapters/server-api/server-api.port";
-import type { ServerSession } from "@repo/core/modules/server/domain/server/server.types";
+} from "@repo/core/modules/server/domain/server/server.types";
 import type { Refusals } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
 
 export interface OriginCall<Value, Refusal extends string> {
@@ -18,8 +18,15 @@ export interface ConnectInput {
 }
 
 export interface Turn {
+  orgId: string;
   session: ServerSession;
   generation: number;
+}
+
+export interface OrganisationCall<Value, Refusal extends string> {
+  orgId: string;
+  send: (session: SessionKey) => Promise<ServerAnswer<Value, Refusal>>;
+  refusals: Refusals<Value, Refusal>;
 }
 
 export function keyOf({ origin, token }: ServerSession): SessionKey {

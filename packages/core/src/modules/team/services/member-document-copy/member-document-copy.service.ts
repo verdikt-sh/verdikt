@@ -66,6 +66,16 @@ export class MemberDocumentCopyService {
     return this.#passes.run();
   }
 
+  public async leaveOrganisation(orgId: string): Promise<void> {
+    const kept = (await this.copies.kept()).filter(
+      (task) => task.orgId === orgId,
+    );
+    for (const task of kept) {
+      await this.copies.removeTask(task);
+    }
+    await this.copyRows.removeByOrganisation(orgId);
+  }
+
   public async run(): Promise<void> {
     try {
       await this.removeStale();

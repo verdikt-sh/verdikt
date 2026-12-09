@@ -65,6 +65,7 @@ function task(index: number, sessions: Session[]): Task {
   return {
     id: `0190a4c0-0000-7000-8000-00000000000${String(index)}`,
     title: `Task ${String(index)}`,
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions,

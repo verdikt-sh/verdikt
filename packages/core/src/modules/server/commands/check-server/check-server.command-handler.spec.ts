@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { CommandBus, CqrsModule, EventBus, QueryBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import { FAKE_ORGANISATION_ID } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import { CheckServerCommand } from "@repo/core/modules/server/commands/check-server/check-server.command";
 import { ConnectServerCommand } from "@repo/core/modules/server/commands/connect-server/connect-server.command";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
@@ -17,6 +18,8 @@ import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapt
 import { withoutComputerName } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const ORG = FAKE_ORGANISATION_ID;
 
 const OPEN = {
   encrypt: (plain: string) => Promise.resolve(plain),
@@ -83,15 +86,17 @@ describe("CheckServerCommandHandler", () => {
 
   async function check(): Promise<string[]> {
     heard.length = 0;
-    await module.get(CommandBus).execute(new CheckServerCommand());
+    await module
+      .get(CommandBus)
+      .execute(new CheckServerCommand({ orgId: ORG }));
     return heard;
   }
 
   async function linkNow(): Promise<string | null> {
-    const { connection } = await module
+    const { connections } = await module
       .get(QueryBus)
       .execute(new GetServerQuery());
-    return connection?.link ?? null;
+    return connections[0]?.link ?? null;
   }
 
   it("answers that the server is unreachable through server.get, and fails nothing", async () => {
@@ -100,7 +105,9 @@ describe("CheckServerCommandHandler", () => {
       JSON.stringify({ ...SCRIPT, answers: "unreachable" }),
     );
 
-    await module.get(CommandBus).execute(new CheckServerCommand());
+    await module
+      .get(CommandBus)
+      .execute(new CheckServerCommand({ orgId: ORG }));
 
     await expect(linkNow()).resolves.toBe("unreachable");
   });
@@ -112,7 +119,7 @@ describe("CheckServerCommandHandler", () => {
     );
 
     await expect(
-      module.get(CommandBus).execute(new CheckServerCommand()),
+      module.get(CommandBus).execute(new CheckServerCommand({ orgId: ORG })),
     ).rejects.toThrow(ServerSessionEndedException);
     await expect(linkNow()).resolves.toBeNull();
   });
@@ -163,8 +170,8 @@ describe("CheckServerCommandHandler", () => {
       heard.length = 0;
 
       await Promise.all([
-        module.get(CommandBus).execute(new CheckServerCommand()),
-        module.get(CommandBus).execute(new CheckServerCommand()),
+        module.get(CommandBus).execute(new CheckServerCommand({ orgId: ORG })),
+        module.get(CommandBus).execute(new CheckServerCommand({ orgId: ORG })),
       ]);
 
       expect(heard).toEqual(["checked"]);

@@ -163,7 +163,7 @@ export class LoadUploadService
     }
     const before = startOfHour(this.clock.now());
     let after = await this.sentThrough(sharer);
-    while (this.mayUpload()) {
+    while (await this.mayUpload(sharer.organisationId)) {
       const batch = await this.nextBatch(after, before);
       const last = batch.at(-1)?.hour;
       if (last === undefined) {
@@ -171,7 +171,10 @@ export class LoadUploadService
       }
       const rows = await this.wireRowsOf(batch);
       for (const chunk of chunksOf(rows, LOAD_HOURS_LARGEST_BATCH)) {
-        await this.server.putLoadHours(chunk);
+        await this.server.putLoadHours({
+          orgId: sharer.organisationId,
+          rows: chunk,
+        });
       }
       await this.advance(sharer, last);
       after = last;
@@ -294,14 +297,14 @@ export class LoadUploadService
   }
 
   private async sharer(): Promise<Sharer | null> {
-    const membership = await this.server.membership();
-    if (membership === null || !this.mayUpload()) {
+    const sharing = await this.preferences.get("loadSharing");
+    if (sharing === null || this.closed) {
       return null;
     }
-    const sharing = await this.preferences.get("loadSharing");
-    return sharing !== null &&
-      sharing.organisationId === membership.organisationId &&
-      sharing.memberId === membership.memberId
+    const membership = await this.server.membership(sharing.organisationId);
+    return membership !== null &&
+      sharing.memberId === membership.memberId &&
+      (await this.mayUpload(membership.organisationId))
       ? { ...membership, since: new Date(sharing.since) }
       : null;
   }
@@ -333,11 +336,11 @@ export class LoadUploadService
       .execute();
   }
 
-  private mayUpload(): boolean {
+  private async mayUpload(orgId: string): Promise<boolean> {
     return (
       !this.closed &&
-      this.server.link() === "reachable" &&
-      this.server.offers(LOAD_FEATURE)
+      (await this.server.connection(orgId))?.link === "reachable" &&
+      this.server.offers(orgId, LOAD_FEATURE)
     );
   }
 }

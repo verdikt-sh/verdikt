@@ -14,7 +14,13 @@ export class ServerMemberDocumentSourceService implements MemberDocumentSourcePo
     document: MemberDocumentFacts,
   ): Promise<Uint8Array | null> {
     try {
-      return (await this.server.readDocument(document.id))?.bytes ?? null;
+      for (const { orgId } of await this.server.connections()) {
+        const read = await this.server.readDocument({ orgId, id: document.id });
+        if (read !== null) {
+          return read.bytes;
+        }
+      }
+      return null;
     } catch (error) {
       if (
         error instanceof ServerUnreachableException ||

@@ -17,7 +17,11 @@ import {
   type DocumentBed,
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
-import { withoutComputerName } from "@repo/core/test-utils/server-testing";
+import {
+  CONNECTED_ORGANISATION_ID,
+  withoutComputerName,
+} from "@repo/core/test-utils/server-testing";
+import { writtenIn } from "@repo/core/test-utils/sync-testing";
 import {
   mirroredTaskIds,
   pullTheirTask,
@@ -75,7 +79,7 @@ describe("SyncEngineService and the sync window", () => {
     vi.spyOn(server, "pushMutations").mockImplementation(async (batch) => {
       const answer = await toServer(batch);
       if (answer.kind === "pushed") {
-        applied.push(batch);
+        applied.push(batch.batch);
       }
       return answer;
     });
@@ -92,12 +96,13 @@ describe("SyncEngineService and the sync window", () => {
       email: EMAIL,
       password: "pw",
     });
-    const membership = await server.membership();
+    const membership = await server.membership(CONNECTED_ORGANISATION_ID);
     member = {
       orgId: membership?.organisationId ?? "",
       owner: membership?.memberId ?? "",
     };
-    await engine.wake();
+    await writtenIn(bed.module, member);
+    await engine.wake(null);
   }
 
   it("prunes the tasks of other members at each pass of an attached organisation, and forgets the threads of the tasks it pruned", async () => {
@@ -114,10 +119,10 @@ describe("SyncEngineService and the sync window", () => {
     });
     const kept = await comments.threadsOf(THEIR_TASK);
 
-    await engine.wake();
+    await engine.wake(null);
     const sameDay = await mirroredTaskIds(bed.module);
     bed.clock.advance(2 * DAY_MS);
-    await engine.wake();
+    await engine.wake(null);
 
     expect(kept.map(({ id }) => id)).toEqual([THEIR_THREAD]);
     expect(sameDay).toEqual([THEIR_TASK]);

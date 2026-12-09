@@ -42,6 +42,7 @@ vi.mock("~/lib/host", async () => {
   const client = {
     task: {
       list: never,
+      moveToOrganisation: never,
       create: never,
       archived: never,
       rename: never,
@@ -60,6 +61,8 @@ vi.mock("~/lib/host", async () => {
       listUnread: () => new Promise(() => undefined),
     },
     script: { get: never },
+    server: { get: never },
+    preference: { get: never, set: never },
     document: { list: never, watchList: never },
     openIn: { list: never, openTask: never },
   };
@@ -79,6 +82,7 @@ const BLOCKED = "Needs Claude Code, which is not installed on this device.";
 const TASK: Task = {
   id: TASK_ID,
   title: "Fix the login",
+  orgId: null,
   pinned: false,
   pickedUp: null,
   sessions: [],

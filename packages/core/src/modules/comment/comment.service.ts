@@ -5,7 +5,9 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   COMMENT_THREAD_REPOSITORY,
   type CommentThreadRepositoryPort,
+  type CommentWriter,
   type StrayComment,
+  type TaskWriter,
 } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
 import {
   COMMENT_DB,
@@ -194,6 +196,14 @@ export class CommentService {
     return this.threads.forgetMemberTasks([...taskIds]);
   }
 
+  public leaveOrganisation(orgId: string, to: CommentWriter): Promise<void> {
+    return this.threads.leaveOrganisation(orgId, to);
+  }
+
+  public followTasks(tasks: readonly TaskWriter[]): Promise<void> {
+    return this.threads.followTasks(tasks);
+  }
+
   public syncOutboxes(): readonly SyncOutbox[] {
     return [this.threadOutbox, this.commentOutbox, this.resolutions];
   }
@@ -228,7 +238,7 @@ export class CommentService {
 
   public async threadsOf(taskId: string): Promise<CommentThreadResponseDto[]> {
     const [naming, threads] = await Promise.all([
-      this.authors.naming(this.clock.now()),
+      this.authors.namingOfTask({ at: this.clock.now(), taskId }),
       this.threads.findByTask(taskId),
     ]);
     return threads.map((thread) => this.#mapper.toResponse(thread, naming));

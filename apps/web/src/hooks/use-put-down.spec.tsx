@@ -41,6 +41,7 @@ function task(id: string, pickedUp: Task["pickedUp"]): Task {
   return {
     id,
     title: "SSO for the console",
+    orgId: null,
     pinned: false,
     pickedUp,
     sessions: [],

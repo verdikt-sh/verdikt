@@ -17,6 +17,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
@@ -141,12 +142,12 @@ describe("the sync status over the host router", () => {
     await statusOnceIn("synced");
     await sync(UPLOAD);
 
-    await client.server.check();
+    await client.server.check({ orgId: CONNECTED_ORGANISATION_ID });
     await expect(statusOnceIn("uploading")).resolves.toEqual(UPLOADING);
 
     await sync({ upload: null, waiting: 2, lastSyncedAt: null });
     await server({ answers: "unreachable" });
-    await client.server.check();
+    await client.server.check({ orgId: CONNECTED_ORGANISATION_ID });
 
     await expect(statusOnceIn("offline")).resolves.toEqual({
       state: "offline",
@@ -194,7 +195,9 @@ describe("the sync status over the host router", () => {
     const next = stream.next();
     await server({ answers: "unreachable" });
 
-    await expect(client.sync.disconnect()).resolves.toBeNull();
+    await expect(
+      client.sync.disconnect({ orgId: CONNECTED_ORGANISATION_ID }),
+    ).resolves.toBeNull();
 
     await expect(next).resolves.toMatchObject({
       done: false,
@@ -203,18 +206,19 @@ describe("the sync status over the host router", () => {
     await expect(client.sync.status()).resolves.toMatchObject({
       status: { state: "solo" },
     });
-    await expect(client.server.get()).resolves.toMatchObject({
-      connection: null,
+    await expect(client.server.get()).resolves.toEqual({
+      connections: [],
+      shown: null,
     });
     await stream.return(undefined);
   });
 
   it("answers a wake in solo and once connected, and stays synced after it", async () => {
-    await expect(client.sync.wake()).resolves.toBeNull();
+    await expect(client.sync.wake({ orgId: null })).resolves.toBeNull();
     await client.server.connect(CONNECT);
     await statusOnceIn("synced");
 
-    await expect(client.sync.wake()).resolves.toBeNull();
+    await expect(client.sync.wake({ orgId: null })).resolves.toBeNull();
 
     await expect(statusOnceIn("synced")).resolves.toEqual({ state: "synced" });
   });
@@ -251,6 +255,7 @@ describe("the sync status over the host router", () => {
       "Ship the export",
     ].entries()) {
       await client.task.create({
+        orgId: null,
         id: `0190a3c2-7b1e-7c00-8000-00000000000${index + 1}`,
         prompt,
         repoId: repo?.id ?? "",

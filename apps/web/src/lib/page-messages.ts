@@ -66,6 +66,7 @@ export type PageCode =
   | "MEMBER.REMOVED_NO_DEVICE"
   | "SYNC.UPLOADED"
   | "SYNC.DISCONNECTED"
+  | "TASK.MOVED"
   | "EXPORT.DONE"
   | "MEMBERS.LOADING"
   | "MEMBERS.NOT_LOADED"
@@ -173,7 +174,11 @@ export const PAGE_MESSAGES = {
   },
   "SYNC.DISCONNECTED": {
     text: "Disconnected",
-    detail: "Verdikt is in solo mode. Your work is on this device.",
+    detail: "Your tasks are back in Personal, on this device.",
+  },
+  "TASK.MOVED": {
+    text: "Moved to {organisation}",
+    action: "Open",
   },
   "EXPORT.DONE": {
     text: "Exported a copy of your work",

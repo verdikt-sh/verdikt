@@ -66,6 +66,10 @@ vi.mock("~/lib/host", async () => {
   const client = {
     comment: { listUnread: () => new Promise(() => undefined) },
     server: { get: () => new Promise(() => undefined) },
+    preference: {
+      get: () => new Promise(() => undefined),
+      set: () => new Promise(() => undefined),
+    },
     task: {
       archive: () => new Promise(() => undefined),
       archiveSettled: () => new Promise(() => undefined),
@@ -137,6 +141,7 @@ function task([id, title]: [string, string], sessions: Session[] = []): Task {
   return {
     id,
     title,
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions,
@@ -650,6 +655,24 @@ it("asks the host nothing when the task list and Open in are already in the cach
   expect(host.list).not.toHaveBeenCalled();
   expect(host.openInList).not.toHaveBeenCalled();
   expect(host.find).not.toHaveBeenCalled();
+});
+
+it("searches only the tasks of the space shown", async () => {
+  const theirs = {
+    ...task(["t9", "Rate card for Northwind"]),
+    orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
+  };
+  const { field } = await renderMenu({ tasks: [...TASKS, theirs] });
+
+  type(field, "rate");
+
+  await vi.waitFor(() => {
+    prepareAtRest();
+    expect(groupRows("Tasks")).toContain(
+      "Rate limiting on the public APIplatform",
+    );
+  });
+  expect(screen.queryByText("Rate card for Northwind")).not.toBeInTheDocument();
 });
 
 it("reads the task list once when the cache is empty, and searches it", async () => {

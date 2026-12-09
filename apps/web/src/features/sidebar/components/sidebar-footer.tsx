@@ -1,9 +1,12 @@
-import { Link } from "@tanstack/react-router";
 import { HardDrive } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { OrganisationTile } from "~/components/organisation-tile";
 import { UploadingSpinner } from "~/components/uploading-spinner";
+import {
+  type MenuOrganisation,
+  OrganisationMenu,
+} from "~/features/sidebar/components/organisation-menu";
 import { cn } from "~/lib/cn";
 import { formatPercent } from "~/lib/format";
 import { SYNC_STATUS_LABELS } from "~/lib/sync-status-labels";
@@ -16,10 +19,18 @@ type SidebarFooterProps =
   | { mode: "solo"; action?: ReactNode }
   | {
       mode: "connected";
-      organisation: string;
-      server: string;
-      status: SidebarFooterStatus | null;
+      organisations: readonly MenuOrganisation[];
+      personalUnread: boolean;
+      shown: ShownOrganisation | null;
+      onSwitch: (space: string | null) => void;
     };
+
+type ShownOrganisation = {
+  orgId: string;
+  name: string;
+  server: string;
+  status: SidebarFooterStatus | null;
+};
 
 const FOOTER_CLASS =
   "flex h-11 shrink-0 items-center gap-2 border-t border-sidebar-border px-3";
@@ -39,27 +50,43 @@ export function SidebarFooter(props: SidebarFooterProps) {
       </footer>
     );
   }
-  const { organisation, server, status } = props;
+  const { organisations, personalUnread, shown, onSwitch } = props;
   return (
     <footer className={FOOTER_CLASS}>
-      <Link
-        to="/settings/organization"
-        className="-ml-1 flex min-w-0 flex-1 items-center gap-2 rounded-md p-1 text-left hover:bg-sidebar-accent"
+      <OrganisationMenu
+        organisations={organisations}
+        current={shown?.orgId ?? null}
+        personalUnread={personalUnread}
+        onSwitch={onSwitch}
       >
-        <OrganisationTile name={organisation} />
-        <span className="min-w-0 flex-1 truncate text-row font-medium">
-          {organisation}
-        </span>
-        {status !== null && (
-          <span
-            data-sync={status.state}
-            title={`Connected to ${server}`}
-            className="flex shrink-0 items-center gap-1.5 text-label font-normal text-muted-foreground"
-          >
-            <SyncStatusNote status={status} />
-          </span>
+        {shown === null ? (
+          <>
+            <HardDrive
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+            <span className="min-w-0 flex-1 truncate text-row font-medium">
+              Personal
+            </span>
+          </>
+        ) : (
+          <>
+            <OrganisationTile name={shown.name} />
+            <span className="min-w-0 flex-1 truncate text-row font-medium">
+              {shown.name}
+            </span>
+            {shown.status !== null && (
+              <span
+                data-sync={shown.status.state}
+                title={`Connected to ${shown.server}`}
+                className="flex shrink-0 items-center gap-1.5 text-label font-normal text-muted-foreground"
+              >
+                <SyncStatusNote status={shown.status} />
+              </span>
+            )}
+          </>
         )}
-      </Link>
+      </OrganisationMenu>
     </footer>
   );
 }

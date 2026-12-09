@@ -10,7 +10,6 @@ import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
 import { useNewerRelease } from "~/api/release.queries";
 import { useRenameSession } from "~/api/session-title.mutations";
-import { useSyncMode } from "~/api/sync.queries";
 import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList } from "~/api/task.queries";
 import { useMissingWorktrees } from "~/api/worktree-presence.queries";
@@ -34,10 +33,13 @@ import {
   useSelectedRow,
   useSidebarActions,
 } from "~/features/sidebar/stores/sidebar";
+import { useShownSpace } from "~/hooks/use-current-organisation";
+import { useMoveToOrganisation } from "~/hooks/use-move-to-organisation";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { openSessionAgain } from "~/hooks/use-session-statuses";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { useTaskReadings } from "~/hooks/use-task-running";
+import { inSpace } from "~/lib/in-space";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { MESSAGES } from "~/lib/messages";
 import { notifySaveRefused } from "~/lib/notify";
@@ -97,7 +99,8 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
   const taskList = useTaskList();
   const missing = useMissingWorktrees();
   const readings = useTaskReadings();
-  const syncMode = useSyncMode();
+  const space = useShownSpace().current;
+  const tasks = taskList.data?.tasks.filter((task) => inSpace(task, space));
   const moveTask = useMoveTask();
   const renameSession = useRenameSession();
   const renameTask = useRenameTask();
@@ -141,9 +144,9 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     },
   });
   const rows =
-    taskList.data === undefined
+    tasks === undefined
       ? []
-      : toTreeRows(taskList.data.tasks, {
+      : toTreeRows(tasks, {
           expanded,
           missing,
           readings,
@@ -181,8 +184,9 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
   );
 
   const targetAt = (key: string) =>
-    taskList.data === undefined ? null : targetOf(taskList.data.tasks, key);
+    tasks === undefined ? null : targetOf(tasks, key);
   const menuTarget = menu === null ? null : targetAt(menu.key);
+  const moves = useMoveToOrganisation();
 
   const markUnread = (key: string): void => {
     const target = targetAt(key);
@@ -201,7 +205,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     <>
       <SidebarNav
         newTaskDisabledReason={agentLaunchBlock}
-        showBoard={syncMode.data?.mode === "organisation"}
+        showBoard={space !== null}
       />
       {rows.length > 0 ? (
         <TaskTree
@@ -278,6 +282,12 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
           }
           onRun={runRowAction}
           onClose={actions.closeMenu}
+          moveTargets={
+            menuTarget === null ? [] : moves.targetsOf(menuTarget.task)
+          }
+          onMoveToOrganisation={(task, target) => {
+            moves.move(task.id, target);
+          }}
         />
       )}
       <div className="mt-auto flex shrink-0 flex-col">

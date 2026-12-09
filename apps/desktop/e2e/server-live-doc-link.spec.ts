@@ -79,9 +79,9 @@ test("on a real server, the link a member copies on their plan opens its server 
 
     await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
       const samPage = await openApp(sam, "light");
+      await connectAs(sam, samPage, server, MEMBER);
       const shared = await createTask(sam, samPage, TITLE);
       writeTaskDocument(shared.taskFolder, "plan.md", PLAN);
-      await connectAs(sam, samPage, server, MEMBER);
       await sharedPlanOf(server, shared.taskId);
 
       await openSessionView(samPage, shared, TITLE);

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { AcceptAccessLinkCommand } from "@repo/core/modules/server/commands/accept-access-link/accept-access-link.command";
+import type { AcceptAccessLinkResponseDto } from "@repo/core/modules/server/commands/accept-access-link/accept-access-link.response.dto";
 import { AccessLinkService } from "@repo/core/modules/server/services/access-link/access-link.service";
 
 @CommandHandler(AcceptAccessLinkCommand)
@@ -8,7 +9,9 @@ import { AccessLinkService } from "@repo/core/modules/server/services/access-lin
 export class AcceptAccessLinkCommandHandler implements ICommandHandler<AcceptAccessLinkCommand> {
   public constructor(private readonly accessLinks: AccessLinkService) {}
 
-  public async execute({ props }: AcceptAccessLinkCommand): Promise<void> {
-    await this.accessLinks.accept(props);
+  public execute({
+    props,
+  }: AcceptAccessLinkCommand): Promise<AcceptAccessLinkResponseDto> {
+    return this.accessLinks.accept(props);
   }
 }

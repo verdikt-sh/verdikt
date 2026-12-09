@@ -3,10 +3,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import { seedCurrentConnection } from "~/__tests__/current-connection";
+import { NORTHWIND_ID } from "~/__tests__/server-state";
 import { UploadCardContainer } from "~/features/settings/upload-card.container";
-import { serverQuery, syncStatusQuery } from "~/lib/host-queries";
+import { syncStatusQuery } from "~/lib/host-queries";
 
 const CONNECTION = {
+  orgId: NORTHWIND_ID,
   organisation: { name: "Northwind" },
   server: {
     origin: "https://verdikt.northwind.dev",
@@ -28,6 +31,7 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     server: { get: () => new Promise(() => undefined) },
+    preference: { get: () => new Promise(() => undefined) },
     sync: { status: () => new Promise(() => undefined) },
   };
   return {
@@ -39,7 +43,7 @@ vi.mock("~/lib/host", async () => {
 
 function mount(status: SyncStatus, connection: typeof CONNECTION | null) {
   const queryClient = new QueryClient();
-  queryClient.setQueryData(serverQuery().queryKey, { connection });
+  seedCurrentConnection(queryClient, connection);
   queryClient.setQueryData(syncStatusQuery().queryKey, {
     status,
     pulled: 0,

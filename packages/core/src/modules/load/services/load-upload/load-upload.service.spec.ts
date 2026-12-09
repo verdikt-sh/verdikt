@@ -126,7 +126,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
       ["member", { memberId: "0190a3c2-7b1e-7c00-8000-00000000f002" }],
     ])("while the yes names another %s", async (_, other) => {
       await bed.connect();
-      const membership = await bed.server.membership();
+      const membership = await bed.membership();
       if (membership === null) {
         throw new Error("the bed is not a member");
       }
@@ -153,7 +153,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     it("to a server out of reach", async () => {
       await sharing();
       await writeLoadUploadScript(directory, { answers: "unreachable" });
-      await bed.server.check();
+      await bed.check();
 
       await bed.settle();
 
@@ -275,7 +275,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     api.failing = { ok: false, failure: "unreachable" };
     await bed.settle();
     api.failing = null;
-    await bed.server.check();
+    await bed.check();
 
     await bed.settle();
 
@@ -345,7 +345,9 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
     await sharing();
 
-    bed.module.get(EventBus).publish(new ServerStateChangedEvent(true));
+    bed.module
+      .get(EventBus)
+      .publish(new ServerStateChangedEvent(bed.orgId(), true));
 
     await expect.poll(sent).toEqual([["2026-12-07T12:00:00.000Z app all"]]);
   });

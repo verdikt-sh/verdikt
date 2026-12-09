@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { CommandBus, CqrsModule, QueryBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import { FAKE_ORGANISATION_ID } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import { ConnectServerCommand } from "@repo/core/modules/server/commands/connect-server/connect-server.command";
 import { SignOutDeviceCommand } from "@repo/core/modules/server/commands/sign-out-device/sign-out-device.command";
 import { ServerSessionEndedException } from "@repo/core/modules/server/domain/server/server.exceptions";
@@ -13,7 +14,10 @@ import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapters";
 import { withoutComputerName } from "@repo/core/test-utils/server-testing";
+import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const ORG = FAKE_ORGANISATION_ID;
 
 const OPEN = {
   encrypt: (plain: string) => Promise.resolve(plain),
@@ -51,6 +55,7 @@ describe("ListDevicesQueryHandler and SignOutDeviceCommandHandler", () => {
     );
     ({ module } = await createCoreTestingModule({
       dialect: new InMemoryDatabaseDialectAdapter(),
+      migrations: sqliteMigrations,
       env: {
         VERDIKT_HOST_ADAPTERS: "fake",
         VERDIKT_APP_VERSION: "0.1.0",
@@ -72,7 +77,7 @@ describe("ListDevicesQueryHandler and SignOutDeviceCommandHandler", () => {
 
   it("says the session ended while the app is solo", async () => {
     await expect(
-      module.get(QueryBus).execute(new ListDevicesQuery()),
+      module.get(QueryBus).execute(new ListDevicesQuery({ orgId: ORG })),
     ).rejects.toThrow(ServerSessionEndedException);
   });
 
@@ -86,7 +91,7 @@ describe("ListDevicesQueryHandler and SignOutDeviceCommandHandler", () => {
     );
 
     await expect(
-      module.get(QueryBus).execute(new ListDevicesQuery()),
+      module.get(QueryBus).execute(new ListDevicesQuery({ orgId: ORG })),
     ).resolves.toEqual({
       devices: [
         expect.objectContaining({ appVersion: "0.1.0", current: true }),
@@ -103,10 +108,10 @@ describe("ListDevicesQueryHandler and SignOutDeviceCommandHandler", () => {
 
     await module
       .get(CommandBus)
-      .execute(new SignOutDeviceCommand({ deviceId: "mac-mini" }));
+      .execute(new SignOutDeviceCommand({ orgId: ORG, deviceId: "mac-mini" }));
 
     await expect(
-      module.get(QueryBus).execute(new ListDevicesQuery()),
+      module.get(QueryBus).execute(new ListDevicesQuery({ orgId: ORG })),
     ).resolves.toEqual({
       devices: [expect.objectContaining({ current: true })],
     });

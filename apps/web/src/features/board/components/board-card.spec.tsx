@@ -27,6 +27,7 @@ function myTask(id: string): Task {
   return {
     id,
     title: "Fix the login redirect",
+    orgId: null,
     pinned: false,
     pickedUp: null,
     sessions: [

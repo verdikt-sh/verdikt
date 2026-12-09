@@ -17,6 +17,7 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
@@ -102,7 +103,9 @@ async function connectedClient(): Promise<ContractRouterClient<HostContract>> {
     password: "correct-horse",
   });
   await vi.waitFor(async () => {
-    expect(await app.get(ServerService).members()).toHaveLength(1);
+    expect(
+      await app.get(ServerService).members(CONNECTED_ORGANISATION_ID),
+    ).toHaveLength(1);
   });
   return client;
 }

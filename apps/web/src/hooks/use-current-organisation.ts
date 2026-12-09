@@ -1,0 +1,47 @@
+import { useNavigate } from "@tanstack/react-router";
+
+import { useShowOrganisation } from "~/api/server.mutations";
+import { useServer } from "~/api/server.queries";
+import type { Space } from "~/lib/in-space";
+
+export interface ShownSpace {
+  current: Space;
+  isPending: boolean;
+}
+
+export interface CurrentOrganisation extends ShownSpace {
+  switchTo: (space: Space) => Promise<void>;
+  showSpace: (space: Space) => void;
+}
+
+export function useShownSpace(): ShownSpace {
+  const server = useServer();
+  return {
+    current: server.data?.shown ?? null,
+    isPending: server.isPending,
+  };
+}
+
+export function useShowSpace(): (space: Space) => void {
+  const { current } = useShownSpace();
+  const show = useShowOrganisation();
+  return (space) => {
+    if (space !== current) {
+      show(space);
+    }
+  };
+}
+
+export function useCurrentOrganisation(): CurrentOrganisation {
+  const shown = useShownSpace();
+  const showSpace = useShowSpace();
+  const navigate = useNavigate();
+  return {
+    ...shown,
+    showSpace,
+    switchTo: async (space) => {
+      showSpace(space);
+      await navigate({ to: "/" });
+    },
+  };
+}

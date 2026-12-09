@@ -1,43 +1,39 @@
-import { accountEmailSchema, type Device, type Member } from "@repo/sdk";
+import type { Device, Member } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { type ReactNode, useState } from "react";
 
 import {
-  useConnect,
   useRemoveMember,
   useRenameAccount,
   useSignOutDevice,
 } from "~/api/server.mutations";
 import { useDevices, useMembers, useServer } from "~/api/server.queries";
-import { useDisconnect } from "~/api/sync.mutations";
-import { useSyncAnnouncement } from "~/api/sync.queries";
+import { useDisconnect, useLeaving } from "~/api/sync.mutations";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { ExportButton } from "~/components/export-button";
 import { SharingPaused } from "~/components/sharing-paused";
-import { SyncAnnouncement } from "~/components/sync-announcement";
 import { AccountNameField } from "~/features/settings/components/account-name-field";
-import {
-  type ConnectError,
-  ConnectForm,
-  type ConnectValues,
-} from "~/features/settings/components/connect-form";
 import { DevicesSection } from "~/features/settings/components/devices-section";
 import { DisconnectCard } from "~/features/settings/components/disconnect-card";
 import { DisconnectDialog } from "~/features/settings/components/disconnect-dialog";
 import { InviteDialog } from "~/features/settings/components/invite-dialog";
 import { MembersSection } from "~/features/settings/components/members-section";
 import { OnlyCopyNotice } from "~/features/settings/components/only-copy-notice";
+import { OrganisationList } from "~/features/settings/components/organisation-list";
 import { OrganizationCard } from "~/features/settings/components/organization-card";
 import {
   type Confirmation,
   OrganizationConfirmation,
 } from "~/features/settings/components/organization-confirmation";
 import { ResetPasswordDialog } from "~/features/settings/components/reset-password-dialog";
+import { ConnectContainer } from "~/features/settings/connect.container";
 import {
   memberValuesOf,
   useMemberRefusal,
 } from "~/features/settings/hooks/use-member-refusal";
 import { useOrganizationSync } from "~/features/settings/hooks/use-organization-sync";
+import { useCurrentConnection } from "~/hooks/use-current-connection";
+import { useShowSpace } from "~/hooks/use-current-organisation";
 import { useExport } from "~/hooks/use-export";
 import {
   useServerCheck,
@@ -47,79 +43,20 @@ import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
 import { theirDevices } from "~/lib/device-count";
 import { deviceName } from "~/lib/device-name";
-import { type MessageCode, messageOf } from "~/lib/messages";
 import { notify } from "~/lib/notify";
-
-type Attempt = { error: ConnectError | null; failed: boolean };
 
 type OpenDialog =
   | { kind: "invite"; opener: HTMLElement | null }
   | { kind: "reset"; member: Member; opener: HTMLElement | null }
   | null;
 
-const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//iu;
-
-const FIELD_OF: Partial<Record<MessageCode, ConnectError["field"]>> = {
-  "CONNECT.UNREACHABLE": "server",
-  "SERVER.ADDRESS_INVALID": "server",
-  "SERVER.APP_TOO_OLD": "server",
-  "SERVER.TOO_OLD": "server",
-  "SERVER.SIGN_IN_REFUSED": "credentials",
-  "SERVER.EMAIL_REQUIRED": "email",
-  "SERVER.EMAIL_INVALID": "email",
-  "CONNECT.PASSWORD_REQUIRED": "password",
-};
-
 type OrganizationContainerProps = { upload: ReactNode; setUp: ReactNode };
 
-function hostOf(server: string): string {
-  const typed = server.trim();
-  return (
-    URL.parse(SCHEME.test(typed) ? typed : `https://${typed}`)?.host ?? typed
-  );
-}
+type AccountNameProps = { orgId: string; name: string; host: string };
 
-function codeOfFailure(error: unknown): MessageCode {
-  const code = exceptionCodeOf(error);
-  if (code === "SERVER.UNREACHABLE") {
-    return "CONNECT.UNREACHABLE";
-  }
-  return code ?? "UNEXPECTED";
-}
+type DisconnectingProps = { orgId: string; organisation: string };
 
-function codeOfUnfit({
-  server,
-  email,
-  password,
-}: ConnectValues): MessageCode | null {
-  if (server.trim() === "") {
-    return "SERVER.ADDRESS_INVALID";
-  }
-  if (email === "") {
-    return "SERVER.EMAIL_REQUIRED";
-  }
-  if (!accountEmailSchema.safeParse(email).success) {
-    return "SERVER.EMAIL_INVALID";
-  }
-  return password === "" ? "CONNECT.PASSWORD_REQUIRED" : null;
-}
-
-function errorOf(code: MessageCode, server: string): ConnectError {
-  return {
-    field: FIELD_OF[code] ?? "form",
-    text: messageOf(code, { server: hostOf(server) }).text,
-    offline: code === "CONNECT.UNREACHABLE",
-  };
-}
-
-function SoloAnnouncement() {
-  const announcement = useSyncAnnouncement();
-  return (
-    <SyncAnnouncement counts={announcement.data ?? null} organisation={null} />
-  );
-}
-
-function AccountName({ name, host }: { name: string; host: string }) {
+function AccountName({ orgId, name, host }: AccountNameProps) {
   const rename = useRenameAccount();
   const [refusals, setRefusals] = useState(0);
   return (
@@ -128,7 +65,7 @@ function AccountName({ name, host }: { name: string; host: string }) {
       name={name}
       onRename={(next) => {
         rename.mutate(
-          { name: next },
+          { orgId, name: next },
           {
             onError: (error) => {
               setRefusals((count) => count + 1);
@@ -141,11 +78,11 @@ function AccountName({ name, host }: { name: string; host: string }) {
   );
 }
 
-function Disconnecting({ organisation }: { organisation: string }) {
+function Disconnecting({ orgId, organisation }: DisconnectingProps) {
   const disconnect = useDisconnect();
   const [asking, setAsking] = useState(false);
   const confirm = (): void => {
-    disconnect.mutateAsync().then(
+    disconnect.mutateAsync(orgId).then(
       () => {
         setAsking(false);
         notify("SYNC.DISCONNECTED");
@@ -181,15 +118,21 @@ export function OrganizationContainer({
   upload,
   setUp,
 }: OrganizationContainerProps) {
-  const server = useServer();
-  const connect = useConnect();
-  const signOutDevice = useSignOutDevice();
-  const removeMember = useRemoveMember();
+  const current = useCurrentConnection();
+  const { orgId, connection } = current;
+  const [listedOrgId, setListedOrgId] = useState(orgId);
+  if (orgId !== null && orgId !== listedOrgId) {
+    setListedOrgId(orgId);
+  }
+  const signOutDevice = useSignOutDevice(orgId);
+  const removeMember = useRemoveMember(orgId);
   const pause = useSharingPause();
-  const connection = server.data?.connection ?? null;
   const manages = connection !== null && connection.account.role !== "member";
-  const devices = useDevices(connection !== null && pause === null);
-  const members = useMembers(manages && pause === null);
+  const devices = useDevices(
+    listedOrgId,
+    connection !== null && pause === null,
+  );
+  const members = useMembers(listedOrgId, manages && pause === null);
   const paused = pause !== null;
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [asked, setAsked] = useState<Confirmation | null>(null);
@@ -209,19 +152,15 @@ export function OrganizationContainer({
   const unreachable = useShownUnreachable(connection?.link ?? null);
   const { check, checking } = useServerCheck(unreachable);
   const sync = useOrganizationSync();
-  const work = useExport();
-  const [attempt, setAttempt] = useState<Attempt>({
-    error: null,
-    failed: false,
-  });
 
-  if (server.data === undefined) {
+  if (current.isPending) {
     return null;
   }
   if (connection !== null) {
+    const shown = connection.orgId;
     const signOut = (device: Device): void => {
       signOutDevice.mutate(
-        { deviceId: device.id },
+        { orgId: shown, deviceId: device.id },
         {
           onSuccess: () => {
             notify("DEVICE.SIGNED_OUT", { device: deviceName(device) });
@@ -258,7 +197,7 @@ export function OrganizationContainer({
     };
     const remove = (member: Member): void => {
       removeMember.mutate(
-        { memberId: member.id },
+        { orgId: shown, memberId: member.id },
         {
           onSuccess: ({ devicesSignedOut }) => {
             if (devicesSignedOut === 0) {
@@ -291,7 +230,11 @@ export function OrganizationContainer({
           sync={sync}
           onRetry={check}
           renderName={(name) => (
-            <AccountName name={name} host={connection.server.host} />
+            <AccountName
+              orgId={shown}
+              name={name}
+              host={connection.server.host}
+            />
           )}
         />
         {manages &&
@@ -315,6 +258,7 @@ export function OrganizationContainer({
           ))}
         {dialog?.kind === "invite" && (
           <InviteDialog
+            orgId={shown}
             values={{
               ...memberValuesOf(connection),
               organisation: connection.organisation.name,
@@ -332,6 +276,7 @@ export function OrganizationContainer({
         )}
         {dialog?.kind === "reset" && (
           <ResetPasswordDialog
+            orgId={shown}
             member={dialog.member}
             values={memberValuesOf(connection)}
             opener={dialog.opener}
@@ -366,7 +311,35 @@ export function OrganizationContainer({
             }}
           />
         )}
-        <Disconnecting organisation={connection.organisation.name} />
+        <Disconnecting
+          orgId={shown}
+          organisation={connection.organisation.name}
+        />
+      </Page>
+    );
+  }
+  return <PersonalOrganization setUp={setUp} />;
+}
+
+function PersonalOrganization({ setUp }: { setUp: ReactNode }) {
+  const organisations = useServer().data?.connections ?? [];
+  const showSpace = useShowSpace();
+  const leaving = useLeaving();
+  const work = useExport();
+  if (organisations.length > 0) {
+    return (
+      <Page>
+        <PageHeader
+          title="Organization"
+          description="Personal tasks stay on this device. Open an organization to manage it, or join another one."
+        />
+        <OrganisationList
+          organisations={organisations}
+          leaving={leaving}
+          onOpen={showSpace}
+        />
+        <ConnectContainer />
+        {setUp}
       </Page>
     );
   }
@@ -385,32 +358,7 @@ export function OrganizationContainer({
           />
         }
       />
-      <ConnectForm
-        announcement={<SoloAnnouncement />}
-        pending={connect.isPending}
-        error={attempt.error}
-        failedBefore={attempt.failed}
-        onConnect={(typed) => {
-          const values = { ...typed, email: typed.email.trim() };
-          const unfit = codeOfUnfit(values);
-          if (unfit !== null) {
-            setAttempt(({ failed }) => ({
-              error: errorOf(unfit, values.server),
-              failed,
-            }));
-            return;
-          }
-          setAttempt(({ failed }) => ({ error: null, failed }));
-          connect.mutate(values, {
-            onError: (error) => {
-              setAttempt({
-                error: errorOf(codeOfFailure(error), values.server),
-                failed: true,
-              });
-            },
-          });
-        }}
-      />
+      <ConnectContainer />
       {setUp}
     </Page>
   );

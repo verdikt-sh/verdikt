@@ -17,6 +17,7 @@ import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/pre
 import { PreferenceAggregate } from "@repo/core/modules/preference/domain/preference/preference.aggregate";
 import {
   type LocalIdentity,
+  type OrganisationIdentities,
   PREFERENCE_CATALOG,
   type PreferenceName,
   type PreferenceValues,
@@ -52,6 +53,7 @@ export class PreferenceService {
   private readonly logger: LoggerPort;
   private readonly imposed: Partial<PreferenceValues>;
   private minting: Promise<NonNullable<LocalIdentity>> | null = null;
+  private attaching: Promise<unknown> = Promise.resolve();
 
   public constructor(
     @Inject(PREFERENCE_REPOSITORY)
@@ -116,17 +118,45 @@ export class PreferenceService {
     return this.minting;
   }
 
-  public async writeIdentity(at: Date): Promise<WriteIdentity> {
-    const organisation = await this.get("organisationIdentity");
-    return organisation ?? this.localIdentity(at);
+  public async writeIdentity(
+    at: Date,
+    orgId: string | null,
+  ): Promise<WriteIdentity> {
+    if (orgId === null) {
+      return this.localIdentity(at);
+    }
+    const identities = await this.get("organisationIdentities");
+    return identities[orgId] ?? this.localIdentity(at);
+  }
+
+  public async attachedOrganisations(): Promise<ReadonlySet<string>> {
+    return new Set(Object.keys(await this.get("organisationIdentities")));
   }
 
   public attachOrganisation(identity: WriteIdentity): Promise<void> {
-    return this.set("organisationIdentity", identity);
+    return this.changeIdentities((identities) => ({
+      ...identities,
+      [identity.orgId]: identity,
+    }));
   }
 
-  public detachOrganisation(): Promise<void> {
-    return this.set("organisationIdentity", null);
+  public detachOrganisation(orgId: string): Promise<void> {
+    return this.changeIdentities((identities) =>
+      Object.fromEntries(
+        Object.entries(identities).filter(([kept]) => kept !== orgId),
+      ),
+    );
+  }
+
+  private changeIdentities(
+    change: (identities: OrganisationIdentities) => OrganisationIdentities,
+  ): Promise<void> {
+    const run = this.attaching.then(async () => {
+      const identities = await this.get("organisationIdentities");
+      return this.set("organisationIdentities", change(identities));
+    });
+    this.attaching = run.catch(() => undefined);
+    return run;
   }
 
   private async readOrMintIdentity(

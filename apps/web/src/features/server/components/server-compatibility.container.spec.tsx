@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { SHOWING_NORTHWIND, serverWith } from "~/__tests__/server-state";
 import {
   BannerPortal,
   BannerSlot,
@@ -45,6 +46,7 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
     server: {
       get: () => host.get(),
       check: () => host.check(),
@@ -60,7 +62,7 @@ vi.mock("~/lib/notify", () => ({ notify: host.notify }));
 
 beforeEach(() => {
   host.get.mockReset();
-  host.get.mockResolvedValue({ connection: CONNECTION });
+  host.get.mockResolvedValue(serverWith(CONNECTION));
   host.check.mockReset();
   host.check.mockResolvedValue(null);
   host.notify.mockReset();
@@ -137,9 +139,7 @@ it("checks the server once connected, and again each time the window comes to th
 });
 
 it("checks nothing once connected when the host has just reached the server, and checks again when the window comes to the front", async () => {
-  host.get.mockResolvedValue({
-    connection: { ...CONNECTION, link: "reachable" },
-  });
+  host.get.mockResolvedValue(serverWith({ ...CONNECTION, link: "reachable" }));
   renderRoot();
   await screen.findByText("Shell content");
   await new Promise((resolve) => setTimeout(resolve, 50));
@@ -153,7 +153,7 @@ it("checks nothing once connected when the host has just reached the server, and
 });
 
 it("checks nothing while the app is solo, even when the window comes to the front", async () => {
-  host.get.mockResolvedValue({ connection: null });
+  host.get.mockResolvedValue(serverWith(null));
   renderRoot();
   await waitFor(() => {
     expect(host.get).toHaveBeenCalled();
@@ -166,9 +166,9 @@ it("checks nothing while the app is solo, even when the window comes to the fron
 });
 
 it("shows the banner in the screen's slot while the versions do not go together, and keeps the screen", async () => {
-  host.get.mockResolvedValue({
-    connection: { ...CONNECTION, incompatibility: APP_TOO_OLD },
-  });
+  host.get.mockResolvedValue(
+    serverWith({ ...CONNECTION, incompatibility: APP_TOO_OLD }),
+  );
   renderRoot();
 
   const shell = screen.getByRole("main", { name: "Shell" });
@@ -180,12 +180,12 @@ it("shows the banner in the screen's slot while the versions do not go together,
 });
 
 it("takes the banner away once Check again learns the versions go together", async () => {
-  host.get.mockResolvedValue({
-    connection: { ...CONNECTION, incompatibility: APP_TOO_OLD },
-  });
+  host.get.mockResolvedValue(
+    serverWith({ ...CONNECTION, incompatibility: APP_TOO_OLD }),
+  );
   renderRoot();
   fireEvent.click(await screen.findByRole("button", { name: "Check again" }));
-  host.get.mockResolvedValue({ connection: CONNECTION });
+  host.get.mockResolvedValue(serverWith(CONNECTION));
 
   await waitFor(() => {
     expect(host.check).toHaveBeenCalledTimes(2);
@@ -204,9 +204,7 @@ it("stays above a banner that took its place in the slot before the verdict arri
     screen.getByRole("main", { name: "Shell" }),
   ).findByRole("status");
 
-  answer.resolve({
-    connection: { ...CONNECTION, incompatibility: APP_TOO_OLD },
-  });
+  answer.resolve(serverWith({ ...CONNECTION, incompatibility: APP_TOO_OLD }));
 
   const alert = await screen.findByRole("alert");
   expect(
@@ -215,9 +213,9 @@ it("stays above a banner that took its place in the slot before the verdict arri
 });
 
 it("follows the slot from one screen to the next", async () => {
-  host.get.mockResolvedValue({
-    connection: { ...CONNECTION, incompatibility: APP_TOO_OLD },
-  });
+  host.get.mockResolvedValue(
+    serverWith({ ...CONNECTION, incompatibility: APP_TOO_OLD }),
+  );
   const view = renderRoot();
   await within(screen.getByRole("main", { name: "Shell" })).findByRole("alert");
 

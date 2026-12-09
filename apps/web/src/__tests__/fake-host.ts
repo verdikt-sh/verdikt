@@ -45,6 +45,40 @@ function overrideAt(
   return node;
 }
 
+function connectedOrgIds(server: object): unknown[] {
+  const connections: unknown = Reflect.get(server, "connections");
+  if (!Array.isArray(connections)) {
+    return [];
+  }
+  return connections.map((connection: unknown): unknown =>
+    typeof connection === "object" && connection !== null
+      ? Reflect.get(connection, "orgId")
+      : null,
+  );
+}
+
+async function withShown(
+  overrides: FakeHostOverrides,
+  server: unknown,
+): Promise<unknown> {
+  if (typeof server !== "object" || server === null || "shown" in server) {
+    return server;
+  }
+  const preferences = overrideAt(overrides, ["preference", "get"]);
+  const chosen: unknown =
+    typeof preferences === "function"
+      ? Reflect.get(
+          (await Reflect.apply(preferences, undefined, [undefined])) ?? {},
+          "currentOrganisation",
+        )
+      : null;
+  const shown =
+    typeof chosen === "string" && connectedOrgIds(server).includes(chosen)
+      ? chosen
+      : null;
+  return { ...server, shown };
+}
+
 export function fakeHostClient(overrides: FakeHostOverrides = {}): HostClient {
   return createORPCClient<HostClient>({
     call: async (path, input, { signal }) => {
@@ -55,7 +89,9 @@ export function fakeHostClient(overrides: FakeHostOverrides = {}): HostClient {
       const output: unknown = await Reflect.apply(procedure, undefined, [
         input,
       ]);
-      return output;
+      return path.join(".") === "server.get"
+        ? withShown(overrides, output)
+        : output;
     },
   });
 }

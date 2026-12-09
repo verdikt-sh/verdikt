@@ -8,6 +8,7 @@ import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-st
 import {
   type FakeServerScriptInput,
   memberIdOf,
+  FAKE_ORGANISATION_ID,
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { ServerService } from "@repo/core/modules/server/server.service";
@@ -237,7 +238,7 @@ export async function connectTeam(bed: TeamBed): Promise<void> {
   ]);
   await bed.connect();
   const deadline = Date.now() + DIRECTORY_WAIT_MS;
-  while ((await bed.server.members()).length < 2) {
+  while ((await bed.server.members(FAKE_ORGANISATION_ID)).length < 2) {
     if (Date.now() > deadline) {
       throw new Error("the member directory never arrived");
     }
@@ -286,28 +287,34 @@ export async function shelveTheirDocument(
     updatedAt: THEIR_EDITED,
     deletedAt: null,
   };
-  await bed.server.putDocument({ hash: contentHash, bytes });
+  await bed.server.putDocument({
+    orgId: FAKE_ORGANISATION_ID,
+    upload: { hash: contentHash, bytes },
+  });
   await bed.server.pushMutations({
-    clientId: randomUUID(),
-    mutations: [
-      {
-        id: 1,
-        name: "task.save",
-        args: { ...row, id: theirTaskId(1), title: "Their task 1" },
-      },
-      {
-        id: 2,
-        name: "document.save",
-        args: {
-          ...row,
-          id: document.id,
-          taskId: theirTaskId(1),
-          path,
-          contentHash,
-          size: bytes.length,
+    orgId: FAKE_ORGANISATION_ID,
+    batch: {
+      clientId: randomUUID(),
+      mutations: [
+        {
+          id: 1,
+          name: "task.save",
+          args: { ...row, id: theirTaskId(1), title: "Their task 1" },
         },
-      },
-    ],
+        {
+          id: 2,
+          name: "document.save",
+          args: {
+            ...row,
+            id: document.id,
+            taskId: theirTaskId(1),
+            path,
+            contentHash,
+            size: bytes.length,
+          },
+        },
+      ],
+    },
   });
   return document;
 }

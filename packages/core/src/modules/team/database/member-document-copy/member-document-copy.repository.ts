@@ -131,6 +131,15 @@ export class MemberDocumentCopyRepository implements MemberDocumentCopyRepositor
     });
   }
 
+  public async removeByOrganisation(orgId: string): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .deleteFrom("member_document_copy")
+        .where("org_id", "=", orgId)
+        .execute();
+    });
+  }
+
   public async delete(copy: MemberDocumentCopyAggregate): Promise<boolean> {
     const result = await this.db
       .transaction()

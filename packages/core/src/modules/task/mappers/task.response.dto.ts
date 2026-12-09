@@ -31,6 +31,7 @@ export interface TaskPickedUpResponseDto {
 
 export interface TaskResponseDto {
   id: string;
+  orgId: string | null;
   title: string;
   pinned: boolean;
   sessions: TaskSessionResponseDto[];

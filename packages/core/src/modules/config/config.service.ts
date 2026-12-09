@@ -60,6 +60,11 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
     return this.readRequired("VERDIKT_DB_PATH");
   }
 
+  public findSqlitePath(): string | null {
+    const raw = this.get("VERDIKT_DB_PATH", { infer: true })?.trim() ?? "";
+    return raw === "" ? null : raw;
+  }
+
   public getHostPlatform(): HostPlatform {
     return hostPlatformOf(process.platform);
   }

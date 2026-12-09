@@ -144,9 +144,6 @@ test("a worktree deleted outside Verdikt gets back from the server every documen
       test.info().outputPath("user-data"),
       async (app) => {
         const page = await openApp(app, "light");
-        const created = await createTask(app, page, TITLE);
-        writeTaskDocument(created.taskFolder, "task.md", SERVER_TASK);
-
         await openOrganization(app, page);
         await connectTo(page, server, OWNER);
         await expect(
@@ -154,6 +151,8 @@ test("a worktree deleted outside Verdikt gets back from the server every documen
         ).toBeVisible();
         await leaveSettings(page);
         await expect(syncStatus(page)).toHaveText("Synced");
+        const created = await createTask(app, page, TITLE);
+        writeTaskDocument(created.taskFolder, "task.md", SERVER_TASK);
         writeTaskDocument(created.taskFolder, "plan.md", PLAN);
         writeTaskDocument(created.taskFolder, "report.html", REPORT);
         await serverHolds(server, created);

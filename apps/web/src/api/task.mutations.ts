@@ -1,5 +1,6 @@
 import type {
   ArchiveTaskInput,
+  MoveTaskToOrganisationInput,
   RenameTaskInput,
   RestoredTask,
   RestoreTaskInput,
@@ -22,6 +23,7 @@ import { optimisticMutation } from "~/lib/optimistic-mutation";
 import {
   creatingTask,
   forgetScriptRuns,
+  withOrganisation,
   withoutArchivedTask,
   withoutTask,
   withPinned,
@@ -41,8 +43,8 @@ export function useCreateTask() {
     optimisticMutation(queryClient, {
       queryKey: taskListQuery().queryKey,
       mutationKey: orpc.task.create.mutationKey(),
-      call: ({ id, prompt, repoId, session }: NewTask) =>
-        orpc.task.create.call({ id, prompt, repoId, session }),
+      call: ({ id, prompt, repoId, orgId, session }: NewTask) =>
+        orpc.task.create.call({ id, prompt, repoId, orgId, session }),
       apply: (list: TaskList, task) => ({
         tasks: [creatingTask(task), ...list.tasks],
       }),
@@ -109,6 +111,21 @@ export function usePinTask() {
       apply: (list: TaskList, pin) => withPinned(list, pin),
       revert: (list, { input }) =>
         withPinned(list, { taskId: input.taskId, pinned: !input.pinned }),
+    }),
+  );
+}
+
+export function useMoveTaskToOrganisation() {
+  const queryClient = useQueryClient();
+  return useMutation(
+    optimisticMutation(queryClient, {
+      queryKey: taskListQuery().queryKey,
+      mutationKey: orpc.task.moveToOrganisation.mutationKey(),
+      call: (input: MoveTaskToOrganisationInput) =>
+        orpc.task.moveToOrganisation.call(input),
+      apply: (list: TaskList, input) => withOrganisation(list, input),
+      revert: (list, { input }) =>
+        withOrganisation(list, { taskId: input.taskId, orgId: null }),
     }),
   );
 }

@@ -11,7 +11,7 @@ import {
 } from "~/api/comment.queries";
 import { useDocumentList } from "~/api/document.queries";
 import { useMemberTask } from "~/api/member-task.queries";
-import { useSyncMode } from "~/api/sync.queries";
+import { useAnyConnection } from "~/api/server.queries";
 import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList } from "~/api/task.queries";
 import { useWorktreePresence } from "~/api/worktree-presence.queries";
@@ -35,6 +35,7 @@ import { TaskViewColumns } from "~/features/task-view/components/task-view-colum
 import { WorktreeMissing } from "~/features/task-view/components/worktree-missing";
 import { useViewPosition } from "~/features/task-view/hooks/use-view-position";
 import { useArchiveRequestActions } from "~/hooks/use-archive-request";
+import { useMoveToOrganisation } from "~/hooks/use-move-to-organisation";
 import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
@@ -93,6 +94,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   const turnTask = useTurnTaskWithNotice();
   const agentLaunchBlock = useAgentLaunchBlock();
   const archiveRequest = useArchiveRequestActions();
+  const moves = useMoveToOrganisation();
   const [renaming, setRenaming] = useState(renameAsked);
   const [askSeen, setAskSeen] = useState(renameAsked);
   if (askSeen !== renameAsked) {
@@ -150,6 +152,10 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
           }}
           onArchive={() => {
             archiveRequest.open(task);
+          }}
+          moveTargets={moves.targetsOf(task)}
+          onMoveToOrganisation={(target) => {
+            moves.move(task.id, target);
           }}
         />
       </HeaderPortal>
@@ -277,7 +283,7 @@ function PickedUpDocuments({
   scrollParent: HTMLElement | null;
   taskTitle: string;
 }) {
-  const organisation = useSyncMode().data?.mode === "organisation";
+  const organisation = useAnyConnection() === true;
   const pause = useSharingPause();
   const memberTask = useMemberTask(taskId, {
     follow: organisation && pause === null,

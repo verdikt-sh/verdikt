@@ -1,4 +1,5 @@
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
+import { TaskNotPersonalException } from "@repo/core/modules/task/domain/task/task.exceptions";
 import { describe, expect, it } from "vitest";
 
 const AT = new Date("2026-11-14T10:00:00.000Z");
@@ -281,5 +282,44 @@ describe("TaskAggregate.archive", () => {
     expect(task.restore(LATER)).toBe(false);
     expect(task.storedState).toBe("on");
     expect(task.updatedAt).toEqual(AT);
+  });
+
+  it("is shown in its organisation while it is attached, and in Personal once it is not", () => {
+    expect(TaskAggregate.spaceOf("northwind", new Set(["northwind"]))).toBe(
+      "northwind",
+    );
+    expect(TaskAggregate.spaceOf("northwind", new Set(["contoso"]))).toBeNull();
+    expect(create("Fix").isPersonal(new Set(["contoso"]))).toBe(true);
+    expect(create("Fix").isPersonal(new Set(["org"]))).toBe(false);
+  });
+
+  it("moves to an organisation while it is Personal, keeping its id", () => {
+    const task = create("Fix");
+    const to = { orgId: "northwind", owner: "ada" };
+
+    task.moveToOrganisation({
+      to,
+      attached: new Set(["northwind"]),
+      at: LATER,
+    });
+
+    expect({ id: task.id, orgId: task.orgId, owner: task.owner }).toEqual({
+      id: "0190a3c2-7b1e-7c00-8000-000000000001",
+      ...to,
+    });
+    expect(task.updatedAt).toEqual(LATER);
+  });
+
+  it("refuses to move once it belongs to an organisation", () => {
+    const task = create("Fix");
+
+    expect(() =>
+      task.moveToOrganisation({
+        to: { orgId: "contoso", owner: "ada" },
+        attached: new Set(["org", "contoso"]),
+        at: LATER,
+      }),
+    ).toThrow(TaskNotPersonalException);
+    expect(task.orgId).toBe("org");
   });
 });

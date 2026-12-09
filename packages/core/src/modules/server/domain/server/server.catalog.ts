@@ -25,6 +25,12 @@ const judgedSessionSchema = keptSessionSchema.extend({
     .nullable(),
 });
 
+const organisationSessionSchema = judgedSessionSchema.extend({
+  organisationId: z.string().nullable(),
+  pluginRepository: z.string().nullable(),
+  memberId: z.string().nullable(),
+});
+
 export const SESSION_JSON = versionedJson(keptSessionSchema)
   .nextVersion(judgedSessionSchema, (session) => ({
     ...session,
@@ -37,13 +43,14 @@ export const SESSION_JSON = versionedJson(keptSessionSchema)
     }),
     (session) => ({ ...session, organisationId: null, memberId: null }),
   )
-  .nextVersion(
-    judgedSessionSchema.extend({
-      organisationId: z.string().nullable(),
-      pluginRepository: z.string().nullable(),
-      memberId: z.string().nullable(),
-    }),
-    (session) => ({ ...session, pluginRepository: null }),
+  .nextVersion(organisationSessionSchema, (session) => ({
+    ...session,
+    pluginRepository: null,
+  }))
+  .nextVersion(z.record(z.string(), organisationSessionSchema), (session) =>
+    session.organisationId === null
+      ? {}
+      : { [session.organisationId]: session },
   );
 
 export const IDENTITY_FIELDS: readonly (keyof ServerIdentity)[] = [

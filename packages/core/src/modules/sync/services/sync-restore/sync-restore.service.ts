@@ -9,6 +9,7 @@ import type { WriteIdentity } from "@repo/core/modules/preference/preference.ser
 import type { ServerDocument } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   type PutBackDocuments,
   type PutBackFile,
@@ -26,6 +27,8 @@ export type RestoreWorktrees = Pick<
   WorktreeService,
   "probeFiles" | "putBackFiles"
 >;
+
+export type RestoreTasks = Pick<TaskService, "ownerOf">;
 
 export interface RestoreLogging {
   child(bindings: LogFields): Pick<LoggerPort, "warn" | "error">;
@@ -45,6 +48,7 @@ export class SyncRestoreService {
     @Inject(ShareableDocumentService)
     private readonly documents: RestoreDocuments,
     @Inject(WorktreeService) private readonly worktrees: RestoreWorktrees,
+    @Inject(TaskService) private readonly tasks: RestoreTasks,
     @Inject(LoggingService) logging: RestoreLogging,
   ) {
     this.logger = logging.child({ context: "sync" });
@@ -52,11 +56,13 @@ export class SyncRestoreService {
 
   public async putBack(taskId: string): Promise<string[] | null> {
     try {
-      const snapshot = await this.sync.snapshot();
-      if (snapshot.mode === "solo" || snapshot.identity === null) {
+      const owner = await this.tasks.ownerOf(taskId);
+      const identity =
+        owner === null ? null : await this.sync.memberIdentity(owner.orgId);
+      if (identity === null) {
         return null;
       }
-      return await this.fetchMissing({ identity: snapshot.identity, taskId });
+      return await this.fetchMissing({ identity, taskId });
     } catch (error) {
       this.logger.error(
         "the server's documents of a task could not be put back",

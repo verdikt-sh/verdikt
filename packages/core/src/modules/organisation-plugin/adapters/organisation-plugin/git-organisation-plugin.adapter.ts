@@ -1,6 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { access, mkdir, readFile, rename, rm, stat } from "node:fs/promises";
+import {
+  access,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+} from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -156,6 +164,21 @@ export class GitOrganisationPluginAdapter implements OrganisationPluginPort {
       return null;
     }
     return (await manifestName(folder)) ?? basename(folder);
+  }
+
+  public async folders(parent: string): Promise<string[]> {
+    try {
+      const entries = await readdir(parent, { withFileTypes: true });
+      return entries
+        .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+        .map(({ name }) => name);
+    } catch {
+      return [];
+    }
+  }
+
+  public async remove(folder: string): Promise<void> {
+    await rm(folder, { recursive: true, force: true });
   }
 
   private async git(run: GitRun, step: string): Promise<boolean> {

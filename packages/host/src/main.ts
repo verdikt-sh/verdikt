@@ -270,9 +270,11 @@ async function main({
     });
   };
   wake = () => {
-    context.commandBus.execute(toWakeSyncCommand()).catch((error: unknown) => {
-      logger.error("the sync engine could not be woken", { err: error });
-    });
+    context.commandBus
+      .execute(toWakeSyncCommand({ orgId: null }))
+      .catch((error: unknown) => {
+        logger.error("the sync engine could not be woken", { err: error });
+      });
   };
   connectPage = (port) => {
     rpc.connect(port, context);

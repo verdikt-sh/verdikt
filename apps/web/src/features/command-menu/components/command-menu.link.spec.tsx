@@ -20,10 +20,16 @@ import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import {
+  NORTHWIND_ID,
+  preferencesShowing,
+  serverWith,
+} from "~/__tests__/server-state";
 import { CommandMenu } from "~/features/command-menu/components/command-menu";
 import {
   claudeCodeQuery,
   openInQuery,
+  preferencesQuery,
   serverQuery,
   taskListQuery,
 } from "~/lib/host-queries";
@@ -46,6 +52,10 @@ vi.mock("~/lib/host", async () => {
   const client = {
     comment: { listUnread: () => new Promise(() => undefined) },
     server: { get: () => host.get() },
+    preference: {
+      get: () => new Promise(() => undefined),
+      set: () => new Promise(() => undefined),
+    },
     task: {
       list: () => host.list(),
       archive: never,
@@ -80,6 +90,7 @@ vi.mock("~/lib/host", async () => {
 const TASK: Task = {
   id: MINE,
   title: "Fix the login",
+  orgId: NORTHWIND_ID,
   pinned: false,
   pickedUp: null,
   sessions: [],
@@ -89,15 +100,13 @@ const TASK: Task = {
   state: "on",
 };
 
-const CONNECTED = {
-  connection: {
-    organisation: { name: "Northwind" },
-    server: { origin: SERVER, host: "verdikt.northwind.dev" },
-    account: { email: "ada@northwind.dev", role: "member", name: null },
-    link: "reachable",
-    incompatibility: null,
-  },
-};
+const CONNECTED = serverWith({
+  organisation: { name: "Northwind" },
+  server: { origin: SERVER, host: "verdikt.northwind.dev" },
+  account: { email: "ada@northwind.dev", role: "member", name: null },
+  link: "reachable",
+  incompatibility: null,
+});
 
 const scrollIntoView = Object.getOwnPropertyDescriptor(
   Element.prototype,
@@ -155,6 +164,10 @@ async function renderMenu(server: unknown) {
   });
   queryClient.setQueryData(taskListQuery().queryKey, { tasks: [TASK] });
   queryClient.setQueryData(serverQuery().queryKey, server as never);
+  queryClient.setQueryData(
+    preferencesQuery().queryKey,
+    preferencesShowing(NORTHWIND_ID),
+  );
   queryClient.setQueryData(openInQuery().queryKey, {
     items: [],
     detected: true,
@@ -244,7 +257,7 @@ it("opens a link of mine pasted without its scheme", async () => {
 });
 
 it("says why a pasted link does not open in solo, and clearing it brings the menu back", async () => {
-  const { field } = await renderMenu({ connection: null });
+  const { field } = await renderMenu(serverWith(null));
 
   paste(field, LINK);
 

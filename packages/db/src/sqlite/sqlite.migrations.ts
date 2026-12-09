@@ -52,6 +52,9 @@ import * as createLoadHistory from "@repo/db/sqlite/migrations/0050-create-load-
 import * as addPickedUpTaskState from "@repo/db/sqlite/migrations/0051-add-picked-up-task-state";
 import * as turnOffPutDownAndEndedPickedUpTasks from "@repo/db/sqlite/migrations/0052-turn-off-put-down-and-ended-picked-up-tasks";
 import * as createSkillUseUpload from "@repo/db/sqlite/migrations/0053-create-skill-use-upload";
+import * as dropSyncOrganisationOneAttached from "@repo/db/sqlite/migrations/0054-drop-sync-organisation-one-attached";
+import * as currentOrganisationFromAttached from "@repo/db/sqlite/migrations/0055-current-organisation-from-attached";
+import * as addSyncOrganisationLeavingAt from "@repo/db/sqlite/migrations/0056-add-sync-organisation-leaving-at";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -108,4 +111,7 @@ export const sqliteMigrations: Migrations = {
   "0052-turn-off-put-down-and-ended-picked-up-tasks":
     turnOffPutDownAndEndedPickedUpTasks,
   "0053-create-skill-use-upload": createSkillUseUpload,
+  "0054-drop-sync-organisation-one-attached": dropSyncOrganisationOneAttached,
+  "0055-current-organisation-from-attached": currentOrganisationFromAttached,
+  "0056-add-sync-organisation-leaving-at": addSyncOrganisationLeavingAt,
 };

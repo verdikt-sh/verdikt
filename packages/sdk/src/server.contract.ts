@@ -20,8 +20,10 @@ export const serverIncompatibilitySchema = z.strictObject({
 export const memberNameSchema = z.string().trim().min(1).max(64);
 
 export const accountEmailSchema = z.string().trim().pipe(z.email());
+export const organisationIdSchema = z.uuid();
 
 export const serverConnectionSchema = z.strictObject({
+  orgId: organisationIdSchema,
   organisation: z.strictObject({ name: z.string() }),
   server: z.strictObject({ origin: z.string(), host: z.string() }),
   account: z.strictObject({
@@ -34,7 +36,16 @@ export const serverConnectionSchema = z.strictObject({
 });
 
 export const serverSchema = z.strictObject({
-  connection: serverConnectionSchema.nullable(),
+  connections: z.array(serverConnectionSchema),
+  shown: organisationIdSchema.nullable(),
+});
+
+export const organisationInputSchema = z.object({
+  orgId: organisationIdSchema,
+});
+
+export const serverConnectedSchema = z.strictObject({
+  orgId: organisationIdSchema,
 });
 
 export const connectServerInputSchema = z.object({
@@ -58,7 +69,9 @@ export const deviceListSchema = z.strictObject({
   devices: z.array(deviceSchema),
 });
 
-export const signOutDeviceInputSchema = z.object({ deviceId: z.string() });
+export const signOutDeviceInputSchema = organisationInputSchema.extend({
+  deviceId: z.string(),
+});
 
 export const accessLinkPasswordSchema = z.string().min(12).max(128);
 
@@ -93,7 +106,9 @@ export const acceptAccessLinkInputSchema = z.object({
   name: memberNameSchema.nullable(),
 });
 
-export const renameAccountInputSchema = z.object({ name: memberNameSchema });
+export const renameAccountInputSchema = organisationInputSchema.extend({
+  name: memberNameSchema,
+});
 
 export const memberSchema = z.strictObject({
   id: z.string(),
@@ -108,7 +123,9 @@ export const memberListSchema = z.strictObject({
   members: z.array(memberSchema),
 });
 
-export const memberInputSchema = z.object({ memberId: z.string() });
+export const memberInputSchema = organisationInputSchema.extend({
+  memberId: z.string(),
+});
 
 export const devicesSignedOutSchema = z.strictObject({
   devicesSignedOut: z.number().int(),
@@ -119,13 +136,15 @@ export const issuedAccessLinkSchema = z.strictObject({
   url: z.string(),
 });
 
-export const revokeAccessLinkInputSchema = z.object({ linkId: z.string() });
+export const revokeAccessLinkInputSchema = organisationInputSchema.extend({
+  linkId: z.string(),
+});
 
 export const serverContract = {
   get: oc.output(serverSchema),
-  connect: oc.input(connectServerInputSchema).output(serverDoneSchema),
-  check: oc.output(serverDoneSchema),
-  listDevices: oc.output(deviceListSchema),
+  connect: oc.input(connectServerInputSchema).output(serverConnectedSchema),
+  check: oc.input(organisationInputSchema).output(serverDoneSchema),
+  listDevices: oc.input(organisationInputSchema).output(deviceListSchema),
   signOutDevice: oc.input(signOutDeviceInputSchema).output(serverDoneSchema),
   openAccessLink: oc
     .input(openAccessLinkInputSchema)
@@ -133,15 +152,17 @@ export const serverContract = {
   getAccessLink: oc.output(pendingAccessLinkSchema),
   acceptAccessLink: oc
     .input(acceptAccessLinkInputSchema)
-    .output(serverDoneSchema),
+    .output(serverConnectedSchema),
   dismissAccessLink: oc.output(serverDoneSchema),
   renameAccount: oc.input(renameAccountInputSchema).output(serverDoneSchema),
-  listMembers: oc.output(memberListSchema),
+  listMembers: oc.input(organisationInputSchema).output(memberListSchema),
   removeMember: oc.input(memberInputSchema).output(devicesSignedOutSchema),
   resetMemberPassword: oc
     .input(memberInputSchema)
     .output(devicesSignedOutSchema),
-  createInvitationLink: oc.output(issuedAccessLinkSchema),
+  createInvitationLink: oc
+    .input(organisationInputSchema)
+    .output(issuedAccessLinkSchema),
   createResetLink: oc.input(memberInputSchema).output(issuedAccessLinkSchema),
   revokeAccessLink: oc
     .input(revokeAccessLinkInputSchema)
@@ -155,6 +176,8 @@ export type ServerConnection = z.infer<typeof serverConnectionSchema>;
 export type Server = z.infer<typeof serverSchema>;
 export type ConnectServerInput = z.infer<typeof connectServerInputSchema>;
 export type ServerDone = z.infer<typeof serverDoneSchema>;
+export type OrganisationInput = z.infer<typeof organisationInputSchema>;
+export type ServerConnected = z.infer<typeof serverConnectedSchema>;
 export type Device = z.infer<typeof deviceSchema>;
 export type DeviceList = z.infer<typeof deviceListSchema>;
 export type SignOutDeviceInput = z.infer<typeof signOutDeviceInputSchema>;

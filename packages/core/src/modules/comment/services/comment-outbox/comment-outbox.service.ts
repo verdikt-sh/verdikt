@@ -4,7 +4,6 @@ import type {
   SyncSent,
   SyncUploadPageInput,
   SyncUploadScope,
-  SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import {
   COMMENT_DB,
@@ -57,44 +56,12 @@ export class CommentOutboxService implements SyncOutbox<CommentSaveArgs> {
     return this.queue.open(orgId);
   }
 
-  public close(): Promise<void> {
-    return this.queue.close();
+  public close(orgId: string): Promise<void> {
+    return this.queue.close(orgId);
   }
 
   public waiting(orgId: string): Promise<number> {
     return this.queue.waiting({ orgId, kind: "comment" });
-  }
-
-  public async restamp(
-    { orgId, owner }: SyncWriter,
-    limit: number,
-  ): Promise<boolean> {
-    await this.db
-      .updateTable("comment")
-      .set({ org_id: orgId, owner })
-      .where("id", "in", (eb) =>
-        eb
-          .selectFrom("comment")
-          .select("id")
-          .where((where) =>
-            where.or([
-              where("org_id", "<>", orgId),
-              where("owner", "<>", owner),
-            ]),
-          )
-          .orderBy("id")
-          .limit(limit),
-      )
-      .execute();
-    const left = await this.db
-      .selectFrom("comment")
-      .select("id")
-      .where((where) =>
-        where.or([where("org_id", "<>", orgId), where("owner", "<>", owner)]),
-      )
-      .limit(1)
-      .executeTakeFirst();
-    return left !== undefined;
   }
 
   public async uploadPage({

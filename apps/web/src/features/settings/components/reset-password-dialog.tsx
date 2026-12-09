@@ -27,6 +27,7 @@ import { type MessageValues, messageOf } from "~/lib/messages";
 import { notify } from "~/lib/notify";
 
 type ResetPasswordDialogProps = {
+  orgId: string;
   member: Member;
   values: MessageValues;
   opener: HTMLElement | null;
@@ -43,6 +44,7 @@ function signedOutOf({ deviceCount }: Member): string {
 }
 
 export function ResetPasswordDialog({
+  orgId,
   member,
   values,
   opener,
@@ -54,10 +56,11 @@ export function ResetPasswordDialog({
   const create = useCreateResetLink();
   const cancel = useRef<HTMLButtonElement>(null);
   const reset = useResetMemberPassword();
-  const { keep, release } = useIssuedLink(
-    () => create.mutateAsync({ memberId: member.id }),
+  const { keep, release } = useIssuedLink({
+    orgId,
+    issue: () => create.mutateAsync({ orgId, memberId: member.id }),
     onRefused,
-  );
+  });
   const link = create.data ?? null;
   const ready = link !== null && !reset.isPending;
   const confirm = (): void => {
@@ -65,7 +68,7 @@ export function ResetPasswordDialog({
       return;
     }
     keep();
-    reset.mutateAsync({ memberId: member.id }).then(
+    reset.mutateAsync({ orgId, memberId: member.id }).then(
       () =>
         navigator.clipboard.writeText(link.url).then(onCopied, () => {
           notify("ACCESS_LINK.NOT_COPIED");

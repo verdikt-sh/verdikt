@@ -9,6 +9,7 @@ const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
 const THREAD = "0190a3c2-7b1e-7c00-a000-000000000001";
 const COMMENT = "0190a3c2-7b1e-7c00-b000-000000000001";
+const ORG = "0190a3c2-7b1e-7c00-c000-000000000001";
 
 const texts = new NotificationTextDomainService();
 
@@ -228,6 +229,7 @@ describe("NotificationTextDomainService", () => {
       texts.comment({
         commentId: COMMENT,
         threadId: THREAD,
+        orgId: ORG,
         taskId: TASK,
         memberTask: true,
         path: "docs/plan.md",
@@ -246,6 +248,7 @@ describe("NotificationTextDomainService", () => {
       body: "Can we keep useSession pure? See this.",
       target: {
         kind: "thread",
+        orgId: ORG,
         taskId: TASK,
         memberTask: true,
         path: "docs/plan.md",

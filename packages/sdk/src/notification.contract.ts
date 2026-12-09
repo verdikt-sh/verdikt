@@ -15,6 +15,7 @@ export const sessionNotificationTargetSchema = z.strictObject({
 
 export const threadNotificationTargetSchema = z.strictObject({
   kind: z.literal("thread"),
+  orgId: z.uuid(),
   taskId: z.uuid(),
   memberTask: z.boolean(),
   path: z.string().min(1),

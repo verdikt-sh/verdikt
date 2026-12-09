@@ -8,11 +8,15 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import {
+  NORTHWIND_ID,
+  SHOWING_NORTHWIND,
+  serverWith,
+} from "~/__tests__/server-state";
 import { JoinContainer } from "~/features/server/join.container";
-import { syncAnnouncementQuery } from "~/lib/host-queries";
 
 const INVITATION = {
   kind: "invitation",
@@ -28,14 +32,18 @@ const PASSWORD = "staple-battery-horse";
 const host = vi.hoisted(() => ({
   get: vi.fn<() => Promise<unknown>>(),
   getAccessLink: vi.fn<() => Promise<unknown>>(),
-  acceptAccessLink: vi.fn<(input: unknown) => Promise<null>>(),
+  acceptAccessLink: vi.fn<(input: unknown) => Promise<unknown>>(),
+  setPreference: vi.fn<(input: unknown) => Promise<null>>(),
   dismissAccessLink: vi.fn<() => Promise<null>>(),
-  announcement: vi.fn<() => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    preference: {
+      get: () => Promise.resolve(SHOWING_NORTHWIND),
+      set: (input: unknown) => host.setPreference(input),
+    },
     server: {
       get: () => host.get(),
       getAccessLink: () => host.getAccessLink(),
@@ -44,7 +52,6 @@ vi.mock("~/lib/host", async () => {
     },
     sync: {
       mode: () => Promise.resolve({ mode: "solo" }),
-      announcement: () => host.announcement(),
     },
   };
   return {
@@ -55,18 +62,18 @@ vi.mock("~/lib/host", async () => {
 
 beforeEach(() => {
   host.get.mockReset();
-  host.get.mockResolvedValue({ connection: null });
+  host.get.mockResolvedValue(serverWith(null));
   host.getAccessLink.mockReset();
   host.getAccessLink.mockResolvedValue({
     link: INVITATION,
     suggestedName: "Sam Rivera",
   });
   host.acceptAccessLink.mockReset();
-  host.acceptAccessLink.mockResolvedValue(null);
+  host.acceptAccessLink.mockResolvedValue({ orgId: NORTHWIND_ID });
+  host.setPreference.mockReset();
+  host.setPreference.mockResolvedValue(null);
   host.dismissAccessLink.mockReset();
   host.dismissAccessLink.mockResolvedValue(null);
-  host.announcement.mockReset();
-  host.announcement.mockResolvedValue({ tasks: 0, documents: 0, comments: 0 });
 });
 
 function openJoin(opened?: {
@@ -148,50 +155,22 @@ it("creates the password, then opens the app", async () => {
     password: PASSWORD,
     name: "Sam Rivera",
   });
+  expect(host.setPreference).toHaveBeenCalledExactlyOnceWith({
+    name: "currentOrganisation",
+    value: NORTHWIND_ID,
+  });
 });
 
-it("announces what joining shares with the organization, before and once the counts arrive, in the same box", async () => {
-  const counts = Promise.withResolvers<unknown>();
-  host.announcement.mockReturnValue(counts.promise);
+it("announces nothing of what is on this device, since joining shares no Personal task", async () => {
   openJoin();
 
-  const before = await screen.findByRole("note", {
-    name: "Connecting shares what is already on this device",
-  });
-  expect(before).toHaveTextContent(
-    "Your tasks, their documents and comments go to the server and become visible to everyone in Northwind.",
-  );
-
-  counts.resolve({ tasks: 65, documents: 236, comments: 168 });
-
   expect(
-    await screen.findByText(
-      /^Your 65 tasks, their 236 documents and 168 comments/,
-    ),
+    await screen.findByRole("button", { name: /^Create password and join/u }),
   ).toBeInTheDocument();
+  expect(screen.queryByRole("note")).not.toBeInTheDocument();
   expect(
-    screen.getByRole("note", {
-      name: "Connecting shares what is already on this device",
-    }),
-  ).toBe(before);
-});
-
-it("keeps the announcement without numbers once the host fails to count", async () => {
-  host.announcement.mockRejectedValue(new Error("the disk failed"));
-  const queryClient = openJoin();
-
-  await waitFor(() => {
-    expect(
-      queryClient.getQueryState(syncAnnouncementQuery().queryKey)?.status,
-    ).toBe("error");
-  });
-  expect(
-    screen.getByRole("note", {
-      name: "Connecting shares what is already on this device",
-    }),
-  ).toHaveTextContent(
-    "Your tasks, their documents and comments go to the server and become visible to everyone in Northwind.",
-  );
+    screen.queryByText(/go to the server and become visible/u),
+  ).not.toBeInTheDocument();
 });
 
 it("goes back to the app when no link waits", async () => {
@@ -281,8 +260,8 @@ it("forgets a used link and opens Settings, even while Settings loads", async ()
 });
 
 it("lets a connected app go back to Verdikt from a spent link", async () => {
-  host.get.mockResolvedValue({
-    connection: {
+  host.get.mockResolvedValue(
+    serverWith({
       organisation: { name: "Northwind" },
       server: {
         origin: "https://verdikt.northwind.dev",
@@ -291,8 +270,8 @@ it("lets a connected app go back to Verdikt from a spent link", async () => {
       account: { email: "alex@northwind.dev", role: "admin", name: null },
       link: "reachable",
       incompatibility: null,
-    },
-  });
+    }),
+  );
   host.getAccessLink.mockResolvedValue({
     link: { ...INVITATION, state: "expired", invitedBy: null },
   });

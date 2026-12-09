@@ -21,16 +21,24 @@ A session this device still keeps but the keychain could not read this time, an 
 _Avoid_: lost session, locked session
 
 **Disconnect**:
-Leaving the organisation on this device: the app drops its session and goes back to solo mode, and the work stays on the device.
-_Avoid_: leave, log out, unlink
+Ending, at the user's request, this device's session with one organisation, while the other organisations stay connected (ADR-0183).
+_Avoid_: log out, sign out
 
 **Connection**:
-What the page shows of the session: the organisation, the server and the account.
+What the page shows of the session of one organisation: the organisation, the server and the account. The app keeps one per organisation (ADR-0183).
 _Avoid_: membership, server status
 
 **Organisation**:
 The team that owns the server, whose name the app shows once connected.
 _Avoid_: company, workspace, tenant
+
+**Current organisation**:
+The space the screen shows, one connected **Organisation** or **Personal**, to which a new task belongs: the organisation the user chose while it is connected, **Personal** otherwise. `ServerService.shownOrganisation()` is the one place that answers it, and connecting to an organisation makes it the current one (ADR-0183).
+_Avoid_: active organisation, selected workspace
+
+**Personal**:
+The space of the tasks that belong to no **Organisation** this device is attached to, always there whether connected or not: they stay on this device and never go up to a server. Unlike a **Personal flow** or a **Personal skill**, which say where a file comes from, it names which space a task is in.
+_Avoid_: solo, local org
 
 **Account**:
 The email and role the session signed in with, and the name the member chose, which only they change.

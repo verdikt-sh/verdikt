@@ -92,6 +92,7 @@ import {
   toResetMemberPasswordCommand,
   toRevokeAccessLinkCommand,
   toServer,
+  toServerConnected,
   toServerDone,
   toSignOutDeviceCommand,
 } from "@repo/host/rpc/mappers/server.mapper";
@@ -109,6 +110,7 @@ import {
   toListTasksQuery,
   toListUncommittedQuery,
   toMoveTaskCommand,
+  toMoveTaskToOrganisationCommand,
   toPinTaskCommand,
   toRenameTaskCommand,
   toTask,
@@ -208,6 +210,14 @@ export const hostRouter = os.router({
     unpin: os.task.unpin.handler(async ({ context, input }) =>
       toTaskDone(await context.commandBus.execute(toUnpinTaskCommand(input))),
     ),
+    moveToOrganisation: os.task.moveToOrganisation.handler(
+      async ({ context, input }) =>
+        toTaskDone(
+          await context.commandBus.execute(
+            toMoveTaskToOrganisationCommand(input),
+          ),
+        ),
+    ),
     archive: os.task.archive.handler(async ({ context, input }) =>
       toTaskDone(await context.commandBus.execute(toArchiveTaskCommand(input))),
     ),
@@ -273,15 +283,17 @@ export const hostRouter = os.router({
       toServer(await context.queryBus.execute(toGetServerQuery())),
     ),
     connect: os.server.connect.handler(async ({ context, input }) =>
-      toServerDone(
+      toServerConnected(
         await context.commandBus.execute(toConnectServerCommand(input)),
       ),
     ),
-    check: os.server.check.handler(async ({ context }) =>
-      toServerDone(await context.commandBus.execute(toCheckServerCommand())),
+    check: os.server.check.handler(async ({ context, input }) =>
+      toServerDone(
+        await context.commandBus.execute(toCheckServerCommand(input)),
+      ),
     ),
-    listDevices: os.server.listDevices.handler(async ({ context }) =>
-      toDeviceList(await context.queryBus.execute(toListDevicesQuery())),
+    listDevices: os.server.listDevices.handler(async ({ context, input }) =>
+      toDeviceList(await context.queryBus.execute(toListDevicesQuery(input))),
     ),
     signOutDevice: os.server.signOutDevice.handler(async ({ context, input }) =>
       toServerDone(
@@ -301,7 +313,7 @@ export const hostRouter = os.router({
     ),
     acceptAccessLink: os.server.acceptAccessLink.handler(
       async ({ context, input }) =>
-        toServerDone(
+        toServerConnected(
           await context.commandBus.execute(toAcceptAccessLinkCommand(input)),
         ),
     ),
@@ -316,8 +328,8 @@ export const hostRouter = os.router({
         await context.commandBus.execute(toRenameAccountCommand(input)),
       ),
     ),
-    listMembers: os.server.listMembers.handler(async ({ context }) =>
-      toMemberList(await context.queryBus.execute(toListMembersQuery())),
+    listMembers: os.server.listMembers.handler(async ({ context, input }) =>
+      toMemberList(await context.queryBus.execute(toListMembersQuery(input))),
     ),
     removeMember: os.server.removeMember.handler(async ({ context, input }) =>
       toDevicesSignedOut(
@@ -331,9 +343,11 @@ export const hostRouter = os.router({
         ),
     ),
     createInvitationLink: os.server.createInvitationLink.handler(
-      async ({ context }) =>
+      async ({ context, input }) =>
         toIssuedAccessLink(
-          await context.commandBus.execute(toCreateInvitationLinkCommand()),
+          await context.commandBus.execute(
+            toCreateInvitationLinkCommand(input),
+          ),
         ),
     ),
     createResetLink: os.server.createResetLink.handler(

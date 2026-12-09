@@ -81,6 +81,7 @@ describe("the restores over the host router", () => {
     });
     const repo = await client.repo.add();
     await client.task.create({
+      orgId: null,
       id: TASK,
       prompt: "Fix the login",
       repoId: repo?.id ?? "",
