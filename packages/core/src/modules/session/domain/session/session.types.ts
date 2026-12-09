@@ -59,6 +59,10 @@ export const HOOK_EVENTS = [
 
 export const HOOK_TOKEN_VARIABLE = "VERDIKT_HOOK_TOKEN";
 
+export const HOOK_URL_VARIABLE = "VERDIKT_HOOK_URL";
+
+export const AGENT_COMMAND_VARIABLE = "VERDIKT_COMMAND";
+
 export interface HookFacts {
   conversationId: string | null;
   conversationFile: string | null;

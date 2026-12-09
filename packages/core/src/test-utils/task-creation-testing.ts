@@ -43,7 +43,10 @@ import { CoreRepoModule } from "@repo/core/modules/repo/repo.module";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { FakeShellEnvironmentAdapter } from "@repo/core/modules/shell-environment/adapters/shell-environment/fake-shell-environment.adapter";
 import { SHELL_ENVIRONMENT_PORT } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
-import type { CreateTaskSession } from "@repo/core/modules/task/commands/create-task/create-task.command";
+import {
+  CreateTaskCommand,
+  type CreateTaskSession,
+} from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import {
@@ -346,4 +349,27 @@ export function firstSessionOf(
     fastMode: false,
     ...choices,
   };
+}
+
+export interface TaskInRepoInput {
+  taskId: string;
+  root: string;
+  originUrl: string;
+  orgId?: string | null;
+}
+
+export async function createTaskInRepo(
+  bed: TaskCreationBed,
+  { taskId, root, originUrl, orgId = null }: TaskInRepoInput,
+): Promise<void> {
+  const repo = await bed.addRepo({ root, originUrl });
+  await bed.commands.execute(
+    new CreateTaskCommand({
+      id: taskId,
+      prompt: "Fix the login",
+      repoId: repo.id,
+      orgId,
+      session: firstSessionOf(taskId),
+    }),
+  );
 }

@@ -80,7 +80,14 @@ describe("server", () => {
     await expect(client.compatibility.get()).resolves.toEqual({
       server: { version: "0.3.1", protocol: CURRENT_PROTOCOL },
       app: { minProtocol: 1, minVersion: "0.1.0" },
-      features: ["sync", "member-names", "load", "skill-uses", "conversations"],
+      features: [
+        "sync",
+        "member-names",
+        "load",
+        "skill-uses",
+        "frictions",
+        "conversations",
+      ],
     });
   });
 
@@ -158,6 +165,7 @@ describe("server", () => {
           "member-names",
           "load",
           "skill-uses",
+          "frictions",
           "conversations",
         ],
       });

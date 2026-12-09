@@ -13,6 +13,8 @@ import {
   type DocumentUpload,
   type SharedSkillUse,
   type LoadHourUpload,
+  type FrictionUpload,
+  type SentFrictions,
   type PokeListener,
   type PokeWatch,
   type PullResult,
@@ -49,6 +51,7 @@ import type {
 } from "@repo/core/modules/server/domain/server/server.types";
 import {
   APPEND_SKILL_USES_REFUSALS,
+  FRICTIONS_REFUSALS,
   CONVERSATION_CHUNK_REFUSALS,
   PUT_DOCUMENT_REFUSALS,
   READ_DOCUMENT_REFUSALS,
@@ -287,6 +290,20 @@ export class ServerService {
       orgId,
       send: (session) => this.api.appendSkillUses(session, uses),
       refusals: APPEND_SKILL_USES_REFUSALS,
+    });
+  }
+
+  public putFrictions({
+    orgId,
+    frictions,
+  }: {
+    orgId: string;
+    frictions: readonly FrictionUpload[];
+  }): Promise<SentFrictions> {
+    return this.call({
+      orgId,
+      send: (session) => this.api.putFrictions(session, frictions),
+      refusals: FRICTIONS_REFUSALS,
     });
   }
 

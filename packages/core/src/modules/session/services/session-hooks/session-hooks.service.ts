@@ -11,21 +11,26 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
+  type FrictionArrival,
+  type FrictionVerdict,
   HOOK_RECEIVER_PORT,
   type HookReceiverPort,
   type HookReport,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
 import {
   SkillCallDomainService,
   type StepPrompt,
 } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
+import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import {
   HOOK_TOKEN_VARIABLE,
+  HOOK_URL_VARIABLE,
   type HookFacts,
   type SessionStatus,
   type SkillCallFacts,
@@ -108,6 +113,7 @@ export interface HooksOwner {
   stepIndex: number | null;
   model: string | null;
   effort: string | null;
+  claudeCodeVersion: string | null;
 }
 
 interface StartHooks extends HooksOwner {
@@ -116,6 +122,7 @@ interface StartHooks extends HooksOwner {
   lastN: number;
   reportedConversationId: string | null;
   conversationId: string | null;
+  frictionsAt: Date[];
 }
 
 function writtenFileOf(
@@ -203,6 +210,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly finishes: SessionReplyFinishService,
     private readonly asks: SessionAskDomainService,
     private readonly skillCalls: SkillCallDomainService,
+    private readonly sentences: FrictionSentenceDomainService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-hooks" });
@@ -214,8 +222,11 @@ export class SessionHooksService implements BeforeApplicationShutdown {
   ): Promise<SessionHooks | null> {
     let url: string;
     try {
-      url = await this.receiver.listen((report) => {
-        this.received(report);
+      url = await this.receiver.listen({
+        onReport: (report) => {
+          this.received(report);
+        },
+        onFriction: (arrival) => this.reported(arrival),
       });
     } catch (error) {
       this.logger.warn("the hook receiver could not listen", { err: error });
@@ -231,9 +242,13 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       lastN: 0,
       reportedConversationId: null,
       conversationId: null,
+      frictionsAt: [],
     });
     this.sessionOfToken.set(token, sessionId);
-    return { url, env: { [HOOK_TOKEN_VARIABLE]: token } };
+    return {
+      url,
+      env: { [HOOK_TOKEN_VARIABLE]: token, [HOOK_URL_VARIABLE]: url },
+    };
   }
 
   public close(sessionId: string): void {
@@ -249,6 +264,41 @@ export class SessionHooksService implements BeforeApplicationShutdown {
 
   public async beforeApplicationShutdown(): Promise<void> {
     await this.receiver.close();
+  }
+
+  private reported(arrival: FrictionArrival): FrictionVerdict {
+    const { token } = arrival;
+    const sessionId = this.sessionOfToken.get(token) ?? null;
+    const start =
+      sessionId === null ? null : (this.starts.get(sessionId) ?? null);
+    if (sessionId === null || start === null) {
+      return {
+        accepted: false,
+        refusal: "This session has ended.",
+        reason: "invalid",
+      };
+    }
+    const reportedAt = this.clock.now();
+    const read = this.sentences.read({
+      text: arrival.text,
+      earlier: start.frictionsAt,
+      now: reportedAt,
+    });
+    if (read.sentence === null) {
+      return { accepted: false, refusal: read.refusal, reason: read.reason };
+    }
+    start.frictionsAt = read.earlier;
+    this.events.publish(
+      new FrictionReportedEvent({
+        taskId: start.taskId,
+        sessionId,
+        sentence: read.sentence,
+        reportedAt,
+        model: start.model,
+        claudeCodeVersion: start.claudeCodeVersion,
+      }),
+    );
+    return { accepted: true, refusal: null };
   }
 
   private received(report: HookReport): void {

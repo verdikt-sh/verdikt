@@ -1,4 +1,11 @@
-import type { AppendSkillUsesRefusal } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import { memberIdOf } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
+import type { Granted } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
+import type {
+  AppendedSkillUses,
+  AppendSkillUsesRefusal,
+  ServerAnswer,
+} from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import { skillUsesByFit } from "@repo/core/modules/server/adapters/server-api/server-skill-use.mapper";
 import {
   isPersonalSkillUse,
   type SharedSkillUse,
@@ -19,7 +26,21 @@ function takes(use: SharedSkillUse): boolean {
 export class FakeSkillUseShelf {
   private readonly kept = new Map<string, ShelvedSkillUse>();
 
-  public append(
+  public answer(
+    { script, account }: Granted,
+    uses: readonly SharedSkillUse[],
+  ): ServerAnswer<AppendedSkillUses, AppendSkillUsesRefusal> {
+    const { fit, unfit } = skillUsesByFit(uses);
+    const stored = this.append(
+      { orgId: script.organisationId, memberId: memberIdOf(account.email) },
+      fit,
+    );
+    return stored === "invalid"
+      ? { ok: false, failure: "refused", reason: stored }
+      : { ok: true, value: { stored, unfit } };
+  }
+
+  private append(
     { orgId, memberId }: { orgId: string | null; memberId: string },
     uses: readonly SharedSkillUse[],
   ): number | AppendSkillUsesRefusal {

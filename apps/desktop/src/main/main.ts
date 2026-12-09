@@ -195,6 +195,7 @@ function start(): void {
       ),
       [HOST_ENV.version]: app.getVersion(),
       [HOST_ENV.channel]: channel.name,
+      [HOST_ENV.agentCommandExecutable]: process.execPath,
       [HOST_ENV.shellEnvironment]: shellEnvironmentMode({
         requested: process.env[HOST_ENV.shellEnvironment],
         platform: process.platform,

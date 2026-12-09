@@ -6,7 +6,10 @@ import { gzipSync } from "node:zlib";
 
 import { FAKE_ORGANISATION_ID } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
-import type { ConversationChunkUpload } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type {
+  ConversationChunkUpload,
+  FrictionUpload,
+} from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   bootServerService,
   type BootedServer,
@@ -30,6 +33,17 @@ const CHUNK: ConversationChunkUpload = {
   start: 0,
   hash: createHash("sha256").update(RAW).digest("hex"),
   gzip: new Uint8Array(gzipSync(RAW)),
+};
+
+const FRICTION: FrictionUpload = {
+  id: "0190a3c2-7b1e-7c00-8000-0000000000f1",
+  reportedAt: "2026-12-05T09:30:00.000Z",
+  sentence: "The test helper is undocumented.",
+  taskId: "0190a3c2-7b1e-7c00-8000-0000000000d1",
+  sessionId: "0190a3c2-7b1e-7c00-9000-0000000000b1",
+  repo: { name: "billing", remote: null },
+  model: "claude-opus-4-1",
+  claudeCodeVersion: "2.1.120",
 };
 
 describe("ServerFeaturesService, through ServerService", () => {
@@ -112,5 +126,20 @@ describe("ServerFeaturesService, through ServerService", () => {
         chunk: { ...CHUNK, seq: 5 },
       }),
     ).toBe("conflict");
+  });
+
+  it("says how many frictions of a report the server did not hold yet", async () => {
+    await booted.service.connect(CONNECT_INPUT);
+
+    expect(
+      await booted.service.putFrictions({ orgId: ORG, frictions: [FRICTION] }),
+    ).toEqual({
+      stored: 1,
+    });
+    expect(
+      await booted.service.putFrictions({ orgId: ORG, frictions: [FRICTION] }),
+    ).toEqual({
+      stored: 0,
+    });
   });
 });

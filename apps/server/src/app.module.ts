@@ -14,6 +14,7 @@ import { AccountsModule } from "~/accounts/accounts.module";
 import { AuthModule } from "~/auth/auth.module";
 import { CompatibilityModule } from "~/compatibility/compatibility.module";
 import { ConversationsModule } from "~/conversations/conversations.module";
+import { FrictionsModule } from "~/frictions/frictions.module";
 import { HealthModule } from "~/health/health.module";
 import { HttpLoggingModule } from "~/http-logging/http-logging.module";
 import { LinkPageModule } from "~/link-page/link-page.module";
@@ -60,6 +61,7 @@ export class AppModule {
         ConversationsModule,
         LoadModule,
         SkillUsesModule,
+        FrictionsModule,
         HealthModule,
         CompatibilityModule,
         LinkPageModule,

@@ -2,6 +2,7 @@ import { FakeAccessLinks } from "@repo/core/modules/server/adapters/server-api/f
 import { FakeAccounts } from "@repo/core/modules/server/adapters/server-api/fake-accounts.fixture";
 import { FakeConversationShelf } from "@repo/core/modules/server/adapters/server-api/fake-conversation-shelf.fixture";
 import { FakeDocumentShelf } from "@repo/core/modules/server/adapters/server-api/fake-document-shelf.fixture";
+import { FakeFrictionShelf } from "@repo/core/modules/server/adapters/server-api/fake-friction-shelf.fixture";
 import { FakeLoadShelf } from "@repo/core/modules/server/adapters/server-api/fake-load-shelf.fixture";
 import { FakeMemberDirectory } from "@repo/core/modules/server/adapters/server-api/fake-member-directory.fixture";
 import { FakeMutationLedger } from "@repo/core/modules/server/adapters/server-api/fake-mutation-ledger.fixture";
@@ -46,6 +47,8 @@ import type {
   DocumentContent,
   DocumentUpload,
   ForbiddenRefusal,
+  FrictionsStored,
+  FrictionUpload,
   InspectedAccessLink,
   InspectAccessLinkRefusal,
   IssuedAccessLink,
@@ -59,6 +62,7 @@ import type {
   PushBatch,
   PutConversationChunkRefusal,
   PutDocumentRefusal,
+  PutFrictionsRefusal,
   ReadDocumentRefusal,
   RevokeAccessLinkRefusal,
   ServerAnswer,
@@ -70,7 +74,6 @@ import type {
   SignOutDeviceRefusal,
   SharedSkillUse,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
-import { skillUsesByFit } from "@repo/core/modules/server/adapters/server-api/server-skill-use.mapper";
 import type {
   ServerCompatibility,
   ServerIdentity,
@@ -90,6 +93,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
   private readonly conversations = new FakeConversationShelf();
   private readonly load = new FakeLoadShelf();
   private readonly skillUses = new FakeSkillUseShelf();
+  private readonly frictions = new FakeFrictionShelf();
 
   public constructor(private readonly scriptFile: string | null) {}
 
@@ -367,15 +371,8 @@ export class FakeServerApiAdapter implements ServerApiPort {
     session: SessionKey,
     chunk: ConversationChunkUpload,
   ): Promise<ServerAnswer<null, PutConversationChunkRefusal>> {
-    return this.asMember(session, ({ script, account }) =>
-      this.conversations.put(
-        {
-          orgId: script.organisationId,
-          owner: memberIdOf(account.email),
-          storeLimit: script.conversationsMaxBytes,
-        },
-        chunk,
-      ),
+    return this.asMember(session, (granted) =>
+      this.conversations.put(granted, chunk),
     );
   }
 
@@ -390,16 +387,18 @@ export class FakeServerApiAdapter implements ServerApiPort {
     session: SessionKey,
     uses: readonly SharedSkillUse[],
   ): Promise<ServerAnswer<AppendedSkillUses, AppendSkillUsesRefusal>> {
-    const { fit, unfit } = skillUsesByFit(uses);
-    return this.asMember(session, ({ script, account }) => {
-      const stored = this.skillUses.append(
-        { orgId: script.organisationId, memberId: memberIdOf(account.email) },
-        fit,
-      );
-      return stored === "invalid"
-        ? { ok: false, failure: "refused", reason: stored }
-        : { ok: true, value: { stored, unfit } };
-    });
+    return this.asMember(session, (granted) =>
+      this.skillUses.answer(granted, uses),
+    );
+  }
+
+  public async putFrictions(
+    session: SessionKey,
+    frictions: readonly FrictionUpload[],
+  ): Promise<ServerAnswer<FrictionsStored, PutFrictionsRefusal>> {
+    return this.asMember(session, (granted) =>
+      this.frictions.put(granted, frictions),
+    );
   }
 
   private async asMember<Value, Refusal extends string>(

@@ -1,3 +1,5 @@
+import type { FrictionRefusalReason } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
+
 export const HOOK_RECEIVER_PORT = Symbol("HOOK_RECEIVER_PORT");
 
 export interface HookReport {
@@ -8,10 +10,26 @@ export interface HookReport {
   bytes: number;
 }
 
+export interface FrictionArrival {
+  token: string;
+  text: string;
+}
+
+export type FrictionVerdict =
+  | { accepted: true; refusal: null }
+  | { accepted: false; refusal: string; reason: FrictionRefusalReason };
+
 export type OnHookReport = (report: HookReport) => void;
 
+export type OnFriction = (arrival: FrictionArrival) => FrictionVerdict;
+
+export interface HookHandlers {
+  onReport: OnHookReport;
+  onFriction: OnFriction;
+}
+
 export interface HookReceiverPort {
-  listen(onReport: OnHookReport): Promise<string>;
+  listen(handlers: HookHandlers): Promise<string>;
   admit(token: string): void;
   revoke(token: string): void;
   close(): Promise<void>;

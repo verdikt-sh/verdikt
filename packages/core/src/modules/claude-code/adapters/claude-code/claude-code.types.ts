@@ -21,6 +21,7 @@ export interface ClaudeChoice {
 
 export interface AcceptedOptions {
   command: string;
+  version: string | null;
   effort: ClaudeEffort | null;
   fastMode: boolean;
   theme: string | null;

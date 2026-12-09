@@ -12,6 +12,7 @@ import {
   MEMBER_REFUSALS,
   PUT_CONVERSATION_CHUNK_REFUSALS,
   PUT_DOCUMENT_REFUSALS,
+  PUT_FRICTIONS_REFUSALS,
   READ_DOCUMENT_REFUSALS,
   REVOKE_ACCESS_LINK_REFUSALS,
   SIGN_IN_REFUSALS,
@@ -19,6 +20,7 @@ import {
 } from "@repo/core/modules/server/adapters/server-api/http-server-api.constants";
 import { HttpServerConversationsClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversations.client";
 import { HttpServerDocumentsClient } from "@repo/core/modules/server/adapters/server-api/http-server-documents.client";
+import { HttpServerFrictionsClient } from "@repo/core/modules/server/adapters/server-api/http-server-frictions.client";
 import { HttpServerLoadClient } from "@repo/core/modules/server/adapters/server-api/http-server-load.client";
 import { HttpServerSkillUsesClient } from "@repo/core/modules/server/adapters/server-api/http-server-skill-uses.client";
 import type {
@@ -35,6 +37,8 @@ import type {
   DocumentUpload,
   DevicesSignedOut,
   ForbiddenRefusal,
+  FrictionsStored,
+  FrictionUpload,
   InspectedAccessLink,
   InspectAccessLinkRefusal,
   IssuedAccessLink,
@@ -48,6 +52,7 @@ import type {
   PushBatch,
   PutConversationChunkRefusal,
   PutDocumentRefusal,
+  PutFrictionsRefusal,
   ReadDocumentRefusal,
   RevokeAccessLinkRefusal,
   ServerAnswer,
@@ -90,6 +95,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
   private readonly conversations: HttpServerConversationsClient;
   private readonly load: HttpServerLoadClient;
   private readonly skillUses: HttpServerSkillUsesClient;
+  private readonly frictions: HttpServerFrictionsClient;
 
   public constructor(private readonly options: HttpServerApiOptions) {
     const timeoutMs = options.timeoutMs ?? CALL_TIMEOUT_MS;
@@ -103,6 +109,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
     this.conversations = new HttpServerConversationsClient(this.http);
     this.load = new HttpServerLoadClient(this.http);
     this.skillUses = new HttpServerSkillUsesClient(this.http);
+    this.frictions = new HttpServerFrictionsClient(this.http);
     this.pokes = new WsPokeClient({
       handshakeTimeoutMs: timeoutMs,
       logger: options.logger,
@@ -465,6 +472,18 @@ export class HttpServerApiAdapter implements ServerApiPort {
       outcome: await this.skillUses.append(session, fit),
       refusals: APPEND_SKILL_USES_REFUSALS,
       toValue: ({ stored }) => ({ stored, unfit }),
+    });
+  }
+
+  public async putFrictions(
+    session: SessionKey,
+    frictions: readonly FrictionUpload[],
+  ): Promise<ServerAnswer<FrictionsStored, PutFrictionsRefusal>> {
+    return this.answer({
+      procedure: "frictions.report",
+      outcome: await this.frictions.report(session, frictions),
+      refusals: PUT_FRICTIONS_REFUSALS,
+      toValue: ({ stored }) => ({ stored }),
     });
   }
 

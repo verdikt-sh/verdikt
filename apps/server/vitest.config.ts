@@ -35,6 +35,7 @@ export default defineConfig({
         "src/load/database/member-load-hour.repository.spec.ts",
         "src/skill-uses/commands/append-skill-uses/append-skill-uses.command-handler.spec.ts",
         "src/skill-uses/database/skill-use.repository.spec.ts",
+        "src/frictions/commands/report-frictions/report-frictions.command-handler.spec.ts",
         "src/sync/adapters/change-feed/change-feed-contract.adapter.spec.ts",
       ],
       perf: ["test/boot-budget.spec.ts"],

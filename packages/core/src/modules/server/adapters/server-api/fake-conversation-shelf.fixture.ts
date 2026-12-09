@@ -3,6 +3,8 @@ import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
 
 import { refused } from "@repo/core/modules/server/adapters/server-api/fake-server-api.constants";
+import { memberIdOf } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
+import type { Granted } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
 import type {
   ConversationChunkUpload,
   PutConversationChunkRefusal,
@@ -32,12 +34,6 @@ interface ShelvedCopy {
   storedBytes: number;
 }
 
-export interface ConversationShelfOwner {
-  orgId: string | null;
-  owner: string;
-  storeLimit: number | null;
-}
-
 const STORED = { ok: true, value: null } as const;
 
 const unzip = promisify(gunzip);
@@ -58,9 +54,12 @@ export class FakeConversationShelf {
   private readonly copies = new Map<string, ShelvedCopy>();
 
   public async put(
-    { orgId, owner, storeLimit }: ConversationShelfOwner,
+    { script, account }: Granted,
     chunk: ConversationChunkUpload,
   ): Promise<ServerAnswer<null, PutConversationChunkRefusal>> {
+    const orgId = script.organisationId;
+    const owner = memberIdOf(account.email);
+    const storeLimit = script.conversationsMaxBytes;
     const raw = await unzipped(chunk.gzip);
     if (raw === "too-large") {
       return refused("too-large");

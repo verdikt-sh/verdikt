@@ -1,11 +1,16 @@
 import { request } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { HookReport } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import type {
+  FrictionArrival,
+  HookReport,
+} from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import {
+  FRICTION_BODY_LIMIT_BYTES,
   HOOK_BODY_LIMIT_BYTES,
   NodeHttpHookReceiverAdapter,
 } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
+import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TOKEN = "a-token-of-the-start";
@@ -27,15 +32,36 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
   let receiver: NodeHttpHookReceiverAdapter;
   let url: URL;
   let reports: HookReport[];
+  let frictions: FrictionArrival[];
 
   async function listen(maxBodyBytes?: number): Promise<void> {
     receiver = new NodeHttpHookReceiverAdapter(
       maxBodyBytes === undefined ? {} : { maxBodyBytes },
     );
     reports = [];
+    frictions = [];
     url = new URL(
-      await receiver.listen((report) => {
-        reports.push(report);
+      await receiver.listen({
+        onReport: (report) => {
+          reports.push(report);
+        },
+        onFriction: (arrival) => {
+          frictions.push(arrival);
+          if (arrival.text === "flood") {
+            return {
+              accepted: false,
+              refusal: "Report this one later.",
+              reason: "too-many",
+            };
+          }
+          return arrival.text === ""
+            ? {
+                accepted: false,
+                refusal: "Write the friction in one sentence.",
+                reason: "invalid",
+              }
+            : { accepted: true, refusal: null };
+        },
       }),
     );
     receiver.admit(TOKEN);
@@ -252,7 +278,114 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
     await receiver.close();
 
     await expect(post()).rejects.toThrow(/ECONNREFUSED/u);
-    const again = await receiver.listen(() => undefined);
+    const again = await receiver.listen({
+      onReport: () => undefined,
+      onFriction: () => ({ accepted: true, refusal: null }),
+    });
     expect(again).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u);
+  });
+
+  function postFriction(input: Post = {}): Promise<Answer> {
+    return post({
+      path: "/friction",
+      body: "the test helper hides its fixtures",
+      ...input,
+      headers: { "content-type": "text/plain", ...input.headers },
+    });
+  }
+
+  describe("a friction", () => {
+    it("answers 204 and hands over the sentence of an admitted token, without numbering it as a hook report", async () => {
+      await expect(postFriction()).resolves.toEqual({ status: 204, body: "" });
+
+      expect(frictions).toEqual([
+        { token: TOKEN, text: "the test helper hides its fixtures" },
+      ]);
+      expect(reports).toEqual([]);
+    });
+
+    it("reads the sentence as UTF-8 with a charset given", async () => {
+      await postFriction({
+        body: "le lint refuse « ça »",
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+
+      expect(frictions).toEqual([
+        { token: TOKEN, text: "le lint refuse « ça »" },
+      ]);
+    });
+
+    it("answers 400 with the refusal the session hooks give, for the command to show", async () => {
+      await expect(postFriction({ body: "" })).resolves.toEqual({
+        status: 400,
+        body: "Write the friction in one sentence.",
+      });
+    });
+
+    it("answers 429 with the refusal of a session that reported too many frictions", async () => {
+      await expect(postFriction({ body: "flood" })).resolves.toEqual({
+        status: 429,
+        body: "Report this one later.",
+      });
+    });
+
+    it("takes the longest sentence in any characters, and refuses a larger body with 413", async () => {
+      await expect(
+        postFriction({ body: "€".repeat(FRICTION_SENTENCE_LONGEST) }),
+      ).resolves.toMatchObject({ status: 204 });
+      const largest = "x".repeat(FRICTION_BODY_LIMIT_BYTES);
+
+      await expect(postFriction({ body: largest })).resolves.toMatchObject({
+        status: 204,
+      });
+      await expect(postFriction({ body: `${largest}x` })).resolves.toEqual({
+        status: 413,
+        body: "",
+      });
+      expect(frictions).toHaveLength(2);
+    });
+
+    it.each([
+      {
+        refused: "a method other than POST",
+        input: { method: "PUT" },
+        status: 405,
+      },
+      {
+        refused: "a body that is not plain text",
+        input: { headers: { "content-type": "application/json" } },
+        status: 415,
+      },
+      {
+        refused: "another Host",
+        input: { headers: { host: "localhost:1" } },
+        status: 403,
+      },
+      {
+        refused: "an Origin, as a browser sends",
+        input: { headers: { origin: "https://evil.example" } },
+        status: 403,
+      },
+      {
+        refused: "no token",
+        input: { headers: { authorization: "" } },
+        status: 403,
+      },
+      {
+        refused: "a token it does not know",
+        input: { headers: { authorization: "Bearer guessed" } },
+        status: 403,
+      },
+    ])(
+      "refuses $refused without a word, and hands over nothing",
+      async ({ input, status }) => {
+        await expect(postFriction(input)).resolves.toEqual({
+          status,
+          body: "",
+        });
+
+        expect(frictions).toEqual([]);
+      },
+    );
   });
 });

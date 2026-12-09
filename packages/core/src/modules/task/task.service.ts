@@ -33,6 +33,10 @@ import {
   TaskOrganisationService,
   type TaskOrganisationMoveInput,
 } from "@repo/core/modules/task/services/task-organisation/task-organisation.service";
+import {
+  type TaskOrigin,
+  TaskOriginService,
+} from "@repo/core/modules/task/services/task-origin/task-origin.service";
 import { TaskOutboxService } from "@repo/core/modules/task/services/task-outbox/task-outbox.service";
 import {
   type MemberTaskState,
@@ -50,6 +54,7 @@ export type {
   PickedUpTask,
   PickUpInput,
   TaskOrganisationMoveInput,
+  TaskOrigin,
 };
 
 export type { TaskArchive, TaskOwnership, TaskResponseDto, TaskState };
@@ -107,6 +112,7 @@ export class TaskService implements OnApplicationBootstrap {
     private readonly creation: TaskCreationService,
     private readonly pickUps: TaskPickUpService,
     private readonly organisations: TaskOrganisationService,
+    private readonly origins: TaskOriginService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "task" });
@@ -127,6 +133,10 @@ export class TaskService implements OnApplicationBootstrap {
     options: CreateTaskOptions,
   ): Promise<TaskResponseDto> {
     return this.creation.create(props, options);
+  }
+
+  public originOf(taskId: string): Promise<TaskOrigin | null> {
+    return this.origins.originOf(taskId);
   }
 
   public pickUp(input: PickUpInput): Promise<TaskResponseDto> {

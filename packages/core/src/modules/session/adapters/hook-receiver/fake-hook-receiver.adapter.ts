@@ -1,6 +1,8 @@
 import type {
+  FrictionArrival,
+  FrictionVerdict,
+  HookHandlers,
   HookReceiverPort,
-  OnHookReport,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 
 const FAKE_URL = "http://127.0.0.1:1";
@@ -13,14 +15,14 @@ export interface FakeHookDelivery {
 
 export class FakeHookReceiverAdapter implements HookReceiverPort {
   private readonly numbers = new Map<string, number>();
-  private onReport: OnHookReport | null = null;
+  private handlers: HookHandlers | null = null;
 
   public listens = 0;
 
-  public listen(onReport: OnHookReport): Promise<string> {
-    if (this.onReport === null) {
+  public listen(handlers: HookHandlers): Promise<string> {
+    if (this.handlers === null) {
       this.listens += 1;
-      this.onReport = onReport;
+      this.handlers = handlers;
     }
     return Promise.resolve(FAKE_URL);
   }
@@ -34,7 +36,7 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
   }
 
   public close(): Promise<void> {
-    this.onReport = null;
+    this.handlers = null;
     return Promise.resolve();
   }
 
@@ -44,14 +46,21 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
 
   public deliver({ token, event, body }: FakeHookDelivery): boolean {
     const last = this.numbers.get(token);
-    if (last === undefined || this.onReport === null) {
+    if (last === undefined || this.handlers === null) {
       return false;
     }
     const n = last + 1;
     this.numbers.set(token, n);
     const bytes =
       body === undefined ? 0 : Buffer.byteLength(JSON.stringify(body));
-    this.onReport({ token, n, event, body, bytes });
+    this.handlers.onReport({ token, n, event, body, bytes });
     return true;
+  }
+
+  public deliverFriction(arrival: FrictionArrival): FrictionVerdict | null {
+    if (!this.numbers.has(arrival.token) || this.handlers === null) {
+      return null;
+    }
+    return this.handlers.onFriction(arrival);
   }
 }

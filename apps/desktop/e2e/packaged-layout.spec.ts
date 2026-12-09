@@ -1,5 +1,14 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
@@ -63,6 +72,25 @@ test.describe("the packaged app's layout", { tag: PACKAGED_TAG }, () => {
     expect(
       existsSync(join(packagedResources(), "app.asar.unpacked.unpacked")),
     ).toBe(false);
+  });
+
+  test("runs a script in Node mode, as the agent command does, with fetch", () => {
+    const folder = mkdtempSync(join(tmpdir(), "verdikt-node-mode-"));
+    const script = join(folder, "versions.cjs");
+    writeFileSync(
+      script,
+      'process.stdout.write(process.versions.node + " " + typeof fetch);\n',
+    );
+    try {
+      const printed = execFileSync(executable ?? "", [script], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        encoding: "utf8",
+      });
+
+      expect(printed).toMatch(/^\d+\.\d+\.\d+ function$/u);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   test("is signed ad hoc by the fuses only, with no identity", () => {

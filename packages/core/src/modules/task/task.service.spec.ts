@@ -18,6 +18,7 @@ import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   bootTaskCreation,
+  createTaskInRepo,
   firstSessionOf,
   pickUpATask,
   type TaskCreationBed,
@@ -278,6 +279,86 @@ describe("TaskService", () => {
     ]);
     expect(summaries[0]?.repoName).toBe("other");
     expect(summaries[0]?.createdAt).toBeInstanceOf(Date);
+  });
+
+  describe("originOf", () => {
+    const ORG_ID = "0190a3c2-7b1e-7c00-8000-0000000000aa";
+    const OWNER = "0190a3c2-7b1e-7c00-8000-0000000000bb";
+    const ORIGIN = "git@github.com:northwind/platform.git";
+
+    function createdInPlatform(orgId: string | null = null): Promise<void> {
+      return createTaskInRepo(bed, {
+        taskId: TASK_ID,
+        root: "/code/platform",
+        originUrl: ORIGIN,
+        orgId,
+      });
+    }
+
+    it("gives a task of one's own made solo no organisation, with its owner and repository", async () => {
+      await createdInPlatform();
+      const local = await bed.module
+        .get(PreferenceService)
+        .localIdentity(new Date());
+
+      await expect(
+        bed.module.get(TaskService).originOf(TASK_ID),
+      ).resolves.toEqual({
+        orgId: null,
+        owner: local.owner,
+        repo: { name: "platform", remote: "github.com/northwind/platform" },
+      });
+    });
+
+    it("gives a task of one's own made in an organisation that organisation", async () => {
+      await bed.module
+        .get(PreferenceService)
+        .attachOrganisation({ orgId: ORG_ID, owner: OWNER });
+      await createdInPlatform(ORG_ID);
+
+      await expect(
+        bed.module.get(TaskService).originOf(TASK_ID),
+      ).resolves.toEqual({
+        orgId: ORG_ID,
+        owner: OWNER,
+        repo: { name: "platform", remote: "github.com/northwind/platform" },
+      });
+    });
+
+    it("gives a picked up task its organisation, the member who works on it, and the repository it runs in", async () => {
+      await bed.module
+        .get(PreferenceService)
+        .attachOrganisation({ orgId: ORG_ID, owner: OWNER });
+      const repo = await bed.addRepo({
+        root: "/code/other",
+        originUrl: ORIGIN,
+      });
+      await bed.module.get(TaskService).pickUp({
+        taskId: TASK_ID,
+        repoId: repo.id,
+        orgId: ORG_ID,
+        memberId: "0190a3c2-7b1e-7c00-8000-0000000000cc",
+        memberName: "Grace",
+        title: "Their plan",
+        taskFolder: null,
+        memberTaskState: "on",
+        lockedCopies: () => Promise.resolve(null),
+      });
+
+      await expect(
+        bed.module.get(TaskService).originOf(TASK_ID),
+      ).resolves.toEqual({
+        orgId: ORG_ID,
+        owner: OWNER,
+        repo: { name: "other", remote: "github.com/northwind/platform" },
+      });
+    });
+
+    it("gives no origin for a task it does not know", async () => {
+      await expect(
+        bed.module.get(TaskService).originOf(TASK_ID),
+      ).resolves.toBeNull();
+    });
   });
 
   describe("restore", () => {
