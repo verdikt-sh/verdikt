@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796786712833,
+  "lastUpdate": 1796804536284,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -37486,6 +37486,486 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 459.3187990000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "35d230fe0f80714a8b67c8aae5e9ada611a484a6",
+          "message": "feat(friction): let agents report frictions to the organisation's server (#152)\n\nCloses #51\n\n## Summary\n\n**Before**: when a repo's tooling, docs or conventions slow an agent\ndown, the agent works around it and the friction is lost; nobody sees\nwhich frictions come back, in which repo, or for how many members.\n**After**: every session Verdikt starts has a `verdikt friction\n\"<sentence>\"` command, and the agent instruction tells the agent to use\nit. Each friction is appended to a file on the device that is never\nrewritten; the frictions of an organisation's task are sent to that\norganisation's server, which stores every one (no read route yet), and\nresent after a time offline. A Personal task's frictions stay on the\ndevice. Nothing on screen changes.\n\n## File map\n\n> [!IMPORTANT]\n> **Review 14 files, ~918 lines, top to bottom.** The tests and the\nplumbing (docs, migrations, wiring, refactors made to stay under\n`max-lines`) are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`session/domain/session/agent-instruction.catalog.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-9310f5e90d47dd97e3142783d8a0926aac5354ad9149bfad9e66493cae3d7721)**\n| +5 −0 | The paragraph that tells every agent to report a friction |\n| 🟢 |\n**[`session/adapters/agent-plugin/agent-command-script.template.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-326e465169b7f233de56d62a44ffd125caa29752d1d512a55168b6b7329ccfc8)**\n| +79 −0 | The `verdikt friction` script: posts the sentence to the hook\nreceiver |\n| 🟢 |\n**[`session/adapters/agent-plugin/file-agent-plugin.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-57c959a2a02ea6c901b7cf6aa5d023480b2dcdc1336ec7f02dbd2e5584c143d4)**\n| +58 −0 | Writes the agent plugin beside the app's data |\n| 🟢 |\n**[`session/services/session-plugins/session-plugins.service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-ac49e4902e853538c4ce6e67bea406e9d2f3f818e2429085312edbbf4c7bcaa7)**\n| +40 −0 | Loads it as a second `--plugin-dir` |\n| 🟡 |\n**[`session/adapters/hook-receiver/node-http-hook-receiver.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-691175f2a79168d30a1ba08920f3e61441c708f161dc5c0c93805cf75eb3b461)**\n| +77 −18 | `POST /friction`: hook token, size cap |\n| 🟢 |\n**[`session/domain/services/friction-sentence/friction-sentence.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-616d6a8d7446d8f3f9027e52a5b37a4a0374dda3d98f51ca21cb6bf672b7d839)**\n| +26 −0 | Trims and checks the sentence |\n| 🟡 |\n**[`session/services/session-hooks/session-hooks.service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-bd5ee45aca998978ad25d0f6c9a45283227df6828ce1c5c661b37422e76beb60)**\n| +50 −15 | Publishes `FrictionReportedEvent` |\n| 🟢 |\n**[`task/services/task-origin/task-origin.service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-7b1ac96857c879e1219c4ee9634162aa758975ebf705da95250a3d429bd1c1bf)**\n| +80 −0 | Organisation, owner and repo of a task |\n| 🟢 |\n**[`friction/friction.service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-62bfa6072266428066a689381a713411f12dcf0b58e8c84ad8411eb4869b0da8)**\n| +217 −0 | Appends to the friction log; upload rounds to the server |\n| 🟢 |\n**[`friction/domain/services/friction-batch/friction-batch.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-17b729145e13d4045a7fac4c0048f67f12867d946ced0c17ea042907c3e488fd)**\n| +63 −0 | Which frictions a batch holds, checked against the contract |\n| 🟢 |\n**[`friction/adapters/friction-log/file-friction-log.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-d9f530c4f466007cafa6ad9cf79c86fd8cb57473c7b1ec25a87a589c65dfb938)**\n| +62 −0 | The append-only `frictions.jsonl` |\n| 🟢 |\n**[`server-contract/src/frictions.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-1ba2faa1fba9974f8e4c2fb2619eb36ba6cdfc07aab99b553d2ffdae6bbd90f3)**\n| +45 −0 | `POST /api/v1/frictions`, 1 to 100 per report |\n| 🟢 |\n**[`apps/server/src/frictions/commands/report-frictions/report-frictions.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-585fb282f62a1ec46fa46d8782bcaaed45833c2a815675f0a144a0fa2b224a96)**\n| +52 −0 | Stores them, once per member and id |\n| 🟢 |\n**[`db/src/postgres/tables/friction.table.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-2fa09ad71e7c9b3c829424dd5c662a26b9675b99cda2cc4d5a963d84fc4181f6)**\n| +31 −0 | The server's `friction` table |\n\n<sub>Paths under `packages/core/src/modules/` or `packages/` unless they\nstart with `apps/` · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 44 files, +2999 −106</summary>\n\n| | File | Lines |\n| :-: | --- | --: |\n| 🟢 |\n[`apps/desktop/e2e/agent-friction.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-573a904465226800eac0d52b9ee4af7528aabe7cf2fcaef174cba591e54532bc)\n| +98 −0 |\n| 🟡 |\n[`apps/desktop/e2e/agent-instruction.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-fcbe0db834c54b63fac49e9e6585cee8ffa4240ee3bb9f67b96013768c4d4368)\n| +3 −0 |\n| 🟡 |\n[`apps/desktop/e2e/packaged-layout.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-f2e2393c77fc2d1aaeb1e4b68266c54a26acf55353753ab275ee9e7b7b832a2d)\n| +29 −1 |\n| 🟢 |\n[`apps/desktop/e2e/server-live-friction.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-64d8826ad6db500323de9b78b0c5f7b891c2cd68d1e6e64c79c04deb737c18b0)\n| +116 −0 |\n| 🟡 |\n[`apps/desktop/e2e/session.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-e5d0c43a4b923bc7ac8df8f7ec32a5d1c8de7e34ac383e9cb16aec72121ff9c7)\n| +4 −1 |\n| 🟡 |\n[`apps/desktop/e2e/shell-environment.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-7e9c716dd09e077ef2fdae0da800d98332a833455aca3c44eb13922f918c993a)\n| +1 −0 |\n| 🟡 |\n[`apps/desktop/src/main/electron-builder-config.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-22cf441b017043ba92413b26e75633ee5b3ef9d36e75ebd123494baf28d9cf6e)\n| +1 −1 |\n| 🟢 |\n[`apps/server/src/frictions/commands/report-frictions/report-frictions.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-92434964c33776d59822e16c7fee572973013e5e4d1b1a3f1c68ed9dcb5e732e)\n| +144 −0 |\n| 🟡 |\n[`apps/server/test/access.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-e8e377024e61d207fb29f7a5fb14dfb1e915263fb065573075a5d6516c261a22)\n| +15 −0 |\n| 🟡 |\n[`apps/server/test/app.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-d2c5f8e82469e8b4f3351de2afe3c8fdad8d8e3309d2cacb193f227137c639eb)\n| +2 −2 |\n| 🟡 |\n[`apps/server/test/conversations.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-7ef9ad7dcbbc807180fe157cf427c0884abed7eb60afcd9f25e1f7962054005b)\n| +2 −2 |\n| 🟢 |\n[`apps/server/test/frictions.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-60e4116f8450351104a803d7b595218f7d4d2636440ec11d1c70cbe6f1c26c1c)\n| +185 −0 |\n| 🟡 |\n[`claude-code/claude-code.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-3d22f54d13cdbac5f10a1b0016880df7849aefd818e803a17c687980b5f11a58)\n| +3 −1 |\n| 🟢 |\n[`friction/adapters/friction-log/file-friction-log.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-5ce37cfbf551b7efec3841f29ad7a3343c9f7c19d2c99e9cadfb91550aa4854c)\n| +57 −0 |\n| 🟢 |\n[`friction/adapters/friction-log/friction-log-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-133f0a78dca1a134d0880aa77d3c47457009b22425b25b9f789b4e16d3d9cb4c)\n| +140 −0 |\n| 🟢 |\n[`friction/adapters/friction-log/in-memory-friction-log.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-6ab485b24de6270ccad7d15f250b012cd5d77d19fbd91a3c6375484ca8f04ae2)\n| +39 −0 |\n| 🟢 |\n[`friction/database/friction-upload/friction-upload.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-f5110a7a0aa762a75d3cf605c0f3118499acd481522ff91d7cba546fcfcb381d)\n| +131 −0 |\n| 🟢 |\n[`friction/friction.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-6ac45a1848af8173994039365b389d868378f5640acf92e5e7135bfa0a077da5)\n| +493 −0 |\n| 🟢 |\n[`server/adapters/server-api/fake-accounts.fixture.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-123d793a68152a06e96d1a46274169e86012452c2aa42066290b773471a6d785)\n| +78 −0 |\n| 🟢 |\n[`server/adapters/server-api/fake-friction-shelf.fixture.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-a380bc4f272dc28385f44b89bbd1f8031d9d653bfc2ee9f6d4daf1f10500b6be)\n| +32 −0 |\n| 🟡 |\n[`server/adapters/server-api/fake-server-api.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-bc8cfda77f83b3e79eed7e9869b447d91debd4e538fe57e54b2da44125b299e4)\n| +28 −57 |\n| 🟢 |\n[`server/adapters/server-api/server-api-frictions-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-621064cc18a4059b58474b8fe3a5409ccd0f78a12fcfe2511a72af29d6728877)\n| +147 −0 |\n| 🟡 |\n[`server/services/server-features/server-features.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-8485f3fccab011a4edda4364f4879b1ec0d67c45f6ba0eaa2b69a3e5ad163a32)\n| +26 −1 |\n| 🟢 |\n[`session/adapters/agent-plugin/agent-plugin-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-201cdf6cfd9fe8feb73e0ac16893d4372cfa58d0ad10ee7808a0dc8587db07bd)\n| +168 −0 |\n| 🟢 |\n[`session/adapters/agent-plugin/fake-agent-plugin.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-6a2f68a06f0bf414b22bb81f8663440537bee0bf1f05d685c5e7987ac9db3dcd)\n| +42 −0 |\n| 🟢 |\n[`session/adapters/agent-plugin/file-agent-plugin.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-115fab2cb741b91d98f9101f52877683b9b874049a73e56ea8b166d7fb4a78f1)\n| +212 −0 |\n| 🟡 |\n[`session/adapters/hook-receiver/fake-hook-receiver.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-ef139696341eedeeb36849981607a53e57c390f1bfce5b929b8e0bf76609f692)\n| +17 −8 |\n| 🟡 |\n[`session/adapters/hook-receiver/hook-receiver-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-c072718bbffa09ae1eecc1ced6996bf53a72c912aa9fcdc5c5dceee4e92c0144)\n| +83 −4 |\n| 🟡 |\n[`session/adapters/hook-receiver/node-http-hook-receiver.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-ed226d89cc339a07b78e46cc0e57c0ac9ae4b3ffcccec6967ab4209ad258e36e)\n| +122 −4 |\n| 🟢 |\n[`session/domain/services/friction-sentence/friction-sentence.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-a15371cfb459aeec2b6515fc23f674cec6257a5d89f4512d71a91fe079b58cd4)\n| +37 −0 |\n| 🟡 |\n[`session/domain/services/session-start/session-start.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-ecb447a4279abd26e5e791e0c5ae235a052acc2d485ae5e4a75ee68d074d24ea)\n| +23 −16 |\n| 🟡 |\n[`session/domain/session/agent-instruction.catalog.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-a90ba34016edb32c533e86ab62bcbaf39f8cc658c7d6cce82710bb488a7ba4a0)\n| +9 −2 |\n| 🟡 |\n[`session/services/session-hooks/session-hooks.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-ecbb02ac4c2761d534cabed0b083fd90588e8af7c96b09a2581e8f31d54e5c39)\n| +77 −0 |\n| 🟡 |\n[`session/services/session-status-report/session-status-report.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-f99ad687d9c914689f9002a4ff1c1988c6cd6e2f6e7623f551bd1f6e7cdbf61f)\n| +4 −3 |\n| 🟡 |\n[`session/session.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-00edbadf70a4b7ff75afe3357424f7a20829faab168993c1c267ebfb795db058)\n| +47 −1 |\n| 🟡 |\n[`task/commands/create-task/create-task.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-ce9779d65c96763e5f828aea8cd00f0ae34b88c67c19fd23487e1d4da4645d19)\n| +4 −1 |\n| 🟡 |\n[`task/task.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-91e5b06620297652437fc89bde400c7f98746aeac5f1f48c9252e654bb32a389)\n| +81 −0 |\n| 🟢 |\n[`core/src/test-utils/contract-server-frictions.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-13829c1efe447962cd6d3219ef8df3902cc95d9f784a32cabd83f6d79fc9e09a)\n| +19 −0 |\n| 🟡 |\n[`core/src/test-utils/contract-server.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-023b748f6ab2ba4d87aa5158968bf7bf3ce78b2b90bded3c4d2ccda9151edbd5)\n| +2 −0 |\n| 🟢 |\n[`core/src/test-utils/friction-upload-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-87d0e4808209845217481790e5cf1cdccfa8b8c4b900c7f52d71480d3fda58db)\n| +198 −0 |\n| 🟡 |\n[`core/src/test-utils/task-creation-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-9669f633496b7e469b53ba33257241835077f5a9fae5d424dda07793d187841f)\n| +25 −1 |\n| 🟡 |\n[`db/src/migrator/database-migrator.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-31812d8b9676bcc35640108b547b991b73b428a681190171d718175de258d19d)\n| +18 −0 |\n| 🟡 |\n[`host/src/host.module.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-745ff97b5544c2ba27df058425a63aa2a976b04d25b5e23603acbb2d86bf3033)\n| +2 −0 |\n| 🟡 |\n[`host/test/fake-agent.mts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-ed2ff39e0558faae3540803f2bb24be312172ce0bd6d965b918ca9103aaa18be)\n| +35 −0 |\n\n</details>\n\n<details><summary>Plumbing: 64 files, +1338 −72</summary>\n\n| | File | Lines |\n| :-: | --- | --: |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +8 −0 |\n| 🟡 |\n[`apps/desktop/src/main/main.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-13b086bc49c5e85a1c25675c341c550f07b6235072cbeefd6f27957c37730292)\n| +1 −0 |\n| 🟡 |\n[`apps/server/src/app.module.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-78df1650737779983d0952f52cb7456dc17f1e00a17a0bdd5d9f74ee3bab0185)\n| +2 −0 |\n| 🟢 |\n[`apps/server/src/frictions/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-29366232b4ba1a702859c8864473fdc04cfe25d1868073b4150d1e790155021b)\n| +9 −0 |\n| 🟢 |\n[`apps/server/src/frictions/commands/report-frictions/report-frictions.command.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-f84091fe18f9ab8680313c0a1df10b1564e8328bb502bf8c600e607d36157d01)\n| +26 −0 |\n| 🟢 |\n[`apps/server/src/frictions/commands/report-frictions/report-frictions.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-99d5443fdd7be3bcccb8f145e14fe7a080378d878ee9fe0564801cc5f042055a)\n| +3 −0 |\n| 🟢 |\n[`apps/server/src/frictions/database/frictions.tables.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-5caae069df3c0f5301204e8a6f13c31988372a92b3fb4624d32cdabbe5f10c0d)\n| +8 −0 |\n| 🟢 |\n[`apps/server/src/frictions/frictions.module.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-d3e783f9babfceeabc3112a98ce80fbd8c2e3684f826ef989033a2933e753bdd)\n| +15 −0 |\n| 🟢 |\n[`apps/server/src/rpc/frictions.router.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-c2ac9362990c5dc128ebeb37ff8244c57bfc10b87ca6e8f1e05212d22a4704d6)\n| +27 −0 |\n| 🟢 |\n[`apps/server/src/rpc/mappers/frictions.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-4fc60c639ca19469967e7a4d0dc067cdf90fe04d04d1c8a383bc27eaafea2618)\n| +34 −0 |\n| 🟡 |\n[`apps/server/src/rpc/server.router.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-dcb036ce91764aa4868cb3d157fb5a0fa76360a7747d94c30c282556c92f9b32)\n| +2 −0 |\n| 🟡 |\n[`apps/server/vitest.config.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-70c51e762f9cebcd8c54f32949d3a8826a6de17d5bd593ad4d3db851af35a415)\n| +1 −0 |\n| 🟢 |\n[`docs/adr/0165-agents-report-frictions-through-a-plugin-the-host-writes.md`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-8889ed3ec0da609da23d47f9f6faeb10ee2a512c25373410941594b2b2014b19)\n| +19 −0 |\n| 🟡 |\n[`docs/agents/testing.md`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-d00af24f807aed3edd173c6e7d4bcf4a694b2ccf26b17a19105e534d94f43164)\n| +1 −1 |\n| 🟡 |\n[`docs/self-hosting.md`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-34e4471c8ecccbe2a9aecd0756e00fcbe9fd057fe7a63eb8e84d79aca8798b27)\n| +13 −0 |\n| 🟡 |\n[`claude-code/adapters/claude-code/claude-code.types.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-8af9433d1bcfa9238975fb51c97784184028fe941262393a76425772374a4c64)\n| +1 −0 |\n| 🟡 |\n[`claude-code/claude-code.service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-fe88ffe80772f6f1880a32fc25d133f0f90bcd26a5c020303e3d90c67ef1851d)\n| +1 −0 |\n| 🟡 |\n[`config/config.config.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-f7659e6e98ef067b66378478b585fa5d2b011f68ae2c038f4a5381036a5d40b4)\n| +3 −0 |\n| 🟡 |\n[`config/config.service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-b5df6e8de8e269404b4e009c582b7803c0e04eb47bbbcf20a765af7a5dcb864e)\n| +6 −0 |\n| 🟡 |\n[`conversation-upload/services/conversation-upload/conversation-upload.service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-51fd142b924d13190294d55fd4a8cae042ddefb06b703e462b966f1d9f167a0c)\n| +2 −4 |\n| 🟢 |\n[`friction/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-bbf6668217ad97c1af31fd2ed47d9468aaa7140a5f415470500da03bd879e893)\n| +21 −0 |\n| 🟢 |\n[`friction/adapters/friction-log/friction-line.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-c799bb8ae12f8a16956ec8fe91403f3ce0d118af795719c6067baa581add29be)\n| +79 −0 |\n| 🟢 |\n[`friction/adapters/friction-log/friction-line.schema.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-1cf0a4030f3a194f456a74939a985ca8fd77bc38379f95d16a42974c2ad36b83)\n| +19 −0 |\n| 🟢 |\n[`friction/adapters/friction-log/friction-log.port.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-07fd0f2337b3832a72d1b72a39dfa1ba1979d5b251723be4f8ae965ed3069341)\n| +18 −0 |\n| 🟢 |\n[`friction/database/friction-upload/friction-upload.repository.port.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-d9accad5655b7225a0717d04b8d1b8c0e0abb3ccb6529d368f0d43e615bb3b19)\n| +9 −0 |\n| 🟢 |\n[`friction/database/friction-upload/friction-upload.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-b6610f0eb925d3feef1f4da2927fdd2f93fb81bc4e1bc52c49fb2901188daa84)\n| +86 −0 |\n| 🟢 |\n[`friction/database/friction.tables.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-adf2cd8cd9b9ece74a4cfbf5885a6c22938b097c462cb346951b1f357c6d2567)\n| +6 −0 |\n| 🟢 |\n[`friction/domain/friction-upload/friction-upload.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-1b0b0c8841800213c5e6774752ed349688f5d669d85c5cbff26699361af6cfcd)\n| +44 −0 |\n| 🟢 |\n[`friction/domain/friction-upload/friction-upload.types.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-b753a39cfc2cd6cdc87eb880c0ffb3c55b1d35692b79f1e9ec3207914f566eaa)\n| +4 −0 |\n| 🟢 |\n[`friction/domain/friction/friction.types.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-455fa4367452dab301e116b09dc8d56d8013fc0462ff1a4544354f25ad7b6ff8)\n| +17 −0 |\n| 🟢 |\n[`friction/friction.module.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-b11753b590762b4eb33a1798992f673924290534891a075be16989fed1fcb847)\n| +39 −0 |\n| 🟢 |\n[`friction/mappers/friction-upload.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-eefce1f0a0fbd549706032123a549342be0e455a1e1618dc792767092c55afb9)\n| +31 −0 |\n| 🟡 |\n[`server/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-1719e43f53d3fe3cbfd90755478c8fe2b6b9a1469d7bf6a63252436ec50d7b39)\n| +1 −1 |\n| 🟡 |\n[`server/adapters/server-api/http-server-api.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-870e1acc8364b922d28ff255d5cfdf054646fe5e03f14b487f95cd84bd3543e9)\n| +30 −32 |\n| 🟡 |\n[`server/adapters/server-api/http-server-api.constants.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-3cccf3cfa3a56396c856cbe46e7dd671961f0760b3726ee9c050a084cd56aac0)\n| +35 −0 |\n| 🟢 |\n[`server/adapters/server-api/http-server-frictions.client.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-a3b361f05a28f0ed21eb2a427223406239101b05799091793a471f45bbe4daeb)\n| +28 −0 |\n| 🟡 |\n[`server/adapters/server-api/server-api.port.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-814b031dc67140e50ec9a00f6521a4d208ff9b177be1b3d4d3d476d9096f917b)\n| +22 −0 |\n| 🟡 |\n[`server/domain/services/server-answer/server-answer.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-2fa9334c9aa64a07da7af8b3b9611dc74fc7c7e312ce3df603c9fb32c3dc296f)\n| +20 −0 |\n| 🟡 |\n[`server/server.service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-17d88bb15c749dcceb2563a1157fe1e4b4b4ba37f28ff5c147bfab9b8c1f4f80)\n| +16 −16 |\n| 🟡 |\n[`server/services/member/member.service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-235e9ab68e0b205a4ec8402bb05d392eca2a1caa4ab7449394a51c3896534fa7)\n| +2 −4 |\n| 🟡 |\n[`session/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-055bca0fd84dd436528238fa14556c6197f0df553e0a78b7d278e9c3bcc1002f)\n| +10 −2 |\n| 🟢 |\n[`session/adapters/agent-plugin/agent-command.template.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-4c1c94fb14214445e0ebb0d84757e054df60de2e7f804ada28caeca4e7aa47c0)\n| +19 −0 |\n| 🟢 |\n[`session/adapters/agent-plugin/agent-plugin.constants.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-94da01185a068dd31d36b151cce8fde5dafd1c1e39fe5b5f522e5c065eaac316)\n| +61 −0 |\n| 🟢 |\n[`session/adapters/agent-plugin/agent-plugin.port.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-297734d1524d2980954471c8ba4f8fcc0100c4c9bc2cb6e8b48930748c665715)\n| +5 −0 |\n| 🟡 |\n[`session/adapters/hook-receiver/hook-receiver.port.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-b4e7c4ffe8d8f782b474abf4e94fd5bd8ad8fe8945c0b8a513eebe3cd3959e8f)\n| +17 −1 |\n| 🟡 |\n[`session/domain/services/session-start/session-start.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-9880c2a3be473422a4818bd6abfb92294e6b92c94215340e9bf79a1fa1413a38)\n| +2 −4 |\n| 🟢 |\n[`session/domain/session/friction-reported.event.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-4e32cf4ea1e3e435e428ab7c246cf8f777cf5664f6ff3ae35ad7a82b091ddef0)\n| +12 −0 |\n| 🟡 |\n[`session/domain/session/session.types.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-f7b0360bebca44f4cd42b09e93b7866a327929221e0531aa3b506447abf7c006)\n| +2 −0 |\n| 🟡 |\n[`session/session.module.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-48379a6893acc1e71a45b3c160b42802667c46bbb313eeb163d09279e2445b0e)\n| +27 −0 |\n| 🟡 |\n[`session/session.service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-185857c2f4bde070fc3a32312fcedf698847a8b4ce6877a2729e2631fbde7766)\n| +7 −5 |\n| 🟡 |\n[`task/task.module.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-9750336f590e8d61fc3bce168705be1504d13081a3729ab58b1cf7585212f410)\n| +2 −0 |\n| 🟡 |\n[`task/task.service.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-37a582da9a601e5b58c2998525acbf27632b1d198da5f8b88f79e0f77d71641d)\n| +16 −1 |\n| 🟢 |\n[`db/src/postgres/migrations/0018-create-friction.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-029326c06302ed2ed4d8e53a51ff7f5f34639fb2bd9ad1240ed7a653ed32750a)\n| +25 −0 |\n| 🟡 |\n[`db/src/postgres/postgres.database.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-c82a7d94a74599dcea3fcf6d5b59c3a51eb30f71a19f53f632a710777c09beff)\n| +6 −0 |\n| 🟡 |\n[`db/src/postgres/postgres.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-18e8f55b34722a6d56714ae7cb4736bc1a8384d441a52e5adfa84162d3a5cc40)\n| +2 −0 |\n| 🟢 |\n[`db/src/sqlite/migrations/0048-create-friction-upload.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-44d104cfa33a90a220c382f352b8f10c08b45b62b54163fceece4cb8bfdaa23b)\n| +25 −0 |\n| 🟡 |\n[`db/src/sqlite/sqlite.database.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-7424d12a028a66065577df8cce635959fc71f44c832b50c7eda8edc17f66edb7)\n| +6 −0 |\n| 🟡 |\n[`db/src/sqlite/sqlite.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-4116f450940c286ba8fc85e3530c842e670eae5fe62f2668fa63460d3c9c5cf7)\n| +2 −0 |\n| 🟢 |\n[`db/src/sqlite/tables/friction-upload.table.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-592183a9d0c32be8e565b6c2be2e652641fa43aa847697172a97f6edc2487a9d)\n| +19 −0 |\n| 🟡 |\n[`host/src/host-protocol.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-e4da5cfaae50a99b61f3e65d54629c59f80e3f955b16af4059a7be04bcb84adb)\n| +1 −0 |\n| 🟡 |\n[`host/src/host.module.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-3e0744559ef3895a479bb249e3d46626177edeb29c4b01f345f3df132bd23988)\n| +2 −0 |\n| 🟡 |\n[`server-contract/openapi/server.openapi.json`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-8f64cafac50a58035137462104334a6b9a59aadfb31470ea6e7276c9a2b607cc)\n| +352 −0 |\n| 🟡 |\n[`server-contract/src/index.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-eaf751d02343e57d9cbfa9015dc777ff1c85a90ddaa17330517d3523fa878541)\n| +2 −0 |\n| 🟡 |\n[`server-contract/src/protocol.ts`](https://github.com/verdikt-sh/verdikt/pull/152/files#diff-8e6b9495f2e2534b92cf2b67409927f57c32d9dde77c2dd114570da94e666ab3)\n| +7 −1 |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Friction** (`friction/domain/friction/friction.types.ts`) | — | The\nsentence, when it was reported, the member, the organisation, the repo,\nthe task and session, the model and the Claude Code version |\n| **Friction upload**\n(`friction/domain/friction-upload/friction-upload.aggregate.ts`) | — |\nHow far the friction log was stored by the server, per organisation and\nmember; moves only after a batch is stored or refused |\n| `FrictionBatchDomainService`\n(`friction/domain/services/friction-batch/`) | — | Keeps the frictions\nof one organisation and member, at most 100, each checked against the\ncontract |\n| `FrictionReportedEvent`\n(`session/domain/session/friction-reported.event.ts`) | — | Published by\nthe session module for each sentence it takes, with the task, session,\nmodel and Claude Code version of the start |\n| `FrictionSentenceDomainService`\n(`session/domain/services/friction-sentence/`) | — | Trims the sentence;\nrefuses an empty one or one over the contract's 1000 characters |\n| Agent instruction\n(`session/domain/session/agent-instruction.catalog.ts`) | No word about\nfrictions | A paragraph: report what slows you down with `verdikt\nfriction \"<sentence>\"`, then go on |\n| `SessionStartDomainService` (`session/domain/services/session-start/`)\n| One `--plugin-dir`, the organisation plugin | One `--plugin-dir` per\nfolder: the organisation plugin, then the **Agent plugin** |\n\n```mermaid\nflowchart LR\n  A[Agent command] --> H[Hook receiver]\n  H --> E[FrictionReportedEvent]\n  E --> L[Friction log]\n  L --> U{Organisation task?}\n  U -- yes --> S[Org server]\n  U -- no --> D[Stays on device]\n```\n\n## Glossary\n\n- **Friction** (`friction/GLOSSARY.md`,\n`apps/server/src/frictions/GLOSSARY.md`): one sentence an agent reports\nabout what slowed it down, with the task, session, repository, model and\nClaude Code version it was reported from. New: the word is the issue's\nown and was not a term on `main`.\n- **Friction log** (`friction/GLOSSARY.md`): the record of this device\nthat keeps each Friction in the order agents reported them, only ever\nadded to, and read back from where a read ended. New.\n- **Friction upload** (`friction/GLOSSARY.md`): how far the Friction log\nwas sent to the server for one member of one organisation. New, named\nafter the existing **Conversation upload**.\n- **Agent plugin** (`session/GLOSSARY.md`): the Claude Code plugin the\nhost writes on this device and hands every session, which carries the\nAgent command. New; \"plugin\" is Claude Code's own word (`--plugin-dir`).\n- **Agent command** (`session/GLOSSARY.md`): the `verdikt` command an\nagent runs in its shell to report a friction, from inside a session\nonly. New.\n- **Hook receiver** (`session/GLOSSARY.md`): now also receives the Agent\ncommand's frictions.\n\n## Technical decisions\n\n- **The command reaches the PATH through a Claude Code plugin the host\nwrites** (`<data>/agent-plugin/bin/verdikt`), loaded as a second\n`--plugin-dir` after the organisation plugin; checked with a real Claude\nCode 2.1.x: both plugins load, the plugin's `bin/` is on the Bash tool's\nPATH, and `VERDIKT_HOOK_URL`/`VERDIKT_HOOK_TOKEN` reach it. *Set aside*:\nprefixing the PTY's PATH, which plain terminals and the user's shell rc\ncan undo.\n- **The script runs on the app's own executable in Node mode**\n(`ELECTRON_RUN_AS_NODE=1`, the `runAsNode` fuse is already on), checked\nby the `@packaged` spec on the packaged macOS app. *Set aside*: `curl`,\nmissing from a default Ubuntu Desktop.\n- **The sentence goes to the session's hook receiver** as `POST\n/friction`, `text/plain`, the hook token as `Authorization: Bearer`,\nbody capped at 4,000 bytes; 204, 400 with a message the command prints,\n403 for a revoked token, 413. *Set aside*: a custom\n`X-Verdikt-Hook-Token` header.\n- **The device keeps `frictions.jsonl`, append only**, one JSON line per\nfriction (`v: 1`); how far it was sent lives in a host SQLite table\n`friction_upload` per organisation and member, so the file itself is\nnever rewritten.\n- **A friction belongs to the organisation written on its task when it\nis reported**: a task made solo keeps its frictions on the device, even\nafter joining an organisation.\n- **Upload rounds are coalesced and event driven** (a new friction, a\nserver state change, a server check), 100 per batch, behind the same\ngate as the conversation upload plus the `frictions` feature the server\nnow always announces; no timer. Shutdown waits up to 5 s for a running\nround.\n- **A batch the server refuses (400) is skipped with a warning and the\noffset moves past it**, so one bad line cannot block a member's later\nfrictions; before sending, each friction is checked against the\ncontract's schema, an empty remote or Claude Code version goes as\n`null`, and the sentence is counted in UTF-16 units like the server.\n*Set aside*: retrying forever, which froze the queue.\n- **The member is read again before each batch**; a sign-out or switch\nmid-round ends the round, so no friction goes under another member's\nsession.\n- **Server: a `frictions` context, `POST /api/v1/frictions`, a Postgres\n`friction` table keyed by (member, id) with `ON CONFLICT DO NOTHING`**;\nthe organisation and member come from the session, never the body; no\nread route and no cap, as the issue asks. Columns are `text` like every\nuuid of the repo. The handler writes through Kysely directly: a friction\nhas no rule to protect.\n- **The model recorded is the one the session started with**, not a\nlater `/model` inside Claude Code; `verdikt` exists only in sessions,\nnot in plain terminals.\n- **To stay under `max-lines`**: `SessionPluginsService` split out of\n`session.service.ts`, the fake server's accounts moved to\n`fake-accounts.fixture.ts`, the HTTP adapter's constants to\n`http-server-api.constants.ts`.\n- **ADR 0165** records the plugin, the Node-mode script, the route, the\nlog and the upload.\n\n## Checklist\n\n- [x] `pnpm check` passes, uncached.\n- [x] `pnpm test:integration`, `pnpm test:compose`, `pnpm build`, `pnpm\ntest:e2e` pass; the branch's e2e specs (`agent-friction`,\n`server-live-friction`, `agent-instruction`, `shell-environment`,\n`session`) pass, four of them replayed three times; the `@packaged`\nspecs pass on the packaged macOS app.\n- [x] The docs this change makes wrong are updated: glossaries\n(friction, session, server, server frictions), `GLOSSARY-MAP.md`, ADR\n0165, `docs/self-hosting.md` (a \"Frictions\" section with a query to read\nthe table), `docs/agents/testing.md`.\n- [ ] Not checked: a real Claude Code session under `pnpm dev` inside\nthe app (the command was checked with a real Claude Code outside the\napp, and end to end with the fake agent).\n- [ ] `pnpm test:e2e:all` has four red specs that fail the same way on\n`main` (`artifact-capture.spec.ts:92`, `:126`,\n`missing-worktree.spec.ts:279`, `:326`): not touched here.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-09T09:00:04+01:00",
+          "tree_id": "b79dca7e9ce546c234f20c745392e63100758a1b",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/35d230fe0f80714a8b67c8aae5e9ada611a484a6"
+        },
+        "date": 1796804535148,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20943,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 303790,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 27.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 649.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 633.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 20,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 122,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 7,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 81,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 658.7000000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 60,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 12.436959000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3617.5004999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 633.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 416.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 438.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 46.30400000000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 32.975,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.21712500000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.9099580000000174,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.4464999999999861,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.40949999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 13.17512499999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2994170000000054,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7036659999999983,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.2545829999999967,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.906125000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 7.375416999999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.8435829999999953,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.662333000000018,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.880625000000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 5.514834000000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.454499999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.4807089999999903,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.29666699999998514,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 96.751125,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 128.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 5,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 94,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 369.5999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 258.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 73.0999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 57.0999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 60.299999999813735,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 30,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 119,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 225.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.7251400000000028,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 290.798828125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 57.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 14.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 48.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 576,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 556,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 778.6196749999999,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
