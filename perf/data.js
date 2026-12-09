@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796779808516,
+  "lastUpdate": 1796782553680,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -36040,6 +36040,492 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 444.340005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e78a2c1ecbf107ddfa692183ae530582f559fc41",
+          "message": "feat(skill-use): record each skill use on the device and send shared ones to the org server (#154)\n\nCloses #98\n\n## Summary\n\n**Before**: Verdikt does not know which skills are called. Nobody can\nsee which skills a person, an agent or a flow uses, and an organisation\ncannot see how its shared skills are used.\n**After**: Each skill call in a Claude Code session is appended to a\nfile on the device. The line holds who called it (person, agent or\nflow), the skill's level, the task, the session, the model and the\neffort. Once the device is attached to an organisation server, the uses\nof organisation and project skills on that organisation's tasks are sent\nto the server. Personal skills never leave the device.\n\n## File map\n\n> [!IMPORTANT]\n> **Review 20 files, ~1180 lines, top to bottom.** The tests and the\nplumbing (wiring, ports, adapters, tables, glossaries, moves) are folded\nbelow.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`docs/adr/0165-skill-uses-are-appended-on-the-device-and-shared-ones-sent.md`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-4ef6abdb9ecbf0152e7a8ea65d9e730d662ef87c3ee183efd46eff66b834a0bc)**\n| +24 −0 | the rule: every use stays on the device, only organisation\nand project skills of an organisation task are sent |\n| 🟢 |\n**[`docs/adr/0166-claude-code-plugin-files-tell-a-skills-level.md`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-de0733a6d801eab9f45c6862135e3e01663acd79bbf2d4582720d025e4b3d575)**\n| +15 −0 | where a skill's level comes from |\n| 🟢 |\n**[`packages/server-contract/src/shared-skill-use.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-df230b9bc827fee8c9eca847212c43a2232dcd1d7057d828c15541852de570b2)**\n| +25 −0 | the one row that travels, with its bounds and the batch size\n|\n| 🟢 |\n**[`modules/session/domain/services/skill-call/skill-call.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-c6982b9c98fa1bff1409c5c820b3422979716ba5e337c140cfe91ba6666d9375)**\n| +71 −0 | turns a hook body into a skill call: person, agent or flow |\n| 🟡 |\n**[`modules/session/services/session-hooks/session-hooks.service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-bd5ee45aca998978ad25d0f6c9a45283227df6828ce1c5c661b37422e76beb60)**\n| +97 −6 | listens to `UserPromptExpansion`, `PreToolUse` `Skill` and\n`PostModelSwitch` |\n| 🟡 |\n**[`modules/claude-code/claude-code.service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-fe88ffe80772f6f1880a32fc25d133f0f90bcd26a5c020303e3d90c67ef1851d)**\n| +19 −1 | declares the new hooks only when the installed `claude` knows\nthem |\n| 🟢 |\n**[`modules/skill/domain/services/skill-level/skill-level.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-766442b30b20b64ccfcb2e2b367885bc3b12236d2ed10a35371f3bb3ba0c62c7)**\n| +82 −0 | organisation, project or personal, from the skill's name |\n| 🟢 |\n**[`modules/skill/adapters/claude-plugins/claude-plugins.schema.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-fd4e90c7d447a95648024339dc879da38093ff1ecccf237584ba4848fb8af4a2)**\n| +149 −0 | reads Claude Code's plugin files, entry by entry |\n| 🟡 |\n**[`modules/skill/skill.service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-04e9a926552267ab25dd3c457ccb1cab1eefc847220861c3859072c4a6e1edfb)**\n| +74 −7 | `levelOf` |\n| 🟢 |\n**[`modules/skill-use/domain/services/skill-use-line/skill-use-line.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-f05b832ef50b5f2920c8ce8a9d7f8ba03b9eaa456b489c7c37bc7f9821e20f69)**\n| +71 −0 | builds the recorded line: task, session, model, effort, flow\nstep |\n| 🟢 |\n**[`modules/skill-use/services/skill-use/skill-use.service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-2883a94abdb21615904844a44176e2e9de25004b91f2823643f9b68046fc80a1)**\n| +102 −0 | appends each skill call to `skill-uses.jsonl` |\n| 🟢 |\n**[`modules/skill-use/domain/services/skill-use-sharing/skill-use-sharing.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-d93d04aeaae9299231571df02092462ae1c4b443f45c6de8be2ab469a9239187)**\n| +47 −0 | which uses leave the device, and in what shape |\n| 🟢 |\n**[`modules/skill-use/services/skill-use-upload/skill-use-upload.service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-f6fd18ec69c6912e860d7e14d7910b4b4248951565d6956f91834eb27708923e)**\n| +179 −0 | sends the file from its byte offset, per organisation, once\nthe sync has adopted the tasks |\n| 🟡 |\n**[`modules/sync/sync.service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-a17f5b6e8d92e2ae7f87c130a5a52e75fb017c606bc85536b7ae52997e235428)**\n| +14 −1 | `attachedOrganisation()` |\n| 🟡 |\n**[`modules/sync/services/sync-engine/sync-engine.service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-7ed691d36e885912a9cf87242053a5cc512a51a48973c6b569dd940543bb3fd4)**\n| +5 −10 | publishes `SyncOrganisationAttachedEvent` after the restamp |\n| 🟡 |\n**[`modules/server/server.service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-17d88bb15c749dcceb2563a1157fe1e4b4b4ba37f28ff5c147bfab9b8c1f4f80)**\n| +17 −17 | `appendSkillUses`, a refused batch raises |\n| 🟢 |\n**[`apps/server/src/skill-uses/commands/append-skill-uses/append-skill-uses.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-230c85a1162a841370661579a8887fc91699d187df79cf464f23e230c9f057dd)**\n| +30 −0 | stores a batch under the caller's member and organisation |\n| 🟢 |\n**[`apps/server/src/skill-uses/database/skill-use.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-d34043a6e7e66686a7802fe9e0d390e07df86522af9dc546aa814cca3c21c084)**\n| +74 −0 | insert, replay ignored on `(org_id, id)` |\n| 🟢 |\n**[`packages/db/src/postgres/migrations/0018-create-skill-use.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-a318bc309ca30aa5b0a28db09dcdb433ffd593125a787d045f43c5274d05cf97)**\n| +26 −0 | server table `skill_use` |\n| 🟢 |\n**[`packages/db/src/sqlite/migrations/0048-create-skill-use-upload.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-149dee5e4c914770abdf50ccd109ddbad8422a0b26ab9cb504a81dedad80c584)**\n| +17 −0 | device table: byte offset per organisation |\n\n<sub>`modules/…` and `test-utils/…` paths are under `packages/core/src/`\n· 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 29 files, +2965 −6</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`apps/server/src/skill-uses/commands/append-skill-uses/append-skill-uses.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-fb59e9c223fc48d54d0dbdc2e716ac32f4b61f71e863d271e055d6beecfd986b)\n| +102 −0 | rows land under the viewer's member and org |\n| 🟢 |\n[`apps/server/src/skill-uses/database/skill-use.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-2f3af7cc5160df71e19ee9ada911e4d1682bed873719d5daf16fb46e2a8b4be8)\n| +156 −0 | idempotent insert per organisation |\n| 🟡 |\n[`apps/server/test/access.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-e8e377024e61d207fb29f7a5fb14dfb1e915263fb065573075a5d6516c261a22)\n| +1 −0 | `skillUses.append` is guarded |\n| 🟡 |\n[`apps/server/test/app.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-d2c5f8e82469e8b4f3351de2afe3c8fdad8d8e3309d2cacb193f227137c639eb)\n| +2 −2 | the server announces the skill-uses feature |\n| 🟡 |\n[`apps/server/test/conversations.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-7ef9ad7dcbbc807180fe157cf427c0884abed7eb60afcd9f25e1f7962054005b)\n| +2 −2 | same feature list |\n| 🟢 |\n[`apps/server/test/skill-uses.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-b43cb19b04cd1b074a49a54d367f749d5524ed694fe6fb95cda43d0272689aa3)\n| +180 −0 | a member appends, replay is ignored, a bad row is a 400 |\n| 🟡 |\n[`modules/claude-code/claude-code.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-3d22f54d13cdbac5f10a1b0016880df7849aefd818e803a17c687980b5f11a58)\n| +25 −0 | hooks declared by version |\n| 🟡 |\n[`modules/flow/flow.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-77ee878f1bd786c27b75651bbc286dfaea40a779fece381e5b2cb6a9a84e7f18)\n| +38 −0 | `stepOf` finds the running step |\n| 🟢 |\n[`modules/server/adapters/server-api/server-api-skill-uses-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-2868325a29a573408852428a6b99e050f244a7963a508c1d66c329ff35cd85fd)\n| +146 −0 | HTTP and fake adapters agree, refusal included |\n| 🟡 |\n[`modules/server/server.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-1a02b61309be3b7c3b2481c8c4e271e281bae57921ce65a5db360a1078d41b68)\n| +64 −0 | `appendSkillUses` and its refusal |\n| 🟡 |\n[`modules/session/commands/mark-session-unread/mark-session-unread.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-178441c86895396e9de33ae40eb658de064263a28b000353e1bcdab45e928c62)\n| +4 −0 | new session field |\n| 🟡 |\n[`modules/session/domain/services/session-start/session-start.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-ecb447a4279abd26e5e791e0c5ae235a052acc2d485ae5e4a75ee68d074d24ea)\n| +49 −0 | a step process waits for its step prompt |\n| 🟡 |\n[`modules/session/domain/services/session-status/session-status.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-efa3300d4ef7d1d8623ac7197d2faa29ec1dbeff3cd991a8a77f3b3485c8a6cd)\n| +4 −0 | new session field |\n| 🟢 |\n[`modules/session/domain/services/skill-call/skill-call.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-97f737e9bdd7d2335f16778e580eb3c137e0c96c4b71b77da1ed5ae7b1b7bb92)\n| +184 −0 | caller rules: typed, agent, flow step, builtin ignored |\n| 🟡 |\n[`modules/session/services/session-hooks/session-hooks.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-ecbb02ac4c2761d534cabed0b083fd90588e8af7c96b09a2581e8f31d54e5c39)\n| +214 −0 | hook bodies become skill calls, model switch tracked |\n| 🟡 |\n[`modules/session/services/session-status/session-status.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-fd2f4206843b0677c9577054ca990ca52b1fbc6654d85df11a5948a885fe341a)\n| +4 −0 | new session field |\n| 🟢 |\n[`modules/skill-use/adapters/skill-use-file/skill-use-file-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-d71958ed8a160023644ecfaa9f34cdce627b471faaf1645b55be3f87c7df2eab)\n| +135 −0 | Node and in-memory file agree on append and read from offset\n|\n| 🟢 |\n[`modules/skill-use/database/skill-use-upload/skill-use-upload.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-9b5b9e198fbcc1aa20e2768a70ee435e96abe509a562bbbbb6c11bb0104c223d)\n| +100 −0 | offset per organisation |\n| 🟢 |\n[`modules/skill-use/domain/services/skill-use-line/skill-use-line.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-129abfa2875a01cc84d305a862efe36efe27bf727e075d1d53e9cf7945aa476d)\n| +99 −0 | line fields |\n| 🟢 |\n[`modules/skill-use/domain/services/skill-use-sharing/skill-use-sharing.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-627751d1137b97686d0dd6fe632918e04e86d5e2f387d424152dcdcff2fcce94)\n| +130 −0 | personal skill and personal task stay, personal flow\nemptied, oversize row stays |\n| 🟢 |\n[`modules/skill-use/domain/skill-use-upload/skill-use-upload.aggregate.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-231d153409fedb7f13f0d7acc78ab34afd0878ae03876284f335ebb79bf68c82)\n| +43 −0 | offset only moves forward |\n| 🟢 |\n[`modules/skill-use/services/skill-use-upload/skill-use-upload.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-63f688566493ab9ac2ac6f0b2b50f6924f0ea0d036f8cf94ea11d30cc811362a)\n| +358 −0 | batches, refused batch skipped, unreachable server keeps\noffset, waits for the first attachment |\n| 🟢 |\n[`modules/skill-use/services/skill-use/skill-use.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-f321e14730a4bbb4e2d073246731eff55fa19bbe356986ed5134fbdee3ed4d0e)\n| +298 −0 | one line per call |\n| 🟢 |\n[`modules/skill/adapters/claude-plugins/claude-plugins-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-75c27f1eeb91d74bc56c0446ca1b11d6f72c317cc97432e5816ea2ad46f4b9bb)\n| +300 −0 | plugin files read the same by both adapters, bad JSON and\nmissing file included |\n| 🟢 |\n[`modules/skill/domain/services/skill-level/skill-level.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-61874dcfd4826522e30da8a396186565127adf6d783af5a4013f230d811af542)\n| +127 −0 | short and qualified names, ambiguous one is personal |\n| 🟡 |\n[`modules/skill/skill.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-c2f6062dbfa2f46893ba330b4658a4ff84f9d87c79fc4a3d6eca0fdc3ed5d178)\n| +123 −1 | `levelOf` over real plugin files |\n| 🟡 |\n[`modules/sync/services/sync-engine/sync-engine.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-27a9aeedf995bac22ab8185a64a9f46c2adc4029315e618e77b257d35dc1b4f3)\n| +21 −0 | event published after the restamp |\n| 🟡 |\n[`modules/task/task.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-91e5b06620297652437fc89bde400c7f98746aeac5f1f48c9252e654bb32a389)\n| +21 −0 | `ownershipOf` |\n| 🟡 |\n[`packages/host/src/fake-agent-hooks.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-24954a042f05363299a1ac55592a9bec6795cabc8779c445b870fd4577f8182b)\n| +35 −1 | the fake agent sends the new hook bodies |\n\n</details>\n\n<details><summary>Plumbing: 72 files, +1980 −126</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +16 −1 | new `Skill use` context and its links |\n| 🟡 |\n[`apps/server/src/app.module.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-78df1650737779983d0952f52cb7456dc17f1e00a17a0bdd5d9f74ee3bab0185)\n| +2 −0 | registers the module |\n| 🟢 |\n[`apps/server/src/rpc/mappers/skill-uses.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-f16c0eb3ea10c1eb385b810cb1727f3a4562e805d464546eb9029d039e59290c)\n| +24 −0 | wire to command |\n| 🟡 |\n[`apps/server/src/rpc/server.router.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-dcb036ce91764aa4868cb3d157fb5a0fa76360a7747d94c30c282556c92f9b32)\n| +2 −0 | mounts the router |\n| 🟢 |\n[`apps/server/src/rpc/skill-uses.router.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-f60dafa7773bb6a83eda7e7f504ac372d7a2ae0a5be1e8efe9520909624241b3)\n| +27 −0 | `POST /skill-uses` |\n| 🟢 |\n[`apps/server/src/skill-uses/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-15c26c9ef4c2a061b60a1c26051e9a7db5ba72977edbbdf86b2281841eda42d9)\n| +9 −0 | Received skill use |\n| 🟢 |\n[`apps/server/src/skill-uses/commands/append-skill-uses/append-skill-uses.command.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-c00a63c848ec5e49f4763f786f4a2621c13e81c9f0d7c4f750d53164e249b319)\n| +15 −0 | command |\n| 🟢 |\n[`apps/server/src/skill-uses/commands/append-skill-uses/append-skill-uses.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-417bdce13304602678d142ee7e48dcd317c6c7a94e2dfb0d2397cc3fd6c66d5d)\n| +3 −0 | response |\n| 🟢 |\n[`apps/server/src/skill-uses/database/skill-uses.tables.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-57a692442abe295f69f7ef4de6ea2e247a9b6edbef9717ea82d7ea2fda844de1)\n| +8 −0 | table access |\n| 🟢 |\n[`apps/server/src/skill-uses/skill-uses.module.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-05b8144169695ed9fd0c42ef66f1e96a399fb8c8d9f4dd0e240bdebfbac563b7)\n| +17 −0 | module |\n| 🟡 |\n[`apps/server/vitest.config.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-70c51e762f9cebcd8c54f32949d3a8826a6de17d5bd593ad4d3db851af35a415)\n| +2 −0 | new test folder |\n| 🟡 |\n[`docs/adr/0047-skills-are-read-from-their-files.md`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-da9e47f3085f882e76f4d80a8cdd7d3f7e17f12df71375b2ba1bb5060dde2575)\n| +2 −0 | link to ADR-0166 |\n| 🟡 |\n[`docs/adr/0162-organisation-skills-and-flows-come-from-a-plugin-repository.md`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-43792f4c8ddcde31ce12ef46d21657c216f3f7a27cd66900f3959638e993e74d)\n| +2 −0 | link to ADR-0166 |\n| 🟡 |\n[`modules/claude-code/adapters/claude-code/claude-code.types.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-8af9433d1bcfa9238975fb51c97784184028fe941262393a76425772374a4c64)\n| +5 −0 | `hookEvents` |\n| 🟡 |\n[`modules/claude-code/adapters/claude-code/claude-models.constants.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-a0ff92f2fe7f7a497b0c24f858053bbd1a2a91dccc04ef154d5cbc5657dad09f)\n| +11 −0 | version thresholds |\n| 🟡 |\n[`modules/claude-code/services/model-list/model-list.service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-c6e14d4e5db7817b0038ecb8e08b715b058a9d2d86fb56c9f649bc695c58e566)\n| +8 −1 | version comparison shared |\n| 🟡 |\n[`modules/flow/flow.service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-232ac292eb8fe47559a703361ec1c4e19b6fd63562b32100651329e62da2913c)\n| +27 −0 | `stepOf` |\n| 🟢 |\n[`modules/server/adapters/server-api/fake-accounts.fixture.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-123d793a68152a06e96d1a46274169e86012452c2aa42066290b773471a6d785)\n| +95 −0 | moved out of the fake adapter, unchanged |\n| 🟡 |\n[`modules/server/adapters/server-api/fake-server-api.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-bc8cfda77f83b3e79eed7e9869b447d91debd4e538fe57e54b2da44125b299e4)\n| +30 −76 | `appendSkillUses`, accounts moved out |\n| 🟢 |\n[`modules/server/adapters/server-api/fake-skill-use-shelf.fixture.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-863db2019e81328f88f3262aec1ee10caf6fc89871eb0f9ef0dc46afd6fca7a9)\n| +32 −0 | what the fake server stored |\n| 🟡 |\n[`modules/server/adapters/server-api/http-server-api.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-870e1acc8364b922d28ff255d5cfdf054646fe5e03f14b487f95cd84bd3543e9)\n| +24 −36 | `appendSkillUses`, sync calls moved out |\n| 🟡 |\n[`modules/server/adapters/server-api/http-server-api.constants.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-3cccf3cfa3a56396c856cbe46e7dd671961f0760b3726ee9c050a084cd56aac0)\n| +4 −0 | refusal map |\n| 🟢 |\n[`modules/server/adapters/server-api/http-server-skill-uses.client.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-82afee0be96e317b49f3d03a1573080de30e3dc4b705d51883d757002dad96c3)\n| +25 −0 | HTTP call |\n| 🟢 |\n[`modules/server/adapters/server-api/http-server-sync.client.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-d9d84006c1911162ca400eb997f72efa16875a005a38a713f90e95c21fa9837b)\n| +70 −0 | moved out of the HTTP adapter, unchanged |\n| 🟡 |\n[`modules/server/adapters/server-api/server-api.port.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-814b031dc67140e50ec9a00f6521a4d208ff9b177be1b3d4d3d476d9096f917b)\n| +9 −0 | port method |\n| 🟡 |\n[`modules/server/domain/server/server-call.types.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-2724f8dd42b6598e1cc9fa536cf5130c74c116bd6a23efb670d6d7c1631f5ec7)\n| +8 −1 | `keyOf` moved here |\n| 🟡 |\n[`modules/server/domain/server/server.exceptions.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-a1af56252bf2f2e4e0a63f015c883954904c2342699c2b3e6754285c545ed632)\n| +3 −0 | `ServerSkillUsesRefusedException` |\n| 🟡 |\n[`modules/server/domain/services/server-answer/server-answer.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-2fa9334c9aa64a07da7af8b3b9611dc74fc7c7e312ce3df603c9fb32c3dc296f)\n| +18 −0 | refusal tables moved here |\n| 🟡 |\n[`modules/session/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-055bca0fd84dd436528238fa14556c6197f0df553e0a78b7d278e9c3bcc1002f)\n| +4 −0 | Skill call |\n| 🟡 |\n[`modules/session/domain/services/session-start/session-start.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-9880c2a3be473422a4818bd6abfb92294e6b92c94215340e9bf79a1fa1413a38)\n| +10 −3 | step prompt pending |\n| 🟢 |\n[`modules/session/domain/session/session-skill-called.event.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-15a4a4d2426142e62ea19dc76a9ed735db2ca557841f77d6c003e3197986e7b7)\n| +17 −0 | event |\n| 🟡 |\n[`modules/session/domain/session/session.types.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-f7b0360bebca44f4cd42b09e93b7866a327929221e0531aa3b506447abf7c006)\n| +18 −0 | caller, hook bodies |\n| 🟡 |\n[`modules/session/session.module.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-48379a6893acc1e71a45b3c160b42802667c46bbb313eeb163d09279e2445b0e)\n| +2 −0 | wiring |\n| 🟡 |\n[`modules/session/session.service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-185857c2f4bde070fc3a32312fcedf698847a8b4ce6877a2729e2631fbde7766)\n| +4 −0 | exports `SkillCaller` |\n| 🟢 |\n[`modules/skill-use/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-ea243ae30746ea326d09275113626f6e5230cea8a0ceb94bdd9161ca852e5edb)\n| +21 −0 | Skill use, Caller, Shared skill use, Skill use upload |\n| 🟢 |\n[`modules/skill-use/adapters/skill-use-file/in-memory-skill-use-file.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-3006c063885a75d82534fc22adeb3f11160b215a79d4f09d678d4a62a9098034)\n| +43 −0 | in-memory file |\n| 🟢 |\n[`modules/skill-use/adapters/skill-use-file/node-skill-use-file.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-0c22f782fcf2720bbd0c63db669c27b9bf83cae76e612706c51a1c810d9b41d9)\n| +91 −0 | append-only file beside `app.db` |\n| 🟢 |\n[`modules/skill-use/adapters/skill-use-file/skill-use-file.port.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-7767206524d82e2e4acee7694c3433fff5fb563b38318b5d558ef4cd568661a9)\n| +14 −0 | port |\n| 🟢 |\n[`modules/skill-use/database/skill-use-upload/skill-use-upload.repository.port.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-0117e2cadc333338dab7e3d204226a3695fd16b2360922a73189d2140a24f484)\n| +8 −0 | port |\n| 🟢 |\n[`modules/skill-use/database/skill-use-upload/skill-use-upload.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-532c47b33a3e6c1686e6ab04e42a6ece299ab53fdb68ccb4ba0aac6ca1a581b6)\n| +71 −0 | SQLite offset |\n| 🟢 |\n[`modules/skill-use/database/skill-use.tables.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-184f73315a29e76ae70c5c74b4153cad12e8d2b9a19394f19ea847b942cd2013)\n| +6 −0 | table access |\n| 🟢 |\n[`modules/skill-use/domain/skill-use-upload/skill-use-upload.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-9646c7a65fd422baa2da7d873509895d604d27c6b266275b3e126cae86f8e527)\n| +39 −0 | offset aggregate |\n| 🟢 |\n[`modules/skill-use/domain/skill-use/skill-use-recorded.event.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-da8837ff0b76330d98ec5b5e6177b6f4b0c272aa94ab4784ebff3d9eedc624d2)\n| +1 −0 | event |\n| 🟢 |\n[`modules/skill-use/domain/skill-use/skill-use.types.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-ab86c56d75faf58ffbc35a66621d8641ecb440c38ea68727254d8b029e74debd)\n| +48 −0 | types |\n| 🟢 |\n[`modules/skill-use/mappers/skill-use-upload.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-e8714a36c489debd7caabd4ed035514bfb1a63c126a532b028c9ae87b38d6d97)\n| +31 −0 | row mapping |\n| 🟢 |\n[`modules/skill-use/skill-use.module.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-a34091973406e583a501257db99916d91feed3b341a264e2d5c2e59ee558b404)\n| +57 −0 | module |\n| 🟡 |\n[`modules/skill/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-2ce9bad1c54a6855ec5638f5ce582420cfcaa92ef799a81eed0a6990da0db9f6)\n| +9 −1 | Installed plugin, Skill level |\n| 🟢 |\n[`modules/skill/adapters/claude-plugins/claude-plugins.port.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-5ed83aaf082604c30aaaf95d3fa8c5f77f26973b6968fbce60a4edf154cdb9ed)\n| +8 −0 | port |\n| 🟢 |\n[`modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-2d08e1a26e3070d14060f52ea83e68a02908a327d8b681eea8365c5dd29782c4)\n| +47 −0 | in-memory files |\n| 🟢 |\n[`modules/skill/adapters/claude-plugins/node-claude-plugins.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-c2dba955fea37ad0f3875e1bd35fb23cb47db3f29dc4de526d5e273d2d3d0e40)\n| +68 −0 | reads `~/.claude/plugins` |\n| 🟡 |\n[`modules/skill/domain/skill/skill.types.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-17f22d70afba87353ebd81792a17c0e0f1d706809cd13c69f336f1d206147154)\n| +15 −0 | `SkillLevel` |\n| 🟡 |\n[`modules/skill/skill.module.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-80bd8c9139806366f2fa7ed67391554c40dd6afcd6e3bcd9e8678422d1cc0fed)\n| +19 −0 | wiring |\n| 🟡 |\n[`modules/sync/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-020c3abd4bad1f55b5d6173192f837e87cdc38b726a3c61e8632e061a93c07ae)\n| +1 −1 | restamp now announces the attachment |\n| 🟢 |\n[`modules/sync/domain/sync-organisation/sync-organisation-attached.event.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-a8c06378dfe2bd6f16d80f1ea2121154a302705aca76ac79f20c8c2670fec8f5)\n| +1 −0 | event |\n| 🟡 |\n[`modules/sync/domain/sync-organisation/sync-organisation.types.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-a0d63f79de7091cf46d1b7eec3bbda86c67841877d256371bca37d975689e47d)\n| +10 −0 | `sentIn` moved here |\n| 🟡 |\n[`modules/task/task.service.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-37a582da9a601e5b58c2998525acbf27632b1d198da5f8b88f79e0f77d71641d)\n| +7 −1 | `ownershipOf` |\n| 🟢 |\n[`test-utils/contract-server-skill-uses.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-e5baa4ff279ac88bcaf5f335e34cbca34d210087212355b9db52f172c7182c8a)\n| +19 −0 | test helper |\n| 🟡 |\n[`test-utils/contract-server.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-023b748f6ab2ba4d87aa5158968bf7bf3ce78b2b90bded3c4d2ccda9151edbd5)\n| +2 −0 | test helper |\n| 🟡 |\n[`test-utils/flow-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-852b589ae2a4fd35e3f4ff60def4d9bf9c501ec23d17bd425b6ee4cacdb0e3b7)\n| +15 −1 | test helper |\n| 🟡 |\n[`test-utils/skill-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-a9653ba875e8eb52df4d9d659e5b1ebcd65ae462f7492ca1ff1a7582db00b950)\n| +73 −3 | test helper: plugin files |\n| 🟢 |\n[`test-utils/skill-use-upload-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-9c4f48e8ff9d7b53f29ded65ec5b02d1806e9fa3270127e4171c866e48f83952)\n| +179 −0 | test helper |\n| 🟡 |\n[`packages/db/src/postgres/postgres.database.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-c82a7d94a74599dcea3fcf6d5b59c3a51eb30f71a19f53f632a710777c09beff)\n| +6 −0 | table type |\n| 🟡 |\n[`packages/db/src/postgres/postgres.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-18e8f55b34722a6d56714ae7cb4736bc1a8384d441a52e5adfa84162d3a5cc40)\n| +2 −0 | registers 0018 |\n| 🟢 |\n[`packages/db/src/postgres/tables/skill-use.table.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-68f960baf869c551738119452c2fe2dae32b961ce4d12240cafc37f9d88060b9)\n| +43 −0 | table |\n| 🟡 |\n[`packages/db/src/sqlite/sqlite.database.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-7424d12a028a66065577df8cce635959fc71f44c832b50c7eda8edc17f66edb7)\n| +6 −0 | table type |\n| 🟡 |\n[`packages/db/src/sqlite/sqlite.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-4116f450940c286ba8fc85e3530c842e670eae5fe62f2668fa63460d3c9c5cf7)\n| +2 −0 | registers 0048 |\n| 🟢 |\n[`packages/db/src/sqlite/tables/skill-use-upload.table.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-99d3aa543feb598eba15bdac12d1c4cc6546f88698be2cd7dc329bb23ca8e59a)\n| +15 −0 | table |\n| 🟡 |\n[`packages/host/src/host.module.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-3e0744559ef3895a479bb249e3d46626177edeb29c4b01f345f3df132bd23988)\n| +2 −0 | binds the plugin and file adapters |\n| 🟡 |\n[`packages/server-contract/openapi/server.openapi.json`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-8f64cafac50a58035137462104334a6b9a59aadfb31470ea6e7276c9a2b607cc)\n| +414 −0 | generated |\n| 🟡 |\n[`packages/server-contract/src/index.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-eaf751d02343e57d9cbfa9015dc777ff1c85a90ddaa17330517d3523fa878541)\n| +2 −0 | exports |\n| 🟡 |\n[`packages/server-contract/src/protocol.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-8e6b9495f2e2534b92cf2b67409927f57c32d9dde77c2dd114570da94e666ab3)\n| +7 −1 | `SKILL_USES_FEATURE` |\n| 🟢 |\n[`packages/server-contract/src/skill-uses.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/154/files#diff-ce473e851acae5cb5c4bfbee252897fe7c6cd213ac634336ec1160ab2db7796b)\n| +25 −0 | `skillUses.append` |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| Skill call (`session/domain/session/session-skill-called.event.ts`) |\n— | `SessionSkillCalledEvent { sessionId, skill, caller: person \\| agent\n\\| flow, effort }` |\n| Skill level (`skill/domain/skill/skill.types.ts`) | — | `organisation\n\\| project \\| personal`, read from Claude Code's plugin files. An\nunknown or ambiguous short name counts as `personal`. |\n| Skill use (`skill-use/domain/skill-use/skill-use.types.ts`) | — | One\nappended line per skill call: caller, level, task, session, repository,\nmember, model, effort, and the flow run and step when the call is part\nof a flow. |\n| Shared skill use (`skill-use/domain/services/skill-use-sharing/`) | —\n| A use is sent only when its task belongs to the attached organisation\nand its skill is an organisation or project skill. The flow fields are\nemptied when the flow is personal. A row that does not fit the contract\nstays on the device. |\n| Skill use upload\n(`skill-use/domain/skill-use-upload/skill-use-upload.aggregate.ts`) | —\n| A byte offset per organisation that only moves forward. It does not\nmove when the server is unreachable. It skips past a batch the server\nrefuses. |\n| Organisation attached\n(`sync/domain/sync-organisation/sync-organisation-attached.event.ts`) |\n— | Published once the restamp has adopted the tasks. The upload waits\nfor it. |\n| Received skill use (`apps/server/src/skill-uses/`) | — | Stored under\nthe caller's member and organisation. The key is `(org_id, id)`, so a\nreplay is ignored. |\n\n```mermaid\nflowchart LR\n  H[Claude Code hook] --> C[Skill call]\n  C --> U[Skill use line]\n  U --> F[(skill-uses.jsonl)]\n  F --> S{Shared?}\n  S -- no --> D[Stays on device]\n  S -- yes --> P[POST /skill-uses]\n  P --> T[(skill_use table)]\n```\n\n## Glossary\n\n`git grep -n -i` on `origin/main` finds none of these terms, except\n\"skill call\" (see below).\n\n- **Skill use** (`packages/core/src/modules/skill-use/GLOSSARY.md`): one\nrecorded call of a skill, appended on the device. New term.\n- **Caller** (`skill-use/GLOSSARY.md`): who called the skill: a person,\nan agent or a flow. New term.\n- **Shared skill use** (`skill-use/GLOSSARY.md`): a skill use the device\nsends to the organisation server, as ADR-0165 rules. New term.\n- **Skill use upload** (`skill-use/GLOSSARY.md`): how far the device has\nsent its skill uses to one organisation. New term.\n- **Installed plugin** (`skill/GLOSSARY.md`): a Claude Code plugin that\nthe user's plugin files say is installed and enabled. New term.\n- **Skill level** (`skill/GLOSSARY.md`): organisation, project or\npersonal, as ADR-0166 rules. New term.\n- **Skill call** (`session/GLOSSARY.md`): a session calling a skill,\nseen by a hook. Today the phrase appears only in prose in\n`flow/GLOSSARY.md:24` (\"a skill called with the text…\"), with the same\nmeaning, so this PR reuses it.\n- **Received skill use** (`apps/server/src/skill-uses/GLOSSARY.md`): a\nshared skill use as the server stores it. New term.\n\n## Technical decisions\n\nThe issue settles the product. The choices below were made by the agent,\nwith the hardest to reverse first.\n\n- **An append-only `skill-uses.jsonl` beside `app.db` is the only\nrecord. The upload keeps a byte offset per organisation in SQLite\n(`skill_use_upload`, migration 0048). The server stores the uses in\nPostgres `skill_use` (migration 0018), with primary key `(org_id, id)`,\nno foreign key and `on conflict do nothing`.** *Set aside*: a SQLite\ntable of uses. The issue asks for a file on the device, and a file read\nfrom an offset needs no \"sent\" flag per row (ADR-0165).\n- **Whether a use is shared is decided at upload, not when it is\nrecorded**: the task belongs to the attached organisation, and the skill\nis an organisation or project skill. *Set aside*: deciding at record\ntime. A task created before the device is attached would never be sent.\n- **A skill's level comes from Claude Code's plugin files**\n(`known_marketplaces.json`, `installed_plugins.json`, `plugin.json`, the\nrepository's `enabledPlugins`), through a new `ClaudePluginsPort`\n(ADR-0166, which amends ADR-0047 and ADR-0162). *Set aside*: asking the\nserver for the organisation's skill list. That needs the network at\nrecord time, and it misses project skills.\n- **Hooks**: `UserPromptExpansion` (a slash command that is not built\nin) gives the person and flow callers, `PreToolUse` with tool `Skill`\ngives the agent caller, and `PostModelSwitch` tracks the model. A real\n`claude` 2.1.337 run checked this: a typed skill produces no\n`PreToolUse` `Skill`, so nothing is counted twice. *Set aside*:\n`SubagentStart` and the tool's response. Neither covers a `context:\nfork` skill on its own.\n- **The new hooks are declared only when the installed `claude` knows\nthem** (`UserPromptExpansion` ≥ 2.1.116, `PostModelSwitch` ≥ 2.1.251).\nThis follows the `CLAUDE_EFFORT_SINCE` pattern. *Set aside*: always\ndeclaring them. An older `claude` would be handed settings it does not\nknow.\n- **A short skill name that is ambiguous or unknown counts as\n`personal`, so it stays on the device.** A personal plugin wins over a\nproject one with the same short name. *Set aside*: guessing the\norganisation. A wrong guess would send a personal use.\n- **A `flow` call outside a known step, or one whose skill is not the\nstep's skill, is recorded as `person`.** *Set aside*: trusting the first\nprompt alone.\n- **Model**: after a `PostModelSwitch`, the session keeps\n`requested_model` (an alias, as `--model` gives) when it is there, and\n`to_model` otherwise. **Effort**: the hook body's effort, else the\nsession's.\n- **`member` and `org` do not travel with a batch.** The server takes\nthem from the caller (`Viewer.memberId`, `accounts.organizationId()`).\n*Set aside*: trusting values the client sends.\n- **One schema for a shared row**,\n`packages/server-contract/src/shared-skill-use.ts` (zod only, like\n`document-path.ts`), with `SKILL_USES_LARGEST_BATCH` (500). The contract\nand the core's `fits()` both use it, so the bounds are written once.\n*Set aside*: a copy of the bounds in the core. Zod is already loaded at\nstartup.\n- **A batch the server refuses (400) is logged and skipped.**\n`ServerSkillUsesRefusedException` extends `ArgumentInvalidException`,\nand the offset moves past the batch. An unreachable server, an ended\nsession or an adapter error keep the offset. *Set aside*: retrying\nforever, which would block every later use. Also set aside: a new error\ncode, which would enter `packages/sdk` for an error that never leaves\nthe core.\n- **The upload waits for the first attachment.** It reads nothing for an\norganisation until `SyncService.attachedOrganisation()` names it, and it\ndrains again on `SyncOrganisationAttachedEvent`, which\n`SyncEngineService.attach()` publishes after the restamp. Both are\nneeded: the event alone misses a restart during an attachment. *Set\naside*: holding the offset on a use whose task belongs to another\norganisation. That would block the offset for ever on a future personal\ntask (#97).\n- **The new `skill-use` business module is fed by\n`SessionSkillCalledEvent`, and it depends on `sync`.** Small public\nmethods are added: `SkillService.levelOf`, `FlowService.stepOf`,\n`TaskService.ownershipOf` and `SyncService.attachedOrganisation`.\n- **The server advertises `SKILL_USES_FEATURE` without an opt-out**, as\nthe issue says (\"no opt-out\"). The exact feature lists in\n`app.e2e.spec.ts` and `conversations.e2e.spec.ts` are updated.\n- **Out of scope**: #97 (more than one attached organisation; the seam\nis the task's `orgId`) and #51.\n- **A seam is missing in the `server` module.** `server.service.ts`,\n`fake-server-api.adapter.ts` and `http-server-api.adapter.ts` sit at the\n500-line `max-lines` cap. To make room, this PR moves code out without\nchanging its behaviour: `HttpServerSyncClient`,\n`fake-accounts.fixture.ts`, and `keyOf` and the refusal tables moved to\nthe domain. Every new server call will hit the cap again. A split of\n`ServerService` per server feature, each with its own public entry,\nwould fix it, but `imports-only-public-api` exposes only\n`server.service.ts` today.\n\n## Checklist\n\n- [x] `pnpm check` passes. The pre-push hook ran it green.\n- [x] Integration tests, the compose test and the build pass. The 23\ndesktop e2e specs that the diff reaches pass (session, flow, server,\nsync).\n- [ ] The full desktop e2e suite was **not** run, only the specs the\ndiff reaches.\n- [ ] The version thresholds of the hooks (2.1.116, 2.1.251) were\n**not** checked against Claude Code's changelog. The hook bodies were\nchecked with a real `claude` 2.1.337 run.\n- [x] The docs this change makes wrong are updated: ADR-0165 and\nADR-0166 are new, ADR-0047 and ADR-0162 link to them, `GLOSSARY-MAP.md`\nand the glossaries of `skill`, `session`, `skill-use`, `sync` and server\n`skill-uses` are updated.\n- [x] No screen changes, so there are no screenshots.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-09T02:56:46+01:00",
+          "tree_id": "29585d3783a4036781bd85af3b5af14ee5752218",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/e78a2c1ecbf107ddfa692183ae530582f559fc41"
+        },
+        "date": 1796782552599,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20926,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 267786,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 11.700000000011642,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 417.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 76,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 583.6000000000058,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.201791999999983,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1699.882333,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 249.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 171.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 175.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 25.51708299999973,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 3.597,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.22791599999999335,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6183750000000146,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.3128749999999911,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3868750000000034,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 8.514125000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.30979099999998994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.6725420000000213,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.17337499999999295,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8078749999999957,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 3.4983330000000024,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.8965839999999901,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.4214589999999987,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.206709000000018,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.7779999999999916,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 2.923708000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.4472499999999968,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.29766600000002086,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 39.87804199999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 134.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 77,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 363.1000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 439.4000000000233,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 239,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 41.90000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 47.90000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 67.69999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 65,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 163.30000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.3419099999999966,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 282.814453125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 5.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 5.600000000093132,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 11.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 37.90000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 300,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 296,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 445.7565919999997,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
