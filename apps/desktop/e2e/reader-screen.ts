@@ -72,6 +72,10 @@ export function reader(page: Page, name: string): Locator {
   return taskPanel(page).getByRole("document", { name, exact: true });
 }
 
+export function documentHeader(page: Page): Locator {
+  return taskPanel(page).locator('[data-slot="reader-header"]');
+}
+
 export function htmlFrame(page: Page, name: string): FrameLocator {
   return taskPanel(page).frameLocator(`iframe[title="${name}"]`);
 }

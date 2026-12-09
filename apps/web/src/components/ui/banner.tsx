@@ -53,8 +53,8 @@ const bannerVariants = cva(
     compoundVariants: [
       { tone: "muted", edge: "top", className: "bg-muted/60" },
       { tone: "muted", edge: "bottom", className: "bg-muted/40" },
-      { edge: "top", fit: "line", className: "h-9" },
-      { edge: "top", fit: "wrap", className: "min-h-9" },
+      { edge: "top", fit: "line", className: "h-header-row" },
+      { edge: "top", fit: "wrap", className: "min-h-header-row" },
       { edge: "bottom", fit: "line", className: "h-11" },
       { edge: "bottom", fit: "wrap", className: "min-h-11" },
     ],

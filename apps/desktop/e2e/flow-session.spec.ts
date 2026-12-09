@@ -11,6 +11,7 @@ import {
   openNewTask,
   submitSession,
 } from "./new-task-screen.js";
+import { documentHeader, taskDocumentRow } from "./reader-screen.js";
 import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
 import {
   argumentAfter,
@@ -55,6 +56,12 @@ function repoWithDemoFlow(): ScriptRepo {
 
 function flowStrip(page: Page): Locator {
   return page.getByRole("region", { name: "Flow" });
+}
+
+async function bottomOf(bar: Locator): Promise<number> {
+  const box = await bar.boundingBox();
+  if (box === null) throw new Error("The bar is not on screen");
+  return box.y + box.height;
 }
 
 async function focusTerminal(page: Page): Promise<void> {
@@ -150,5 +157,25 @@ test("a flow token starts its first step named after the argument, goes on at th
     await expect(page).not.toHaveURL(secondUrl);
     await expect(flowStrip(page)).toContainText("Done");
     await expect(flowStrip(page).getByRole("button")).toHaveCount(0);
+  });
+});
+
+test("the line under the flow strip and the line under the open document's header meet at the same height", async () => {
+  const platform = repoWithDemoFlow();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    await submitSession(page, `/demo ${ARGUMENT}`);
+    await expectTerminalText(page, "fake claude");
+    await expect(flowStrip(page)).toContainText("Step 1 of 3");
+
+    await taskDocumentRow(page, "task.md").getByRole("link").click();
+    await expect(documentHeader(page)).toBeVisible();
+
+    expect(await bottomOf(documentHeader(page))).toBe(
+      await bottomOf(flowStrip(page)),
+    );
   });
 });
