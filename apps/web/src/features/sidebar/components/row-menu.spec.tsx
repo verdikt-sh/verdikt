@@ -192,10 +192,9 @@ it("offers a picked-up task Turn off, then Put down after a separator", async ()
     "Mark comments as read",
     "Put down",
   ]);
-  expect(screen.getByRole("menuitem", { name: "Turn off" })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
+  expect(
+    screen.getByRole("menuitem", { name: "Turn off" }),
+  ).not.toHaveAttribute("aria-disabled");
   expect(within(menu).getAllByRole("separator")).toHaveLength(1);
   expect(
     screen.getByRole("menuitem", { name: "Put down" }).innerHTML,

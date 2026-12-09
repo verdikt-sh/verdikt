@@ -408,40 +408,64 @@ describe("a picked-up task", () => {
     detail: null,
   };
 
-  it("offers Turn off then Put down on its sidebar row", () => {
+  const TURN = {
+    id: "turn",
+    label: "Turn off",
+    shortcut: null,
+    disabled: false,
+    detail: null,
+  };
+
+  it("offers Turn off then Put down on its sidebar row, as a task of mine that is on", () => {
     expect(
       rowActions(
         { kind: "task", task: pickedUp },
         { ...READY, shownSessionId: SESSION_ID },
       ),
-    ).toEqual([TURN_OFF, MARK_COMMENTS_READ, PUT_DOWN]);
+    ).toEqual([TURN, MARK_COMMENTS_READ, PUT_DOWN]);
   });
 
-  it("offers Turn off disabled when none of its sessions is on", () => {
-    const allOff = task({
-      pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
-      sessions: [session({ state: "off" })],
-    });
-    expect(rowActions({ kind: "task", task: allOff }, READY)).toEqual([
-      { ...TURN_OFF, disabled: true },
+  it("offers Turn on once turned off, greyed out when the agent cannot start", () => {
+    const off = task({ ...pickedUp, state: "off" });
+
+    expect(rowActions({ kind: "task", task: off }, READY)).toEqual([
+      { ...TURN, label: "Turn on" },
       MARK_COMMENTS_READ,
       PUT_DOWN,
     ]);
+    expect(rowActions({ kind: "task", task: off }, BLOCKED)[0]).toEqual({
+      ...TURN,
+      label: "Turn on",
+      disabled: true,
+    });
+  });
+
+  it("offers Resume and Turn off once its scripts stopped", () => {
     expect(
       rowActions(
         { kind: "task", task: task({ ...pickedUp, sessions: [] }) },
-        READY,
-      )[0],
-    ).toMatchObject({ id: "turn-off", disabled: true });
+        { ...READY, runningOf: () => "stopped" },
+      ),
+    ).toEqual([
+      { ...TURN, label: "Resume" },
+      TURN_OFF,
+      MARK_COMMENTS_READ,
+      PUT_DOWN,
+    ]);
   });
 
-  it("offers Turn off disabled once its sessions have stopped running", () => {
-    expect(
-      rowActions(
-        { kind: "task", task: pickedUp },
-        { ...READY, runningOf: () => "stopped" },
-      )[0],
-    ).toMatchObject({ id: "turn-off", disabled: true });
+  it("offers no turn once its member archived or removed the task", () => {
+    for (const memberTaskState of ["archived", "gone"] as const) {
+      const ended = task({
+        state: "off",
+        pickedUp: { memberName: "Léa Moreau", memberTaskState },
+      });
+
+      expect(rowActions({ kind: "task", task: ended }, READY)).toEqual([
+        MARK_COMMENTS_READ,
+        PUT_DOWN,
+      ]);
+    }
   });
 
   it("keeps the command menu's actions, Mark as unread for its session on screen, and adds Put down", () => {

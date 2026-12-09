@@ -302,30 +302,39 @@ it("turns off a paused task, whose launch is stopped, so its teardown runs", asy
   expect(host.notify).toHaveBeenCalledWith("TASK.TURNED_OFF");
 });
 
-it("turns off a picked-up task from its row, so the host turns off its sessions", async () => {
-  host.turnTask.mockResolvedValue(null);
-  const { run } = runner();
-  const pickedUp: RowTarget = {
+function pickedUpTarget(state: "on" | "off"): RowTarget {
+  return {
     kind: "task",
     task: {
-      ...task("on", "on"),
+      ...task(state, "on"),
       pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
     },
   };
+}
 
-  let ran: Run = { kind: "refused" };
-  act(() => {
-    ran = run(pickedUp, "turn-off");
-  });
+it.each([
+  ["on", "off"],
+  ["off", "on"],
+] as const)(
+  "turns a picked-up task that reads %s to %s from its row, as a task of mine",
+  async (from, to) => {
+    host.turnTask.mockResolvedValue(null);
+    const { run } = runner();
 
-  expect(ran).toEqual({ kind: "ran" });
-  await vi.waitFor(() => {
-    expect(host.turnTask).toHaveBeenCalledWith({
-      taskId: TASK_ID,
-      state: "off",
+    let ran: Run = { kind: "refused" };
+    act(() => {
+      ran = run(pickedUpTarget(from), "turn");
     });
-  });
-});
+
+    expect(ran).toEqual({ kind: "ran" });
+    await vi.waitFor(() => {
+      expect(host.turnTask).toHaveBeenCalledWith({
+        taskId: TASK_ID,
+        state: to,
+      });
+    });
+  },
+);
 
 it("puts a picked-up task down on the host and takes it out of the list", async () => {
   host.putDown.mockReturnValue(new Promise(() => undefined));

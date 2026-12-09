@@ -49,6 +49,8 @@ import * as addSessionStepStart from "@repo/db/sqlite/migrations/0047-add-sessio
 import * as dropOutsideDocument from "@repo/db/sqlite/migrations/0048-drop-outside-document";
 import * as addFlowRunNextSession from "@repo/db/sqlite/migrations/0049-add-flow-run-next-session";
 import * as createLoadHistory from "@repo/db/sqlite/migrations/0050-create-load-history";
+import * as addPickedUpTaskState from "@repo/db/sqlite/migrations/0051-add-picked-up-task-state";
+import * as turnOffPutDownAndEndedPickedUpTasks from "@repo/db/sqlite/migrations/0052-turn-off-put-down-and-ended-picked-up-tasks";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -101,4 +103,7 @@ export const sqliteMigrations: Migrations = {
   "0048-drop-outside-document": dropOutsideDocument,
   "0049-add-flow-run-next-session": addFlowRunNextSession,
   "0050-create-load-history": createLoadHistory,
+  "0051-add-picked-up-task-state": addPickedUpTaskState,
+  "0052-turn-off-put-down-and-ended-picked-up-tasks":
+    turnOffPutDownAndEndedPickedUpTasks,
 };

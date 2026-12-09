@@ -31,10 +31,7 @@ export class TaskSessionTurnService implements IEventHandler<SessionTurnedOnEven
         await this.sessions.turnOffAll(taskId);
         return;
       }
-      if (lock.kind === "folder") {
-        return;
-      }
-      if (await this.tasks.isArchived(taskId)) {
+      if (lock.kind === "none" && (await this.tasks.isArchived(taskId))) {
         await this.sessions.turnOffAll(taskId);
         return;
       }

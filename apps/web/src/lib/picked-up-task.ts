@@ -1,7 +1,6 @@
-import type { Task, TaskRunning } from "@repo/sdk";
+import type { Task } from "@repo/sdk";
 
 import { messageOf } from "~/lib/messages";
-import { readsOff } from "~/lib/missing-worktree";
 
 export type PickedUpEnd = "archived" | "gone";
 
@@ -23,6 +22,10 @@ export function pickedUpEndOf(
   return state === "archived" || state === "gone" ? state : null;
 }
 
+export function pickedUpTurns(task: Pick<Task, "pickedUp">): boolean {
+  return pickedUpEndOf(task) === null;
+}
+
 export function takesNewSessions(task: Pick<Task, "pickedUp">): boolean {
   return pickedUpEndOf(task) === null;
 }
@@ -38,14 +41,4 @@ export function pickedUpEndingOf(
 
 export function endedNoteOf({ state, memberName }: PickedUpEnding): string {
   return messageOf(ENDED_NOTES[state], { memberName }).text;
-}
-
-export function pickedUpRunsOn(
-  task: Pick<Task, "state" | "worktree" | "sessions">,
-  running: TaskRunning | undefined,
-): boolean {
-  return (
-    !readsOff(task, running) &&
-    task.sessions.some((session) => session.state === "on")
-  );
 }

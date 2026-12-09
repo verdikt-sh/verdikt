@@ -2,11 +2,19 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { EventBus } from "@nestjs/cqrs";
+import { EventBus, ofType } from "@nestjs/cqrs";
+import { ProcessService } from "@repo/core/modules/process/process.service";
+import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { PickedUpTaskChangedEvent } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task-changed.event";
+import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { PickUpMemberTaskCommand } from "@repo/core/modules/team/commands/pick-up-member-task/pick-up-member-task.command";
+import {
+  type FakeScripts,
+  fakeScriptsOf,
+  settledScript,
+} from "@repo/core/test-utils/script-testing";
 import {
   bootTeam,
   connectTeam,
@@ -17,27 +25,38 @@ import {
   THEIR_SESSION,
   theirTask,
   theirTaskId,
+  turnTheirTask,
 } from "@repo/core/test-utils/team-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const LATER = "2026-11-04T09:00:00.000Z";
 const ANOTHER_SESSION = "0190a3c2-7b1e-7c00-9000-000000000002";
+const TEARDOWN = "#!/bin/sh\ndocker compose down\n";
 
 describe("PickedUpStateService", () => {
   let directory: string;
   let bed: TeamBed;
+  let scripts: FakeScripts;
+  let worktree: string;
 
   beforeEach(async () => {
     directory = await realpath(
       await mkdtemp(join(tmpdir(), "verdikt-picked-up-state-")),
     );
-    bed = await bootTeam({ directory });
+    bed = await bootTeam({ directory, imports: [CoreScriptModule] });
+    scripts = fakeScriptsOf(bed.module);
     await connectTeam(bed);
     const repo = await bed.addRepo({ root: "/code/platform" });
     await pullTheirs(bed, { tasks: [theirTask(1)] });
-    await bed.commands.execute(
+    const picked = await bed.commands.execute(
       new PickUpMemberTaskCommand({ taskId: theirTaskId(1), repoId: repo.id }),
     );
+    worktree = picked.worktree.path ?? "";
+    await settledScript(bed.module, {
+      taskId: theirTaskId(1),
+      script: "launch",
+      statuses: ["absent"],
+    });
     await startTheirSession(bed);
   });
 
@@ -221,8 +240,46 @@ describe("PickedUpStateService", () => {
 
     await vi.waitFor(() =>
       expect(listed()).resolves.toMatchObject([
-        { state: "on", pickedUp: { memberTaskState: "on" } },
+        { state: "off", pickedUp: { memberTaskState: "on" } },
       ]),
     );
+    await expect(
+      bed.module.get(TaskService).lockOf(theirTaskId(1)),
+    ).resolves.toMatchObject({ kind: "folder" });
+  });
+
+  it("stops the processes of its worktree and asks teardown when its member archives it", async () => {
+    scripts.scripts.write(`${worktree}/.verdikt/teardown.sh`, TEARDOWN);
+    const shell = await bed.module.get(ProcessService).start({
+      owner: { kind: "worktree", id: theirTaskId(1) },
+      command: "zsh",
+      args: ["-l"],
+      cwd: worktree,
+    });
+
+    await archiveTheirs();
+    const asked = await settledScript(bed.module, {
+      taskId: theirTaskId(1),
+      script: "teardown",
+      statuses: ["waiting"],
+    });
+
+    await expect(shell.exited).resolves.toMatchObject({ signal: "SIGTERM" });
+    expect(asked.state.question).toMatchObject({ content: TEARDOWN });
+    await expect(
+      bed.module.get(TaskService).stateOf(theirTaskId(1)),
+    ).resolves.toBe("off");
+  });
+
+  it("asks no teardown again when its member archives a task I already turned off", async () => {
+    await turnTheirTask(bed, { state: "off" });
+    const turns: string[] = [];
+    bed.events
+      .pipe(ofType(TaskStateChangedEvent))
+      .subscribe(({ state }) => turns.push(state));
+
+    await archiveTheirs();
+
+    expect(turns).toEqual([]);
   });
 });

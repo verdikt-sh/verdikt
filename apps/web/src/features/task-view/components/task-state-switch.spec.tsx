@@ -176,34 +176,14 @@ it("says a task is on while one of its sessions runs, whatever launch left", () 
   expect(container).toHaveTextContent(/^OnTurn off$/);
 });
 
-it("says an off task is off and offers no Turn on when the task cannot be turned on", () => {
+it("says a task that can no longer be turned is off, and offers no turn", () => {
   const { container } = renderSwitch({
     state: "off",
     disabledReason: null,
-    turns: "off-only",
+    turns: "none",
     onTurn: vi.fn(),
   });
 
   expect(container).toHaveTextContent(/^Off$/);
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
-});
-
-it("still offers Turn off on a task that cannot be turned on, which stops only its sessions", async () => {
-  const onTurn = vi.fn();
-  renderSwitch({
-    state: "on",
-    disabledReason: null,
-    turns: "off-only",
-    onTurn,
-  });
-
-  const button = screen.getByRole("button", { name: "Turn off" });
-  act(() => {
-    button.focus();
-  });
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(
-    /^Stop its sessions$/,
-  );
-  fireEvent.click(button);
-  expect(onTurn).toHaveBeenCalledExactlyOnceWith("off");
 });
