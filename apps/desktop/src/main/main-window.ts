@@ -42,6 +42,7 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
     show: false,
     title: "Verdikt",
     backgroundColor: backgroundColor(),
+    acceptFirstMouse: true,
     ...(process.platform === "darwin"
       ? {
           titleBarStyle: "hiddenInset",
