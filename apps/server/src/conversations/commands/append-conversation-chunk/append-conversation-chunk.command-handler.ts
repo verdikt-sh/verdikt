@@ -1,9 +1,10 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 
 import { AccountsService } from "~/accounts/accounts.service";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { AppendConversationChunkCommand } from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.command";
 import type { AppendConversationChunkResponseDto } from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.response.dto";
 import {
@@ -19,16 +20,12 @@ import {
   ConversationTooLargeException,
 } from "~/conversations/domain/conversation-copy/conversation-copy.exceptions";
 import { ChunkDomainService } from "~/conversations/domain/services/chunk/chunk.domain-service";
-import {
-  BLOB_STORE_PORT,
-  type BlobStorePort,
-} from "~/documents/adapters/blob-store/blob-store.port";
 
 @CommandHandler(AppendConversationChunkCommand)
 @Injectable()
 export class AppendConversationChunkCommandHandler implements ICommandHandler<AppendConversationChunkCommand> {
   public constructor(
-    @Inject(BLOB_STORE_PORT) private readonly blobs: BlobStorePort,
+    private readonly blobs: BlobStoreService,
     private readonly copies: ConversationCopyRepository,
     private readonly chunks: ChunkDomainService,
     private readonly accounts: AccountsService,
@@ -59,33 +56,42 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
       hash: props.hash,
       at: this.clock.now(),
     };
-    await this.copies.withCopy(props.copyId, async (copy) => {
-      if ((await this.admit(copy, chunk)) === "already") {
-        return;
-      }
-      const kept = await copy.keptBytes(chunk.organizationId);
-      const cap = this.config.getConversationsMaxBytes();
-      if (!this.chunks.hasRoom({ kept, storedSize: chunk.storedSize, cap })) {
-        throw new ConversationStoreFullException();
-      }
-      await this.blobs.put({
-        key: chunkKeyOf({
-          organizationId: chunk.organizationId,
-          copyId: props.copyId,
-          seq: chunk.seq,
-          hash: chunk.hash,
-        }),
-        bytes: props.gzipped,
-      });
-      await copy.addChunk(chunk);
+    const verdict = await this.copies.withCopy(props.copyId, (copy) =>
+      this.admit(copy, chunk),
+    );
+    if (verdict === "already") {
+      return { stored: true };
+    }
+    await this.blobs.put({
+      key: chunkKeyOf({
+        organizationId: chunk.organizationId,
+        copyId: props.copyId,
+        seq: chunk.seq,
+        hash: chunk.hash,
+      }),
+      bytes: props.gzipped,
     });
+    await this.copies.withCopy(props.copyId, (copy) =>
+      this.append(copy, chunk),
+    );
     return { stored: true };
+  }
+
+  private async append(copy: LockedCopy, chunk: NewChunk): Promise<void> {
+    const verdict = await this.admit(copy, chunk);
+    if (verdict === "already") {
+      return;
+    }
+    if (verdict === "create" && !(await copy.open(chunk))) {
+      return this.append(copy, chunk);
+    }
+    await copy.addChunk(chunk);
   }
 
   private async admit(
     copy: LockedCopy,
     chunk: NewChunk,
-  ): Promise<"append" | "already"> {
+  ): Promise<"create" | "append" | "already"> {
     const verdict = this.chunks.judge({
       head: await copy.head(),
       claim: chunk,
@@ -97,8 +103,13 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
     if (verdict === "too-large") {
       throw new ConversationTooLargeException();
     }
-    if (verdict === "create") {
-      return (await copy.open(chunk)) ? "append" : this.admit(copy, chunk);
+    if (verdict === "already") {
+      return verdict;
+    }
+    const kept = await copy.keptBytes(chunk.organizationId);
+    const cap = this.config.getConversationsMaxBytes();
+    if (!this.chunks.hasRoom({ kept, storedSize: chunk.storedSize, cap })) {
+      throw new ConversationStoreFullException();
     }
     return verdict;
   }

@@ -1,0 +1,19 @@
+# Blob store
+
+Capability: keeps bytes under a name for the other contexts of the server.
+
+They reach it through `BlobStoreService` only. `BlobStoreModule` picks the place from `VERDIKT_BLOB_STORE`, the server's disk or a Google Cloud Storage bucket (ADR-0194), and `StartupService` checks through `BlobStoreService.ensureWritable` that it can be written before the server becomes ready.
+
+## Language
+
+**Blob**:
+The bytes of one document content or of one conversation chunk, which never change once kept.
+_Avoid_: file, attachment, object
+
+**Blob store**:
+Where the server keeps blobs.
+_Avoid_: storage, file store
+
+**Blob key**:
+The name under which the blob store keeps a blob, so that no organization reads another's.
+_Avoid_: path, blob id

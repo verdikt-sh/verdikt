@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
+  type BlobStoreKind,
   type CompatibilityOverride,
   type ReleaseChannel,
   type CoreEnvironmentKey,
@@ -90,6 +91,14 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
 
   public getFakeTeamCount(): number | null {
     return this.get("VERDIKT_FAKE_TEAM", { infer: true }) ?? null;
+  }
+
+  public getBlobStore(): BlobStoreKind {
+    return this.get("VERDIKT_BLOB_STORE", { infer: true }) ?? "disk";
+  }
+
+  public getGcsBucket(): string {
+    return this.readRequired("VERDIKT_GCS_BUCKET");
   }
 
   public getBlobDir(): string {

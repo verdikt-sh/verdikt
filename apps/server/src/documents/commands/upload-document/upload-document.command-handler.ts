@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import {
   documentContentHash,
@@ -6,10 +6,7 @@ import {
 } from "@repo/server-contract/document-content";
 
 import { AccountsService } from "~/accounts/accounts.service";
-import {
-  BLOB_STORE_PORT,
-  type BlobStorePort,
-} from "~/documents/adapters/blob-store/blob-store.port";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { UploadDocumentCommand } from "~/documents/commands/upload-document/upload-document.command";
 import type { UploadDocumentResponseDto } from "~/documents/commands/upload-document/upload-document.response.dto";
 import { blobKeyOf } from "~/documents/domain/document/blob-key";
@@ -22,7 +19,7 @@ import {
 @Injectable()
 export class UploadDocumentCommandHandler implements ICommandHandler<UploadDocumentCommand> {
   public constructor(
-    @Inject(BLOB_STORE_PORT) private readonly blobs: BlobStorePort,
+    private readonly blobs: BlobStoreService,
     private readonly accounts: AccountsService,
   ) {}
 

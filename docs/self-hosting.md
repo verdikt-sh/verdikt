@@ -1,6 +1,6 @@
 # Self-hosting the Verdikt server
 
-An organization shares one Verdikt server: it holds the accounts of its members, and the desktop app connects to it. The server is a Node service with a Postgres 18 database, run by Docker compose. It sends no email and needs no other service: an admin copies each invitation link and sends it themselves.
+An organization shares one Verdikt server: it holds the accounts of its members, and the desktop app connects to it. The server is a Node service with a Postgres 18 database, run by Docker compose. It sends no email: an admin copies each invitation link and sends it themselves. It needs no other service, unless you choose to keep its [blobs](#blob-store) in Google Cloud Storage.
 
 ## Install
 
@@ -38,6 +38,8 @@ The compose file reads these variables from `.env`:
 | `PORT`                                   | The port of the machine the server is published on, `3000` by default.                                                                                                                                                                                                                                                                                             |
 | `POSTGRES_PASSWORD`                      | The password of the database. Set it before the first start: the database keeps the one it was created with.                                                                                                                                                                                                                                                       |
 | `TRUSTED_PROXIES`                        | Empty by default. Behind a reverse proxy, the proxies whose `X-Forwarded-For` the server believes: a number of hops, or a comma-separated list of addresses or ranges. The server limits link and sign-in attempts per address, so without it every member shares one limit.                                                                                       |
+| `VERDIKT_BLOB_STORE`                     | Where the server keeps the documents and the conversations: `disk` by default, or `gcs` for a Google Cloud Storage bucket. See [Blob store](#blob-store).                                                                                                                                                                                                          |
+| `VERDIKT_GCS_BUCKET`                     | Empty by default. The name of the bucket, set with `VERDIKT_BLOB_STORE=gcs` and only then.                                                                                                                                                                                                                                                                         |
 | `VERDIKT_CONVERSATIONS_MAX_GB`           | The most the server keeps of members' conversations, in gigabytes: `20` by default. `0` turns the copy of conversations off. See [Conversations](#conversations).                                                                                                                                                                                                  |
 | `LOG_LEVEL`                              | `info` by default.                                                                                                                                                                                                                                                                                                                                                 |
 
@@ -45,15 +47,128 @@ The database is created with the `C` collation, so that an upgrade of the system
 
 To use a Postgres of your own instead of the one the compose file starts, change `DATABASE_URL` in `docker-compose.yml`. It must be a direct connection: a pooler in transaction mode, such as PgBouncer, breaks the lock that keeps two servers from migrating at once.
 
+### Blob store
+
+The database holds the list of documents and of conversations. Their content goes to the **blob store**, which is either the server's disk or a Google Cloud Storage bucket. Keep the disk when one machine runs the server. Choose a bucket when the server's disk is lost when it stops, or when several instances share one database, as on Cloud Run: a document shared through one instance is then read through any other. With several instances, the limits on sign-in and link attempts are still counted by each instance on its own ([#117](https://github.com/verdikt-sh/verdikt/issues/117)).
+
+**Changing the blob store moves nothing.** The server looks for every blob in the one that is set, so the documents and conversations kept in the other one can no longer be read until you set it back.
+
+The server writes to its blob store each time it starts, to check that it can. When it cannot, it never becomes ready: it logs the reason and stops with exit code 1.
+
+#### On the server's disk
+
+This is the default, with nothing to set. The compose file mounts the `blob-data` volume on `/var/lib/verdikt/blobs`, where the server writes.
+
+Without the compose file, set the folder to an absolute path the server can write to:
+
+```bash
+VERDIKT_BLOB_DIR=/var/lib/verdikt/blobs
+```
+
+#### In a bucket, on Google Cloud
+
+The server uses the service account it runs as, so there is no key to create or give.
+
+1. Create a bucket for Verdikt alone, with [uniform access](https://docs.cloud.google.com/storage/docs/uniform-bucket-level-access) and [public access prevented](https://docs.cloud.google.com/storage/docs/public-access-prevention): it holds what your members wrote and what their agents read. Set no [retention policy](https://docs.cloud.google.com/storage/docs/bucket-lock), which would refuse the deletion of the object the server writes to check the bucket.
+
+   ```bash
+   gcloud storage buckets create gs://<bucket> --location=<region> --uniform-bucket-level-access --public-access-prevention
+   ```
+
+2. Choose the service account the server runs as. On Cloud Run, it is [the service's identity](https://docs.cloud.google.com/run/docs/securing/service-identity), set with `--service-account`. A Compute Engine machine also needs the `cloud-platform` [access scope](https://docs.cloud.google.com/compute/docs/access/service-accounts#accesscopesiam): with the default scopes it can only read from Cloud Storage, whatever the role.
+3. Give that account the role `roles/storage.objectUser` [on the bucket](https://docs.cloud.google.com/storage/docs/access-control/iam-roles). It needs nothing on the project.
+
+   ```bash
+   gcloud storage buckets add-iam-policy-binding gs://<bucket> --member=serviceAccount:<account> --role=roles/storage.objectUser
+   ```
+
+4. Set on the server:
+
+   ```bash
+   VERDIKT_BLOB_STORE=gcs
+   VERDIKT_GCS_BUCKET=<the name of the bucket>
+   ```
+
+   On Cloud Run, give them to the service when you deploy it, next to its other settings, since `--set-env-vars` replaces them all:
+
+   ```bash
+   gcloud run deploy <service> --service-account=<account> --set-env-vars VERDIKT_BLOB_STORE=gcs,VERDIKT_GCS_BUCKET=<bucket>
+   ```
+
+#### In a bucket, from elsewhere
+
+A server outside Google Cloud needs a key file of a service account. Create the bucket and give the account its role as above, then create [a key](https://docs.cloud.google.com/iam/docs/keys-create-delete) of that account:
+
+```bash
+gcloud iam service-accounts keys create <file> --iam-account=<account>
+```
+
+1. Put the key file on the machine, outside this repository, where the server can read it: in the container, the server runs as user `1000`.
+2. Add the two settings to `.env`:
+
+   ```bash
+   VERDIKT_BLOB_STORE=gcs
+   VERDIKT_GCS_BUCKET=<the name of the bucket>
+   ```
+
+3. Give the file to the container, in a `docker-compose.override.yml` next to `docker-compose.yml`, which Docker compose reads on its own:
+
+   ```yaml
+   services:
+     server:
+       environment:
+         GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/google-key.json
+       volumes:
+         - /etc/verdikt/google-key.json:/run/secrets/google-key.json:ro
+   ```
+
+4. Start the server again: `docker compose up --detach --wait`.
+
+Without the compose file, set `GOOGLE_APPLICATION_CREDENTIALS` to the absolute path of the key file.
+
+#### When the server refuses its bucket
+
+Read the cause in the logs:
+
+| The log says                                                  | What to do                                                                                                                                     |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set VERDIKT_GCS_BUCKET to the name of the bucket`            | `VERDIKT_BLOB_STORE` is `gcs` and no bucket is named: name it.                                                                                 |
+| `VERDIKT_GCS_BUCKET names a bucket the server would not use`  | A bucket is named but the blob store is the disk: set `VERDIKT_BLOB_STORE` to `gcs`, or unset the bucket.                                      |
+| `Unable to read the credential file`                          | No key file can be read at `GOOGLE_APPLICATION_CREDENTIALS`: check the path, seen from inside the container, and that user `1000` can read it. |
+| `the key file is damaged`, or `DECODER routines::unsupported` | The key file is not whole: create a new key.                                                                                                   |
+| `no access token: invalid_grant`                              | Google refuses the key, which was revoked or damaged, or whose account is gone: create a new key. Check the clock of the machine too.          |
+| `no access token: Could not load the default credentials`     | The server has no account: run it as a service account, or give it a key file.                                                                 |
+| `no access token`, then `timeout`                             | Google gave the server no access token in time: check its network and its firewall.                                                            |
+| `404 The specified bucket does not exist.`                    | Check the bucket's name.                                                                                                                       |
+| `403`, then Google's own explanation                          | Give the account `roles/storage.objectUser` on the bucket. On a Compute Engine machine, give it the `cloud-platform` access scope too.         |
+| `no answer from the bucket within 8000 ms`                    | The server cannot reach Google: check its network and its firewall. When Google did answer first, `before that` gives its error.               |
+
+#### Back up and restore
+
+The database names the blobs and the blob store holds them, so one is of no use without the other. Back up the **database first, the blob store right after**: a blob is kept before the database names it, so every blob the saved database names is then in the copy.
+
+- **On disk**: back up the `blob-data` volume.
+- **In a bucket**: copy it to a second bucket. Google advises this command under 1 TB:
+
+  ```bash
+  gcloud storage rsync gs://<bucket> gs://<backup bucket> --recursive
+  ```
+
+Restore both together, from the same backup: the blob store first, then the database. For a bucket, run the same command the other way round.
+
+Keep [soft delete](https://docs.cloud.google.com/storage/docs/soft-delete) on as well: by default Google keeps a deleted object for 7 days, and up to 90. It brings back an object deleted by mistake, and does not replace the copy. [Object versioning](https://docs.cloud.google.com/storage/docs/object-versioning) does the same job without an end date, and grows until a lifecycle rule deletes the old versions:
+
+```bash
+gcloud storage buckets update gs://<bucket> --versioning
+```
+
 ### Documents
 
-The server keeps the content of the documents members share in files, under `VERDIKT_BLOB_DIR` (`/var/lib/verdikt/blobs` by default). The compose file mounts the `blob-data` volume there. Without a compose file, set `VERDIKT_BLOB_DIR` to an absolute path the server can write to: it checks it when it starts and refuses to become ready otherwise.
-
-The database holds the list of documents and the volume holds their content, so back up the `blob-data` volume together with the database, and restore them together.
+The server keeps the content of the documents members share in its [blob store](#blob-store), and their list in the database.
 
 ### Conversations
 
-The server keeps a copy of each member's conversations with their agents, under `conversations/` in the blob directory. No member can read them, but they are stored as gzip files anyone with the volume can open, and a conversation holds what the agent read and ran, secrets included. Protect and back up this volume with the database. `VERDIKT_CONVERSATIONS_MAX_GB` (default `20`) caps what is kept; `0` turns the copy off.
+The server keeps a copy of each member's conversations with their agents, under `conversations/` in its [blob store](#blob-store). No member can read them, but they are stored as gzip files anyone with the volume or the bucket can open, and a conversation holds what the agent read and ran, secrets included. Protect the blob store as you protect the database. `VERDIKT_CONVERSATIONS_MAX_GB` (default `20`) caps what is kept; `0` turns the copy off.
 
 Each conversation is kept as numbered chunks of at most 1 MiB, one gzip file per chunk, under `conversations/<organization>/<copy>/`: put end to end, the chunks of a copy give the conversation file back. Once a conversation is larger than 256 MiB, nothing more of it is sent: the server keeps only the chunks sent before it grew past that size. Once the cap is reached, the server refuses new chunks until it is raised; it never deletes a copy to make room.
 

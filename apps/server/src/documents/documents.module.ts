@@ -1,10 +1,8 @@
 import { Module } from "@nestjs/common";
-import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 
 import { AccountsModule } from "~/accounts/accounts.module";
-import { BLOB_STORE_PORT } from "~/documents/adapters/blob-store/blob-store.port";
-import { DiskBlobStoreAdapter } from "~/documents/adapters/blob-store/disk-blob-store.adapter";
+import { BlobStoreModule } from "~/blob-store/blob-store.module";
 import { UploadDocumentCommandHandler } from "~/documents/commands/upload-document/upload-document.command-handler";
 import { DocumentRepository } from "~/documents/database/document.repository";
 import { DOCUMENTS_DB } from "~/documents/database/document.tables";
@@ -13,20 +11,13 @@ import { ListTaskDocumentsQueryHandler } from "~/documents/queries/list-task-doc
 import { ReadDocumentQueryHandler } from "~/documents/queries/read-document/read-document.query-handler";
 
 @Module({
-  imports: [AccountsModule],
+  imports: [AccountsModule, BlobStoreModule],
   providers: [
     CoreDatabaseModule.provideTables(DOCUMENTS_DB),
     DocumentRepository,
     UploadDocumentCommandHandler,
     ListTaskDocumentsQueryHandler,
     ReadDocumentQueryHandler,
-    {
-      provide: DiskBlobStoreAdapter,
-      useFactory: (config: CoreConfigService) =>
-        new DiskBlobStoreAdapter({ root: config.getBlobDir() }),
-      inject: [CoreConfigService],
-    },
-    { provide: BLOB_STORE_PORT, useExisting: DiskBlobStoreAdapter },
     DocumentsService,
   ],
   exports: [DocumentsService],
