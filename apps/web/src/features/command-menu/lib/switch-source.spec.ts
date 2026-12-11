@@ -77,6 +77,7 @@ it("finds a space by its name, and switches to it", async () => {
     go: () => Promise.resolve("navigated"),
     runRowAction: () => ({ kind: "refused" }),
     switchTo,
+    opener: null,
   });
 
   expect(switchTo).toHaveBeenCalledWith(CONTOSO);

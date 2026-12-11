@@ -47,6 +47,7 @@ import { SkillCallDomainService } from "@repo/core/modules/session/domain/servic
 import { GetAgentInstructionQueryHandler } from "@repo/core/modules/session/queries/get-agent-instruction/get-agent-instruction.query-handler";
 import { GetSessionScreenQueryHandler } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.query-handler";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
+import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
   DEFAULT_SESSION_EVENT_LOG_LIMITS,
   SESSION_EVENT_LOG_LIMITS,
@@ -133,6 +134,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SkillCallDomainService,
     FrictionSentenceDomainService,
     SessionPluginsService,
+    SessionEnvironmentService,
     SessionWriteService,
     SessionEventLogService,
     SessionStatusService,

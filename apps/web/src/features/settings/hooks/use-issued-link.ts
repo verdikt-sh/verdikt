@@ -2,7 +2,7 @@ import type { IssuedAccessLink } from "@repo/sdk";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { useRevokeAccessLink } from "~/api/server.mutations";
-import { notify } from "~/lib/notify";
+import { notifyFixedFailure } from "~/lib/notify";
 
 type IssuedLink = {
   keep: () => void;
@@ -28,9 +28,11 @@ export function useIssuedLink({
   const withdraw = (pending: Promise<IssuedAccessLink>): void => {
     pending.then(
       (link) =>
-        revoke.mutateAsync({ orgId, linkId: link.id }).catch(() => {
-          notify("ACCESS_LINK.NOT_REVOKED");
-        }),
+        revoke
+          .mutateAsync({ orgId, linkId: link.id })
+          .catch((error: unknown) => {
+            notifyFixedFailure(error, "ACCESS_LINK.NOT_REVOKED");
+          }),
       () => undefined,
     );
   };

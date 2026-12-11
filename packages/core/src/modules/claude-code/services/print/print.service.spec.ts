@@ -6,7 +6,7 @@ import {
 import { PrintService } from "@repo/core/modules/claude-code/services/print/print.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const INSTALLATION = { path: FAKE_CLAUDE_CODE.path, version: "2.4.1" };
 
@@ -15,6 +15,10 @@ const REQUEST = {
   system: "Write a title.",
   prompt: "Fix the login page",
   timeoutMs: 30_000,
+  queue: "title",
+  maxBytes: 4096,
+  isolated: false,
+  signal: null,
 };
 
 describe("PrintService", () => {
@@ -43,7 +47,7 @@ describe("PrintService", () => {
     await expect(prints.run(INSTALLATION, REQUEST)).resolves.toBeNull();
   });
 
-  it("runs one print at a time in the whole host, the next waiting for its turn", async () => {
+  it("runs one print at a time in its queue, the next waiting for its turn", async () => {
     const first = Promise.withResolvers<PrintAnswer>();
     port.answerPrints(first.promise);
 
@@ -66,6 +70,46 @@ describe("PrintService", () => {
       "Fix the login page",
       "Second",
     ]);
+  });
+
+  it("lets a print of another queue run while one is running", async () => {
+    port.answerPrints(Promise.withResolvers<PrintAnswer>().promise);
+    void prints.run(INSTALLATION, { ...REQUEST, queue: "report" });
+    await vi.waitFor(() => {
+      expect(port.asked).toHaveLength(1);
+    });
+    port.answerPrints({ kind: "answered", text: "Login fix" });
+
+    await expect(prints.run(INSTALLATION, REQUEST)).resolves.toBe("Login fix");
+  });
+
+  it("asks nothing for a print cancelled while it waited", async () => {
+    const first = Promise.withResolvers<PrintAnswer>();
+    port.answerPrints(first.promise);
+    const caller = new AbortController();
+    const one = prints.run(INSTALLATION, REQUEST);
+    const two = prints.run(INSTALLATION, {
+      ...REQUEST,
+      signal: caller.signal,
+    });
+
+    caller.abort();
+    first.resolve({ kind: "answered", text: "Login fix" });
+
+    await expect(one).resolves.toBe("Login fix");
+    await expect(two).resolves.toBeNull();
+    expect(port.asked).toHaveLength(1);
+  });
+
+  it("still asks for a plain print from a claude that refused an isolated one", async () => {
+    port.answerPrints({ kind: "unsupported" });
+    await prints.run(INSTALLATION, { ...REQUEST, isolated: true });
+    port.answerPrints({ kind: "answered", text: "Login fix" });
+
+    await expect(prints.run(INSTALLATION, REQUEST)).resolves.toBe("Login fix");
+    await expect(
+      prints.run(INSTALLATION, { ...REQUEST, isolated: true }),
+    ).resolves.toBeNull();
   });
 
   it("asks an installation that refused a flag nothing more, by path and version", async () => {

@@ -37,6 +37,14 @@ describe("SessionAggregate", () => {
     });
   });
 
+  it("gives its wording: its title, without its prompts", () => {
+    expect(session("Fix the login\nthen the logout").wording).toEqual({
+      id: "0190a3c2-7b1e-7c00-9000-000000000001",
+      taskId: "0190a3c2-7b1e-7c00-8000-000000000001",
+      title: "Fix the login",
+    });
+  });
+
   it("cuts its title at 120 characters", () => {
     expect(session("x".repeat(130)).title).toBe("x".repeat(120));
   });

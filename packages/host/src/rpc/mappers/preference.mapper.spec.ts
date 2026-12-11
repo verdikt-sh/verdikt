@@ -3,6 +3,7 @@ import type {
   FirstLaunch as CoreFirstLaunch,
   Model as CoreModel,
   PermissionMode as CorePermissionMode,
+  ReportWriter as CoreReportWriter,
   Theme as CoreTheme,
 } from "@repo/core/modules/preference/preference.service";
 import type { HostTheme } from "@repo/host/host-protocol";
@@ -15,6 +16,7 @@ import type {
   FirstLaunch,
   Model,
   PermissionMode,
+  ReportWriter,
   SetPreferenceInput,
   Theme,
 } from "@repo/sdk";
@@ -37,6 +39,10 @@ it("names the same models, efforts and permission modes in the contract and in c
   expectTypeOf<PermissionMode>().toEqualTypeOf<CorePermissionMode>();
 });
 
+it("names the same writers of a report in the contract and in core", () => {
+  expectTypeOf<ReportWriter>().toEqualTypeOf<CoreReportWriter>();
+});
+
 const ORGANISATION = "0193f5a0-7c1e-7a00-8000-000000000001";
 
 it("passes every preference through both ways", () => {
@@ -52,6 +58,9 @@ it("passes every preference through both ways", () => {
     notifyNeedsYou: false,
     notifyComments: true,
     notificationSound: false,
+    reportWriter: "as-is",
+    reportPostsWithGh: false,
+    reportAttachesActions: false,
     currentOrganisation: ORGANISATION,
   } as const;
 
@@ -69,6 +78,9 @@ it("passes every preference through both ways", () => {
     { name: "notifyNeedsYou", value: true },
     { name: "notifyComments", value: false },
     { name: "notificationSound", value: true },
+    { name: "reportWriter", value: "claude" },
+    { name: "reportPostsWithGh", value: true },
+    { name: "reportAttachesActions", value: true },
     { name: "currentOrganisation", value: ORGANISATION },
     { name: "currentOrganisation", value: null },
   ] satisfies SetPreferenceInput[]) {

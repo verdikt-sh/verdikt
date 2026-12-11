@@ -1,5 +1,9 @@
 import "~/app.css";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  MutationCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -8,11 +12,17 @@ import { NotFound } from "~/components/app-shell/not-found";
 import { RouteError } from "~/components/app-shell/route-error";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { NoHost } from "~/components/no-host";
+import { trackAction, trackScreen } from "~/lib/activity";
 import { hostAvailable, onHostReconnect } from "~/lib/host";
 import { retryUnlessExceptionCode } from "~/lib/retry";
 import { routeTree } from "~/routeTree.gen";
 
 const queryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    onMutate: (_variables, { options }) => {
+      trackAction(options.mutationKey);
+    },
+  }),
   defaultOptions: { queries: { retry: retryUnlessExceptionCode } },
 });
 
@@ -26,6 +36,10 @@ const router = createRouter({
   defaultStructuralSharing: true,
   defaultErrorComponent: RouteError,
   defaultNotFoundComponent: NotFound,
+});
+
+router.subscribe("onResolved", () => {
+  trackScreen(router.state.matches.at(-1)?.fullPath);
 });
 
 onHostReconnect(() => {

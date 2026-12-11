@@ -10,6 +10,7 @@ import { EXCEPTION_CODES as CORE_EXCEPTION_CODES } from "@repo/core/libs/excepti
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -72,6 +73,7 @@ describe("archiving a session over the host router", () => {
       sync: app.get(SyncService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
+      problemReports: app.get(ProblemReportService),
     });
     channel.port1.start();
     client = createORPCClient(new RPCLink({ port: channel.port1 }));

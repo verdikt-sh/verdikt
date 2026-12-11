@@ -3,7 +3,9 @@ import {
   AGENT_COMMAND_PATH,
   AGENT_COMMAND_SCRIPT_PATH,
   AGENT_PLUGIN_MANIFEST,
+  REPORT_ISSUE_SKILL_PATH,
 } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
+import { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/agent-skill.catalog";
 import { describe, expect, it } from "vitest";
 
 const files = new AgentPluginFilesMapper().filesOf({
@@ -12,17 +14,26 @@ const files = new AgentPluginFilesMapper().filesOf({
 });
 
 describe("AgentPluginFilesMapper", () => {
-  it("writes only the manifest and the verdikt command: no slash command, skill or hook that could hide one of the project's or the user's", () => {
+  it("writes only the manifest, the verdikt command and the skill that reports an issue: no slash command, other skill or hook that could hide one of the project's or the user's", () => {
     expect(files.map(({ path }) => path)).toEqual([
       AGENT_PLUGIN_MANIFEST,
       AGENT_COMMAND_PATH,
       AGENT_COMMAND_SCRIPT_PATH,
+      REPORT_ISSUE_SKILL_PATH,
     ]);
     expect(
       files.filter(({ path }) =>
         /^(?:commands|skills|hooks|agents)\//u.test(path),
       ),
-    ).toEqual([]);
+    ).toEqual([expect.objectContaining({ path: REPORT_ISSUE_SKILL_PATH })]);
+  });
+
+  it("writes the skill where Claude Code reads the skills of a plugin, as the catalog has it", () => {
+    expect(files.find(({ path }) => path.startsWith("skills/"))).toEqual({
+      path: "skills/report-verdikt-issue/SKILL.md",
+      content: REPORT_ISSUE_SKILL,
+      mode: 0o644,
+    });
   });
 
   it("runs the script of the plugin folder with the app's executable, each path quoted for the shell", () => {

@@ -208,6 +208,10 @@ const REQUEST = {
   system: "Write a title of at most six words.",
   prompt: "Fix the login page\nIt crashes on Safari",
   timeoutMs: 10_000,
+  queue: "title",
+  maxBytes: 4096,
+  isolated: false,
+  signal: null,
 };
 
 describe("NodeClaudeCodeAdapter's print, on real processes", () => {
@@ -320,10 +324,8 @@ describe("NodeClaudeCodeAdapter's print, on real processes", () => {
     });
 
     expect(await starts()).toEqual([
-      printArgs(REQUEST.model, REQUEST.system),
-      printArgs(REQUEST.model, REQUEST.system).filter(
-        (arg) => arg !== "--strict-mcp-config",
-      ),
+      printArgs(REQUEST),
+      printArgs(REQUEST).filter((arg) => arg !== "--strict-mcp-config"),
     ]);
   });
 
@@ -366,7 +368,7 @@ describe("NodeClaudeCodeAdapter's print, on real processes", () => {
     await nothingLeft();
   });
 
-  it("answers nothing once claude writes more than 4 KiB, without waiting for its time, and reaps it", async () => {
+  it("answers nothing once claude writes more than it may, without waiting for its time, and reaps it", async () => {
     const path = await claude(
       "/usr/bin/head -c 5000 /dev/zero | /usr/bin/tr '\\0' 'x'",
       "/bin/sleep 30",
@@ -378,5 +380,75 @@ describe("NodeClaudeCodeAdapter's print, on real processes", () => {
     expect(bed.logger.messages("warn")).toContain(
       "the claude print wrote too much output",
     );
+  });
+
+  it("answers a text as long as its request allows", async () => {
+    const path = await claude(
+      "/usr/bin/head -c 5000 /dev/zero | /usr/bin/tr '\\0' 'x'",
+    );
+
+    await expect(
+      adapter.printed(path, { ...REQUEST, maxBytes: 6000 }),
+    ).resolves.toEqual({ kind: "answered", text: "x".repeat(5000) });
+  });
+
+  it("gives an isolated print no tool, no settings, hook, plugin, skill nor MCP server of the user or the project, from /", async () => {
+    const path = await claude("printf 'Done'");
+
+    await expect(
+      adapter.printed(path, { ...REQUEST, isolated: true }),
+    ).resolves.toEqual({ kind: "answered", text: "Done" });
+
+    expect(await starts()).toEqual([
+      [
+        "-p",
+        "--model",
+        "haiku",
+        "--output-format",
+        "text",
+        "--no-session-persistence",
+        "--strict-mcp-config",
+        "--settings",
+        '{"disableAllHooks":true}',
+        "--tools",
+        "",
+        "--max-turns",
+        "1",
+        "--system-prompt",
+        "Write a title of at most six words.",
+        "--safe-mode",
+        "--setting-sources",
+        "user",
+      ],
+    ]);
+    expect(await readFile(join(root, "memory-off"), "utf8")).toBe("1");
+    expect(await readFile(join(root, "cwds"), "utf8")).toBe("/\n");
+  });
+
+  it("never opens an isolated print to the MCP servers an enterprise config imposes", async () => {
+    const path = await claude(`echo '${MANAGED_MCP}' >&2`, "exit 1");
+
+    await expect(
+      adapter.printed(path, { ...REQUEST, isolated: true }),
+    ).resolves.toBeNull();
+
+    expect(await starts()).toHaveLength(1);
+  });
+
+  it("kills a print cancelled while it runs, and starts none already cancelled", async () => {
+    const path = await claude("/bin/sleep 30");
+    const caller = new AbortController();
+    const request = { ...REQUEST, signal: caller.signal };
+    const printed = adapter.printed(path, request);
+    await vi.waitFor(async () => {
+      expect(await starts()).toHaveLength(1);
+    });
+
+    caller.abort();
+
+    await expect(printed).resolves.toBeNull();
+    await nothingLeft();
+    await expect(adapter.printed(path, request)).resolves.toBeNull();
+    expect(await starts()).toHaveLength(1);
   });
 });

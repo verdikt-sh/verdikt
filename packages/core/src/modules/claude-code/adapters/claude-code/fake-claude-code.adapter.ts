@@ -26,6 +26,7 @@ export class FakeClaudeCodeAdapter implements ClaudeCodePort {
   public readonly probed: string[] = [];
   public readonly asked: PrintRequest[] = [];
   private printAnswer: Promise<PrintAnswer> = Promise.resolve(null);
+  private readonly answersInTurn: Promise<PrintAnswer>[] = [];
   private readonly files: FakeClaudeCodeFile[];
   private readonly replaced = new Map<string, number>();
 
@@ -84,11 +85,22 @@ export class FakeClaudeCodeAdapter implements ClaudeCodePort {
       return Promise.resolve(null);
     }
     this.asked.push(request);
-    return this.printAnswer;
+    return this.answersInTurn.shift() ?? this.printAnswer;
   }
 
   public answerPrints(answer: PrintAnswer | Promise<PrintAnswer>): void {
     this.printAnswer = Promise.resolve(answer);
+  }
+
+  public answerPrintsInTurn(
+    ...texts: readonly (string | null | Promise<string | null>)[]
+  ): void {
+    this.answersInTurn.push(
+      ...texts.map(async (text): Promise<PrintAnswer> => {
+        const answered = await text;
+        return answered === null ? null : { kind: "answered", text: answered };
+      }),
+    );
   }
 
   private fileAt(path: string): FakeClaudeCodeFile | null {

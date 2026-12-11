@@ -69,10 +69,14 @@ vi.mock("~/lib/host", async () => {
   };
 });
 
-vi.mock("~/lib/notify", () => ({
-  notify: host.notify,
-  notifyWithAction: host.notifyWithAction,
-}));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return {
+    notify: host.notify,
+    notifyWithAction: host.notifyWithAction,
+    notifyFailure: failureNoticeOn(host.notify),
+  };
+});
 
 beforeEach(() => {
   host.openAccessLink.mockReset();

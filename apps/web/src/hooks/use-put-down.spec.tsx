@@ -26,9 +26,10 @@ vi.mock("~/lib/host", async () =>
   }),
 );
 
-vi.mock("~/lib/notify", () => ({
-  notify: host.notify,
-}));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return { notify: host.notify, notifyFailure: failureNoticeOn(host.notify) };
+});
 
 const PICKED = "0190a4c0-0000-7000-8000-000000000001";
 const OTHER = "0190a4c0-0000-7000-8000-000000000002";

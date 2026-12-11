@@ -89,6 +89,7 @@ export interface GitPort {
   version(executable: string): Promise<string | null>;
   findRepository(input: FindRepositoryInput): Promise<GitRepository | null>;
   userName(input: GitRepositoryInput): Promise<string | null>;
+  remoteUrls(input: GitRepositoryInput): Promise<string[]>;
   originUrl(input: GitRepositoryInput): Promise<string | null>;
   defaultBase(input: GitRepositoryInput): Promise<string | null>;
   branches(input: GitRepositoryInput): Promise<string[]>;

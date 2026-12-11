@@ -38,6 +38,7 @@ import type { SpaceChoices } from "~/features/command-menu/lib/switch-source";
 import { useShownSpace, useShowSpace } from "~/hooks/use-current-organisation";
 import { useDocumentCopy } from "~/hooks/use-document-copy";
 import { useRunRowAction } from "~/hooks/use-row-actions";
+import { trackCommand } from "~/lib/activity";
 import { type DocLink, type DocLinkTarget, parseDocUrl } from "~/lib/doc-link";
 import { describeMenu } from "~/lib/open-in-menu";
 import { type Place, recentPlaces } from "~/lib/recent-places";
@@ -183,7 +184,8 @@ export function CommandMenu({
     onSearch,
     onFieldFocus,
     onChoose: (item: MenuItem) => {
-      chosen.current = item.run({ go, runRowAction, switchTo });
+      trackCommand(item.id);
+      chosen.current = item.run({ go, runRowAction, switchTo, opener });
       onOpenChange(false);
     },
   };

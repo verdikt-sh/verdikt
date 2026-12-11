@@ -3,14 +3,19 @@ import {
   postMessagePortMessage,
   type SupportedMessagePort,
 } from "@orpc/client/message-port";
-import { onError, ORPCError } from "@orpc/server";
+import { ErrorEvent, ORPCError } from "@orpc/server";
 import { StandardRPCHandler } from "@orpc/server/standard";
 import { createServerPeerHandleRequestFn } from "@orpc/server/standard-peer";
 import { type EncodedMessage, ServerPeer } from "@orpc/standard-server-peer";
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import type { HostContext, HostRouter } from "@repo/host/rpc/host.router";
 import { isTerminalPortFrame } from "@repo/sdk/electron-bridge";
-import { isExceptionCode } from "@repo/sdk/exception-codes";
+import {
+  isExceptionCode,
+  isStream,
+  REQUEST_ID_HEADER,
+  streamRethrowing,
+} from "@repo/sdk/exception-codes";
 
 export type ServerPort = SupportedMessagePort & {
   start(): void;
@@ -21,6 +26,26 @@ export type TerminalPortListener = (
   terminalId: string,
   port: ServerPort,
 ) => void;
+
+export interface RpcFailure {
+  readonly error: unknown;
+  readonly procedure: string | null;
+  readonly requestId: string | null;
+}
+
+const SAFE_REQUEST_ID = /^[\w-]{1,64}$/u;
+
+function procedureOf(url: URL): string {
+  return url.pathname.split("/").filter(Boolean).join(".");
+}
+
+function requestIdOf(
+  header: string | readonly string[] | undefined,
+): string | null {
+  return typeof header === "string" && SAFE_REQUEST_ID.test(header)
+    ? header
+    : null;
+}
 
 type RawListener = (data: unknown, ports: readonly unknown[]) => void;
 
@@ -85,22 +110,24 @@ function onRawMessage(port: ServerPort, listener: RawListener): void {
 }
 
 function originalOf(error: unknown): unknown {
-  return error instanceof ORPCError && error.cause instanceof ExceptionBase
-    ? error.cause
-    : error;
+  const told = error instanceof ErrorEvent ? error.cause : error;
+  return told instanceof ORPCError && told.cause instanceof ExceptionBase
+    ? told.cause
+    : told;
 }
 
-async function exposeExceptionCode<T>(options: {
-  next: () => Promise<T>;
-}): Promise<T> {
-  try {
-    return await options.next();
-  } catch (error) {
-    if (error instanceof ExceptionBase && isExceptionCode(error.code)) {
-      throw new ORPCError(error.code, { cause: error });
-    }
-    throw error;
+function rethrowWithCode(error: unknown): never {
+  if (error instanceof ExceptionBase && isExceptionCode(error.code)) {
+    throw new ORPCError(error.code, { cause: error });
   }
+  throw error;
+}
+
+async function exposeExceptionCode(options: {
+  next: () => Promise<unknown>;
+}): Promise<unknown> {
+  const output = await options.next().catch(rethrowWithCode);
+  return isStream(output) ? streamRethrowing(output, rethrowWithCode) : output;
 }
 
 export class HostRpcServer {
@@ -109,13 +136,37 @@ export class HostRpcServer {
 
   public constructor(
     router: HostRouter,
-    private readonly onFailure: (error: unknown) => void,
+    private readonly onFailure: (failure: RpcFailure) => void,
   ) {
     this.handler = new StandardRPCHandler(router, {
       interceptors: [
-        onError((error) => {
-          onFailure(originalOf(error));
-        }),
+        async (call) => {
+          const { request } = call;
+          const report = (error: unknown): never => {
+            onFailure({
+              error: originalOf(error),
+              procedure: procedureOf(request.url),
+              requestId: requestIdOf(request.headers[REQUEST_ID_HEADER]),
+            });
+            throw error;
+          };
+          const result = await call.next().catch(report);
+          const body = result.response?.body;
+          return result.matched && isStream(body)
+            ? {
+                ...result,
+                response: {
+                  ...result.response,
+                  body: streamRethrowing(body, (error) => {
+                    if (request.signal?.aborted === true) {
+                      throw error;
+                    }
+                    return report(error);
+                  }),
+                },
+              }
+            : result;
+        },
       ],
       clientInterceptors: [exposeExceptionCode],
     });
@@ -138,15 +189,21 @@ export class HostRpcServer {
         return;
       }
       if (!isEncodedMessage(data)) {
-        this.onFailure(new TypeError("an rpc frame is not text or bytes"));
+        this.reportFrame(new TypeError("an rpc frame is not text or bytes"));
         return;
       }
-      peer.message(data, handleRequest).catch(this.onFailure);
+      peer.message(data, handleRequest).catch((error: unknown) => {
+        this.reportFrame(error);
+      });
     });
     onMessagePortClose(port, () => {
       peer.close();
     });
     port.start();
+  }
+
+  private reportFrame(error: unknown): void {
+    this.onFailure({ error, procedure: null, requestId: null });
   }
 
   private receiveTerminalPort(
@@ -155,7 +212,7 @@ export class HostRpcServer {
   ): void {
     const [port] = ports;
     if (!isServerPort(port) || this.terminalPorts === null) {
-      this.onFailure(new Error("a terminal port frame came without a port"));
+      this.reportFrame(new Error("a terminal port frame came without a port"));
       if (isServerPort(port)) {
         port.close();
       }

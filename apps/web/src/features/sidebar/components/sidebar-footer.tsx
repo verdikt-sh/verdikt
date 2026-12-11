@@ -1,7 +1,13 @@
-import { HardDrive } from "lucide-react";
-import type { ReactNode } from "react";
+import { Flag, HardDrive } from "lucide-react";
+import type { FocusEvent, ReactNode } from "react";
 
 import { OrganisationTile } from "~/components/organisation-tile";
+import { Button } from "~/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip";
 import { UploadingSpinner } from "~/components/uploading-spinner";
 import {
   type MenuOrganisation,
@@ -9,13 +15,14 @@ import {
 } from "~/features/sidebar/components/organisation-menu";
 import { cn } from "~/lib/cn";
 import { formatPercent } from "~/lib/format";
+import { REPORT_BUTTON_ID } from "~/lib/problem-report-ask";
 import { SYNC_STATUS_LABELS } from "~/lib/sync-status-labels";
 
 export type SidebarFooterStatus =
   | { state: "uploading"; percent: number }
   | { state: "syncing" | "synced" | "offline" | "paused" };
 
-type SidebarFooterProps =
+type SidebarFooterProps = { onReport: (anchor: DOMRect) => void } & (
   | { mode: "solo"; action?: ReactNode }
   | {
       mode: "connected";
@@ -23,7 +30,8 @@ type SidebarFooterProps =
       personalUnread: boolean;
       shown: ShownOrganisation | null;
       onSwitch: (space: string | null) => void;
-    };
+    }
+);
 
 type ShownOrganisation = {
   orgId: string;
@@ -33,13 +41,13 @@ type ShownOrganisation = {
 };
 
 const FOOTER_CLASS =
-  "flex h-11 shrink-0 items-center gap-2 border-t border-sidebar-border px-3";
+  "flex h-11 shrink-0 items-center gap-1 border-t border-sidebar-border pr-1.5 pl-3";
 
 export function SidebarFooter(props: SidebarFooterProps) {
   if (props.mode === "solo") {
     return (
       <footer className={FOOTER_CLASS}>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <HardDrive
             aria-hidden="true"
             className="size-3.5 shrink-0 text-muted-foreground"
@@ -47,6 +55,7 @@ export function SidebarFooter(props: SidebarFooterProps) {
           <span className="truncate text-note-muted">Only copy is local</span>
           {props.action}
         </div>
+        <ReportButton onReport={props.onReport} />
       </footer>
     );
   }
@@ -87,8 +96,37 @@ export function SidebarFooter(props: SidebarFooterProps) {
           </>
         )}
       </OrganisationMenu>
+      <ReportButton onReport={props.onReport} />
     </footer>
   );
+}
+
+function ReportButton({ onReport }: Pick<SidebarFooterProps, "onReport">) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild onFocus={keepTooltipClosed}>
+        <Button
+          id={REPORT_BUTTON_ID}
+          variant="ghost-muted"
+          size="icon-sm"
+          className="shrink-0"
+          aria-label="Report a problem"
+          onClick={(event) => {
+            onReport(event.currentTarget.getBoundingClientRect());
+          }}
+        >
+          <Flag aria-hidden="true" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>Report a problem</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function keepTooltipClosed(event: FocusEvent): void {
+  if (event.relatedTarget === null) {
+    event.preventDefault();
+  }
 }
 
 function SyncStatusNote({ status }: { status: SidebarFooterStatus }) {

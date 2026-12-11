@@ -42,7 +42,7 @@ const host = vi.hoisted(() => ({
 }));
 
 const notices = vi.hoisted(() => ({
-  refused: vi.fn<(retry?: () => void) => void>(),
+  refused: vi.fn<(error: unknown, retry?: () => void) => void>(),
   notify: vi.fn<(code: string) => void>(),
   dismissible: vi.fn<(code: string) => () => void>(),
   undoable:
@@ -78,12 +78,16 @@ vi.mock("~/lib/host", async () => {
   };
 });
 
-vi.mock("~/lib/notify", () => ({
-  notifySaveRefused: notices.refused,
-  notify: notices.notify,
-  notifyUndoable: notices.undoable,
-  notifyDismissible: notices.dismissible,
-}));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return {
+    notifySaveRefused: notices.refused,
+    notify: notices.notify,
+    notifyUndoable: notices.undoable,
+    notifyDismissible: notices.dismissible,
+    notifyFailure: failureNoticeOn(notices.notify),
+  };
+});
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const KEY = `${TASK_ID}\nplan.md`;
@@ -297,7 +301,7 @@ it("offers to send a refused reply again", async () => {
 
   host.reply.mockReturnValue(new Promise(() => undefined));
   act(() => {
-    notices.refused.mock.lastCall?.[0]?.();
+    notices.refused.mock.lastCall?.[1]?.();
   });
   await waitFor(() => {
     expect(host.reply).toHaveBeenCalledTimes(2);

@@ -1,5 +1,9 @@
 import type { Logger } from "@repo/logging/logger";
-import { type Shortcut, SHORTCUTS } from "@repo/sdk/electron-bridge";
+import {
+  type ProblemReportAsk,
+  type Shortcut,
+  SHORTCUTS,
+} from "@repo/sdk/electron-bridge";
 import { app, Menu, type MenuItemConstructorOptions, shell } from "electron";
 
 import { openExternally } from "./security.js";
@@ -41,7 +45,10 @@ function windowMenu(isMac: boolean): MenuItemConstructorOptions {
   };
 }
 
-export function buildAppMenu(logger: Logger): Menu {
+export function buildAppMenu(
+  logger: Logger,
+  onProblemReport: (ask: ProblemReportAsk) => void,
+): Menu {
   const isMac = process.platform === "darwin";
   const template: MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: "appMenu" as const }] : []),
@@ -75,6 +82,19 @@ export function buildAppMenu(logger: Logger): Menu {
           label: "Show Logs",
           click: () => {
             void showLogs(logger);
+          },
+        },
+        { type: "separator" },
+        {
+          label: "Report a problem…",
+          click: () => {
+            onProblemReport("report");
+          },
+        },
+        {
+          label: "Copy diagnostics",
+          click: () => {
+            onProblemReport("copy-diagnostics");
           },
         },
       ],

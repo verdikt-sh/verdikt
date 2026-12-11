@@ -127,7 +127,10 @@ vi.mock("~/lib/host", async () => {
   };
 });
 
-vi.mock("~/lib/notify", () => ({ notify: host.notify }));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return { notify: host.notify, notifyFailure: failureNoticeOn(host.notify) };
+});
 
 beforeEach(() => {
   host.get.mockReset();

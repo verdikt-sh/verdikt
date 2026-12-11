@@ -45,6 +45,9 @@ describe("GetPreferencesQueryHandler", () => {
       notifyNeedsYou: true,
       notifyComments: true,
       notificationSound: true,
+      reportWriter: "claude",
+      reportPostsWithGh: true,
+      reportAttachesActions: true,
       currentOrganisation: null,
     });
   });
@@ -62,6 +65,9 @@ describe("GetPreferencesQueryHandler", () => {
     await preferences.set("notifyNeedsYou", false);
     await preferences.set("notifyComments", false);
     await preferences.set("notificationSound", false);
+    await preferences.set("reportWriter", "as-is");
+    await preferences.set("reportPostsWithGh", false);
+    await preferences.set("reportAttachesActions", false);
 
     await expect(
       module.get(QueryBus).execute(new GetPreferencesQuery()),
@@ -77,6 +83,9 @@ describe("GetPreferencesQueryHandler", () => {
       notifyNeedsYou: false,
       notifyComments: false,
       notificationSound: false,
+      reportWriter: "as-is",
+      reportPostsWithGh: false,
+      reportAttachesActions: false,
       currentOrganisation: null,
     });
   });

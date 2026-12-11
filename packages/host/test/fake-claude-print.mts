@@ -10,11 +10,20 @@ type Scenario = {
 
 type TitleScenario = { title: string | null; titleDelayMs: number };
 
+type ReportScenario = {
+  writing: string | null;
+  comparing: string | null;
+  reportDelayMs: number;
+};
+
 type Request = { requestId: string; subtype: string };
+
+const WRITING = "<words>";
+const COMPARING = "<report>";
 
 const UNSUPPORTED = "Unsupported control request subtype";
 
-type ReadScenario = Partial<Scenario & TitleScenario>;
+type ReadScenario = Partial<Scenario & TitleScenario & ReportScenario>;
 
 function readScenario(file: string | null): ReadScenario | null {
   if (file === null) {
@@ -49,11 +58,40 @@ function record(line: Record<string, unknown>): void {
   }
 }
 
-async function answerTitle(scenario: TitleScenario): Promise<never> {
+async function answerReport(
+  prompt: string,
+  read: ReadScenario | null,
+): Promise<never> {
+  record({
+    kind: "report",
+    args: process.argv.slice(2),
+    cwd: process.cwd(),
+    prompt,
+    pid: process.pid,
+  });
+  const answer = prompt.startsWith(WRITING) ? read?.writing : read?.comparing;
+  await new Promise((resolve) => setTimeout(resolve, read?.reportDelayMs ?? 0));
+  if (typeof answer !== "string") {
+    process.exit(1);
+  }
+  process.stdout.write(`${answer}\n`);
+  process.exit(0);
+}
+
+async function answerPrint(read: ReadScenario | null): Promise<never> {
   let prompt = "";
   for await (const chunk of process.stdin) {
     prompt += String(chunk);
   }
+  return prompt.startsWith(WRITING) || prompt.startsWith(COMPARING)
+    ? answerReport(prompt, read)
+    : answerTitle(prompt, titleScenarioOf(read));
+}
+
+async function answerTitle(
+  prompt: string,
+  scenario: TitleScenario,
+): Promise<never> {
   record({
     kind: "title",
     args: process.argv.slice(2),
@@ -136,7 +174,7 @@ const scenarioFile = process.env.FAKE_CLAUDE_PRINT ?? null;
 const read = readScenario(scenarioFile === "" ? null : scenarioFile);
 
 if (!process.argv.includes("stream-json")) {
-  await answerTitle(titleScenarioOf(read));
+  await answerPrint(read);
 }
 
 record({ kind: "probe", args: process.argv.slice(2), cwd: process.cwd() });

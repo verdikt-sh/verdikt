@@ -1,5 +1,4 @@
 import type { CommentAuthor, CommentThread } from "@repo/sdk";
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useEffect, useRef, useState } from "react";
 
 import { useCommentReads } from "~/api/comment-reads.mutations";
@@ -20,10 +19,10 @@ import {
 import { useNow } from "~/hooks/use-now";
 import { neighbourOf, threadsOfPassage } from "~/lib/comment-threads";
 import {
-  notify,
   notifyDismissible,
   notifySaveRefused,
   notifyUndoable,
+  notifyFailure,
 } from "~/lib/notify";
 
 export type CommentWrites = ReturnType<typeof useCommentWrites>;
@@ -73,7 +72,7 @@ function useOpenedThreadRead(
 }
 
 function refuse(error: unknown): void {
-  notify(exceptionCodeOf(error) ?? "UNEXPECTED");
+  notifyFailure(error, "UNEXPECTED");
 }
 
 export function useThreadCard({
@@ -105,8 +104,8 @@ export function useThreadCard({
     author: CommentAuthor;
   }): void => {
     writes.reply(reply, {
-      onError: () => {
-        notifySaveRefused(() => {
+      onError: (error) => {
+        notifySaveRefused(error, () => {
           send(reply);
         });
       },

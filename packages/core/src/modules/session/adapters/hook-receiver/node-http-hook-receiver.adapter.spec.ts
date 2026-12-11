@@ -45,6 +45,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
         onReport: (report) => {
           reports.push(report);
         },
+        onDiagnostics: () => Promise.resolve("all is well"),
         onFriction: (arrival) => {
           frictions.push(arrival);
           if (arrival.text === "flood") {
@@ -281,6 +282,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
     const again = await receiver.listen({
       onReport: () => undefined,
       onFriction: () => ({ accepted: true, refusal: null }),
+      onDiagnostics: () => Promise.resolve(null),
     });
     expect(again).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u);
   });

@@ -49,11 +49,16 @@ const host = vi.hoisted(() => ({
   restoreSession: vi.fn<(input: RestoreSessionInput) => Promise<unknown>>(),
 }));
 
-vi.mock("~/lib/notify", () => ({
-  notify: host.notify,
-  notifyRetryable: host.notifyRetryable,
-  notifyUndoable: host.notifyUndoable,
-}));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return {
+    notify: host.notify,
+    notifyRetryable: host.notifyRetryable,
+    notifyUndoable: host.notifyUndoable,
+    notifyFailure: failureNoticeOn(host.notify),
+    notifyFixedFailure: (_error: unknown, code: string) => host.notify(code),
+  };
+});
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
@@ -256,6 +261,7 @@ it("puts the task back where it was and says the task could not be archived when
     expect(host.notifyRetryable).toHaveBeenCalledTimes(1);
   });
   expect(host.notifyRetryable).toHaveBeenCalledWith("TASK.NOT_ARCHIVED", {
+    error: expect.any(Error),
     detail: "rate-limiting · try again in a moment.",
     onRetry: expect.any(Function),
   });
@@ -272,6 +278,7 @@ it("gives the host's reason when its refusal carries a known code", async () => 
 
   await vi.waitFor(() => {
     expect(host.notifyRetryable).toHaveBeenCalledWith("TASK.NOT_ARCHIVED", {
+      error: expect.any(Error),
       detail:
         "The disk is full, so Verdikt could not save. Free some space, then try again.",
       onRetry: expect.any(Function),
@@ -551,6 +558,7 @@ describe("a session", () => {
       expect(host.notifyRetryable).toHaveBeenCalledTimes(1);
     });
     expect(host.notifyRetryable).toHaveBeenCalledWith("SESSION.NOT_ARCHIVED", {
+      error: expect.any(Error),
       detail: "Implement the middleware · try again in a moment.",
       onRetry: expect.any(Function),
     });
@@ -570,6 +578,7 @@ describe("a session", () => {
       expect(host.notifyRetryable).toHaveBeenCalledWith(
         "SESSION.NOT_ARCHIVED",
         {
+          error: expect.any(Error),
           detail: "This session's task is archived. Restore the task first.",
           onRetry: expect.any(Function),
         },

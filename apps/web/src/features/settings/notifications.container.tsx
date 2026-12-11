@@ -1,5 +1,3 @@
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
-
 import {
   useOpenNotificationSettings,
   useSendTestNotification,
@@ -10,11 +8,11 @@ import { usePreferences } from "~/api/preference.queries";
 import { Page, PageHeader, PageSection } from "~/components/app-shell/page";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
-import { NotificationSwitchRow } from "~/features/settings/components/notification-switch-row";
 import { NotificationsBlockedNotice } from "~/features/settings/components/notifications-blocked-notice";
+import { SwitchRow } from "~/features/settings/components/switch-row";
 import { hostPlatform } from "~/lib/host";
 import { NOTIFICATION_KIND_ICONS } from "~/lib/notification-kind";
-import { notify, notifySaveRefused } from "~/lib/notify";
+import { notifyFailure, notifySaveRefused } from "~/lib/notify";
 
 const KIND_ROWS = [
   {
@@ -61,8 +59,8 @@ const SYSTEM_COPY: Record<string, SystemCopy> = {
   },
 };
 
-function notifyFailure(error: unknown): void {
-  notify(exceptionCodeOf(error) ?? "UNEXPECTED");
+function notifyRefusal(error: unknown): void {
+  notifyFailure(error, "UNEXPECTED");
 }
 
 export function NotificationsContainer({
@@ -74,8 +72,8 @@ export function NotificationsContainer({
   const preferences = usePreferences();
   const permission = useNotificationPermission();
   const savePreference = useSavePreference(notifySaveRefused);
-  const sendTest = useSendTestNotification(notifyFailure);
-  const openSystemSettings = useOpenNotificationSettings(notifyFailure);
+  const sendTest = useSendTestNotification(notifyRefusal);
+  const openSystemSettings = useOpenNotificationSettings(notifyRefusal);
 
   if (preferences.data === undefined) {
     return null;
@@ -102,7 +100,7 @@ export function NotificationsContainer({
         <PageSection title="Notify me when">
           <Card size="list">
             {KIND_ROWS.map((row) => (
-              <NotificationSwitchRow
+              <SwitchRow
                 key={row.name}
                 title={row.title}
                 description={row.description}
@@ -117,7 +115,7 @@ export function NotificationsContainer({
         </PageSection>
         <PageSection title="Sound">
           <Card size="list">
-            <NotificationSwitchRow
+            <SwitchRow
               title="Play a sound"
               description={system.sound}
               checked={preferences.data.notificationSound}

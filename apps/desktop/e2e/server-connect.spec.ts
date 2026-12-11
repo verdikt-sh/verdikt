@@ -195,6 +195,9 @@ for (const theme of ["light", "dark"] as const) {
         await expect(
           sidebar(page).getByRole("button", { name: "Board" }),
         ).toHaveCount(0);
+        await expect(
+          foot.getByRole("button", { name: "Report a problem" }),
+        ).toBeVisible();
         await expect(foot).toHaveCSS("height", "44px");
         await expect(foot.getByText("Northwind")).toHaveCSS(
           "font-size",

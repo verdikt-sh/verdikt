@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
-import { fakeClaudeTitles } from "./fake-claude-models.js";
+import { fakeClaudePrints } from "./fake-claude-models.js";
 import { withApp } from "./launch-app.js";
 import { sessionRow } from "./session-screen.js";
 import { showTaskView } from "./session-status-screen.js";
@@ -94,6 +94,6 @@ test("a session renamed before its short title comes keeps the title the user ga
       await expect(sessionRow(page, "Safari login")).toBeVisible();
       await expect(sessionRow(page, SHORT)).toHaveCount(0);
     },
-    { env: fakeClaudeTitles({ title: SHORT, titleDelayMs: 5000 }) },
+    { env: fakeClaudePrints({ title: SHORT, titleDelayMs: 5000 }) },
   );
 });

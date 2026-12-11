@@ -1,3 +1,8 @@
+import { DynamicLink, ORPCError } from "@orpc/client";
+import type { ClientLink } from "@orpc/client";
+
+import { createUuidV7 } from "./uuid-v7.js";
+
 export const EXCEPTION_CODES = [
   "GENERIC.ARGUMENT_INVALID",
   "GENERIC.ARGUMENT_NOT_PROVIDED",
@@ -62,6 +67,9 @@ export const EXCEPTION_CODES = [
   "FLOW.NOT_FOUND",
   "TASK.NOT_PERSONAL",
   "TASK.ORGANISATION_NOT_CONNECTED",
+  "PROBLEM_REPORT.NOT_SENT",
+  "PROBLEM_REPORT.SEARCH_FAILED",
+  "PROBLEM_REPORT.GH_NOT_SIGNED_IN",
 ] as const;
 
 export type ExceptionCode = (typeof EXCEPTION_CODES)[number];
@@ -70,4 +78,121 @@ const exceptionCodes: ReadonlySet<unknown> = new Set(EXCEPTION_CODES);
 
 export function isExceptionCode(code: unknown): code is ExceptionCode {
   return exceptionCodes.has(code);
+}
+
+export function exceptionCodeOf(error: unknown): ExceptionCode | null {
+  if (!(error instanceof ORPCError)) {
+    return null;
+  }
+  const code: unknown = error.code;
+  return isExceptionCode(code) ? code : null;
+}
+
+export class HostUnavailableError extends Error {
+  public constructor() {
+    super("the Verdikt host is not running");
+    this.name = "HostUnavailableError";
+  }
+}
+
+export function isHostUnavailable(error: unknown): boolean {
+  return error instanceof HostUnavailableError;
+}
+
+export class HostConnectionLostError extends Error {
+  public constructor(options?: ErrorOptions) {
+    super("the Verdikt host stopped before it answered", options);
+    this.name = "HostConnectionLostError";
+  }
+}
+
+export function isHostConnectionLost(error: unknown): boolean {
+  return error instanceof HostConnectionLostError;
+}
+
+export const REQUEST_ID_HEADER = "x-request-id";
+
+export interface FailedRequest {
+  readonly requestId: string;
+  readonly procedure: string;
+  readonly sessionId: string | null;
+}
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu;
+
+const failedRequests = new WeakMap<object, FailedRequest>();
+
+export function failedRequestOf(error: unknown): FailedRequest | null {
+  return typeof error === "object" && error !== null
+    ? (failedRequests.get(error) ?? null)
+    : null;
+}
+
+export function isStream(value: unknown): value is AsyncIterator<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof Reflect.get(value, "next") === "function" &&
+    typeof Reflect.get(value, Symbol.asyncIterator) === "function"
+  );
+}
+
+export function streamRethrowing(
+  stream: AsyncIterator<unknown>,
+  rethrow: (error: unknown) => never,
+): AsyncIterableIterator<unknown> {
+  const ending: AsyncIterableIterator<unknown> = {
+    next: async () => stream.next().catch(rethrow),
+    return: async (value?: unknown) =>
+      (await stream.return?.(value)) ?? { done: true, value },
+    [Symbol.asyncIterator]: () => ending,
+  };
+  return ending;
+}
+
+function sessionIdIn(input: unknown): string | null {
+  if (typeof input !== "object" || input === null) {
+    return null;
+  }
+  const sessionId: unknown = Reflect.get(input, "sessionId");
+  return typeof sessionId === "string" && UUID.test(sessionId)
+    ? sessionId
+    : null;
+}
+
+export function tracingRequests(
+  currentLink: () => Promise<ClientLink<object>>,
+): ClientLink<object> {
+  const link = new DynamicLink<object>(currentLink);
+  return {
+    call: async (path, input, options) => {
+      const requestId = createUuidV7();
+      const rethrow = (error: unknown): never => {
+        if (typeof error === "object" && error !== null) {
+          failedRequests.set(error, {
+            requestId,
+            procedure: path.join("."),
+            sessionId: sessionIdIn(input),
+          });
+        }
+        throw error;
+      };
+      const output = await link
+        .call(path, input, {
+          ...options,
+          context: { ...options.context, [REQUEST_ID_HEADER]: requestId },
+        })
+        .catch(rethrow);
+      return isStream(output) ? streamRethrowing(output, rethrow) : output;
+    },
+  };
+}
+
+export function requestIdHeaders(options: {
+  readonly context: object;
+}): Record<string, string> {
+  const requestId: unknown = Reflect.get(options.context, REQUEST_ID_HEADER);
+  return typeof requestId === "string"
+    ? { [REQUEST_ID_HEADER]: requestId }
+    : {};
 }

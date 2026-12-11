@@ -177,6 +177,8 @@ function textVariant(scale: DialogScale, size: DialogSize): DialogTextVariant {
   return size === "default" ? scale : size;
 }
 
+const OVER_A_DIALOG = "[data-sonner-toaster], [data-slot=popover-content]";
+
 function DialogContent({
   className,
   children,
@@ -187,6 +189,7 @@ function DialogContent({
   returnFocusTo,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
@@ -202,6 +205,15 @@ function DialogContent({
         data-slot="dialog-content"
         data-size={size}
         className={cn(dialogContentVariants({ layout, size }), className)}
+        onInteractOutside={(event) => {
+          onInteractOutside?.(event);
+          if (
+            event.target instanceof Element &&
+            event.target.closest(OVER_A_DIALOG) !== null
+          ) {
+            event.preventDefault();
+          }
+        }}
         onOpenAutoFocus={(event) => {
           onOpenAutoFocus?.(event);
           const target = initialFocus?.current;

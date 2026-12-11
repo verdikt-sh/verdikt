@@ -45,5 +45,5 @@ body:
     attributes:
       label: Written by you
       options:
-        - label: I wrote this issue myself, in my own words.
+        - label: I wrote this issue myself, or sent it from Verdikt after reading it.
           required: true

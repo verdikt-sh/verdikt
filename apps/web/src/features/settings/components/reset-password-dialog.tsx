@@ -24,7 +24,7 @@ import { useIssuedLink } from "~/features/settings/hooks/use-issued-link";
 import { useConfirm } from "~/hooks/use-confirm";
 import { theirDevicesAre } from "~/lib/device-count";
 import { type MessageValues, messageOf } from "~/lib/messages";
-import { notify } from "~/lib/notify";
+import { notifyFailure } from "~/lib/notify";
 
 type ResetPasswordDialogProps = {
   orgId: string;
@@ -71,7 +71,7 @@ export function ResetPasswordDialog({
     reset.mutateAsync({ orgId, memberId: member.id }).then(
       () =>
         navigator.clipboard.writeText(link.url).then(onCopied, () => {
-          notify("ACCESS_LINK.NOT_COPIED");
+          notifyFailure(null, "ACCESS_LINK.NOT_COPIED");
         }),
       (error: unknown) => {
         release();

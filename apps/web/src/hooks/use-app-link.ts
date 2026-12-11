@@ -1,12 +1,11 @@
 import type { AppLink } from "@repo/sdk/electron-bridge";
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useEffect, useEffectEvent } from "react";
 
 import { useOpenDocLink } from "~/hooks/use-open-doc-link";
 import { useOpenJoin } from "~/hooks/use-open-join";
 import { useOpenNotificationTarget } from "~/hooks/use-open-notification-target";
 import { onAppLink } from "~/lib/host";
-import { notify } from "~/lib/notify";
+import { notifyFailure } from "~/lib/notify";
 
 export function useAppLink(): void {
   const openJoin = useOpenJoin();
@@ -22,7 +21,7 @@ export function useAppLink(): void {
       return;
     }
     openJoin(link).catch((error: unknown) => {
-      notify(exceptionCodeOf(error) ?? "UNEXPECTED");
+      notifyFailure(error, "UNEXPECTED");
     });
   });
   useEffect(

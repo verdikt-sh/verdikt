@@ -90,7 +90,10 @@ vi.mock("~/lib/host", async () => {
   return { orpc: createTanstackQueryUtils(client as never) };
 });
 
-vi.mock("~/lib/notify", () => ({ notify: host.notify }));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return { notify: host.notify, notifyFailure: failureNoticeOn(host.notify) };
+});
 
 const TASK_ID = "0192f0a1-7c3e-7b2a-9c1d-3e4f5a6b7c8d";
 const PLAN = ".verdikt/tasks/speed-up/plan v2.md";

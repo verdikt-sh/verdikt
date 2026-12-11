@@ -1,8 +1,6 @@
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
-
 import { useSavePreference } from "~/api/preference.mutations";
 import { useAddRepo } from "~/api/repo.mutations";
-import { notify, notifySaveRefused } from "~/lib/notify";
+import { notifySaveRefused, notifyFailure } from "~/lib/notify";
 
 export function useAddRepository(): () => void {
   const addRepo = useAddRepo();
@@ -15,7 +13,7 @@ export function useAddRepository(): () => void {
         }
       },
       onError: (error) => {
-        notify(exceptionCodeOf(error) ?? "REPO.NOT_ADDED");
+        notifyFailure(error, "REPO.NOT_ADDED");
       },
     });
   };

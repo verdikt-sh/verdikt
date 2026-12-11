@@ -1,12 +1,11 @@
 import type { FlowDetail } from "@repo/sdk";
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { ArrowUpRight, SquareArrowOutUpRight } from "lucide-react";
 
 import { useOpenFlow } from "~/api/flow.mutations";
 import { PageHeader } from "~/components/app-shell/page";
 import { Button } from "~/components/ui/button";
 import { useDefaultEditorName } from "~/hooks/use-open-path";
-import { notify } from "~/lib/notify";
+import { notifyFailure } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
 
 function EditOnGitHub({ editUrl }: { editUrl: string }) {
@@ -37,7 +36,7 @@ function OpenInEditor({ id }: { id: string }) {
           { id },
           {
             onError: (error) => {
-              notify(exceptionCodeOf(error) ?? "UNEXPECTED", { name });
+              notifyFailure(error, { code: "UNEXPECTED", values: { name } });
             },
           },
         );

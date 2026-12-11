@@ -31,7 +31,6 @@ import {
 import {
   PRINT_END_GRACE_MS,
   PRINT_ENV,
-  PRINT_OUTPUT_LIMIT_BYTES,
   PRINT_OWNER,
   printArgs,
   UNKNOWN_OPTION,
@@ -54,7 +53,8 @@ interface PrintRun {
 
 interface PrintReading {
   take: (piece: OutputPiece) => void;
-  overflowed: Promise<PrintOutcome>;
+  drop: () => void;
+  dropped: Promise<PrintOutcome>;
   atExit: (exit: Awaited<Dialogue["exited"]>) => PrintOutcome;
 }
 
@@ -160,10 +160,17 @@ export class NodeClaudeCodeAdapter implements ClaudeCodePort {
     executable: string,
     request: PrintRequest,
   ): Promise<PrintAnswer> {
-    const args = printArgs(request.model, request.system);
+    if (request.signal?.aborted === true) {
+      return null;
+    }
+    const args = printArgs(request);
     const first = await this.print(executable, { args, request });
     if (first !== "managed-mcp") {
       return first;
+    }
+    if (request.isolated) {
+      this.logger.warn("an enterprise MCP config refuses the isolated print");
+      return null;
     }
     const second = await this.print(executable, {
       args: args.filter((arg) => arg !== STRICT_MCP_FLAG),
@@ -176,7 +183,7 @@ export class NodeClaudeCodeAdapter implements ClaudeCodePort {
     executable: string,
     { args, request }: PrintRun,
   ): Promise<PrintOutcome> {
-    const reading = this.printReading();
+    const reading = this.printReading(request.maxBytes);
     let dialogue: Dialogue;
     try {
       dialogue = await this.processes.openDialogue({
@@ -192,32 +199,45 @@ export class NodeClaudeCodeAdapter implements ClaudeCodePort {
       this.logger.warn("the claude print could not start", { err: error });
       return null;
     }
+    const stop = (): void => {
+      reading.drop();
+      void this.processes.reap(dialogue.id);
+    };
+    if (request.signal?.aborted === true) {
+      stop();
+      return null;
+    }
+    request.signal?.addEventListener("abort", stop, { once: true });
     dialogue.write(request.prompt);
     dialogue.end();
     const outcome = await Promise.race([
-      reading.overflowed,
+      reading.dropped,
       dialogue.exited.then(reading.atExit),
     ]);
+    request.signal?.removeEventListener("abort", stop);
     this.close(dialogue, PRINT_END_GRACE_MS);
     return outcome;
   }
 
-  private printReading(): PrintReading {
+  private printReading(maxBytes: number): PrintReading {
     const decoders = { out: new TextDecoder(), err: new TextDecoder() };
-    const overflowed = Promise.withResolvers<PrintOutcome>();
+    const dropped = Promise.withResolvers<PrintOutcome>();
     const read = { bytes: 0, out: "", seen: "", done: false };
+    const drop = (): void => {
+      read.done = true;
+      dropped.resolve(null);
+    };
     const take = (piece: OutputPiece): void => {
       if (read.done) {
         return;
       }
       read.bytes += piece.bytes.length;
-      if (read.bytes > PRINT_OUTPUT_LIMIT_BYTES) {
-        read.done = true;
+      if (read.bytes > maxBytes) {
+        drop();
         this.logger.warn("the claude print wrote too much output", {
           bytes: read.bytes,
-          limit: PRINT_OUTPUT_LIMIT_BYTES,
+          limit: maxBytes,
         });
-        overflowed.resolve(null);
         return;
       }
       const text = decoders[piece.stream].decode(piece.bytes, {
@@ -250,7 +270,7 @@ export class NodeClaudeCodeAdapter implements ClaudeCodePort {
       });
       return null;
     };
-    return { take, overflowed: overflowed.promise, atExit };
+    return { take, drop, dropped: dropped.promise, atExit };
   }
 
   private async probe(

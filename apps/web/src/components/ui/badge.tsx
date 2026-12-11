@@ -26,6 +26,8 @@ const badgeVariants = cva(
           "h-auto rounded-md border-warning/25 bg-warning/8 px-1.5 py-0.5 text-warning",
         source:
           "h-auto max-w-sm gap-1.5 rounded-md bg-muted px-1.5 py-0.5 text-foreground",
+        yours: "h-auto rounded-md border-success/40 px-1.5 py-0.5 text-success",
+        generated: "h-auto rounded-md border-brand/40 px-1.5 py-0.5 text-brand",
         unread:
           "h-4 min-w-4 rounded-full bg-brand px-1 py-0 font-semibold text-brand-foreground tabular-nums",
       },
@@ -43,6 +45,8 @@ const TEXT_ROLES: Partial<Record<BadgeVariant, string>> = {
   tag: "text-tag",
   file: "text-tag",
   caution: "text-tag",
+  yours: "text-tag",
+  generated: "text-tag",
   source: "text-tag",
   unread: "text-label",
 };

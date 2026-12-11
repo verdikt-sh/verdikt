@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   SYSTEM_PORT,
   type SystemMachine,
+  type SystemOwner,
   type SystemPort,
 } from "@repo/core/modules/system/adapters/system/system.port";
 
@@ -24,6 +25,10 @@ export class SystemService {
 
   public machine(): SystemMachine {
     return this.system.describeMachine();
+  }
+
+  public owner(): Promise<SystemOwner> {
+    return this.system.describeOwner();
   }
 
   public bootMs(): number | null {

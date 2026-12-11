@@ -19,6 +19,7 @@ import {
 } from "../../../scripts/test-env/isolated-env.mts";
 import { attachAppEvidence } from "./failure-evidence.js";
 import { fakeClaudeEnv, installFakeClaude } from "./fake-claude.js";
+import { putFakeGhFirst } from "./fake-gh.js";
 import { shadowLinuxApps } from "./fake-open.js";
 import { killProcessGroup, recordLaunch } from "./launched-processes.js";
 import { annotateMachineLoad } from "./machine-load.js";
@@ -87,6 +88,7 @@ function appEnv(
   }
   Object.assign(env, options.env);
   shadowLinuxApps(dirname(userData), env);
+  putFakeGhFirst(userData, env);
   return env;
 }
 

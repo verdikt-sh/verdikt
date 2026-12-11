@@ -1,0 +1,18 @@
+export const LOG_DETAILS: ReadonlySet<string> = new Set([
+  "code",
+  "exitCode",
+  "errorCode",
+  "signal",
+  "status",
+  "attempt",
+  "attempts",
+  "generation",
+  "count",
+  "bytes",
+  "ms",
+  "delayMs",
+  "uptimeMs",
+  "deadlineMs",
+  "silentMs",
+  "wallMs",
+]);

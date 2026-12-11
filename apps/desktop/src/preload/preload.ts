@@ -11,6 +11,8 @@ import {
   HOST_PORT_REQUEST,
   HOST_RESTART_REQUEST,
   NOTIFICATION_MESSAGE,
+  PROBLEM_REPORT_MESSAGE,
+  PROBLEM_REPORT_REQUEST,
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
@@ -47,6 +49,8 @@ window.addEventListener("message", (event: MessageEvent) => {
     ipcRenderer.send(HOST_RESTART_REQUEST);
   } else if (type === APP_LINK_REQUEST) {
     ipcRenderer.send(APP_LINK_REQUEST);
+  } else if (type === PROBLEM_REPORT_REQUEST) {
+    ipcRenderer.send(PROBLEM_REPORT_REQUEST);
   } else if (type === QUIT_ANSWER_MESSAGE) {
     ipcRenderer.send(QUIT_ANSWER_MESSAGE, Reflect.get(data, "answer"));
   } else if (type === TYPING_READY_MESSAGE) {
@@ -76,6 +80,10 @@ ipcRenderer.on(NOTIFICATION_MESSAGE, (_event, notification: unknown) => {
 
 ipcRenderer.on(APP_LINK_MESSAGE, (_event, link: unknown) => {
   window.postMessage({ type: APP_LINK_MESSAGE, link }, "*");
+});
+
+ipcRenderer.on(PROBLEM_REPORT_MESSAGE, (_event, ask: unknown) => {
+  window.postMessage({ type: PROBLEM_REPORT_MESSAGE, ask }, "*");
 });
 
 ipcRenderer.on(QUIT_REQUEST_MESSAGE, (_event, subject: unknown) => {

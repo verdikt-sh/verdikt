@@ -440,6 +440,29 @@ describe.each([
     ).resolves.toBeNull();
   });
 
+  it("reads the URL of every remote, and none when the repository has none", async () => {
+    const cloned = await repository({
+      originUrl: "git@github.com:verdikt-sh/verdikt.git",
+    });
+    const local = await world.repository({ userName: null, origin: false });
+
+    await expect(
+      world.port.remoteUrls({ git: world.git, root: cloned }),
+    ).resolves.toEqual(["git@github.com:verdikt-sh/verdikt.git"]);
+    await expect(
+      world.port.remoteUrls({ git: world.git, root: local }),
+    ).resolves.toEqual([]);
+  });
+
+  it("refuses to tell the remotes it could not read", async () => {
+    await repository();
+    const plain = await world.plainFolder();
+
+    await expect(
+      world.port.remoteUrls({ git: world.git, root: plain }),
+    ).rejects.toThrow("git could not read the remotes");
+  });
+
   it("reads the commit HEAD points at, and null in a plain folder", async () => {
     const root = await repository();
     const plain = await world.plainFolder();

@@ -13,6 +13,7 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { CommandMenuContainer } from "~/features/command-menu/command-menu.container";
 import { HostConnectionContainer } from "~/features/host/host-connection.container";
 import { NotificationBannersContainer } from "~/features/notifications/notification-banners.container";
+import { ProblemReportContainer } from "~/features/problem-report/problem-report.container";
 import { ServerCompatibilityContainer } from "~/features/server/server-compatibility.container";
 import { QuitConfirmContainer } from "~/features/session-status/quit-confirm.container";
 import { SessionStatusContainer } from "~/features/session-status/session-status.container";
@@ -58,6 +59,7 @@ function RootLayout() {
         <ToasterMount />
         <ShortcutsContainer />
         <CommandMenuContainer />
+        <ProblemReportContainer />
         <ServerCompatibilityContainer />
         <SyncStatusContainer />
         <NotificationBannersContainer />

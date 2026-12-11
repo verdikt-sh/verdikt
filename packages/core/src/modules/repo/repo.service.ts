@@ -43,6 +43,11 @@ export class RepoService {
     return url === null ? null : this.remotes.of(url);
   }
 
+  public async remotesOf({ root }: Pick<RepoView, "root">): Promise<string[]> {
+    const urls = await this.git.remoteUrls(root);
+    return urls.map((url) => this.remotes.of(url) ?? url);
+  }
+
   public async gitHubFileUrlOf({
     root,
     path,

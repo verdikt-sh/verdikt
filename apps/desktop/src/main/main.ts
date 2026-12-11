@@ -42,6 +42,7 @@ import { applyLaunchOverrides } from "./launch-overrides.js";
 import { startLogging } from "./logger.js";
 import { createMainWindow, showWindow } from "./main-window.js";
 import { Notifier } from "./notifier.js";
+import { ProblemReportBroker } from "./problem-report-broker.js";
 import { PtyChannel, runsPtyProcess } from "./pty-channel.js";
 import { QuitBroker } from "./quit-broker.js";
 import { captureRendererLogs } from "./renderer-log.js";
@@ -195,6 +196,7 @@ function start(): void {
       ),
       [HOST_ENV.version]: app.getVersion(),
       [HOST_ENV.channel]: channel.name,
+      [HOST_ENV.logsDir]: app.getPath("logs"),
       [HOST_ENV.agentCommandExecutable]: process.execPath,
       [HOST_ENV.shellEnvironment]: shellEnvironmentMode({
         requested: process.env[HOST_ENV.shellEnvironment],
@@ -252,6 +254,10 @@ function start(): void {
     logger,
     isTrustedOrigin: isRendererOrigin,
   });
+  const problemReports = new ProblemReportBroker({
+    logger,
+    isTrustedOrigin: isRendererOrigin,
+  });
 
   let mainWindow: BrowserWindow | null = null;
   let stopping = false;
@@ -280,6 +286,7 @@ function start(): void {
     reloadAfterCrash(window.webContents, { logger, now: Date.now });
     shortcuts.attach(window.webContents);
     deepLinks.attach(window.webContents);
+    problemReports.attach(window.webContents);
     quits.attach(window.webContents);
     relayFullScreen(window);
     askBeforeClose(window, {
@@ -456,6 +463,7 @@ function start(): void {
     timing("app-ready");
     broker.listen();
     deepLinks.listen();
+    problemReports.listen();
     shortcuts.listen();
     quits.listen();
     supervisor.start();
@@ -467,7 +475,12 @@ function start(): void {
     hardenSession(session.defaultSession, () => rendererSource);
     await themeRestored;
     openMainWindow();
-    Menu.setApplicationMenu(buildAppMenu(logger));
+    Menu.setApplicationMenu(
+      buildAppMenu(logger, (ask) => {
+        revealMainWindow();
+        problemReports.offer(ask);
+      }),
+    );
     logger.info("renderer source", {
       kind: rendererSource.kind,
       url: rendererSource.url,

@@ -262,8 +262,8 @@ function TaskTitle({
         renameTask.mutate(
           { taskId: task.id, title },
           {
-            onError: () => {
-              notifySaveRefused();
+            onError: (error) => {
+              notifySaveRefused(error);
             },
           },
         );

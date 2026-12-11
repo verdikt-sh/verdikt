@@ -54,6 +54,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - [Friction](./packages/core/src/modules/friction/GLOSSARY.md): business; what agents report slowed them down, kept on this device with the task, repository and organisation it came from, and sent to the server of that organisation.
 - [Secret store](./packages/core/src/modules/secret-store/GLOSSARY.md): technical; keeps a secret encrypted on this device.
 - [Config](./packages/core/src/modules/config/GLOSSARY.md): technical; the settings a side was started with.
+- [Problem report](./packages/core/src/modules/problem-report/GLOSSARY.md): business; what a user tells Verdikt's maintainers about something that went wrong, with the state of this device cleaned of what is private.
 - [Logging](./packages/core/src/modules/logging/GLOSSARY.md): technical; structured log lines with secrets redacted.
 - [Clock](./packages/core/src/modules/clock/GLOSSARY.md): technical; tells the modules of the core what time it is.
 
@@ -222,3 +223,13 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Task → Notification**: a **Notification** names the task of its session or comment through `TaskService.titleOf`.
 - **Team → Notification**: a comment on a **Member task** names it through `TeamService.titleOf`.
 - **Server → Notification**: a comment's **Notification** names its author from the **Member directory** of the organisation the comment came from, through `ServerService.memberNames(orgId)` (ADR-0105), and its target carries that organisation, so opening it shows that space first (ADR-0183).
+- **Session → Problem report**: the **Diagnostics** carry the name, time and status of the events of the session on screen through `SessionService.eventsOf`, and the names of the environment variables it was given through `SessionService.environmentNamesOf`; each title `SessionService.wordings` gives is a **Hidden value** (ADR-0195). The problem report module hands the session module, through `SessionService.answerDiagnosticsWith`, what the **Agent command** prints, and instructs Claude with the skill the **Agent plugin** carries (ADR-0196).
+- **Preference → Problem report**: whether the **Diagnostics** attach each **Recent action** is the preference `reportAttachesActions`, the only one this module reads, through `PreferenceService` (ADR-0196).
+- **System → Problem report**: the **Diagnostics** name the operating system and the kind of computer through `SystemService`, and hide what names the **System owner**: the home folder, the user name and the name of the device (ADR-0195).
+- **Server → Problem report**: the **Diagnostics** name the release of the connected server through `ServerService.releaseOf`, and hide each organisation, the email the user signed in with, the plugin repository, the members `ServerService.namesToHide` lists and the names `ServerService.namesOfDevice` gives the account and the device.
+- **Repo → Problem report**: the name, the folder and each remote (`RepoService.remotesOf`) of a repository is a **Hidden value**.
+- **Task → Problem report**: the title, the repository, the remote and the branch of a task, all from `TaskService.summaries`, are each a **Hidden value**.
+- **Worktree → Problem report**: the branch and the folder of each worktree are each a **Hidden value**, and the worktree of the session on screen is where the names of the project's variables are read.
+- **Claude Code → Problem report**: the **Diagnostics** name the version of the installation, and Claude writes a **Draft** through an isolated **Print**, both from `ClaudeCodeService` (ADR-0196).
+- **Process → Problem report**: the user's `gh`, which posts a report, is a dialogue started, recorded and reaped through `ProcessService` (ADR-0195).
+- **Shell environment → Problem report**: the **Diagnostics** name the agent environment's variables that concern Claude Code, Orca or Verdikt (`CLAUDE_`, `ORCA_` and `VERDIKT_`), without their values, when no session is on screen.

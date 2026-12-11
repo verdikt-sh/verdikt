@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/client";
-import { implement } from "@orpc/server";
+import { implement, os as procedures } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/message-port";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
@@ -13,6 +13,8 @@ import {
   HOST_PORT_REQUEST,
   HOST_RESTART_REQUEST,
   NOTIFICATION_MESSAGE,
+  PROBLEM_REPORT_MESSAGE,
+  PROBLEM_REPORT_REQUEST,
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
@@ -22,6 +24,7 @@ import type { AccessAppLink, DesktopBridge } from "./electron-bridge.js";
 import {
   connectElectronHost,
   exceptionCodeOf,
+  failedRequestOf,
   getDesktopBridge,
   HostConnectionLostError,
   HostUnavailableError,
@@ -33,6 +36,7 @@ import type {
   ElectronHostConnection,
   HostConnectionStatus,
 } from "./electron-client.js";
+import { REQUEST_ID_HEADER } from "./exception-codes.js";
 import { syncContract, systemContract, terminalContract } from "./index.js";
 import type { HostInfo, OpenAccessLinkInput } from "./index.js";
 
@@ -957,6 +961,111 @@ describe("ElectronHostConnection app links", () => {
     postAppLink(fake, JOIN, createFakeWindow().window);
 
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("ElectronHostConnection problem reports", () => {
+  it("asks the desktop app once, and hands the page what the menu asked for", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    const listener = vi.fn();
+    connection.onProblemReportAsk(listener);
+    connection.onProblemReportAsk(vi.fn());
+
+    for (const ask of ["copy-diagnostics", "report", "open", null]) {
+      const event = toMessageEvent({
+        source: fake.window,
+        data: { type: PROBLEM_REPORT_MESSAGE, ask },
+        ports: [],
+      });
+      for (const heard of fake.listeners) {
+        heard(event);
+      }
+    }
+
+    expect(fake.posted).toEqual([
+      { type: HOST_PORT_REQUEST },
+      { type: PROBLEM_REPORT_REQUEST },
+    ]);
+    expect(listener.mock.calls).toEqual([["copy-diagnostics"], ["report"]]);
+  });
+});
+
+describe("the request of a failed call", () => {
+  it("has the id and the procedure the host received", async () => {
+    const headers: unknown[] = [];
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    const { port1, port2 } = new MessageChannel();
+    const handler = new RPCHandler(
+      {
+        system: {
+          info: procedures.handler(() => {
+            throw new Error("boom");
+          }),
+        },
+      },
+      {
+        interceptors: [
+          async ({ request, next }) => {
+            headers.push(request.headers[REQUEST_ID_HEADER]);
+            return next();
+          },
+        ],
+      },
+    );
+    handler.upgrade(port2);
+    port2.start();
+    fake.deliver(port1);
+
+    const error: unknown = await connection.client.system
+      .info()
+      .catch((caught: unknown) => caught);
+
+    const request = failedRequestOf(error);
+    expect(request?.procedure).toBe("system.info");
+    expect(headers).toEqual([request?.requestId]);
+  });
+
+  it("has the id of the stream that broke after it started", async () => {
+    const headers: unknown[] = [];
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    const os = implement({ sync: { watchStatus: syncContract.watchStatus } });
+    const router = os.router({
+      sync: {
+        watchStatus: os.sync.watchStatus.handler(async function* () {
+          yield { status: { state: "solo" as const }, pulled: 0, next: 1 };
+          await Promise.reject(new Error("boom"));
+        }),
+      },
+    });
+    const served = servePort((port) => {
+      new RPCHandler(router, {
+        interceptors: [
+          async ({ request, next }) => {
+            headers.push(request.headers[REQUEST_ID_HEADER]);
+            return next();
+          },
+        ],
+      }).upgrade(port, { context: {} });
+    });
+    fake.deliver(served.port);
+    const stream = await connection.client.sync.watchStatus({ after: 0 });
+    await stream.next();
+
+    const error: unknown = await stream
+      .next()
+      .catch((caught: unknown) => caught);
+
+    const request = failedRequestOf(error);
+    expect(request?.procedure).toBe("sync.watchStatus");
+    expect(headers).toEqual([request?.requestId]);
+  });
+
+  it("is unknown for an error that came from no call", () => {
+    expect(failedRequestOf(new Error("local"))).toBeNull();
+    expect(failedRequestOf("text")).toBeNull();
   });
 });
 

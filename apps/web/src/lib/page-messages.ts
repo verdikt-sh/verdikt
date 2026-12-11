@@ -2,6 +2,10 @@ import { getDesktopBridge } from "@repo/sdk/electron-client";
 
 import { ARCHIVE_MESSAGES, type ArchiveCode } from "~/lib/archive-messages";
 import { DOC_LINK_MESSAGES, type DocLinkCode } from "~/lib/doc-link-messages";
+import {
+  PROBLEM_REPORT_MESSAGES,
+  type ProblemReportCode,
+} from "~/lib/problem-report-messages";
 import { READER_MESSAGES, type ReaderCode } from "~/lib/reader-messages";
 
 export type Message = { text: string; detail?: string; action?: string };
@@ -9,6 +13,7 @@ export type Message = { text: string; detail?: string; action?: string };
 export type PageCode =
   | ArchiveCode
   | ReaderCode
+  | ProblemReportCode
   | "HOST.STARTING_SLOWLY"
   | "HOST.RECONNECTING"
   | "HOST.RESTARTING"
@@ -456,4 +461,5 @@ export const PAGE_MESSAGES = {
   ...DOC_LINK_MESSAGES,
   ...ARCHIVE_MESSAGES,
   ...READER_MESSAGES,
+  ...PROBLEM_REPORT_MESSAGES,
 } as const satisfies Record<PageCode, Message>;

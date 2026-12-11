@@ -1,9 +1,8 @@
 import type { Task } from "@repo/sdk";
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
 import { usePutDownTask } from "~/api/team.mutations";
-import { notify } from "~/lib/notify";
+import { notifyFailure } from "~/lib/notify";
 
 export function usePutDown(): (task: Task) => void {
   const navigate = useNavigate();
@@ -26,7 +25,7 @@ export function usePutDown(): (task: Task) => void {
           }
         },
         onError: (error) => {
-          notify(exceptionCodeOf(error) ?? "UNEXPECTED");
+          notifyFailure(error, "UNEXPECTED");
         },
       },
     );
