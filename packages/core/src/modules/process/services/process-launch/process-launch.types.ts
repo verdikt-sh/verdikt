@@ -84,6 +84,7 @@ export interface RunInput {
   env: Record<string, string>;
   timeoutMs: number;
   maxBytes: number;
+  input?: Uint8Array;
   signal?: AbortSignal;
 }
 

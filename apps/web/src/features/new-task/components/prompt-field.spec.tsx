@@ -139,9 +139,22 @@ const FLOWS: MenuFlow[] = [
     description: "Plan, build, review.",
     stepCount: 3,
     launchable: true,
+    draft: false,
   },
-  { name: "pair", description: null, stepCount: 1, launchable: true },
-  { name: "broken", description: null, stepCount: 2, launchable: false },
+  {
+    name: "pair",
+    description: null,
+    stepCount: 1,
+    launchable: true,
+    draft: true,
+  },
+  {
+    name: "broken",
+    description: null,
+    stepCount: 2,
+    launchable: false,
+    draft: false,
+  },
 ];
 
 it("lists the launchable flows under Flows before the Skills, with their step count", () => {
@@ -162,6 +175,16 @@ it("lists the launchable flows under Flows before the Skills, with their step co
     screen.getByText("Plan, build, review. · 3 steps"),
   ).toBeInTheDocument();
   expect(screen.getByText("1 step")).toBeInTheDocument();
+});
+
+it("marks a flow only the working tree has as a local draft in the menu", () => {
+  const { prompt } = open(SKILLS, FLOWS);
+
+  type(prompt, "/pa");
+
+  expect(screen.getByRole("option", { name: /^\/pair/u })).toHaveTextContent(
+    "/pairLocal draft1 step",
+  );
 });
 
 it("inserts the highlighted flow's token with Enter", () => {

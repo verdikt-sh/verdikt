@@ -175,6 +175,7 @@ export class ProcessService
           cwd: launch.cwd,
           env: { ...env, [PROCESS_MARKER]: id },
           maxBytes,
+          ...(launch.input === undefined ? {} : { input: launch.input }),
         }),
       ),
     );

@@ -1,0 +1,170 @@
+import { constants } from "node:fs";
+import { access, stat } from "node:fs/promises";
+import { isAbsolute, join } from "node:path";
+
+import {
+  succeeded,
+  text,
+} from "@repo/core/modules/git/adapters/git/git-output.mapper";
+import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import type {
+  ProcessService,
+  RunOutput,
+} from "@repo/core/modules/process/process.service";
+import type { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+
+export interface GitExecutableOptions {
+  processes: Pick<ProcessService, "run">;
+  shell: Pick<ShellEnvironmentService, "agentEnvironment" | "whenUsable">;
+  logger: Pick<LoggerPort, "warn">;
+  needsDeveloperTools: boolean;
+}
+
+export interface GitInternalOptions {
+  timeoutMs?: number;
+  maxBytes?: number;
+  overrides?: string[];
+  input?: Uint8Array;
+}
+
+export const READ_TIMEOUT_MS = 10_000;
+export const MAX_BYTES = 1024 * 1024;
+const XCODE_SELECT = "/usr/bin/xcode-select";
+
+const INTERNAL_CONFIG = [
+  "-c",
+  "core.hooksPath=/dev/null",
+  "-c",
+  "core.fsmonitor=false",
+  "-c",
+  "safe.bareRepository=explicit",
+  "-c",
+  "protocol.allow=never",
+];
+
+const INTERNAL_ENV = {
+  GIT_TERMINAL_PROMPT: "0",
+  GIT_OPTIONAL_LOCKS: "0",
+  LC_ALL: "C",
+};
+
+async function isRunnableFile(path: string): Promise<boolean> {
+  try {
+    const [found] = await Promise.all([
+      stat(path),
+      access(path, constants.X_OK),
+    ]);
+    return found.isFile();
+  } catch {
+    return false;
+  }
+}
+
+export class GitExecutableClient {
+  public constructor(private readonly options: GitExecutableOptions) {}
+
+  public async locate(searchPath: string): Promise<string | null> {
+    const candidates = searchPath
+      .split(":")
+      .filter((folder) => isAbsolute(folder))
+      .map((folder) => join(folder, "git"));
+    const runnable = await Promise.all(candidates.map(isRunnableFile));
+    return candidates[runnable.indexOf(true)] ?? null;
+  }
+
+  public async developerToolsInstalled(): Promise<boolean> {
+    if (!this.options.needsDeveloperTools) {
+      return true;
+    }
+    const ran = await this.launched(
+      this.internal({ git: XCODE_SELECT, args: ["-p"], cwd: "/" }),
+    );
+    return ran !== null && succeeded(ran);
+  }
+
+  public async version(executable: string): Promise<string | null> {
+    const ran = await this.launched(
+      this.internal({ git: executable, args: ["version"], cwd: "/" }),
+    );
+    return ran !== null && succeeded(ran) ? text(ran.output) : null;
+  }
+
+  public async launched(
+    running: Promise<RunOutput>,
+  ): Promise<RunOutput | null> {
+    try {
+      return await running;
+    } catch (error) {
+      this.options.logger.warn("git could not be launched", { err: error });
+      return null;
+    }
+  }
+
+  public async internal(
+    invocation: GitReadInvocation,
+    options: GitInternalOptions = {},
+  ): Promise<RunOutput> {
+    await this.options.shell.whenUsable();
+    const inherited = this.options.shell.agentEnvironment({});
+    const env = Object.fromEntries(
+      Object.entries(inherited).filter(([name]) => !name.startsWith("GIT_")),
+    );
+    const config = invocation.git === XCODE_SELECT ? [] : INTERNAL_CONFIG;
+    return this.run({
+      invocation,
+      config: [...config, ...(options.overrides ?? [])],
+      env: { ...env, ...INTERNAL_ENV },
+      timeoutMs: options.timeoutMs ?? READ_TIMEOUT_MS,
+      maxBytes: options.maxBytes ?? MAX_BYTES,
+      ...(options.input === undefined ? {} : { input: options.input }),
+    });
+  }
+
+  public async user({
+    invocation,
+    timeoutMs,
+  }: {
+    invocation: GitReadInvocation;
+    timeoutMs: number;
+  }): Promise<RunOutput> {
+    await this.options.shell.whenUsable();
+    return this.run({
+      invocation,
+      config: [],
+      env: this.options.shell.agentEnvironment({
+        LANGUAGE: "C",
+        GIT_TERMINAL_PROMPT: "0",
+      }),
+      timeoutMs,
+      maxBytes: MAX_BYTES,
+    });
+  }
+
+  private async run({
+    invocation,
+    config,
+    env,
+    timeoutMs,
+    maxBytes,
+    input,
+  }: {
+    invocation: GitReadInvocation;
+    config: readonly string[];
+    env: Record<string, string>;
+    timeoutMs: number;
+    maxBytes: number;
+    input?: Uint8Array;
+  }): Promise<RunOutput> {
+    return this.options.processes.run({
+      owner: { kind: "git", id: invocation.args[0] ?? "git" },
+      command: invocation.git,
+      args: [...config, ...invocation.args],
+      cwd: invocation.cwd,
+      env,
+      timeoutMs,
+      maxBytes,
+      ...(input === undefined ? {} : { input }),
+    });
+  }
+}

@@ -10,6 +10,7 @@ export interface FlowSummaryResponseDto {
   stepCount: number;
   launchable: boolean;
   problem: string | null;
+  draft: boolean;
 }
 
 export interface ListFlowsResponseDto {

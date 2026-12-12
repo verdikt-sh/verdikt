@@ -155,12 +155,14 @@ function PromptFieldListHeader({
 function PromptFieldOption({
   label,
   description,
+  badge,
   selected,
   className,
   ...props
 }: Omit<React.ComponentProps<"div">, "children"> & {
   label: string;
   description: string | null;
+  badge?: React.ReactNode;
   selected: boolean;
 }) {
   const option = React.useRef<HTMLDivElement>(null);
@@ -185,6 +187,7 @@ function PromptFieldOption({
       {...props}
     >
       <span className="shrink-0 font-mono text-row">{label}</span>
+      {badge}
       {description === null ? null : (
         <span className="min-w-0 truncate text-note-muted">{description}</span>
       )}

@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 
+import { LocalDraftBadge } from "~/components/local-draft-badge";
 import { Kbd } from "~/components/ui/kbd";
 import {
   PromptFieldDropHint,
@@ -311,6 +312,9 @@ export function PromptField({
                 id={optionId(index)}
                 label={`${SKILL_PREFIX}${row.name}`}
                 description={descriptionOf(row)}
+                badge={
+                  row.kind === "flow" && row.draft ? <LocalDraftBadge /> : null
+                }
                 selected={index === active}
                 onMouseMove={(event) => {
                   if (event.movementX !== 0 || event.movementY !== 0) {

@@ -1,5 +1,9 @@
-import type { FlowDiskPort } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import type {
+  FlowDiskPort,
+  FlowText,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { flowFileOf } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
+import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
 import type { FlowFileExtension } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type { FlowFile } from "@repo/core/modules/flow/domain/flow/flow.types";
 
@@ -35,5 +39,10 @@ export class FakeFlowDiskAdapter implements FlowDiskPort {
         flowFileOf({ name, file }, text),
       ),
     );
+  }
+
+  public parsed({ file, text }: FlowText): FlowFile | null {
+    const name = new FlowFileNameVO({ file }).flowName();
+    return name === null ? null : flowFileOf({ name, file }, text);
   }
 }

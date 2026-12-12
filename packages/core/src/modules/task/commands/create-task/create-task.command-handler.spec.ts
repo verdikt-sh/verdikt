@@ -222,6 +222,14 @@ describe("CreateTaskCommandHandler", () => {
     );
   });
 
+  it("fetches origin of its repo once the worktree is made, so the next task and the flows start from what was pushed", async () => {
+    await create();
+
+    await vi.waitFor(() => {
+      expect(bed.git.fetchesOf(ROOT)).toBe(1);
+    });
+  });
+
   it("writes the prompt as it is in task.md, in the task folder, and hides that folder from git", async () => {
     await create();
 

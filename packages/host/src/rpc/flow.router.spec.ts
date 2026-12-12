@@ -28,6 +28,8 @@ const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
 const ADDED = "0190a3c2-7b1e-7c00-9000-000000000002";
 const ROOT = "/code/platform";
+const SHIP_TEXT =
+  "description: Research then implement\nsteps:\n  - skill: research\n  - skill: implement\n";
 const SILENT_KEYCHAIN = {
   encrypt: () => Promise.resolve(null),
   decrypt: () => Promise.resolve(null),
@@ -82,7 +84,7 @@ describe("the flow routes", () => {
     fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
       {
         name: "ship",
-        text: "description: Research then implement\nsteps:\n  - skill: research\n  - skill: implement\n",
+        text: SHIP_TEXT,
       },
     ]);
     fakeFlowDiskOf(app).put(`${FAKE_HOME}/.verdikt/flows`, [
@@ -108,6 +110,7 @@ describe("the flow routes", () => {
           stepCount: 2,
           launchable: true,
           problem: null,
+          draft: false,
         },
         {
           id: "personal::solo",
@@ -119,6 +122,7 @@ describe("the flow routes", () => {
           stepCount: 1,
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
+          draft: false,
         },
       ],
     });
@@ -279,10 +283,26 @@ describe("the flow routes", () => {
       originUrl: "git@github.com:northwind/platform.git",
       originHead: "origin/main",
     });
+    fakeTaskCreationOf(app).git.commitBase({
+      root: ROOT,
+      commit: "a1b2c3d4e5f60718",
+      tree: {
+        ".verdikt/flows/ship.yaml": SHIP_TEXT,
+        ".claude/skills/research/SKILL.md": "",
+        ".claude/skills/implement/SKILL.md": "",
+      },
+    });
     await expect(
       client.flow.get({ id: `project:${ROOT}:ship` }),
     ).resolves.toEqual(
       expect.objectContaining({
+        draft: false,
+        launchable: true,
+        source: {
+          kind: "base",
+          ref: "origin/main",
+          commit: "a1b2c3d4e5f60718",
+        },
         editUrl:
           "https://github.com/northwind/platform/blob/main/.verdikt/flows/ship.yaml",
       }),

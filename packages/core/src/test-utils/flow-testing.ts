@@ -25,6 +25,7 @@ import {
 } from "@repo/core/test-utils/task-creation-testing";
 
 export { FAKE_HOME } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
+export type { FakeTree } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 
 export const FLOW_BED_ROOT = "/code/platform";
 

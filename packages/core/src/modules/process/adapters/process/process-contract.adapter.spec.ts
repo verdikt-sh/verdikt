@@ -19,6 +19,10 @@ const FAILS_ON_STDERR = [
   "-e",
   "process.stdout.write('out'); process.stderr.write('fatal: no'); process.exit(3)",
 ];
+const ECHOES_ITS_INPUT = [
+  "-e",
+  "process.stdin.on('data', (bytes) => process.stdout.write('got ' + bytes));",
+];
 const ERRS_TOO_MUCH = ["-e", "process.stderr.write('e'.repeat(100000))"];
 const WRITES_IN_TURN = [
   "-e",
@@ -101,6 +105,10 @@ function createFakeAdapter(): Promise<FakeProcessAdapter> {
   adapter.answerRun(
     { command: process.execPath, args: FAILS_ON_STDERR },
     { code: 3, output: "out", stderr: "fatal: no" },
+  );
+  adapter.answerRun(
+    { command: process.execPath, args: ECHOES_ITS_INPUT },
+    { output: (input) => `got ${input}` },
   );
   adapter.answerRun(
     { command: process.execPath, args: ERRS_TOO_MUCH },
@@ -235,6 +243,24 @@ describe.each([
       stderr: new TextDecoder().decode(output.stderr),
       truncated: output.truncated,
     }).toEqual({ output: "out", stderr: "fatal: no", truncated: false });
+  });
+
+  it("hands its input to a process whose output it captures, then ends that input", async () => {
+    adapter = await create();
+
+    const child = await adapter.spawnCapturing({
+      command: process.execPath,
+      args: ECHOES_ITS_INPUT,
+      cwd: tmpdir(),
+      env: {},
+      maxBytes: 1024,
+      input: new TextEncoder().encode("abc"),
+    });
+    spawned.push(child.pid);
+
+    await expect(child.exited).resolves.toMatchObject({ code: 0 });
+    const output = await child.output;
+    expect(new TextDecoder().decode(output.output)).toBe("got abc");
   });
 
   it("keeps the first bytes of a stream past the cap, and says it cut it", async () => {

@@ -105,6 +105,7 @@ function rereadCatalog(queryClient: QueryClient): void {
     orpc.flow.groups.key(),
     orpc.flow.get.key(),
     orpc.flow.list.key(),
+    orpc.skill.list.key(),
   ]) {
     void queryClient.invalidateQueries({ queryKey });
   }

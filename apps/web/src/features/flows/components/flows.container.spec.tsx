@@ -77,6 +77,7 @@ const ORGANISATION_GROUP: FlowGroups["groups"][number] = {
       extension: ".yaml",
       launchable: true,
       problem: null,
+      draft: false,
     },
   ],
 };
@@ -93,6 +94,7 @@ const SHIP_ENTRY: FlowEntry = {
   extension: ".yaml",
   launchable: true,
   problem: null,
+  draft: false,
 };
 
 const GROUPS: FlowGroups = {
@@ -122,6 +124,7 @@ const GROUPS: FlowGroups = {
           extension: ".yaml",
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
+          draft: false,
         },
       ],
     },
@@ -138,6 +141,8 @@ const SHIP: FlowDetail = {
   stepCount: 2,
   launchable: true,
   problem: null,
+  draft: false,
+  source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   editUrl: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
@@ -174,6 +179,7 @@ const ORGANISATION_SHIP: FlowDetail = {
   level: "organisation",
   repoPath: null,
   stepCount: 1,
+  source: null,
   editUrl:
     "https://github.com/northwind/agent-skills/blob/HEAD/flows/ship.yaml",
   label: "northwind/agent-skills",
@@ -401,6 +407,49 @@ it("marks a flow written in a .yml file, and shows the flow problem of each flow
       "Line 3: unknown key stpes. Did you mean steps?",
     ),
   ).toHaveClass("text-destructive");
+});
+
+it("marks a flow only the working tree has as a local draft, in the list and on its page", async () => {
+  host.groups.mockResolvedValue({
+    groups: [
+      {
+        kind: "project",
+        repoPath: ROOT,
+        label: "platform",
+        path: ".verdikt/flows/",
+        flows: [{ ...SHIP_ENTRY, draft: true }],
+      },
+    ],
+  });
+  renderAt("/flows");
+
+  const platformRegion = await screen.findByRole("region", {
+    name: /^platform/u,
+  });
+  expect(within(platformRegion).getByRole("link")).toHaveTextContent(
+    "/shipLocal draft",
+  );
+});
+
+it("marks a local draft on its page", async () => {
+  host.get.mockResolvedValue({ ...SHIP, draft: true });
+  renderAt(detailOf(SHIP_ID));
+
+  await screen.findByRole("heading", { level: 1, name: "/ship" });
+  expect(screen.getByText("Local draft")).toBeInTheDocument();
+});
+
+it("says which base ref and commit a project flow was read from, or that it was read from the working tree", async () => {
+  renderAt(detailOf(SHIP_ID));
+
+  expect(await screen.findByText("origin/main · a1b2c3d")).toBeInTheDocument();
+});
+
+it("says a project flow was read from the working tree when the repo has no base ref", async () => {
+  host.get.mockResolvedValue({ ...SHIP, source: { kind: "working-tree" } });
+  renderAt(detailOf(SHIP_ID));
+
+  expect(await screen.findByText("working tree")).toBeInTheDocument();
 });
 
 it("shows the flow problem of a file the format refuses, with its file, line and excerpt, instead of its defaults and steps", async () => {

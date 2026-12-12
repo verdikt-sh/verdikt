@@ -27,6 +27,7 @@ export const flowSummarySchema = z.strictObject({
   stepCount: z.number().int().nonnegative(),
   launchable: z.boolean(),
   problem: z.string().nullable(),
+  draft: z.boolean(),
 });
 
 export const flowListSchema = z.strictObject({
@@ -122,8 +123,18 @@ export const flowProblemDetailSchema = z.strictObject({
   place: problemPlaceSchema.nullable(),
 });
 
+export const flowSourceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("base"),
+    ref: z.string(),
+    commit: z.string(),
+  }),
+  z.strictObject({ kind: z.literal("working-tree") }),
+]);
+
 export const flowDetailSchema = flowSummarySchema.extend({
   editUrl: z.url().nullable(),
+  source: flowSourceSchema.nullable(),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,
@@ -167,6 +178,7 @@ export type FlowIdInput = z.infer<typeof flowIdInputSchema>;
 export type FlowPermission = z.infer<typeof flowPermissionSchema>;
 export type FlowDefaults = z.infer<typeof flowDefaultsSchema>;
 export type FlowDetail = z.infer<typeof flowDetailSchema>;
+export type FlowSource = z.infer<typeof flowSourceSchema>;
 export type FlowDetailRead = z.infer<typeof flowDetailReadSchema>;
 export type FlowStep = z.infer<typeof flowStepSchema>;
 export type FlowFileExtension = z.infer<typeof flowFileExtensionSchema>;

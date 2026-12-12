@@ -13,7 +13,7 @@ export class ListFlowsQueryHandler implements IQueryHandler<ListFlowsQuery> {
   public async execute(query: ListFlowsQuery): Promise<ListFlowsResponseDto> {
     const flows = await this.flows.list(query.props.repoId);
     return {
-      flows: flows.map(({ ref, definition, problem }) => ({
+      flows: flows.map(({ ref, definition, problem, draft }) => ({
         id: `${ref.level}:${ref.repoPath ?? ""}:${ref.name}`,
         token: `/${ref.name}`,
         name: ref.name,
@@ -23,6 +23,7 @@ export class ListFlowsQueryHandler implements IQueryHandler<ListFlowsQuery> {
         stepCount: definition?.steps.length ?? 0,
         launchable: problem === null,
         problem: problem === null ? null : new FlowProblemVO(problem).summary(),
+        draft,
       })),
     };
   }

@@ -1,14 +1,21 @@
-import { constants } from "node:fs";
-import { access, stat } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 import { GitAddFailureClient } from "@repo/core/modules/git/adapters/git/git-add-failure.client";
+import {
+  GitExecutableClient,
+  MAX_BYTES,
+  READ_TIMEOUT_MS,
+} from "@repo/core/modules/git/adapters/git/git-executable.client";
 import {
   lines,
   succeeded,
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
-import { GitUncommittedClient } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
+import { GitTreeClient } from "@repo/core/modules/git/adapters/git/git-tree.client";
+import {
+  type GitReadInvocation,
+  GitUncommittedClient,
+} from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import {
   branchPlaceOf,
   entriesOf,
@@ -19,6 +26,7 @@ import type {
   AddWorktreeInput,
   FindRepositoryInput,
   GitBranchInput,
+  GitBaseRef,
   GitBranchPlace,
   GitFailure,
   GitLockInput,
@@ -27,16 +35,15 @@ import type {
   GitRemoveInput,
   GitRepository,
   GitRepositoryInput,
+  GitTreeFile,
+  GitTreeFilesInput,
   GitUncommitted,
   GitUncommittedInput,
   GitWorktreeEntry,
   GitWorktreePathInput,
 } from "@repo/core/modules/git/adapters/git/git.port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
-import type {
-  ProcessService,
-  RunOutput,
-} from "@repo/core/modules/process/process.service";
+import type { ProcessService } from "@repo/core/modules/process/process.service";
 import type { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 export interface CliGitAdapterOptions {
@@ -46,65 +53,27 @@ export interface CliGitAdapterOptions {
   needsDeveloperTools: boolean;
 }
 
-interface Invocation {
-  git: string;
-  args: string[];
-  cwd: string;
-}
-
-interface InternalOptions {
-  timeoutMs?: number;
-  maxBytes?: number;
-  overrides?: string[];
-}
-
 type Filters = string[] | "timed-out" | null;
 
-const READ_TIMEOUT_MS = 10_000;
 const ADD_TIMEOUT_MS = 120_000;
+const FETCH_TIMEOUT_MS = 60_000;
 const REMOVE_TIMEOUT_MS = 300_000;
 const NO_MATCH_EXIT = 1;
-const MAX_BYTES = 1024 * 1024;
 const LIST_MAX_BYTES = 16 * MAX_BYTES;
-const XCODE_SELECT = "/usr/bin/xcode-select";
-
-const INTERNAL_CONFIG = [
-  "-c",
-  "core.hooksPath=/dev/null",
-  "-c",
-  "core.fsmonitor=false",
-  "-c",
-  "safe.bareRepository=explicit",
-  "-c",
-  "protocol.allow=never",
-];
-
-const INTERNAL_ENV = {
-  GIT_TERMINAL_PROMPT: "0",
-  GIT_OPTIONAL_LOCKS: "0",
-  LC_ALL: "C",
-};
 
 const decoder = new TextDecoder();
-
-async function isRunnableFile(path: string): Promise<boolean> {
-  try {
-    const [found] = await Promise.all([
-      stat(path),
-      access(path, constants.X_OK),
-    ]);
-    return found.isFile();
-  } catch {
-    return false;
-  }
-}
 
 export class CliGitAdapter implements GitPort {
   private readonly failures: GitAddFailureClient;
 
   private readonly changes: GitUncommittedClient;
 
+  private readonly trees: GitTreeClient;
+
+  private readonly executable: GitExecutableClient;
+
   public constructor(private readonly options: CliGitAdapterOptions) {
+    this.executable = new GitExecutableClient(options);
     this.failures = new GitAddFailureClient({
       reads: {
         findRepository: (input) => this.findRepository(input),
@@ -116,41 +85,34 @@ export class CliGitAdapter implements GitPort {
     });
     this.changes = new GitUncommittedClient({
       filters: (invocation, timeoutMs) => this.filtersOf(invocation, timeoutMs),
-      read: (invocation, read) => this.internal(invocation, read),
+      read: (invocation, read) => this.executable.internal(invocation, read),
+    });
+    this.trees = new GitTreeClient({
+      read: (invocation, read) =>
+        this.executable.internal(invocation, {
+          ...read,
+          maxBytes: LIST_MAX_BYTES,
+        }),
     });
   }
 
-  public async locate(searchPath: string): Promise<string | null> {
-    const candidates = searchPath
-      .split(":")
-      .filter((folder) => isAbsolute(folder))
-      .map((folder) => join(folder, "git"));
-    const runnable = await Promise.all(candidates.map(isRunnableFile));
-    return candidates[runnable.indexOf(true)] ?? null;
+  public locate(searchPath: string): Promise<string | null> {
+    return this.executable.locate(searchPath);
   }
 
-  public async developerToolsInstalled(): Promise<boolean> {
-    if (!this.options.needsDeveloperTools) {
-      return true;
-    }
-    const ran = await this.launched(
-      this.internal({ git: XCODE_SELECT, args: ["-p"], cwd: "/" }),
-    );
-    return ran !== null && succeeded(ran);
+  public developerToolsInstalled(): Promise<boolean> {
+    return this.executable.developerToolsInstalled();
   }
 
-  public async version(executable: string): Promise<string | null> {
-    const ran = await this.launched(
-      this.internal({ git: executable, args: ["version"], cwd: "/" }),
-    );
-    return ran !== null && succeeded(ran) ? text(ran.output) : null;
+  public version(executable: string): Promise<string | null> {
+    return this.executable.version(executable);
   }
 
   public async findRepository({
     git,
     folder,
   }: FindRepositoryInput): Promise<GitRepository | null> {
-    const ran = await this.internal({
+    const ran = await this.executable.internal({
       git,
       args: [
         "rev-parse",
@@ -175,7 +137,7 @@ export class CliGitAdapter implements GitPort {
     git,
     root,
   }: GitRepositoryInput): Promise<string | null> {
-    const ran = await this.user({
+    const ran = await this.executable.user({
       invocation: { git, args: ["config", "--get", "user.name"], cwd: root },
       timeoutMs: READ_TIMEOUT_MS,
     });
@@ -190,7 +152,7 @@ export class CliGitAdapter implements GitPort {
     git,
     root,
   }: GitRepositoryInput): Promise<string | null> {
-    const ran = await this.internal({
+    const ran = await this.executable.internal({
       git,
       args: ["remote", "get-url", "origin"],
       cwd: root,
@@ -207,7 +169,7 @@ export class CliGitAdapter implements GitPort {
     root,
   }: GitRepositoryInput): Promise<string | null> {
     for (const ref of ["refs/remotes/origin/HEAD", "HEAD"]) {
-      const ran = await this.internal({
+      const ran = await this.executable.internal({
         git,
         args: ["symbolic-ref", "--quiet", "--short", ref],
         cwd: root,
@@ -220,7 +182,7 @@ export class CliGitAdapter implements GitPort {
   }
 
   public async branches({ git, root }: GitRepositoryInput): Promise<string[]> {
-    const ran = await this.internal({
+    const ran = await this.executable.internal({
       git,
       args: ["for-each-ref", "--format=%(refname:short)", "refs/heads"],
       cwd: root,
@@ -238,8 +200,8 @@ export class CliGitAdapter implements GitPort {
       lockReason,
       ...(input.force ? ["-f"] : []),
     ];
-    const ran = await this.launched(
-      this.user({
+    const ran = await this.executable.launched(
+      this.executable.user({
         invocation: {
           git,
           args: input.create
@@ -281,7 +243,7 @@ export class CliGitAdapter implements GitPort {
     git,
     root,
   }: GitRepositoryInput): Promise<GitWorktreeEntry[] | null> {
-    const ran = await this.internal(
+    const ran = await this.executable.internal(
       { git, args: ["worktree", "list", "--porcelain", "-z"], cwd: root },
       { maxBytes: LIST_MAX_BYTES },
     );
@@ -294,7 +256,7 @@ export class CliGitAdapter implements GitPort {
     path,
     reason,
   }: GitLockInput): Promise<boolean> {
-    const ran = await this.internal({
+    const ran = await this.executable.internal({
       git,
       args: ["worktree", "lock", "--reason", reason, path],
       cwd: root,
@@ -307,7 +269,7 @@ export class CliGitAdapter implements GitPort {
     root,
     path,
   }: GitWorktreePathInput): Promise<boolean> {
-    const ran = await this.internal({
+    const ran = await this.executable.internal({
       git,
       args: ["worktree", "unlock", path],
       cwd: root,
@@ -326,7 +288,7 @@ export class CliGitAdapter implements GitPort {
       args: ["worktree", "remove", ...(force ? ["--force"] : []), path],
       cwd: root,
     };
-    const ran = await this.internal(invocation, {
+    const ran = await this.executable.internal(invocation, {
       timeoutMs: REMOVE_TIMEOUT_MS,
       overrides: await this.filterOverrides(invocation),
     });
@@ -352,13 +314,17 @@ export class CliGitAdapter implements GitPort {
     root,
     branch,
   }: GitBranchInput): Promise<GitBranchPlace | null> {
-    const listed = await this.internal({ git, args: ["remote"], cwd: root });
+    const listed = await this.executable.internal({
+      git,
+      args: ["remote"],
+      cwd: root,
+    });
     const remotes = succeeded(listed) ? lines(listed) : null;
     const refs = [
       `refs/heads/${branch}`,
       ...(remotes ?? []).map((remote) => `refs/remotes/${remote}/${branch}`),
     ];
-    const ran = await this.internal({
+    const ran = await this.executable.internal({
       git,
       args: ["for-each-ref", "--format=%(refname)", ...refs],
       cwd: root,
@@ -372,7 +338,7 @@ export class CliGitAdapter implements GitPort {
   }
 
   public async head({ git, root }: GitRepositoryInput): Promise<string | null> {
-    const ran = await this.internal({
+    const ran = await this.executable.internal({
       git,
       args: ["rev-parse", "--verify", "--quiet", "HEAD"],
       cwd: root,
@@ -380,11 +346,41 @@ export class CliGitAdapter implements GitPort {
     return succeeded(ran) ? text(ran.output) : null;
   }
 
+  public baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null> {
+    return this.trees.baseRef(input);
+  }
+
+  public treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null> {
+    return this.trees.files(input);
+  }
+
+  public async fetch({ git, root }: GitRepositoryInput): Promise<boolean> {
+    const ran = await this.executable.launched(
+      this.executable.user({
+        invocation: {
+          git,
+          args: ["fetch", "--quiet", "--no-tags", "origin"],
+          cwd: root,
+        },
+        timeoutMs: FETCH_TIMEOUT_MS,
+      }),
+    );
+    if (ran === null || !succeeded(ran)) {
+      this.options.logger.warn("git could not fetch origin", {
+        code: ran?.exit.code ?? null,
+        timedOut: ran?.timedOut ?? false,
+        stderr: ran === null ? "" : text(ran.stderr),
+      });
+      return false;
+    }
+    return true;
+  }
+
   private async resolves(
     { git, root }: GitRepositoryInput,
     revision: string,
   ): Promise<boolean> {
-    const ran = await this.internal({
+    const ran = await this.executable.internal({
       git,
       args: ["rev-parse", "--verify", "--quiet", revision],
       cwd: root,
@@ -392,37 +388,9 @@ export class CliGitAdapter implements GitPort {
     return succeeded(ran);
   }
 
-  private async launched(
-    running: Promise<RunOutput>,
-  ): Promise<RunOutput | null> {
-    try {
-      return await running;
-    } catch (error) {
-      this.options.logger.warn("git could not be launched", { err: error });
-      return null;
-    }
-  }
-
-  private async internal(
-    invocation: Invocation,
-    options: InternalOptions = {},
-  ): Promise<RunOutput> {
-    await this.options.shell.whenUsable();
-    const inherited = this.options.shell.agentEnvironment({});
-    const env = Object.fromEntries(
-      Object.entries(inherited).filter(([name]) => !name.startsWith("GIT_")),
-    );
-    const config = invocation.git === XCODE_SELECT ? [] : INTERNAL_CONFIG;
-    return this.run({
-      invocation,
-      config: [...config, ...(options.overrides ?? [])],
-      env: { ...env, ...INTERNAL_ENV },
-      timeoutMs: options.timeoutMs ?? READ_TIMEOUT_MS,
-      maxBytes: options.maxBytes ?? MAX_BYTES,
-    });
-  }
-
-  private async filterOverrides(invocation: Invocation): Promise<string[]> {
+  private async filterOverrides(
+    invocation: GitReadInvocation,
+  ): Promise<string[]> {
     const overrides = await this.filtersOf(invocation, READ_TIMEOUT_MS);
     if (Array.isArray(overrides)) {
       return overrides;
@@ -433,10 +401,10 @@ export class CliGitAdapter implements GitPort {
   }
 
   private async filtersOf(
-    { git, cwd }: Invocation,
+    { git, cwd }: GitReadInvocation,
     timeoutMs: number,
   ): Promise<Filters> {
-    const ran = await this.internal(
+    const ran = await this.executable.internal(
       {
         git,
         args: ["config", "-z", "--name-only", "--get-regexp", "^filter\\."],
@@ -451,49 +419,5 @@ export class CliGitAdapter implements GitPort {
       return "timed-out";
     }
     return ran.exit.code === NO_MATCH_EXIT ? [] : null;
-  }
-
-  private async user({
-    invocation,
-    timeoutMs,
-  }: {
-    invocation: Invocation;
-    timeoutMs: number;
-  }): Promise<RunOutput> {
-    await this.options.shell.whenUsable();
-    return this.run({
-      invocation,
-      config: [],
-      env: this.options.shell.agentEnvironment({
-        LANGUAGE: "C",
-        GIT_TERMINAL_PROMPT: "0",
-      }),
-      timeoutMs,
-      maxBytes: MAX_BYTES,
-    });
-  }
-
-  private async run({
-    invocation,
-    config,
-    env,
-    timeoutMs,
-    maxBytes,
-  }: {
-    invocation: Invocation;
-    config: readonly string[];
-    env: Record<string, string>;
-    timeoutMs: number;
-    maxBytes: number;
-  }): Promise<RunOutput> {
-    return this.options.processes.run({
-      owner: { kind: "git", id: invocation.args[0] ?? "git" },
-      command: invocation.git,
-      args: [...config, ...invocation.args],
-      cwd: invocation.cwd,
-      env,
-      timeoutMs,
-      maxBytes,
-    });
   }
 }

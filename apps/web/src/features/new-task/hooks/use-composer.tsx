@@ -19,6 +19,7 @@ import {
   retryOf,
   typedIn,
 } from "~/features/new-task/lib/composer";
+import { localDraftOf } from "~/features/new-task/lib/skill-tokens";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
 import { startChoiceOf, withEffort } from "~/lib/choices";
@@ -125,6 +126,7 @@ export function useComposer({
         notOffered={choice?.offered === false}
         tooLong={tooLong}
         firstName={repo?.firstName ?? null}
+        localDraftName={localDraftOf(prompt, flows.flows)}
       />
     ),
   };

@@ -1,6 +1,6 @@
 # Flow
 
-A flow runs skills of Claude Code, one per step, each in its own session of the task. It is a YAML file, `.yaml` or `.yml`, under `.verdikt/flows/` of a repo or of the user's home (ADR-0164, ADR-0165), or under `flows/` of the organisation plugin (ADR-0162), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, and it writes the flow run with it (ADR-0160), each step with its step args or the text the flow was launched with (ADR-0178). Each next step is a step start, which creates a new session of the task with a fresh conversation and turns the previous one off (ADR-0175): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0161), and `NextStepCommand` when the user asks for it. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0163). Every flow is read-only in Verdikt (ADR-0164): the detail of a flow whose file GitHub serves links to it there, and `OpenFlowCommand` opens any other flow's file in the user's default editor.
+A flow runs skills of Claude Code, one per step, each in its own session of the task. It is a YAML file, `.yaml` or `.yml`, under `.verdikt/flows/` of a repo or of the user's home (ADR-0164, ADR-0165), or under `flows/` of the organisation plugin (ADR-0162), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, and it writes the flow run with it (ADR-0160), each step with its step args or the text the flow was launched with (ADR-0178). Each next step is a step start, which creates a new session of the task with a fresh conversation and turns the previous one off (ADR-0175): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0161), and `NextStepCommand` when the user asks for it. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0163). A project flow is read at the base ref of its repo, which `RepoService.baseFiles` gives, and a working-tree file missing from it or different is a local draft; the catalog reads again when the base moves, on `RepoBaseMovedEvent` or a change of the ref's file (ADR-0190). Every flow is read-only in Verdikt (ADR-0164): the detail of a flow whose file GitHub serves links to it there, and `OpenFlowCommand` opens any other flow's file in the user's default editor.
 
 ## Language
 
@@ -61,12 +61,20 @@ A flow the organisation shares through its organisation plugin, offered in every
 _Avoid_: team flow, shared flow, plugin flow
 
 **Project flow**:
-A flow that belongs to one repo and is shared with it, changed in that repo like its code, and calls the project skills of that repo and the organisation skills, never a personal skill.
+A flow that belongs to one repo and is shared with it, read at the repo's base ref, changed in that repo like its code, and calls the project skills of that repo and the organisation skills, never a personal skill.
 _Avoid_: repo flow, local flow
 
 **Personal flow**:
 A flow that belongs to the user, changed in its own file, offered in every repo, which wins over a project flow of the same name. It may call the personal skills, the organisation skills and the project skills of the repo it runs in.
 _Avoid_: user flow, global flow
+
+**Local draft**:
+A project flow whose file in the repo's working tree is missing from the base ref or differs from it, so a task's worktree may not have it (ADR-0190).
+_Avoid_: draft flow, unmerged flow
+
+**Flow source**:
+Where a project flow was read: the base ref and its commit, or the working tree when the repo has no base ref (ADR-0190).
+_Avoid_: origin, flow location
 
 **Launchable**:
 Said of a flow whose file the format accepts and whose every step is a skill the repo offers, so its token starts it; a flow that is not stays listed with its flow problem.
