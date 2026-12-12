@@ -149,6 +149,55 @@ describe("SessionEventLogService", () => {
     expect(booted.repository.trims).toEqual([100_000]);
   });
 
+  it("tells the moments of a session, oldest first, without what they carried", async () => {
+    const booted = await boot();
+    opened.push(booted.module);
+    booted.log.record(record(0));
+    booted.log.record({ ...record(1), sessionId: "another" });
+    booted.log.record({ ...record(2), event: "Stop", status: "idle" });
+    await booted.log.beforeApplicationShutdown();
+
+    expect(await booted.log.momentsOf(SESSION)).toEqual([
+      { event: "PreToolUse", status: "working", at: new Date(START) },
+      { event: "Stop", status: "idle", at: new Date(START + 2) },
+    ]);
+  });
+
+  it("tells the moments that still wait to be written, and those being written, once each", async () => {
+    const booted = await boot({ batch: 2 });
+    opened.push(booted.module);
+    booted.repository.hold();
+    booted.log.record({ ...record(0), event: "SessionStart" });
+    booted.log.record({ ...record(1), event: "UserPromptSubmit" });
+    booted.log.record({ ...record(2), event: "PreToolUse" });
+    booted.log.record({ ...record(3), sessionId: "another" });
+
+    const moments = await booted.log.momentsOf(SESSION);
+
+    expect(moments.map(({ event }) => event)).toEqual([
+      "SessionStart",
+      "UserPromptSubmit",
+      "PreToolUse",
+    ]);
+    booted.repository.release();
+    await booted.log.beforeApplicationShutdown();
+    expect(await booted.log.momentsOf(SESSION)).toEqual(moments);
+  });
+
+  it("tells only the last moments of a long session", async () => {
+    const booted = await boot();
+    opened.push(booted.module);
+    for (let index = 0; index < 41; index += 1) {
+      booted.log.record(record(index));
+    }
+    await booted.log.beforeApplicationShutdown();
+
+    const moments = await booted.log.momentsOf(SESSION);
+
+    expect(moments).toHaveLength(40);
+    expect(moments[0]?.at).toEqual(new Date(START + 1));
+  });
+
   it("writes 100 waiting events at once, without waiting for the timer", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const booted = await boot();

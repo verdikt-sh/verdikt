@@ -74,12 +74,16 @@ vi.mock("~/lib/host", async () => {
   return { orpc: createTanstackQueryUtils(client as never) };
 });
 
-vi.mock("~/lib/notify", () => ({
-  notify: host.notify,
-  notifySaveRefused: host.notifySaveRefused,
-  notifyRetryable: host.notifyRetryable,
-  notifyUndoable: host.notifyUndoable,
-}));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return {
+    notify: host.notify,
+    notifySaveRefused: host.notifySaveRefused,
+    notifyRetryable: host.notifyRetryable,
+    notifyUndoable: host.notifyUndoable,
+    notifyFailure: failureNoticeOn(host.notify),
+  };
+});
 
 type Run = ReturnType<RunRowAction<string>>;
 

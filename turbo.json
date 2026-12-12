@@ -68,7 +68,11 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "../../scripts/test-env/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../../scripts/test-env/**",
+        "../../.claude/skills/**"
+      ],
       "env": ["VERDIKT_TEST_DATABASE"],
       "passThroughEnv": ["VERDIKT_TEST_MAX_WORKERS"]
     },

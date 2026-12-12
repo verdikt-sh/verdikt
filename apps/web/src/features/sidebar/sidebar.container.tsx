@@ -231,15 +231,15 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
           }}
           onRename={(rename) => {
             renameSession.mutate(rename, {
-              onError: () => {
-                notifySaveRefused();
+              onError: (error) => {
+                notifySaveRefused(error);
               },
             });
           }}
           onTaskRename={(rename) => {
             renameTask.mutate(rename, {
-              onError: () => {
-                notifySaveRefused();
+              onError: (error) => {
+                notifySaveRefused(error);
               },
             });
           }}
@@ -260,8 +260,8 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
           }}
           onMove={(move) => {
             moveTask.mutate(move, {
-              onError: () => {
-                notifySaveRefused();
+              onError: (error) => {
+                notifySaveRefused(error);
               },
             });
           }}

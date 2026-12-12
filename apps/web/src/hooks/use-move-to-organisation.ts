@@ -1,11 +1,10 @@
 import type { Task } from "@repo/sdk";
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useNavigate } from "@tanstack/react-router";
 
 import { useServer } from "~/api/server.queries";
 import { useMoveTaskToOrganisation } from "~/api/task.mutations";
 import { useShowSpace } from "~/hooks/use-current-organisation";
-import { notify, notifyWithAction } from "~/lib/notify";
+import { notifyWithAction, notifyFailure } from "~/lib/notify";
 import { isPickedUp } from "~/lib/picked-up-task";
 
 export type MoveTarget = { orgId: string; name: string };
@@ -44,7 +43,7 @@ export function useMoveToOrganisation(): MoveToOrganisation {
             });
           },
           onError: (error) => {
-            notify(exceptionCodeOf(error) ?? "UNEXPECTED");
+            notifyFailure(error, "UNEXPECTED");
           },
         },
       );

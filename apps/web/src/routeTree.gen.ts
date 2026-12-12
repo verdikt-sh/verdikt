@@ -44,6 +44,7 @@ const SettingsNotificationsLazyRouteImport = createFileRoute(
 const SettingsOrganizationLazyRouteImport = createFileRoute(
   '/settings/organization',
 )()
+const SettingsReportsLazyRouteImport = createFileRoute('/settings/reports')()
 const SettingsScriptsLazyRouteImport = createFileRoute('/settings/scripts')()
 const SettingsShortcutsLazyRouteImport = createFileRoute(
   '/settings/shortcuts',
@@ -147,6 +148,13 @@ const SettingsOrganizationLazyRoute =
   } as any).lazy(() =>
     import('./routes/settings/organization.lazy').then((d) => d.Route),
   )
+const SettingsReportsLazyRoute = SettingsReportsLazyRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => SettingsRoute,
+} as any).lazy(() =>
+  import('./routes/settings/reports.lazy').then((d) => d.Route),
+)
 const SettingsScriptsLazyRoute = SettingsScriptsLazyRouteImport.update({
   id: '/scripts',
   path: '/scripts',
@@ -245,6 +253,7 @@ export interface FileRoutesByFullPath {
   '/settings/claude-code': typeof SettingsClaudeCodeLazyRoute
   '/settings/notifications': typeof SettingsNotificationsLazyRoute
   '/settings/organization': typeof SettingsOrganizationLazyRoute
+  '/settings/reports': typeof SettingsReportsLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/settings/': typeof SettingsIndexRoute
@@ -271,6 +280,7 @@ export interface FileRoutesByTo {
   '/settings/claude-code': typeof SettingsClaudeCodeLazyRoute
   '/settings/notifications': typeof SettingsNotificationsLazyRoute
   '/settings/organization': typeof SettingsOrganizationLazyRoute
+  '/settings/reports': typeof SettingsReportsLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/': typeof AppIndexRoute
@@ -301,6 +311,7 @@ export interface FileRoutesById {
   '/settings/claude-code': typeof SettingsClaudeCodeLazyRoute
   '/settings/notifications': typeof SettingsNotificationsLazyRoute
   '/settings/organization': typeof SettingsOrganizationLazyRoute
+  '/settings/reports': typeof SettingsReportsLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/_app/': typeof AppIndexRoute
@@ -332,6 +343,7 @@ export interface FileRouteTypes {
     | '/settings/claude-code'
     | '/settings/notifications'
     | '/settings/organization'
+    | '/settings/reports'
     | '/settings/scripts'
     | '/settings/shortcuts'
     | '/settings/'
@@ -358,6 +370,7 @@ export interface FileRouteTypes {
     | '/settings/claude-code'
     | '/settings/notifications'
     | '/settings/organization'
+    | '/settings/reports'
     | '/settings/scripts'
     | '/settings/shortcuts'
     | '/'
@@ -387,6 +400,7 @@ export interface FileRouteTypes {
     | '/settings/claude-code'
     | '/settings/notifications'
     | '/settings/organization'
+    | '/settings/reports'
     | '/settings/scripts'
     | '/settings/shortcuts'
     | '/_app/'
@@ -523,6 +537,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsOrganizationLazyRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/reports': {
+      id: '/settings/reports'
+      path: '/reports'
+      fullPath: '/settings/reports'
+      preLoaderRoute: typeof SettingsReportsLazyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/scripts': {
       id: '/settings/scripts'
       path: '/scripts'
@@ -643,6 +664,7 @@ interface SettingsRouteChildren {
   SettingsClaudeCodeLazyRoute: typeof SettingsClaudeCodeLazyRoute
   SettingsNotificationsLazyRoute: typeof SettingsNotificationsLazyRoute
   SettingsOrganizationLazyRoute: typeof SettingsOrganizationLazyRoute
+  SettingsReportsLazyRoute: typeof SettingsReportsLazyRoute
   SettingsScriptsLazyRoute: typeof SettingsScriptsLazyRoute
   SettingsShortcutsLazyRoute: typeof SettingsShortcutsLazyRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
@@ -657,6 +679,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsClaudeCodeLazyRoute: SettingsClaudeCodeLazyRoute,
   SettingsNotificationsLazyRoute: SettingsNotificationsLazyRoute,
   SettingsOrganizationLazyRoute: SettingsOrganizationLazyRoute,
+  SettingsReportsLazyRoute: SettingsReportsLazyRoute,
   SettingsScriptsLazyRoute: SettingsScriptsLazyRoute,
   SettingsShortcutsLazyRoute: SettingsShortcutsLazyRoute,
   SettingsIndexRoute: SettingsIndexRoute,

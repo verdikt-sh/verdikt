@@ -438,6 +438,18 @@
   color: var(--muted-foreground);
 }
 
+:root [data-sonner-toast][data-styled="true"][data-type="error"] {
+  border-color: color-mix(in oklch, var(--destructive) 45%, var(--border));
+}
+
+:root [data-sonner-toast][data-styled="true"][data-type="success"] {
+  border-color: color-mix(in oklab, var(--success) 45%, var(--border));
+}
+
+:root [data-sonner-toast][data-visible="true"] {
+  pointer-events: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

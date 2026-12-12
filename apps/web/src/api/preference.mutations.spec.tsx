@@ -13,7 +13,7 @@ const host = vi.hoisted(() => ({
 }));
 
 const notice = vi.hoisted(() => ({
-  saveRefused: vi.fn<(retry?: () => void) => void>(),
+  saveRefused: vi.fn<(error: unknown, retry: () => void) => void>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -42,6 +42,9 @@ const STORED: Preferences = {
   notifyNeedsYou: true,
   notifyComments: true,
   notificationSound: true,
+  reportWriter: "claude",
+  reportPostsWithGh: true,
+  reportAttachesActions: true,
   currentOrganisation: null,
 };
 
@@ -96,7 +99,7 @@ it("puts the stored value back and offers to try again when the host refuses the
 
   host.set.mockResolvedValue(null);
   act(() => {
-    notice.saveRefused.mock.calls[0]?.[0]?.();
+    notice.saveRefused.mock.calls[0]?.[1]();
   });
   await vi.waitFor(() => {
     expect(host.set).toHaveBeenCalledTimes(2);

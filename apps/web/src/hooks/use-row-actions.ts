@@ -1,5 +1,3 @@
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
-
 import { useCommentReads } from "~/api/comment-reads.mutations";
 import { useMarkSessionUnread } from "~/api/session-status.mutations";
 import { useTurnSession } from "~/api/session.mutations";
@@ -10,7 +8,7 @@ import { usePutDown } from "~/hooks/use-put-down";
 import { useTurnTaskWithNotice } from "~/hooks/use-turn-task";
 import { copyBranch } from "~/lib/copy-branch";
 import { readsOff } from "~/lib/missing-worktree";
-import { notify, notifySaveRefused } from "~/lib/notify";
+import { notifySaveRefused, notifyFailure } from "~/lib/notify";
 import {
   type RowActionId,
   type RowContext,
@@ -63,10 +61,10 @@ export function useRunRowAction<Renamed>({
       {
         onError: (error) => {
           if (state === "off") {
-            notifySaveRefused();
+            notifySaveRefused(error);
             return;
           }
-          notify(exceptionCodeOf(error) ?? "SESSION.NOT_RESUMED");
+          notifyFailure(error, "SESSION.NOT_RESUMED");
         },
       },
     );
@@ -77,8 +75,8 @@ export function useRunRowAction<Renamed>({
     pinTask.mutate(
       { taskId: target.task.id, pinned: !target.task.pinned },
       {
-        onError: () => {
-          notifySaveRefused();
+        onError: (error) => {
+          notifySaveRefused(error);
         },
       },
     );
@@ -90,8 +88,8 @@ export function useRunRowAction<Renamed>({
     markSessionUnread.mutate(
       { sessionId: session.id },
       {
-        onError: () => {
-          notifySaveRefused();
+        onError: (error) => {
+          notifySaveRefused(error);
         },
       },
     );

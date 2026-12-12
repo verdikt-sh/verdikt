@@ -8,12 +8,17 @@ import {
 } from "@orpc/client/message-port";
 import { type ContractRouterClient, oc } from "@orpc/contract";
 import { implement } from "@orpc/server";
+import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import type { HostContext } from "@repo/host/rpc/host.router";
-import { HostRpcServer, type ServerPort } from "@repo/host/rpc/rpc.server";
+import {
+  HostRpcServer,
+  type RpcFailure,
+  type ServerPort,
+} from "@repo/host/rpc/rpc.server";
 import { TERMINAL_PORT_FRAME } from "@repo/sdk/electron-bridge";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const contract = { ping: oc, hang: oc };
+const contract = { ping: oc, hang: oc, fail: oc, watch: oc };
 
 const unusedContext = {} as HostContext;
 
@@ -29,8 +34,13 @@ function bytesOf(data: unknown): unknown {
 
 function clientOver(
   port: SupportedMessagePort,
+  headers: Record<string, string> = {},
 ): ContractRouterClient<typeof contract> {
-  return createORPCClient(new RPCLink({ port }));
+  return createORPCClient(new RPCLink({ port, headers }));
+}
+
+function streamOf(value: unknown): AsyncIterator<unknown> {
+  return value as AsyncIterator<unknown>;
 }
 
 function closeOf(port: MessagePort): { closed: boolean } {
@@ -43,7 +53,7 @@ function closeOf(port: MessagePort): { closed: boolean } {
 
 describe("HostRpcServer", () => {
   let channel: MessageChannel;
-  let failures: unknown[];
+  let failures: RpcFailure[];
   let aborted: boolean;
   let hanging: boolean;
   let server: HostRpcServer;
@@ -56,6 +66,13 @@ describe("HostRpcServer", () => {
     const os = implement(contract);
     const router = os.router({
       ping: os.ping.handler(() => "pong"),
+      fail: os.fail.handler(() => {
+        throw new Error("boom");
+      }),
+      watch: os.watch.handler(async function* () {
+        yield 1;
+        await Promise.reject(new ArgumentInvalidException("no such argument"));
+      }),
       hang: os.hang.handler(
         ({ signal }) =>
           new Promise((resolve) => {
@@ -88,6 +105,44 @@ describe("HostRpcServer", () => {
     expect(() => {
       server.connect(port, unusedContext);
     }).toThrow(TypeError);
+  });
+
+  it.each([
+    ["0198-abc_1", "0198-abc_1"],
+    ["not an id\nforged line", null],
+  ])(
+    "reports a failed call with its procedure and request id %j",
+    async (header, requestId) => {
+      server.connect(channel.port2, unusedContext);
+      const client = clientOver(channel.port1, { "x-request-id": header });
+      channel.port1.start();
+
+      await expect(client.fail()).rejects.toThrow("Internal server error");
+
+      expect(failures).toEqual([
+        { error: expect.any(Error), procedure: "fail", requestId },
+      ]);
+    },
+  );
+
+  it("reports a stream that breaks after it started, and tells the page its code", async () => {
+    server.connect(channel.port2, unusedContext);
+    const client = clientOver(channel.port1, { "x-request-id": "r-1" });
+    channel.port1.start();
+    const stream = streamOf(await client.watch());
+    await expect(stream.next()).resolves.toMatchObject({ value: 1 });
+
+    await expect(stream.next()).rejects.toMatchObject({
+      code: "GENERIC.ARGUMENT_INVALID",
+    });
+
+    expect(failures).toEqual([
+      {
+        error: expect.any(ArgumentInvalidException),
+        procedure: "watch",
+        requestId: "r-1",
+      },
+    ]);
   });
 
   it("answers a request that comes as an ArrayBuffer", async () => {
@@ -149,7 +204,11 @@ describe("HostRpcServer", () => {
 
     await vi.waitFor(() => {
       expect(failures).toEqual([
-        new TypeError("an rpc frame is not text or bytes"),
+        {
+          error: new TypeError("an rpc frame is not text or bytes"),
+          procedure: null,
+          requestId: null,
+        },
       ]);
     });
   });

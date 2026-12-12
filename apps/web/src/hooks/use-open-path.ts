@@ -1,4 +1,3 @@
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useOpenFile } from "~/api/open-in.mutations";
@@ -6,7 +5,7 @@ import { useOpenIn } from "~/api/open-in.queries";
 import { useTaskList } from "~/api/task.queries";
 import { useShowInReader } from "~/hooks/use-show-in-reader";
 import { orpc } from "~/lib/host";
-import { notify } from "~/lib/notify";
+import { notify, notifyFailure } from "~/lib/notify";
 import { describeMenu } from "~/lib/open-in-menu";
 
 export type PathTarget = {
@@ -53,7 +52,7 @@ export function useOpenInEditor(taskId: string): OpenInEditor {
           }
         },
         (error: unknown) => {
-          notify(exceptionCodeOf(error) ?? "UNEXPECTED", { name });
+          notifyFailure(error, { code: "UNEXPECTED", values: { name } });
         },
       );
     },
@@ -116,7 +115,7 @@ export function useOpenPath(taskId: string): OpenPath {
             }
           },
           (error: unknown) => {
-            notify(exceptionCodeOf(error) ?? "UNEXPECTED");
+            notifyFailure(error, "UNEXPECTED");
           },
         );
     },

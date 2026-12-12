@@ -1,8 +1,7 @@
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
 import type { MessageCode } from "~/lib/messages";
-import { notify } from "~/lib/notify";
+import { notifyFailure } from "~/lib/notify";
 
 export type SessionArrival = {
   at: { taskId: string; sessionId: string };
@@ -20,7 +19,7 @@ export function useSessionArrival(): (arrival: SessionArrival) => void {
     } as const;
     send().catch((error: unknown) => {
       refused.restore();
-      notify(exceptionCodeOf(error) ?? refused.code);
+      notifyFailure(error, refused.code);
       if (
         router.latestLocation.pathname ===
         router.buildLocation(arrival).pathname

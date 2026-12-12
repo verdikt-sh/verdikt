@@ -1,10 +1,9 @@
 import type { Document } from "@repo/sdk";
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useState } from "react";
 
 import { useDocumentDelete } from "~/features/reader/api/document.mutations";
 import { fileName } from "~/features/reader/lib/file-path";
-import { notify } from "~/lib/notify";
+import { notifyFailure } from "~/lib/notify";
 
 export type PendingDeletion = {
   path: string;
@@ -42,7 +41,10 @@ export function useDocumentDeletion({
   const remove = useDocumentDelete(taskId, {
     onDeleted,
     onFailed: (path, error) => {
-      notify(exceptionCodeOf(error) ?? "UNEXPECTED", { file: fileName(path) });
+      notifyFailure(error, {
+        code: "UNEXPECTED",
+        values: { file: fileName(path) },
+      });
     },
   });
   const [pending, setPending] = useState<PendingDeletion | null>(null);

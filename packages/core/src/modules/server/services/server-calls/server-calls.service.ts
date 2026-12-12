@@ -115,10 +115,10 @@ export class ServerCallsService {
       return;
     }
     const incompatibility = this.judge(compatibility.value);
-    this.features.saw(
-      turn.orgId,
-      incompatibility === null ? compatibility.value.features : [],
-    );
+    this.features.saw(turn.orgId, {
+      release: compatibility.value.release,
+      features: incompatibility === null ? compatibility.value.features : [],
+    });
     await this.keepIncompatibility(turn, incompatibility);
     if (incompatibility !== null || !this.registry.isCurrent(turn)) {
       return;

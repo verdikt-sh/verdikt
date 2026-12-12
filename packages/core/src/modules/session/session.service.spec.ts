@@ -336,6 +336,16 @@ describe("SessionService", () => {
         },
       });
       expect(start.args[1]).not.toBe(FIRST);
+      expect(sessions.environmentNamesOf(FIRST)).toEqual(
+        expect.arrayContaining([
+          "PATH",
+          "VERDIKT_HOOK_TOKEN",
+          "VERDIKT_HOOK_URL",
+        ]),
+      );
+      expect(sessions.environmentNamesOf(SECOND)).not.toContain(
+        "VERDIKT_HOOK_TOKEN",
+      );
     });
 
     it("resumes the same conversation once a start went through, and keeps when", async () => {

@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { FAKE_CLAUDE_VERSION } from "./fake-claude.js";
+import { fakeGhOf } from "./fake-gh.js";
 import { withApp } from "./launch-app.js";
 
 function agentLines(file: string): Map<string, string> {
@@ -27,7 +28,7 @@ function agentLines(file: string): Map<string, string> {
 }
 
 test.describe("a test run of the app", () => {
-  test("is cut from the real home, the git repo, the credentials and claude", async () => {
+  test("is cut from the real home, the git repo, the credentials, claude and gh", async () => {
     const userData = test.info().outputPath("user-data");
     const report = test.info().outputPath("agent.env");
     process.env.GIT_DIR = "/the/real/repo/.git";
@@ -50,7 +51,7 @@ test.describe("a test run of the app", () => {
               command: "/bin/sh",
               args: [
                 "-c",
-                `echo "CLAUDE_PATH=$(command -v claude)" > ${report}.tmp; echo "CLAUDE_VERSION=$(claude --version 2>&1)" >> ${report}.tmp; /usr/bin/env >> ${report}.tmp; /bin/mv ${report}.tmp ${report}`,
+                `echo "CLAUDE_PATH=$(command -v claude)" > ${report}.tmp; echo "GH_PATH=$(command -v gh)" >> ${report}.tmp; echo "CLAUDE_VERSION=$(claude --version 2>&1)" >> ${report}.tmp; /usr/bin/env >> ${report}.tmp; /bin/mv ${report}.tmp ${report}`,
               ],
               cwd: realpathSync(tmpdir()),
             },
@@ -79,6 +80,7 @@ test.describe("a test run of the app", () => {
         "claude",
       ),
     );
+    expect(agent.get("GH_PATH")).toBe(join(fakeGhOf(userData).bin, "gh"));
     expect(agent.get("CLAUDE_VERSION")).toBe(
       `${FAKE_CLAUDE_VERSION} (Claude Code)`,
     );

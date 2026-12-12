@@ -806,6 +806,70 @@ describe("SessionHooksService, with the real receiver", () => {
     return { status: answer.status, message: await answer.text() };
   }
 
+  async function askDiagnostics(
+    token: string,
+  ): Promise<{ status: number; text: string }> {
+    const answer = await fetch(
+      `${start.env.VERDIKT_HOOK_URL ?? ""}/diagnostics`,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          authorization: `Bearer ${token}`,
+        },
+      },
+    );
+    return { status: answer.status, text: await answer.text() };
+  }
+
+  describe("the diagnostics the agent asks for", () => {
+    beforeEach(async () => {
+      await boot(new NodeHttpHookReceiverAdapter());
+      await sessions.start({ sessionId: SESSION }, (given) => {
+        start = given;
+        return Promise.resolve(null);
+      });
+    });
+
+    it("answers those of its own session, to its token only", async () => {
+      sessions.answerDiagnosticsWith((sessionId) =>
+        Promise.resolve(`diagnostics of ${sessionId}`),
+      );
+
+      await expect(
+        askDiagnostics(start.env.VERDIKT_HOOK_TOKEN ?? ""),
+      ).resolves.toEqual({
+        status: 200,
+        text: `diagnostics of ${SESSION}`,
+      });
+      await expect(askDiagnostics("unknown")).resolves.toMatchObject({
+        status: 403,
+      });
+    });
+
+    it("says in the log why it could not gather them", async () => {
+      const error = new Error("no table");
+      sessions.answerDiagnosticsWith(() => Promise.reject(error));
+
+      await expect(
+        askDiagnostics(start.env.VERDIKT_HOOK_TOKEN ?? ""),
+      ).resolves.toMatchObject({ status: 500 });
+      expect(bed.logger.entries).toContainEqual(
+        expect.objectContaining({
+          level: "error",
+          message: "the diagnostics an agent asked for could not be gathered",
+          fields: expect.objectContaining({ sessionId: SESSION, err: error }),
+        }),
+      );
+    });
+
+    it("answers none while nothing can gather them", async () => {
+      await expect(
+        askDiagnostics(start.env.VERDIKT_HOOK_TOKEN ?? ""),
+      ).resolves.toMatchObject({ status: 403 });
+    });
+  });
+
   describe("a friction the agent reports", () => {
     let frictions: FrictionReportedEvent[];
 

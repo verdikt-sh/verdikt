@@ -5,10 +5,18 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { TooltipProvider } from "~/components/ui/tooltip";
 import {
   SidebarFooter,
   type SidebarFooterStatus,
@@ -16,12 +24,20 @@ import {
 
 const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
 
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
+});
+
 async function renderFooter(props: ComponentProps<typeof SidebarFooter>) {
   const rootRoute = createRootRoute();
   const home = createRoute({
     getParentRoute: () => rootRoute,
     path: "/",
-    component: () => <SidebarFooter {...props} />,
+    component: () => (
+      <TooltipProvider>
+        <SidebarFooter {...props} />
+      </TooltipProvider>
+    ),
   });
   const organization = createRoute({
     getParentRoute: () => rootRoute,
@@ -50,12 +66,14 @@ function connected(status: SidebarFooterStatus | null) {
       status,
     },
     onSwitch: vi.fn(),
+    onReport: vi.fn(),
   });
 }
 
 it("says the only copy is local when solo, with the action it is given", async () => {
   await renderFooter({
     mode: "solo",
+    onReport: vi.fn(),
     action: <button type="button">Export</button>,
   });
 
@@ -94,6 +112,7 @@ it("says Personal when no organisation is shown", async () => {
     personalUnread: false,
     shown: null,
     onSwitch: vi.fn(),
+    onReport: vi.fn(),
   });
 
   expect(screen.getByRole("button", { name: "Personal" })).toBeInTheDocument();
@@ -123,4 +142,54 @@ it("says no status while it is not known yet", async () => {
   expect(
     screen.queryByTitle("Connected to verdikt.northwind.dev"),
   ).not.toBeInTheDocument();
+});
+
+it.each(["solo", "connected"])(
+  "asks for a report from its icon, %s",
+  async (mode) => {
+    const onReport = vi.fn<(anchor: DOMRect) => void>();
+    await renderFooter(
+      mode === "solo"
+        ? { mode, onReport }
+        : {
+            mode: "connected",
+            organisations: [],
+            personalUnread: false,
+            shown: null,
+            onSwitch: vi.fn(),
+            onReport,
+          },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Report a problem" }));
+
+    expect(onReport).toHaveBeenCalledOnce();
+    expect(onReport.mock.lastCall?.[0]).toHaveProperty("width");
+  },
+);
+
+it("shows no tooltip when the focus comes back to the icon from a dialog that closed, but does for the keyboard", async () => {
+  await connected(null);
+  const icon = screen.getByRole("button", { name: "Report a problem" });
+  const menu = screen.getByRole("button", { name: /Northwind/u });
+  fireEvent.pointerMove(icon);
+  expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+  fireEvent.click(icon);
+  await waitFor(() => {
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  act(() => {
+    icon.focus();
+  });
+  expect(icon).toHaveFocus();
+  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+  act(() => {
+    menu.focus();
+  });
+  act(() => {
+    icon.focus();
+  });
+  expect(await screen.findByRole("tooltip")).toBeInTheDocument();
 });

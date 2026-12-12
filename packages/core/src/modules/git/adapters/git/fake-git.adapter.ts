@@ -153,6 +153,15 @@ export class FakeGitAdapter implements GitPort {
     return Promise.resolve(this.repositories.get(root)?.userName ?? null);
   }
 
+  public remoteUrls({ root }: GitRepositoryInput): Promise<string[]> {
+    const repository = this.repositories.get(root);
+    if (repository === undefined) {
+      return Promise.reject(new Error("git could not read the remotes"));
+    }
+    const { originUrl } = repository;
+    return Promise.resolve(originUrl === null ? [] : [originUrl]);
+  }
+
   public originUrl({ root }: GitRepositoryInput): Promise<string | null> {
     return Promise.resolve(this.repositories.get(root)?.originUrl ?? null);
   }

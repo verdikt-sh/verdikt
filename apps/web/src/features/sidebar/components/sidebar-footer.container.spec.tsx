@@ -76,7 +76,15 @@ vi.mock("~/lib/host", async () => {
   };
 });
 
-vi.mock("~/lib/notify", () => ({ notify: vi.fn(), notifyWithAction: vi.fn() }));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  const shown = vi.fn();
+  return {
+    notify: shown,
+    notifyWithAction: vi.fn(),
+    notifyFailure: failureNoticeOn(shown),
+  };
+});
 
 beforeEach(() => {
   host.run.mockReset();

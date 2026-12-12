@@ -1,10 +1,14 @@
+import { ORPCError } from "@orpc/client";
+import { failedRequestOf, tracingRequests } from "@repo/sdk/exception-codes";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Toaster } from "~/components/ui/sonner";
 import {
   notify,
   notifyDismissible,
+  notifyFailure,
+  notifyFixedFailure,
   notifyRetryable,
   notifySaveRefused,
   notifyUndoable,
@@ -12,6 +16,7 @@ import {
   onToasterRequested,
   toasterRequested,
 } from "~/lib/notify";
+import { onPageAsk } from "~/lib/problem-report-ask";
 
 const NOT_SAVED = "Couldn't save your change";
 
@@ -32,7 +37,7 @@ it("asks for the toaster on the first notice, and not before", () => {
   const stop = onToasterRequested(listener);
   expect(toasterRequested()).toBe(false);
 
-  notifySaveRefused();
+  notifySaveRefused(null);
 
   expect(toasterRequested()).toBe(true);
   expect(listener).toHaveBeenCalledOnce();
@@ -43,7 +48,7 @@ it("says a refused save with its detail and a Try again that runs the retry", as
   render(<Toaster />);
   const retry = vi.fn();
 
-  notifySaveRefused(retry);
+  notifySaveRefused(null, retry);
 
   expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
   expect(screen.getByText("Try again in a moment.")).toBeInTheDocument();
@@ -56,6 +61,7 @@ it("says a refusal with the reason its caller gives and a Try again that runs th
   const retry = vi.fn();
 
   notifyRetryable("TASK.NOT_ARCHIVED", {
+    error: null,
     detail: "The disk is full, so Verdikt could not save.",
     onRetry: retry,
   });
@@ -70,28 +76,28 @@ it("says a refusal with the reason its caller gives and a Try again that runs th
   expect(retry).toHaveBeenCalledOnce();
 });
 
-it("shows no action when the caller gives no retry", async () => {
+it("shows no retry when the caller gives none", async () => {
   render(<Toaster />);
 
-  notifySaveRefused();
+  notifySaveRefused(null);
 
   expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
   expect(
     within(toastSaying(NOT_SAVED))
       .getAllByRole("button")
       .map((button) => button.getAttribute("aria-label")),
-  ).toEqual(["Dismiss"]);
+  ).toEqual(["Dismiss", null]);
 });
 
 it("drops the retry of a refusal still on screen when the next refusal gives none", async () => {
   render(<Toaster />);
   const retry = vi.fn();
-  notifySaveRefused(retry);
+  notifySaveRefused(null, retry);
   expect(
     await screen.findByRole("button", { name: "Try again" }),
   ).toBeInTheDocument();
 
-  notifySaveRefused();
+  notifySaveRefused(null);
 
   await vi.waitFor(() => {
     expect(
@@ -105,8 +111,8 @@ it("drops the retry of a refusal still on screen when the next refusal gives non
 it("updates the toast of a refusal said twice instead of stacking a second one", async () => {
   render(<Toaster />);
 
-  notifySaveRefused();
-  notifySaveRefused();
+  notifySaveRefused(null);
+  notifySaveRefused(null);
 
   expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
   await new Promise((resolve) => setTimeout(resolve, 50));
@@ -125,12 +131,12 @@ it("says a refusal that comes while the toast of the last one closes by itself i
   vi.useFakeTimers();
   try {
     render(<Toaster />);
-    notifySaveRefused();
+    notifySaveRefused(null);
     await vi.advanceTimersByTimeAsync(100);
     await waitForItToClose(NOT_SAVED);
     expect(toastSaying(NOT_SAVED)).toHaveAttribute("data-removed", "true");
 
-    notifySaveRefused();
+    notifySaveRefused(null);
     await vi.advanceTimersByTimeAsync(1000);
 
     await vi.waitFor(() => {
@@ -145,9 +151,9 @@ it("says a refusal that comes while the toast of the last one closes by itself i
 it("says again a refusal of the retry that Try again ran, though Try again closes the toast", async () => {
   render(<Toaster />);
   const retry = vi.fn(() => {
-    notifySaveRefused(retry);
+    notifySaveRefused(null, retry);
   });
-  notifySaveRefused(retry);
+  notifySaveRefused(null, retry);
 
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
   await new Promise((resolve) => setTimeout(resolve, 400));
@@ -289,8 +295,8 @@ it("leaves a trace when the toasts cannot load, and throws nothing at the caller
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});
   const fresh = await import("~/lib/notify");
 
-  fresh.notifySaveRefused();
-  fresh.notifySaveRefused();
+  fresh.notifySaveRefused(null);
+  fresh.notifySaveRefused(null);
 
   await vi.waitFor(() => {
     expect(logged).toHaveBeenCalledOnce();
@@ -318,11 +324,136 @@ it("says a notice filled with its values and an action that runs what its caller
   expect(reveal).toHaveBeenCalledOnce();
 });
 
+async function failedCall(input: object = {}): Promise<unknown> {
+  const link = tracingRequests(() =>
+    Promise.resolve({
+      call: () => Promise.reject(new ORPCError("EXPORT.FAILED")),
+    }),
+  );
+  return link
+    .call(["export", "run"], input, { context: {} })
+    .catch((error) => error);
+}
+
+describe("the Report of a failure", () => {
+  const asked = vi.fn();
+  let stop: (() => void) | null = null;
+
+  beforeEach(() => {
+    asked.mockReset();
+    stop = onPageAsk(asked);
+  });
+
+  afterEach(() => {
+    stop?.();
+  });
+
+  it("asks for a report of the failed request, anchored to its toast", async () => {
+    render(<Toaster />);
+    const error = await failedCall();
+    const request = failedRequestOf(error);
+    notifyFailure(error, "UNEXPECTED");
+    const text = "Couldn't export a copy of your work";
+    await screen.findByText(text);
+    vi.spyOn(toastSaying(text), "getBoundingClientRect").mockReturnValue(
+      new DOMRect(10, 20, 30, 40),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Report" }));
+
+    expect(request).not.toBeNull();
+    expect(asked).toHaveBeenCalledExactlyOnceWith("report", {
+      failure: {
+        code: "EXPORT.FAILED",
+        requestId: request?.requestId,
+        procedure: "export.run",
+        at: expect.any(String),
+      },
+      anchor: new DOMRect(10, 20, 30, 40),
+      sessionId: null,
+      opener: null,
+    });
+    await vi.waitFor(() => {
+      expect(screen.queryByText(text)).not.toBeInTheDocument();
+    });
+  });
+
+  it("names the session the failed request was about", async () => {
+    render(<Toaster />);
+    const sessionId = "0196a3c0-0000-7000-8000-000000000003";
+    notifyFailure(await failedCall({ sessionId }), "UNEXPECTED");
+    await screen.findByText("Couldn't export a copy of your work");
+
+    fireEvent.click(screen.getByRole("button", { name: "Report" }));
+
+    expect(asked.mock.lastCall?.[1]).toMatchObject({ sessionId });
+  });
+
+  it("says the fallback of a failure without a code, filled with its values", async () => {
+    render(<Toaster />);
+    notifyFailure(new Error("boom"), {
+      code: "OPEN_IN.APP_MISSING",
+      values: { name: "Zed" },
+    });
+
+    expect(
+      await screen.findByText("Could not open in Zed"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Report" }));
+    expect(asked.mock.lastCall?.[1]).toMatchObject({
+      failure: { code: "OPEN_IN.APP_MISSING", requestId: null },
+    });
+  });
+
+  it("reports the host's code under the page's own words", async () => {
+    render(<Toaster />);
+    notifyFixedFailure(await failedCall(), "ACCESS_LINK.NOT_REVOKED");
+
+    expect(
+      await screen.findByText("Couldn't cancel the link"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Report" }));
+    expect(asked.mock.lastCall?.[1]).toMatchObject({
+      failure: { code: "EXPORT.FAILED" },
+    });
+  });
+
+  it("comes after the retry, which stays the first button", async () => {
+    render(<Toaster />);
+    const error = await failedCall();
+    notifySaveRefused(error, vi.fn());
+    await screen.findByText(NOT_SAVED);
+
+    const names = within(toastSaying(NOT_SAVED))
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(names.slice(-2)).toEqual(["Try again", "Report"]);
+    fireEvent.click(screen.getByRole("button", { name: "Report" }));
+    expect(asked.mock.lastCall?.[1]).toMatchObject({
+      failure: { code: "EXPORT.FAILED", procedure: "export.run" },
+    });
+  });
+
+  it("is not offered by a notice that is not a failure", async () => {
+    render(<Toaster />);
+    notifyWithAction("EXPORT.DONE", {
+      values: {},
+      success: true,
+      onAction: vi.fn(),
+    });
+
+    await screen.findByText("Exported a copy of your work");
+    expect(
+      screen.queryByRole("button", { name: "Report" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("a toast a test leaves open", () => {
   it("is open at the end of its test", async () => {
     render(<Toaster />);
 
-    notifySaveRefused();
+    notifySaveRefused(null);
 
     expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
   });

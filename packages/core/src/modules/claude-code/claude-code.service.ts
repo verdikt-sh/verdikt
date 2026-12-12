@@ -36,7 +36,10 @@ export type {
   PrintRequest,
 } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.types";
 
-export { CLAUDE_HAIKU } from "@repo/core/modules/claude-code/adapters/claude-code/claude-models.constants";
+export {
+  CLAUDE_HAIKU,
+  CLAUDE_SONNET,
+} from "@repo/core/modules/claude-code/adapters/claude-code/claude-models.constants";
 
 export interface ModelsOptions {
   fresh: boolean;

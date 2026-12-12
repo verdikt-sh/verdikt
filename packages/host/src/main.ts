@@ -10,6 +10,7 @@ import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/preference/preference-changed.event";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { PtyService } from "@repo/core/modules/pty/pty.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
@@ -256,9 +257,10 @@ async function main({
     sync: app.get(SyncService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
+    problemReports: app.get(ProblemReportService),
   };
-  const rpc = new HostRpcServer(hostRouter, (error) =>
-    logger.error("rpc call failed", { err: error }),
+  const rpc = new HostRpcServer(hostRouter, ({ error, procedure, requestId }) =>
+    logger.error("rpc call failed", { procedure, requestId, err: error }),
   );
   rpc.acceptTerminalPorts((terminalId, port) => {
     terminals.offerTerminalPort(terminalId, port);

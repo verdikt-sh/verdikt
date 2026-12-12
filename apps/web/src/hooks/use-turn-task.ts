@@ -8,8 +8,8 @@ export function useTurnTaskWithNotice(): (turn: TurnTaskInput) => void {
   return (turn) => {
     notify(turn.state === "off" ? "TASK.TURNED_OFF" : "TASK.TURNING_ON");
     turnTask.mutate(turn, {
-      onError: () => {
-        notifySaveRefused();
+      onError: (error) => {
+        notifySaveRefused(error);
       },
     });
   };

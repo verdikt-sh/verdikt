@@ -26,6 +26,8 @@ interface LatestTitle {
 
 const TITLE_TIMEOUT_MS = 30_000;
 
+const TITLE_OUTPUT_LIMIT_BYTES = 4 * 1024;
+
 const TITLE_PROMPT_LENGTH = 4000;
 
 const TITLE_INSTRUCTION = [
@@ -84,6 +86,10 @@ export class SessionTitleService {
       system: TITLE_INSTRUCTION,
       prompt: titleRequestOf(session.prompt),
       timeoutMs: TITLE_TIMEOUT_MS,
+      queue: "title",
+      maxBytes: TITLE_OUTPUT_LIMIT_BYTES,
+      isolated: false,
+      signal: null,
     });
     if (printed === null) {
       return;

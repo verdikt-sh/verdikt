@@ -1,4 +1,4 @@
-import { createORPCClient, DynamicLink, ORPCError } from "@orpc/client";
+import { createORPCClient } from "@orpc/client";
 import type { ClientLink } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
@@ -13,8 +13,11 @@ import {
   HOST_PORT_REQUEST,
   HOST_RESTART_REQUEST,
   isAppLink,
+  isProblemReportAsk,
   isShortcutFired,
   NOTIFICATION_MESSAGE,
+  PROBLEM_REPORT_MESSAGE,
+  PROBLEM_REPORT_REQUEST,
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
@@ -23,45 +26,31 @@ import {
 import type {
   AppLink,
   DesktopBridge,
+  ProblemReportAsk,
   QuitAnswer,
   QuitSubject,
   ShortcutFired,
 } from "./electron-bridge.js";
-import { isExceptionCode } from "./exception-codes.js";
-import type { ExceptionCode } from "./exception-codes.js";
+import {
+  HostConnectionLostError,
+  HostUnavailableError,
+  isStream,
+  requestIdHeaders,
+  streamRethrowing,
+  tracingRequests,
+} from "./exception-codes.js";
 import type { HostContract } from "./index.js";
 import { notificationSchema } from "./notification.contract.js";
 import type { Notification } from "./notification.contract.js";
 
-export function exceptionCodeOf(error: unknown): ExceptionCode | null {
-  if (!(error instanceof ORPCError)) {
-    return null;
-  }
-  const code: unknown = error.code;
-  return isExceptionCode(code) ? code : null;
-}
-
-export class HostUnavailableError extends Error {
-  public constructor() {
-    super("the Verdikt host is not running");
-    this.name = "HostUnavailableError";
-  }
-}
-
-export function isHostUnavailable(error: unknown): boolean {
-  return error instanceof HostUnavailableError;
-}
-
-export class HostConnectionLostError extends Error {
-  public constructor(options?: ErrorOptions) {
-    super("the Verdikt host stopped before it answered", options);
-    this.name = "HostConnectionLostError";
-  }
-}
-
-export function isHostConnectionLost(error: unknown): boolean {
-  return error instanceof HostConnectionLostError;
-}
+export {
+  exceptionCodeOf,
+  failedRequestOf,
+  HostConnectionLostError,
+  HostUnavailableError,
+  isHostConnectionLost,
+  isHostUnavailable,
+} from "./exception-codes.js";
 
 export type HostClient = ContractRouterClient<HostContract>;
 
@@ -82,6 +71,7 @@ export type ElectronHostConnection = {
   onShortcut(listener: (fired: ShortcutFired) => void): () => void;
   onNotification(listener: (notification: Notification) => void): () => void;
   onAppLink(listener: (link: AppLink) => void): () => void;
+  onProblemReportAsk(listener: (ask: ProblemReportAsk) => void): () => void;
   onQuitRequest(listener: (subject: QuitSubject) => void): () => void;
   answerQuit(answer: QuitAnswer): void;
   typingReady(): void;
@@ -114,13 +104,15 @@ type ConnectionState = {
   quitListeners: Set<(subject: QuitSubject) => void>;
   fullScreen: boolean;
   fullScreenListeners: Set<() => void>;
-  appLinks: AppLinkInbox;
+  appLinks: Inbox<AppLink>;
+  problemReportAsks: Inbox<ProblemReportAsk>;
 };
 
-type AppLinkInbox = {
+type Inbox<Message> = {
+  request: string;
   requested: boolean;
-  listeners: Set<(link: AppLink) => void>;
-  unheard: AppLink | null;
+  listeners: Set<(message: Message) => void>;
+  unheard: Message | null;
 };
 
 function isDesktopBridge(bridge: unknown): bridge is DesktopBridge {
@@ -146,21 +138,13 @@ export function isDesktopShell(target: Window = window): boolean {
 }
 
 function messageType(event: MessageEvent, target: Window): unknown {
-  if (event.source !== target) {
-    return null;
-  }
-  const data: unknown = event.data;
-  return typeof data === "object" && data !== null
-    ? Reflect.get(data, "type")
+  return event.source === target
+    ? Reflect.get(Object(event.data), "type")
     : null;
 }
 
 function fireShortcut(state: ConnectionState, event: MessageEvent): void {
-  const data: unknown = event.data;
-  const fired: unknown =
-    typeof data === "object" && data !== null
-      ? Reflect.get(data, "shortcut")
-      : null;
+  const fired: unknown = Reflect.get(Object(event.data), "shortcut");
   if (!isShortcutFired(fired)) {
     return;
   }
@@ -183,12 +167,8 @@ function fireNotification(state: ConnectionState, event: MessageEvent): void {
 
 function copyOfAppLink(link: AppLink): AppLink {
   if (link.kind === "doc") {
-    return {
-      kind: link.kind,
-      server: link.server,
-      taskId: link.taskId,
-      path: link.path,
-    };
+    const { kind, server, taskId, path } = link;
+    return { kind, server, taskId, path };
   }
   if (link.kind === "notification") {
     return { kind: link.kind, target: { ...link.target } };
@@ -196,34 +176,45 @@ function copyOfAppLink(link: AppLink): AppLink {
   return { kind: link.kind, server: link.server, token: link.token };
 }
 
-function receiveAppLink(inbox: AppLinkInbox, event: MessageEvent): void {
-  const data: unknown = event.data;
-  const link: unknown =
-    typeof data === "object" && data !== null
-      ? Reflect.get(data, "link")
-      : null;
-  if (!isAppLink(link)) {
+function appLinkIn(event: MessageEvent): AppLink | null {
+  const link: unknown = Reflect.get(Object(event.data), "link");
+  return isAppLink(link) ? copyOfAppLink(link) : null;
+}
+
+function problemReportAskIn(event: MessageEvent): ProblemReportAsk | null {
+  const ask: unknown = Reflect.get(Object(event.data), "ask");
+  return isProblemReportAsk(ask) ? ask : null;
+}
+
+function newInbox<Message>(request: string): Inbox<Message> {
+  return { request, requested: false, listeners: new Set(), unheard: null };
+}
+
+function receive<Message>(
+  inbox: Inbox<Message>,
+  message: Message | null,
+): void {
+  if (message === null) {
     return;
   }
-  const received = copyOfAppLink(link);
   if (inbox.listeners.size === 0) {
-    inbox.unheard = received;
+    inbox.unheard = message;
     return;
   }
   for (const listener of inbox.listeners) {
-    listener(received);
+    listener(message);
   }
 }
 
-function listenToAppLinks(
-  state: ConnectionState,
-  listener: (link: AppLink) => void,
+function listenTo<Message>(
+  inbox: Inbox<Message>,
+  options: { target: Window; listener: (message: Message) => void },
 ): () => void {
-  const inbox = state.appLinks;
+  const { target, listener } = options;
   const stop = addListener(inbox.listeners, listener);
   if (!inbox.requested) {
     inbox.requested = true;
-    state.target.postMessage({ type: APP_LINK_REQUEST }, "*");
+    target.postMessage({ type: inbox.request }, "*");
   }
   const unheard = inbox.unheard;
   if (unheard !== null) {
@@ -305,28 +296,6 @@ function rethrowingAsLost(
   };
 }
 
-function isStream(value: unknown): value is AsyncIterator<unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof Reflect.get(value, "next") === "function" &&
-    typeof Reflect.get(value, Symbol.asyncIterator) === "function"
-  );
-}
-
-function streamingUntilLost(
-  stream: AsyncIterator<unknown>,
-  rethrow: (error: unknown) => never,
-): AsyncIterableIterator<unknown> {
-  const ending: AsyncIterableIterator<unknown> = {
-    next: async () => stream.next().catch(rethrow),
-    return: async (value?: unknown) =>
-      (await stream.return?.(value)) ?? { done: true, value },
-    [Symbol.asyncIterator]: () => ending,
-  };
-  return ending;
-}
-
 function failingAsLost(life: PortLife, link: HostLink): HostLink {
   return {
     call: async (path, input, options) => {
@@ -337,7 +306,7 @@ function failingAsLost(life: PortLife, link: HostLink): HostLink {
           signal: endingWithPort(life, options.signal),
         })
         .catch(rethrow);
-      return isStream(output) ? streamingUntilLost(output, rethrow) : output;
+      return isStream(output) ? streamRethrowing(output, rethrow) : output;
     },
   };
 }
@@ -368,7 +337,13 @@ function adoptPort(state: ConnectionState, port: MessagePort): void {
   const connection: Connection = {
     port,
     life,
-    link: failingAsLost(life, new RPCLink({ port })),
+    link: failingAsLost(
+      life,
+      new RPCLink({
+        port,
+        headers: requestIdHeaders,
+      }),
+    ),
   };
   port.start();
   state.current = connection;
@@ -430,7 +405,8 @@ export function connectElectronHost(
     quitListeners: new Set(),
     fullScreen: false,
     fullScreenListeners: new Set(),
-    appLinks: { requested: false, listeners: new Set(), unheard: null },
+    appLinks: newInbox(APP_LINK_REQUEST),
+    problemReportAsks: newInbox(PROBLEM_REPORT_REQUEST),
   };
 
   const onMessage = (event: MessageEvent): void => {
@@ -447,7 +423,9 @@ export function connectElectronHost(
     } else if (type === NOTIFICATION_MESSAGE) {
       fireNotification(state, event);
     } else if (type === APP_LINK_MESSAGE) {
-      receiveAppLink(state.appLinks, event);
+      receive(state.appLinks, appLinkIn(event));
+    } else if (type === PROBLEM_REPORT_MESSAGE) {
+      receive(state.problemReportAsks, problemReportAskIn(event));
     } else if (type === QUIT_REQUEST_MESSAGE) {
       const subject =
         Reflect.get(Object(event.data), "subject") === "window"
@@ -467,7 +445,7 @@ export function connectElectronHost(
   target.addEventListener("message", onMessage);
   target.postMessage({ type: HOST_PORT_REQUEST }, "*");
 
-  const link = new DynamicLink<object>(() => currentLink(state));
+  const link = tracingRequests(() => currentLink(state));
 
   return {
     client: createORPCClient<HostClient>(link),
@@ -479,7 +457,9 @@ export function connectElectronHost(
     onShortcut: (listener) => addListener(state.shortcutListeners, listener),
     onNotification: (listener) =>
       addListener(state.notificationListeners, listener),
-    onAppLink: (listener) => listenToAppLinks(state, listener),
+    onAppLink: (listener) => listenTo(state.appLinks, { target, listener }),
+    onProblemReportAsk: (listener) =>
+      listenTo(state.problemReportAsks, { target, listener }),
     onQuitRequest: (listener) => addListener(state.quitListeners, listener),
     answerQuit(answer) {
       target.postMessage({ type: QUIT_ANSWER_MESSAGE, answer }, "*");

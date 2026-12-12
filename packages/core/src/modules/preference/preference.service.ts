@@ -32,6 +32,7 @@ export type {
   PermissionMode,
   PreferenceName,
   PreferenceValues,
+  ReportWriter,
   StoredOpenIn,
   Theme,
   WriteIdentity,

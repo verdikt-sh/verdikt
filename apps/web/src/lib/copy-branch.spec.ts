@@ -7,7 +7,10 @@ const host = vi.hoisted(() => ({
   writeText: vi.fn<(text: string) => Promise<void>>(),
 }));
 
-vi.mock("~/lib/notify", () => ({ notify: host.notify }));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return { notify: host.notify, notifyFailure: failureNoticeOn(host.notify) };
+});
 
 beforeEach(() => {
   host.notify.mockReset();

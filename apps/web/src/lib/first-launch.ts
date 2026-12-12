@@ -44,7 +44,7 @@ export function completeFirstLaunch(write: () => Promise<unknown>): void {
     return;
   }
   rememberFirstLaunch();
-  write().catch(() => {
-    notifySaveRefused();
+  write().catch((error: unknown) => {
+    notifySaveRefused(error);
   });
 }

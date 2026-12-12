@@ -475,6 +475,10 @@ describe.each(ADAPTERS)(
         system: "Write a title.",
         prompt: "Fix the login page",
         timeoutMs: 5000,
+        queue: "title",
+        maxBytes: 4096,
+        isolated: false,
+        signal: null,
       });
     }
 
@@ -516,6 +520,10 @@ describe.each(ADAPTERS)(
           system: "Write a title.",
           prompt: "Fix the login page",
           timeoutMs: 5000,
+          queue: "title",
+          maxBytes: 4096,
+          isolated: false,
+          signal: null,
         }),
       ).resolves.toBeNull();
     });

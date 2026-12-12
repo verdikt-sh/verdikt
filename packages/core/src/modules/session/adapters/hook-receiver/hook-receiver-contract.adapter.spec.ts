@@ -20,6 +20,10 @@ interface Receiver {
     token: string;
     text: string;
   }) => Promise<FrictionOutcome>;
+  diagnostics: (input: {
+    url: string;
+    token: string;
+  }) => Promise<string | null>;
 }
 
 type FrictionOutcome = "accepted" | "unknown token" | { refused: string };
@@ -52,6 +56,16 @@ function real(): Receiver {
       }
       return answer.status === 403 ? "unknown token" : { refused: message };
     },
+    diagnostics: async ({ url, token }) => {
+      const answer = await fetch(`${url}/diagnostics`, {
+        method: "POST",
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          authorization: `Bearer ${token}`,
+        },
+      });
+      return answer.status === 403 ? null : answer.text();
+    },
   };
 }
 
@@ -72,6 +86,7 @@ function fake(): Receiver {
         verdict.accepted ? "accepted" : { refused: verdict.refusal },
       );
     },
+    diagnostics: ({ token }) => port.askDiagnostics(token),
   };
 }
 
@@ -107,6 +122,8 @@ describe.each([
             }
           : { accepted: true, refusal: null };
       },
+      onDiagnostics: (token) =>
+        Promise.resolve(token === "token-off" ? null : `state of ${token}`),
     });
     return { url, reports, frictions };
   }
@@ -119,6 +136,7 @@ describe.each([
       receiver.port.listen({
         onReport: () => undefined,
         onFriction: () => ({ accepted: true, refusal: null }),
+        onDiagnostics: () => Promise.resolve(null),
       }),
     ).resolves.toBe(url);
   });
@@ -204,6 +222,21 @@ describe.each([
       { token: "token-a", text: "refuse this" },
     ]);
     expect(reports).toEqual([]);
+  });
+
+  it("answers an admitted token with its diagnostics, and any other with nothing", async () => {
+    const { url } = await listening();
+    receiver.port.admit("token-a");
+    receiver.port.admit("token-off");
+    receiver.port.admit("token-b");
+    receiver.port.revoke("token-b");
+
+    const answered = (token: string) => receiver.diagnostics({ url, token });
+
+    await expect(answered("token-a")).resolves.toBe("state of token-a");
+    await expect(answered("token-off")).resolves.toBeNull();
+    await expect(answered("token-b")).resolves.toBeNull();
+    await expect(answered("token-z")).resolves.toBeNull();
   });
 
   it("refuses the friction of a token it never admitted or revoked", async () => {

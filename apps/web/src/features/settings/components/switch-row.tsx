@@ -4,7 +4,7 @@ import { useId } from "react";
 import { Switch } from "~/components/ui/switch";
 import { cn } from "~/lib/cn";
 
-type NotificationSwitchRowProps = {
+type SwitchRowProps = {
   title: string;
   description: string;
   icon?: { glyph: LucideIcon; className: string };
@@ -12,13 +12,13 @@ type NotificationSwitchRowProps = {
   onCheckedChange: (checked: boolean) => void;
 };
 
-export function NotificationSwitchRow({
+export function SwitchRow({
   title,
   description,
   icon,
   checked,
   onCheckedChange,
-}: NotificationSwitchRowProps) {
+}: SwitchRowProps) {
   const titleId = useId();
   const descriptionId = useId();
   const Glyph = icon?.glyph;

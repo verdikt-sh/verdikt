@@ -65,6 +65,10 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
     return raw === "" ? null : raw;
   }
 
+  public getLogsDir(): string | null {
+    return this.readOptional("VERDIKT_LOGS_DIR");
+  }
+
   public getHostPlatform(): HostPlatform {
     return hostPlatformOf(process.platform);
   }

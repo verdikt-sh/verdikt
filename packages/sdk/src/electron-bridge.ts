@@ -20,6 +20,9 @@ export const QUIT_REQUEST_MESSAGE = "verdikt:quit-request";
 export const QUIT_ANSWER_MESSAGE = "verdikt:quit-answer";
 export const FULL_SCREEN_MESSAGE = "verdikt:full-screen";
 export const NOTIFICATION_MESSAGE = "verdikt:notification";
+export const PROBLEM_REPORT_REQUEST = "verdikt:problem-report-request";
+export const PROBLEM_REPORT_MESSAGE = "verdikt:problem-report";
+export const ACTIVITY_PREFIX = "verdikt:activity ";
 export const DESKTOP_GLOBAL = "verdiktDesktop";
 export const DOCUMENT_FRAME_SCHEME = "verdikt-document";
 export const DOCUMENT_FRAME_URL = `${DOCUMENT_FRAME_SCHEME}://frame/`;
@@ -125,6 +128,14 @@ export function isAppLink(value: unknown): value is AppLink {
     isDocAppLink(value) ||
     isNotificationAppLink(value)
   );
+}
+
+export const PROBLEM_REPORT_ASKS = ["report", "copy-diagnostics"] as const;
+
+export type ProblemReportAsk = (typeof PROBLEM_REPORT_ASKS)[number];
+
+export function isProblemReportAsk(value: unknown): value is ProblemReportAsk {
+  return PROBLEM_REPORT_ASKS.some((ask) => ask === value);
 }
 
 export const QUIT_ANSWERS = ["quit", "keep", "asking"] as const;

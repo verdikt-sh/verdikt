@@ -123,6 +123,7 @@ function destinationOf(item: MenuItem): Destination | undefined {
     go,
     runRowAction: () => ({ kind: "refused" }),
     switchTo: () => Promise.resolve("stayed"),
+    opener: null,
   });
   return destinations[0];
 }
@@ -451,6 +452,7 @@ it("runs a task action through the menu's row actions, and takes a rename's outc
         : { kind: "ran" };
     },
     switchTo: () => Promise.resolve("stayed"),
+    opener: null,
   };
   const context: MenuContext = {
     ...TASKS_ONLY,
@@ -671,6 +673,7 @@ it("runs the right copy, says what it copied, and stays where it is", async () =
     go: () => Promise.resolve("navigated"),
     runRowAction: () => ({ kind: "ran" }),
     switchTo: () => Promise.resolve("stayed"),
+    opener: null,
   };
   const items =
     menuGroups("", onDocument(LINK, PATH)).find(
@@ -686,4 +689,26 @@ it("runs the right copy, says what it copied, and stays where it is", async () =
   expect([link, path]).toEqual(["stayed", "stayed"]);
   expect(copyLink).toHaveBeenCalledTimes(1);
   expect(announceLink).not.toHaveBeenCalled();
+});
+
+it.each(["report", "report a prob"])(
+  "puts Report a problem… first for %j, before the Reports section",
+  (query) => {
+    const [first] = menuGroups(query, TASKS_ONLY);
+    expect(first?.items.map(({ name }) => name.text)).toEqual([
+      "Report a problem…",
+      "Copy diagnostics",
+    ]);
+  },
+);
+
+it("keeps Settings > Reports right after the ways to report", () => {
+  expect(rowsFor("report").slice(1)).toEqual([
+    ["Go to", ["Reports (Settings) → /settings/reports"]],
+  ]);
+});
+
+it("keeps the lists in their order for anything else than report", () => {
+  expect(rowsFor("rep").map(([heading]) => heading)).toEqual(["Go to", "Help"]);
+  expect(rowsFor("problem").map(([heading]) => heading)).toEqual(["Help"]);
 });

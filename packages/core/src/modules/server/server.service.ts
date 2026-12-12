@@ -2,6 +2,10 @@ import { Inject, Injectable } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import {
+  ACCOUNT_NAME_PORT,
+  type AccountNamePort,
+} from "@repo/core/modules/server/adapters/account-name/account-name.port";
+import {
   DEVICE_NAME_PORT,
   type DeviceNamePort,
 } from "@repo/core/modules/server/adapters/device-name/device-name.port";
@@ -85,6 +89,7 @@ export class ServerService {
   public constructor(
     @Inject(SERVER_API_PORT) private readonly api: ServerApiPort,
     @Inject(DEVICE_NAME_PORT) private readonly deviceNames: DeviceNamePort,
+    @Inject(ACCOUNT_NAME_PORT) private readonly accountNames: AccountNamePort,
     private readonly kept: SessionSecretService,
     private readonly registry: ServerConnectionsService,
     private readonly calls: ServerCallsService,
@@ -127,6 +132,33 @@ export class ServerService {
     orgId: string,
   ): Promise<ReadonlyMap<string, string>> {
     return this.directory.names(await this.membership(orgId));
+  }
+
+  public async namesOfDevice(): Promise<{
+    account: string | null;
+    device: string;
+  }> {
+    const [account, device] = await Promise.all([
+      this.accountNames.read(),
+      this.deviceNames.read(),
+    ]);
+    return { account, device };
+  }
+
+  public async namesToHide(orgId: string): Promise<string[]> {
+    const names = await this.memberNames(orgId);
+    if (names.size > 0) {
+      return [...names.values()];
+    }
+    const membership = await this.membership(orgId);
+    if (membership === null) {
+      return [];
+    }
+    await this.learnMembers({
+      orgId,
+      owners: new Set([membership.memberId]),
+    });
+    return [...(await this.memberNames(orgId)).values()];
   }
 
   public async members(orgId: string): Promise<readonly DirectoryMember[]> {
@@ -245,6 +277,10 @@ export class ServerService {
     return this.features.offers(orgId, feature);
   }
 
+  public releaseOf(orgId: string): string | null {
+    return this.features.releaseOf(orgId);
+  }
+
   public putConversationChunk({
     orgId,
     chunk,
@@ -355,7 +391,7 @@ export class ServerService {
     if (incompatibility !== null) {
       throw this.answers.incompatible(incompatibility);
     }
-    this.features.answered(origin, compatibility.features);
+    this.features.answered(origin, compatibility);
   }
 
   public async callAt<Value, Refusal extends string = never>({

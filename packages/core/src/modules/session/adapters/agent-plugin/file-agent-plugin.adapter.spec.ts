@@ -106,9 +106,11 @@ describe("FileAgentPluginAdapter", () => {
     let url: string;
     let frictions: FrictionArrival[];
     let command: string;
+    let fails: boolean;
 
     beforeEach(async () => {
       frictions = [];
+      fails = false;
       receiver = new NodeHttpHookReceiverAdapter();
       url = await receiver.listen({
         onReport: () => undefined,
@@ -123,6 +125,10 @@ describe("FileAgentPluginAdapter", () => {
           frictions.push(arrival);
           return { accepted: true, refusal: null };
         },
+        onDiagnostics: () =>
+          fails
+            ? Promise.reject(new Error("no diagnostics"))
+            : Promise.resolve("## Versions\né"),
       });
       receiver.admit(TOKEN);
       const written = await new FileAgentPluginAdapter({
@@ -223,6 +229,43 @@ describe("FileAgentPluginAdapter", () => {
         code: 1,
         stdout: "",
         stderr: `${UNREACHABLE_MESSAGE}\n`,
+      });
+    });
+
+    it("prints the diagnostics of its session", async () => {
+      await expect(
+        run(command, { args: ["diagnostics"], env: session() }),
+      ).resolves.toEqual({ code: 0, stdout: "## Versions\né\n", stderr: "" });
+    });
+
+    it("says when the diagnostics could not be gathered", async () => {
+      fails = true;
+
+      await expect(
+        run(command, { args: ["diagnostics"], env: session() }),
+      ).resolves.toEqual({
+        code: 1,
+        stdout: "",
+        stderr: "Verdikt could not gather the diagnostics (HTTP 500).\n",
+      });
+    });
+
+    it("gathers nothing for a session that has ended, or outside one", async () => {
+      receiver.revoke(TOKEN);
+
+      await expect(
+        run(command, { args: ["diagnostics"], env: session() }),
+      ).resolves.toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `${ENDED_SESSION_MESSAGE}\n`,
+      });
+      await expect(
+        run(command, { args: ["diagnostics"], env: {} }),
+      ).resolves.toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `${OUTSIDE_SESSION_MESSAGE}\n`,
       });
     });
 

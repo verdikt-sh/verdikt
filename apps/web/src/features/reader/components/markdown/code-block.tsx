@@ -8,7 +8,7 @@ import type { ColouredPart } from "~/features/reader/lib/engine/engine-protocol"
 import type { Block } from "~/features/reader/lib/markdown/block";
 import { useCopied } from "~/hooks/use-copied";
 import { writeClipboard } from "~/lib/clipboard";
-import { notify } from "~/lib/notify";
+import { notify, notifyFailure } from "~/lib/notify";
 
 type CodeBlockProps = {
   block: Extract<Block, { kind: "code" }>;
@@ -26,7 +26,7 @@ export function CodeBlock({ block, part }: CodeBlockProps) {
       markCopied();
       notify("READER.CODE_COPIED");
     } else {
-      notify("READER.CODE_NOT_COPIED");
+      notifyFailure(null, "READER.CODE_NOT_COPIED");
     }
   };
 

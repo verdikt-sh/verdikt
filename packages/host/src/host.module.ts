@@ -23,6 +23,7 @@ import type { NotifierDelegates } from "@repo/core/modules/notification/notifica
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
+import { CoreProblemReportModule } from "@repo/core/modules/problem-report/problem-report.module";
 import { CoreProcessModule } from "@repo/core/modules/process/process.module";
 import { CorePtyModule } from "@repo/core/modules/pty/pty.module";
 import { CoreReleaseModule } from "@repo/core/modules/release/release.module";
@@ -152,6 +153,7 @@ export class HostModule {
         CoreCommentModule,
         CoreArchiveModule,
         CoreExportModule,
+        CoreProblemReportModule,
         CoreNotificationModule.forRoot({
           notifier: notifier ?? SILENT_NOTIFIER,
         }),

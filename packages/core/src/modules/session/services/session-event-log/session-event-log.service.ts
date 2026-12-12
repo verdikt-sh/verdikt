@@ -12,11 +12,16 @@ import {
   SESSION_EVENT_REPOSITORY,
   type SessionEventRepositoryPort,
 } from "@repo/core/modules/session/database/session-event/session-event.repository.port";
+import {
+  SESSION_DB,
+  type SessionDb,
+} from "@repo/core/modules/session/database/session.tables";
 import { SessionEventPayloadDomainService } from "@repo/core/modules/session/domain/services/session-event-payload/session-event-payload.domain-service";
 import { SessionEventAggregate } from "@repo/core/modules/session/domain/session-event/session-event.aggregate";
 import {
   PROCESS_EXIT_EVENT,
   PROCESS_EXIT_N,
+  type SessionEventMoment,
 } from "@repo/core/modules/session/domain/session-event/session-event.types";
 import type {
   SessionExit,
@@ -26,6 +31,8 @@ import {
   SESSION_EVENT_LOG_LIMITS,
   type SessionEventLogLimits,
 } from "@repo/core/modules/session/services/session-event-log/session-event-log.config";
+
+const MOMENTS = 40;
 
 export interface SessionEventRecord {
   sessionId: string;
@@ -47,6 +54,7 @@ export class SessionEventLogService
 {
   private readonly logger: LoggerPort;
   private buffer: SessionEventAggregate[] = [];
+  private batch: readonly SessionEventAggregate[] = [];
   private timer: NodeJS.Timeout | null = null;
   private writing: Promise<void> | null = null;
   private sinceTrim = 0;
@@ -60,6 +68,7 @@ export class SessionEventLogService
     private readonly payload: SessionEventPayloadDomainService,
     @Inject(SESSION_EVENT_LOG_LIMITS)
     private readonly limits: SessionEventLogLimits,
+    @Inject(SESSION_DB) private readonly db: SessionDb,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-event-log" });
@@ -112,6 +121,35 @@ export class SessionEventLogService
     this.schedule();
   }
 
+  public async momentsOf(sessionId: string): Promise<SessionEventMoment[]> {
+    const waiting = this.waitingOf(sessionId).map((waits) => ({
+      id: waits.id,
+      event: waits.event,
+      status: waits.status,
+      at: waits.createdAt,
+    }));
+    const rows = await this.db
+      .selectFrom("session_event")
+      .select(["id", "event", "status", "created_at"])
+      .where("session_id", "=", sessionId)
+      .orderBy("id", "desc")
+      .limit(MOMENTS)
+      .execute();
+    const written = rows.map((row) => ({
+      id: row.id,
+      event: row.event,
+      status: row.status,
+      at: row.created_at,
+    }));
+    const moments = new Map(
+      [...written, ...waiting].map(({ id, ...moment }) => [id, moment]),
+    );
+    return [...moments]
+      .toSorted(([one], [other]) => (one < other ? -1 : 1))
+      .slice(-MOMENTS)
+      .map(([, moment]) => moment);
+  }
+
   public recordExit({
     exit,
     ...record
@@ -126,6 +164,12 @@ export class SessionEventLogService
       body: exit,
       bytes: null,
     });
+  }
+
+  private waitingOf(sessionId: string): SessionEventAggregate[] {
+    return [...this.batch, ...this.buffer].filter(
+      (event) => event.sessionId === sessionId,
+    );
   }
 
   private schedule(): void {
@@ -162,6 +206,7 @@ export class SessionEventLogService
   private async write(): Promise<void> {
     const batch = this.buffer;
     this.buffer = [];
+    this.batch = batch;
     this.warnOfDropped();
     if (batch.length === 0) {
       return;
@@ -174,6 +219,8 @@ export class SessionEventLogService
         err: error,
       });
       return;
+    } finally {
+      this.batch = [];
     }
     this.sinceTrim += batch.length;
     if (this.sinceTrim >= this.limits.trimEvery) {

@@ -15,8 +15,16 @@ export interface SystemMachine {
   osVersion: string;
 }
 
+export interface SystemOwner {
+  home: string;
+  user: string;
+  deviceName: string;
+  osName: string;
+}
+
 export interface SystemPort {
   describeProcess(): SystemProcess;
   describeMachine(): SystemMachine;
+  describeOwner(): Promise<SystemOwner>;
   elapsedMs(): number;
 }

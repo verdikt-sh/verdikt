@@ -20,9 +20,9 @@ export function DefaultEditorContainer() {
   const [restored, setRestored] = useState<RestoredCommand | null>(null);
 
   const save = (change: OpenInChange, onRefused?: () => void): void => {
-    void saveOpenIn.mutateAsync(change).catch(() => {
+    void saveOpenIn.mutateAsync(change).catch((error: unknown) => {
       onRefused?.();
-      notifySaveRefused();
+      notifySaveRefused(error);
     });
   };
 

@@ -76,6 +76,10 @@ const permissionModeSchema = z.enum([
 
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
+const reportWriterSchema = z.enum(["claude", "as-is"]);
+
+export type ReportWriter = z.infer<typeof reportWriterSchema>;
+
 const loadSharingSchema = z
   .strictObject({
     organisationId: z.uuid(),
@@ -102,6 +106,9 @@ export interface PreferenceValues {
   notifyNeedsYou: boolean;
   notifyComments: boolean;
   notificationSound: boolean;
+  reportWriter: ReportWriter;
+  reportPostsWithGh: boolean;
+  reportAttachesActions: boolean;
   loadSharing: LoadSharing;
 }
 
@@ -162,6 +169,9 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   notifyNeedsYou: new PreferenceDefinition(z.boolean(), true),
   notifyComments: new PreferenceDefinition(z.boolean(), true),
   notificationSound: new PreferenceDefinition(z.boolean(), true),
+  reportWriter: new PreferenceDefinition(reportWriterSchema, "claude"),
+  reportPostsWithGh: new PreferenceDefinition(z.boolean(), true),
+  reportAttachesActions: new PreferenceDefinition(z.boolean(), true),
   loadSharing: new PreferenceDefinition(loadSharingSchema, null),
 };
 

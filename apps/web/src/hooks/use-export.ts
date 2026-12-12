@@ -1,16 +1,14 @@
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
-
 import {
   useExportRunning,
   useExportWork,
   useRevealExport,
 } from "~/api/export.mutations";
-import { notify, notifyWithAction } from "~/lib/notify";
+import { notifyWithAction, notifyFailure } from "~/lib/notify";
 
 export type ExportAction = { run: () => void; pending: boolean };
 
 function failed(error: unknown): void {
-  notify(exceptionCodeOf(error) ?? "UNEXPECTED");
+  notifyFailure(error, "UNEXPECTED");
 }
 
 export function useExport(): ExportAction {

@@ -1,4 +1,3 @@
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useQuery } from "@tanstack/react-query";
 
 import { Page, PageHeader, PageSection } from "~/components/app-shell/page";
@@ -8,7 +7,7 @@ import { ScriptsExplained } from "~/features/settings/components/scripts-explain
 import { TrustedRepos } from "~/features/settings/components/trusted-repos";
 import { trustedReposQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
-import { notify } from "~/lib/notify";
+import { notifyFailure } from "~/lib/notify";
 
 export function ScriptsContainer() {
   const trusted = useQuery(trustedReposQuery());
@@ -34,7 +33,7 @@ export function ScriptsContainer() {
               onRevoke={(repoId) => {
                 revoke.mutate(repoId, {
                   onError: (error) => {
-                    notify(exceptionCodeOf(error) ?? "UNEXPECTED");
+                    notifyFailure(error, "UNEXPECTED");
                   },
                 });
               }}

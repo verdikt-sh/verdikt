@@ -1,9 +1,8 @@
 import type { OpenInItem } from "@repo/sdk";
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 
 import { useOpenTask } from "~/api/open-in.mutations";
 import { useOpenIn, useReadOpenIn } from "~/api/open-in.queries";
-import { notify } from "~/lib/notify";
+import { notifyFailure } from "~/lib/notify";
 import { describeMenu, type OpenInMenu, shownItems } from "~/lib/open-in-menu";
 
 export type OpenInTask = {
@@ -21,7 +20,10 @@ function useOpenTaskIn(): (taskId: string, item: OpenInItem) => void {
       { taskId, itemId: item.id },
       {
         onError: (error) => {
-          notify(exceptionCodeOf(error) ?? "UNEXPECTED", { name: item.name });
+          notifyFailure(error, {
+            code: "UNEXPECTED",
+            values: { name: item.name },
+          });
         },
       },
     );
@@ -65,7 +67,7 @@ export function useOpenInDefault(): (
     }
     const list = await readOpenIn().catch(() => null);
     if (list === null) {
-      notify("UNEXPECTED");
+      notifyFailure(null, "UNEXPECTED");
       return;
     }
     const item = defaultItem(list.items, target);

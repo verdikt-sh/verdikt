@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
-import { fakeClaudeTitles, titleStarts } from "./fake-claude-models.js";
+import { fakeClaudePrints, titleStarts } from "./fake-claude-models.js";
 import { withApp } from "./launch-app.js";
 import { openSessionView, retryButton, sessionRow } from "./session-screen.js";
 import { showTaskView } from "./session-status-screen.js";
@@ -76,7 +76,7 @@ test("a new session shows the first line of its prompt, then the short title Hai
       ).toBeVisible();
       expect(titleStarts()).toHaveLength(1);
     },
-    { env: fakeClaudeTitles({ title: SHORT, titleDelayMs: 5000 }) },
+    { env: fakeClaudePrints({ title: SHORT, titleDelayMs: 5000 }) },
   );
 });
 
@@ -102,6 +102,6 @@ test("a task renamed before the short title comes keeps its name, and its sessio
       await expect(taskRow(page, "Safari login")).toBeVisible();
       await expect(taskRow(page, SHORT)).toHaveCount(0);
     },
-    { env: fakeClaudeTitles({ title: SHORT, titleDelayMs: 10_000 }) },
+    { env: fakeClaudePrints({ title: SHORT, titleDelayMs: 10_000 }) },
   );
 });

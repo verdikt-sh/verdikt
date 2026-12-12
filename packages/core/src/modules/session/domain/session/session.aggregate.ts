@@ -5,6 +5,7 @@ import type {
   SessionRetitling,
   SessionState,
   SessionStatus,
+  SessionWording,
   StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
 
@@ -110,6 +111,10 @@ export class SessionAggregate extends Entity<SessionProps> {
 
   public get prompt(): string {
     return this.props.prompt;
+  }
+
+  public get wording(): SessionWording {
+    return { id: this.id, taskId: this.taskId, title: this.title };
   }
 
   public get state(): SessionState {

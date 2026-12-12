@@ -247,6 +247,7 @@ function searchOf(item: MenuItem): unknown {
     go,
     runRowAction: () => ({ kind: "refused" }),
     switchTo: () => Promise.resolve("stayed"),
+    opener: null,
   });
   return searches[0];
 }
@@ -303,6 +304,7 @@ it("opens a task chosen on the session it was last on, or on its view", async ()
     go,
     runRowAction: () => ({ kind: "refused" }),
     switchTo: () => Promise.resolve("stayed"),
+    opener: null,
   };
   await source.present(rate).run(effects);
   await source.present(audit).run(effects);
@@ -328,6 +330,7 @@ it("opens the session chosen, and opens it again when it is the one on screen", 
     go,
     runRowAction: () => ({ kind: "refused" }),
     switchTo: () => Promise.resolve("stayed"),
+    opener: null,
   });
 
   expect(gone).toEqual(["/tasks/$taskId/sessions/$sessionId"]);
