@@ -1,3 +1,5 @@
+export const MEASURED_CELL = { width: 8, height: 17 };
+
 const resizing = new Set<() => void>();
 
 export class NoResizeObserver {
@@ -26,4 +28,16 @@ export class ManualResizeObserver {
 
 export function resizeObserved(): void {
   for (const onResize of resizing) onResize();
+}
+
+export class MeasuringOffscreenCanvas {
+  public getContext() {
+    return {
+      measureText: () => ({
+        width: MEASURED_CELL.width,
+        fontBoundingBoxAscent: MEASURED_CELL.height,
+        fontBoundingBoxDescent: 0,
+      }),
+    };
+  }
 }

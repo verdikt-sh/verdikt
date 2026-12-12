@@ -1,6 +1,6 @@
 import type { IDisposable, Terminal } from "@xterm/xterm";
 
-import { cellSizeOf } from "~/features/terminal/lib/cell-size";
+import { cellSizeOf, screenOf } from "~/features/terminal/lib/cell-size";
 import { sgrWheel } from "~/features/terminal/lib/sgr-wheel";
 
 type ModeParams = readonly (number | number[])[];
@@ -16,8 +16,7 @@ function cellAt(
   term: Terminal,
   event: WheelEvent,
 ): { col: number; row: number } {
-  const screen = term.element?.querySelector(".xterm-screen");
-  const box = screen?.getBoundingClientRect();
+  const box = screenOf(term)?.getBoundingClientRect();
   const { width, height } = cellSizeOf(term);
   if (box === undefined || width <= 0 || height <= 0) return { col: 1, row: 1 };
   return {

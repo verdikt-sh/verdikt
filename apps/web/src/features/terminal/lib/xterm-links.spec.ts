@@ -1,22 +1,39 @@
+import { userEvent } from "@testing-library/user-event";
 import { type ILink, type ILinkProvider, Terminal } from "@xterm/xterm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import {
+  MEASURED_CELL,
+  MeasuringOffscreenCanvas,
+} from "~/__tests__/jsdom-stubs";
+import { screenOf } from "~/features/terminal/lib/cell-size";
 import { attachLinks } from "~/features/terminal/lib/xterm-links";
 
 const notify = vi.hoisted(() => vi.fn());
 
 vi.mock("~/lib/notify", () => ({ notify }));
 
-const CELL = { width: 8, height: 17 };
 const SIZE = { cols: 40, rows: 10 };
 
 type Linked = {
   term: Terminal;
+  screen: HTMLElement;
   onLinkHover: ReturnType<typeof vi.fn>;
   onPathOpen: ReturnType<typeof vi.fn>;
   provider: ILinkProvider;
   paths: ILinkProvider;
 };
+
+type PointedLinked = Linked & {
+  reported: string[];
+  user: ReturnType<typeof userEvent.setup>;
+  point: (keys?: string) => Promise<void>;
+};
+
+const REPORTING = "\u001B[?1000h\u001B[?1002h\u001B[?1003h\u001B[?1006h";
+const PRESS = "\u001B[<0;3;1M";
+const RELEASE = "\u001B[<0;3;1m";
+const CLICK = "[MouseLeft]";
 
 const ROOT = "/w/fix-login";
 
@@ -57,13 +74,13 @@ function linked(
   const term = new Terminal({ ...SIZE, allowProposedApi: true });
   terminals.push(term);
   term.open(container);
-  const screen = term.element?.querySelector(".xterm-screen");
+  const screen = screenOf(term);
   if (!screen) {
     throw new Error("the terminal opened no screen");
   }
   Object.defineProperties(screen, {
-    offsetWidth: { value: SIZE.cols * CELL.width },
-    offsetHeight: { value: SIZE.rows * CELL.height },
+    offsetWidth: { value: SIZE.cols * MEASURED_CELL.width },
+    offsetHeight: { value: SIZE.rows * MEASURED_CELL.height },
   });
   const register = vi.spyOn(term, "registerLinkProvider");
   const onLinkHover = vi.fn();
@@ -80,7 +97,7 @@ function linked(
   if (provider === undefined || paths === undefined) {
     throw new Error("the web and path link providers were not registered");
   }
-  return { term, onLinkHover, onPathOpen, provider, paths };
+  return { term, screen, onLinkHover, onPathOpen, provider, paths };
 }
 
 async function written(term: Terminal, data: string): Promise<void> {
@@ -169,7 +186,11 @@ it("shows the parts of a hovered plain address and where it starts, and nothing 
         rest: "/login",
         lookalike: true,
         opensWith: "⌘",
-        place: { left: 3 * CELL.width, top: 2 * CELL.height, height: 17 },
+        place: {
+          left: 3 * MEASURED_CELL.width,
+          top: 2 * MEASURED_CELL.height,
+          height: 17,
+        },
       },
     ],
     [undefined],
@@ -186,7 +207,11 @@ it("places a hovered link from the rows shown, not from the top of the scrollbac
   expect(term.buffer.active.viewportY).toBe(7);
   expect(onLinkHover).toHaveBeenCalledWith(
     expect.objectContaining({
-      place: { left: 0, top: 8 * CELL.height, height: CELL.height },
+      place: {
+        left: 0,
+        top: 8 * MEASURED_CELL.height,
+        height: MEASURED_CELL.height,
+      },
     }),
   );
 });
@@ -275,7 +300,11 @@ it("follows the same rule for a link the program marks itself (OSC 8)", () => {
         rest: "",
         lookalike: true,
         opensWith: "⌘",
-        place: { left: 2 * CELL.width, top: CELL.height, height: 17 },
+        place: {
+          left: 2 * MEASURED_CELL.width,
+          top: MEASURED_CELL.height,
+          height: 17,
+        },
       },
     ],
     [undefined],
@@ -311,7 +340,11 @@ it("links a path of the worktree, shows it as written, and opens it only on a cl
         written: "src/a.ts:12:5",
         target: { path: "src/a.ts", line: 12, column: 5 },
         opensWith: "⌘",
-        place: { left: 12 * CELL.width, top: CELL.height, height: 17 },
+        place: {
+          left: 12 * MEASURED_CELL.width,
+          top: MEASURED_CELL.height,
+          height: 17,
+        },
       },
     ],
     [undefined],
@@ -343,4 +376,122 @@ it("links no path inside a web address, which stays one link", async () => {
   expect((await linksOnRow(provider, 1)).map(({ text }) => text)).toEqual([
     "https://example.com/src/a.ts",
   ]);
+});
+
+async function pointedAt(
+  text: string,
+  platform = "darwin",
+): Promise<PointedLinked> {
+  vi.stubGlobal("OffscreenCanvas", MeasuringOffscreenCanvas);
+  const opened = linked(platform);
+  const { term, screen } = opened;
+  screen.style.padding = "0px";
+  await written(term, `${REPORTING}${text}\r\n`);
+  const user = userEvent.setup();
+  const point = async (keys?: string) =>
+    user.pointer({
+      target: screen,
+      coords: {
+        clientX: 2.5 * MEASURED_CELL.width,
+        clientY: MEASURED_CELL.height / 2,
+      },
+      ...(keys === undefined ? {} : { keys }),
+    });
+  await point();
+  const reported: string[] = [];
+  term.onData((data) => reported.push(data));
+  return { ...opened, reported, user, point };
+}
+
+it.each([
+  { platform: "darwin", key: "Meta" },
+  { platform: "linux", key: "Control" },
+])(
+  "on $platform, keeps the click that opens a link from a program that reports the mouse",
+  async ({ platform, key }) => {
+    const { term, user, point, reported, onPathOpen } = await pointedAt(
+      "src/a.ts:12",
+      platform,
+    );
+
+    await user.keyboard(`{${key}>}`);
+    await point(CLICK);
+
+    expect(onPathOpen).toHaveBeenCalledExactlyOnceWith({
+      path: "src/a.ts",
+      line: 12,
+      column: null,
+    });
+    expect(reported).toEqual([]);
+    expect(term.textarea).toHaveFocus();
+
+    await user.keyboard(`{/${key}}`);
+    reported.length = 0;
+    await point(CLICK);
+
+    expect(reported).toEqual([PRESS, RELEASE]);
+    expect(onPathOpen).toHaveBeenCalledOnce();
+  },
+);
+
+it.each([
+  { text: "https://example.com/plain", opens: "https://example.com/plain" },
+  {
+    text: "\u001B]8;;https://example.com/marked\u001B\\docs\u001B]8;;\u001B\\",
+    opens: "https://example.com/marked",
+  },
+])(
+  "keeps from the program the click that opens $opens",
+  async ({ text, opens }) => {
+    const { user, point, reported } = await pointedAt(text);
+
+    await user.keyboard("{Meta>}");
+    await point(CLICK);
+
+    expect(windowOpen).toHaveBeenCalledExactlyOnceWith(
+      opens,
+      "_blank",
+      "noopener",
+    );
+    expect(reported).toEqual([]);
+  },
+);
+
+it.each([
+  { where: "away from any link", text: "plain text" },
+  {
+    where: "on a link it does not open",
+    text: "\u001B]8;;file:///etc/hosts\u001B\\docs\u001B]8;;\u001B\\",
+  },
+])("still reports a ⌘-click $where", async ({ text }) => {
+  const { user, point, reported } = await pointedAt(text);
+
+  await user.keyboard("{Meta>}");
+  await point(CLICK);
+
+  expect(reported).toEqual([PRESS, RELEASE]);
+  expect(windowOpen).not.toHaveBeenCalled();
+});
+
+it("gives a click pressed without ⌘ to the program alone, though ⌘ is held at the release", async () => {
+  const { user, point, reported, onPathOpen } = await pointedAt("src/a.ts:12");
+
+  await point("[MouseLeft>]");
+  await user.keyboard("{Meta>}");
+  await point("[/MouseLeft]");
+
+  expect(reported).toEqual([PRESS, RELEASE]);
+  expect(onPathOpen).not.toHaveBeenCalled();
+});
+
+it("opens the link of a click pressed with ⌘, though ⌘ is let go before the release", async () => {
+  const { user, point, reported, onPathOpen } = await pointedAt("src/a.ts:12");
+
+  await user.keyboard("{Meta>}");
+  await point("[MouseLeft>]");
+  await user.keyboard("{/Meta}");
+  await point("[/MouseLeft]");
+
+  expect(reported).toEqual([]);
+  expect(onPathOpen).toHaveBeenCalledOnce();
 });

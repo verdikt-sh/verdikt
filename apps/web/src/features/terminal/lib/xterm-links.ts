@@ -8,7 +8,7 @@ import type {
   Terminal,
 } from "@xterm/xterm";
 
-import { cellSizeOf } from "~/features/terminal/lib/cell-size";
+import { cellSizeOf, screenOf } from "~/features/terminal/lib/cell-size";
 import { type LineText, lineTextAt } from "~/features/terminal/lib/line-text";
 import { pathsIn } from "~/features/terminal/lib/path-link";
 import {
@@ -44,7 +44,11 @@ type FoundLink = {
 
 type RuledLink = ILink & Required<Pick<ILink, "hover" | "leave">>;
 
-type LinkRule = { link: (found: FoundLink) => RuledLink; leave: () => void };
+type LinkRule = {
+  link: (found: FoundLink) => RuledLink;
+  leave: () => void;
+  takePress: (press: MouseEvent) => boolean;
+};
 
 type HandlerArguments = Parameters<ILinkHandler["activate"]>;
 
@@ -72,20 +76,31 @@ function linkRule(
   term: Terminal,
   { callbacks, platform }: LinkSetup,
 ): LinkRule {
+  let hovered = false;
+  let pressKept: boolean | undefined;
   const leave = (): void => {
+    hovered = false;
     callbacks.onLinkHover(undefined);
   };
   return {
     leave,
+    takePress: (press) => {
+      pressKept =
+        term.modes.mouseTrackingMode === "none"
+          ? undefined
+          : hovered && opensLink(press, platform);
+      return pressKept === true;
+    },
     link: ({ range, text, shown, open }) => ({
       range,
       text,
       activate: (click) => {
-        if (opensLink(click, platform)) {
+        if (pressKept ?? opensLink(click, platform)) {
           open();
         }
       },
       hover: () => {
+        hovered = true;
         callbacks.onLinkHover({
           ...shown,
           place: placeOf(term, range.start),
@@ -168,6 +183,24 @@ function providing(links: (row: number) => ILink[]): ILinkProvider {
   };
 }
 
+function keepOpeningPresses(term: Terminal, rule: LinkRule): IDisposable {
+  const screen = screenOf(term);
+  const onMouseDown = (press: MouseEvent): void => {
+    if (!rule.takePress(press)) {
+      return;
+    }
+    press.preventDefault();
+    press.stopPropagation();
+    term.focus();
+  };
+  screen?.addEventListener("mousedown", onMouseDown);
+  return {
+    dispose: () => {
+      screen?.removeEventListener("mousedown", onMouseDown);
+    },
+  };
+}
+
 export function attachLinks(term: Terminal, setup: LinkSetup): IDisposable {
   const rule = linkRule(term, setup);
   term.options.linkHandler = {
@@ -185,7 +218,8 @@ export function attachLinks(term: Terminal, setup: LinkSetup): IDisposable {
     },
     leave: rule.leave,
   };
-  const providers = [
+  const attached = [
+    keepOpeningPresses(term, rule),
     term.registerLinkProvider(providing(webLinksOn(term, rule))),
     term.registerLinkProvider(
       providing(pathLinksOn({ term, callbacks: setup.callbacks }, rule)),
@@ -193,7 +227,7 @@ export function attachLinks(term: Terminal, setup: LinkSetup): IDisposable {
   ];
   return {
     dispose: () => {
-      for (const provider of providers) provider.dispose();
+      for (const part of attached) part.dispose();
     },
   };
 }
