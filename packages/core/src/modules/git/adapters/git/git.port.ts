@@ -83,6 +83,24 @@ export interface GitRemoveInput extends GitWorktreePathInput {
   force: boolean;
 }
 
+export interface GitBaseRef {
+  name: string;
+  commit: string;
+  refFile: string;
+}
+
+export interface GitTreeFilesInput extends GitRepositoryInput {
+  commit: string;
+  folder: string;
+  keep: (path: string) => boolean;
+  maxBytes: number;
+}
+
+export interface GitTreeFile {
+  path: string;
+  text: string;
+}
+
 export interface GitPort {
   locate(searchPath: string): Promise<string | null>;
   developerToolsInstalled(): Promise<boolean>;
@@ -100,4 +118,7 @@ export interface GitPort {
   uncommitted(input: GitUncommittedInput): Promise<GitUncommitted>;
   branchPlace(input: GitBranchInput): Promise<GitBranchPlace | null>;
   head(input: GitRepositoryInput): Promise<string | null>;
+  baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null>;
+  treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null>;
+  fetch(input: GitRepositoryInput): Promise<boolean>;
 }

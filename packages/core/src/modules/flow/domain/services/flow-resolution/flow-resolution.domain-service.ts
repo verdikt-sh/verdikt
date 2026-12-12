@@ -24,12 +24,29 @@ function rankOf({ file }: FlowFile): number {
     : FLOW_FILE_EXTENSIONS.indexOf(extension);
 }
 
+function contentOf({ definition, problem }: FlowFile): string {
+  return JSON.stringify({ definition, problem });
+}
+
 export interface FolderSources {
   level: FlowLevel;
   repoPath: string | null;
   files: readonly FlowFile[];
   skills: readonly string[];
   namespace: string | null;
+}
+
+export interface FlowFolderAt {
+  files: readonly FlowFile[];
+  skills: readonly string[];
+}
+
+export interface BaseSources {
+  level: FlowLevel;
+  repoPath: string | null;
+  namespace: string | null;
+  base: FlowFolderAt;
+  workingTree: FlowFolderAt;
 }
 
 export interface StepCheck {
@@ -72,8 +89,26 @@ export class FlowResolutionDomainService {
           file.problem ??
           this.nameProblem(file) ??
           this.problemOf(file.definition, { known, level }),
+        draft: false,
       }))
       .toSorted((a, b) => a.ref.name.localeCompare(b.ref.name, "en"));
+  }
+
+  public atBase({ base, workingTree, ...place }: BaseSources): Flow[] {
+    const drafts = this.draftNames(base.files, workingTree.files);
+    const merged = this.inFolder({
+      ...place,
+      files: base.files.filter((file) => !drafts.has(file.name)),
+      skills: base.skills,
+    });
+    const local = this.inFolder({
+      ...place,
+      files: workingTree.files.filter((file) => drafts.has(file.name)),
+      skills: [...base.skills, ...workingTree.skills],
+    }).map((flow) => ({ ...flow, draft: true }));
+    return [...merged, ...local].toSorted((a, b) =>
+      a.ref.name.localeCompare(b.ref.name, "en"),
+    );
   }
 
   public stepProblem({ step, index, skills, level }: StepCheck): string | null {
@@ -86,6 +121,18 @@ export class FlowResolutionDomainService {
     return level === "organisation"
       ? `Step ${index + 1} calls /${step.skill}, a skill the organisation plugin does not have.`
       : `Step ${index + 1} calls /${step.skill}, a skill this repo does not have.`;
+  }
+
+  private draftNames(
+    base: readonly FlowFile[],
+    workingTree: readonly FlowFile[],
+  ): Set<string> {
+    const merged = new Map(base.map((file) => [file.file, contentOf(file)]));
+    return new Set(
+      workingTree
+        .filter((file) => merged.get(file.file) !== contentOf(file))
+        .map((file) => file.name),
+    );
   }
 
   private oneFileEach(files: readonly FlowFile[]): FlowFile[] {

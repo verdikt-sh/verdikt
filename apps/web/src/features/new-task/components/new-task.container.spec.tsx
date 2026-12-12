@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import type {
   ClaudeModels,
+  FlowList,
   Preferences,
   RepoList,
   SkillList,
@@ -25,6 +26,7 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import {
   claudeModelsQuery,
+  flowListQuery,
   preferencesQuery,
   repoListQuery,
   skillListQuery,
@@ -171,6 +173,7 @@ type Opening = {
   preferences?: Preferences | null;
   skills?: SkillList | null;
   models?: ClaudeModels | null;
+  flows?: FlowList | null;
   draft?: "kept" | "emptied";
 };
 
@@ -179,6 +182,7 @@ async function openNewTask({
   preferences = PREFERENCES,
   skills = SKILLS,
   models = MODELS,
+  flows = null,
   draft = "emptied",
 }: Opening = {}) {
   const queryClient = new QueryClient({
@@ -195,6 +199,9 @@ async function openNewTask({
   }
   if (models !== null) {
     queryClient.setQueryData(claudeModelsQuery().queryKey, models);
+  }
+  if (flows !== null) {
+    queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, flows);
   }
   queryClient.setQueryData<TaskList>(taskListQuery().queryKey, { tasks: [] });
   const rootRoute = createRootRoute({
@@ -296,6 +303,34 @@ it("leaves the fetch of the organisation plugin to the host as it opens", async 
 
   expect(prompt).toHaveFocus();
   expect(host.refreshPlugin).not.toHaveBeenCalled();
+});
+
+it("warns that a local draft may be missing from the task's worktree, and still launches it", async () => {
+  const spike = {
+    id: "project:/code/platform:spike",
+    token: "/spike",
+    name: "spike",
+    description: null,
+    level: "project",
+    repoPath: "/code/platform",
+    stepCount: 1,
+    launchable: true,
+    problem: null,
+    draft: true,
+  } as const;
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const { prompt } = await openNewTask({ flows: { flows: [spike] } });
+  fireEvent.change(prompt, { target: { value: "/spike the cache" } });
+
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "/spike is a local draft: the task's worktree may not have it or the skills it calls.",
+  );
+  fireEvent.click(launchButton());
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ prompt: "/spike the cache" }),
+    );
+  });
 });
 
 it("says it needs Claude Code in place of its form when Claude Code is missing, and launches nothing", async () => {

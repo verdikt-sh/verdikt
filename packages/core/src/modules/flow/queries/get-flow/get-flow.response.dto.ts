@@ -22,8 +22,23 @@ export interface FlowProblemDetailResponseDto {
   place: ProblemPlace | null;
 }
 
+export interface FlowAtBaseResponseDto {
+  kind: "base";
+  ref: string;
+  commit: string;
+}
+
+export interface FlowInWorkingTreeResponseDto {
+  kind: "working-tree";
+}
+
+export type FlowSourceResponseDto =
+  | FlowAtBaseResponseDto
+  | FlowInWorkingTreeResponseDto;
+
 export interface FlowDetailResponseDto extends FlowSummaryResponseDto {
   editUrl: string | null;
+  source: FlowSourceResponseDto | null;
   label: string;
   path: string;
   defaults: FlowDefaults;

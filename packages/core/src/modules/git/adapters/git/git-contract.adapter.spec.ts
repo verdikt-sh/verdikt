@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import {
   chmod,
   mkdir,
@@ -17,6 +23,7 @@ import { CliGitAdapter } from "@repo/core/modules/git/adapters/git/cli-git.adapt
 import {
   FAKE_GIT,
   FakeGitAdapter,
+  type FakeTree,
 } from "@repo/core/modules/git/adapters/git/fake-git.adapter";
 import type { GitPort } from "@repo/core/modules/git/adapters/git/git.port";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
@@ -48,7 +55,32 @@ interface World {
   place: (name: string) => string;
   worktree: (root: string, path: string) => Promise<Worktree | null>;
   commitOf: (root: string) => string;
+  commitBase: (root: string, tree: FakeTree) => Promise<string>;
+  cloned: () => Promise<{ root: string; push: (tree: FakeTree) => string }>;
   close: () => Promise<void>;
+}
+
+const BASE_TREE: FakeTree = {
+  ".verdikt/flows/ship.yaml": "steps: []\n",
+  ".verdikt/flows/notes.txt": "not a flow",
+  ".claude/skills/plan/SKILL.md": "plan",
+  ".claude/skills/review": { link: "../../.agents/skills/review" },
+  ".claude/skills/away": { link: "../../../outside" },
+  ".agents/skills/review/SKILL.md": "review",
+  ".agents/skills/review/run.sh": "echo",
+};
+
+const IS_SKILL_FILE = (path: string): boolean =>
+  /^[^/]+\/SKILL\.md$/u.test(path);
+
+async function writeTree(root: string, tree: FakeTree): Promise<void> {
+  for (const [path, entry] of Object.entries(tree)) {
+    const at = join(root, path);
+    await mkdir(dirname(at), { recursive: true });
+    await (typeof entry === "string"
+      ? writeFile(at, entry)
+      : symlink(entry.link, at));
+  }
 }
 
 const SETUP_ENV = {
@@ -254,6 +286,36 @@ async function onDisk(): Promise<World> {
       };
     },
     commitOf: (root) => git(root, "rev-parse", "HEAD").trim(),
+    commitBase: async (root, tree) => {
+      git(root, "switch", "--quiet", "-c", "base-tree");
+      await writeTree(root, tree);
+      git(root, "add", "--all");
+      git(root, "commit", "--quiet", "-m", "base");
+      git(root, "update-ref", "refs/remotes/origin/trunk", "HEAD");
+      git(root, "switch", "--quiet", "main");
+      return git(root, "rev-parse", "refs/remotes/origin/trunk");
+    },
+    cloned: async () => {
+      const remote = await fresh("remote");
+      git(remote, "init", "--quiet", "--initial-branch=trunk");
+      git(remote, "commit", "--quiet", "--allow-empty", "-m", "first");
+      const root = join(await fresh("clone"), "repo");
+      git(dirname(root), "clone", "--quiet", remote, root);
+      return {
+        root,
+        push: (tree) => {
+          for (const [path, entry] of Object.entries(tree)) {
+            if (typeof entry === "string") {
+              mkdirSync(dirname(join(remote, path)), { recursive: true });
+              writeFileSync(join(remote, path), entry);
+            }
+          }
+          git(remote, "add", "--all");
+          git(remote, "commit", "--quiet", "-m", "pushed");
+          return git(remote, "rev-parse", "HEAD");
+        },
+      };
+    },
     close: async () => {
       await bed.close();
       await rm(top, { recursive: true, force: true });
@@ -320,6 +382,23 @@ function inMemory(): Promise<World> {
       );
     },
     commitOf: (root) => port.headOf(root) ?? "",
+    commitBase: (root, tree) => {
+      const commit = "b".repeat(40);
+      port.commitBase({ root, commit, tree });
+      return Promise.resolve(commit);
+    },
+    cloned: () => {
+      const root = fresh("clone");
+      port.addRepository({ root, originHead: "origin/trunk" });
+      return Promise.resolve({
+        root,
+        push: (tree) => {
+          const commit = "c".repeat(40);
+          port.pushToOrigin({ root, commit, tree });
+          return commit;
+        },
+      });
+    },
     close: () => Promise.resolve(),
   };
   return Promise.resolve(world);
@@ -463,6 +542,78 @@ describe.each([
     await expect(
       world.port.defaultBase({ git: world.git, root: local }),
     ).resolves.toBe("main");
+  });
+
+  it("reads the branch and commit origin/HEAD points at, and null without origin/HEAD", async () => {
+    const root = await repository({ origin: true });
+    const local = await world.repository({ userName: null, origin: false });
+    const commit = await world.commitBase(root, BASE_TREE);
+
+    const base = await world.port.baseRef({ git: world.git, root });
+
+    expect(base).toMatchObject({ name: "origin/trunk", commit });
+    expect(base?.refFile).toMatch(/\/\.git\/refs\/remotes\/origin\/trunk$/u);
+    await expect(
+      world.port.baseRef({ git: world.git, root: local }),
+    ).resolves.toBeNull();
+  });
+
+  it("reads the files of a folder at a commit, through the symbolic links that stay inside it", async () => {
+    const root = await repository({ origin: true });
+    const commit = await world.commitBase(root, BASE_TREE);
+    const read = { git: world.git, root, commit, maxBytes: 1024 };
+
+    const skills = await world.port.treeFiles({
+      ...read,
+      folder: ".claude/skills",
+      keep: IS_SKILL_FILE,
+    });
+    const flows = await world.port.treeFiles({
+      ...read,
+      folder: ".verdikt/flows",
+      keep: (path) => path.endsWith(".yaml"),
+      maxBytes: 5,
+    });
+
+    expect(skills?.toSorted((a, b) => a.path.localeCompare(b.path))).toEqual([
+      { path: "plan/SKILL.md", text: "plan" },
+      { path: "review/SKILL.md", text: "review" },
+    ]);
+    expect(flows).toEqual([{ path: "ship.yaml", text: "steps" }]);
+    await expect(
+      world.port.treeFiles({ ...read, folder: ".missing", keep: () => true }),
+    ).resolves.toEqual([]);
+    await expect(
+      world.port.treeFiles({
+        ...read,
+        commit: "f".repeat(40),
+        folder: ".verdikt/flows",
+        keep: () => true,
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it("fetches origin, which moves the base ref to what was pushed there", async () => {
+    world = await create();
+    const clone = await world.cloned();
+    const pushed = clone.push({ ".verdikt/flows/ship.yaml": "steps: []\n" });
+
+    await expect(
+      world.port.fetch({ git: world.git, root: clone.root }),
+    ).resolves.toBe(true);
+
+    const base = await world.port.baseRef({ git: world.git, root: clone.root });
+    expect(base?.commit).toBe(pushed);
+    await expect(
+      world.port.treeFiles({
+        git: world.git,
+        root: clone.root,
+        commit: pushed,
+        folder: ".verdikt/flows",
+        keep: () => true,
+        maxBytes: 1024,
+      }),
+    ).resolves.toEqual([{ path: "ship.yaml", text: "steps: []\n" }]);
   });
 
   it("lists the local branches", async () => {
@@ -665,6 +816,14 @@ describe("CliGitAdapter on this device's git", () => {
     await world.port.version(world.git);
     await world.port.findRepository({ git: world.git, folder: root });
     await world.port.defaultBase(repository);
+    const base = await world.port.baseRef(repository);
+    await world.port.treeFiles({
+      ...repository,
+      commit: base?.commit ?? "",
+      folder: "",
+      keep: () => true,
+      maxBytes: 1024,
+    });
     await world.port.branches(repository);
     await world.port.worktrees(repository);
     await expect(

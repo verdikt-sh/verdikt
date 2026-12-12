@@ -53,6 +53,7 @@ function flow(
       problem === null
         ? null
         : { reason: problem, cause: null, place: null, step: 1, files: null },
+    draft: false,
   };
 }
 

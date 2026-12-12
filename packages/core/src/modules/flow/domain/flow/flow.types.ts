@@ -95,6 +95,7 @@ export interface Flow {
   file: string;
   definition: FlowDefinition | null;
   problem: FlowProblem | null;
+  draft: boolean;
 }
 
 export interface FlowChoices {

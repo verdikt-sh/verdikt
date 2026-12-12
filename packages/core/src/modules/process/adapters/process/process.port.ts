@@ -41,6 +41,7 @@ export interface ReadingProcess extends SpawnedProcess {
 
 export interface SpawnCapturingInput extends SpawnInput {
   maxBytes: number;
+  input?: Uint8Array;
 }
 
 export interface CapturedOutput {

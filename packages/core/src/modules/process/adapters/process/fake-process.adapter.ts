@@ -24,7 +24,7 @@ type CommandLine = Pick<SpawnInput, "command" | "args">;
 
 interface CannedRunInput {
   code?: number;
-  output?: string;
+  output?: string | ((input: string) => string);
   stderr?: string;
 }
 
@@ -46,7 +46,7 @@ interface CannedPiece {
 
 interface CannedRun {
   code: number;
-  output: Uint8Array;
+  output: (input: Uint8Array) => Uint8Array;
   stderr: Uint8Array;
 }
 
@@ -123,7 +123,8 @@ export class FakeProcessAdapter implements ProcessPort {
     const started = await this.spawn(input);
     const canned = this.cannedRuns.get(commandLine(input)) ?? null;
     const output = started.exited.then(() => {
-      const written = canned?.output ?? new Uint8Array();
+      const written =
+        canned?.output(input.input ?? new Uint8Array()) ?? new Uint8Array();
       const stderr = canned?.stderr ?? new Uint8Array();
       return {
         output: written.slice(0, input.maxBytes),
@@ -147,7 +148,14 @@ export class FakeProcessAdapter implements ProcessPort {
   public answerRun(command: CommandLine, canned: CannedRunInput): void {
     this.cannedRuns.set(commandLine(command), {
       code: canned.code ?? 0,
-      output: encoder.encode(canned.output ?? ""),
+      output: (input) => {
+        const output = canned.output ?? "";
+        return encoder.encode(
+          typeof output === "string"
+            ? output
+            : output(new TextDecoder().decode(input)),
+        );
+      },
       stderr: encoder.encode(canned.stderr ?? ""),
     });
   }

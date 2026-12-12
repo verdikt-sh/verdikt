@@ -2,6 +2,7 @@ import { FileWatcherService } from "@repo/core/modules/file-watcher/file-watcher
 import {
   ABSENT_FOLDER_RETRY_MS,
   FlowFolderWatchService,
+  type FlowWatchTarget,
 } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -12,12 +13,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const PROJECT_FLOWS = "/code/platform/.verdikt/flows";
 const PERSONAL_FLOWS = "/home/ada/.verdikt/flows";
+const REMOTE_REFS = "/code/platform/.git/refs/remotes/origin";
+
+function flowsIn(...folders: string[]): FlowWatchTarget[] {
+  return folders.map((folder) => ({ folder, file: null }));
+}
 
 describe("FlowFolderWatchService", () => {
   let watcher: FakeFileWatcherAdapter;
   let watches: FlowFolderWatchService;
   let told: number;
-  let plan: ReturnType<typeof vi.fn<() => Promise<readonly string[]>>>;
+  let plan: ReturnType<typeof vi.fn<() => Promise<readonly FlowWatchTarget[]>>>;
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -30,7 +36,7 @@ describe("FlowFolderWatchService", () => {
     watches.onChanged(() => {
       told += 1;
     });
-    plan = vi.fn(() => Promise.resolve([PROJECT_FLOWS, PERSONAL_FLOWS]));
+    plan = vi.fn(() => Promise.resolve(flowsIn(PROJECT_FLOWS, PERSONAL_FLOWS)));
   });
 
   afterEach(async () => {
@@ -44,10 +50,20 @@ describe("FlowFolderWatchService", () => {
       [PERSONAL_FLOWS, PROJECT_FLOWS].toSorted(),
     );
 
-    plan.mockResolvedValue([PROJECT_FLOWS]);
+    plan.mockResolvedValue(flowsIn(PROJECT_FLOWS));
     await watches.follow(plan);
 
     expect(watcher.watched).toEqual([PROJECT_FLOWS]);
+  });
+
+  it("watches one file of a folder when the plan names it, and tells who listens only when that file changes", async () => {
+    plan.mockResolvedValue([{ folder: REMOTE_REFS, file: "main" }]);
+    await watches.follow(plan);
+
+    watcher.write(`${REMOTE_REFS}/feature`);
+    watcher.write(`${REMOTE_REFS}/main`);
+
+    expect(told).toBe(1);
   });
 
   it("tells who listens when a flow file of a watched folder changes", async () => {

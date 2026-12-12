@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   FLOW_FILE_MAX_BYTES,
   type FlowDiskPort,
+  type FlowText,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { flowFileOf } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
 import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
@@ -58,6 +59,11 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
       named.map((entry) => this.fileOf(join(flowsFolder, entry.file), entry)),
     );
     return read.filter((file) => file !== null);
+  }
+
+  public parsed({ file, text }: FlowText): FlowFile | null {
+    const named = namedOf(file);
+    return named === null ? null : flowFileOf(named, text);
   }
 
   private async namedIn(flowsFolder: string): Promise<Named[]> {

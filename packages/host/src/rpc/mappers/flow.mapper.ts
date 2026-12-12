@@ -54,6 +54,7 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
       stepCount: flow.stepCount,
       launchable: flow.launchable,
       problem: flow.problem,
+      draft: flow.draft,
     })),
   };
 }
@@ -125,6 +126,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         extension: flow.extension,
         launchable: flow.launchable,
         problem: flow.problem,
+        draft: flow.draft,
       })),
     })),
   };
@@ -194,7 +196,9 @@ export function toFlowDetailRead(
     stepCount: flow.stepCount,
     launchable: flow.launchable,
     problem: flow.problem,
+    draft: flow.draft,
     editUrl: flow.editUrl,
+    source: flow.source === null ? null : { ...flow.source },
     label: flow.label,
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),

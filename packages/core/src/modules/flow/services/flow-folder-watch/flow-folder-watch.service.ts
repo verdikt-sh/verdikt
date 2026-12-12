@@ -10,17 +10,26 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 export const ABSENT_FOLDER_RETRY_MS = 2000;
 
-export type FlowFolderPlan = () => Promise<readonly string[]>;
+export interface FlowWatchTarget {
+  folder: string;
+  file: string | null;
+}
+
+export type FlowFolderPlan = () => Promise<readonly FlowWatchTarget[]>;
 
 function isFlowFile(name: string): boolean {
   return new FlowFileNameVO({ file: name }).extension() !== null;
+}
+
+function keepOf({ file }: FlowWatchTarget): (name: string) => boolean {
+  return file === null ? isFlowFile : (name) => name === file;
 }
 
 @Injectable()
 export class FlowFolderWatchService implements OnModuleDestroy {
   private stopping = false;
   private readonly watches = new Map<string, FileWatch>();
-  private readonly absent = new Set<string>();
+  private readonly absent = new Map<string, FlowWatchTarget>();
   private readonly listeners = new Set<() => void>();
   private following: Promise<void> = Promise.resolve();
   private queued: Promise<void> | null = null;
@@ -70,21 +79,23 @@ export class FlowFolderWatchService implements OnModuleDestroy {
   private async watchPlanned(): Promise<void> {
     try {
       const planned = await this.plan();
-      const wanted = new Set(this.stopping ? [] : planned);
+      const wanted = new Map(
+        (this.stopping ? [] : planned).map((target) => [target.folder, target]),
+      );
       for (const [folder, watch] of this.watches) {
         if (!wanted.has(folder)) {
           this.watches.delete(folder);
           await watch.stop();
         }
       }
-      for (const folder of this.absent) {
+      for (const folder of this.absent.keys()) {
         if (!wanted.has(folder)) {
           this.absent.delete(folder);
         }
       }
-      for (const folder of wanted) {
-        if (!this.watches.has(folder)) {
-          await this.watchFolder(folder);
+      for (const target of wanted.values()) {
+        if (!this.watches.has(target.folder)) {
+          await this.watchFolder(target);
         }
       }
     } catch (error) {
@@ -97,8 +108,8 @@ export class FlowFolderWatchService implements OnModuleDestroy {
 
   private async watchAbsent(): Promise<void> {
     try {
-      for (const folder of this.absent) {
-        await this.watchFolder(folder);
+      for (const target of this.absent.values()) {
+        await this.watchFolder(target);
       }
     } catch (error) {
       this.logger.warn("a missing flow folder could not be checked", {
@@ -108,19 +119,20 @@ export class FlowFolderWatchService implements OnModuleDestroy {
     this.retryLater();
   }
 
-  private async watchFolder(folder: string): Promise<void> {
+  private async watchFolder(target: FlowWatchTarget): Promise<void> {
     if (this.isStopping()) {
       return;
     }
+    const { folder } = target;
     const watch = await this.files.watch({
       folder,
-      keep: isFlowFile,
+      keep: keepOf(target),
       onSignal: (signal) => {
         this.onFolder(folder, signal);
       },
     });
     if (watch === null) {
-      this.absent.add(folder);
+      this.absent.set(folder, target);
       return;
     }
     if (this.isStopping()) {

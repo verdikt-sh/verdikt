@@ -447,6 +447,17 @@ describe.each([
       },
     ]);
   });
+
+  it("reads a flow from a text it is given, like the same file on disk, and refuses a name that is not a flow file", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [{ name: "ship", text: SHIP_FEATURE }]);
+    const [onDisk] = await disk.port.files(flows);
+
+    expect(disk.port.parsed({ file: "ship.yaml", text: SHIP_FEATURE })).toEqual(
+      onDisk,
+    );
+    expect(disk.port.parsed({ file: "notes.md", text: "" })).toBeNull();
+  });
 });
 
 describe("FsFlowDiskAdapter on a real disk", () => {

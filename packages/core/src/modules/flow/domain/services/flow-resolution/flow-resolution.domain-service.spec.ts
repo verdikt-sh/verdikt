@@ -69,6 +69,25 @@ function organisation(files: FlowFile[], skills: string[]) {
   });
 }
 
+function atBase(
+  base: { files: FlowFile[]; skills: string[] },
+  workingTree: { files: FlowFile[]; skills: string[] },
+) {
+  return resolution
+    .atBase({
+      level: "project",
+      repoPath: REPO,
+      namespace: null,
+      base,
+      workingTree,
+    })
+    .map(({ ref, draft, problem }) => ({
+      name: ref.name,
+      draft,
+      launchable: problem === null,
+    }));
+}
+
 describe("FlowResolutionDomainService", () => {
   it("lists the project and the personal flows by name, each launchable when every skill it calls is found", () => {
     const skills = ["research", "implement", "review"];
@@ -83,12 +102,14 @@ describe("FlowResolutionDomainService", () => {
         file: "audit.yaml",
         definition: definition("review"),
         problem: null,
+        draft: false,
       },
       {
         ref: { level: "project", repoPath: REPO, name: "ship" },
         file: "ship.yaml",
         definition: definition("research", "implement"),
         problem: null,
+        draft: false,
       },
     ]);
   });
@@ -188,6 +209,7 @@ describe("FlowResolutionDomainService", () => {
           ...reason("Both `review.yaml` and `review.yml` exist. Keep one."),
           files: ["review.yaml", "review.yml"],
         },
+        draft: false,
       },
     ]);
   });
@@ -223,12 +245,14 @@ describe("FlowResolutionDomainService", () => {
         file: "ship.yaml",
         definition: definition("northwind:review"),
         problem: null,
+        draft: false,
       },
       {
         ref: { level: "project", repoPath: REPO, name: "ship" },
         file: "ship.yaml",
         definition: definition("research", "northwind:review"),
         problem: null,
+        draft: false,
       },
     ]);
   });
@@ -245,5 +269,57 @@ describe("FlowResolutionDomainService", () => {
         1,
       ),
     );
+  });
+
+  describe("at a repo's base ref", () => {
+    it("keeps a flow the working tree holds unchanged as merged, checked against the base ref's skills only", () => {
+      const ship = file("ship", definition("review"));
+
+      expect(
+        atBase(
+          { files: [ship], skills: [] },
+          { files: [ship], skills: ["review"] },
+        ),
+      ).toEqual([{ name: "ship", draft: false, launchable: false }]);
+    });
+
+    it("makes a flow the base ref lacks, or holds otherwise, a local draft checked against the skills of both", () => {
+      expect(
+        atBase(
+          { files: [file("ship", definition("review"))], skills: ["review"] },
+          {
+            files: [
+              file("ship", definition("review", "polish")),
+              file("tidy", definition("polish")),
+            ],
+            skills: ["polish"],
+          },
+        ),
+      ).toEqual([
+        { name: "ship", draft: true, launchable: true },
+        { name: "tidy", draft: true, launchable: true },
+      ]);
+    });
+
+    it("keeps a merged flow the working tree deleted", () => {
+      expect(
+        atBase(
+          { files: [file("ship", definition("review"))], skills: ["review"] },
+          { files: [], skills: [] },
+        ),
+      ).toEqual([{ name: "ship", draft: false, launchable: true }]);
+    });
+
+    it("makes every file of a name a draft once one of them differs, so a second file left only in the working tree is still caught", () => {
+      const ship = file("ship", definition("review"));
+      const shipYml = { ...ship, file: "ship.yml" };
+
+      expect(
+        atBase(
+          { files: [ship], skills: ["review"] },
+          { files: [ship, shipYml], skills: [] },
+        ),
+      ).toEqual([{ name: "ship", draft: true, launchable: false }]);
+    });
   });
 });

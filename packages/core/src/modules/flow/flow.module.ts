@@ -21,6 +21,7 @@ import { GetFlowQueryHandler } from "@repo/core/modules/flow/queries/get-flow/ge
 import { ListFlowGroupsQueryHandler } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query-handler";
 import { ListFlowsQueryHandler } from "@repo/core/modules/flow/queries/list-flows/list-flows.query-handler";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import { FlowFolderWatchService } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import { StepAdvanceService } from "@repo/core/modules/flow/services/step-advance/step-advance.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -55,6 +56,7 @@ import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
     FlowExpansionDomainService,
     FlowService,
     FlowFolderWatchService,
+    FlowFolderReadService,
     FlowCatalogService,
     StepAdvanceService,
     ListFlowsQueryHandler,

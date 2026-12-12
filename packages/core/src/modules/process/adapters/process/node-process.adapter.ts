@@ -94,7 +94,20 @@ export class NodeProcessAdapter implements ProcessPort, OnModuleInit {
   public async spawnCapturing(
     input: SpawnCapturingInput,
   ): Promise<CapturingProcess> {
-    const child = this.launch(input, ["ignore", "pipe", "pipe"]);
+    const written = input.input;
+    const child = this.launch(input, [
+      written === undefined ? "ignore" : "pipe",
+      "pipe",
+      "pipe",
+    ]);
+    if (written !== undefined) {
+      child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
+        if (!isClosedInput(error)) {
+          this.logger.warn("process input failed", { err: error });
+        }
+      });
+      child.stdin?.end(written);
+    }
     const stdout = this.capture(child.stdout, input.maxBytes);
     const stderr = this.capture(child.stderr, input.maxBytes);
     const started = await this.started(child);

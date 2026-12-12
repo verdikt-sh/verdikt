@@ -6,7 +6,7 @@ export type PromptEdit = { text: string; caret: number };
 
 export type MenuFlow = Pick<
   FlowSummary,
-  "name" | "description" | "stepCount" | "launchable"
+  "name" | "description" | "stepCount" | "launchable" | "draft"
 >;
 
 export type MenuRow =
@@ -15,6 +15,7 @@ export type MenuRow =
       name: string;
       description: string | null;
       stepCount: number;
+      draft: boolean;
     }
   | { kind: "skill"; name: string; description: string | null };
 
@@ -28,6 +29,7 @@ export const SKILL_PREFIX = "/";
 const TOKEN_BEFORE_CARET = new RegExp(`(?:^|\\s)${SKILL_PREFIX}(\\S*)$`, "u");
 const WORD_AFTER_CARET = /^\S*/u;
 const WORD = /\S+/gu;
+const LEADING_TOKEN = new RegExp(`^${SKILL_PREFIX}(\\S+)`, "u");
 
 export function tokenAt(text: string, caret: number): SkillToken | null {
   const before = TOKEN_BEFORE_CARET.exec(text.slice(0, caret));
@@ -72,11 +74,12 @@ export function menuOf({
   const flowNames = new Set(launchable.map((flow) => flow.name));
   return [
     ...matching(launchable, token.typed).map(
-      ({ name, description, stepCount }): MenuRow => ({
+      ({ name, description, stepCount, draft }): MenuRow => ({
         kind: "flow",
         name,
         description,
         stepCount,
+        draft,
       }),
     ),
     ...matching(
@@ -88,6 +91,15 @@ export function menuOf({
       description,
     })),
   ];
+}
+
+export function localDraftOf(
+  prompt: string,
+  flows: readonly Pick<FlowSummary, "name" | "draft">[],
+): string | null {
+  const name = LEADING_TOKEN.exec(prompt)?.[1];
+  const flow = flows.find((candidate) => candidate.name === name);
+  return flow?.draft === true ? flow.name : null;
 }
 
 function skillOf(word: string, names: ReadonlySet<string>): string | null {

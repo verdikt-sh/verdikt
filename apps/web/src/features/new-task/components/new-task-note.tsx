@@ -5,12 +5,14 @@ type NewTaskNoteProps = {
   notOffered: boolean;
   tooLong: boolean;
   firstName: string | null;
+  localDraftName: string | null;
 };
 
 export function NewTaskNote({
   notOffered,
   tooLong,
   firstName,
+  localDraftName,
 }: NewTaskNoteProps) {
   if (notOffered) {
     return <ModelNotOffered />;
@@ -19,6 +21,14 @@ export function NewTaskNote({
     return (
       <p role="alert" className="mt-3 text-center text-note-muted">
         {TOO_LONG.text} {TOO_LONG.detail}
+      </p>
+    );
+  }
+  if (localDraftName !== null) {
+    return (
+      <p role="status" className="mt-3 text-center text-note-muted">
+        <span className="font-mono">/{localDraftName}</span> is a local draft:
+        the task&apos;s worktree may not have it or the skills it calls.
       </p>
     );
   }

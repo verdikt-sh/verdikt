@@ -89,6 +89,7 @@ describe("ListFlowGroupsQuery", () => {
         extension: ".yaml",
         launchable: false,
         problem: "Step 2 calls /open-pr, a skill this repo does not have.",
+        draft: false,
       },
     ]);
     expect(groups[0]?.flows[0]).toMatchObject({
@@ -218,6 +219,7 @@ describe("ListFlowGroupsQuery with the organisation plugin", () => {
         extension: ".yaml",
         launchable: true,
         problem: null,
+        draft: false,
       },
     ]);
     expect(groups[1]?.flows[0]).toMatchObject({

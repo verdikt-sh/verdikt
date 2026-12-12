@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  localDraftOf,
   matching,
   menuOf,
   segmentsOf,
@@ -194,18 +195,21 @@ describe("menuOf", () => {
     description: "Research then build.",
     stepCount: 2,
     launchable: true,
+    draft: false,
   };
   const REVIEW_FLOW = {
     name: "code-review",
     description: null,
     stepCount: 3,
     launchable: true,
+    draft: true,
   };
   const BROKEN = {
     name: "broken",
     description: null,
     stepCount: 1,
     launchable: false,
+    draft: false,
   };
   const FLOWS = [SHIP, REVIEW_FLOW, BROKEN];
 
@@ -218,8 +222,15 @@ describe("menuOf", () => {
         name: "ship",
         description: "Research then build.",
         stepCount: 2,
+        draft: false,
       },
-      { kind: "flow", name: "code-review", description: null, stepCount: 3 },
+      {
+        kind: "flow",
+        name: "code-review",
+        description: null,
+        stepCount: 3,
+        draft: true,
+      },
       { kind: "skill", name: "create-plan", description: null },
       { kind: "skill", name: "research-codebase", description: null },
       { kind: "skill", name: "tdd", description: null },
@@ -230,7 +241,13 @@ describe("menuOf", () => {
     expect(
       menuOf({ flows: FLOWS, skills: SKILLS, token: tokenAt("/re", 3) }),
     ).toEqual([
-      { kind: "flow", name: "code-review", description: null, stepCount: 3 },
+      {
+        kind: "flow",
+        name: "code-review",
+        description: null,
+        stepCount: 3,
+        draft: true,
+      },
       { kind: "skill", name: "research-codebase", description: null },
       { kind: "skill", name: "create-plan", description: null },
     ]);
@@ -247,5 +264,23 @@ describe("menuOf", () => {
 
   it("lists nothing without a token", () => {
     expect(menuOf({ flows: FLOWS, skills: SKILLS, token: null })).toEqual([]);
+  });
+});
+
+describe("localDraftOf", () => {
+  const FLOWS = [
+    { name: "ship", draft: false },
+    { name: "spike", draft: true },
+  ];
+
+  it("names the local draft a prompt starts with", () => {
+    expect(localDraftOf("/spike then ship it", FLOWS)).toBe("spike");
+  });
+
+  it("names nothing for a merged flow, a draft further in the prompt, or no flow", () => {
+    expect(localDraftOf("/ship", FLOWS)).toBeNull();
+    expect(localDraftOf("Then /spike", FLOWS)).toBeNull();
+    expect(localDraftOf("/spiked", FLOWS)).toBeNull();
+    expect(localDraftOf("", FLOWS)).toBeNull();
   });
 });

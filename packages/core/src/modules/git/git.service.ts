@@ -6,6 +6,7 @@ import {
 import {
   type AddWorktreeInput,
   GIT_PORT,
+  type GitBaseRef,
   type GitBranchInput,
   type GitBranchPlace,
   type GitFailure,
@@ -14,6 +15,8 @@ import {
   type GitRemoval,
   type GitRemoveInput,
   type GitRepository,
+  type GitTreeFile,
+  type GitTreeFilesInput,
   type GitUncommitted,
   type GitUncommittedInput,
   type GitWorktreeEntry,
@@ -23,14 +26,17 @@ import {
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 export type {
+  GitBaseRef,
   GitBranchPlace,
   GitFailure,
   GitRemoval,
   GitRepository,
+  GitTreeFile,
   GitUncommitted,
   GitWorktreeEntry,
   UncommittedFile,
 };
+export type GitCommitFilesInput = Omit<GitTreeFilesInput, "git">;
 
 export type GitWorktreeInput = Omit<AddWorktreeInput, "git">;
 export type GitWorktreeLockInput = Omit<GitLockInput, "git">;
@@ -83,6 +89,20 @@ export class GitService {
 
   public async head(path: string): Promise<string | null> {
     return this.port.head({ git: await this.probe(), root: path });
+  }
+
+  public async baseRef(root: string): Promise<GitBaseRef | null> {
+    return this.port.baseRef({ git: await this.probe(), root });
+  }
+
+  public async treeFiles(
+    input: GitCommitFilesInput,
+  ): Promise<GitTreeFile[] | null> {
+    return this.port.treeFiles({ ...input, git: await this.probe() });
+  }
+
+  public async fetch(root: string): Promise<boolean> {
+    return this.port.fetch({ git: await this.probe(), root });
   }
 
   public async defaultBase(root: string): Promise<string | null> {

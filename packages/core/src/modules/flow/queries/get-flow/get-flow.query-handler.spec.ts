@@ -29,6 +29,8 @@ describe("GetFlowQuery", () => {
     return (await bed.queries.execute(new GetFlowQuery({ id })))?.editUrl;
   }
 
+  const HOSTED_COMMIT = "0123456789abcdef0123456789abcdef01234567";
+
   async function hostedRepo(
     originUrl: string | null,
     originHead: string | null = null,
@@ -42,6 +44,15 @@ describe("GetFlowQuery", () => {
     bed.flowDisk.put(`${HOSTED_ROOT}/.verdikt/flows`, [
       { name: "ship", text: SHIP },
     ]);
+    if (originHead !== null) {
+      bed.git.commitBase({
+        root: HOSTED_ROOT,
+        commit: HOSTED_COMMIT,
+        tree: {
+          ".verdikt/flows/ship.yaml": SHIP,
+        },
+      });
+    }
     return `project:${HOSTED_ROOT}:ship`;
   }
 
