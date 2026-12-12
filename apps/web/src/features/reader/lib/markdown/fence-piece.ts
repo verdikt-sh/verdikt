@@ -2,7 +2,10 @@ import type { Token } from "markdown-it";
 
 import type { BlockBody } from "~/features/reader/lib/markdown/block";
 import type { BlockShape } from "~/features/reader/lib/markdown/estimate-height";
-import { fenceKindOf } from "~/features/reader/lib/markdown/fence-kinds";
+import {
+  fenceKindOf,
+  treeLanguageOf,
+} from "~/features/reader/lib/markdown/fence-kinds";
 
 export type FencePiece = { shape: BlockShape; body: BlockBody; text: string };
 
@@ -52,14 +55,15 @@ export function fencePiece(
       text: "",
     };
   }
+  const tree = kind === "tree";
   return {
     shape: { kind: "code", lines: code.split("\n").length },
     body: {
       kind: "code",
-      language,
+      language: tree ? treeLanguageOf(code) : language,
       label: LANGUAGE_LABELS[language] ?? language,
       code,
-      tree: kind === "tree",
+      tree,
     },
     text: code,
   };
