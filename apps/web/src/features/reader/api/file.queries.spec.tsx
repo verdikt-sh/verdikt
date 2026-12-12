@@ -1,4 +1,4 @@
-import type { FileKind } from "@repo/sdk";
+import type { FileKind, FileRead } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -7,15 +7,18 @@ import { beforeEach, expect, it, vi } from "vitest";
 import {
   useCheckPaths,
   useFollowWorktreeFiles,
+  useKeepMemberDocuments,
   useListWorktreeFilesAgain,
   useSearchedWorktreeFiles,
 } from "~/features/reader/api/file.queries";
+import { orpc } from "~/lib/host";
 
 type FileList = { files: string[]; truncated: boolean; next: number };
 
 type CheckInput = { taskId: string; paths: string[] };
 
 const host = vi.hoisted(() => ({
+  readDocument: vi.fn(),
   listFiles: vi.fn<(input: unknown) => Promise<FileList>>(),
   watchFiles:
     vi.fn<
@@ -35,6 +38,7 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    team: { readDocument: host.readDocument },
     document: {
       listFiles: (input: unknown) => host.listFiles(input),
       watchFiles: (input: unknown, options?: { signal?: AbortSignal }) =>
@@ -48,6 +52,15 @@ vi.mock("~/lib/host", async () => {
     orpc: createTanstackQueryUtils(client as never),
   };
 });
+
+const PAGE: FileRead = {
+  kind: "html",
+  size: 12,
+  modifiedAt: "2026-11-15T09:00:00.000Z",
+  content: "<h1>Plan</h1>",
+  fingerprint: "plan.html@12",
+  tooLarge: false,
+};
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 
@@ -224,4 +237,35 @@ it("asks the host nothing when no path is worth checking", async () => {
 
   expect(await result.current(["", "x".repeat(1025)])).toEqual(new Map());
   expect(host.checkPaths).not.toHaveBeenCalled();
+});
+
+it("keeps what the open member tabs read, without reading it again", async () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { gcTime: 10 } },
+  });
+  const { queryKey } = orpc.team.readDocument.queryOptions({
+    input: { taskId: TASK_ID, path: "plan.html" },
+  });
+  queryClient.setQueryData(queryKey, PAGE);
+
+  const view = renderHook(
+    () => {
+      useKeepMemberDocuments({ taskId: TASK_ID, paths: ["plan.html"] });
+    },
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      ),
+    },
+  );
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(queryClient.getQueryData(queryKey)).toEqual(PAGE);
+  expect(host.readDocument).not.toHaveBeenCalled();
+
+  view.unmount();
+  await vi.waitFor(() => {
+    expect(queryClient.getQueryData(queryKey)).toBeUndefined();
+  });
 });

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0188
 ---
 
 # 0082 — A hidden tab keeps no `.html` frame, and a shown one draws it again

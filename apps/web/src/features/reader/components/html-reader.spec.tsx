@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Activity } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -24,6 +24,8 @@ vi.mock("~/lib/host", () => ({
 }));
 
 const HTML = "<h1>Rate limits</h1>";
+
+const CLOSED = { active: false };
 
 function frameWindow(): Window {
   const frame = screen.getByTitle("page.html");
@@ -54,6 +56,7 @@ it("embeds the frame on its own scheme, without any right of its own", () => {
       html={HTML}
       fingerprint="a"
       shown
+      live
     />,
   );
 
@@ -71,6 +74,7 @@ it("sends the document once the frame is ready, and only once", () => {
       html={HTML}
       fingerprint="a"
       shown
+      live
     />,
   );
   const target = frameWindow();
@@ -94,6 +98,7 @@ it("sends nothing before the frame is ready", () => {
       html={HTML}
       fingerprint="a"
       shown
+      live
     />,
   );
   const post = vi.spyOn(frameWindow(), "postMessage");
@@ -112,6 +117,7 @@ it("ignores a ready from any other window", () => {
       html={HTML}
       fingerprint="a"
       shown
+      live
     />,
   );
   const post = vi.spyOn(frameWindow(), "postMessage");
@@ -130,6 +136,7 @@ it("mounts a new frame, and sends again, when the file changes", () => {
       html={HTML}
       fingerprint="a"
       shown
+      live
     />,
   );
   const first = screen.getByTitle("page.html");
@@ -141,6 +148,7 @@ it("mounts a new frame, and sends again, when the file changes", () => {
       html="<p>New</p>"
       fingerprint="b"
       shown
+      live
     />,
   );
   const second = screen.getByTitle("page.html");
@@ -175,6 +183,7 @@ function renderFinding(state: FindState) {
         html={HTML}
         fingerprint="a"
         shown
+        live
       />
     </FindProvider>,
   );
@@ -201,6 +210,7 @@ it("sends the query to the frame once it has loaded, then each move", () => {
         html={HTML}
         fingerprint="a"
         shown
+        live
       />
     </FindProvider>,
   );
@@ -247,6 +257,7 @@ it("closes the bar on Escape from the frame, and otherwise lets the page see Esc
         html={HTML}
         fingerprint="a"
         shown
+        live
       />
     </FindProvider>,
   );
@@ -257,7 +268,14 @@ it("closes the bar on Escape from the frame, and otherwise lets the page see Esc
   expect(seen).toHaveBeenCalledTimes(1);
 });
 
-function inTab(shown: boolean, state: FindState) {
+function inTab(
+  shown: boolean,
+  {
+    live = true,
+    fingerprint = "a",
+    ...state
+  }: FindState & { live?: boolean; fingerprint?: string },
+) {
   return (
     <FindProvider value={state}>
       <Activity mode={shown ? "visible" : "hidden"}>
@@ -265,29 +283,83 @@ function inTab(shown: boolean, state: FindState) {
           title="page.html"
           tabKey="task:page.html"
           html={HTML}
-          fingerprint="a"
+          fingerprint={fingerprint}
           shown={shown}
+          live={live}
         />
       </Activity>
     </FindProvider>
   );
 }
 
-it("keeps no frame alive while its tab is hidden, and mounts a fresh one when it is shown again", () => {
-  const state = finding({ active: false });
-  const view = render(inTab(true, state));
-  const first = screen.getByTitle("page.html");
+function load(target: Window): void {
+  say(target, { type: "ready" });
+  say(target, { type: "loaded" });
+}
 
-  view.rerender(inTab(false, state));
+it("keeps its frame while its tab is hidden, and sends it nothing again when it is shown again", () => {
+  const view = render(inTab(true, finding(CLOSED)));
+  const first = screen.getByTitle("page.html");
+  const target = frameWindow();
+  load(target);
+  const post = vi.spyOn(target, "postMessage");
+
+  view.rerender(inTab(false, finding(CLOSED)));
+  expect(screen.getByTitle("page.html")).toBe(first);
+
+  view.rerender(inTab(true, finding(CLOSED)));
+  say(target, { type: "ready" });
+
+  expect(screen.getByTitle("page.html")).toBe(first);
+  expect(post).not.toHaveBeenCalledWith(
+    expect.objectContaining({ type: "document" }),
+    "*",
+  );
+});
+
+it("draws no frame for a tab that was never shown", () => {
+  render(inTab(false, finding(CLOSED)));
+
+  expect(screen.queryByTitle("page.html")).not.toBeInTheDocument();
+});
+
+it("draws a page hidden before it had loaded again, since what it said while hidden is lost", () => {
+  const view = render(inTab(true, finding(CLOSED)));
+  const first = screen.getByTitle("page.html");
+  say(frameWindow(), { type: "ready" });
+
+  view.rerender(inTab(false, finding(CLOSED)));
   expect(screen.queryByTitle("page.html")).not.toBeInTheDocument();
 
-  view.rerender(inTab(true, state));
-  const second = screen.getByTitle("page.html");
+  view.rerender(inTab(true, finding(CLOSED)));
   const target = frameWindow();
   const post = vi.spyOn(target, "postMessage");
   say(target, { type: "ready" });
 
-  expect(second).not.toBe(first);
+  expect(screen.getByTitle("page.html")).not.toBe(first);
+  expect(post).toHaveBeenCalledWith(
+    { type: "document", html: withFrameAgent(HTML) },
+    "*",
+  );
+});
+
+it("drops the frame of a hidden tab whose file changed, and draws a fresh one when it is shown again", () => {
+  const view = render(inTab(true, finding(CLOSED)));
+  const first = screen.getByTitle("page.html");
+  load(frameWindow());
+  view.rerender(inTab(false, finding(CLOSED)));
+
+  view.rerender(inTab(false, { ...finding(CLOSED), fingerprint: "b" }));
+  expect(screen.queryByTitle("page.html")).not.toBeInTheDocument();
+  view.rerender(inTab(false, finding(CLOSED)));
+  expect(screen.queryByTitle("page.html")).not.toBeInTheDocument();
+
+  view.rerender(inTab(true, finding(CLOSED)));
+  const target = frameWindow();
+  const post = vi.spyOn(target, "postMessage");
+  say(target, { type: "ready" });
+
+  expect(screen.getByTitle("page.html")).not.toBe(first);
   expect(post).toHaveBeenCalledWith(
     { type: "document", html: withFrameAgent(HTML) },
     "*",
@@ -295,17 +367,12 @@ it("keeps no frame alive while its tab is hidden, and mounts a fresh one when it
 });
 
 it("finds in the frame after the tab was hidden and shown again", () => {
-  const closed = finding({ active: false });
-  const view = render(inTab(true, closed));
-  const before = frameWindow();
-  say(before, { type: "ready" });
-  say(before, { type: "loaded" });
-  view.rerender(inTab(false, closed));
-  view.rerender(inTab(true, closed));
+  const view = render(inTab(true, finding(CLOSED)));
   const target = frameWindow();
+  load(target);
+  view.rerender(inTab(false, finding(CLOSED)));
+  view.rerender(inTab(true, finding(CLOSED)));
   const post = vi.spyOn(target, "postMessage");
-  say(target, { type: "ready" });
-  say(target, { type: "loaded" });
 
   view.rerender(inTab(true, finding({ query: "redis" })));
 
@@ -313,6 +380,59 @@ it("finds in the frame after the tab was hidden and shown again", () => {
     { type: "find", query: "redis", move: 0 },
     "*",
   );
+});
+
+it("searches nothing again when its tab is shown again with the bar open, so the page stays where it was", () => {
+  const view = render(inTab(true, finding({})));
+  const target = frameWindow();
+  load(target);
+  say(target, { type: "found", total: 1, current: 1 });
+  const post = vi.spyOn(target, "postMessage");
+
+  view.rerender(inTab(false, finding(CLOSED)));
+  view.rerender(inTab(true, finding({})));
+
+  expect(post).not.toHaveBeenCalledWith(
+    expect.objectContaining({ type: "find" }),
+    "*",
+  );
+});
+
+it("searches again when its tab was hidden before the page had answered", () => {
+  const view = render(inTab(true, finding({})));
+  const target = frameWindow();
+  load(target);
+  const post = vi.spyOn(target, "postMessage");
+
+  view.rerender(inTab(false, finding({})));
+  view.rerender(inTab(true, finding({})));
+
+  expect(post).toHaveBeenCalledWith(
+    { type: "find", query: "redis", move: 0 },
+    "*",
+  );
+});
+
+it("draws again a page that loaded itself again, once its tab comes back", () => {
+  const view = render(inTab(true, finding(CLOSED)));
+  const first = screen.getByTitle("page.html");
+  load(frameWindow());
+  say(frameWindow(), { type: "ready" });
+
+  view.rerender(inTab(false, finding(CLOSED)));
+  view.rerender(inTab(true, finding(CLOSED)));
+
+  expect(screen.getByTitle("page.html")).not.toBe(first);
+});
+
+it("drops a page that loads itself again behind another tab", () => {
+  const view = render(inTab(true, finding(CLOSED)));
+  load(frameWindow());
+  view.rerender(inTab(false, finding(CLOSED)));
+
+  fireEvent.load(screen.getByTitle("page.html"));
+
+  expect(screen.queryByTitle("page.html")).not.toBeInTheDocument();
 });
 
 it("sends the document where the reader was, for the same file, and keeps its numbers sane", () => {
@@ -335,8 +455,11 @@ it("sends the document where the reader was, for the same file, and keeps its nu
   });
   say(before, { type: "scrolled", x: 0, y: 900 });
 
-  view.rerender(inTab(false, finding({ active: false })));
-  view.rerender(inTab(true, finding({ active: false })));
+  say(before, { type: "loaded" });
+  view.rerender(inTab(false, finding(CLOSED)));
+  view.rerender(inTab(false, { ...finding(CLOSED), live: false }));
+  expect(screen.queryByTitle("page.html")).not.toBeInTheDocument();
+  view.rerender(inTab(true, finding(CLOSED)));
   const target = frameWindow();
   const post = vi.spyOn(target, "postMessage");
   say(target, { type: "ready" });
@@ -360,6 +483,7 @@ it("sends the document where the task remembers it was read, as after a restart"
         html={HTML}
         fingerprint="a"
         shown
+        live
       />
     </FindProvider>,
   );
@@ -394,6 +518,7 @@ it("draws a changed file from the top", () => {
         html="<p>New</p>"
         fingerprint="b"
         shown
+        live
       />
     </FindProvider>,
   );
@@ -428,6 +553,7 @@ function reader(tabKey: string, shown = true) {
       html={HTML}
       fingerprint="a"
       shown={shown}
+      live
     />
   );
 }
@@ -455,6 +581,39 @@ it("zooms the page where the fingers pinch, and keeps it when it is shown again"
   rerender(reader("task:zoomed.html", false));
   rerender(reader("task:zoomed.html"));
   expect(zoomOf(screen.getByTitle("page.html"))).toEqual(zoomed);
+});
+
+it("keeps the zoom of a page whose hidden tab leaves it no size", () => {
+  const observers: (() => void)[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class extends NoResizeObserver {
+      constructor(resized: () => void) {
+        super();
+        observers.push(resized);
+      }
+    },
+  );
+  render(reader("task:hidden-zoom.html"));
+  sized(400, 300);
+  act(() => {
+    say(frameWindow(), {
+      type: "pinch",
+      x: 100,
+      y: 50,
+      deltaY: -60,
+      pinch: false,
+    });
+  });
+  const zoomed = htmlZoom.viewOf("task:hidden-zoom.html");
+  expect(zoomed.x).toBeLessThan(0);
+
+  sized(0, 0);
+  act(() => {
+    for (const resized of observers) resized();
+  });
+
+  expect(htmlZoom.viewOf("task:hidden-zoom.html")).toEqual(zoomed);
 });
 
 function wheel(init: WheelEventInit): WheelEvent {

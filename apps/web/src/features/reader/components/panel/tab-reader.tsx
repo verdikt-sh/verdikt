@@ -69,6 +69,7 @@ type TabReaderProps = {
   source: ReaderSource;
   onDelete?: ((opener: HTMLElement | null) => void) | undefined;
   shown: boolean;
+  live: boolean;
   focusOnShow: boolean;
   place: ShownPlace;
   links: ReaderLinks;
@@ -85,6 +86,7 @@ type BodyProps = {
   document: ReaderDocument;
   kind: ShownKind;
   shown: boolean;
+  live: boolean;
   place: ShownPlace;
   links: ReaderLinks;
   onAnchorChange: (anchor: string | null) => void;
@@ -122,6 +124,7 @@ function ReaderBody({
   place,
   links,
   shown,
+  live,
   comments,
   onAnchorChange,
 }: BodyProps & { comments: ReaderComments | undefined }) {
@@ -147,6 +150,7 @@ function ReaderBody({
           html={document.text}
           fingerprint={document.fingerprint}
           shown={shown}
+          live={live}
         />
       ) : (
         <CodeReader document={document} language="html" lines={place.lines} />
@@ -301,6 +305,7 @@ export function TabReader({
   source,
   onDelete,
   shown,
+  live,
   focusOnShow,
   place,
   links,
@@ -398,6 +403,7 @@ export function TabReader({
     place,
     links,
     shown,
+    live,
     onAnchorChange: (anchor) => {
       if (shown) actions.followAnchor(anchor);
     },

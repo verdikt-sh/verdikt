@@ -189,6 +189,7 @@ function tabOf(
             path={path}
             source={{ kind: "task" }}
             shown={shown}
+            live
             focusOnShow={false}
             place={{ view: "rendered", lines: null, at: null }}
             links={LINKS}

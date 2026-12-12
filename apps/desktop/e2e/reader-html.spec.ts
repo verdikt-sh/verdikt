@@ -227,7 +227,6 @@ test("puts a report back where it was after another tab, Source and the full pag
       await page.waitForTimeout(300);
 
       await openNotes(page);
-      await expect(taskPanel(page).locator("iframe")).toHaveCount(0);
       await tab(page, "report.html").click();
       await expect(
         frame.getByRole("heading", { name: "Rate limits" }),
@@ -312,6 +311,73 @@ test("puts a report back where it was when its script builds the page after load
       await tab(page, "report.html").click();
 
       await expectBackAt(frame, 3000);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+const STATEFUL_REPORT = [
+  "<!doctype html><html><body style='margin:0'><h1>Mockup</h1>",
+  "<label><input id='notes' type='checkbox' checked>Annotations</label>",
+  "<div id='list' style='height:200px;overflow:auto'><div style='height:2000px'></div></div>",
+  "<p id='resized'>0</p><div style='height:3000px'></div>",
+  "<script>window.addEventListener('resize', function () {",
+  "var out = document.getElementById('resized');",
+  "out.textContent = String(Number(out.textContent) + 1); });</script>",
+  "</body></html>",
+].join("");
+
+test("shows an .html page as it was left when its tab comes back, and loads it again only when its file changes", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await page.setViewportSize(WINDOW);
+      const { taskFolder } = await createTask(app, page, "Read a mockup");
+      writeTaskDocument(taskFolder, "notes.md", "# Notes\n");
+      writeTaskDocument(taskFolder, "mockup.html", STATEFUL_REPORT);
+      await taskDocumentRow(page, "mockup.html").getByRole("link").click();
+      const frame = htmlFrame(page, "mockup.html");
+      const annotations = frame.getByLabel("Annotations");
+      await annotations.uncheck();
+      await frame.locator("#list").evaluate((list) => {
+        list.scrollTop = 700;
+      });
+      await scrollFrameTo(frame, 1200);
+      const left = await frame.locator("#resized").textContent();
+
+      await openNotes(page);
+      await page.waitForTimeout(1000);
+      await tab(page, "mockup.html").click();
+
+      await expect(annotations).not.toBeChecked();
+      await expectBackAt(frame, 1200);
+      expect(
+        await frame.locator("#list").evaluate((list) => list.scrollTop),
+      ).toBe(700);
+      await expect(frame.locator("#resized")).toHaveText(left ?? "");
+
+      await tab(page, "notes.md").click();
+      await expect(reader(page, "notes.md")).toBeVisible();
+      writeTaskDocument(
+        taskFolder,
+        "mockup.html",
+        "<!doctype html><h1>V2</h1>",
+      );
+      await page.waitForTimeout(1000);
+      await tab(page, "mockup.html").click();
+      const changed = frame.getByRole("heading", { name: "V2" });
+      await expect(changed).toBeVisible();
+
+      await changed.evaluate(() => {
+        setTimeout(() => {
+          location.reload();
+        }, 1000);
+      });
+      await tab(page, "notes.md").click();
+      await expect(taskPanel(page).locator("iframe")).toHaveCount(0);
+      await tab(page, "mockup.html").click();
+      await expect(changed).toBeVisible();
     },
     { env: fakeClaude() },
   );

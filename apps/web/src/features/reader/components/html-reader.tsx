@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
   NO_RESULT,
@@ -21,7 +21,14 @@ type HtmlReaderProps = {
   html: string;
   fingerprint: string;
   shown: boolean;
+  live: boolean;
 };
+
+type Drawing = { count: number; fingerprint: string | null };
+
+const NOT_DRAWN: Drawing = { count: 0, fingerprint: null };
+
+const NOT_ASKED = { query: "", answered: true };
 
 const FAR = 10_000_000;
 
@@ -105,15 +112,36 @@ function isReady(data: unknown): boolean {
   );
 }
 
+function nextDrawing(
+  drawing: Drawing,
+  {
+    fingerprint,
+    shown,
+    live,
+  }: Pick<HtmlReaderProps, "fingerprint" | "shown" | "live">,
+): Drawing {
+  if (drawing.fingerprint === fingerprint && (shown || live)) return drawing;
+  if (shown) return { count: drawing.count + 1, fingerprint };
+  return drawing.fingerprint === null
+    ? drawing
+    : { ...drawing, fingerprint: null };
+}
+
 export function HtmlReader({
   title,
   tabKey,
   html,
   fingerprint,
   shown,
+  live,
 }: HtmlReaderProps) {
+  const [drawing, setDrawing] = useState(NOT_DRAWN);
+  const next = nextDrawing(drawing, { fingerprint, shown, live });
+  if (next !== drawing) setDrawing(next);
   const frame = useRef<HTMLIFrameElement>(null);
-  const loaded = useRef(false);
+  const sent = useRef(0);
+  const loaded = useRef(0);
+  const asked = useRef(NOT_ASKED);
   const { active, query, move, report, close } = useFind();
   const handled = useRef(move.count);
   const box = useRef<HTMLDivElement>(null);
@@ -124,8 +152,11 @@ export function HtmlReader({
     frame.current?.contentWindow?.postMessage(message, "*");
   };
 
-  const tell = useEffectEvent((asked: string, step: 0 | 1 | -1) => {
-    send({ type: "find", query: asked, move: step });
+  const isLoaded = () => loaded.current === drawing.count;
+
+  const tell = useEffectEvent((wanted: string, step: 0 | 1 | -1) => {
+    asked.current = { query: wanted, answered: false };
+    send({ type: "find", query: wanted, move: step });
   });
 
   const sizeOf = () => ({
@@ -145,6 +176,7 @@ export function HtmlReader({
   };
 
   const tellZoomed = useEffectEvent((now: boolean) => {
+    if (!isLoaded()) return;
     send({ type: "zoomed", zoomed: now });
   });
 
@@ -165,7 +197,8 @@ export function HtmlReader({
   const arrived = useEffectEvent((message: FromFrame) => {
     switch (message.type) {
       case "loaded": {
-        loaded.current = true;
+        loaded.current = drawing.count;
+        asked.current = NOT_ASKED;
         tellZoomed(zoomed);
         if (active) tell(query, 0);
         break;
@@ -181,6 +214,7 @@ export function HtmlReader({
         break;
       }
       case "found": {
+        asked.current = { ...asked.current, answered: true };
         report({
           current: message.current,
           total: message.total,
@@ -210,17 +244,30 @@ export function HtmlReader({
     }
   });
 
+  const answerReady = useEffectEvent((target: Window) => {
+    if (sent.current === drawing.count) {
+      loaded.current = 0;
+      return;
+    }
+    sent.current = drawing.count;
+    target.postMessage({ type: "document", html: documentToSend() }, "*");
+  });
+
+  const drop = () => {
+    setDrawing((last) => ({ ...last, fingerprint: null }));
+  };
+
+  const dropUnloaded = useEffectEvent(() => {
+    if (!isLoaded()) drop();
+  });
+
   useEffect(() => {
-    loaded.current = false;
     if (!shown) return;
-    const sent = new WeakSet<Window>();
     const onMessage = (event: MessageEvent) => {
       const target = frame.current?.contentWindow ?? null;
       if (target === null || event.source !== target) return;
       if (isReady(event.data)) {
-        if (sent.has(target)) return;
-        sent.add(target);
-        target.postMessage({ type: "document", html: documentToSend() }, "*");
+        answerReady(target);
         return;
       }
       const message = fromFrame(event.data);
@@ -229,6 +276,7 @@ export function HtmlReader({
     window.addEventListener("message", onMessage);
     return () => {
       window.removeEventListener("message", onMessage);
+      dropUnloaded();
     };
   }, [shown]);
 
@@ -237,11 +285,14 @@ export function HtmlReader({
       const moved = state.count !== handled.current;
       handled.current = state.count;
       if (!state.active) {
-        if (loaded.current) tell("", 0);
+        if (isLoaded()) tell("", 0);
         report(NO_RESULT);
         return;
       }
-      if (loaded.current) tell(state.query, moved ? move.step : 0);
+      const known =
+        !moved && asked.current.answered && state.query === asked.current.query;
+      if (!isLoaded() || known) return;
+      tell(state.query, moved ? move.step : 0);
     },
   );
 
@@ -250,7 +301,7 @@ export function HtmlReader({
   }, [active, query, move.count]);
 
   useEffect(() => {
-    if (loaded.current) tellZoomed(zoomed);
+    tellZoomed(zoomed);
   }, [zoomed]);
 
   const pinched = useEffectEvent((event: WheelEvent) => {
@@ -283,7 +334,8 @@ export function HtmlReader({
   }, []);
 
   const refit = useEffectEvent(() => {
-    htmlZoom.fit(tabKey, sizeOf());
+    const size = sizeOf();
+    if (size.width > 0 && size.height > 0) htmlZoom.fit(tabKey, size);
   });
 
   useEffect(() => {
@@ -303,14 +355,15 @@ export function HtmlReader({
       ref={box}
       className="relative min-h-0 flex-1 overflow-hidden bg-muted/40"
     >
-      {shown && (
+      {drawing.fingerprint === fingerprint && (
         <iframe
-          key={fingerprint}
+          key={drawing.count}
           ref={frame}
           title={title}
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           src={documentFrameUrl ?? undefined}
+          onLoad={shown ? undefined : drop}
           style={{
             "--page-zoom": view.zoom,
             "--page-x": `${view.x}px`,

@@ -224,9 +224,13 @@ test("⌘F still finds inside a rendered .html after switching to another tab an
         page,
         `.verdikt/tasks/${basename(taskFolder)}/notes.md`,
       );
+      await expect(
+        htmlFrame(page, "report.html").getByRole("heading", {
+          name: "Redis vs memory",
+        }),
+      ).toBeVisible();
       await tab(page, "notes.md").click();
       await expect(reader(page, "notes.md")).toBeVisible();
-      await expect(taskPanel(page).locator("iframe")).toHaveCount(0);
 
       await tab(page, "report.html").click();
       const frame = htmlFrame(page, "report.html");

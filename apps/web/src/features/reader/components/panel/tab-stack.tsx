@@ -2,6 +2,7 @@ import { Activity, useEffect, useSyncExternalStore } from "react";
 
 import type { TabReader } from "~/features/reader/components/panel/tab-reader";
 import type { DocumentDeletion } from "~/features/reader/hooks/use-document-deletion";
+import { useLiveFrames } from "~/features/reader/hooks/use-live-frames";
 import type { PanelActions } from "~/features/reader/hooks/use-panel-actions";
 import {
   shownPlace,
@@ -52,10 +53,11 @@ export function TabStack({
 }: TabStackProps) {
   const { taskId, tabs, doc } = state;
   const Reader = useTabReader();
+  const live = useLiveFrames({ tabs, doc });
   if (Reader === null) return null;
   return (
     <>
-      {tabs.map((path) => {
+      {tabs.toSorted().map((path) => {
         const shown = path === doc;
         return (
           <Activity key={path} mode={shown ? "visible" : "hidden"}>
@@ -71,6 +73,7 @@ export function TabStack({
                   : undefined
               }
               shown={shown}
+              live={live.includes(path)}
               focusOnShow={path === focusOnShow}
               place={shownPlace(
                 shown ? state.place : recalledTab({ taskId, path }),

@@ -110,6 +110,7 @@ function memberTab(path = "plan.md") {
           path={path}
           source={{ kind: "member", owner: { name: "Léa Martin" } }}
           shown
+          live
           focusOnShow={false}
           place={{ view: "source", lines: null, at: null }}
           links={LINKS}
