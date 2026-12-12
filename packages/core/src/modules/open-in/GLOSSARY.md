@@ -1,6 +1,6 @@
 # Open in
 
-The Open in list orders the apps and commands a task or a file can be opened in; its first visible item answers ⌘ O. `ListOpenInQuery` merges the list the user saved, kept as a preference, with the apps this device has, which `DetectedAppsPort` detects by bundle identifier on macOS and by the command on the `PATH` on Linux, from the catalog of the platform (ADR-0149); `SaveOpenInCommand` stores the whole list, and `OpenInListDomainService` holds the rules of both. `OpenTaskCommand` and `OpenFileCommand` launch an item on a task's worktree or on one of its files, through `LauncherPort`, with the plan and the verdict of `OpenInLaunchDomainService`. `OpenInService.reveal` shows a file another module names selected in Finder, or opens its folder in the file manager on Linux, the same way. `OpenInService.openInEditor` opens a file another module names in the default editor, launched from the folder the caller gives or else from the file's own folder, as `OpenFileCommand` does for a task's file from its worktree.
+The Open in list orders the apps and commands a task or a file can be opened in; its first visible item answers ⌘ O. `ListOpenInQuery` merges the list the user saved, kept as a preference, with the apps this device has, which `DetectedAppsPort` detects by bundle identifier on macOS and by the command on the `PATH` on Linux, from the catalog of the platform (ADR-0149); `SaveOpenInCommand` stores the whole list, and `OpenInListDomainService` holds the rules of both. `OpenTaskCommand` and `OpenFileCommand` launch an item on a task's worktree or on one of its files, through `LauncherPort`, with the plan and the verdict of `OpenInLaunchDomainService`. `OpenFileCommand` opens a task's file in the default editor, in its **Default app** (`with: "default-app"`, through `open` on macOS and `xdg-open` on Linux) or in the file manager (`with: "file-manager"`). `OpenInService.reveal` shows a file another module names selected in Finder, or opens its folder in the file manager on Linux, the same way. `OpenInService.openInEditor` opens a file another module names in the default editor, launched from the folder the caller gives or else from the file's own folder, as `OpenFileCommand` does for a task's file from its worktree.
 
 ## Language
 
@@ -31,3 +31,7 @@ _Avoid_: spawn, execution
 **Default editor**:
 The first editor or custom command of the list that is not hidden, or the file manager (Finder, or Files on Linux) when there is none, which opens the files Verdikt cannot show.
 _Avoid_: preferred editor, main editor
+
+**Default app**:
+The app the operating system names for a file's type, the one that opens the file when the user double-clicks it in the file manager.
+_Avoid_: associated app, system app

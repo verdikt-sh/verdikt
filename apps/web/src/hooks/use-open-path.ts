@@ -1,3 +1,4 @@
+import type { OpenWith } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -5,7 +6,7 @@ import { useOpenFile } from "~/api/open-in.mutations";
 import { useOpenIn } from "~/api/open-in.queries";
 import { useTaskList } from "~/api/task.queries";
 import { useShowInReader } from "~/hooks/use-show-in-reader";
-import { orpc } from "~/lib/host";
+import { hostPlatform, orpc } from "~/lib/host";
 import { notify } from "~/lib/notify";
 import { describeMenu } from "~/lib/open-in-menu";
 
@@ -39,23 +40,46 @@ export function useDefaultEditorName(): string | undefined {
     : describeMenu(items).defaultEditorName;
 }
 
-export function useOpenInEditor(taskId: string): OpenInEditor {
+function fileManagerName(): string {
+  return hostPlatform === "darwin" ? "Finder" : "Files";
+}
+
+function openerName(using: OpenWith | null, editor: string): string {
+  if (using === "default-app") return "the default app";
+  if (using === "file-manager") return fileManagerName();
+  return editor;
+}
+
+export function useOpenFileWith(
+  taskId: string,
+): (path: string, using: OpenWith | null) => void {
   const openIn = useOpenIn();
   const openFile = useOpenFile();
+  const name = describeMenu(openIn.data?.items ?? []).defaultEditorName;
+  return (path, using) => {
+    void openFile.mutateAsync({ taskId, path, with: using }).then(
+      (result) => {
+        if (result.outcome === "not-found") {
+          notify("OPEN_IN.FILE_NOT_FOUND", { path });
+        }
+      },
+      (error: unknown) => {
+        notify(exceptionCodeOf(error) ?? "UNEXPECTED", {
+          name: openerName(using, name),
+        });
+      },
+    );
+  };
+}
+
+export function useOpenInEditor(taskId: string): OpenInEditor {
+  const openIn = useOpenIn();
+  const open = useOpenFileWith(taskId);
   const name = describeMenu(openIn.data?.items ?? []).defaultEditorName;
   return {
     name: openIn.data === undefined ? undefined : name,
     open: (path) => {
-      void openFile.mutateAsync({ taskId, path }).then(
-        (result) => {
-          if (result.outcome === "not-found") {
-            notify("OPEN_IN.FILE_NOT_FOUND", { path });
-          }
-        },
-        (error: unknown) => {
-          notify(exceptionCodeOf(error) ?? "UNEXPECTED", { name });
-        },
-      );
+      open(path, null);
     },
   };
 }

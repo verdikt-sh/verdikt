@@ -5,10 +5,13 @@ import { CorePreferenceModule } from "@repo/core/modules/preference/preference.m
 import { DocumentRepository } from "@repo/core/modules/shareable-document/database/document/document.repository";
 import { DOCUMENT_REPOSITORY } from "@repo/core/modules/shareable-document/database/document/document.repository.port";
 import { SHAREABLE_DOCUMENT_DB } from "@repo/core/modules/shareable-document/database/shareable-document.tables";
+import { DocumentSharingQueryHandler } from "@repo/core/modules/shareable-document/queries/document-sharing/document-sharing.query-handler";
 import { DocumentFactsService } from "@repo/core/modules/shareable-document/services/document-facts/document-facts.service";
 import { DocumentFilesService } from "@repo/core/modules/shareable-document/services/document-files/document-files.service";
 import { DocumentOutboxService } from "@repo/core/modules/shareable-document/services/document-outbox/document-outbox.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
+import { DocumentSettingsService } from "@repo/core/modules/shareable-document/services/document-settings/document-settings.service";
+import { DocumentSharingService } from "@repo/core/modules/shareable-document/services/document-sharing/document-sharing.service";
 import { DocumentSourceService } from "@repo/core/modules/shareable-document/services/document-source/document-source.service";
 import { DocumentSyncOutboxesService } from "@repo/core/modules/shareable-document/services/document-sync-outboxes/document-sync-outboxes.service";
 import { ShareableContentService } from "@repo/core/modules/shareable-document/services/shareable-content/shareable-content.service";
@@ -28,12 +31,15 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     { provide: DOCUMENT_REPOSITORY, useClass: DocumentRepository },
     ShareableContentService,
     DocumentFilesService,
+    DocumentSettingsService,
+    DocumentSharingService,
     DocumentFactsService,
     DocumentOutboxService,
     DocumentSourceService,
     DocumentScanService,
     DocumentSyncOutboxesService,
     ShareableDocumentService,
+    DocumentSharingQueryHandler,
   ],
   exports: [ShareableDocumentService],
 })

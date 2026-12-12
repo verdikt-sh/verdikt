@@ -3,7 +3,10 @@ import { connect } from "node:net";
 
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
-import { SYNC_DOCUMENT_MAX_BYTES } from "@repo/server-contract/document-path";
+import {
+  DEFAULT_DOCUMENT_SETTINGS,
+  DOCUMENT_UPLOAD_CEILING_BYTES,
+} from "@repo/server-contract/document-path";
 import { SERVER_API_PREFIX } from "@repo/server-contract/index";
 import { SYNC_ANCHOR_EXACT_MAX } from "@repo/server-contract/sync.contract";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
@@ -41,7 +44,7 @@ async function startServer(): Promise<{
 
 const MIB = 1024 * 1024;
 
-const BODY_LIMIT = 8 * MIB;
+const BODY_LIMIT = DOCUMENT_UPLOAD_CEILING_BYTES;
 
 function statusOfUpload(
   baseUrl: string,
@@ -693,7 +696,7 @@ describe("a pushed mutation, written once and numbered", () => {
             ...tooLarge,
             args: {
               ...tooLarge.args,
-              size: SYNC_DOCUMENT_MAX_BYTES.markdown + 1,
+              size: DEFAULT_DOCUMENT_SETTINGS.maxBytes + 1,
             },
           },
           documentSave(
@@ -716,6 +719,85 @@ describe("a pushed mutation, written once and numbered", () => {
     await expect(sync.rows("document", [saved, removed])).resolves.toHaveLength(
       2,
     );
+  });
+
+  it("writes an image and a PDF the settings keep, refuses a PDF once they no longer keep PDFs, and still applies its deletion", async () => {
+    const content = `%PDF-1.7 ${randomUUIDv7()}`;
+    await owner.documents.upload({
+      query: { hash: contentHashOf(content), kind: "pdf" },
+      body: new File([content], "document", { type: "application/pdf" }),
+    });
+    const taskId = randomUUIDv7();
+    const [image, pdf, refused, deleted] = [
+      randomUUIDv7(),
+      randomUUIDv7(),
+      randomUUIDv7(),
+      randomUUIDv7(),
+    ];
+    await owner.sync.push({
+      clientId: randomUUIDv7(),
+      mutations: numbered([taskSave(taskId)]),
+    });
+
+    await expect(
+      owner.sync.push({
+        clientId: randomUUIDv7(),
+        mutations: numbered([
+          documentSave(
+            { id: image, taskId, content },
+            { path: ".verdikt/tasks/fix-login/screen.png" },
+          ),
+          documentSave(
+            { id: pdf, taskId, content },
+            { path: ".verdikt/tasks/fix-login/spec.pdf" },
+          ),
+        ]),
+      }),
+    ).resolves.toMatchObject({
+      results: [{ status: "applied" }, { status: "applied" }],
+    });
+
+    await fixtures.query(
+      "insert into server_setting (name, value, created_at) values ('document-settings', $1, now())",
+      [
+        JSON.stringify({
+          v: 1,
+          value: { keptKinds: ["markdown", "html", "image"], maxBytes: 1024 },
+        }),
+      ],
+    );
+    try {
+      await expect(
+        owner.sync.push({
+          clientId: randomUUIDv7(),
+          mutations: numbered([
+            documentSave(
+              { id: refused, taskId, content },
+              { path: ".verdikt/tasks/fix-login/other.pdf" },
+            ),
+            documentSave(
+              { id: deleted, taskId, content },
+              {
+                path: ".verdikt/tasks/fix-login/old.pdf",
+                deletedAt: new Date().toISOString(),
+              },
+            ),
+          ]),
+        }),
+      ).resolves.toMatchObject({
+        results: [
+          { status: "refused", code: "SYNC.INVALID_ARGUMENTS" },
+          { status: "applied" },
+        ],
+      });
+    } finally {
+      await fixtures.query(
+        "delete from server_setting where name = 'document-settings'",
+      );
+    }
+    await expect(
+      sync.rows("document", [image, pdf, refused, deleted]),
+    ).resolves.toHaveLength(3);
   });
 
   it("refuses a document on a task another member owns, even one shared with the organization, and writes nothing", async () => {
@@ -759,7 +841,7 @@ describe("a pushed mutation, written once and numbered", () => {
     { declared: true, body: "says its length" },
     { declared: false, body: "comes in chunks" },
   ])(
-    "refuses a body over 8 MiB that $body, with a 413 or by closing the connection",
+    "refuses a body over 100 MiB that $body, with a 413 or by closing the connection",
     async ({ declared }) => {
       await expect(
         statusOfUpload(baseUrl, { token: ownerToken, declared }),

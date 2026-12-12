@@ -46,6 +46,7 @@ export class BoardViewDomainService {
       documents: documents.map((document) => ({
         id: document.id,
         path: document.path,
+        kind: document.kind,
         size: document.size,
         updatedAt: document.updatedAt.toISOString(),
         openComments: document.openComments,

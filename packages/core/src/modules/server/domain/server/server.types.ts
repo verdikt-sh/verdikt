@@ -1,3 +1,4 @@
+import type { DocumentSettings } from "@repo/core/libs/document-kind/document-kind";
 import type { ServerRole } from "@repo/core/modules/server/domain/server/server.catalog";
 
 export interface ProtocolFloor {
@@ -31,6 +32,7 @@ export interface ServerIdentity {
   memberId: string | null;
   email: string;
   role: ServerRole;
+  documents: DocumentSettings | null;
 }
 
 export interface ServerMembership {

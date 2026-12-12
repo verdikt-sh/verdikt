@@ -29,7 +29,7 @@ function id(index: number): string {
   return `0190a3c2-7b1e-7c00-8000-${String(index).padStart(12, "0")}`;
 }
 
-function hashOf(content: string): string {
+function hashOf(content: string | Uint8Array): string {
   return createHash("sha256").update(content).digest("hex");
 }
 
@@ -102,9 +102,11 @@ describe("ExportService", () => {
     expect(Object.keys(written)).toEqual([
       "fix-the-login/task.md",
       "fix-the-login/plan.md",
+      "fix-the-login/notes.ts",
       "manifest.json",
     ]);
     expect(written["fix-the-login/plan.md"]).toBe("# Plan\n");
+    expect(written["fix-the-login/notes.ts"]).toBe("export {};\n");
     const manifest: unknown = JSON.parse(written["manifest.json"] ?? "null");
     expect(manifest).toMatchObject({
       version: 1,
@@ -121,6 +123,7 @@ describe("ExportService", () => {
               sha256: hashOf("# Fix the login\n"),
             },
             { file: "plan.md", size: 7, sha256: hashOf("# Plan\n") },
+            { file: "notes.ts", size: 11, sha256: hashOf("export {};\n") },
           ],
           threads: [
             {
@@ -167,6 +170,7 @@ describe("ExportService", () => {
     expect(Object.keys(written)).toEqual([
       "fix-the-login/task.md",
       "fix-the-login/plan.md",
+      "add-dark-mode/notes.ts",
       "add-dark-mode/plan.md",
       "add-dark-mode/task.md",
       "manifest.json",
@@ -180,6 +184,7 @@ describe("ExportService", () => {
           folder: "add-dark-mode",
           archivedAt: expect.any(String),
           documents: [
+            { file: "notes.ts" },
             { file: "plan.md", size: 12, sha256: hashOf("# Dark plan\n") },
             { file: "task.md" },
           ],
@@ -211,6 +216,48 @@ describe("ExportService", () => {
         expect.objectContaining({ folder: "fix-the-login" }),
         expect.objectContaining({ folder: "add-dark-mode", documents: [] }),
       ]),
+    });
+  });
+
+  it("exports an image and a PDF of the task folder byte for byte", async () => {
+    const png = Uint8Array.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00, 0xfe,
+    ]);
+    const pdf = Uint8Array.from([
+      ...new TextEncoder().encode("%PDF-1.7\n"),
+      0xe2,
+      0xe3,
+      0xcf,
+      0xd3,
+      0x00,
+    ]);
+    const folder = `${bed.worktreeOf(SLUG)}/.verdikt/tasks/${SLUG}`;
+    bed.disk.writeBytes({
+      path: `${folder}/shot.png`,
+      bytes: png,
+      at: bed.clock.now(),
+    });
+    bed.disk.writeBytes({
+      path: `${folder}/spec.pdf`,
+      bytes: pdf,
+      at: bed.clock.now(),
+    });
+
+    await exports.run();
+
+    const archive = writer.archive(NAME);
+    expect(archive?.get("fix-the-login/shot.png")).toEqual(png);
+    expect(archive?.get("fix-the-login/spec.pdf")).toEqual(pdf);
+    const manifest: unknown = JSON.parse(entries()["manifest.json"] ?? "null");
+    expect(manifest).toMatchObject({
+      tasks: [
+        {
+          documents: expect.arrayContaining([
+            { file: "shot.png", size: png.byteLength, sha256: hashOf(png) },
+            { file: "spec.pdf", size: pdf.byteLength, sha256: hashOf(pdf) },
+          ]),
+        },
+      ],
     });
   });
 

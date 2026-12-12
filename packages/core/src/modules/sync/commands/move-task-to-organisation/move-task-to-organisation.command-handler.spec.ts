@@ -104,6 +104,30 @@ describe("MoveTaskToOrganisationCommandHandler", () => {
     ).resolves.toEqual([{ org_id: member.orgId, owner: member.owner }]);
   });
 
+  it("takes the task's images and PDFs a Personal task held back, once the organisation keeps them", async () => {
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    const folder = bed.taskFolderOf("fix-the-login");
+    bed.disk.writeBytes({
+      path: `${folder}/screen.png`,
+      bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]),
+      at: bed.clock.now(),
+    });
+    bed.disk.writeBytes({
+      path: `${folder}/spec.pdf`,
+      bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x00, 0xff]),
+      at: bed.clock.now(),
+    });
+    await bed.connect();
+
+    await move(1, NORTHWIND_ID);
+
+    await vi.waitFor(() => {
+      expect(
+        pushedRows(bed.pushed, { orgId: NORTHWIND_ID, name: "document.save" }),
+      ).toHaveLength(3);
+    });
+  });
+
   it("reports comments that could not follow, and makes them follow at the next start", async () => {
     await bed.createTask({ index: 1, title: "Fix the login" });
     await writeCommentThread(bed.commands, {

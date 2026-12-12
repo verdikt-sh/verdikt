@@ -1,6 +1,12 @@
-import type { MemberDocumentPath, MemberTaskView } from "@repo/sdk";
+import type {
+  DocumentKind,
+  MemberDocumentPath,
+  MemberTaskView,
+} from "@repo/sdk";
 import {
   type QueryClient,
+  queryOptions,
+  skipToken,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -16,6 +22,11 @@ export type MemberTask = NonNullable<MemberTaskView>;
 type Follow = { queryClient: QueryClient; taskId: string; signal: AbortSignal };
 
 type Stream = { readers: number; stop: AbortController };
+
+const NO_MEMBER_TASK = queryOptions<MemberTaskView>({
+  queryKey: ["member-task", "none"],
+  queryFn: skipToken,
+});
 
 const streams = new WeakMap<QueryClient, Map<string, Stream>>();
 
@@ -86,4 +97,16 @@ export function useMemberTask(
     return readStream(queryClient, taskId);
   }, [following, taskId, queryClient]);
   return query;
+}
+
+export function useMemberDocumentKind(
+  taskId: string | null,
+  path: string,
+): DocumentKind | null {
+  const { data } = useQuery<MemberTaskView, Error, DocumentKind | null>({
+    ...(taskId === null ? NO_MEMBER_TASK : memberTaskQuery(taskId)),
+    select: (view) =>
+      view?.documents.find((document) => document.path === path)?.kind ?? null,
+  });
+  return data ?? null;
 }

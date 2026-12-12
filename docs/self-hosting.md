@@ -103,6 +103,7 @@ The app learns that its organization moved through one WebSocket per signed-in M
 - **Forward the upgrade.** The proxy sends the request's `Upgrade` and `Connection` headers on to the server. A proxy that drops them turns the socket into a plain request: the server answers it `426 Upgrade Required` and logs a warning that names the proxy, the app logs one too, and the other members' changes reach this Mac only when it next syncs on its own, such as when it comes to the front.
 - **Keep an idle socket open for more than 75 seconds.** The server pings each socket every 30 seconds, and the app drops one that heard nothing for 75. A proxy that closes a quiet connection sooner makes every Mac open its socket again and again.
 - **Forward the `Authorization` header** unchanged, as for every other route.
+- **Accept a request body of up to 100 MiB.** The app sends each shared document in one request, and the server takes up to 100 MiB of it. nginx refuses anything over 1 MiB by default: set `client_max_body_size 100m;`, or a document over that size never reaches the server.
 
 With nginx, for instance:
 
@@ -116,6 +117,7 @@ location / {
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_read_timeout 120s;
+    client_max_body_size 100m;
 }
 ```
 

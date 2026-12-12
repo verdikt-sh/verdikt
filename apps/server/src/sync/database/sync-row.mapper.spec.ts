@@ -1,3 +1,4 @@
+import { DEFAULT_DOCUMENT_SETTINGS } from "@repo/server-contract/document-path";
 import { describe, expect, it } from "vitest";
 
 import { SyncRowMapper } from "~/sync/database/sync-row.mapper";
@@ -113,7 +114,7 @@ const commentRow = {
 
 describe("a synced row, from the pushed arguments to the pulled change", () => {
   const rows = new SyncRowMapper();
-  const registry = new MutationRegistry();
+  const registry = new MutationRegistry(DEFAULT_DOCUMENT_SETTINGS);
   const stamp = { organizationId: ORGANIZATION_ID, owner: OWNER };
 
   function written(name: string, args: Record<string, unknown>) {

@@ -9,7 +9,10 @@ import {
   OPEN_IN_DISK_PORT,
   type OpenInDiskPort,
 } from "@repo/core/modules/open-in/adapters/open-in-disk/open-in-disk.port";
-import { OPEN_IN_CATALOG } from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
+import {
+  DEFAULT_APP,
+  OPEN_IN_CATALOG,
+} from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
 import type { OpenInCatalog } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
 import { OpenInLaunchDomainService } from "@repo/core/modules/open-in/domain/services/open-in-launch/open-in-launch.domain-service";
 import { OpenInListDomainService } from "@repo/core/modules/open-in/domain/services/open-in-list/open-in-list.domain-service";
@@ -20,7 +23,7 @@ export interface OpenInEditorInput {
   cwd?: string | undefined;
 }
 
-export interface OpenedInEditor {
+export interface OpenedFile {
   name: string;
   shown: string;
 }
@@ -36,15 +39,27 @@ export class OpenInService {
     @Inject(OPEN_IN_CATALOG) private readonly catalog: OpenInCatalog,
   ) {}
 
-  public async reveal(path: string): Promise<void> {
+  public async reveal(path: string): Promise<OpenedFile> {
     const outcome = await this.launcher.launch(this.launch.revealPlan(path));
     this.launch.settle(this.catalog.fileManager, outcome);
+    return {
+      name: this.catalog.fileManager.name,
+      shown: this.disk.shown(path),
+    };
+  }
+
+  public async openInDefaultApp(path: string): Promise<OpenedFile> {
+    const outcome = await this.launcher.launch(
+      this.launch.defaultAppPlan(path),
+    );
+    this.launch.settle(DEFAULT_APP, outcome);
+    return { name: DEFAULT_APP.name, shown: this.disk.shown(path) };
   }
 
   public async openInEditor({
     path,
     cwd = dirname(path),
-  }: OpenInEditorInput): Promise<OpenedInEditor> {
+  }: OpenInEditorInput): Promise<OpenedFile> {
     const target = this.list.defaultEditor((await this.reader.read()).items);
     const outcome = await this.launcher.launch(
       this.launch.plan({ target, path, worktree: cwd }),

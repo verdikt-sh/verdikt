@@ -67,8 +67,12 @@ it("hands core the task and the item to open, and nothing else", () => {
 
 it("hands core the task and the file to open, and copies what it answers", () => {
   expect(
-    toOpenFileCommand({ taskId: TASK_ID, path: "docs/notes.md" }).props,
-  ).toEqual({ taskId: TASK_ID, path: "docs/notes.md" });
+    toOpenFileCommand({
+      taskId: TASK_ID,
+      path: "docs/notes.md",
+      with: "default-app",
+    }).props,
+  ).toEqual({ taskId: TASK_ID, path: "docs/notes.md", with: "default-app" });
   expect(
     toOpenFileResult({ outcome: "opened", name: "Zed", shown: "~/x.md" }),
   ).toEqual({ outcome: "opened", name: "Zed", shown: "~/x.md" });

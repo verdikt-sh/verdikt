@@ -95,7 +95,7 @@ export function commentSave(id: string, threadId: string): UnnumberedMutation {
 export interface SavedDocument {
   id: string;
   taskId: string;
-  content: string;
+  content: string | Uint8Array;
 }
 
 export interface DocumentColumns {

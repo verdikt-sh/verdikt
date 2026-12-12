@@ -226,7 +226,7 @@ it("groups what a fuzzy name finds, artifacts first, the initial prompt kept out
   expect(host.listFiles).toHaveBeenCalledTimes(1);
 });
 
-it("searches the artifacts by name too, and says a binary file opens in the editor", async () => {
+it("searches the artifacts by name too, and says a non-text worktree file outside the task folder opens in the editor", async () => {
   show();
   await screen.findByText(/Type to search the 7 files/);
 
@@ -302,7 +302,7 @@ it("opens the first document, the most recently written, on Enter with no query"
   });
 });
 
-it("sends a binary file to the editor on Enter, and leaves the tabs alone", async () => {
+it("sends a non-text worktree file outside the task folder to the editor on Enter, and leaves the tabs alone", async () => {
   show();
   await screen.findByText(/Type to search the 7 files/);
   await type("logo");
@@ -313,6 +313,7 @@ it("sends a binary file to the editor on Enter, and leaves the tabs alone", asyn
     expect(host.openFile).toHaveBeenCalledWith({
       taskId: TASK_ID,
       path: "src/ui/logo.png",
+      with: null,
     });
   });
   expect(router.state.location.search).toEqual({});
@@ -366,6 +367,29 @@ it("marks the files already open", async () => {
   expect(
     within(list).getByRole("link", { name: /notes\.md/ }),
   ).not.toHaveAttribute("data-open");
+});
+
+it("opens an image, a PDF and an other file of the task folder in the reader, each with the icon of its kind", async () => {
+  show({
+    documents: [
+      { ...document("shot.png", 1), kind: "image" },
+      { ...document("spec.pdf", 2), kind: "pdf" },
+      { ...document("build.bin", 3), kind: "other-file" },
+    ],
+  });
+
+  const list = await screen.findByRole("list", { name: "Artifacts" });
+
+  const icons = ["shot.png", "spec.pdf", "build.bin"].map((name) => {
+    const link = within(list).getByRole("link", { name: new RegExp(name) });
+    expect(link).not.toHaveTextContent("Opens in");
+    return link.innerHTML;
+  });
+  expect(icons).toEqual([
+    expect.stringContaining("lucide-file-image"),
+    expect.stringContaining("lucide-file-type"),
+    expect.stringMatching(/lucide-file[\s"]/),
+  ]);
 });
 
 it("marks only the selected file while searching, not the files already open", async () => {

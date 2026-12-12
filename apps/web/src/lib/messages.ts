@@ -190,6 +190,8 @@ const EXCEPTION_MESSAGES = {
     text: "Couldn't delete {file}",
     detail: "The folder is read-only",
   },
+  "DOCUMENT.TOO_LARGE_TO_SHOW": { text: "{file} is too large to show" },
+  "DOCUMENT.NOT_DRAWN": { text: "{file} can't be shown here" },
   "COMMENT.THREAD_NOT_FOUND": {
     text: "This comment thread is no longer here.",
   },

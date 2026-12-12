@@ -77,14 +77,13 @@ export class WorktreeDocumentsService {
 
   public async keptTaskFolderNames({
     taskId,
-    extensions,
+    keep,
   }: TaskFolderNamesRequest): Promise<string[] | null> {
     const kept = await this.disk.keptDocuments(taskId);
-    const wanted = this.paths.withExtensions(extensions);
     return (
       kept
         ?.flatMap((path) => this.paths.taskFolderNameOf(path) ?? [])
-        .filter(wanted) ?? null
+        .filter(keep) ?? null
     );
   }
 

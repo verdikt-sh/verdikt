@@ -2,7 +2,10 @@ import { z } from "zod";
 
 import { serverProcedure } from "./access.js";
 import { DOCUMENT_PATH_MAX } from "./document-path.js";
-import { contentHashSchema } from "./documents.contract.js";
+import {
+  contentHashSchema,
+  documentKindNamesSchema,
+} from "./documents.contract.js";
 import { syncErrors } from "./errors.js";
 import { syncedIdSchema } from "./ids.js";
 
@@ -150,6 +153,7 @@ export const pullInputSchema = z.object({
     .min(1)
     .max(SYNC_PULL_MAX_CHANGES)
     .default(SYNC_PULL_DEFAULT_CHANGES),
+  kinds: documentKindNamesSchema.optional(),
 });
 
 export const syncedChangeSchema = z.object({

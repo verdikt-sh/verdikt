@@ -74,7 +74,11 @@ export function toOpenInOpened(opened: OpenTaskResponseDto): OpenInOpened {
 }
 
 export function toOpenFileCommand(input: OpenFileInput): OpenFileCommand {
-  return new OpenFileCommand({ taskId: input.taskId, path: input.path });
+  return new OpenFileCommand({
+    taskId: input.taskId,
+    path: input.path,
+    with: input.with,
+  });
 }
 
 export function toOpenFileResult(result: OpenFileResponseDto): OpenFileResult {

@@ -49,6 +49,9 @@ export class DocumentSyncOutboxesService {
       this.of("displayed", queue),
       this.of("markdown", NO_QUEUE),
       this.of("html", NO_QUEUE),
+      this.of("image", NO_QUEUE),
+      this.of("pdf", NO_QUEUE),
+      this.of("other-file", NO_QUEUE),
     ];
   }
 

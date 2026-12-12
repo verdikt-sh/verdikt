@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { join, relative } from "node:path";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import {
   commentOnDocument,
@@ -22,7 +22,7 @@ import {
   type CreatedTask,
 } from "./created-task.js";
 import { withApp } from "./launch-app.js";
-import { writeTaskDocument } from "./reader-screen.js";
+import { taskPanel, writeTaskDocument } from "./reader-screen.js";
 import {
   connectTo,
   ORGANIZATION,
@@ -35,6 +35,7 @@ import { seedArchivedTasks } from "./seed-tasks.js";
 import {
   moveToOrganization,
   openApp,
+  reopenApp,
   openOrganization,
 } from "./server-screen.js";
 import {
@@ -66,7 +67,23 @@ const IN_THE_CONVERSATION = "marker-in-the-conversation-d25e";
 const PRIVATE = [IN_THE_REPO, IN_THE_TERMINAL, IN_THE_CONVERSATION];
 const KEEPS_A_CONVERSATION = { env: { FAKE_AGENT_CONVERSATION: "keep" } };
 const REPORT = "<!doctype html><title>Report</title><p>Tokens throttled.</p>";
-const DOCUMENTS = ["task.md", "plan.md", "report.html"];
+const SCREENSHOT = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
+const SPEC =
+  "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
+const DOCUMENTS = [
+  "task.md",
+  "plan.md",
+  "report.html",
+  "screenshot.png",
+  "spec.pdf",
+];
+const KEEPS_NO_PDF = {
+  keptKinds: ["markdown", "html", "image"],
+  maxBytes: 25 * 1024 * 1024,
+};
 const SEEDED = 450;
 const UPLOADS_A_LOT = 240_000;
 const CONVERSATIONS = "conversations/";
@@ -237,11 +254,18 @@ async function expectOnlyDocumentsIn(
   }
 }
 
+function listedDocument(page: Page, name: string): Locator {
+  return page
+    .getByRole("list", { name: "Documents" })
+    .getByRole("listitem")
+    .filter({ hasText: name });
+}
+
 function hashOf(file: string): string {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
-test("the documents of a task moved into the organisation go up with it, their content kept by its hash, and no other file of the task folder or the repository", async () => {
+test("the documents of a task moved into the organisation go up with it, an image and a PDF with them, their content kept by its hash, and no other file of the task folder or the repository", async () => {
   test.setTimeout(UPLOADS_A_LOT);
   await withRealServer(async (server) => {
     await server.createOwner(OWNER);
@@ -254,6 +278,8 @@ test("the documents of a task moved into the organisation go up with it, their c
         const task = await createTask(app, page, TITLE);
         writeTaskDocument(task.taskFolder, "plan.md", PLAN);
         writeTaskDocument(task.taskFolder, "report.html", REPORT);
+        writeFileSync(join(task.taskFolder, "screenshot.png"), SCREENSHOT);
+        writeTaskDocument(task.taskFolder, "spec.pdf", SPEC);
         writeTaskDocument(task.taskFolder, "notes.ts", "export {};\n");
         writeTaskDocument(task.taskFolder, "run.log", IN_THE_TERMINAL);
         writeFileSync(join(task.worktree, "draft.md"), IN_THE_REPO);
@@ -277,7 +303,9 @@ test("the documents of a task moved into the organisation go up with it, their c
           hashes: DOCUMENTS.map((name) =>
             hashOf(join(task.taskFolder, name)),
           ).toSorted(),
-          contents: documentTextsIn(task.taskFolder),
+          contents: DOCUMENTS.map((name) =>
+            readFileSync(join(task.taskFolder, name), "utf8"),
+          ),
         };
       },
     );
@@ -307,6 +335,65 @@ test("the documents of a task moved into the organisation go up with it, their c
     expect(everything).not.toContain(IN_THE_REPO);
     expect(everything).not.toContain(IN_THE_TERMINAL);
     await expectOnlyDocumentsIn(server, contents);
+  });
+});
+
+test("a PDF the organisation's server does not keep stays on the device, marked Not shared in the list and the reader, while the rest of the task goes up", async () => {
+  test.setTimeout(UPLOADS_A_LOT);
+  await withRealServer(async (server) => {
+    await server.createOwner(OWNER);
+    await server.keepDocuments(KEEPS_NO_PDF);
+    const userData = test.info().outputPath("user-data");
+
+    const pdfHash = await withApp(userData, async (app) => {
+      const page = await openApp(app, "light");
+      const task = await createTask(app, page, TITLE);
+      writeTaskDocument(task.taskFolder, "plan.md", PLAN);
+      writeFileSync(join(task.taskFolder, "screenshot.png"), SCREENSHOT);
+      writeTaskDocument(task.taskFolder, "spec.pdf", SPEC);
+
+      await openOrganization(app, page);
+      await connectTo(page, server, OWNER);
+      await expect(
+        page.getByLabel("Organization", { exact: true }),
+      ).toBeVisible();
+      await leaveSettings(page);
+      await expect(syncStatus(page)).toHaveText("Synced");
+      await moveToOrganization(page, {
+        title: TITLE,
+        organization: ORGANIZATION,
+      });
+      await expect
+        .poll(async () => rowsOf(await server.dump(), "document").length)
+        .toBe(3);
+
+      const notShared = `Not shared: PDFs are not kept by ${ORGANIZATION}`;
+      await expect(
+        listedDocument(page, "spec.pdf").getByTitle(notShared),
+      ).toHaveText("Not shared");
+      await expect(
+        listedDocument(page, "plan.md").getByText("Not shared"),
+      ).toHaveCount(0);
+      await listedDocument(page, "spec.pdf").getByRole("link").click();
+      await expect(
+        taskPanel(page).getByRole("status").filter({ hasText: notShared }),
+      ).toBeVisible();
+      return hashOf(join(task.taskFolder, "spec.pdf"));
+    });
+    await withApp(userData, async (app) => {
+      const page = await reopenApp(app);
+      await expect(syncStatus(page)).toHaveText("Synced");
+    });
+
+    const documents = rowsOf(await server.dump(), "document");
+    expect(
+      documents
+        .map((row) => String(row.path).split("/").at(-1) ?? "")
+        .toSorted((a, b) => a.localeCompare(b)),
+    ).toEqual(["plan.md", "screenshot.png", "task.md"]);
+    expect(server.blobs().map((key) => key.split("/").at(-1))).not.toContain(
+      pdfHash,
+    );
   });
 });
 

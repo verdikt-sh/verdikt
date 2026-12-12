@@ -22,7 +22,10 @@ import {
   valueOf,
 } from "@repo/core/test-utils/contract-server-answers";
 import { conversationsRouterOf } from "@repo/core/test-utils/contract-server-conversations";
-import { documentsRouterOf } from "@repo/core/test-utils/contract-server-documents";
+import {
+  changesReadBy,
+  documentsRouterOf,
+} from "@repo/core/test-utils/contract-server-documents";
 import { frictionsRouterOf } from "@repo/core/test-utils/contract-server-frictions";
 import { loadRouterOf } from "@repo/core/test-utils/contract-server-load";
 import { skillUsesRouterOf } from "@repo/core/test-utils/contract-server-skill-uses";
@@ -112,6 +115,14 @@ function routerOf(api: ServerApiPort) {
             ...(identity.pluginRepository === null
               ? {}
               : { pluginRepository: identity.pluginRepository }),
+            ...(identity.documents === null
+              ? {}
+              : {
+                  documents: {
+                    keptKinds: [...identity.documents.keptKinds],
+                    maxBytes: identity.documents.maxBytes,
+                  },
+                }),
           },
           server: { url: context.origin },
           deviceId: CONTRACT_SERVER_DEVICE_ID,
@@ -280,7 +291,10 @@ function routerOf(api: ServerApiPort) {
       }),
       pull: os.sync.pull.handler(async ({ context, input }) => {
         const pulled = valueOf(await api.pullChanges(keyOf(context), input));
-        return { ...pulled, changes: [...pulled.changes] };
+        return {
+          ...pulled,
+          changes: changesReadBy(input.kinds, pulled.changes),
+        };
       }),
     },
     documents: documentsRouterOf(api),

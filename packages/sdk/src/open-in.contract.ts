@@ -42,9 +42,12 @@ export const openInOpenedSchema = z.strictObject({
   shown: z.string(),
 });
 
+export const openWithSchema = z.enum(["editor", "default-app", "file-manager"]);
+
 export const openFileInputSchema = z.strictObject({
   taskId: z.uuid(),
   path: z.string().min(1),
+  with: openWithSchema.nullable(),
 });
 
 export const openFileResultSchema = z.strictObject({
@@ -69,5 +72,6 @@ export type SaveOpenInInput = z.infer<typeof saveOpenInInputSchema>;
 export type OpenInDone = z.infer<typeof openInDoneSchema>;
 export type OpenTaskInput = z.infer<typeof openTaskInputSchema>;
 export type OpenInOpened = z.infer<typeof openInOpenedSchema>;
+export type OpenWith = z.infer<typeof openWithSchema>;
 export type OpenFileInput = z.infer<typeof openFileInputSchema>;
 export type OpenFileResult = z.infer<typeof openFileResultSchema>;

@@ -31,6 +31,7 @@ export default defineConfig({
         "test/**/*.e2e.spec.ts",
         "src/conversations/commands/append-conversation-chunk/append-conversation-chunk.command-handler.spec.ts",
         "src/conversations/database/conversation-copy.repository.spec.ts",
+        "src/documents/database/document-settings.repository.spec.ts",
         "src/load/commands/store-load-hours/store-load-hours.command-handler.spec.ts",
         "src/load/database/member-load-hour.repository.spec.ts",
         "src/skill-uses/commands/append-skill-uses/append-skill-uses.command-handler.spec.ts",

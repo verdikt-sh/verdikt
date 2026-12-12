@@ -45,6 +45,7 @@ function filesOf(
   return toDocuments(documents).map((document) => ({
     path: document.path,
     name: document.name,
+    kind: document.kind,
     age: formatAge(new Date(document.modifiedAt), now),
   }));
 }

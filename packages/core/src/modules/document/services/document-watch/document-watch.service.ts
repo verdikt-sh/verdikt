@@ -225,7 +225,7 @@ export class DocumentWatchService
       this.isStale(watched, turns)
         ? Promise.resolve(null)
         : this.worktrees.watchTaskFolder(watched.taskId, {
-            extensions: this.documents.extensions,
+            keep: (name) => this.documents.isDocument(name),
             onSignal: (signal) => {
               this.signalled({ watched, subscription, signal });
             },

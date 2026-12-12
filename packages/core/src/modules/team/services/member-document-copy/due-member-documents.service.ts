@@ -4,6 +4,7 @@ import {
   type TeamDb,
 } from "@repo/core/modules/team/database/team.tables";
 import type { MemberDocumentFacts } from "@repo/core/modules/team/domain/board/board.types";
+import { documentKindOf } from "@repo/server-contract/document-path";
 
 export interface DueMemberDocument {
   orgId: string;
@@ -60,6 +61,7 @@ export class DueMemberDocumentsService {
       document: {
         id: row.id,
         path: row.path,
+        kind: documentKindOf(row.path) ?? "other-file",
         size: row.size,
         updatedAt: row.updated_at,
         openComments: 0,

@@ -209,6 +209,7 @@ describe("the team over the host router", () => {
         {
           id: THEIR_DOCUMENT,
           path: "plan.md",
+          kind: "markdown",
           size: 12,
           updatedAt: EDITED,
           openComments: 0,
@@ -354,14 +355,18 @@ describe("the team over the host router", () => {
   async function shelve({
     hash,
     bytes,
+    path = "plan.md",
+    kind = "markdown",
   }: {
     hash: string;
     bytes: Uint8Array;
+    path?: string;
+    kind?: "markdown" | "image";
   }): Promise<void> {
     const server = app.get(ServerService);
     await server.putDocument({
       orgId: CONNECTED_ORGANISATION_ID,
-      upload: { hash, bytes },
+      upload: { hash, kind, bytes },
     });
     const row = {
       visibility: "organization",
@@ -386,7 +391,7 @@ describe("the team over the host router", () => {
               ...row,
               id: THEIR_DOCUMENT,
               taskId: THEIR_TASK,
-              path: "plan.md",
+              path,
               contentHash: hash,
               size: bytes.length,
             },
@@ -395,6 +400,41 @@ describe("the team over the host router", () => {
       },
     });
   }
+
+  it("reads a member's image as a file with its media type, and none for an unknown path", async () => {
+    await boot();
+    await connect();
+    const bytes = Uint8Array.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+    const contentHash = createHash("sha256").update(bytes).digest("hex");
+    await shelve({
+      hash: contentHash,
+      bytes,
+      path: "diagram.png",
+      kind: "image",
+    });
+    await pull(
+      [theirTask("Their task", CREATED)],
+      [{ ...THEIR_PLAN, path: "diagram.png", contentHash, size: bytes.length }],
+    );
+
+    const read = await client.team.readDocumentBytes({
+      taskId: THEIR_TASK,
+      path: "diagram.png",
+    });
+    const missing = await client.team.readDocumentBytes({
+      taskId: THEIR_TASK,
+      path: "absent.png",
+    });
+
+    expect(read?.file).toBeInstanceOf(File);
+    expect(read?.file.name).toBe("diagram.png");
+    expect(read?.mediaType).toBe("image/png");
+    expect(read?.size).toBe(bytes.length);
+    expect(new Uint8Array(await read!.file.arrayBuffer())).toEqual(bytes);
+    expect(missing).toBeNull();
+  });
 
   it("answers the path of a member document's copy, or none when it cannot be had", async () => {
     await boot();

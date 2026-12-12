@@ -4,11 +4,15 @@ import {
   toCheckedPaths,
   toCheckPathsQuery,
   toDeleteDocumentCommand,
+  toDocumentBytes,
   toDocumentDone,
   toDocumentList,
+  toDocumentSharing,
+  toDocumentSharingQuery,
   toFileRead,
   toListDocumentsQuery,
   toListWorktreeFilesQuery,
+  toReadDocumentBytesQuery,
   toReadDocumentQuery,
   toReadWorktreeFileQuery,
   toWorktreeFileList,
@@ -44,6 +48,16 @@ export const documentRouter = {
   delete: os.document.delete.handler(async ({ context, input }) =>
     toDocumentDone(
       await context.commandBus.execute(toDeleteDocumentCommand(input)),
+    ),
+  ),
+  readBytes: os.document.readBytes.handler(async ({ context, input }) =>
+    toDocumentBytes(
+      await context.queryBus.execute(toReadDocumentBytesQuery(input)),
+    ),
+  ),
+  sharing: os.document.sharing.handler(async ({ context, input }) =>
+    toDocumentSharing(
+      await context.queryBus.execute(toDocumentSharingQuery(input)),
     ),
   ),
 };

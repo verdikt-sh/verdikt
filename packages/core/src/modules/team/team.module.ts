@@ -43,6 +43,7 @@ import { GetBoardQueryHandler } from "@repo/core/modules/team/queries/get-board/
 import { GetMemberTaskQueryHandler } from "@repo/core/modules/team/queries/get-member-task/get-member-task.query-handler";
 import { MemberDocumentPathQueryHandler } from "@repo/core/modules/team/queries/member-document-path/member-document-path.query-handler";
 import { PickUpRepoQueryHandler } from "@repo/core/modules/team/queries/pick-up-repo/pick-up-repo.query-handler";
+import { ReadMemberDocumentBytesQueryHandler } from "@repo/core/modules/team/queries/read-member-document-bytes/read-member-document-bytes.query-handler";
 import { ReadMemberDocumentQueryHandler } from "@repo/core/modules/team/queries/read-member-document/read-member-document.query-handler";
 import { BoardEventsService } from "@repo/core/modules/team/services/board-events/board-events.service";
 import { BOARD_PULSE } from "@repo/core/modules/team/services/board/board-pulse.port";
@@ -59,6 +60,7 @@ import { LockedCopiesFilesService } from "@repo/core/modules/team/services/locke
 import { LockedCopiesService } from "@repo/core/modules/team/services/locked-copies/locked-copies.service";
 import { DueMemberDocumentsService } from "@repo/core/modules/team/services/member-document-copy/due-member-documents.service";
 import { MemberDocumentCopyService } from "@repo/core/modules/team/services/member-document-copy/member-document-copy.service";
+import { MemberDocumentReaderService } from "@repo/core/modules/team/services/member-document-reader/member-document-reader.service";
 import { CatalogMemberDocumentSourceService } from "@repo/core/modules/team/services/member-document/catalog-member-document-source.service";
 import {
   MEMBER_DOCUMENT_SOURCE,
@@ -175,6 +177,7 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
     BoardViewDomainService,
     BoardService,
     MemberDocumentService,
+    MemberDocumentReaderService,
     DueMemberDocumentsService,
     MemberDocumentCopyService,
     MemberTaskService,
@@ -183,6 +186,7 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
     GetBoardQueryHandler,
     GetMemberTaskQueryHandler,
     ReadMemberDocumentQueryHandler,
+    ReadMemberDocumentBytesQueryHandler,
     MemberDocumentPathQueryHandler,
     PickUpRepoQueryHandler,
     LockedCopiesFilesService,

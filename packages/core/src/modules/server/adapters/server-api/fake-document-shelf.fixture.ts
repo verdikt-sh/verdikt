@@ -12,7 +12,13 @@ import {
   documentContentHash,
   isDocumentText,
 } from "@repo/server-contract/document-content";
-import { documentKindOf } from "@repo/server-contract/document-path";
+import {
+  type DocumentSettings,
+  documentKindOf,
+  isTextDocumentKind,
+  LEGACY_DOCUMENT_SETTINGS,
+  sharingOf,
+} from "@repo/server-contract/document-path";
 import { z } from "zod";
 
 export type FakeDocumentRows = (orgId: string | null) => SyncChange["row"][];
@@ -36,14 +42,31 @@ export class FakeDocumentShelf {
 
   public constructor(private readonly rows: FakeDocumentRows) {}
 
-  public async put(
-    orgId: string | null,
-    { hash, bytes }: DocumentUpload,
-  ): Promise<ServerAnswer<null, PutDocumentRefusal>> {
+  public async put({
+    orgId,
+    upload: { hash, kind, bytes },
+    settings,
+  }: {
+    orgId: string | null;
+    upload: DocumentUpload;
+    settings: DocumentSettings | null;
+  }): Promise<ServerAnswer<null, PutDocumentRefusal>> {
     if ((await documentContentHash(bytes)) !== hash) {
       return refused("hash-mismatch");
     }
-    if (!isDocumentText(bytes)) {
+    const sharing =
+      settings === null
+        ? sharingOf("markdown", bytes.length, LEGACY_DOCUMENT_SETTINGS)
+        : sharingOf(kind, bytes.length, settings);
+    if (sharing !== "shared") {
+      return refused(
+        sharing.notShared === "kind" ? "kind-not-kept" : "too-large",
+      );
+    }
+    if (
+      (settings === null || isTextDocumentKind(kind)) &&
+      !isDocumentText(bytes)
+    ) {
       return refused("not-text");
     }
     this.blobs.set(this.keyOf(orgId, hash), Uint8Array.from(bytes));

@@ -14,6 +14,7 @@ import {
 import { SyncDocumentCarryService } from "@repo/core/modules/sync/services/sync-document-carry/sync-document-carry.service";
 import type { Carried } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import type { DocumentSettings } from "@repo/server-contract/document-path";
 
 const WAITING_PHASES: readonly SyncUploadPhase[] = [
   "tasks",
@@ -61,6 +62,10 @@ export class SyncOutboxesService {
       throw new Error(`no outbox for the ${phase} phase`);
     }
     return outbox;
+  }
+
+  public follow(orgId: string, settings: DocumentSettings): Promise<void> {
+    return this.documents.follow(orgId, settings);
   }
 
   public async open(orgId: string): Promise<void> {

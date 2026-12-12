@@ -252,6 +252,7 @@ it("opens a file the reader cannot show in the default editor, without a toast",
   expect(host.openFile).toHaveBeenCalledExactlyOnceWith({
     taskId: TASK_ID,
     path: "docs/shot.png",
+    with: null,
   });
   expect(host.show).not.toHaveBeenCalled();
 });

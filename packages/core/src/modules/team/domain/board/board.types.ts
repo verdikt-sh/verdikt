@@ -1,3 +1,5 @@
+import type { DocumentKind } from "@repo/core/libs/document-kind/document-kind";
+
 export interface BoardViewer {
   orgId: string;
   memberId: string;
@@ -45,6 +47,7 @@ export interface MemberTaskFacts {
 export interface MemberDocumentFacts {
   id: string;
   path: string;
+  kind: DocumentKind;
   size: number;
   updatedAt: Date;
   openComments: number;

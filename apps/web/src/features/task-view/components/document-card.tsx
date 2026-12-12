@@ -6,6 +6,7 @@ import {
   DocumentKindIcon,
   DocumentThumbnail,
 } from "~/components/ui/document-thumbnail";
+import { NotSharedBadge } from "~/features/task-view/components/not-shared-badge";
 import { OpenCommentCount } from "~/features/task-view/components/open-comment-count";
 
 type DocumentCardProps = {
@@ -17,6 +18,7 @@ type DocumentCardProps = {
   count: number;
   openComments: number;
   unreadComments: number;
+  notShared: string | null;
 };
 
 export function DocumentCard({
@@ -28,6 +30,7 @@ export function DocumentCard({
   count,
   openComments,
   unreadComments,
+  notShared,
 }: DocumentCardProps) {
   return (
     <div
@@ -56,6 +59,7 @@ export function DocumentCard({
                 </span>
               )}
             </span>
+            <NotSharedBadge text={notShared} />
             <OpenCommentCount count={openComments} unread={unreadComments} />
             <span className="shrink-0 text-detail-muted">{age}</span>
           </div>

@@ -103,6 +103,7 @@ vi.mock("~/lib/host", async () => {
     },
     script: { get: () => new Promise(() => undefined) },
     document: {
+      sharing: () => Promise.resolve({ items: [] }),
       list: (input: unknown) => host.documents(input),
       watchList: () => new Promise(() => undefined),
     },
@@ -898,6 +899,7 @@ function memberDocument(
   return {
     id: `id-${path}`,
     path,
+    kind: path.endsWith(".html") ? "html" : "markdown",
     size: 100,
     updatedAt: "2026-11-24T10:00:00.000Z",
     openComments: 0,

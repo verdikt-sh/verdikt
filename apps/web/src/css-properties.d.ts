@@ -23,6 +23,7 @@ declare module "react" {
     "--cards-end"?: StandardProperties["minHeight"];
     "--footer-room"?: StandardProperties["paddingBottom"];
     "--page-zoom"?: number;
+    "--page-ratio"?: StandardProperties["aspectRatio"];
     "--page-x"?: StandardProperties["left"];
     "--page-y"?: StandardProperties["top"];
     "--banner-y"?: StandardProperties["translate"];

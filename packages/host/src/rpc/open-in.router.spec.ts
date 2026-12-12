@@ -199,14 +199,18 @@ describe("opening a task or a file", () => {
     await createReadyTask();
 
     await expect(
-      client.openIn.openFile({ taskId: TASK_ID, path: "notes.md" }),
+      client.openIn.openFile({ taskId: TASK_ID, path: "notes.md", with: null }),
     ).resolves.toEqual({
       outcome: "opened",
       name: "Finder",
       shown: "~/Verdikt/worktrees/platform/fix-the-login/notes.md",
     });
     await expect(
-      client.openIn.openFile({ taskId: TASK_ID, path: "/etc/hosts" }),
+      client.openIn.openFile({
+        taskId: TASK_ID,
+        path: "/etc/hosts",
+        with: null,
+      }),
     ).resolves.toEqual({ outcome: "not-found", name: null, shown: null });
   });
 
@@ -217,7 +221,7 @@ describe("opening a task or a file", () => {
       client.openIn.openTask({ taskId, itemId: "finder" }),
     );
     const [file] = await safe(
-      client.openIn.openFile({ taskId, path: "notes.md" }),
+      client.openIn.openFile({ taskId, path: "notes.md", with: null }),
     );
 
     expect(asError(opened).code).toBe("OPEN_IN.WORKTREE_NOT_READY");

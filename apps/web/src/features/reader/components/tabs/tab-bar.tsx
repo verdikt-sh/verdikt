@@ -1,4 +1,5 @@
 import "~/features/reader/components/tabs/tab-bar.css";
+import type { DocumentKind } from "@repo/sdk";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import {
@@ -14,6 +15,7 @@ import { fileName } from "~/features/reader/lib/file-path";
 type TabBarProps = TabGestures & {
   tabs: readonly string[];
   doc: string | null;
+  kinds: ReadonlyMap<string, DocumentKind>;
   unreadComments: ReadonlyMap<string, number>;
   onMove: (path: string, index: number) => void;
 };
@@ -64,6 +66,7 @@ function LiftedTab({ drag }: { drag: TabDrag }) {
 export function TabBar({
   tabs,
   doc,
+  kinds,
   unreadComments,
   onClose,
   onMove,
@@ -94,6 +97,7 @@ export function TabBar({
           <Tab
             key={path}
             path={path}
+            kind={kinds.get(path) ?? null}
             shown={path === doc}
             lifted={path === drag.dragging}
             unread={(unreadComments.get(path) ?? 0) > 0}

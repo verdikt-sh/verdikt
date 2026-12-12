@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { DocumentReading } from "@repo/core/modules/document/domain/document/document.types";
 import type { WorktreeFileListResponseDto } from "@repo/core/modules/document/queries/list-worktree-files/list-worktree-files.response.dto";
+import type { DocumentBytesResponseDto } from "@repo/core/modules/document/queries/read-document-bytes/read-document-bytes.response.dto";
 import type { FileContentResponseDto } from "@repo/core/modules/document/queries/read-document/read-document.response.dto";
 import { DocumentListService } from "@repo/core/modules/document/services/document-list/document-list.service";
 import {
@@ -42,9 +43,10 @@ export type { FileBytes, TaskFolderSignalHandler };
 
 export type FileContent = FileContentResponseDto;
 
+export type DrawnFile = DocumentBytesResponseDto;
+
 @Injectable()
 export class DocumentService {
-  public readonly extensions: readonly string[];
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -55,8 +57,11 @@ export class DocumentService {
     private readonly contents: FileContentService,
     logging: LoggingService,
   ) {
-    this.extensions = list.extensions;
     this.logger = logging.child({ context: "document" });
+  }
+
+  public isDocument(name: string): boolean {
+    return this.list.isDocument(name);
   }
 
   public watchList(
@@ -71,6 +76,14 @@ export class DocumentService {
     options: WatchWorktreeFilesOptions,
   ): AsyncGenerator<WorktreeFileListResponseDto> {
     return this.files.watchFiles(input, options);
+  }
+
+  public mediaTypeToDraw(path: string): string {
+    return this.contents.mediaTypeToDraw(path);
+  }
+
+  public refuseTooLargeToShow(path: string, size: number): void {
+    this.contents.refuseTooLargeToShow(path, size);
   }
 
   public fileOf(file: FileBytes): Promise<FileContent> {

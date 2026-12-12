@@ -1,3 +1,4 @@
+import type { DocumentSettings } from "@repo/server-contract/document-path";
 import {
   SYNC_REFUSAL_CODES,
   type SyncRefusalCode,
@@ -41,19 +42,20 @@ interface MutationReader {
 }
 
 export class MutationRegistry {
-  readonly #readers: ReadonlyMap<string, MutationReader> = new Map<
-    string,
-    MutationReader
-  >([
-    [SYNC_MUTATION_NAMES.TASK_SAVE, new TaskSaveReader()],
-    [SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE, new CommentThreadSaveReader()],
-    [
-      SYNC_MUTATION_NAMES.COMMENT_THREAD_RESOLVE,
-      new CommentThreadResolveReader(),
-    ],
-    [SYNC_MUTATION_NAMES.COMMENT_SAVE, new CommentSaveReader()],
-    [SYNC_MUTATION_NAMES.DOCUMENT_SAVE, new DocumentSaveReader()],
-  ]);
+  readonly #readers: ReadonlyMap<string, MutationReader>;
+
+  public constructor(documents: DocumentSettings) {
+    this.#readers = new Map<string, MutationReader>([
+      [SYNC_MUTATION_NAMES.TASK_SAVE, new TaskSaveReader()],
+      [SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE, new CommentThreadSaveReader()],
+      [
+        SYNC_MUTATION_NAMES.COMMENT_THREAD_RESOLVE,
+        new CommentThreadResolveReader(),
+      ],
+      [SYNC_MUTATION_NAMES.COMMENT_SAVE, new CommentSaveReader()],
+      [SYNC_MUTATION_NAMES.DOCUMENT_SAVE, new DocumentSaveReader(documents)],
+    ]);
+  }
 
   public read(name: string, args: unknown): MutationReading {
     const reader = this.#readers.get(name) ?? null;

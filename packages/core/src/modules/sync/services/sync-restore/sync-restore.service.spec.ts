@@ -13,6 +13,7 @@ import { SyncSessionService } from "@repo/core/modules/sync/services/sync-sessio
 import type { PutBackFile } from "@repo/core/modules/worktree/worktree.service";
 import { FakeClockAdapter } from "@repo/core/test-utils/fake-adapters";
 import { documentContentHash } from "@repo/server-contract/document-content";
+import { documentKindOf } from "@repo/server-contract/document-path";
 import { beforeEach, describe, expect, it } from "vitest";
 
 const TASK_ID = "0193f5a0-7c1e-7a00-8000-0000000000c1";
@@ -47,8 +48,11 @@ function bytesOf(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }
 
-async function serverHolds(path: string, text: string): Promise<void> {
-  const bytes = bytesOf(text);
+async function serverHolds(
+  path: string,
+  content: string | Uint8Array,
+): Promise<void> {
+  const bytes = typeof content === "string" ? bytesOf(content) : content;
   const id = `doc-${bed.listed.length + 1}`;
   bed.listed.push({
     id,
@@ -58,7 +62,7 @@ async function serverHolds(path: string, text: string): Promise<void> {
     updatedAt: UPDATED_AT,
   });
   bed.contents.set(id, {
-    kind: path.endsWith(".html") ? "html" : "markdown",
+    kind: documentKindOf(path) ?? "other-file",
     bytes,
   });
 }
@@ -72,6 +76,7 @@ const CONNECTION = {
     organisation: "Northwind",
     organisationId: MEMBER.orgId,
     pluginRepository: null,
+    documents: null,
     memberId: MEMBER.owner,
     email: "alex@northwind.dev",
     role: "member" as const,
@@ -143,7 +148,9 @@ const documents: RestoreDocuments = {
         ? listed.filter(({ path }) => !bed.notTheTasks.has(path))
         : null,
     ),
-  accepts: ({ path }) => Promise.resolve(!bed.refusedBytes.has(path)),
+  accepts: async ({ path, contentHash }, bytes) =>
+    !bed.refusedBytes.has(path) &&
+    (await documentContentHash(bytes)) === contentHash,
 };
 
 function restores(): SyncRestoreService {
@@ -203,6 +210,21 @@ describe("SyncRestoreService.putBack", () => {
     expect(bed.read).toEqual(["doc-1", "doc-2"]);
     const plan = bed.given.flat().find(({ path }) => path.endsWith("plan.md"));
     expect(new TextDecoder().decode(plan?.content)).toBe("# Plan");
+  });
+
+  it("puts back an image and a PDF byte for byte", async () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00, 0xfe]);
+    const pdf = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0xe2, 0xe3, 0x00]);
+    await serverHolds(`${FOLDER}/shot.png`, png);
+    await serverHolds(`${FOLDER}/spec.pdf`, pdf);
+
+    const paths = await restores().putBack(TASK_ID);
+
+    expect(paths).toEqual([`${FOLDER}/shot.png`, `${FOLDER}/spec.pdf`]);
+    expect(bed.given.flat()).toEqual([
+      { path: `${FOLDER}/shot.png`, content: png },
+      { path: `${FOLDER}/spec.pdf`, content: pdf },
+    ]);
   });
 
   it("skips a document whose bytes the documents module refuses", async () => {

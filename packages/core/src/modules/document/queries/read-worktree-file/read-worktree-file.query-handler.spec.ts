@@ -83,7 +83,7 @@ describe("ReadWorktreeFileQueryHandler", () => {
   it.each([
     { what: "a Markdown document", path: "notes/plan.md", text: "# Plan\n" },
     { what: "an HTML page", path: "notes/report.html", text: "<h1>Hi</h1>" },
-    { what: "a binary file", path: "notes/logo.png", text: "\u0000PNG" },
+    { what: "an image", path: "notes/logo.png", text: "\u0000PNG" },
   ])(
     "reads $what from its bytes as it reads it from the worktree",
     async ({ path, text }) => {

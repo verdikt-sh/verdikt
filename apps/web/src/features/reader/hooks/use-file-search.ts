@@ -1,6 +1,9 @@
+import type { DocumentKind } from "@repo/sdk";
 import { useDeferredValue, useState } from "react";
 
+import type { FileIconKind } from "~/components/ui/document-thumbnail";
 import { useSearchedWorktreeFiles } from "~/features/reader/api/file.queries";
+import { iconKindOf } from "~/features/reader/lib/file-path";
 import {
   createFileSearch,
   type FileSearch,
@@ -10,13 +13,19 @@ import { opensWhere } from "~/features/reader/lib/opens-where";
 import type { PathTarget } from "~/features/reader/lib/reader-document";
 import { keptFileSearch, rememberFileSearch } from "~/lib/task-panels";
 
-export type TaskFile = { path: string; name: string; age: string };
+export type TaskFile = {
+  path: string;
+  name: string;
+  kind: DocumentKind;
+  age: string;
+};
 
 export type FileOption = {
   path: string;
   label: string;
   positions: readonly number[];
   age: string | null;
+  icon: FileIconKind;
   target: PathTarget;
 };
 
@@ -72,7 +81,8 @@ function documentOptions(
     label: document.name,
     positions,
     age: document.age,
-    target: opensWhere(document.path),
+    icon: document.kind,
+    target: "tab" as const,
   });
   if (query === "") {
     return documents.map((document) => option(document, NO_POSITIONS));
@@ -120,6 +130,7 @@ export function useFileSearch({
     label: match.path,
     positions: match.positions,
     age: null,
+    icon: iconKindOf(match.path),
     target: opensWhere(match.path),
   }));
   const options = [...artifacts, ...worktree];

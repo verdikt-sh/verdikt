@@ -7,13 +7,19 @@ import {
   type OpenInDiskPort,
   type ResolvedPath,
 } from "@repo/core/modules/open-in/adapters/open-in-disk/open-in-disk.port";
-import { OpenFileCommand } from "@repo/core/modules/open-in/commands/open-file/open-file.command";
+import {
+  OpenFileCommand,
+  type OpenWith,
+} from "@repo/core/modules/open-in/commands/open-file/open-file.command";
 import type { OpenFileResponseDto } from "@repo/core/modules/open-in/commands/open-file/open-file.response.dto";
 import {
   OpenInFolderMissingException,
   OpenInWorktreeNotReadyException,
 } from "@repo/core/modules/open-in/domain/open-in/open-in.exceptions";
-import { OpenInService } from "@repo/core/modules/open-in/open-in.service";
+import {
+  type OpenedFile,
+  OpenInService,
+} from "@repo/core/modules/open-in/open-in.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 const NOT_FOUND: OpenFileResponseDto = {
@@ -54,11 +60,30 @@ export class OpenFileCommandHandler implements ICommandHandler<OpenFileCommand> 
     if (!this.isFileUnder(file, root.real)) {
       return NOT_FOUND;
     }
-    const opened = await this.openIn.openInEditor({
+    const opened = await this.opened({
+      using: props.with,
       path: file.real,
       cwd: place.path,
     });
     return { outcome: "opened", ...opened };
+  }
+
+  private opened({
+    using,
+    path,
+    cwd,
+  }: {
+    using: OpenWith | null;
+    path: string;
+    cwd: string;
+  }): Promise<OpenedFile> {
+    if (using === "default-app") {
+      return this.openIn.openInDefaultApp(path);
+    }
+    if (using === "file-manager") {
+      return this.openIn.reveal(path);
+    }
+    return this.openIn.openInEditor({ path, cwd });
   }
 
   private isFileUnder(

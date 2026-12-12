@@ -11,9 +11,11 @@ import {
 
 import { boardColumns, memberTask, openBoard } from "./board-screen.js";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
+import { pngOf, writeTaskFile } from "./drawn-files.js";
 import { withApp } from "./launch-app.js";
 import {
   copiedFromHeader,
+  drawnReader,
   reader,
   tab,
   writeTaskDocument,
@@ -36,6 +38,7 @@ const OLDER_PLAN = ["# The keys", "", "We rotate them weekly.", ""].join("\n");
 const NEW_PLAN = ["# The plan", "", "We shard the store by tenant.", ""].join(
   "\n",
 );
+const DIAGRAM = pngOf(4, 3);
 const COPIES = "shared-documents";
 const READ_ONLY = 0o444;
 const TWO_APPS_IN_A_WHILE = 240_000;
@@ -95,6 +98,17 @@ function copyOf(
     text: readFileSync(file, "utf8"),
     mode: statSync(file).mode & 0o777,
   };
+}
+
+function copiedBytesOf(
+  userData: string,
+  taskId: string,
+  name: string,
+): Buffer | null {
+  const folder = copyFolderOf(userData, taskId);
+  if (folder === null) return null;
+  const file = join(folder, name);
+  return existsSync(file) ? readFileSync(file) : null;
 }
 
 function samsCard(page: Page, title: string): Locator {
@@ -188,7 +202,7 @@ test("on a real server, a colleague's document I open is kept read-only on this 
   });
 });
 
-test("on a real server, a colleague's document is on this device before I open it, and its copy follows its owner's edit", async () => {
+test("on a real server, a colleague's document and image are on this device before I open them, the image shows in the reader, and the document's copy follows its owner's edit", async () => {
   test.setTimeout(TWO_APPS_IN_A_WHILE);
   await withRealServer(async (server) => {
     const ownerToken = await server.createOwner(OWNER);
@@ -199,7 +213,9 @@ test("on a real server, a colleague's document is on this device before I open i
       await connectAs(sam, samPage, server, MEMBER);
       const shared = await createTask(sam, samPage, TITLE);
       writeTaskDocument(shared.taskFolder, "plan.md", PLAN);
+      writeTaskFile(shared.taskFolder, "diagram.png", DIAGRAM);
       await sharedDocumentOf(server, shared.taskId, "plan.md");
+      await sharedDocumentOf(server, shared.taskId, "diagram.png");
 
       const myData = test.info().outputPath("me", "user-data");
       await withApp(myData, async (me) => {
@@ -211,6 +227,26 @@ test("on a real server, a colleague's document is on this device before I open i
             timeout: 30_000,
           })
           .toEqual({ text: PLAN, mode: READ_ONLY });
+        await expect
+          .poll(
+            () =>
+              copiedBytesOf(myData, shared.taskId, "diagram.png")?.equals(
+                DIAGRAM,
+              ) ?? false,
+            { timeout: 30_000 },
+          )
+          .toBe(true);
+        await openBoard(page);
+        await samsCard(page, TITLE).click();
+        await memberTask(page)
+          .getByRole("list", { name: "Documents" })
+          .getByRole("link", { name: /diagram\.png/u })
+          .click();
+        await expect(
+          drawnReader(page, "diagram.png").getByRole("img", {
+            name: "diagram.png",
+          }),
+        ).toBeVisible();
 
         await comeToTheFront(samPage);
         writeTaskDocument(shared.taskFolder, "plan.md", NEW_PLAN);

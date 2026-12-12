@@ -26,13 +26,17 @@ export function useReaderLinks({
 
   const documentPath = (written: string): string | null =>
     documents.find((document) => document.name === written)?.path ?? null;
+  const isDocument = (path: string): boolean =>
+    documents.some((document) => document.path === path);
 
   return {
     resolvePaths: async (paths) => {
       const kinds = await checkPaths(paths);
       const resolved = new Map<string, ResolvedPath>();
       for (const path of paths) {
-        const target = targetOfKind(kinds.get(path) ?? null);
+        const target = isDocument(path)
+          ? "tab"
+          : targetOfKind(kinds.get(path) ?? null);
         const real = target === null ? documentPath(path) : path;
         if (real === null) continue;
         resolved.set(path, { path: real, target: target ?? "tab" });

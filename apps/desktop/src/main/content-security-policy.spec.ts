@@ -19,6 +19,14 @@ describe("content security policy", () => {
     expect(policy).not.toContain("unsafe-eval");
   });
 
+  it("lets the reader draw an image from a blob and run the PDF worker from the app itself", () => {
+    const policy = strictContentSecurityPolicy();
+
+    expect(policy).toMatch(/(^|; )img-src [^;]*blob:/);
+    expect(policy).toMatch(/(^|; )worker-src 'self'/);
+    expect(policy).not.toContain("wasm-unsafe-eval");
+  });
+
   it("lets the page embed its document frame's scheme and nothing else", () => {
     for (const policy of [
       strictContentSecurityPolicy(),

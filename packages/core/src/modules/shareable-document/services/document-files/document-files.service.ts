@@ -66,4 +66,25 @@ export class DocumentFilesService {
       .where("path", "in", paths)
       .execute();
   }
+
+  public async refusedTaskIds(): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom("document_file")
+      .select("task_id")
+      .distinct()
+      .where("state", "=", "refused")
+      .execute();
+    return rows.map(({ task_id }) => task_id);
+  }
+
+  public async forgetRefused(taskIds: readonly string[]): Promise<void> {
+    if (taskIds.length === 0) {
+      return;
+    }
+    await this.db
+      .deleteFrom("document_file")
+      .where("state", "=", "refused")
+      .where("task_id", "in", taskIds)
+      .execute();
+  }
 }

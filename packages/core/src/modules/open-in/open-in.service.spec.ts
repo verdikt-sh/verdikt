@@ -22,7 +22,7 @@ describe("OpenInService", () => {
   it("shows the file selected in Finder", async () => {
     await expect(
       bed.module.get(OpenInService).reveal(FILE),
-    ).resolves.toBeUndefined();
+    ).resolves.toMatchObject({ name: "Finder" });
 
     expect(bed.launcher.plans).toEqual([
       {

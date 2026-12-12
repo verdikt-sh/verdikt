@@ -28,6 +28,7 @@ import {
   DocumentFilesService,
 } from "@repo/core/modules/shareable-document/services/document-files/document-files.service";
 import { DocumentOutboxService } from "@repo/core/modules/shareable-document/services/document-outbox/document-outbox.service";
+import { DocumentSettingsService } from "@repo/core/modules/shareable-document/services/document-settings/document-settings.service";
 import {
   DocumentSourceService,
   type DocumentSourceFile,
@@ -37,11 +38,17 @@ import {
   type ShareableTask,
   TaskService,
 } from "@repo/core/modules/task/task.service";
+import {
+  type DocumentSettings,
+  documentKindOf,
+  sharingOf,
+} from "@repo/server-contract/document-path";
 
 const INVENTORY_BATCH = 20;
 
 interface TaskScan {
   task: ShareableTask;
+  settings: DocumentSettings;
   identity: WriteIdentity;
   at: Date;
 }
@@ -77,6 +84,7 @@ export class DocumentScanService
     private readonly events: EventBus,
     private readonly signals: DocumentService,
     private readonly shareable: ShareableContentService,
+    private readonly settings: DocumentSettingsService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "document" });
@@ -130,6 +138,30 @@ export class DocumentScanService
     }
   }
 
+  public async follow(
+    orgId: string,
+    settings: DocumentSettings,
+  ): Promise<void> {
+    if (!this.settings.follow(orgId, settings)) {
+      return;
+    }
+    const owned = [];
+    for (const taskId of await this.files.refusedTaskIds()) {
+      if ((await this.tasks.ownerOf(taskId))?.orgId === orgId) {
+        owned.push(taskId);
+      }
+    }
+    await this.files.forgetRefused(owned);
+    for (const taskId of owned) {
+      await this.rescan(taskId);
+    }
+  }
+
+  public async followMove(taskId: string): Promise<void> {
+    await this.files.forgetRefused([taskId]);
+    await this.rescan(taskId);
+  }
+
   public refuse({ taskId, path }: DocumentReadInput): Promise<void> {
     return this.files.refuse(taskId, path);
   }
@@ -174,7 +206,8 @@ export class DocumentScanService
       at,
       owner?.orgId ?? null,
     );
-    const scan = { task, identity, at };
+    const settings = this.settings.of(owner?.orgId ?? null);
+    const scan = { task, settings, identity, at };
     const [stamps, documents] = await Promise.all([
       this.files.stampsOf(task.taskId),
       this.documents.findByTask(task.taskId),
@@ -229,16 +262,22 @@ export class DocumentScanService
     file,
     known,
     document,
-    scan: { task, identity, at },
+    scan: { task, settings, identity, at },
   }: FileScan): Promise<FileOutcome | null> {
-    const maxBytes = this.shareable.maxBytesOf(file.path);
-    if (maxBytes === null) {
+    const kind = documentKindOf(file.path);
+    if (kind === null) {
       return null;
+    }
+    if (sharingOf(kind, file.size, settings) !== "shared") {
+      return {
+        stamp: { path: file.path, stamp: file.stamp, state: "refused" },
+        write: null,
+      };
     }
     const read = await this.source.read({
       taskId: task.taskId,
       path: file.path,
-      maxBytes,
+      maxBytes: settings.maxBytes,
     });
     if (read === null) {
       return null;

@@ -6,6 +6,7 @@ import { FileKindDomainService } from "@repo/core/modules/document/domain/servic
 import { CheckPathsQueryHandler } from "@repo/core/modules/document/queries/check-paths/check-paths.query-handler";
 import { ListDocumentsQueryHandler } from "@repo/core/modules/document/queries/list-documents/list-documents.query-handler";
 import { ListWorktreeFilesQueryHandler } from "@repo/core/modules/document/queries/list-worktree-files/list-worktree-files.query-handler";
+import { ReadDocumentBytesQueryHandler } from "@repo/core/modules/document/queries/read-document-bytes/read-document-bytes.query-handler";
 import { ReadDocumentQueryHandler } from "@repo/core/modules/document/queries/read-document/read-document.query-handler";
 import { ReadWorktreeFileQueryHandler } from "@repo/core/modules/document/queries/read-worktree-file/read-worktree-file.query-handler";
 import { DocumentListService } from "@repo/core/modules/document/services/document-list/document-list.service";
@@ -33,6 +34,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     DocumentService,
     ListDocumentsQueryHandler,
     ReadDocumentQueryHandler,
+    ReadDocumentBytesQueryHandler,
     ReadWorktreeFileQueryHandler,
     CheckPathsQueryHandler,
     ListWorktreeFilesQueryHandler,

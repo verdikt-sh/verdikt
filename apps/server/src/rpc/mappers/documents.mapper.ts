@@ -1,6 +1,8 @@
+import { documentKindsRead } from "@repo/server-contract/document-path";
 import {
-  DOCUMENT_CONTENT_TYPE,
+  DOCUMENT_CONTENT_SECURITY_POLICY,
   type DocumentContent,
+  type DocumentReadInput,
   type DocumentUploadInput,
   type TaskDocuments,
 } from "@repo/server-contract/documents.contract";
@@ -8,6 +10,7 @@ import {
 import type { Viewer } from "~/access/viewer";
 import { UploadDocumentCommand } from "~/documents/commands/upload-document/upload-document.command";
 import type { UploadDocumentResponseDto } from "~/documents/commands/upload-document/upload-document.response.dto";
+import { GetDocumentSettingsQuery } from "~/documents/queries/get-document-settings/get-document-settings.query";
 import { ListTaskDocumentsQuery } from "~/documents/queries/list-task-documents/list-task-documents.query";
 import type { ListTaskDocumentsResponseDto } from "~/documents/queries/list-task-documents/list-task-documents.response.dto";
 import { ReadDocumentQuery } from "~/documents/queries/read-document/read-document.query";
@@ -19,6 +22,7 @@ export async function toUploadDocumentCommand(
   return new UploadDocumentCommand({
     hash: input.query.hash,
     bytes: new Uint8Array(await input.body.arrayBuffer()),
+    kind: input.query.kind ?? null,
   });
 }
 
@@ -26,6 +30,10 @@ export function toUploaded(uploaded: UploadDocumentResponseDto): {
   stored: boolean;
 } {
   return { stored: uploaded.stored };
+}
+
+export function toGetDocumentSettingsQuery(): GetDocumentSettingsQuery {
+  return new GetDocumentSettingsQuery();
 }
 
 export function toListTaskDocumentsQuery(
@@ -53,10 +61,14 @@ export function toTaskDocuments(
 }
 
 export function toReadDocumentQuery(
-  input: { id: string },
+  input: DocumentReadInput,
   viewer: Viewer,
 ): ReadDocumentQuery {
-  return new ReadDocumentQuery({ memberId: viewer.memberId, id: input.id });
+  return new ReadDocumentQuery({
+    memberId: viewer.memberId,
+    id: input.id,
+    kinds: documentKindsRead(input.kinds),
+  });
 }
 
 export function toDocumentContent(
@@ -67,9 +79,11 @@ export function toDocumentContent(
       "x-content-type-options": "nosniff",
       "cache-control": "no-store",
       "x-verdikt-document-type": read.kind,
+      "content-security-policy": DOCUMENT_CONTENT_SECURITY_POLICY,
+      "content-disposition": "attachment",
     },
-    body: new File([Buffer.from(read.bytes)], "document.txt", {
-      type: DOCUMENT_CONTENT_TYPE,
+    body: new File([Buffer.from(read.bytes)], "document", {
+      type: read.mediaType,
     }),
   };
 }

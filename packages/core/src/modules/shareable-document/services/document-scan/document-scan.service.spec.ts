@@ -14,6 +14,10 @@ import {
   type DocumentBed,
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
+import {
+  DEFAULT_DOCUMENT_SETTINGS,
+  type DocumentSettings,
+} from "@repo/server-contract/document-path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = documentTaskId(1);
@@ -23,6 +27,12 @@ const OWNER = "0190a3c2-7b1e-7c00-8000-00000000b001";
 const PICKED_UP_ID = documentTaskId(9);
 const EARLIER = new Date("2026-11-01T10:00:00.000Z");
 const LATER = new Date("2026-11-01T11:00:00.000Z");
+const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x00, 0xff]);
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]);
+const WITHOUT_PDF: DocumentSettings = {
+  keptKinds: ["markdown", "html", "image"],
+  maxBytes: 1024,
+};
 
 function hashOf(content: string): string {
   return createHash("sha256").update(content).digest("hex");
@@ -65,6 +75,18 @@ describe("DocumentScanService", () => {
 
   function queued() {
     return outbox(0).outboxPage(ORG_ID, 100);
+  }
+
+  function writeBytes({
+    name,
+    bytes,
+    at = EARLIER,
+  }: {
+    name: string;
+    bytes: Uint8Array;
+    at?: Date;
+  }): void {
+    bed.disk.writeBytes({ path: `${folder}/${name}`, bytes, at });
   }
 
   function contentReads(): number {
@@ -323,5 +345,137 @@ describe("DocumentScanService", () => {
         limit: 20,
       }),
     ).toHaveLength(2);
+  });
+
+  it("shares an image and a PDF the followed settings keep, but not a kind they leave out", async () => {
+    await connect();
+    await bed.shareable.follow(ORG_ID, DEFAULT_DOCUMENT_SETTINGS);
+    writeBytes({ name: "screen.png", bytes: PNG });
+    writeBytes({ name: "spec.pdf", bytes: PDF });
+    write("data.csv", "a,b");
+
+    await bed.shareable.scan(TASK_ID);
+
+    expect(Object.keys(await live()).toSorted()).toEqual([
+      "screen.png",
+      "spec.pdf",
+      "task.md",
+    ]);
+  });
+
+  it("holds back a PDF the settings do not keep, and says why", async () => {
+    await connect();
+    await bed.shareable.follow(ORG_ID, WITHOUT_PDF);
+    writeBytes({ name: "spec.pdf", bytes: PDF });
+    write("big.md", "x".repeat(2048));
+
+    await bed.shareable.scan(TASK_ID);
+
+    expect(Object.keys(await live())).toEqual(["task.md"]);
+    await expect(bed.shareable.sharingFor(TASK_ID)).resolves.toEqual([
+      { name: "big.md", kind: "markdown", notShared: "size", maxBytes: 1024 },
+      { name: "spec.pdf", kind: "pdf", notShared: "kind", maxBytes: 1024 },
+    ]);
+  });
+
+  it("says nothing is held back while the settings of the organisation are not known yet", async () => {
+    await connect();
+    writeBytes({ name: "spec.pdf", bytes: PDF });
+
+    await expect(bed.shareable.sharingFor(TASK_ID)).resolves.toEqual([]);
+  });
+
+  it("forgets what it held back once the settings change, and shares it at a new scan", async () => {
+    await connect();
+    await bed.shareable.follow(ORG_ID, WITHOUT_PDF);
+    writeBytes({ name: "spec.pdf", bytes: PDF });
+    await bed.shareable.scan(TASK_ID);
+
+    await bed.shareable.follow(ORG_ID, DEFAULT_DOCUMENT_SETTINGS);
+
+    expect(Object.keys(await live()).toSorted()).toEqual([
+      "spec.pdf",
+      "task.md",
+    ]);
+    await expect(bed.shareable.sharingFor(TASK_ID)).resolves.toEqual([]);
+  });
+
+  it("shares a file it held back for its size once the settings raise the limit", async () => {
+    await connect();
+    await bed.shareable.follow(ORG_ID, WITHOUT_PDF);
+    write("big.md", "x".repeat(2048));
+    await bed.shareable.scan(TASK_ID);
+
+    await bed.shareable.follow(ORG_ID, { ...WITHOUT_PDF, maxBytes: 4096 });
+
+    expect(Object.keys(await live()).toSorted()).toEqual(["big.md", "task.md"]);
+    await expect(bed.shareable.sharingFor(TASK_ID)).resolves.toEqual([]);
+  });
+
+  it("does not scan again when the settings it follows do not change", async () => {
+    await connect();
+    await bed.shareable.follow(ORG_ID, WITHOUT_PDF);
+    writeBytes({ name: "spec.pdf", bytes: PDF });
+    await bed.shareable.scan(TASK_ID);
+    vi.spyOn(bed.disk, "readFile");
+
+    await bed.shareable.follow(ORG_ID, { ...WITHOUT_PDF });
+
+    expect(bed.disk.readFile).not.toHaveBeenCalled();
+  });
+
+  it("does not send again a shared file whose kind the settings no longer keep", async () => {
+    await connect();
+    await bed.shareable.follow(ORG_ID, DEFAULT_DOCUMENT_SETTINGS);
+    writeBytes({ name: "spec.pdf", bytes: PDF });
+    await bed.shareable.scan(TASK_ID);
+    const [shared] = (await rows()).filter(({ path }) =>
+      path.endsWith("spec.pdf"),
+    );
+
+    await bed.shareable.follow(ORG_ID, WITHOUT_PDF);
+    writeBytes({
+      name: "spec.pdf",
+      bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]),
+      at: LATER,
+    });
+    await bed.shareable.scan(TASK_ID);
+
+    const [after] = (await rows()).filter(({ path }) =>
+      path.endsWith("spec.pdf"),
+    );
+    expect(after?.contentHash).toBe(shared?.contentHash);
+    const entry = (await queued()).find(({ args }) => args.id === after?.id);
+    expect(entry?.revision).toBe(1);
+  });
+
+  it("uploads each kind in its own outbox, and only the kinds and sizes the settings keep", async () => {
+    await connect();
+    await bed.shareable.follow(ORG_ID, DEFAULT_DOCUMENT_SETTINGS);
+    writeBytes({ name: "screen.PNG", bytes: PNG });
+    writeBytes({ name: "spec.pdf", bytes: PDF });
+    write("notes.html", "<p>Notes</p>");
+    await bed.shareable.scan(TASK_ID);
+    await bed.shareable.follow(ORG_ID, WITHOUT_PDF);
+
+    const names = async (index: number) =>
+      (
+        await outbox(index).uploadPage({
+          orgId: ORG_ID,
+          since: null,
+          after: null,
+          limit: 20,
+        })
+      ).map(({ path }) => path.split("/").at(-1));
+
+    expect(bed.shareable.syncOutboxes()).toHaveLength(6);
+    await expect(names(1)).resolves.toEqual(["task.md"]);
+    await expect(names(2)).resolves.toEqual(["notes.html"]);
+    await expect(names(3)).resolves.toEqual(["screen.PNG"]);
+    await expect(names(4)).resolves.toEqual([]);
+    await expect(names(5)).resolves.toEqual([]);
+    await expect(
+      outbox(4).uploadCount({ orgId: ORG_ID, since: null }),
+    ).resolves.toBe(0);
   });
 });

@@ -1,4 +1,4 @@
-import type { DocumentList } from "@repo/sdk";
+import type { DocumentKind, DocumentList } from "@repo/sdk";
 import {
   type QueryClient,
   useQuery,
@@ -68,6 +68,19 @@ export function useCachedDocumentListed(
       list.documents.some((document) => document.path === path),
   });
   return taskId !== null && data === true;
+}
+
+export function useCachedDocumentKind(
+  taskId: string | null,
+  path: string,
+): DocumentKind | null {
+  const { data } = useQuery({
+    ...documentListQuery(taskId ?? NO_TASK),
+    enabled: false,
+    select: (list: DocumentList) =>
+      list.documents.find((document) => document.path === path)?.kind ?? null,
+  });
+  return taskId === null ? null : (data ?? null);
 }
 
 export function useDocumentListReadAt(taskId: string, read: unknown): Date {

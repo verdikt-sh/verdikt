@@ -63,7 +63,11 @@ vi.mock("~/lib/host", async () => {
     script: { get: never },
     server: { get: never },
     preference: { get: never, set: never },
-    document: { list: never, watchList: never },
+    document: {
+      list: never,
+      watchList: never,
+      sharing: () => Promise.resolve({ items: [] }),
+    },
     openIn: { list: never, openTask: never },
   };
   return {

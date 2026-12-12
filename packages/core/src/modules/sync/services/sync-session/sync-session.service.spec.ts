@@ -126,6 +126,7 @@ function connectionOf(state: ServerState): ServerConnection | null {
           organisation: "Northwind",
           organisationId: MEMBER.orgId,
           pluginRepository: null,
+          documents: null,
           memberId: MEMBER.owner,
           email: "alex@northwind.dev",
           role: "member",
@@ -210,7 +211,11 @@ const PLAN: DocumentContent = {
   bytes: new TextEncoder().encode("# Plan\n"),
 };
 
-const UPLOADED = { hash: "a".repeat(64), bytes: PLAN.bytes };
+const UPLOADED = {
+  hash: "a".repeat(64),
+  kind: "markdown" as const,
+  bytes: PLAN.bytes,
+};
 
 function appliedByServer(batch: PushBatch): Promise<PushAnswer> {
   return Promise.resolve({

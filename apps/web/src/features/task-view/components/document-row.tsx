@@ -2,6 +2,7 @@ import type { Document } from "@repo/sdk";
 
 import { TabLink } from "~/components/app-shell/tab-link";
 import { DocumentKindIcon } from "~/components/ui/document-thumbnail";
+import { NotSharedBadge } from "~/features/task-view/components/not-shared-badge";
 import { OpenCommentCount } from "~/features/task-view/components/open-comment-count";
 
 type DocumentRowProps = {
@@ -13,6 +14,7 @@ type DocumentRowProps = {
   count: number;
   openComments: number;
   unreadComments: number;
+  notShared: string | null;
 };
 
 export function DocumentRow({
@@ -24,6 +26,7 @@ export function DocumentRow({
   count,
   openComments,
   unreadComments,
+  notShared,
 }: DocumentRowProps) {
   return (
     <div
@@ -51,6 +54,7 @@ export function DocumentRow({
           </div>
           <div className="truncate text-row-muted">{document.excerpt}</div>
         </div>
+        <NotSharedBadge text={notShared} />
         <OpenCommentCount count={openComments} unread={unreadComments} />
         <span className="shrink-0 text-detail-muted">{age}</span>
       </TabLink>

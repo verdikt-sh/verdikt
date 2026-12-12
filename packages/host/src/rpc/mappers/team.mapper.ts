@@ -7,6 +7,7 @@ import { MemberDocumentPathQuery } from "@repo/core/modules/team/queries/member-
 import type { MemberDocumentPathResponseDto } from "@repo/core/modules/team/queries/member-document-path/member-document-path.response.dto";
 import { PickUpRepoQuery } from "@repo/core/modules/team/queries/pick-up-repo/pick-up-repo.query";
 import type { PickUpRepoResponseDto } from "@repo/core/modules/team/queries/pick-up-repo/pick-up-repo.response.dto";
+import { ReadMemberDocumentBytesQuery } from "@repo/core/modules/team/queries/read-member-document-bytes/read-member-document-bytes.query";
 import { ReadMemberDocumentQuery } from "@repo/core/modules/team/queries/read-member-document/read-member-document.query";
 import type {
   Card as CoreCard,
@@ -27,6 +28,7 @@ import type {
 } from "@repo/sdk";
 
 export { toFileRead as toMemberDocumentRead } from "@repo/host/rpc/mappers/document.mapper";
+export { toDocumentBytes as toMemberDocumentBytes } from "@repo/host/rpc/mappers/document.mapper";
 export {
   toTask as toPickedUpTask,
   toTaskDone as toPutDown,
@@ -68,6 +70,13 @@ export function toReadMemberDocumentQuery({
   return new ReadMemberDocumentQuery({ taskId, path });
 }
 
+export function toReadMemberDocumentBytesQuery({
+  taskId,
+  path,
+}: ReadMemberDocumentInput): ReadMemberDocumentBytesQuery {
+  return new ReadMemberDocumentBytesQuery({ taskId, path });
+}
+
 export function toMemberDocumentPathQuery({
   taskId,
   path,
@@ -107,6 +116,7 @@ export function toMemberTask(read: MemberTaskRead | null): MemberTaskView {
     documents: read.documents.map((document) => ({
       id: document.id,
       path: document.path,
+      kind: document.kind,
       size: document.size,
       updatedAt: document.updatedAt.toISOString(),
       openComments: document.openComments,

@@ -49,6 +49,7 @@ export class PluginServerStub {
             organisation: PLUGIN_ORGANISATION,
             organisationId: PLUGIN_ORGANISATION_ID,
             pluginRepository: this.pluginRepository,
+            documents: null,
             memberId: "0193f5a0-7c1e-7a00-8000-0000000000a1",
             email: "alex@northwind.dev",
             role: "member",

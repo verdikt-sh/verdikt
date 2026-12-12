@@ -71,6 +71,9 @@
   --preview-dark-muted: #161616;
   --document-markdown: var(--info);
   --document-html: var(--warning);
+  --document-image: var(--success);
+  --document-pdf: var(--destructive);
+  --document-file: var(--muted-foreground);
   --radius: 0.5rem;
 }
 
@@ -182,6 +185,9 @@
   --color-preview-dark-muted: var(--preview-dark-muted);
   --color-document-markdown: var(--document-markdown);
   --color-document-html: var(--document-html);
+  --color-document-image: var(--document-image);
+  --color-document-pdf: var(--document-pdf);
+  --color-document-file: var(--document-file);
 
   --spacing-notice: 14vh;
   --spacing-header-row: calc(var(--spacing) * 10);

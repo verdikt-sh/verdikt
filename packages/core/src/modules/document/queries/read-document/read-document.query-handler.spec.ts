@@ -109,7 +109,7 @@ describe("ReadDocumentQueryHandler", () => {
     await expect(read("big.md")).resolves.toMatchObject({ tooLarge: false });
   });
 
-  it("gives no content for a binary file, nor for one whose bytes are not UTF-8 past its head", async () => {
+  it("gives no content for an image, nor for a document whose bytes are not UTF-8 past its head", async () => {
     bed.disk.writeBytes({
       path: `${FOLDER}/logo.png`,
       bytes: new Uint8Array([0x89, 0x50]),

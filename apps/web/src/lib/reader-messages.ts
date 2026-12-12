@@ -5,6 +5,7 @@ export type ReaderCode =
   | "READER.CODE_NOT_COPIED"
   | "READER.NOT_IN_TASK"
   | "READER.CANNOT_SHOW"
+  | "READER.PDF_NOT_READ"
   | "READER.MEMBER_DOCUMENT_UNAVAILABLE"
   | "READER.DIAGRAM_NOT_DRAWN"
   | "READER.DIAGRAM_LOADS_URL"
@@ -32,6 +33,10 @@ export const READER_MESSAGES = {
   },
   "READER.NOT_IN_TASK": { text: "{file} is not in this task" },
   "READER.CANNOT_SHOW": { text: "{file} cannot be shown here" },
+  "READER.PDF_NOT_READ": {
+    text: "{file} could not be read",
+    detail: "It may be damaged, or protected by a password.",
+  },
   "READER.MEMBER_DOCUMENT_UNAVAILABLE": {
     text: "{file} is not on this device yet",
     detail:

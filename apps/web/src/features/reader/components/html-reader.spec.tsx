@@ -10,8 +10,8 @@ import {
 import { HtmlReader } from "~/features/reader/components/html-reader";
 import { withFrameAgent } from "~/features/reader/lib/html/frame-document";
 import { ACTUAL_SIZE } from "~/features/reader/lib/html/page-zoom";
+import { documentZoom } from "~/features/reader/stores/document-zoom";
 import { htmlScroll } from "~/features/reader/stores/html-scroll";
-import { htmlZoom } from "~/features/reader/stores/html-zoom";
 import {
   enterTask,
   readerKeyOf,
@@ -573,7 +573,7 @@ it("zooms the page where the fingers pinch, and keeps it when it is shown again"
     });
   });
   const zoomed = zoomOf(screen.getByTitle("page.html"));
-  const { zoom, x, y } = htmlZoom.viewOf("task:zoomed.html");
+  const { zoom, x, y } = documentZoom.viewOf("task:zoomed.html");
   expect(zoom).toBeGreaterThan(1);
   expect(x + 100 * zoom).toBeCloseTo(100);
   expect(y + 50 * zoom).toBeCloseTo(50);
@@ -605,7 +605,7 @@ it("keeps the zoom of a page whose hidden tab leaves it no size", () => {
       pinch: false,
     });
   });
-  const zoomed = htmlZoom.viewOf("task:hidden-zoom.html");
+  const zoomed = documentZoom.viewOf("task:hidden-zoom.html");
   expect(zoomed.x).toBeLessThan(0);
 
   sized(0, 0);
@@ -613,7 +613,7 @@ it("keeps the zoom of a page whose hidden tab leaves it no size", () => {
     for (const resized of observers) resized();
   });
 
-  expect(htmlZoom.viewOf("task:hidden-zoom.html")).toEqual(zoomed);
+  expect(documentZoom.viewOf("task:hidden-zoom.html")).toEqual(zoomed);
 });
 
 function wheel(init: WheelEventInit): WheelEvent {
@@ -630,13 +630,13 @@ it("zooms where a trackpad pinches, though the window, not the frame, receives i
     page.dispatchEvent(scroll);
   });
   expect(scroll.defaultPrevented).toBe(false);
-  expect(htmlZoom.viewOf("task:trackpad.html")).toEqual(ACTUAL_SIZE);
+  expect(documentZoom.viewOf("task:trackpad.html")).toEqual(ACTUAL_SIZE);
 
   const pinch = wheel({ deltaY: -8, clientX: 100, clientY: 50, ctrlKey: true });
   act(() => {
     page.dispatchEvent(pinch);
   });
-  const { zoom, x, y } = htmlZoom.viewOf("task:trackpad.html");
+  const { zoom, x, y } = documentZoom.viewOf("task:trackpad.html");
 
   expect(pinch.defaultPrevented).toBe(true);
   expect(zoom).toBeGreaterThan(1);
@@ -657,7 +657,7 @@ it("zooms a mouse's Ctrl + scroll notch as gently as a Cmd + scroll one", () => 
       pinch: true,
     });
   });
-  const ctrl = htmlZoom.viewOf("task:notch.html").zoom;
+  const ctrl = documentZoom.viewOf("task:notch.html").zoom;
 
   expect(ctrl).toBeGreaterThan(1);
   expect(ctrl).toBeLessThan(1.5);
@@ -683,7 +683,7 @@ it("tells the frame when the page is zoomed, and hands it what panning leaves", 
   act(() => {
     say(frameWindow(), { type: "pan", x: 0, y: 100_000 });
   });
-  const { zoom, y } = htmlZoom.viewOf("task:panned.html");
+  const { zoom, y } = documentZoom.viewOf("task:panned.html");
   expect(y).toBeCloseTo(300 * (1 - zoom));
   expect(post).toHaveBeenLastCalledWith(
     { type: "scroll", x: 0, y: (1000 + y) / zoom },
@@ -714,5 +714,5 @@ it("ignores a zoom it cannot trust, and one from another window", () => {
     say(window, { type: "pinch", x: 0, y: 0, deltaY: -100, pinch: true });
   });
 
-  expect(htmlZoom.viewOf("task:untrusted.html").zoom).toBe(1);
+  expect(documentZoom.viewOf("task:untrusted.html").zoom).toBe(1);
 });

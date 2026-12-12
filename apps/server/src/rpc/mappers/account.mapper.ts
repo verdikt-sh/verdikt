@@ -1,4 +1,5 @@
 import type { Account, Member } from "@repo/server-contract/account.contract";
+import type { DocumentSettings } from "@repo/server-contract/document-path";
 
 import type { Viewer } from "~/access/viewer";
 import { RenameMemberCommand } from "~/accounts/commands/rename-member/rename-member.command";
@@ -13,7 +14,10 @@ export function toGetAccountQuery(viewer: Viewer): GetAccountQuery {
   });
 }
 
-export function toAccount(account: GetAccountResponseDto): Account {
+export function toAccount(
+  account: GetAccountResponseDto,
+  documents: DocumentSettings,
+): Account {
   return {
     member: account.member,
     organization: {
@@ -22,6 +26,10 @@ export function toAccount(account: GetAccountResponseDto): Account {
       ...(account.pluginRepository === null
         ? {}
         : { pluginRepository: account.pluginRepository }),
+      documents: {
+        keptKinds: [...documents.keptKinds],
+        maxBytes: documents.maxBytes,
+      },
     },
     server: { url: account.serverUrl },
     deviceId: account.deviceId,

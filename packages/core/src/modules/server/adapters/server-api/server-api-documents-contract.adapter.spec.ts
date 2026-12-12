@@ -62,7 +62,13 @@ function taskSave(id: number): SyncMutation {
   };
 }
 
-function documentSave(id: number, bytes: Uint8Array): SyncMutation {
+function documentSave(
+  id: number,
+  {
+    bytes,
+    path = ".verdikt/tasks/fix-login/plan.md",
+  }: { bytes: Uint8Array; path?: string },
+): SyncMutation {
   return {
     id,
     name: "document.save",
@@ -70,7 +76,7 @@ function documentSave(id: number, bytes: Uint8Array): SyncMutation {
       ...ROW,
       id: DOCUMENT_ID,
       taskId: TASK_ID,
-      path: ".verdikt/tasks/fix-login/plan.md",
+      path,
       contentHash: hashOf(bytes),
       size: bytes.length,
     },
@@ -103,11 +109,12 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     it("gives back the bytes of a document once its row is saved", async () => {
       const put = await api.putDocument(session, {
         hash: hashOf(PLAN),
+        kind: "markdown",
         bytes: PLAN,
       });
       const pushed = await api.pushMutations(session, {
         clientId: CLIENT_ID,
-        mutations: [taskSave(1), documentSave(2, PLAN)],
+        mutations: [taskSave(1), documentSave(2, { bytes: PLAN })],
       });
 
       expect(put).toEqual({ ok: true, value: null });
@@ -134,7 +141,11 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     });
 
     it("answers the same when the content is already there", async () => {
-      const upload = { hash: hashOf(PLAN), bytes: PLAN };
+      const upload = {
+        hash: hashOf(PLAN),
+        kind: "markdown" as const,
+        bytes: PLAN,
+      };
 
       await api.putDocument(session, upload);
 
@@ -146,7 +157,11 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
 
     it("refuses content that does not match its hash", async () => {
       expect(
-        await api.putDocument(session, { hash: "a".repeat(64), bytes: PLAN }),
+        await api.putDocument(session, {
+          hash: "a".repeat(64),
+          kind: "markdown",
+          bytes: PLAN,
+        }),
       ).toEqual({ ok: false, failure: "refused", reason: "hash-mismatch" });
     });
 
@@ -154,14 +169,99 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       const bytes = Uint8Array.from([0x23, 0x00, 0xff]);
 
       expect(
-        await api.putDocument(session, { hash: hashOf(bytes), bytes }),
+        await api.putDocument(session, {
+          hash: hashOf(bytes),
+          kind: "markdown",
+          bytes,
+        }),
       ).toEqual({ ok: false, failure: "refused", reason: "not-text" });
+    });
+
+    it("keeps the bytes of a PDF, which need not be text, and gives them back as a PDF", async () => {
+      const pdf = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x00, 0xff]);
+
+      const put = await api.putDocument(session, {
+        hash: hashOf(pdf),
+        kind: "pdf",
+        bytes: pdf,
+      });
+      await api.pushMutations(session, {
+        clientId: CLIENT_ID,
+        mutations: [
+          taskSave(1),
+          documentSave(2, {
+            bytes: pdf,
+            path: ".verdikt/tasks/fix-login/spec.pdf",
+          }),
+        ],
+      });
+
+      expect(put).toEqual({ ok: true, value: null });
+      expect(await api.readDocument(session, DOCUMENT_ID)).toEqual({
+        ok: true,
+        value: { kind: "pdf", bytes: pdf },
+      });
+    });
+
+    it("pulls the row of a PDF, which the server holds back from an app of before the document kinds", async () => {
+      const pdf = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x00, 0xfe]);
+      await api.putDocument(session, {
+        hash: hashOf(pdf),
+        kind: "pdf",
+        bytes: pdf,
+      });
+      await api.pushMutations(session, {
+        clientId: CLIENT_ID,
+        mutations: [
+          taskSave(1),
+          documentSave(2, {
+            bytes: pdf,
+            path: ".verdikt/tasks/fix-login/spec.pdf",
+          }),
+        ],
+      });
+
+      expect(
+        await api.pullChanges(session, { after: 0, limit: 10 }),
+      ).toMatchObject({
+        ok: true,
+        value: {
+          changes: [
+            { seq: 1, table: "task" },
+            {
+              seq: 2,
+              table: "document",
+              row: { path: ".verdikt/tasks/fix-login/spec.pdf" },
+            },
+          ],
+        },
+      });
+    });
+
+    it("refuses a kind the server does not keep, and a document larger than it keeps", async () => {
+      const archive = Uint8Array.from([0x50, 0x4b, 0x03, 0x04]);
+      const large = new Uint8Array(25 * 1024 * 1024 + 1);
+
+      expect(
+        await api.putDocument(session, {
+          hash: hashOf(archive),
+          kind: "other-file",
+          bytes: archive,
+        }),
+      ).toEqual({ ok: false, failure: "refused", reason: "kind-not-kept" });
+      expect(
+        await api.putDocument(session, {
+          hash: hashOf(large),
+          kind: "image",
+          bytes: large,
+        }),
+      ).toEqual({ ok: false, failure: "refused", reason: "too-large" });
     });
 
     it("refuses a saved row whose content never came", async () => {
       const pushed = await api.pushMutations(session, {
         clientId: CLIENT_ID,
-        mutations: [taskSave(1), documentSave(2, PLAN)],
+        mutations: [taskSave(1), documentSave(2, { bytes: PLAN })],
       });
 
       expect(pushed).toEqual({
@@ -194,7 +294,11 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       const stranger = { origin: session.origin, token: "unknown" };
 
       expect(
-        await api.putDocument(stranger, { hash: hashOf(PLAN), bytes: PLAN }),
+        await api.putDocument(stranger, {
+          hash: hashOf(PLAN),
+          kind: "markdown",
+          bytes: PLAN,
+        }),
       ).toEqual({ ok: false, failure: "unauthorized" });
       expect(await api.listDocuments(stranger, TASK_ID)).toEqual({
         ok: false,

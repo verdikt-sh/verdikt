@@ -272,9 +272,12 @@ describe("WorktreeService", () => {
   });
 
   describe("the entries of a task folder", () => {
-    const REQUEST = { extensions: [".md", ".html"], headBytes: 4096 };
+    const REQUEST = {
+      keep: (name: string) => name !== "notes.txt",
+      headBytes: 4096,
+    };
 
-    it("are the files of a ready worktree's task folder with a wanted extension, whatever its case, the initial prompt marked", async () => {
+    it("are the files of a ready worktree's task folder the request keeps, the initial prompt marked", async () => {
       bed = await bootTaskCreation();
       const repoId = await addRepo(bed);
       const service = bed.module.get(WorktreeService);
@@ -432,7 +435,7 @@ describe("WorktreeService", () => {
   describe("the watch of a task folder", () => {
     const FOLDER = `${WORKTREES}/fix-the-login/.verdikt/tasks/fix-the-login`;
 
-    it("watches only the task folder of a ready worktree, for the wanted extensions whatever their case", async () => {
+    it("watches only the task folder of a ready worktree, for the files the request keeps", async () => {
       bed = await bootTaskCreation();
       const repoId = await addRepo(bed);
       const service = bed.module.get(WorktreeService);
@@ -441,7 +444,7 @@ describe("WorktreeService", () => {
       const signals: string[] = [];
 
       const watch = await service.watchTaskFolder(made.taskId, {
-        extensions: [".md", ".HTML"],
+        keep: (name: string) => name !== "notes.txt",
         onSignal: (signal) => signals.push(signal),
       });
       bed.watcher.write(`${FOLDER}/plan.MD`);
@@ -464,7 +467,7 @@ describe("WorktreeService", () => {
       const ready = input({ repoId, index: 2, title: "Fix the login" });
       await service.create(ready, kept);
       bed.disk.files.clear();
-      const request = { extensions: [".md"], onSignal: () => undefined };
+      const request = { keep: () => true, onSignal: () => undefined };
 
       await expect(
         service.watchTaskFolder(failed.taskId, request),

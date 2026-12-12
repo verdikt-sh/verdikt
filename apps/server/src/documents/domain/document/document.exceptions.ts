@@ -30,3 +30,21 @@ export class DocumentNotFoundException extends ExceptionBase {
     super(documentReadErrors[SERVER_ERROR_CODES.DOCUMENTS_NOT_FOUND].message);
   }
 }
+
+export class DocumentKindNotKeptException extends ExceptionBase {
+  public readonly code = SERVER_ERROR_CODES.DOCUMENTS_KIND_NOT_KEPT;
+
+  public constructor() {
+    super(
+      documentUploadErrors[SERVER_ERROR_CODES.DOCUMENTS_KIND_NOT_KEPT].message,
+    );
+  }
+}
+
+export class DocumentTooLargeException extends ExceptionBase {
+  public readonly code = SERVER_ERROR_CODES.DOCUMENTS_TOO_LARGE;
+
+  public constructor() {
+    super(documentUploadErrors[SERVER_ERROR_CODES.DOCUMENTS_TOO_LARGE].message);
+  }
+}

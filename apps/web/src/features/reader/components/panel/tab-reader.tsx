@@ -1,8 +1,9 @@
-import type { FileContent } from "@repo/sdk";
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
-import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
+import type { DocumentKind } from "@repo/sdk";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 import { useCommentThreads, useUnreadThreadIds } from "~/api/comment.queries";
+import { useCachedDocumentKind } from "~/api/document.queries";
+import { useMemberDocumentKind } from "~/api/member-task.queries";
 import {
   CommentSurfaceProvider,
   type DocumentOwner,
@@ -10,7 +11,6 @@ import {
 import { useTabOpened } from "~/components/app-shell/tab-link";
 import { FindBar } from "~/components/find-bar";
 import { useFileContent } from "~/features/reader/api/file.queries";
-import { CodeReader } from "~/features/reader/components/code-reader";
 import { FindButton } from "~/features/reader/components/find/find-button";
 import { FindProvider } from "~/features/reader/components/find/find-context";
 import { CopyButton } from "~/features/reader/components/header/copy-button";
@@ -20,14 +20,26 @@ import { PathButton } from "~/features/reader/components/header/path-button";
 import {
   hasTwoViews,
   ReaderHeader,
-  type ShownKind,
 } from "~/features/reader/components/header/reader-header";
-import { HtmlReader } from "~/features/reader/components/html-reader";
-import { MarkdownReader } from "~/features/reader/components/markdown-reader";
 import { CommentBubble } from "~/features/reader/components/panel/comment-bubble";
 import { useCommentsSlot } from "~/features/reader/components/panel/comments-slot";
+import {
+  DrawnDocument,
+  drawnKindOf,
+} from "~/features/reader/components/panel/drawn-document";
 import { FileNotShown } from "~/features/reader/components/panel/file-not-shown";
 import { HeaderComments } from "~/features/reader/components/panel/header-comments";
+import { NotSharedBanner } from "~/features/reader/components/panel/not-shared-banner";
+import {
+  type BodyProps,
+  contentsOf,
+  isReadable,
+  ReaderBody,
+} from "~/features/reader/components/panel/reader-body";
+import {
+  NotLoaded,
+  useMissingAtFirstRead,
+} from "~/features/reader/components/panel/tab-reader-states";
 
 import "~/features/reader/components/find/find.css";
 import { useFindBar } from "~/features/reader/hooks/use-find-bar";
@@ -36,13 +48,11 @@ import type { PanelActions } from "~/features/reader/hooks/use-panel-actions";
 import type { ShownPlace } from "~/features/reader/hooks/use-panel-state";
 import { useReaderCopy } from "~/features/reader/hooks/use-reader-copy";
 import { useSelectionBubble } from "~/features/reader/hooks/use-selection-bubble";
-import type { ReaderComments } from "~/features/reader/lib/anchor/reader-comments";
 import {
   fileName,
   iconKindOf,
   shownPathOf,
 } from "~/features/reader/lib/file-path";
-import { languageOf } from "~/features/reader/lib/highlight/languages";
 import type {
   ReaderDocument,
   ReaderLinks,
@@ -60,8 +70,6 @@ import { useShortcut } from "~/hooks/use-shortcut";
 import { formatAge } from "~/lib/age";
 import type { AnchoredThread } from "~/lib/comment-anchor";
 import { outdatedThreads } from "~/lib/comment-threads";
-import { documentFrameUrl } from "~/lib/host";
-import { MESSAGES } from "~/lib/messages";
 import { readerKeyOf } from "~/lib/task-panels";
 import { terminalHasFocus } from "~/lib/terminal-focus";
 
@@ -83,22 +91,6 @@ type TabReaderProps = {
   actions: TabReaderActions;
 };
 
-type Readable = FileContent & {
-  kind: ShownKind;
-  content: string;
-  fingerprint: string;
-};
-
-type BodyProps = {
-  document: ReaderDocument;
-  kind: ShownKind;
-  shown: boolean;
-  live: boolean;
-  place: ShownPlace;
-  links: ReaderLinks;
-  onAnchorChange: (anchor: string | null) => void;
-};
-
 type CommentsMenu = { host: HTMLElement | null; close: () => void };
 
 type CommentedBodyProps = {
@@ -110,70 +102,7 @@ type CommentedBodyProps = {
   menu: CommentsMenu;
 };
 
-function contentsOf(file: FileContent | null | undefined) {
-  return file === null || file === undefined || !isReadable(file)
-    ? null
-    : { text: file.content, markdown: file.kind === "markdown" };
-}
-
-function isReadable(file: FileContent): file is Readable {
-  return (
-    file.kind !== "other" &&
-    !file.tooLarge &&
-    file.content !== null &&
-    file.fingerprint !== null
-  );
-}
-
-function ReaderBody({
-  document,
-  kind,
-  place,
-  links,
-  shown,
-  live,
-  comments,
-  onAnchorChange,
-}: BodyProps & { comments: ReaderComments | undefined }) {
-  switch (kind) {
-    case "markdown": {
-      return (
-        <MarkdownReader
-          document={document}
-          view={place.view}
-          lines={place.lines}
-          initialAnchor={place.at}
-          onAnchorChange={onAnchorChange}
-          links={links}
-          comments={comments}
-        />
-      );
-    }
-    case "html": {
-      return place.view === "rendered" && documentFrameUrl !== null ? (
-        <HtmlReader
-          title={document.name}
-          tabKey={document.id}
-          html={document.text}
-          fingerprint={document.fingerprint}
-          shown={shown}
-          live={live}
-        />
-      ) : (
-        <CodeReader document={document} language="html" lines={place.lines} />
-      );
-    }
-    case "text": {
-      return (
-        <CodeReader
-          document={document}
-          language={languageOf(document.name)}
-          lines={place.lines}
-        />
-      );
-    }
-  }
-}
+const READER_FOCUS = '[role="document"], [data-slot="drawn-document"]';
 
 function CommentedBody({
   taskId,
@@ -266,44 +195,19 @@ function CommentedBody({
   );
 }
 
-function NotLoaded({
-  error,
-  source,
-  name,
-}: {
-  error: Error | null;
-  source: ReaderSource;
-  name: string;
-}) {
-  if (error === null) return <div className="min-h-0 flex-1" />;
-  if (
-    source.kind === "member" &&
-    exceptionCodeOf(error) === "TEAM.DOCUMENT_UNAVAILABLE"
-  ) {
-    return (
-      <FileNotShown name={name} why="READER.MEMBER_DOCUMENT_UNAVAILABLE" />
-    );
-  }
-  return (
-    <p className="px-4 py-3 text-row-muted">
-      {MESSAGES["FILES.NOT_LOADED"].text}
-    </p>
+function useDocumentKindOf(
+  { taskId, path }: { taskId: string; path: string },
+  source: ReaderSource,
+): DocumentKind | null {
+  const taskKind = useCachedDocumentKind(
+    source.kind === "task" ? taskId : null,
+    path,
   );
-}
-
-function useMissingAtFirstRead(
-  file: { data: FileContent | null | undefined; isFetching: boolean },
-  leaveOut: () => void,
-): boolean {
-  const [readOnce, setReadOnce] = useState(false);
-  const read = file.data !== undefined && file.data !== null;
-  if (!readOnce && read && !file.isFetching) setReadOnce(true);
-  const missing = file.data === null && !readOnce;
-  const left = useEffectEvent(leaveOut);
-  useEffect(() => {
-    if (missing) left();
-  }, [missing]);
-  return missing;
+  const memberKind = useMemberDocumentKind(
+    source.kind === "member" ? taskId : null,
+    path,
+  );
+  return taskKind ?? memberKind;
 }
 
 export function TabReader({
@@ -326,7 +230,7 @@ export function TabReader({
   useEffect(() => {
     if (!focusOnShow) return;
     root
-      ?.querySelector<HTMLElement>('[role="document"]')
+      ?.querySelector<HTMLElement>(READER_FOCUS)
       ?.focus({ preventScroll: true });
   }, [focusOnShow, root]);
   const openFile = useOpenFile(taskId);
@@ -352,7 +256,7 @@ export function TabReader({
   const closeFind = () => {
     bar.close();
     root
-      ?.querySelector<HTMLElement>('[role="document"]')
+      ?.querySelector<HTMLElement>(READER_FOCUS)
       ?.focus({ preventScroll: true });
   };
   useCloseWithin(root, (event) => {
@@ -365,7 +269,12 @@ export function TabReader({
   const [menuOpen, setMenuOpen] = useState(false);
   const commenting =
     slot !== null && slot !== undefined && iconKindOf(path) === "markdown";
+  const documentKind = useDocumentKindOf({ taskId, path }, source);
   const name = fileName(path);
+  const notShared =
+    source.kind === "task" ? (
+      <NotSharedBanner taskId={taskId} name={name} />
+    ) : null;
   if (file.data === undefined) {
     return <NotLoaded error={file.error} source={source} name={name} />;
   }
@@ -383,6 +292,39 @@ export function TabReader({
           },
         }}
       />
+    );
+  }
+  const age = formatAge(
+    new Date(read.modifiedAt),
+    new Date(file.dataUpdatedAt),
+  );
+  const more =
+    onDelete === undefined ? null : <DocumentMenu onDelete={onDelete} />;
+  const drawn = drawnKindOf(documentKind, isReadable(read));
+  if (drawn !== null) {
+    return (
+      <div ref={setRoot} className="flex min-h-0 flex-1 flex-col">
+        <ReaderHeader
+          path={<PathButton path={shownPathOf(path)} control={copy.path} />}
+          kind="text"
+          more={more}
+          age={age}
+          view={place.view}
+          lines={null}
+          onViewChange={actions.setView}
+          onClearLines={actions.clearLines}
+        />
+        {notShared}
+        <DrawnDocument
+          taskId={taskId}
+          path={path}
+          name={name}
+          tabKey={readerKeyOf({ taskId, path })}
+          kind={drawn}
+          read={read}
+          ofMember={source.kind === "member"}
+        />
+      </div>
     );
   }
   if (!isReadable(read)) {
@@ -428,15 +370,10 @@ export function TabReader({
         <ReaderHeader
           path={<PathButton path={shownPathOf(path)} control={copy.path} />}
           kind={read.kind}
-          more={
-            onDelete === undefined ? null : <DocumentMenu onDelete={onDelete} />
-          }
+          more={more}
           copy={copy.contents && <CopyButton control={copy.contents} />}
           link={copy.link && <CopyButton control={copy.link} />}
-          age={formatAge(
-            new Date(read.modifiedAt),
-            new Date(file.dataUpdatedAt),
-          )}
+          age={age}
           origin={
             source.kind === "member" ? (
               <MemberChip name={source.owner.name} />
@@ -459,6 +396,7 @@ export function TabReader({
             ) : null
           }
         />
+        {notShared}
         <div className="relative flex min-h-0 flex-1 flex-col">
           {bar.open && (
             <FindBar

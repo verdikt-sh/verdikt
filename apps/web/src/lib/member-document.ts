@@ -12,16 +12,12 @@ function nameOf(path: string): string {
   return path.split("/").at(-1) ?? path;
 }
 
-function kindOf(path: string): Document["kind"] {
-  return path.toLowerCase().endsWith(".html") ? "html" : "markdown";
-}
-
 function toDocument(document: MemberDocument): Document {
   const name = nameOf(document.path);
   return {
     name,
     path: document.path,
-    kind: kindOf(document.path),
+    kind: document.kind,
     title: document.title ?? name,
     excerpt: document.excerpt ?? "",
     modifiedAt: document.updatedAt,

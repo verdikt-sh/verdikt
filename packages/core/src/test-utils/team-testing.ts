@@ -36,6 +36,7 @@ import {
 } from "@repo/core/test-utils/document-testing";
 import { withoutComputerName } from "@repo/core/test-utils/server-testing";
 import type { TaskCreationBedOptions } from "@repo/core/test-utils/task-creation-testing";
+import { documentKindOf } from "@repo/server-contract/document-path";
 import { vi } from "vitest";
 
 export const TEAM_ORG = "0193f5a0-7c1e-7a00-8000-000000000001";
@@ -266,7 +267,7 @@ export async function pullTheirs(
 
 interface ShelvedDocumentInput {
   index: number;
-  text: string;
+  text: string | Uint8Array;
   path?: string;
 }
 
@@ -274,7 +275,8 @@ export async function shelveTheirDocument(
   bed: TeamBed,
   { index, text, path = "plan.md" }: ShelvedDocumentInput,
 ): Promise<Record<string, unknown>> {
-  const bytes = new TextEncoder().encode(text);
+  const bytes =
+    typeof text === "string" ? new TextEncoder().encode(text) : text;
   const contentHash = createHash("sha256").update(bytes).digest("hex");
   const document = theirDocument(index, {
     path,
@@ -289,7 +291,11 @@ export async function shelveTheirDocument(
   };
   await bed.server.putDocument({
     orgId: FAKE_ORGANISATION_ID,
-    upload: { hash: contentHash, bytes },
+    upload: {
+      hash: contentHash,
+      kind: documentKindOf(path) ?? "other-file",
+      bytes,
+    },
   });
   await bed.server.pushMutations({
     orgId: FAKE_ORGANISATION_ID,

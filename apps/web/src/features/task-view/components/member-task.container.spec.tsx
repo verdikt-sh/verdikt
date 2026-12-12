@@ -140,6 +140,7 @@ function memberDocument(
   return {
     id: `id-${path}`,
     path,
+    kind: path.endsWith(".html") ? "html" : "markdown",
     size: 100,
     updatedAt: "2026-11-24T10:00:00.000Z",
     openComments: 0,

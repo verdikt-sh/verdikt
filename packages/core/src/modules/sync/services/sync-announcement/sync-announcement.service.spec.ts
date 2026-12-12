@@ -60,7 +60,7 @@ describe("SyncAnnouncementService", () => {
     });
   });
 
-  it("counts the live tasks, the .md and .html of their task folder, and the live comments", async () => {
+  it("counts the live tasks, every file named in their task folder, and the live comments", async () => {
     await bed.createTask({ index: 1, title: "Fix the login" });
     await bed.createTask({ index: 2, title: "Ship the export" });
     writeDocuments("fix-the-login", ["plan.md", "page.HTML", "notes.txt"]);
@@ -89,7 +89,7 @@ describe("SyncAnnouncementService", () => {
 
     await expect(announcements.counts()).resolves.toEqual({
       tasks: 2,
-      documents: 5,
+      documents: 6,
       comments: 3,
     });
   });
@@ -157,7 +157,7 @@ describe("SyncAnnouncementService", () => {
 
     await expect(announcements.counts()).resolves.toMatchObject({
       tasks: 1,
-      documents: 2,
+      documents: 3,
     });
   });
 

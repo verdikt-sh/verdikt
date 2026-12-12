@@ -17,3 +17,5 @@ status: accepted
 **The session still announces each file it writes.** `SessionFileWrittenEvent` stays in the session module, published by `SessionHooksService` for each `Write`, `Edit` and `MultiEdit`, though no module hears it now; removing it would change the hook handling of another module for no gain, and a later feature may listen to it.
 
 Set aside: keeping the added documents and adding a way to take one out of the list, which keeps two kinds of documents that behave differently in one list; keeping the rows to bring the feature back later, which keeps a table nothing reads; dropping the comment threads on added documents, which would delete what members wrote about a file that is still there.
+
+[ADR-0191](0191-a-document-is-any-file-of-its-task-folder-and-the-server-keeps-the-kinds-its-settings-allow.md) makes a task's documents every file of its task folder, of any kind, not only its Markdown and HTML files.

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ROLES, serverProcedure } from "./access.js";
+import { documentSettingsSchema } from "./documents.contract.js";
 
 export const MEMBER_NAME_LENGTH = { min: 1, max: 64 } as const;
 
@@ -23,6 +24,7 @@ export const accountSchema = z.object({
     id: z.string().optional(),
     name: z.string(),
     pluginRepository: z.string().optional(),
+    documents: documentSettingsSchema.optional(),
   }),
   server: z.object({ url: z.string() }),
   deviceId: z.string(),

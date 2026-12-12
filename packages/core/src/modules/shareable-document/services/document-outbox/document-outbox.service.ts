@@ -11,12 +11,19 @@ import type {
   DocumentUploadKind,
   DocumentUploadScope,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
+import { DocumentSettingsService } from "@repo/core/modules/shareable-document/services/document-settings/document-settings.service";
 import type { DocumentTable } from "@repo/db/synced/tables/document.table";
 import {
-  SYNC_DOCUMENT_EXTENSIONS,
-  type SyncDocumentKind,
+  DOCUMENT_EXTENSIONS,
+  type DocumentKind,
+  type DocumentSettings,
 } from "@repo/server-contract/document-path";
-import type { Selectable } from "kysely";
+import type {
+  ExpressionBuilder,
+  Expression,
+  Selectable,
+  SqlBool,
+} from "kysely";
 
 const DOCUMENT_FIELDS = [
   "document.id",
@@ -53,14 +60,47 @@ function argsOf(row: DocumentFields): DocumentSaveArgs {
   };
 }
 
-function extensionPattern(kind: SyncDocumentKind): string {
-  return `%${SYNC_DOCUMENT_EXTENSIONS[kind]}`;
+type DocumentWhere = ExpressionBuilder<{ document: DocumentTable }, "document">;
+
+function extensionsOf(kind: DocumentKind | null): string[] {
+  return [...DOCUMENT_EXTENSIONS]
+    .filter(([, facts]) => kind === null || facts.kind === kind)
+    .map(([extension]) => `%${extension}`);
+}
+
+function ofDocumentKind(
+  where: DocumentWhere,
+  kind: DocumentKind,
+): Expression<SqlBool> {
+  const named = (patterns: readonly string[]) =>
+    where.or(
+      patterns.map((pattern) =>
+        where(where.fn("lower", ["document.path"]), "like", pattern),
+      ),
+    );
+  return kind === "other-file"
+    ? where.not(named(extensionsOf(null)))
+    : named(extensionsOf(kind));
+}
+
+function keptBy(
+  where: DocumentWhere,
+  { keptKinds, maxBytes }: DocumentSettings,
+): Expression<SqlBool> {
+  return where.or([
+    where("document.deleted_at", "is not", null),
+    where.and([
+      where("document.size", "<=", maxBytes),
+      where.or(keptKinds.map((kind) => ofDocumentKind(where, kind))),
+    ]),
+  ]);
 }
 
 @Injectable()
 export class DocumentOutboxService {
   public constructor(
     @Inject(SHAREABLE_DOCUMENT_DB) private readonly db: ShareableDocumentDb,
+    private readonly settings: DocumentSettingsService,
   ) {}
 
   public async open(orgId: string): Promise<void> {
@@ -106,7 +146,7 @@ export class DocumentOutboxService {
     if (kind === "displayed" && watched.length === 0) {
       return [];
     }
-    const rows = await this.ofKind(this.inScope(scope), { kind, watched })
+    const rows = await this.ofKind(scope, { kind, watched })
       .select(DOCUMENT_FIELDS)
       .$if(after !== null, (query) =>
         query.where((where) =>
@@ -137,8 +177,9 @@ export class DocumentOutboxService {
     if (filter?.kind === "displayed" && filter.watched.length === 0) {
       return 0;
     }
-    const inScope = this.inScope(scope);
-    const row = await (filter === null ? inScope : this.ofKind(inScope, filter))
+    const row = await (
+      filter === null ? this.inScope(scope) : this.ofKind(scope, filter)
+    )
       .select((eb) => eb.fn.countAll<number | string>().as("count"))
       .executeTakeFirstOrThrow();
     return Number(row.count);
@@ -198,12 +239,14 @@ export class DocumentOutboxService {
   }
 
   private ofKind(
-    query: ReturnType<DocumentOutboxService["inScope"]>,
+    scope: DocumentUploadScope,
     { kind, watched }: DocumentKindFilter,
   ) {
+    const settings = this.settings.of(scope.orgId);
+    const kept = this.inScope(scope).where((where) => keptBy(where, settings));
     return kind === "displayed"
-      ? query.where("document.task_id", "in", watched)
-      : query.where("document.path", "like", extensionPattern(kind));
+      ? kept.where("document.task_id", "in", watched)
+      : kept.where((where) => ofDocumentKind(where, kind));
   }
 
   private inScope({ orgId, since }: DocumentUploadScope) {

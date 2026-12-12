@@ -48,6 +48,7 @@
     "lucide-react": "^1.65.0",
     "markdown-it": "15.0.3",
     "mermaid": "12.3.0",
+    "pdfjs-dist": "6.5.438",
     "radix-ui": "^1.8.1",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",

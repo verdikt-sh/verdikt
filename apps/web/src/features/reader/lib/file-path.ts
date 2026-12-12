@@ -7,11 +7,6 @@ const MARKDOWN = /\.(?:md|markdown)$/i;
 
 const HTML = /\.html?$/i;
 
-const DOCUMENT_KINDS: readonly (readonly [RegExp, DocumentKind])[] = [
-  [/\.md$/i, "markdown"],
-  [/\.html$/i, "html"],
-];
-
 export function fileName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
@@ -26,8 +21,8 @@ export function iconKindOf(path: string): FileIconKind {
   return "text";
 }
 
-export function documentKindOf(path: string): DocumentKind | null {
-  return (
-    DOCUMENT_KINDS.find(([extension]) => extension.test(path))?.[1] ?? null
-  );
+export function kindsByPath(
+  documents: readonly { path: string; kind: DocumentKind }[],
+): ReadonlyMap<string, DocumentKind> {
+  return new Map(documents.map(({ path, kind }) => [path, kind]));
 }

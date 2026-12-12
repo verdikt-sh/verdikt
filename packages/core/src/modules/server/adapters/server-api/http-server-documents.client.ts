@@ -3,19 +3,26 @@ import type {
   HttpSessionKey,
   ServerHttpClient,
 } from "@repo/core/modules/server/adapters/server-api/server-http.client";
-import type {
-  DocumentContent,
-  TaskDocuments,
+import {
+  DOCUMENT_KINDS,
+  type DocumentKind,
+  isTextDocumentKind,
+} from "@repo/server-contract/document-path";
+import {
+  DOCUMENT_BYTES_CONTENT_TYPE,
+  DOCUMENT_CONTENT_TYPE,
+  type TaskDocuments,
 } from "@repo/server-contract/documents.contract";
 import { z } from "zod";
 
 export interface HttpDocumentUpload {
   hash: string;
+  kind: DocumentKind;
   bytes: Uint8Array;
 }
 
 export interface HttpDocumentContent {
-  kind: DocumentContent["headers"]["x-verdikt-document-type"];
+  kind: DocumentKind;
   bytes: Uint8Array;
 }
 
@@ -31,14 +38,16 @@ export class HttpServerDocumentsClient {
     key: HttpSessionKey,
     upload: HttpDocumentUpload,
   ): Promise<HttpOutcome<null>> {
-    const body = new File([Buffer.from(upload.bytes)], "document.txt", {
-      type: "text/plain;charset=utf-8",
+    const body = new File([Buffer.from(upload.bytes)], "document", {
+      type: isTextDocumentKind(upload.kind)
+        ? DOCUMENT_CONTENT_TYPE
+        : DOCUMENT_BYTES_CONTENT_TYPE,
     });
     return this.http.call({
       key,
       send: (client, options) =>
         client.documents.upload(
-          { query: { hash: upload.hash }, body },
+          { query: { hash: upload.hash, kind: upload.kind }, body },
           options,
         ),
       schemaOf: () => doneSchema,
@@ -62,7 +71,8 @@ export class HttpServerDocumentsClient {
   ): Promise<HttpOutcome<HttpDocumentContent>> {
     const outcome = await this.http.call({
       key,
-      send: (client, options) => client.documents.read({ id }, options),
+      send: (client, options) =>
+        client.documents.read({ id, kinds: [...DOCUMENT_KINDS] }, options),
       schemaOf: (loaded) => loaded.documents.documentContentSchema,
     });
     if (outcome.kind !== "answered") {

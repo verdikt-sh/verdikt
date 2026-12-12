@@ -7,7 +7,6 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   type DocumentReading,
   DocumentService,
-  type FileContent,
 } from "@repo/core/modules/document/document.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -51,10 +50,13 @@ import type {
   ObtainedBytes,
 } from "@repo/core/modules/team/services/member-document/member-document.types";
 import { documentContentHash } from "@repo/server-contract/document-content";
+import { isTextDocumentKind } from "@repo/server-contract/document-path";
 
 const LOADS_AT_ONCE = 4;
 
 const READINGS_KEPT = 4096;
+
+const NO_BYTES = new Uint8Array();
 
 function readingKeyOf({ path, contentHash }: MemberDocumentFacts): string {
   return `${contentHash}\u0000${path}`;
@@ -91,8 +93,8 @@ export class MemberDocumentService {
     this.logger = logging.child({ context: "team" });
   }
 
-  public read(input: MemberDocumentInput): Promise<FileContent | null> {
-    return this.#demands.track(() => this.readNow(input));
+  public obtain(document: MemberDocumentFacts): Promise<Uint8Array | null> {
+    return this.#demands.track(() => this.obtainNow(document));
   }
 
   public pathOf(input: MemberDocumentInput): Promise<string | null> {
@@ -144,7 +146,9 @@ export class MemberDocumentService {
     detail: MemberTaskDetail,
   ): Promise<MemberTaskDetail> {
     const unknown = detail.documents.filter(
-      (document) => !this.#readings.has(readingKeyOf(document)),
+      (document) =>
+        isTextDocumentKind(document.kind) &&
+        !this.#readings.has(readingKeyOf(document)),
     );
     const homes = await this.homesOf(unknown);
     const documents = await Promise.all(
@@ -161,23 +165,11 @@ export class MemberDocumentService {
     return { ...detail, documents };
   }
 
-  private async readNow({
-    taskId,
-    path,
-  }: MemberDocumentInput): Promise<FileContent | null> {
-    const document = await this.documentOf({ taskId, path });
-    if (document === null) {
-      return null;
-    }
+  private async obtainNow(
+    document: MemberDocumentFacts,
+  ): Promise<Uint8Array | null> {
     const home = await this.homeOf(document);
-    const obtained = await this.bytesOf(document, home);
-    return obtained === null
-      ? null
-      : this.documents.fileOf({
-          path,
-          bytes: obtained.bytes,
-          modifiedAt: document.updatedAt,
-        });
+    return (await this.bytesOf(document, home))?.bytes ?? null;
   }
 
   private async pathNow({
@@ -212,8 +204,7 @@ export class MemberDocumentService {
     document: MemberDocumentFacts,
   ): Promise<Uint8Array | null> {
     try {
-      const home = await this.homeOf(document);
-      return (await this.bytesOf(document, home))?.bytes ?? null;
+      return await this.obtainNow(document);
     } catch (error) {
       this.logger.warn("a member document could not be copied", {
         err: error,
@@ -296,6 +287,9 @@ export class MemberDocumentService {
     document: MemberDocumentFacts,
     home: CopyHome | null,
   ): Promise<LoadOutcome> {
+    if (!isTextDocumentKind(document.kind)) {
+      return "held";
+    }
     const held =
       home?.keeps === true
         ? home.copied === document.contentHash
@@ -326,6 +320,9 @@ export class MemberDocumentService {
     document: MemberDocumentFacts,
     home: CopyHome | null,
   ): Promise<DocumentReading | null> {
+    if (!isTextDocumentKind(document.kind)) {
+      return this.documents.readingOf({ path: document.path, bytes: NO_BYTES });
+    }
     const known = this.#readings.get(readingKeyOf(document));
     if (known !== undefined) {
       return known;

@@ -5,8 +5,7 @@ import {
 } from "@repo/server-contract/document-content";
 import {
   documentKindOf,
-  documentPathRefusal,
-  SYNC_DOCUMENT_MAX_BYTES,
+  isTextDocumentKind,
 } from "@repo/server-contract/document-path";
 
 export interface ShareableContent {
@@ -17,27 +16,15 @@ export interface ShareableContent {
 @Injectable()
 export class ShareableContentService {
   public isTaskDocument(folder: string, path: string): boolean {
-    if (documentPathRefusal(path) !== null || documentKindOf(path) === null) {
-      return false;
-    }
-    return this.isNamedIn(folder, path);
-  }
-
-  public maxBytesOf(path: string): number | null {
-    const kind = documentKindOf(path);
-    return kind === null ? null : SYNC_DOCUMENT_MAX_BYTES[kind];
+    return documentKindOf(path) !== null && this.isNamedIn(folder, path);
   }
 
   public async contentOf(
     path: string,
     bytes: Uint8Array,
   ): Promise<ShareableContent | null> {
-    const maxBytes = this.maxBytesOf(path);
-    if (
-      maxBytes === null ||
-      bytes.byteLength > maxBytes ||
-      !isDocumentText(bytes)
-    ) {
+    const kind = documentKindOf(path);
+    if (kind === null || (isTextDocumentKind(kind) && !isDocumentText(bytes))) {
       return null;
     }
     return {

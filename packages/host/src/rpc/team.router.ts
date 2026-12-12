@@ -4,6 +4,7 @@ import {
   toBoard,
   toGetBoardQuery,
   toGetMemberTaskQuery,
+  toMemberDocumentBytes,
   toMemberDocumentPath,
   toMemberDocumentPathQuery,
   toMemberDocumentRead,
@@ -14,6 +15,7 @@ import {
   toPickUpRepoQuery,
   toPutDown,
   toPutDownMemberTaskCommand,
+  toReadMemberDocumentBytesQuery,
   toReadMemberDocumentQuery,
 } from "@repo/host/rpc/mappers/team.mapper";
 import { hostContract } from "@repo/sdk";
@@ -37,6 +39,12 @@ export const teamRouter = {
     toMemberDocumentRead(
       await context.queryBus.execute(toReadMemberDocumentQuery(input)),
     ),
+  ),
+  readDocumentBytes: os.team.readDocumentBytes.handler(
+    async ({ context, input }) =>
+      toMemberDocumentBytes(
+        await context.queryBus.execute(toReadMemberDocumentBytesQuery(input)),
+      ),
   ),
   documentPath: os.team.documentPath.handler(async ({ context, input }) =>
     toMemberDocumentPath(

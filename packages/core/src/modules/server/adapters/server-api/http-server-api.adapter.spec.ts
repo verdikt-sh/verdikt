@@ -99,10 +99,49 @@ describe("HttpServerApiAdapter on the wire", () => {
         memberId: "m1",
         email: "alex@northwind.dev",
         role: "owner",
+        documents: null,
       },
     });
     expect(seen[0]?.url).toBe(SESSION_PATH);
     expect(seen[0]?.headers.authorization).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("takes the document settings the server announces for its organisation", async () => {
+    answer = json(200, {
+      ...ACCOUNT,
+      organization: {
+        ...ACCOUNT.organization,
+        documents: { keptKinds: ["markdown", "pdf"], maxBytes: 1024 },
+      },
+    });
+
+    await expect(api.me({ origin, token: TOKEN })).resolves.toMatchObject({
+      ok: true,
+      value: {
+        documents: { keptKinds: ["markdown", "html", "pdf"], maxBytes: 1024 },
+      },
+    });
+  });
+
+  it("reads the document settings of a later server, leaving out a kind it does not know and keeping a limit above its own ceiling", async () => {
+    const limit = 500 * 1024 * 1024;
+    answer = json(200, {
+      ...ACCOUNT,
+      organization: {
+        ...ACCOUNT.organization,
+        documents: {
+          keptKinds: ["markdown", "html", "video"],
+          maxBytes: limit,
+        },
+      },
+    });
+
+    await expect(api.me({ origin, token: TOKEN })).resolves.toMatchObject({
+      ok: true,
+      value: {
+        documents: { keptKinds: ["markdown", "html"], maxBytes: limit },
+      },
+    });
   });
 
   it("says the organisation id is unknown when the server does not send it", async () => {

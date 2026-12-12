@@ -164,7 +164,11 @@ export type PullResult = {
   directory: number | null;
 };
 
-export type DocumentUpload = { hash: string; bytes: Uint8Array };
+export type DocumentUpload = {
+  hash: string;
+  kind: DocumentKind;
+  bytes: Uint8Array;
+};
 
 export type ServerDocument = {
   id: string;
