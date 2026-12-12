@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797102139153,
+  "lastUpdate": 1797105791387,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -46486,6 +46486,648 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 489.7873910000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4ef372136e082109fd6b7478fd6574d87fc0c876",
+          "message": "feat(report): report a problem from Verdikt, with cleaned diagnostics (#310)\n\nCloses #256\n\n## Summary\n\n**Before**: to report a problem, a user leaves Verdikt, opens GitHub,\nand has to find the version, the screen and the log lines, then hide\nwhat is private in them, by hand.\n**After**: **Report a problem**, in the sidebar, on any error message,\nin ⌘K and in the Help menu, takes one sentence. Verdikt adds cleaned\ndiagnostics, Claude writes the steps and looks for duplicates, and the\nuser reads and edits the whole issue before the click that publishes it.\n\n## Screenshots\n\n| | Before | After |\n| --- | --- | --- |\n| The sidebar | ![sidebar before,\nlight](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/sidebar-before-light.png?raw=true)\n| ![sidebar after,\nlight](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/sidebar-after-light.png?raw=true)\n|\n| An error message | ![toast before,\nlight](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/toast-before-light.png?raw=true)\n| ![toast after,\nlight](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/toast-after-light.png?raw=true)\n|\n| ⌘K | ![menu before,\nlight](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/menu-before-light.png?raw=true)\n| ![menu after,\nlight](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/menu-after-light.png?raw=true)\n|\n| Report a problem | — | ![popover after,\nlight](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/popover-after-light.png?raw=true)\n|\n| Reviewing the issue | — | ![review after,\nlight](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/review-after-light.png?raw=true)\n|\n| Sent | — | ![sent after,\nlight](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/sent-after-light.png?raw=true)\n|\n| Settings → Reports | — | ![settings after,\nlight](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/settings-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| | Before | After |\n| --- | --- | --- |\n| The sidebar | ![sidebar before,\ndark](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/sidebar-before-dark.png?raw=true)\n| ![sidebar after,\ndark](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/sidebar-after-dark.png?raw=true)\n|\n| An error message | ![toast before,\ndark](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/toast-before-dark.png?raw=true)\n| ![toast after,\ndark](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/toast-after-dark.png?raw=true)\n|\n| ⌘K | ![menu before,\ndark](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/menu-before-dark.png?raw=true)\n| ![menu after,\ndark](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/menu-after-dark.png?raw=true)\n|\n| Report a problem | — | ![popover after,\ndark](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/popover-after-dark.png?raw=true)\n|\n| Reviewing the issue | — | ![review after,\ndark](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/review-after-dark.png?raw=true)\n|\n| Sent | — | ![sent after,\ndark](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/sent-after-dark.png?raw=true)\n|\n| Settings → Reports | — | ![settings after,\ndark](https://github.com/verdikt-sh/verdikt/blob/fe9c43fa2c116a637f0320bf1eefdbc6b8bfbbe4/settings-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 33 files, ~4,300 lines, top to bottom.** The tests and the\nplumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`docs/adr/0195-a-problem-report-is-posted-only-on-the-users-last-click.md`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-40a407b27fdb749745c1a57b227c89aca74f32130c94e6b091ef5e0190363076)**\n| +23 −0 | Read first: what may leave the device, and when |\n| 🟢 |\n**[`docs/adr/0196-claude-drafts-a-report-and-the-agent-plugin-carries-one-skill.md`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-52b6e6d39d4138d6faf93a6bf8aaa903079fc1e4b37cc4401e48a74ccaa96f1f)**\n| +25 −0 | Read second: the isolated prints and the plugin skill |\n| 🟢 |\n**[`core/problem-report/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-64450638d87554d3d7c8a709b3a417a140ca5f326da4342d0c0a2ef0af54b9e2)**\n| +39 −0 | The words of the new context |\n| 🟢 |\n**[`packages/logging/src/scrub.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-9038a47ea82a474bb78bad744120034e729584322e8d18a1cdf207417f0aafbe)**\n| +339 −0 | Finds secrets, known values, e-mails and paths |\n| 🟢 |\n**[`core/problem-report/services/cleaner/cleaner.service.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-9c6ab53392b726360b3b57d8df7fb2f8aa746ca9a73f43e0993c7f80b5576e68)**\n| +232 −0 | Gathers the known values; refuses when one source fails |\n| 🟢 |\n**[`core/problem-report/domain/diagnostics/diagnostics.vo.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-77c9eab618328690bcefc6a1c40883784b91672578fa3941c21250126250d748)**\n| +147 −0 | The closed list of fields |\n| 🟢 |\n**[`core/problem-report/domain/diagnostics/log-details.catalog.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-11852c31e8694c1e7349c4c00685c7750a76fb42cb941d7c354ce0e5684d66d7)**\n| +18 −0 | The only log details allowed out |\n| 🟢 |\n**[`core/problem-report/domain/diagnostics/log-messages.catalog.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-36e1b61927d636dce48a1321a6859f459a4525e0606ba8cda6e193cad52316af)**\n| +368 −0 | The only log messages allowed out (a list, skim it) |\n| 🟢 |\n**[`core/problem-report/services/log-digest/log-digest.service.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-795879f0ef1e9174ce4ae162487aef395848f74c4a28fd6d4a0cb81e5f723bd2)**\n| +119 −0 | Picks the log lines around the failure |\n| 🟢 |\n**[`core/problem-report/services/diagnostics/diagnostics.service.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-a24477ec2fb9b899920abe4b027541ac57df0722d8f115ae8fe708a517b826bd)**\n| +217 −0 | Assembles the Diagnostics |\n| 🟢 |\n**[`core/problem-report/domain/problem-report/problem-report.vo.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-2a68f63d124e7b7caac9882a75cc388f4d820ace0dfc4f564d58e39846e8d40c)**\n| +177 −0 | The report: sections, authors, Markdown |\n| 🟢 |\n**[`core/problem-report/domain/issue-form/issue-form.vo.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-36a190882b281dc4c469ba5883757ef238f1341e977d39eedf2027f7b49b6715)**\n| +99 −0 | GitHub's form link, kept under 6,000 characters |\n| 🟢 |\n**[`core/problem-report/problem-report.service.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-49e54e910f96a2a0a8c011297d44a87da7ce1bc2c48f2a64002e21fcce6cf099)**\n| +120 −0 | Draft, post, link: the entry point |\n| 🟢 |\n**[`core/problem-report/services/write-report/write-report.service.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-9d29ad05bfdfe8c8b72c4b1798245374a2a8c05007bb7291119f4794832f306e)**\n| +212 −0 | Claude writes, then names the duplicates |\n| 🟢 |\n**[`core/problem-report/adapters/report-writing/report-writing.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-bceb0cb3d911f6692546677703e310cf5cf6b836bdb39ababf1e219c27cf6322)**\n| +67 −0 | The prompts and what is read back |\n| 🟢 |\n**[`core/problem-report/adapters/issue-tracker/gh-issue-tracker.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-d5438cde8f89691e5aee4b4b1aadbece87dab169e486efd4156f19bf35999707)**\n| +157 −0 | Runs `gh` with no shell |\n| 🟢 |\n**[`core/problem-report/adapters/diagnostic-file/node-diagnostic-file.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-17601d9feae4308aa6ed7141dc8b7ecb37ac794ae5c7b6b31a19eada7793d16d)**\n| +108 −0 | Reads the end of the logs |\n| 🟡 |\n**[`core/claude-code/adapters/claude-code/node-claude-code.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-387d6d9ac5a6a710d6d70e70469339522cbf6ea8f09a2b3516d3e0533b05a162)**\n| +32 −12 | The flags of an isolated print |\n| 🟡 |\n**[`core/session/adapters/hook-receiver/node-http-hook-receiver.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-691175f2a79168d30a1ba08920f3e61441c708f161dc5c0c93805cf75eb3b461)**\n| +31 −0 | Answers `verdikt diagnostics`, by hook token |\n| 🟢 |\n**[`sdk/problem-report.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-a0b66971aaa9225e9d4ba8c68d108f3ffaa925a096b9db289b9deec95427c05f)**\n| +161 −0 | What a client can ask |\n| 🟡 |\n**[`sdk/exception-codes.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-3e0eef520c8bb6881edda34eb56886447dc4f96c6beb7027368701e0de1f873b)**\n| +125 −0 | Ties an error on screen to its request id |\n| 🟡 |\n**[`host/rpc/rpc.server.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-2faa913c39c94f19aaacec32161cb65300da34930a679537c4f4161f8037450a)**\n| +79 −22 | Logs the request id with the failure |\n| 🟢 |\n**[`web:hooks/use-problem-report.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-883167ae97eb49df3de1f299079495ac91884030c5f7e931db72f629084879ed)**\n| +198 −0 | The state of a report, edits included |\n| 🟢 |\n**[`web/problem-report/components/report-flow.tsx`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-2a2e62c60d9bf52f376971b2f38deef4cee6a2a3d2760e78906b65389edaa23c)**\n| +237 −0 | Popover, then review, then sent |\n| 🟢 |\n**[`web/problem-report/components/review-form.tsx`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-56c14e316ee541757d3373bd60c156e164d8df0446d2bd93ef4f99e492202810)**\n| +311 −0 | What the user edits and sends |\n| 🟢 |\n**[`web/problem-report/lib/posted-report.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-feaf3d6ceb16fb6da7da580d704de86c54b12b8ca5cb3e4cc8a1d0787494faff)**\n| +92 −0 | The exact text that is posted |\n| 🟢 |\n**[`web/problem-report/api/problem-report.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-09aee83ded642bd2c99aef300a3ffb68753b4e883840f150432b64ea80d74a2d)**\n| +92 −0 | Watches Claude writing |\n| 🟡 |\n**[`web:lib/notify.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-c31e0ffe874a49c92e45e7174bff302453710ea6a84245c3f62c4fd9f114781c)**\n| +70 −6 | Every error toast gains Report |\n| 🟢 |\n**[`web:lib/activity.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-e47031d063a3c6debf5b91dcf18ca2674f5fff7b0e3c221d3b843e228aef5fb7)**\n| +33 −0 | Records a recent action, with no parameter |\n| 🟢 |\n**[`desktop/main/problem-report-broker.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-e0b7ff0c724c0c4a9116d2f02c5880d42dd49219892cfa4630e08522489b019c)**\n| +71 −0 | The Help menu asks the page |\n| 🟡 |\n**[`desktop/main/renderer-log.ts`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-074b25bc522588070e9f4ba71b902fe78cfd6a39faeea5d14d88fd783cf0bef0)**\n| +56 −8 | What the page may write to the log |\n| 🟡 |\n**[`.github/workflows/triage.yml`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-f911583664c69065504e1adea1c472cd209ad0a15cf50484e633a531753c4cf8)**\n| +9 −4 | Adds `from-app` from the marker |\n| 🟢 |\n**[`.claude/skills/report-verdikt-issue/SKILL.md`](https://github.com/verdikt-sh/verdikt/pull/310/files#diff-d0a9bab85a85e13b304f61630b41bb873a19b5f034ce8fe7edb8d7a0b5a73278)**\n| +139 −0 | The skill, equal to the one in the plugin |\n\n<sub>`core/` is `packages/core/src/modules/`, `host/` and `sdk/` are\n`packages/<name>/src/`, `web/` is `apps/web/src/features/`, `web:` is\n`apps/web/src/`, `desktop/` is `apps/desktop/src/` · 🟢 added · 🟡\nmodified · 🔴 deleted. The folded files carry no link: 363 of them would\nnot fit in a description.</sub>\n\n<details><summary>Tests: 151 files, +7,676 −143</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 | `apps/desktop/e2e/agent-problem-report.spec.ts` | +71 −0 |\n`verdikt diagnostics` in a session |\n| 🟡 | `apps/desktop/e2e/command-menu.spec.ts` | +41 −0 | Runs with the\nfake `gh` or the new screens |\n| 🟢 | `apps/desktop/e2e/copy-diagnostics.spec.ts` | +112 −0 | Copying\nthe Diagnostics |\n| 🟡 | `apps/desktop/e2e/fake-claude-models.ts` | +9 −2 | Runs with the\nfake `gh` or the new screens |\n| 🟢 | `apps/desktop/e2e/fake-gh.ts` | +129 −0 | A fake `gh`, so no test\nreaches GitHub |\n| 🟡 | `apps/desktop/e2e/launch-app.ts` | +2 −0 | Runs with the fake `gh`\nor the new screens |\n| 🟢 | `apps/desktop/e2e/problem-report-claude.spec.ts` | +245 −0 |\nClaude's writing, end to end |\n| 🟢 | `apps/desktop/e2e/problem-report.spec.ts` | +281 −0 | The whole\nreport, end to end |\n| 🟡 | `apps/desktop/e2e/server-connect.spec.ts` | +3 −0 | Runs with the\nfake `gh` or the new screens |\n| 🟡 | `apps/desktop/e2e/session-rename.spec.ts` | +2 −2 | Runs with the\nfake `gh` or the new screens |\n| 🟡 | `apps/desktop/e2e/session-title.spec.ts` | +3 −3 | Runs with the\nfake `gh` or the new screens |\n| 🟡 | `apps/desktop/e2e/settings.spec.ts` | +55 −0 | Runs with the fake\n`gh` or the new screens |\n| 🟡 | `apps/desktop/e2e/shell-environment.spec.ts` | +4 −1 | Runs with\nthe fake `gh` or the new screens |\n| 🟡 | `apps/desktop/e2e/test-isolation.spec.ts` | +4 −2 | Runs with the\nfake `gh` or the new screens |\n| 🟡 | `desktop/main/app-menu.spec.ts` | +25 −2 | Existing behaviour,\nadapted |\n| 🟢 | `desktop/main/problem-report-broker.spec.ts` | +126 −0 | The\nreport and its rules |\n| 🟡 | `desktop/main/renderer-log.spec.ts` | +55 −0 | Existing behaviour,\nadapted |\n| 🟢 | `web:__tests__/fake-failure-notice.ts` | +16 −0 | Test double |\n| 🟡 | `web:__tests__/fake-host.ts` | +7 −3 | Test double |\n| 🟡 | `web:__tests__/server-state.ts` | +3 −0 | Existing behaviour,\nadapted |\n| 🟡 | `web:api/preference.mutations.spec.tsx` | +5 −2 | Existing\nbehaviour, adapted |\n| 🟡 | `web:components/app-shell/task-open-in.spec.tsx` | +4 −1 |\nExisting behaviour, adapted |\n| 🟡 | `web:components/app-shell/toaster-mount.spec.tsx` | +2 −2 |\nExisting behaviour, adapted |\n| 🟡 | `web:components/ui/dialog.spec.tsx` | +30 −1 | Existing behaviour,\nadapted |\n| 🟡 | `web/command-menu/components/command-menu.spec.tsx` | +51 −5 |\nSame behaviour, through the new `notify` |\n| 🟡 | `web/command-menu/lib/commands.spec.ts` | +25 −0 | Same behaviour,\nthrough the new `notify` |\n| 🟡 | `web/command-menu/lib/link-source.spec.ts` | +1 −0 | Same\nbehaviour, through the new `notify` |\n| 🟢 | `web/command-menu/lib/report-source.spec.ts` | +78 −0 | Same\nbehaviour, through the new `notify` |\n| 🟡 | `web/command-menu/lib/sources.spec.ts` | +3 −0 | Same behaviour,\nthrough the new `notify` |\n| 🟡 | `web/command-menu/lib/switch-source.spec.ts` | +1 −0 | Same\nbehaviour, through the new `notify` |\n| 🟡 | `web/comments/components/thread/document-comments-source.spec.tsx`\n| +10 −6 | Existing behaviour, adapted |\n| 🟡 | `web/comments/components/thread/document-comments.spec.tsx` | +12\n−8 | Existing behaviour, adapted |\n| 🟡 | `web/comments/lib/copy-for-agent.spec.ts` | +4 −1 | Same\nbehaviour, through the new `notify` |\n| 🟡 | `web/new-task/components/new-session.container.spec.tsx` | +3 −0 |\nExisting behaviour, adapted |\n| 🟡 | `web/new-task/components/new-task-refusal.container.spec.tsx` | +3\n−0 | Existing behaviour, adapted |\n| 🟡 | `web/new-task/components/new-task.container.spec.tsx` | +3 −0 |\nExisting behaviour, adapted |\n| 🟡 | `web/new-task/components/preference-menus.spec.tsx` | +3 −0 |\nExisting behaviour, adapted |\n| 🟢 | `web/problem-report/components/problem-report-notices.spec.tsx` |\n+192 −0 | The report and its rules |\n| 🟢 | `web/problem-report/components/problem-report.container.spec.tsx`\n| +1438 −0 | The report and its rules |\n| 🟡 | `web/reader/components/files/files-view.spec.tsx` | +4 −1 |\nExisting behaviour, adapted |\n| 🟡 | `web/reader/components/markdown-reader-links.spec.tsx` | +4 −1 |\nExisting behaviour, adapted |\n| 🟡 | `web/reader/hooks/use-open-file.spec.tsx` | +4 −1 | Same\nbehaviour, through the new `notify` |\n| 🟡 | `web/server/components/server-compatibility.container.spec.tsx` |\n+4 −1 | Existing behaviour, adapted |\n| 🟡 | `web/settings/components/appearance.container.spec.tsx` | +3 −0 |\nSame behaviour, through the new `notify` |\n| 🟡 | `web/settings/components/invite-dialog.spec.tsx` | +8 −1 | Same\nbehaviour, through the new `notify` |\n| 🟡 | `web/settings/components/notifications.container.spec.tsx` | +3 −0\n| Same behaviour, through the new `notify` |\n| 🟡 |\n`web/settings/components/organization.container.disconnect.spec.tsx` |\n+4 −1 | Same behaviour, through the new `notify` |\n| 🟡 | `web/settings/components/organization.container.solo.spec.tsx` |\n+9 −1 | Same behaviour, through the new `notify` |\n| 🟡 | `web/settings/components/organization.container.spec.tsx` | +4 −1\n| Same behaviour, through the new `notify` |\n| 🟢 | `web/settings/components/reports.container.spec.tsx` | +120 −0 |\nSame behaviour, through the new `notify` |\n| 🟡 | `web/settings/components/reset-password-dialog.spec.tsx` | +8 −1 |\nSame behaviour, through the new `notify` |\n| 🟡 | `web/settings/components/scripts.container.spec.tsx` | +4 −1 |\nSame behaviour, through the new `notify` |\n| 🟡 | `web/settings/components/settings-nav.spec.tsx` | +7 −1 | Same\nbehaviour, through the new `notify` |\n| 🟡 | `web/shortcuts/components/shortcuts.container.spec.tsx` | +4 −1 |\nExisting behaviour, adapted |\n| 🟡 | `web/sidebar/components/sidebar-footer.container.spec.tsx` | +9 −1\n| Existing behaviour, adapted |\n| 🟡 | `web/sidebar/components/sidebar-footer.spec.tsx` | +72 −3 |\nExisting behaviour, adapted |\n| 🟡 | `web/sync/components/sync-status.container.spec.tsx` | +4 −1 |\nExisting behaviour, adapted |\n| 🟡 | `web/task-work/components/restore-work.container.spec.tsx` | +8 −4\n| Existing behaviour, adapted |\n| 🟡 | `web/task-work/components/session-work.container.spec.tsx` | +4 −1\n| Existing behaviour, adapted |\n| 🟡 | `web/task-work/components/task-work.container.spec.tsx` | +4 −1 |\nExisting behaviour, adapted |\n| 🟡 | `web:hooks/use-app-link.spec.tsx` | +8 −4 | Same behaviour,\nthrough the new `notify` |\n| 🟡 | `web:hooks/use-archive.spec.tsx` | +14 −5 | Same behaviour,\nthrough the new `notify` |\n| 🟡 | `web:hooks/use-current-connection.spec.tsx` | +3 −0 | Same\nbehaviour, through the new `notify` |\n| 🟡 | `web:hooks/use-document-copy.spec.tsx` | +4 −1 | Same behaviour,\nthrough the new `notify` |\n| 🟡 | `web:hooks/use-export.spec.tsx` | +8 −4 | Same behaviour, through\nthe new `notify` |\n| 🟡 | `web:hooks/use-move-to-organisation.spec.tsx` | +9 −1 | Same\nbehaviour, through the new `notify` |\n| 🟡 | `web:hooks/use-open-in-task.spec.tsx` | +4 −1 | Same behaviour,\nthrough the new `notify` |\n| 🟡 | `web:hooks/use-open-path.spec.tsx` | +4 −1 | Same behaviour,\nthrough the new `notify` |\n| 🟡 | `web:hooks/use-put-down.spec.tsx` | +4 −3 | Same behaviour,\nthrough the new `notify` |\n| 🟡 | `web:hooks/use-restore.spec.tsx` | +9 −5 | Same behaviour, through\nthe new `notify` |\n| 🟡 | `web:hooks/use-row-actions.spec.tsx` | +10 −6 | Same behaviour,\nthrough the new `notify` |\n| 🟡 | `web:hooks/use-server-check.spec.tsx` | +4 −1 | Same behaviour,\nthrough the new `notify` |\n| 🟡 | `web:hooks/use-turn-task.spec.tsx` | +8 −4 | Same behaviour,\nthrough the new `notify` |\n| 🟢 | `web:lib/activity.spec.ts` | +66 −0 | Same behaviour, through the\nnew `notify` |\n| 🟡 | `web:lib/copy-branch.spec.ts` | +4 −1 | Same behaviour, through\nthe new `notify` |\n| 🟡 | `web:lib/notify.spec.tsx` | +148 −17 | Same behaviour, through the\nnew `notify` |\n| 🟡 | `core:libs/exceptions/exception.codes.spec.ts` | +3 −0 | Existing\nbehaviour, adapted |\n| 🟡 |\n`core/claude-code/adapters/claude-code/claude-code-contract.adapter.spec.ts`\n| +8 −0 | Existing behaviour, adapted |\n| 🟡 |\n`core/claude-code/adapters/claude-code/fake-claude-code.adapter.ts` |\n+13 −1 | Test double |\n| 🟡 |\n`core/claude-code/adapters/claude-code/node-claude-code.adapter.spec.ts`\n| +77 −5 | Existing behaviour, adapted |\n| 🟡 | `core/claude-code/claude-code.service.spec.ts` | +4 −0 | Existing\nbehaviour, adapted |\n| 🟡 | `core/claude-code/services/print/print.service.spec.ts` | +46 −2 |\nExisting behaviour, adapted |\n| 🟡 | `core/git/adapters/git/fake-git.adapter.ts` | +9 −0 | Test double\n|\n| 🟡 | `core/git/adapters/git/git-contract.adapter.spec.ts` | +23 −0 |\nExisting behaviour, adapted |\n| 🟡 | `core/preference/domain/preference/preference.catalog.spec.ts` |\n+7 −1 | Existing behaviour, adapted |\n| 🟡 |\n`core/preference/queries/get-preferences/get-preferences.query-handler.spec.ts`\n| +9 −0 | Existing behaviour, adapted |\n| 🟢 |\n`core/problem-report/adapters/diagnostic-file/diagnostic-file-contract.adapter.spec.ts`\n| +159 −0 | The report and its rules |\n| 🟢 |\n`core/problem-report/adapters/diagnostic-file/fake-diagnostic-file.adapter.ts`\n| +19 −0 | The report and its rules |\n| 🟢 |\n`core/problem-report/adapters/issue-tracker/fake-issue-tracker.adapter.ts`\n| +47 −0 | `gh` arguments and errors |\n| 🟢 |\n`core/problem-report/adapters/issue-tracker/issue-tracker-contract.adapter.spec.ts`\n| +253 −0 | `gh` arguments and errors |\n| 🟢 |\n`core/problem-report/commands/create-issue/create-issue.command-handler.spec.ts`\n| +42 −0 | The report and its rules |\n| 🟢 | `core/problem-report/domain/diagnostics/diagnostics.vo.spec.ts` |\n+154 −0 | The closed list holds |\n| 🟢 | `core/problem-report/domain/issue-form/issue-form.vo.spec.ts` |\n+123 −0 | The form link |\n| 🟢 |\n`core/problem-report/domain/problem-report/problem-report.vo.spec.ts` |\n+100 −0 | The report and its rules |\n| 🟢 |\n`core/problem-report/queries/build-browser-url/build-browser-url.query-handler.spec.ts`\n| +26 −0 | The form link |\n| 🟢 |\n`core/problem-report/queries/draft-report/draft-report.query-handler.spec.ts`\n| +80 −0 | The report and its rules |\n| 🟢 |\n`core/problem-report/queries/gather-diagnostics/gather-diagnostics.query-handler.spec.ts`\n| +519 −0 | The closed list holds |\n| 🟢 |\n`core/problem-report/queries/read-tracker/read-tracker.query-handler.spec.ts`\n| +29 −0 | The report and its rules |\n| 🟢 | `core/problem-report/services/cleaner/cleaner.service.spec.ts` |\n+176 −0 | Gathering, and refusing |\n| 🟢 |\n`core/problem-report/services/log-digest/log-digest.service.spec.ts` |\n+108 −0 | The closed list holds |\n| 🟢 |\n`core/problem-report/services/write-report/write-report.service.spec.ts`\n| +409 −0 | Order, isolation, failure of the prints |\n| 🟡 |\n`core/server/services/server-features/server-features.service.spec.ts` |\n+10 −0 | Existing behaviour, adapted |\n| 🟡 |\n`core/session/adapters/agent-plugin/agent-plugin-files.mapper.spec.ts` |\n+13 −2 | Plugin and repo hold one skill |\n| 🟡 |\n`core/session/adapters/agent-plugin/file-agent-plugin.adapter.spec.ts` |\n+43 −0 | Plugin and repo hold one skill |\n| 🟡 |\n`core/session/adapters/hook-receiver/fake-hook-receiver.adapter.ts` | +7\n−0 | Test double |\n| 🟡 |\n`core/session/adapters/hook-receiver/hook-receiver-contract.adapter.spec.ts`\n| +33 −0 | Existing behaviour, adapted |\n| 🟡 |\n`core/session/adapters/hook-receiver/node-http-hook-receiver.adapter.spec.ts`\n| +2 −0 | Existing behaviour, adapted |\n| 🟢 | `core/session/domain/session/agent-skill.catalog.spec.ts` | +28 −0\n| Plugin and repo hold one skill |\n| 🟡 | `core/session/domain/session/session.aggregate.spec.ts` | +8 −0 |\nExisting behaviour, adapted |\n| 🟢 |\n`core/session/services/session-environment/session-environment.service.spec.ts`\n| +48 −0 | Existing behaviour, adapted |\n| 🟡 |\n`core/session/services/session-event-log/session-event-log.service.spec.ts`\n| +49 −0 | Existing behaviour, adapted |\n| 🟡 |\n`core/session/services/session-hooks/session-hooks.service.spec.ts` |\n+64 −0 | Existing behaviour, adapted |\n| 🟡 | `core/session/session.service.spec.ts` | +10 −0 | Existing\nbehaviour, adapted |\n| 🟡 | `core/system/adapters/system/fake-system.adapter.ts` | +12 −0 |\nTest double |\n| 🟡 | `core/system/adapters/system/system-contract.adapter.spec.ts` | +9\n−0 | Existing behaviour, adapted |\n| 🟢 | `core:test-utils/session-event-testing.ts` | +14 −0 | Test double\n|\n| 🟡 | `core:test-utils/task-creation-testing.ts` | +9 −2 | Test double |\n| 🟡 | `host/claude-models.spec.ts` | +2 −0 | Existing behaviour, adapted\n|\n| 🟡 | `host/document-access.spec.ts` | +2 −0 | Existing behaviour,\nadapted |\n| 🟡 | `host/rpc/claude-code.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/comment.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/document.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/export.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/flow.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/host.router.spec.ts` | +7 −2 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/mappers/preference.mapper.spec.ts` | +12 −0 | Host\nwiring, new dependency |\n| 🟢 | `host/rpc/mappers/problem-report.mapper.spec.ts` | +98 −0 | The\nreport and its rules |\n| 🟡 | `host/rpc/open-in.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟢 | `host/rpc/problem-report.router.spec.ts` | +130 −0 | The report\nand its rules |\n| 🟡 | `host/rpc/repo.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/rpc.server.spec.ts` | +64 −5 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/script.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/server.router.spec.ts` | +4 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/session-archive.router.spec.ts` | +2 −0 | Host wiring,\nnew dependency |\n| 🟡 | `host/rpc/session-restore.router.spec.ts` | +2 −0 | Host wiring,\nnew dependency |\n| 🟡 | `host/rpc/session.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/sync.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/task-archive.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/task-archived.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/task-panel.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/task-restore.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/task-worktree.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/team.router.perf.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `host/rpc/team.router.spec.ts` | +2 −0 | Host wiring, new\ndependency |\n| 🟡 | `packages/host/test/claude-print.ts` | +19 −1 | Test double |\n| 🟡 | `packages/host/test/fake-claude-print.mts` | +41 −3 | Test double\n|\n| 🟢 | `packages/logging/src/scrub.perf.spec.ts` | +91 −0 | What is\nhidden, and what is not |\n| 🟢 | `packages/logging/src/scrub.spec.ts` | +342 −0 | What is hidden,\nand what is not |\n| 🟡 | `sdk/electron-client.spec.ts` | +110 −1 | Existing behaviour,\nadapted |\n| 🟢 | `scripts/github/triage.spec.mts` | +88 −0 | The workflow labels |\n| 🟢 | `scripts/lint/log-messages.spec.mts` | +167 −0 | The list matches\nthe code |\n\n</details>\n\n<details><summary>Plumbing: 179 files, +3,253 −551</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 | `.github/ISSUE_TEMPLATE/bug.yml` | +1 −1 | Docs follow |\n| 🟡 | `.github/ISSUE_TEMPLATE/feature.yml` | +1 −1 | Docs follow |\n| 🟡 | `.github/ISSUE_TEMPLATE/other.yml` | +1 −1 | Docs follow |\n| 🟡 | `CONTRIBUTING.md` | +1 −1 | Docs follow |\n| 🟡 | `GLOSSARY-MAP.md` | +11 −0 | Docs follow |\n| 🟡 | `desktop/main/app-menu.ts` | +22 −2 | Menu and page messages |\n| 🟡 | `desktop/main/main.ts` | +14 −1 | Menu and page messages |\n| 🟡 | `desktop/preload/preload.ts` | +8 −0 | Menu and page messages |\n| 🟡 | `web:api/preference.mutations.ts` | +3 −3 | Three new preferences\n|\n| 🟡 | `web:components/ui/badge.tsx` | +4 −0 | Style for the report |\n| 🟡 | `web:components/ui/button.tsx` | +3 −0 | Style for the report |\n| 🟡 | `web:components/ui/dialog.tsx` | +12 −0 | Style for the report |\n| 🟡 | `web:components/ui/popover.tsx` | +10 −1 | Style for the report |\n| 🟡 | `web:components/ui/sonner.tsx` | +107 −18 | Toast with Report |\n| 🟡 | `web:components/ui/textarea.tsx` | +2 −0 | Style for the report |\n| 🟡 | `web/command-menu/components/command-menu.tsx` | +3 −1 | The ⌘K\nentries |\n| 🟡 | `web/command-menu/lib/commands.ts` | +10 −1 | The ⌘K entries |\n| 🟢 | `web/command-menu/lib/report-source.ts` | +94 −0 | The ⌘K entries\n|\n| 🟡 | `web/command-menu/lib/sources.ts` | +2 −1 | The ⌘K entries |\n| 🟡 | `web/comments/components/thread/draft-composer.tsx` | +2 −3 |\nToast through `notify` |\n| 🟡 | `web/comments/hooks/use-reopen-thread.ts` | +2 −3 | Toast through\n`notify` |\n| 🟡 | `web/comments/hooks/use-thread-card.tsx` | +4 −5 | Toast through\n`notify` |\n| 🟡 | `web/comments/lib/copy-for-agent.ts` | +6 −2 | Toast through\n`notify` |\n| 🟡 | `web/flows/components/flow-heading.tsx` | +2 −3 | Toast through\n`notify` |\n| 🟡 | `web/new-task/hooks/use-add-repository.ts` | +2 −4 | Toast through\n`notify` |\n| 🟡 | `web/new-task/hooks/use-session-arrival.ts` | +2 −3 | Toast\nthrough `notify` |\n| 🟢 | `web/problem-report/api/problem-report.mutations.ts` | +18 −0 |\nOne piece of the report screens |\n| 🟢 | `web/problem-report/components/attached-list.tsx` | +61 −0 | One\npiece of the report screens |\n| 🟢 | `web/problem-report/components/hidden-values.tsx` | +72 −0 | One\npiece of the report screens |\n| 🟢 | `web/problem-report/components/kept-edits.tsx` | +14 −0 | One\npiece of the report screens |\n| 🟢 | `web/problem-report/components/possible-duplicates.tsx` | +62 −0 |\nOne piece of the report screens |\n| 🟢 | `web/problem-report/components/report-popover.tsx` | +86 −0 | One\npiece of the report screens |\n| 🟢 | `web/problem-report/components/report-section.tsx` | +70 −0 | One\npiece of the report screens |\n| 🟢 | `web/problem-report/components/report-type-menu.tsx` | +56 −0 |\nOne piece of the report screens |\n| 🟢 | `web/problem-report/components/review-dialog.tsx` | +62 −0 | One\npiece of the report screens |\n| 🟢 | `web/problem-report/components/writing-wait.tsx` | +29 −0 | One\npiece of the report screens |\n| 🟢 | `web/problem-report/components/written-by.tsx` | +36 −0 | One\npiece of the report screens |\n| 🟢 | `web/problem-report/lib/focused-element.ts` | +6 −0 | One piece of\nthe report screens |\n| 🟢 | `web/problem-report/problem-report.container.tsx` | +96 −0 | One\npiece of the report screens |\n| 🟡 | `web/reader/components/markdown/code-block.tsx` | +2 −2 | Toast\nthrough `notify` |\n| 🟡 | `web/reader/components/panel/comment-bubble.tsx` | +2 −3 | Toast\nthrough `notify` |\n| 🟡 | `web/reader/hooks/use-document-deletion.ts` | +5 −3 | Toast\nthrough `notify` |\n| 🟡 | `web/settings/components/invite-dialog.tsx` | +2 −2 | The Reports\nsettings |\n| 🔴 | `web/settings/components/notification-switch-row.tsx` | +0 −49 |\nRenamed |\n| 🟡 | `web/settings/components/reset-password-dialog.tsx` | +2 −2 | The\nReports settings |\n| 🟡 | `web/settings/components/settings-nav.tsx` | +2 −0 | The Reports\nsettings |\n| 🟢 | `web/settings/components/switch-row.tsx` | +49 −0 | Renamed |\n| 🟡 | `web/settings/default-editor.container.tsx` | +2 −2 | The Reports\nsettings |\n| 🟡 | `web/settings/hooks/use-issued-link.ts` | +6 −4 | The Reports\nsettings |\n| 🟡 | `web/settings/notifications.container.tsx` | +8 −10 | The Reports\nsettings |\n| 🟡 | `web/settings/organization.container.tsx` | +17 −12 | The Reports\nsettings |\n| 🟢 | `web/settings/reports.container.tsx` | +89 −0 | The Reports\nsettings |\n| 🟡 | `web/settings/scripts.container.tsx` | +2 −3 | The Reports\nsettings |\n| 🟡 | `web/sidebar/components/sidebar-footer.tsx` | +44 −6 | The Report\nicon |\n| 🟡 | `web/sidebar/sidebar-footer.container.tsx` | +7 −0 | The Report\nicon |\n| 🟡 | `web/sidebar/sidebar.container.tsx` | +6 −6 | Toast through\n`notify` |\n| 🟡 | `web/task-view/components/pick-up-task.tsx` | +5 −6 | Toast\nthrough `notify` |\n| 🟡 | `web/task-view/task-view.container.tsx` | +2 −2 | Toast through\n`notify` |\n| 🟡 | `web/task-work/components/flow-strip.tsx` | +2 −2 | Toast through\n`notify` |\n| 🟡 | `web/task-work/hooks/use-script-actions.ts` | +2 −3 | Toast\nthrough `notify` |\n| 🟡 | `web:hooks/use-app-link.ts` | +2 −3 | Toast through `notify` |\n| 🟡 | `web:hooks/use-archive.ts` | +11 −4 | Toast through `notify` |\n| 🟡 | `web:hooks/use-document-copy.ts` | +2 −2 | Toast through `notify`\n|\n| 🟡 | `web:hooks/use-export.ts` | +2 −4 | Toast through `notify` |\n| 🟡 | `web:hooks/use-move-to-organisation.ts` | +2 −3 | Toast through\n`notify` |\n| 🟡 | `web:hooks/use-open-doc-link.ts` | +2 −3 | Toast through `notify`\n|\n| 🟡 | `web:hooks/use-open-in-task.ts` | +6 −4 | Toast through `notify` |\n| 🟡 | `web:hooks/use-open-path.ts` | +3 −4 | Toast through `notify` |\n| 🟡 | `web:hooks/use-put-down.ts` | +2 −3 | Toast through `notify` |\n| 🟡 | `web:hooks/use-restore.ts` | +8 −5 | Toast through `notify` |\n| 🟡 | `web:hooks/use-row-actions.ts` | +7 −9 | Toast through `notify` |\n| 🟡 | `web:hooks/use-turn-task.ts` | +2 −2 | Toast through `notify` |\n| 🟡 | `web:index.css` | +12 −0 | Wiring |\n| 🟡 | `web:lib/copy-branch.ts` | +6 −2 | Toast through `notify` |\n| 🟡 | `web:lib/first-launch.ts` | +2 −2 | Toast through `notify` |\n| 🟡 | `web:lib/host.ts` | +13 −0 | Toast through `notify` |\n| 🟡 | `web:lib/messages.ts` | +29 −1 | Toast through `notify` |\n| 🟡 | `web:lib/page-messages.ts` | +6 −0 | Menu and page messages |\n| 🟢 | `web:lib/problem-report-ask.ts` | +39 −0 | Toast through `notify`\n|\n| 🟢 | `web:lib/problem-report-messages.ts` | +52 −0 | Toast through\n`notify` |\n| 🟡 | `web:lib/settings-section.ts` | +2 −0 | The Reports settings |\n| 🟡 | `web:main.tsx` | +15 −1 | Wiring |\n| 🟡 | `web:routeTree.gen.ts` | +23 −0 | The Reports settings |\n| 🟡 | `web:routes/__root.tsx` | +2 −0 | The Reports settings |\n| 🟢 | `web:routes/settings/reports.lazy.tsx` | +7 −0 | The Reports\nsettings |\n| 🟡 |\n`docs/adr/0182-agents-report-frictions-through-a-plugin-the-host-writes.md`\n| +1 −1 | Docs follow |\n| 🟡 | `docs/agents/lint.md` | +1 −0 | Docs follow |\n| 🟡 | `docs/roadmap/roadmap.json` | +2 −2 | Docs follow |\n| 🟡 | `knip.json` | +1 −0 | Tooling |\n| 🟡 | `package.json` | +2 −1 | Tooling |\n| 🟡 | `core:libs/exceptions/exception.codes.ts` | +7 −0 | Shapes and\nlimits |\n| 🟡 | `core/claude-code/GLOSSARY.md` | +2 −2 | The report queue |\n| 🟡 | `core/claude-code/adapters/claude-code/claude-code.types.ts` | +4\n−0 | Shapes and limits |\n| 🟡 | `core/claude-code/adapters/claude-code/claude-models.constants.ts`\n| +3 −1 | Shapes and limits |\n| 🟡 | `core/claude-code/adapters/claude-code/claude-print.constants.ts`\n| +7 −3 | Shapes and limits |\n| 🟡 | `core/claude-code/claude-code.service.ts` | +4 −1 | The report\nqueue |\n| 🟡 | `core/claude-code/services/print/print.service.ts` | +8 −7 | The\nreport queue |\n| 🟡 | `core/config/config.config.ts` | +1 −0 | Tooling |\n| 🟡 | `core/config/config.service.ts` | +4 −0 | Tooling |\n| 🟡 | `core/git/adapters/git/cli-git.adapter.ts` | +19 −18 | Reads every\nremote |\n| 🟡 | `core/git/adapters/git/git-output.mapper.ts` | +6 −0 | Reads every\nremote |\n| 🟢 | `core/git/adapters/git/git-remotes.mapper.ts` | +27 −0 | Reads\nevery remote |\n| 🟡 | `core/git/adapters/git/git.port.ts` | +1 −0 | The port |\n| 🟡 | `core/git/git.service.ts` | +4 −0 | Reads every remote |\n| 🟡 |\n`core/load/domain/services/load-group/load-group.domain-service.ts` | +2\n−0 | Menu and page messages |\n| 🟡 | `core/preference/GLOSSARY.md` | +1 −1 | Three new preferences |\n| 🟡 |\n`core/preference/commands/set-preference/set-preference.command.ts` | +4\n−0 | Three new preferences |\n| 🟡 | `core/preference/domain/preference/preference.catalog.ts` | +10 −0\n| Three new preferences |\n| 🟡 | `core/preference/preference.service.ts` | +1 −0 | Three new\npreferences |\n| 🟡 |\n`core/preference/queries/get-preferences/get-preferences.query-handler.ts`\n| +9 −0 | Three new preferences |\n| 🟡 |\n`core/preference/queries/get-preferences/get-preferences.response.dto.ts`\n| +4 −0 | Shapes and limits |\n| 🟢 |\n`core/problem-report/adapters/diagnostic-file/diagnostic-file.port.ts` |\n+8 −0 | The port |\n| 🟢 | `core/problem-report/adapters/issue-tracker/issue-tracker.port.ts`\n| +14 −0 | The port |\n| 🟢 |\n`core/problem-report/adapters/issue-tracker/issue-tracker.schema.ts` |\n+14 −0 | Shapes and limits |\n| 🟢 |\n`core/problem-report/adapters/report-writing/report-writing.constants.ts`\n| +21 −0 | Shapes and limits |\n| 🟢 |\n`core/problem-report/adapters/report-writing/report-writing.schema.ts` |\n+27 −0 | Shapes and limits |\n| 🟢 |\n`core/problem-report/commands/create-issue/create-issue.command-handler.ts`\n| +17 −0 | One call to the service |\n| 🟢 |\n`core/problem-report/commands/create-issue/create-issue.command.ts` | +9\n−0 | One call to the service |\n| 🟢 |\n`core/problem-report/commands/create-issue/create-issue.response.dto.ts`\n| +3 −0 | One call to the service |\n| 🟢 | `core/problem-report/domain/diagnostics/diagnostics.types.ts` |\n+49 −0 | Shapes and limits |\n| 🟢 | `core/problem-report/domain/diagnostics/screens.catalog.ts` | +33\n−0 | Menu and page messages |\n| 🟢 |\n`core/problem-report/domain/problem-report/problem-report.exceptions.ts`\n| +14 −0 | Shapes and limits |\n| 🟢 |\n`core/problem-report/domain/problem-report/problem-report.types.ts` |\n+88 −0 | Shapes and limits |\n| 🟢 | `core/problem-report/mappers/diagnostic-names.mapper.ts` | +120 −0\n| Tooling |\n| 🟢 | `core/problem-report/problem-report.module.ts` | +78 −0 | Wiring |\n| 🟢 |\n`core/problem-report/queries/build-browser-url/build-browser-url.query-handler.ts`\n| +17 −0 | One call to the service |\n| 🟢 |\n`core/problem-report/queries/build-browser-url/build-browser-url.query.ts`\n| +9 −0 | One call to the service |\n| 🟢 |\n`core/problem-report/queries/build-browser-url/build-browser-url.response.dto.ts`\n| +3 −0 | One call to the service |\n| 🟢 |\n`core/problem-report/queries/draft-report/draft-report.query-handler.ts`\n| +17 −0 | One call to the service |\n| 🟢 | `core/problem-report/queries/draft-report/draft-report.query.ts` |\n+9 −0 | One call to the service |\n| 🟢 |\n`core/problem-report/queries/draft-report/draft-report.response.dto.ts`\n| +3 −0 | One call to the service |\n| 🟢 |\n`core/problem-report/queries/gather-diagnostics/gather-diagnostics.query-handler.ts`\n| +17 −0 | One call to the service |\n| 🟢 |\n`core/problem-report/queries/gather-diagnostics/gather-diagnostics.query.ts`\n| +9 −0 | One call to the service |\n| 🟢 |\n`core/problem-report/queries/gather-diagnostics/gather-diagnostics.response.dto.ts`\n| +3 −0 | One call to the service |\n| 🟢 |\n`core/problem-report/queries/read-tracker/read-tracker.query-handler.ts`\n| +17 −0 | One call to the service |\n| 🟢 | `core/problem-report/queries/read-tracker/read-tracker.query.ts` |\n+4 −0 | One call to the service |\n| 🟢 |\n`core/problem-report/queries/read-tracker/read-tracker.response.dto.ts`\n| +3 −0 | One call to the service |\n| 🟡 |\n`core/process/adapters/process-registry/file-process-registry.adapter.ts`\n| +1 −0 | Tooling |\n| 🟡 | `core/process/adapters/process-registry/process-registry.port.ts`\n| +1 −0 | The port |\n| 🟡 | `core/repo/repo.service.ts` | +5 −0 | Reads every remote |\n| 🟡 | `core/server/server.service.ts` | +37 −1 | Names the members |\n| 🟡 | `core/server/services/server-calls/server-calls.service.ts` | +4\n−4 | Names the members |\n| 🟡 | `core/server/services/server-features/server-features.service.ts`\n| +15 −8 | Names the members |\n| 🟡 | `core/session/GLOSSARY.md` | +4 −4 | Events and titles for a\nreport; the skill |\n| 🟡 |\n`core/session/adapters/agent-plugin/agent-command-script.template.ts` |\n+46 −19 | Events and titles for a report; the skill |\n| 🟡 | `core/session/adapters/agent-plugin/agent-plugin-files.mapper.ts`\n| +8 −1 | Events and titles for a report; the skill |\n| 🟡 | `core/session/adapters/agent-plugin/agent-plugin.constants.ts` |\n+4 −0 | Shapes and limits |\n| 🟢 | `core/session/adapters/hook-receiver/hook-body.mapper.ts` | +121\n−0 | Moved out, 500-line limit |\n| 🟡 | `core/session/adapters/hook-receiver/hook-receiver.port.ts` | +3\n−0 | The port |\n| 🟡 | `core/session/domain/session-event/session-event.types.ts` | +8 −0\n| Shapes and limits |\n| 🟢 | `core/session/domain/session/agent-skill.catalog.ts` | +144 −0 |\nMenu and page messages |\n| 🟡 | `core/session/domain/session/session.aggregate.ts` | +5 −0 | Menu\nand page messages |\n| 🟡 | `core/session/domain/session/session.types.ts` | +6 −0 | Shapes\nand limits |\n| 🟡 |\n`core/session/services/session-conversation/session-conversation.service.ts`\n| +24 −0 | Events and titles for a report; the skill |\n| 🟢 |\n`core/session/services/session-environment/session-environment.service.ts`\n| +28 −0 | Events and titles for a report; the skill |\n| 🟡 |\n`core/session/services/session-event-log/session-event-log.service.ts` |\n+47 −0 | Events and titles for a report; the skill |\n| 🟡 | `core/session/services/session-hooks/session-hooks.service.ts` |\n+26 −117 | Moved out, 500-line limit |\n| 🟡 | `core/session/services/session-title/session-title.service.ts` |\n+6 −0 | Events and titles for a report; the skill |\n| 🟡 | `core/session/session.module.ts` | +2 −0 | Wiring |\n| 🟡 | `core/session/session.service.ts` | +35 −34 | Events and titles\nfor a report; the skill |\n| 🟡 | `core/system/GLOSSARY.md` | +6 −2 | Home folder, user, device |\n| 🟡 | `core/system/adapters/system/node-system.adapter.ts` | +46 −1 |\nHome folder, user, device |\n| 🟡 | `core/system/adapters/system/system.port.ts` | +8 −0 | The port |\n| 🟡 | `core/system/system.service.ts` | +5 −0 | Home folder, user,\ndevice |\n| 🟡 | `core/task/task.service.ts` | +2 −0 | Tooling |\n| 🟡 | `host/host-protocol.ts` | +1 −0 | Tooling |\n| 🟡 | `host/host.module.ts` | +2 −0 | Wiring |\n| 🟡 | `host/main.ts` | +4 −2 | Tooling |\n| 🟡 | `host/rpc/host.router.ts` | +4 −0 | Tooling |\n| 🟡 | `host/rpc/mappers/preference.mapper.ts` | +3 −0 | Three new\npreferences |\n| 🟢 | `host/rpc/mappers/problem-report.mapper.ts` | +111 −0 | Tooling |\n| 🟢 | `host/rpc/problem-report.router.ts` | +46 −0 | Tooling |\n| 🟡 | `sdk/electron-bridge.ts` | +11 −0 | Menu and page messages |\n| 🟡 | `sdk/electron-client.ts` | +76 −96 | Menu and page messages |\n| 🟡 | `sdk/index.ts` | +6 −0 | Tooling |\n| 🟡 | `sdk/preference.contract.ts` | +9 −0 | Three new preferences |\n| 🟡 | `pnpm-lock.yaml` | +3 −0 | Tooling |\n| 🟢 | `scripts/lint/log-messages.mts` | +74 −0 | Lint: the list matches\nthe code |\n| 🟡 | `turbo.json` | +5 −1 | Tooling |\n\n</details>\n\n## Domain\n\nA new context, `problem-report`.\n\n| | Before | After |\n| --- | --- | --- |\n| Problem report (`domain/problem-report/problem-report.vo.ts`) | — |\n`ProblemReportVO.draft({ words, diagnostics })`: a title, a type and\nsections, each marked with its author (user, Claude or Verdikt) |\n| Diagnostics (`domain/diagnostics/diagnostics.vo.ts`) | — | A closed\nlist of fields; what no catalog names stays out |\n| Issue form link (`domain/issue-form/issue-form.vo.ts`) | — | At most\n6,000 characters; what does not fit goes to the clipboard |\n| Preference (`preference/domain/preference/preference.catalog.ts`) | —\n| `reportWriter` (Claude), `reportPostsWithGh` (yes),\n`reportAttachesActions` (yes) |\n| Agent plugin (`session/domain/session/agent-skill.catalog.ts`) | The\nagent command only | The command, with `diagnostics`, and one skill |\n\n```mermaid\nflowchart LR\n  A[User's words] --> B[Cleaner]\n  C[Diagnostics] --> B\n  B --> D[Draft]\n  D --> E[Claude writes]\n  E --> F[User reviews]\n  D -->|Send as is| F\n  F -->|Last click| G[GitHub issue]\n```\n\n## Glossary\n\nIn `problem-report/GLOSSARY.md`, all new but the one noted:\n\n- **Problem report**: what a user sends Verdikt's maintainers about\nsomething that went wrong: their words and the **Diagnostics**.\n- **Diagnostics**: the text that describes the state of Verdikt on this\ndevice for a **Problem report**, cleaned of each **Hidden value**. The\n`system` glossary listed the word under *Avoid* for the host's details;\nit no longer does.\n- **Draft**: a **Problem report** not sent yet, for the user to review\nand edit.\n- **Possible duplicate**: an issue or pull request already on Verdikt's\ntracker that Claude finds about the same problem as a **Draft**.\n- **Issue form link**: a link to GitHub's new issue form that carries a\n**Draft**.\n- **Hidden value**: a private value taken out of a **Problem report**\nand replaced there by its kind.\n- **Recent action**: something the user just did in Verdikt, recorded by\nits kind and name without what it was done on.\n- **System owner** (`system/GLOSSARY.md`): the person whose account of\nthe operating system the host runs under.\n\n## Technical decisions\n\n- **Cleaning happens before the review, never after**: what the user\nreads is posted to the letter. *Set aside*: a last cleaning at the\nclick, which would publish a text nobody read.\n- **Cleaned text leaves the device before the last click, in two\ncases**: Claude reads the words and the Diagnostics, and the words of\nthe duplicate search reach GitHub through the user's own `gh`. Both are\ncleaned and read-only, and \"Send as is\", for one report or in Settings,\nstops both. *Set aside*: nothing before the click, which leaves no\nwriting and no duplicates.\n- **When one source of private names cannot be read, there are no\nDiagnostics**: the user's words still go, with no Claude and no search.\n*Set aside*: diagnostics cleaned with what could be read. The price:\nsigned in to a server that cannot name its members, there are none.\n- **Log messages come from a closed list**, checked against the code by\na spec; any other one reads \"another message\". *Set aside*: scrubbing\nfree text, where a new log line could leak.\n- **Recent actions do not wait for #265**: the page logs its own, by\nkind. *Set aside*: building #265 first.\n- **The form link stops at 6,000 characters, not the ~7,500 of the\nissue**: GitHub refused 7,055 to a signed-out reader. *Set aside*:\nfollowing the issue to the letter.\n- **Claude runs with no tool, in safe mode, from `/`, and never retries\nwith fewer guards**. *Set aside*: a looser second try. An installation\nwhose policy refuses a flag gets no writing.\n- **The issue names a duplicate by its number alone**. *Set aside*: its\ntitle, which could mention someone in the user's name.\n- **`triage.yml` adds `from-app` from a marker in the body**. *Set\naside*: a label passed by the app, which a user without rights on the\nrepository cannot set. Anyone can type the marker.\n- **The \"I wrote this issue myself\" box of the forms now admits a report\nsent from Verdikt**. *Set aside*: leaving a false statement for the app\nto tick.\n- **The plugin carries a skill, which amends ADR-0182**. It asks before\nanything leaves. *Set aside*: a skill for this repository's contributors\nonly, which the issue did not want.\n- **Every error toast gains Report**, not only the ones of a failed\ncall. *Set aside*: those alone, where a user cannot tell the difference.\nA refusal that is not a failure has none.\n- **Creating an issue that fails is never retried**, and the message\nwarns it may exist. *Set aside*: an automatic retry, which could post\ntwice.\n\n## Left for later\n\n- With the sidebar folded, the Report icon is hidden and the popover\nopens at the bottom left:\n`apps/web/src/features/problem-report/components/report-flow.tsx`. *Why\nnot now*: every other entry still works.\n- A title or a repository named with a common word (\"server\", \"Login\")\nreplaces that word in the user's text:\n`packages/core/src/modules/problem-report/services/cleaner/cleaner.service.ts`.\n*Why not now*: hiding too much is the safe side, and the user can\ncorrect it in the review.\n- The dialog does not name the GitHub account that will post:\n`apps/web/src/features/problem-report/components/review-form.tsx`. *Why\nnot now*: the issue does not ask for it.\n- `verdikt diagnostics` gives a session the cleaned logs of every task:\n`packages/core/src/modules/problem-report/services/diagnostics/diagnostics.service.ts`.\n*Why not now*: a failure often starts outside the session.\n- \"Report a problem with this session…\" and \"Report a problem…\" do the\nsame thing: `apps/web/src/features/command-menu/lib/report-source.ts`.\n*Why not now*: the issue asks for both.\n- Duplicate searches are matched by position, in the prompt and in the\nschema:\n`packages/core/src/modules/problem-report/services/write-report/write-report.service.ts`.\n*Why not now*: a judgement call; the shape is checked.\n- The isolated print keeps `--setting-sources user`, as the short title\ndoes:\n`packages/core/src/modules/claude-code/adapters/claude-code/claude-print.constants.ts`.\n*Why not now*: the sign-in needs it.\n- `ProblemReportBroker` repeats the shape of the deep link broker:\n`apps/desktop/src/main/problem-report-broker.ts`. *Why not now*: two\nuses, not three.\n- `DiagnosticsService` has eleven dependencies:\n`packages/core/src/modules/problem-report/services/diagnostics/diagnostics.service.ts`.\n*Why not now*: it reads that many modules.\n- `PrintRequest` gains four fields:\n`packages/core/src/modules/claude-code/adapters/claude-code/claude-code.types.ts`.\n*Why not now*: one caller uses them.\n- \"Attach recent actions\" also governs Copy diagnostics and `verdikt\ndiagnostics`: `apps/web/src/features/settings/reports.container.tsx`.\n*Why not now*: a choice of meaning, for a maintainer.\n- Not hidden: a Windows path past the user's name, \"alice [at] x\", the\nfirst name alone of a member: `packages/logging/src/scrub.ts`. *Why not\nnow*: rare, and the user reads the text first.\n- `overflow` and `pasteUnder` always travel together:\n`packages/core/src/modules/problem-report/domain/problem-report/problem-report.types.ts`.\n*Why not now*: cosmetic.\n- `exception-codes.ts` changes for several reasons:\n`packages/sdk/src/exception-codes.ts`. *Why not now*: the list of the\nSDK's files is closed by a lint rule.\n- The special case of \"report\" in the menu:\n`apps/web/src/features/command-menu/lib/commands.ts`. *Why not now*: a\nranking rule of its own would be larger.\n\n## Checklist\n\n- [x] `pnpm check` passes; the push hook's checks pass on the pushed\ncommit.\n- [x] Every hard finding of the code review is fixed.\n- [ ] A review of the last fixes: three findings of the third review\n(e-mail addresses left whole, a spec that measured time, a wording) were\nfixed and tested, but not reviewed again.\n- [ ] Not run: `pnpm perf`, the whole desktop suite after the last\nfixes, Linux, and a real `gh issue create` or Claude. The 35 desktop e2e\nof the screens touched pass, all against a fake `gh`.\n- [x] The docs this change makes wrong are updated: glossaries,\nADR-0182, 0195 and 0196, CONTRIBUTING.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-12T20:42:47+01:00",
+          "tree_id": "77d5171a90836ed234b55c05039bb7fc4f447f1b",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/4ef372136e082109fd6b7478fd6574d87fc0c876"
+        },
+        "date": 1797105790524,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 22744,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 314414,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 29.900000000023283,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 595.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 584.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 10,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 71,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 56,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 623.1000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 59,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 12.950832999999989,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 2949.1758339999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 709,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 415.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 517.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 66.5238330000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 6.111,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.2237079999999878,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.7704160000000115,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.3857500000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.6330829999999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 12.147084000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.28066599999999653,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7267500000000382,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.31741599999998016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 1.1322910000000093,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 9.147124999999988,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9395000000000095,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.7703750000000014,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 5.192374999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 4.131374999999991,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.8882090000000176,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.5935000000000059,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3807090000000244,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 61.612374999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 4.798541999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 2.793957999999975,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 8.006790999999907,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 3.13575000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 5.170458000000053,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 5.050959000000034,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 1.7857910000000174,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 2.5358750000000327,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 4.263167000000067,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 3.3381669999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 17.492124999999987,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 7.06087500000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 14.09008400000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 2.2666249999999764,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 8.991624999999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 8.69162499999993,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 10.93837499999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 5.395667000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 5.902000000000044,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 6.213040999999976,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 64.77704099999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 67.07624999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 106.34445800000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 65.40004099999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 73.91137500000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 64.87379200000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 66.27558399999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 73.96666700000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 97.24249999999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 136.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 151,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 303.3999999999651,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 287.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 33.89999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 35.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 56.39999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 53,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 271.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.0054099999999992,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 298.689453125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 11.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.1999999999534339,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 8.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 61.0999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 380,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 788,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 805.018873,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
