@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   withAnchor,
-  withFullPage,
   withLines,
   withoutTab,
   withTabMoved,
@@ -135,19 +134,5 @@ describe("withTabMoved", () => {
 
   it("changes nothing for a tab that is not open", () => {
     expect(withTabMoved(SHOWN, { path: "z.md", index: 0 })).toBe(SHOWN);
-  });
-});
-
-describe("withFullPage", () => {
-  it("opens and leaves the full page", () => {
-    expect(withFullPage(SHOWN, true)).toEqual({ ...SHOWN, full: true });
-    expect(withFullPage({ ...SHOWN, full: true }, false)).toEqual({
-      ...SHOWN,
-      full: undefined,
-    });
-  });
-
-  it("never opens it without a tab on display", () => {
-    expect(withFullPage({}, true)).toEqual({ full: undefined });
   });
 });

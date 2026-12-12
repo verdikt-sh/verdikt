@@ -221,6 +221,104 @@ test("the full page covers everything right of the sidebar from its button, â‡§â
   );
 });
 
+test("dragging the panel past the session's minimum shows the file full page, and leaving it gives back the last width", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openTask(app, page, "Drag to full page");
+      await openTab(page, "plan.md");
+      const handle = page.getByRole("separator", {
+        name: "Resize right panel",
+      });
+      const box = await handle.boundingBox();
+      if (box === null) throw new Error("the separator is not shown");
+      const y = box.y + box.height / 2;
+      const dragTo = (x: number): Promise<void> =>
+        page.mouse.move(x, y, { steps: 8 });
+      const full = { x: SIDEBAR, width: WINDOW.width - SIDEBAR };
+      const widest = { x: SIDEBAR + 440, width: WINDOW.width - SIDEBAR - 440 };
+
+      await page.mouse.move(box.x + box.width / 2, y);
+      await page.mouse.down();
+      await dragTo(WINDOW.width - 700);
+      await page.mouse.up();
+      const last = { x: WINDOW.width - 700, width: 700 };
+      await expectPanelAt(page, last);
+      const terminal = await boxOf(terminalScreen(page));
+
+      await page.mouse.move(last.x, y);
+      await page.mouse.down();
+      await dragTo(SIDEBAR + 440 - 60);
+      await expectPanelAt(page, widest);
+      await dragTo(SIDEBAR + 440 - 90);
+      await expectPanelAt(page, full);
+      await expect(fullPageButton(page)).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await dragTo(SIDEBAR + 440 - 60);
+      await expectPanelAt(page, widest);
+      await dragTo(SIDEBAR + 440 - 90);
+      await expectPanelAt(page, full);
+      await page.keyboard.press("Escape");
+      await expectPanelAt(page, widest);
+      await dragTo(40);
+      await expectPanelAt(page, full);
+      await page.mouse.up();
+      await expectPanelAt(page, full);
+      expect(search(page)).toMatchObject({ full: "true", dw: "700" });
+      await expect.poll(() => boxOf(terminalScreen(page))).toEqual(terminal);
+
+      await page.keyboard.press("Escape");
+      await expectPanelAt(page, last);
+      expect(search(page)).not.toHaveProperty("full");
+      expect(await boxOf(terminalScreen(page))).toEqual(terminal);
+
+      const edge = await page
+        .getByRole("separator", { name: "Resize sidebar" })
+        .boundingBox();
+      if (edge === null)
+        throw new Error("the sidebar's separator is not shown");
+      await page.mouse.move(edge.x + edge.width / 2, y);
+      await page.mouse.down();
+      await dragTo(edge.x + edge.width / 2 + 30);
+      await page.mouse.up();
+      await expect
+        .poll(() => boxOf(page.getByRole("complementary", { name: "Sidebar" })))
+        .toMatchObject({ width: SIDEBAR + 30 });
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("a wide window lets the panel go past 900 px", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openTask(app, page, "Read wide");
+      await openTab(page, "plan.md");
+      await page.setViewportSize({ width: 2000, height: 900 });
+      await expectPanelAt(page, { x: 2000 - READING, width: READING });
+      const handle = await page
+        .getByRole("separator", { name: "Resize right panel" })
+        .boundingBox();
+      if (handle === null) throw new Error("the separator is not shown");
+      const y = handle.y + handle.height / 2;
+
+      await page.mouse.move(handle.x + handle.width / 2, y);
+      await page.mouse.down();
+      await page.mouse.move(800, y, { steps: 8 });
+      await page.mouse.up();
+
+      await expectPanelAt(page, { x: 800, width: 1200 });
+      expect(search(page)).toMatchObject({ dw: "1200" });
+    },
+    { env: fakeClaude() },
+  );
+});
+
 test("the full page comes back with its task, and Esc leaves it for good within the task", async () => {
   test.setTimeout(120_000);
   await withApp(

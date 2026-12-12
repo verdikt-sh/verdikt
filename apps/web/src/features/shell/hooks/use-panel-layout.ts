@@ -8,6 +8,10 @@ import {
 } from "react-resizable-panels";
 
 import {
+  type FullPageDrag,
+  useFullPageDrag,
+} from "~/features/shell/hooks/use-full-page-drag";
+import {
   fitPanels,
   fitReading,
   foldedSides,
@@ -15,6 +19,7 @@ import {
   type PanelLayout,
   type PanelSide,
   type PanelsLayout,
+  type PanelWidths,
   readWidths,
   type RightPanelMode,
   sameWidths,
@@ -28,7 +33,11 @@ import {
 } from "~/features/shell/stores/panels";
 import { type PanelBounds, READING_BOUNDS } from "~/lib/panel-search";
 
-type RightPanel = { mode: RightPanelMode; width: number | null };
+type RightPanel = {
+  mode: RightPanelMode;
+  width: number | null;
+  fullPage: boolean;
+};
 
 type PanelLayoutBridge = {
   groupRef: React.RefObject<GroupImperativeHandle | null>;
@@ -39,6 +48,7 @@ type PanelLayoutBridge = {
   sidebarWidth: number;
   onLayoutChange: (layout: Layout) => void;
   onLayoutChanged: (layout: Layout, meta: LayoutChangedMeta) => void;
+  fullPageDrag: FullPageDrag;
   grabbed: (side: PanelSide) => void;
   reset: (side: PanelSide) => void;
 };
@@ -94,6 +104,13 @@ export function usePanelLayout(right: RightPanel): PanelLayoutBridge {
   const groupRef = useGroupRef();
   const groupElementRef = useRef<HTMLDivElement | null>(null);
   const grabbedSide = useRef<PanelSide | null>(null);
+  const fittedWidths = useRef<PanelWidths | null>(null);
+  const fullPageDrag = useFullPageDrag({
+    reading,
+    fullPage: right.fullPage,
+    sidebar,
+    groupElementRef,
+  });
   const groupWidth = useGroupWidth(groupElementRef);
   const [initialWidths] = useState(() => ({
     sidebar: sidebar.folded ? 0 : sidebar.width,
@@ -115,6 +132,7 @@ export function usePanelLayout(right: RightPanel): PanelLayoutBridge {
     const widths = reading
       ? fitReading(intent, { width: groupWidth, right: rightBounds })
       : fitPanels(intent, { width: groupWidth, kept, right: rightBounds });
+    fittedWidths.current = widths;
     const apply = (): void => {
       if (sameWidths(readWidths(group.getLayout(), groupWidth), widths)) return;
       group.setLayout(toGroupLayout(widths, groupWidth));
@@ -146,6 +164,12 @@ export function usePanelLayout(right: RightPanel): PanelLayoutBridge {
     return shown > 0 ? shown : groupWidth;
   };
 
+  const putBack = (): void => {
+    const widths = fittedWidths.current;
+    if (widths === null) return;
+    groupRef.current?.setLayout(toGroupLayout(widths, measuredGroupWidth()));
+  };
+
   const onLayoutChange = (layout: Layout): void => {
     const shown = readWidths(layout, measuredGroupWidth());
     setSidebarWidth(Math.round(shown.sidebar));
@@ -163,7 +187,9 @@ export function usePanelLayout(right: RightPanel): PanelLayoutBridge {
     );
     const side = grabbedSide.current;
     if (!meta.isUserInteraction || side === null) return;
-    if (next[side]) {
+    if (side === "right" && fullPageDrag.endsFullPage()) {
+      queueMicrotask(putBack);
+    } else if (next[side]) {
       actions.fold(side);
     } else if (side === "right" && reading) {
       const fitted = fitReading(
@@ -187,6 +213,7 @@ export function usePanelLayout(right: RightPanel): PanelLayoutBridge {
     sidebarWidth,
     onLayoutChange,
     onLayoutChanged,
+    fullPageDrag,
     grabbed: (side) => {
       grabbedSide.current = side;
     },

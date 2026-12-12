@@ -52,7 +52,7 @@ it("bounds each width to its panel when it reads", () => {
   expect(readPanels()).toEqual({
     sidebar: { width: 420, folded: false },
     right: { width: 240, folded: true },
-    reading: { width: 900 },
+    reading: { width: 2000 },
   });
 });
 

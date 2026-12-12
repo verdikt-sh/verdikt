@@ -28,7 +28,7 @@ import { usePanel, usePanelsActions } from "~/features/shell/stores/panels";
 import { useFullScreen } from "~/hooks/use-full-screen";
 import { useShortcut } from "~/hooks/use-shortcut";
 import { hostPlatform } from "~/lib/host";
-import { cleared, isFullPage } from "~/lib/panel-search";
+import { isFullPage, withFullPage } from "~/lib/panel-search";
 
 type ShellContainerProps = {
   sidebar: React.ReactNode;
@@ -70,7 +70,11 @@ export function ShellContainer({
     }),
   });
   const mode = rightPanelMode({ taskId, tabs: panel.tabs, list });
-  const layout = usePanelLayout({ mode, width: panel.width });
+  const layout = usePanelLayout({
+    mode,
+    width: panel.width,
+    fullPage: panel.fullPage,
+  });
   const reading = mode === "reading";
   const rightHidden = mode !== "none" && layout.folded.right;
   const { fullPage } = panel;
@@ -83,7 +87,7 @@ export function ShellContainer({
     collapsedSize: 0,
     collapsedThreshold: COLLAPSE_BELOW_MIN,
     minSize: layout.bounds[side].min,
-    maxSize: layout.bounds[side].max,
+    maxSize: layout.bounds[side].max ?? "100%",
     defaultSize: layout.initialWidths[side],
     groupResizeBehavior: "preserve-pixel-size",
   });
@@ -111,7 +115,7 @@ export function ShellContainer({
     if (fullPage) {
       void navigate({
         to: ".",
-        search: (previous) => ({ ...previous, ...cleared(["full"]) }),
+        search: (previous) => withFullPage(previous, false),
         replace: true,
         resetScroll: false,
       });
@@ -161,7 +165,10 @@ export function ShellContainer({
           onLayoutChanged={layout.onLayoutChanged}
           className="min-w-0 flex-1"
         >
-          <ResizablePanel {...sidePanel("sidebar")}>
+          <ResizablePanel
+            {...sidePanel("sidebar")}
+            disabled={layout.fullPageDrag.sidebarHeld}
+          >
             <aside
               aria-label="Sidebar"
               className="flex h-full min-w-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
@@ -196,7 +203,11 @@ export function ShellContainer({
               </div>
             </HeaderSlotProvider>
           </ResizablePanel>
-          <ResizableHandle {...separator("right")} />
+          <ResizableHandle
+            {...separator("right")}
+            onPointerMove={layout.fullPageDrag.onPointerMove}
+            onLostPointerCapture={layout.fullPageDrag.onLostPointerCapture}
+          />
           <ResizablePanel {...sidePanel("right")}>
             {mode !== "none" && (
               <RightPanel

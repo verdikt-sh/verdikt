@@ -456,7 +456,7 @@ test("dragging the panel widens it as far as the sidebar allows and writes that 
 
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down();
-      await page.mouse.move(box.x + box.width / 2 - 200, box.y + 40, {
+      await page.mouse.move(box.x + box.width / 2 - 150, box.y + 40, {
         steps: 8,
       });
       await page.mouse.up();

@@ -58,8 +58,8 @@ describe("validatePanelSearch", () => {
     ).not.toHaveProperty("full");
   });
 
-  it("bounds and rounds the reading width", () => {
-    expect(panel.validatePanelSearch({ dw: 2000 })).toEqual({ dw: 900 });
+  it("rounds the reading width and keeps it above its minimum, however wide", () => {
+    expect(panel.validatePanelSearch({ dw: 2000 })).toEqual({ dw: 2000 });
     expect(panel.validatePanelSearch({ dw: 12 })).toEqual({ dw: 380 });
     expect(panel.validatePanelSearch({ dw: "700.4" })).toEqual({ dw: 700 });
     expect(panel.validatePanelSearch({ dw: "wide" })).toEqual({});
@@ -148,7 +148,23 @@ it("keeps every key of the panel but the full page", () => {
 });
 
 it("bounds a width and rounds it", () => {
-  expect(panel.boundWidth(panel.READING_BOUNDS, 2000)).toBe(900);
+  expect(panel.boundWidth(panel.READING_BOUNDS, 2000)).toBe(2000);
   expect(panel.boundWidth(panel.READING_BOUNDS, 100)).toBe(380);
   expect(panel.boundWidth(panel.READING_BOUNDS, 612.6)).toBe(613);
+});
+
+describe("withFullPage", () => {
+  it("opens and leaves the full page", () => {
+    const shown = { tabs: ["a.md", "b.md"], doc: "b.md", dw: 700 };
+
+    expect(panel.withFullPage(shown, true)).toEqual({ ...shown, full: true });
+    expect(panel.withFullPage({ ...shown, full: true }, false)).toEqual({
+      ...shown,
+      full: undefined,
+    });
+  });
+
+  it("never opens it without a tab on display", () => {
+    expect(panel.withFullPage({}, true)).toEqual({ full: undefined });
+  });
 });
