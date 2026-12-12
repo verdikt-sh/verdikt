@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-11",
+  "updated": "2026-12-12",
   "version": "0.7.0",
   "tracks": [
     {
@@ -93,7 +93,7 @@
         },
         {
           "id": "F1",
-          "h": "next",
+          "h": "now",
           "title": "Flows as graphs",
           "why": "Skill steps and run steps (any command, any Verdikt action through the CLI); each step's output is JSON the next steps can read.",
           "issues": [
@@ -378,7 +378,7 @@
         },
         {
           "id": "U1",
-          "h": "next",
+          "h": "now",
           "title": "Richer documents & prompt",
           "why": "Every file of the task is a document you can comment; images and Markdown in the prompt and comments.",
           "issues": [
