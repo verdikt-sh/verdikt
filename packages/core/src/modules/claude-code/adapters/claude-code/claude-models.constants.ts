@@ -34,6 +34,8 @@ export const CLAUDE_HOOK_EVENT_SINCE: Readonly<
 
 export const CLAUDE_HAIKU = "haiku";
 
+export const CLAUDE_SONNET = "sonnet";
+
 export const CLAUDE_MODELS: readonly ClaudeModel[] = [
   {
     value: "fable",
@@ -60,7 +62,7 @@ export const CLAUDE_MODELS: readonly ClaudeModel[] = [
     resolvedModel: null,
   },
   {
-    value: "sonnet",
+    value: CLAUDE_SONNET,
     displayName: "Sonnet",
     description: "Fast and capable",
     effortLevels: CLAUDE_EFFORTS,

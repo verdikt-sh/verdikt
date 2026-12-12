@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 
 import type { LogFields, Logger } from "@repo/logging/logger";
+import { ACTIVITY_PREFIX } from "@repo/sdk/electron-bridge";
 import type { WebContents } from "electron";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -110,6 +111,60 @@ describe("captureRendererLogs", () => {
         fields: { source: "app.js", line: 3 },
       },
     ]);
+  });
+
+  function act(name: string): void {
+    say(
+      "info",
+      `${ACTIVITY_PREFIX}${JSON.stringify({ kind: "screen", name })}`,
+    );
+  }
+
+  it.each([false, true])(
+    "keeps an activity as a field, verbose or not (%s)",
+    (verbose) => {
+      capture(verbose);
+
+      act("/tasks/$taskId");
+
+      expect(entries).toEqual([
+        {
+          level: "info",
+          message: "activity",
+          fields: { kind: "screen", name: "/tasks/$taskId" },
+        },
+      ]);
+    },
+  );
+
+  it.each(["not json", "null", '{"kind":"screen"}'])(
+    "drops an activity it cannot read: %s",
+    (text) => {
+      capture(false);
+
+      say("info", `${ACTIVITY_PREFIX}${text}`);
+
+      expect(entries).toEqual([]);
+    },
+  );
+
+  it("never lets a burst of activities hide an error, nor the reverse", () => {
+    capture(false);
+
+    for (let index = 0; index < RENDERER_MESSAGE_BURST + 5; index += 1) {
+      act("/home");
+    }
+    for (let index = 0; index < RENDERER_MESSAGE_BURST + 5; index += 1) {
+      say("error", "broken");
+    }
+    act("/home");
+
+    expect(
+      entries.filter((entry) => entry.message === "activity"),
+    ).toHaveLength(RENDERER_MESSAGE_BURST);
+    expect(entries.filter((entry) => entry.level === "error")).toHaveLength(
+      RENDERER_MESSAGE_BURST,
+    );
   });
 
   it("truncates a long message", () => {

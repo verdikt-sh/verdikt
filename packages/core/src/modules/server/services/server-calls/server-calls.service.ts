@@ -6,6 +6,8 @@ import {
   SERVER_API_PORT,
   type ServerAnswer,
   type ServerApiPort,
+  type ServerInsightsPort,
+  type SessionKey,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   keyOf,
@@ -17,6 +19,7 @@ import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server
 import { sameIdentity } from "@repo/core/modules/server/domain/server/server.catalog";
 import {
   ServerSessionEndedException,
+  ServerTooOldException,
   ServerUnreachableException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
 import type {
@@ -27,12 +30,25 @@ import type {
   ServerSession,
 } from "@repo/core/modules/server/domain/server/server.types";
 import { CompatibilityDomainService } from "@repo/core/modules/server/domain/services/compatibility/compatibility.domain-service";
-import { ServerAnswerDomainService } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
+import {
+  type Refusals,
+  ServerAnswerDomainService,
+} from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
 import { appCompatibility } from "@repo/core/modules/server/server.config";
 import { MemberDirectoryService } from "@repo/core/modules/server/services/member-directory/member-directory.service";
 import { ServerConnectionsService } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
+import { INSIGHTS_FEATURE } from "@repo/server-contract/protocol";
+
+export interface InsightsCall<Value, Refusal extends string> {
+  orgId: string;
+  send: (
+    insights: ServerInsightsPort,
+    session: SessionKey,
+  ) => Promise<ServerAnswer<Value, Refusal>>;
+  refusals: Refusals<Value, Refusal>;
+}
 
 @Injectable()
 export class ServerCallsService {
@@ -115,10 +131,10 @@ export class ServerCallsService {
       return;
     }
     const incompatibility = this.judge(compatibility.value);
-    this.features.saw(
-      turn.orgId,
-      incompatibility === null ? compatibility.value.features : [],
-    );
+    this.features.saw(turn.orgId, {
+      release: compatibility.value.release,
+      features: incompatibility === null ? compatibility.value.features : [],
+    });
     await this.keepIncompatibility(turn, incompatibility);
     if (incompatibility !== null || !this.registry.isCurrent(turn)) {
       return;
@@ -217,6 +233,29 @@ export class ServerCallsService {
   private async end(orgId: string): Promise<never> {
     await this.teardown(orgId);
     throw new ServerSessionEndedException("The server ended the session");
+  }
+
+  public callInsights<Value, Refusal extends string = never>({
+    orgId,
+    send,
+    refusals,
+  }: InsightsCall<Value, Refusal>): Promise<Value> {
+    return this.call({
+      orgId,
+      send: async (session) => {
+        if (!this.features.offers(orgId, INSIGHTS_FEATURE)) {
+          await this.check(orgId);
+        }
+        if (this.features.offers(orgId, INSIGHTS_FEATURE)) {
+          return send(this.api.insights, session);
+        }
+        if (this.registry.peek(orgId)?.link === "reachable") {
+          throw new ServerTooOldException("The server does not offer Insights");
+        }
+        return { ok: false, failure: "unreachable" };
+      },
+      refusals,
+    });
   }
 
   public async teardown(orgId: string): Promise<ServerSession | null> {

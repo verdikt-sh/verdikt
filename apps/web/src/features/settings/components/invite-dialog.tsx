@@ -19,7 +19,7 @@ import { LinkBox } from "~/features/settings/components/link-box";
 import { useIssuedLink } from "~/features/settings/hooks/use-issued-link";
 import { useConfirm } from "~/hooks/use-confirm";
 import { type MessageValues, messageOf } from "~/lib/messages";
-import { notify } from "~/lib/notify";
+import { notifyFailure } from "~/lib/notify";
 
 type InviteDialogProps = {
   orgId: string;
@@ -53,7 +53,7 @@ export function InviteDialog({
     keep();
     navigator.clipboard.writeText(link.url).then(onCopied, () => {
       release();
-      notify("ACCESS_LINK.NOT_COPIED");
+      notifyFailure(null, "ACCESS_LINK.NOT_COPIED");
     });
   };
   useConfirm(copy, link !== null);

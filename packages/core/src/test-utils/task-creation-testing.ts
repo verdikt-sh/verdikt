@@ -350,6 +350,7 @@ export function firstSessionOf(
 }
 
 export interface TaskInRepoInput {
+  prompt?: string;
   taskId: string;
   root: string;
   originUrl: string;
@@ -358,13 +359,19 @@ export interface TaskInRepoInput {
 
 export async function createTaskInRepo(
   bed: TaskCreationBed,
-  { taskId, root, originUrl, orgId = null }: TaskInRepoInput,
+  {
+    taskId,
+    root,
+    originUrl,
+    orgId = null,
+    prompt = "Fix the login",
+  }: TaskInRepoInput,
 ): Promise<void> {
   const repo = await bed.addRepo({ root, originUrl });
   await bed.commands.execute(
     new CreateTaskCommand({
       id: taskId,
-      prompt: "Fix the login",
+      prompt,
       repoId: repo.id,
       orgId,
       session: firstSessionOf(taskId),

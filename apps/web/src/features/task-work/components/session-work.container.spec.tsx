@@ -53,7 +53,10 @@ const host = vi.hoisted(() => ({
   flowRun: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
-vi.mock("~/lib/notify", () => ({ notify: host.notify }));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return { notify: host.notify, notifyFailure: failureNoticeOn(host.notify) };
+});
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");

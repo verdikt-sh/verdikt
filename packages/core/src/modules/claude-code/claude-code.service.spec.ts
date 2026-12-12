@@ -876,6 +876,10 @@ describe("ClaudeCodeService.print", () => {
     answerLanguage: "the language of the prompt",
     prompt: "Fix the login page",
     timeoutMs: 30_000,
+    queue: "title",
+    maxBytes: 4096,
+    isolated: false,
+    signal: null,
   };
 
   it("asks the installation it finds and answers what it printed", async () => {

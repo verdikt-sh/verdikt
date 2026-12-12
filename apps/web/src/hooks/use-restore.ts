@@ -14,7 +14,7 @@ import {
   useTaskRestoring,
 } from "~/api/task.mutations";
 import { invalidatePresence, restoreRunQuery } from "~/lib/host-queries";
-import { notify, notifySaveRefused } from "~/lib/notify";
+import { notify, notifySaveRefused, notifyFailure } from "~/lib/notify";
 import { restoreStepLabel } from "~/lib/restore-steps";
 
 export type RestoreTarget =
@@ -72,7 +72,7 @@ function useRestoreOneSession(): (target: SessionTarget) => void {
           notify("SESSION.TASK_ARCHIVED");
           return;
         }
-        notifySaveRefused();
+        notifySaveRefused(error);
       },
     );
   };
@@ -101,7 +101,10 @@ export function useRestore(): (target: RestoreTarget) => void {
       notify("TASK.RESTORED", { path: shown ?? "" });
     }
     if (outcome === "failed" && step !== null && !isShown(taskId)) {
-      notify("TASK.RESTORE_INCOMPLETE", { step: restoreStepLabel(step) });
+      notifyFailure(null, {
+        code: "TASK.RESTORE_INCOMPLETE",
+        values: { step: restoreStepLabel(step) },
+      });
     }
     await invalidatePresence(queryClient, taskId);
   };
@@ -136,8 +139,8 @@ export function useRestore(): (target: RestoreTarget) => void {
               }));
           await settle(taskId);
         },
-        () => {
-          notifySaveRefused();
+        (error: unknown) => {
+          notifySaveRefused(error);
         },
       )
       .catch((error: unknown) => {

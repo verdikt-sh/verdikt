@@ -4,6 +4,7 @@ import type { ArchiveService } from "@repo/core/modules/archive/archive.service"
 import type { DocumentService } from "@repo/core/modules/document/document.service";
 import type { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { InsightsService } from "@repo/core/modules/insights/insights.service";
+import type { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
@@ -132,6 +133,7 @@ import {
 import { notificationRouter } from "@repo/host/rpc/notification.router";
 import { organisationPluginRouter } from "@repo/host/rpc/organisation-plugin.router";
 import { preferenceRouter } from "@repo/host/rpc/preference.router";
+import { problemReportRouter } from "@repo/host/rpc/problem-report.router";
 import { sessionRouter } from "@repo/host/rpc/session.router";
 import { skillRouter } from "@repo/host/rpc/skill.router";
 import { syncRouter } from "@repo/host/rpc/sync.router";
@@ -151,6 +153,7 @@ export type HostContext = {
   insights: InsightsService;
   team: TeamService;
   flows: FlowService;
+  problemReports: ProblemReportService;
 };
 
 const os = implement(hostContract).$context<HostContext>();
@@ -470,6 +473,7 @@ export const hostRouter = os.router({
   organisationPlugin: organisationPluginRouter,
   team: teamRouter,
   taskPanel: taskPanelRouter,
+  problemReport: problemReportRouter,
 });
 
 export type HostRouter = typeof hostRouter;

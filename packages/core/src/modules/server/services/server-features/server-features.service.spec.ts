@@ -78,6 +78,16 @@ describe("ServerFeaturesService, through ServerService", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
+  it("knows the release of a connected server, and forgets it on disconnect", async () => {
+    expect(booted.service.releaseOf(ORG)).toBeNull();
+
+    await booted.service.connect(CONNECT_INPUT);
+    expect(booted.service.releaseOf(ORG)).toBe(SERVER_SCRIPT.release);
+
+    await booted.service.disconnect(ORG);
+    expect(booted.service.releaseOf(ORG)).toBeNull();
+  });
+
   it("offers a feature the server named when connecting, at once, and forgets it on disconnect", async () => {
     expect(booted.service.offers(ORG, CONVERSATIONS_FEATURE)).toBe(false);
 

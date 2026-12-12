@@ -8,6 +8,7 @@ import { notificationContract } from "./notification.contract.js";
 import { openInContract } from "./open-in.contract.js";
 import { organisationPluginContract } from "./organisation-plugin.contract.js";
 import { preferenceContract } from "./preference.contract.js";
+import { problemReportContract } from "./problem-report.contract.js";
 import { releaseContract } from "./release.contract.js";
 import { repoContract } from "./repo.contract.js";
 import { scriptContract } from "./script.contract.js";
@@ -44,6 +45,7 @@ export const hostContract = {
   team: teamContract,
   notification: notificationContract,
   taskPanel: taskPanelContract,
+  problemReport: problemReportContract,
 };
 
 export type HostContract = typeof hostContract;
@@ -232,6 +234,7 @@ export {
   preferenceContract,
   preferenceDoneSchema,
   preferencesSchema,
+  reportWriterSchema,
   setPreferenceInputSchema,
   themeSchema,
   type Effort,
@@ -240,6 +243,7 @@ export {
   type PermissionMode,
   type PreferenceDone,
   type Preferences,
+  type ReportWriter,
   type SetPreferenceInput,
   type Theme,
 } from "./preference.contract.js";
@@ -443,6 +447,8 @@ export {
 } from "./export.contract.js";
 
 export * from "./comment.contract.js";
+
+export * from "./problem-report.contract.js";
 
 export type * from "./flow.contract.js";
 export type * from "./insights.contract.js";

@@ -30,6 +30,7 @@ import {
   openInQuery,
   taskListQuery,
 } from "~/lib/host-queries";
+import { onPageAsk } from "~/lib/problem-report-ask";
 import type { Place } from "~/lib/recent-places";
 
 const host = vi.hoisted(() => ({
@@ -56,10 +57,14 @@ vi.mock("~/lib/when-idle", () => ({
   },
 }));
 
-vi.mock("~/lib/notify", () => ({
-  notify: host.notify,
-  notifySaveRefused: vi.fn(),
-}));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return {
+    notify: host.notify,
+    notifySaveRefused: vi.fn(),
+    notifyFailure: failureNoticeOn(host.notify),
+  };
+});
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
@@ -596,6 +601,19 @@ it("opens the task chosen on Enter", async () => {
   });
 });
 
+it("records the command run, never what it was run on", async () => {
+  const info = vi.spyOn(console, "info").mockReturnValue();
+  const { field } = await renderMenu({ tasks: TASKS });
+  type(field, "rate limt");
+
+  fireEvent.keyDown(field, { key: "Enter" });
+
+  expect(info).toHaveBeenCalledExactlyOnceWith(
+    'verdikt:activity {"kind":"command","name":"task"}',
+  );
+  info.mockRestore();
+});
+
 it("opens the session chosen on Enter", async () => {
   const { field, pathname } = await renderMenu({ tasks: TASKS });
   type(field, "middleware");
@@ -808,7 +826,13 @@ it("offers neither New session nor the task's actions outside a task", async () 
 
 it.each([
   ["zed", ["Open in Zed"]],
-  ["sesion", ["New sessionin Rate limiting on the public API"]],
+  [
+    "sesion",
+    [
+      "New sessionin Rate limiting on the public API",
+      "Report a problem with this session…Session",
+    ],
+  ],
   ["copy brnch", ["Copy branch nameverdikt/rate-limiting"]],
 ])(
   "finds the create and action rows by their label: %s",
@@ -841,6 +865,28 @@ it("runs an action that stays, closes, and gives the focus back to what had it",
     expect(opener).toHaveFocus();
   });
   expect(pathname()).toBe("/");
+  opener.remove();
+});
+
+it("reports a problem on Enter, naming what had the focus before the menu", async () => {
+  const opener = document.createElement("textarea");
+  document.body.append(opener);
+  const asked = vi.fn();
+  const stop = onPageAsk(asked);
+  const { field } = await renderMenu({
+    tasks: TASKS,
+    onScreen: { taskId: "t1", sessionId: "s1" },
+    opener,
+  });
+  type(field, "report");
+
+  fireEvent.keyDown(field, { key: "Enter" });
+
+  expect(asked).toHaveBeenCalledExactlyOnceWith(
+    "report",
+    expect.objectContaining({ opener }),
+  );
+  stop();
   opener.remove();
 });
 

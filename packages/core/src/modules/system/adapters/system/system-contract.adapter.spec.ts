@@ -22,4 +22,13 @@ describe.each([
     expect(machine.os).not.toBe("");
     expect(machine.osVersion).not.toBe("");
   });
+
+  it("names the system owner: the home folder, the user, the name of the device and a readable operating system", async () => {
+    const owner = await create().describeOwner();
+
+    expect(owner.home).toMatch(/^\//u);
+    expect(owner.user).not.toBe("");
+    expect(owner.deviceName).not.toBe("");
+    expect(owner.osName).toMatch(/\d/u);
+  });
 });

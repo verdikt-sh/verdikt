@@ -41,9 +41,10 @@ export type MenuEffects = {
   ) => Promise<RunOutcome>;
   runRowAction: RunRowAction<Promise<RunOutcome>>;
   switchTo: (space: string | null) => Promise<RunOutcome>;
+  opener: HTMLElement | null;
 };
 
-export type RunOutcome = "navigated" | "stayed";
+export type RunOutcome = "navigated" | "stayed" | "opened";
 
 export type Label = { text: string; marks: readonly Span[] };
 

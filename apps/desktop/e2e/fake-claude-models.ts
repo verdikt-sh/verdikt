@@ -4,9 +4,12 @@ import { test } from "@playwright/test";
 import {
   CLAUDE_PRINT_ENV,
   type ClaudePrintScenario,
+  type ClaudeReportScenario,
   type ClaudeTitleScenario,
   type ProbeStart,
   probeStartsIn,
+  type ReportStart,
+  reportStartsIn,
   type TitleStart,
   titleStartsIn,
 } from "@repo/host/test/claude-print";
@@ -40,8 +43,8 @@ export function probeStarts(): ProbeStart[] {
   return probeStartsIn(probeStateFile());
 }
 
-export function fakeClaudeTitles(
-  scenario: ClaudeTitleScenario,
+export function fakeClaudePrints(
+  scenario: ClaudeTitleScenario | ClaudeReportScenario,
 ): Record<string, string> {
   writeFileSync(scenarioFile(), JSON.stringify(scenario));
   return {
@@ -53,4 +56,8 @@ export function fakeClaudeTitles(
 
 export function titleStarts(): TitleStart[] {
   return titleStartsIn(probeStateFile());
+}
+
+export function reportStarts(): ReportStart[] {
+  return reportStartsIn(probeStateFile());
 }

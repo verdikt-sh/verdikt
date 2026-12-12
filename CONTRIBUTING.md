@@ -14,7 +14,7 @@ Every change starts as an issue, so that nobody spends time on a pull request th
 
 The form you pick proposes the issue's type: Bug, Feature or Task for the Other form. An issue opened from the `gh` CLI or the API skips the forms, so propose its type with a line of its own in the body, `/type bug`, `/type feature` or `/type task`; without one, the bot reads the form's headings if the body follows one.
 
-Write the issue yourself, in your own words. An issue a person wrote, with what they saw and what they need, is worth more to us than a long generated one, and the forms ask you to confirm it.
+Write the issue yourself, in your own words. An issue a person wrote, with what they saw and what they need, is worth more to us than a long generated one, and the forms ask you to confirm it. The exception is an issue sent with **Report a problem** in the app: it holds your words and parts Verdikt adds, each marked as such, and you review the whole text before it is sent.
 
 ## Triage
 

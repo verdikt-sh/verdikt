@@ -20,6 +20,7 @@ export type LoadOwnerKind =
   | "git"
   | "worktree-files"
   | "account-name"
+  | "problem-report"
   | "load";
 
 export interface LoadOwnedProcesses {
@@ -83,6 +84,7 @@ const OWNER_RULE: Record<LoadOwnerKind, OwnerRule> = {
   server: "app",
   git: "app",
   "account-name": "app",
+  "problem-report": "app",
   load: "app",
 };
 

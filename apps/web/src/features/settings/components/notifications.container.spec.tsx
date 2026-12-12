@@ -25,6 +25,9 @@ const host = vi.hoisted(() => ({
     notifyComments: false,
     notifyStorage: true,
     notificationSound: true,
+    reportWriter: "claude",
+    reportPostsWithGh: true,
+    reportAttachesActions: true,
     currentOrganisation: null,
   } satisfies Preferences,
 }));

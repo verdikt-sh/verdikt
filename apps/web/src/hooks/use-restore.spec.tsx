@@ -50,10 +50,14 @@ const host = vi.hoisted(() => ({
   notifySaveRefused: vi.fn<() => void>(),
 }));
 
-vi.mock("~/lib/notify", () => ({
-  notify: host.notify,
-  notifySaveRefused: host.notifySaveRefused,
-}));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return {
+    notify: host.notify,
+    notifySaveRefused: host.notifySaveRefused,
+    notifyFailure: failureNoticeOn(host.notify),
+  };
+});
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
@@ -620,7 +624,7 @@ describe("restoring a session", () => {
     restore(SESSION_TARGET);
 
     await vi.waitFor(() => {
-      expect(host.notifySaveRefused).toHaveBeenCalledWith();
+      expect(host.notifySaveRefused).toHaveBeenCalledOnce();
     });
     expect(router.state.location.pathname).toBe("/archived");
     expect(

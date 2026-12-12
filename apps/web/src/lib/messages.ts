@@ -80,13 +80,24 @@ const FLOW_MESSAGES = {
   },
 } as const;
 
+type DiagnosticsCode = "DIAGNOSTICS.COPIED" | "DIAGNOSTICS.NOT_COPIED";
+
+const DIAGNOSTICS_MESSAGES = {
+  "DIAGNOSTICS.COPIED": { text: "Diagnostics copied" },
+  "DIAGNOSTICS.NOT_COPIED": {
+    text: "Couldn't copy the diagnostics",
+    detail: "Try again in a moment.",
+  },
+} as const;
+
 export type MessageCode =
   | ExceptionCode
   | PageCode
   | PickedUpCode
   | FlowCode
   | StorageCode
-  | InsightsCode;
+  | InsightsCode
+  | DiagnosticsCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
 
@@ -285,6 +296,18 @@ const EXCEPTION_MESSAGES = {
     detail: "Pick it up again once it is.",
   },
   "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
+  "PROBLEM_REPORT.NOT_SENT": {
+    text: "GitHub did not confirm the issue",
+    detail:
+      "It may have been created: check on GitHub before you send it again.",
+  },
+  "PROBLEM_REPORT.SEARCH_FAILED": {
+    text: "Possible duplicates could not be searched on GitHub",
+  },
+  "PROBLEM_REPORT.GH_NOT_SIGNED_IN": {
+    text: "The GitHub CLI is not signed in",
+    detail: "Run gh auth login in a terminal, or finish in the browser.",
+  },
 } as const satisfies Record<ExceptionCode, Message>;
 
 export const MESSAGES = {
@@ -293,6 +316,7 @@ export const MESSAGES = {
   ...FLOW_MESSAGES,
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,
+  ...DIAGNOSTICS_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;
 

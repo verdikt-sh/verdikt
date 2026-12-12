@@ -16,6 +16,7 @@ export interface ProcessOwner {
     | "git"
     | "worktree-files"
     | "account-name"
+    | "problem-report"
     | "load";
   id: string;
 }

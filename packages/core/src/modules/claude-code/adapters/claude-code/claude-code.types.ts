@@ -61,6 +61,10 @@ export interface PrintRequest {
   answerLanguage: string;
   prompt: string;
   timeoutMs: number;
+  queue: string;
+  maxBytes: number;
+  isolated: boolean;
+  signal: AbortSignal | null;
 }
 
 export type PrintAnswer =

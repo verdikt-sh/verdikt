@@ -13,6 +13,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
+import { fakeGhOf } from "./fake-gh.js";
 import { withApp } from "./launch-app.js";
 import { readLog, waitForLine } from "./log-files.js";
 
@@ -307,6 +308,8 @@ ${RUN_COMMAND}`,
     );
 
     expect(shellPids(at)).toEqual([]);
-    expect(readAgentEnv(at).get("PATH")).toContain(process.env.PATH);
+    const path = readAgentEnv(at).get("PATH");
+    expect(path).toContain(process.env.PATH);
+    expect(path?.split(":")[0]).toBe(fakeGhOf(at.userData).bin);
   });
 });

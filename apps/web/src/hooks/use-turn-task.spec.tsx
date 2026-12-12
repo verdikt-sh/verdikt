@@ -26,10 +26,14 @@ vi.mock("~/lib/host", async () => {
   return { orpc: createTanstackQueryUtils(client as never) };
 });
 
-vi.mock("~/lib/notify", () => ({
-  notify: host.notify,
-  notifySaveRefused: host.notifySaveRefused,
-}));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return {
+    notify: host.notify,
+    notifySaveRefused: host.notifySaveRefused,
+    notifyFailure: failureNoticeOn(host.notify),
+  };
+});
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 

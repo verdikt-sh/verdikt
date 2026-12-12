@@ -86,6 +86,7 @@
     "tsx": "catalog:",
     "turbo": "2.11.10",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "yaml": "catalog:"
   }
 }

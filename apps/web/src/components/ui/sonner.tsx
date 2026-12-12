@@ -8,8 +8,10 @@ import {
 } from "lucide-react";
 import { Toaster as Sonner, toast } from "sonner";
 
+import { Button } from "~/components/ui/button";
+
 const ICONS = {
-  success: <CircleCheck className="size-4" />,
+  success: <CircleCheck className="size-4 text-success" />,
   info: <Info className="size-4" />,
   warning: <TriangleAlert className="size-4" />,
   error: <OctagonX className="size-4 text-destructive" />,
@@ -32,7 +34,12 @@ function Toaster() {
       closeButton
       toastOptions={{
         closeButtonAriaLabel: "Dismiss",
-        classNames: { description: "text-item-detail-muted" },
+        classNames: {
+          description: "text-item-detail-muted",
+          error: "flex-wrap",
+          success: "flex-wrap",
+          content: "min-w-0 flex-1",
+        },
       }}
     />
   );
@@ -43,10 +50,17 @@ type Notice = {
   detail?: string | undefined;
   action?: string | undefined;
   id?: string | undefined;
-  error?: boolean | undefined;
+  tone?: "neutral" | "success" | "error" | undefined;
   blurOnAction?: boolean | undefined;
   onAction?: (() => void) | undefined;
+  onReport?: ((anchor: DOMRect) => void) | undefined;
 };
+
+const POSTS = {
+  neutral: toast,
+  success: toast.success,
+  error: toast.error,
+} as const;
 
 const toastIds = new Map<string, string>();
 let toastsShown = 0;
@@ -62,14 +76,61 @@ function toastIdOf(id: string): string {
   return fresh;
 }
 
+type Choice = { label: string; onClick: (button: HTMLElement) => void };
+
+function ToastChoices({
+  action,
+  report,
+  onChosen,
+}: {
+  action: Choice | null;
+  report: Choice | null;
+  onChosen: () => void;
+}) {
+  return (
+    <div className="flex basis-full gap-2 pl-5.5">
+      {action !== null && (
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={({ currentTarget }) => {
+            action.onClick(currentTarget);
+            onChosen();
+          }}
+        >
+          {action.label}
+        </Button>
+      )}
+      {report !== null && (
+        <Button
+          variant="outline-brand"
+          size="xs"
+          onClick={({ currentTarget }) => {
+            report.onClick(currentTarget);
+            onChosen();
+          }}
+        >
+          {report.label}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function rectOfToast(button: HTMLElement): DOMRect {
+  const toastElement = button.closest("[data-sonner-toast]") ?? button;
+  return toastElement.getBoundingClientRect();
+}
+
 function showNotice({
   text,
   detail,
   action,
   id,
-  error,
+  tone = "neutral",
   blurOnAction,
   onAction,
+  onReport,
 }: Notice): () => void {
   const toastId = id === undefined ? undefined : toastIdOf(id);
   const closing = (): void => {
@@ -77,24 +138,52 @@ function showNotice({
       toastIds.delete(id);
     }
   };
-  const shown = (error === true ? toast.error : toast)(text, {
+  const choice: Choice | null =
+    action === undefined || onAction === undefined
+      ? null
+      : {
+          label: action,
+          onClick: (button) => {
+            closing();
+            if (blurOnAction === true) {
+              button.blur();
+            }
+            onAction();
+          },
+        };
+  const report: Choice | null =
+    onReport === undefined
+      ? null
+      : {
+          label: "Report",
+          onClick: (button) => {
+            closing();
+            const anchor = rectOfToast(button);
+            button.blur();
+            onReport(anchor);
+          },
+        };
+  const below = report !== null || (tone === "success" && choice !== null);
+  const choices = below ? (
+    <ToastChoices
+      action={choice}
+      report={report}
+      onChosen={() => toast.dismiss(shown)}
+    />
+  ) : (
+    choice && {
+      label: choice.label,
+      onClick: (event: React.MouseEvent<HTMLElement>) => {
+        choice.onClick(event.currentTarget);
+      },
+    }
+  );
+  const shown = POSTS[tone](text, {
     ...(toastId === undefined ? {} : { id: toastId }),
     description: detail,
     onAutoClose: closing,
     onDismiss: closing,
-    action:
-      action === undefined || onAction === undefined
-        ? undefined
-        : {
-            label: action,
-            onClick: (event) => {
-              closing();
-              if (blurOnAction === true) {
-                event.currentTarget.blur();
-              }
-              onAction();
-            },
-          },
+    action: choices,
   });
   return () => toast.dismiss(shown);
 }

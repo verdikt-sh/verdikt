@@ -1,5 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
-import { isAbsolute } from "node:path";
+import { randomBytes } from "node:crypto";
 
 import {
   type BeforeApplicationShutdown,
@@ -10,6 +9,7 @@ import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { hookFactsOf } from "@repo/core/modules/session/adapters/hook-receiver/hook-body.mapper";
 import {
   type FrictionArrival,
   type FrictionVerdict,
@@ -33,7 +33,6 @@ import {
   HOOK_URL_VARIABLE,
   type HookFacts,
   type SessionStatus,
-  type SkillCallFacts,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
@@ -44,57 +43,12 @@ import {
   type QueuedSession,
   SessionWriteService,
 } from "@repo/core/modules/session/services/session-write/session-write.service";
-import { z } from "zod";
 
 const TOKEN_BYTES = 32;
 
 const SUBAGENT_STOP = "SubagentStop";
 
-const WRITING_TOOLS: readonly string[] = ["Write", "Edit", "MultiEdit"];
-
-const SKILL_TOOL = "Skill";
-
-const text = z.string().nullable().catch(null);
-
-const hookBodySchema = z.object({
-  session_id: z.uuid().nullable().catch(null),
-  transcript_path: text,
-  tool_use_id: text,
-  tool_name: text,
-  tool_input: z.unknown().optional(),
-  agent_id: text,
-  notification_type: text,
-  is_interrupt: z.boolean().catch(false),
-  last_assistant_message: text,
-  prompt_id: text,
-  effort: z.object({ level: text }).nullable().catch(null),
-  expansion_type: text,
-  command_name: text,
-  command_source: text,
-  to_model: text,
-  requested_model: text,
-});
-
-const writtenFileSchema = z.object({ file_path: z.string() });
-
-const skillInputSchema = z.object({ skill: z.string() });
-
-const NO_FACTS: HookFacts = {
-  conversationId: null,
-  conversationFile: null,
-  toolUseId: null,
-  toolName: null,
-  toolInputDigest: null,
-  agentId: null,
-  notificationType: null,
-  interrupted: false,
-  writtenFile: null,
-  lastAssistantMessage: null,
-  promptId: null,
-  skillCall: null,
-  switchedModel: null,
-  effortLevel: null,
-};
+export type AnswerDiagnostics = (sessionId: string) => Promise<string>;
 
 export interface SessionHooks {
   url: string;
@@ -125,78 +79,12 @@ interface StartHooks extends HooksOwner {
   frictionsAt: Date[];
 }
 
-function writtenFileOf(
-  toolName: string | null,
-  toolInput: unknown,
-): string | null {
-  if (toolName === null || !WRITING_TOOLS.includes(toolName)) {
-    return null;
-  }
-  const input = writtenFileSchema.safeParse(toolInput);
-  return input.success && isAbsolute(input.data.file_path)
-    ? input.data.file_path
-    : null;
-}
-
-function toolSkillOf(
-  toolName: string | null,
-  toolInput: unknown,
-): string | null {
-  if (toolName !== SKILL_TOOL) {
-    return null;
-  }
-  const input = skillInputSchema.safeParse(toolInput);
-  return input.success ? input.data.skill : null;
-}
-
-function skillCallOf(
-  data: z.infer<typeof hookBodySchema>,
-): SkillCallFacts | null {
-  const skillCall = {
-    expansionType: data.expansion_type,
-    commandName: data.command_name,
-    commandSource: data.command_source,
-    toolSkill: toolSkillOf(data.tool_name, data.tool_input),
-  };
-  return Object.values(skillCall).every((value) => value === null)
-    ? null
-    : skillCall;
-}
-
-function factsOf(body: unknown): HookFacts {
-  const read = hookBodySchema.safeParse(body);
-  if (!read.success) {
-    return NO_FACTS;
-  }
-  const { data } = read;
-  return {
-    conversationId: data.session_id,
-    conversationFile: data.transcript_path,
-    toolUseId: data.tool_use_id,
-    toolName: data.tool_name,
-    toolInputDigest:
-      data.tool_input === undefined
-        ? null
-        : createHash("sha256")
-            .update(JSON.stringify(data.tool_input))
-            .digest("hex"),
-    agentId: data.agent_id,
-    notificationType: data.notification_type,
-    interrupted: data.is_interrupt,
-    writtenFile: writtenFileOf(data.tool_name, data.tool_input),
-    lastAssistantMessage: data.last_assistant_message,
-    promptId: data.prompt_id,
-    skillCall: skillCallOf(data),
-    switchedModel: data.requested_model ?? data.to_model,
-    effortLevel: data.effort?.level ?? null,
-  };
-}
-
 @Injectable()
 export class SessionHooksService implements BeforeApplicationShutdown {
   private readonly logger: LoggerPort;
   private readonly starts = new Map<string, StartHooks>();
   private readonly sessionOfToken = new Map<string, string>();
+  private answerDiagnostics: AnswerDiagnostics | null = null;
 
   public constructor(
     @Inject(HOOK_RECEIVER_PORT) private readonly receiver: HookReceiverPort,
@@ -227,6 +115,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
           this.received(report);
         },
         onFriction: (arrival) => this.reported(arrival),
+        onDiagnostics: (token) => this.diagnosticsOf(token),
       });
     } catch (error) {
       this.logger.warn("the hook receiver could not listen", { err: error });
@@ -251,6 +140,10 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     };
   }
 
+  public answerDiagnosticsWith(answer: AnswerDiagnostics): void {
+    this.answerDiagnostics = answer;
+  }
+
   public close(sessionId: string): void {
     const start = this.starts.get(sessionId) ?? null;
     if (start === null) {
@@ -264,6 +157,22 @@ export class SessionHooksService implements BeforeApplicationShutdown {
 
   public async beforeApplicationShutdown(): Promise<void> {
     await this.receiver.close();
+  }
+
+  private async diagnosticsOf(token: string): Promise<string | null> {
+    const sessionId = this.sessionOfToken.get(token) ?? null;
+    if (sessionId === null || this.answerDiagnostics === null) {
+      return null;
+    }
+    try {
+      return await this.answerDiagnostics(sessionId);
+    } catch (error) {
+      this.logger.error(
+        "the diagnostics an agent asked for could not be gathered",
+        { sessionId, err: error },
+      );
+      throw error;
+    }
   }
 
   private reported(arrival: FrictionArrival): FrictionVerdict {
@@ -309,7 +218,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       return;
     }
     const at = this.clock.now();
-    const facts = factsOf(report.body);
+    const facts = hookFactsOf(report.body);
     const fresh = report.n > start.lastN;
     if (fresh) {
       start.lastN = report.n;

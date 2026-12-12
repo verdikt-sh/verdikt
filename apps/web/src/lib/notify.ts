@@ -1,3 +1,6 @@
+import type { ReportedFailure } from "@repo/sdk";
+import { exceptionCodeOf, failedRequestOf } from "@repo/sdk/exception-codes";
+
 import type { showNotice, Toaster } from "~/components/ui/sonner";
 import {
   MESSAGES,
@@ -5,12 +8,17 @@ import {
   type MessageValues,
   messageOf,
 } from "~/lib/messages";
+import { askProblemReport } from "~/lib/problem-report-ask";
 
 type CodeWithAction = {
   [Code in MessageCode]: (typeof MESSAGES)[Code] extends { action: string }
     ? Code
     : never;
 }[MessageCode];
+
+type FailureFallback =
+  | MessageCode
+  | { code: MessageCode; values: MessageValues };
 
 type Sonner = { Toaster: typeof Toaster; showNotice: typeof showNotice };
 
@@ -41,6 +49,23 @@ export function notify(code: MessageCode, values?: MessageValues): void {
   show(({ showNotice }) => showNotice(noticeOf(code, values)));
 }
 
+export function notifyFailure(error: unknown, fallback: FailureFallback): void {
+  const { code, values } =
+    typeof fallback === "string"
+      ? { code: fallback, values: undefined }
+      : fallback;
+  const shown = exceptionCodeOf(error) ?? code;
+  const failure = failureNotice(error, shown);
+  show(({ showNotice }) =>
+    showNotice({ ...noticeOf(shown, values), ...failure }),
+  );
+}
+
+export function notifyFixedFailure(error: unknown, code: MessageCode): void {
+  const failure = failureNotice(error, exceptionCodeOf(error) ?? code);
+  show(({ showNotice }) => showNotice({ ...noticeOf(code), ...failure }));
+}
+
 export function notifyUndoable(
   code: CodeWithAction,
   { detail, onUndo }: { detail: string; onUndo: () => void },
@@ -57,14 +82,19 @@ export function notifyUndoable(
 
 export function notifyRetryable(
   code: CodeWithAction,
-  { detail, onRetry }: { detail: string; onRetry: () => void },
+  {
+    error,
+    detail,
+    onRetry,
+  }: { error: unknown; detail: string; onRetry: () => void },
 ): void {
+  const failure = failureNotice(error, exceptionCodeOf(error) ?? code);
   show(({ showNotice }) =>
     showNotice({
       ...MESSAGES[code],
+      ...failure,
       id: code,
       detail,
-      error: true,
       onAction: onRetry,
     }),
   );
@@ -72,9 +102,19 @@ export function notifyRetryable(
 
 export function notifyWithAction(
   code: CodeWithAction,
-  { values, onAction }: { values: MessageValues; onAction: () => void },
+  {
+    values,
+    success = false,
+    onAction,
+  }: { values: MessageValues; success?: boolean; onAction: () => void },
 ): void {
-  show(({ showNotice }) => showNotice({ ...noticeOf(code, values), onAction }));
+  show(({ showNotice }) =>
+    showNotice({
+      ...noticeOf(code, values),
+      tone: success ? "success" : "neutral",
+      onAction,
+    }),
+  );
 }
 
 export function notifyDismissible(code: MessageCode): () => void {
@@ -91,14 +131,38 @@ function showDismissible(post: (loaded: Sonner) => () => void): () => void {
   };
 }
 
-export function notifySaveRefused(retry?: () => void): void {
+export function notifySaveRefused(error: unknown, retry?: () => void): void {
+  const failure = failureNotice(
+    error,
+    exceptionCodeOf(error) ?? "CHANGE.NOT_SAVED",
+  );
   show(({ showNotice }) =>
     showNotice({
       ...noticeOf("CHANGE.NOT_SAVED"),
-      error: true,
+      ...failure,
       onAction: retry,
     }),
   );
+}
+
+function failureNotice(error: unknown, code: MessageCode) {
+  const request = failedRequestOf(error);
+  const failure: ReportedFailure = {
+    code,
+    requestId: request?.requestId ?? null,
+    procedure: request?.procedure ?? null,
+    at: new Date().toISOString(),
+  };
+  return {
+    tone: "error",
+    onReport: (anchor: DOMRect) => {
+      askProblemReport("report", {
+        failure,
+        anchor,
+        sessionId: request?.sessionId ?? null,
+      });
+    },
+  } as const;
 }
 
 function noticeOf(code: MessageCode, values?: MessageValues) {

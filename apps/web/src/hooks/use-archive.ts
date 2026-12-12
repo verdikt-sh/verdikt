@@ -9,7 +9,12 @@ import { useArchiveRequestActions } from "~/hooks/use-archive-request";
 import { sessionRestoreTarget, useRestore } from "~/hooks/use-restore";
 import { taskListQuery } from "~/lib/host-queries";
 import { type Message, messageOf } from "~/lib/messages";
-import { notify, notifyRetryable, notifyUndoable } from "~/lib/notify";
+import {
+  notifyRetryable,
+  notifyUndoable,
+  notifyFailure,
+  notifyFixedFailure,
+} from "~/lib/notify";
 import type { RowTarget } from "~/lib/row-actions";
 import { firstInSidebar } from "~/lib/sidebar-sections";
 
@@ -83,6 +88,7 @@ export function useArchive(): (target: RowTarget) => void {
       .catch((error: unknown) => {
         dismiss();
         notifyRetryable("SESSION.NOT_ARCHIVED", {
+          error,
           detail: reasonOf(
             error,
             messageOf("SESSION.NOT_ARCHIVED", { title: session.title }).detail,
@@ -124,12 +130,13 @@ export function useArchive(): (target: RowTarget) => void {
             taskId: task.id,
           });
           if (outcome === "failed") {
-            notify("TASK.ARCHIVE_INCOMPLETE");
+            notifyFailure(null, "TASK.ARCHIVE_INCOMPLETE");
           }
         },
         (error: unknown) => {
           dismiss();
           notifyRetryable("TASK.NOT_ARCHIVED", {
+            error,
             detail: reasonOf(
               error,
               messageOf("TASK.NOT_ARCHIVED", { title: task.title }).detail,
@@ -140,8 +147,8 @@ export function useArchive(): (target: RowTarget) => void {
           });
         },
       )
-      .catch(() => {
-        notify("TASK.ARCHIVE_INCOMPLETE");
+      .catch((error: unknown) => {
+        notifyFixedFailure(error, "TASK.ARCHIVE_INCOMPLETE");
       })
       .finally(() => {
         end(task.id);

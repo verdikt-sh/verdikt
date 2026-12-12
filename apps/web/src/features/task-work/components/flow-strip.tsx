@@ -11,7 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { notify } from "~/lib/notify";
+import { notifyFailure } from "~/lib/notify";
 
 const ARGS_SHOWN = 40;
 
@@ -79,7 +79,7 @@ export function FlowStrip({
             { sessionId, fromStep: run.stepIndex },
             {
               onError: () => {
-                notify("FLOW.STEP_NOT_STARTED");
+                notifyFailure(null, "FLOW.STEP_NOT_STARTED");
               },
             },
           );

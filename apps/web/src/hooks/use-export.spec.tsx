@@ -17,10 +17,14 @@ const host = vi.hoisted(() => ({
   notifyWithAction: vi.fn<(code: string, options: unknown) => void>(),
 }));
 
-vi.mock("~/lib/notify", () => ({
-  notify: host.notify,
-  notifyWithAction: host.notifyWithAction,
-}));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return {
+    notify: host.notify,
+    notifyWithAction: host.notifyWithAction,
+    notifyFailure: failureNoticeOn(host.notify),
+  };
+});
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");

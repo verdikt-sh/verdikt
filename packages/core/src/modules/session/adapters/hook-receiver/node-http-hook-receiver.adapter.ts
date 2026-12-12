@@ -18,6 +18,7 @@ const BEARER = /^Bearer (\S+)$/u;
 const JSON_TYPE = /^application\/json\s*(?:;.*)?$/iu;
 const TEXT_TYPE = /^text\/plain\s*(?:;.*)?$/iu;
 const FRICTION_PATH = "/friction";
+const DIAGNOSTICS_PATH = "/diagnostics";
 
 const UTF8_BYTES_PER_CHARACTER_AT_MOST = 3;
 
@@ -128,6 +129,10 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       this.receiveFriction(request, response);
       return;
     }
+    if (request.url === DIAGNOSTICS_PATH) {
+      void this.receiveDiagnostics(request, response);
+      return;
+    }
     const arrival = this.arrivalOf(request);
     if (typeof arrival === "number") {
       response.writeHead(arrival, { "content-length": "0" }).end();
@@ -196,6 +201,32 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
         })
         .end(verdict.refusal);
     });
+  }
+
+  private async receiveDiagnostics(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> {
+    const token = this.admittedOf(request, TEXT_TYPE);
+    request.resume();
+    if (typeof token === "number") {
+      response.writeHead(token, { "content-length": "0" }).end();
+      return;
+    }
+    let text: string | null;
+    try {
+      text = (await this.handlers?.onDiagnostics(token)) ?? null;
+    } catch {
+      response.writeHead(500, { "content-length": "0" }).end();
+      return;
+    }
+    if (text === null) {
+      response.writeHead(403, { "content-length": "0" }).end();
+      return;
+    }
+    response
+      .writeHead(200, { "content-type": "text/plain; charset=utf-8" })
+      .end(text);
   }
 
   private arrivalOf(request: IncomingMessage): Arrival | number {

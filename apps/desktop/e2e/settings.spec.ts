@@ -10,6 +10,7 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { cleanCreatedTasks, goBackTo, openTaskShell } from "./created-task.js";
 import { fakeShellEnv, installFakeClaude } from "./fake-claude.js";
+import { fakeGhOf } from "./fake-gh.js";
 import { type KeyEvent, sendKeys, shortcut } from "./key-events.js";
 import { MACOS_TAG, withApp } from "./launch-app.js";
 import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
@@ -26,6 +27,7 @@ const SECTIONS = [
   { name: "Default editor", path: "editor" },
   { name: "Shortcuts", path: "shortcuts" },
   { name: "Notifications", path: "notifications" },
+  { name: "Reports", path: "reports" },
   { name: "Scripts", path: "scripts" },
   { name: "Claude Code", path: "claude-code" },
   { name: "Text given to agents", path: "agents" },
@@ -201,6 +203,59 @@ test("Notifications starts with every kind and the sound on, and keeps a switche
     await expect(
       page.getByRole("switch", { name: "A session needs you" }),
     ).toBeChecked();
+  });
+});
+
+test("Reports decides who writes a report, where it goes and what it carries", async () => {
+  const userData = test.info().outputPath("user-data");
+  fakeGhOf(userData).answer("signed-in");
+  await withApp(userData, async (app) => {
+    const page = await openApp(app);
+    await openSettings(app, page, "organization");
+    await page
+      .getByRole("navigation", { name: "Settings" })
+      .getByRole("link", { name: "Reports" })
+      .click();
+    const writer = page.getByRole("combobox", { name: "Who writes the issue" });
+    const posts = page.getByRole("switch", {
+      name: "Post with gh when signed in",
+    });
+    const actions = page.getByRole("switch", { name: "Attach recent actions" });
+    await expect(writer).toHaveText("Claude");
+    await expect(posts).toBeChecked();
+    await expect(actions).toBeChecked();
+    await expect(page.getByText("Always off")).toBeVisible();
+    await expectNoAccessibilityViolations(page, { electron: true });
+
+    await writer.click();
+    await page.getByRole("option", { name: "Me, as is" }).click();
+    await expect(writer).toHaveText("Me, as is");
+    await posts.click();
+    await expect(posts).not.toBeChecked();
+    await actions.click();
+    await expect(actions).not.toBeChecked();
+    await page.getByRole("link", { name: "Back to app" }).click();
+    await page
+      .getByRole("button", { name: "Report a problem", exact: true })
+      .click();
+
+    await expect(
+      page.getByRole("button", { name: "Let Claude write it" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "View", exact: true }).click();
+    const attached = page.getByRole("region", { name: "Attached diagnostics" });
+    await expect(attached).toContainText("Logs");
+    await expect(attached).not.toContainText("Recent actions");
+    await page
+      .getByRole("textbox", { name: "What happened?" })
+      .fill("It is empty.");
+    await page.getByRole("button", { name: "Review", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: /^Open in the browser/u }),
+    ).toBeEnabled();
+    await expect(
+      page.getByRole("button", { name: /^Create issue/u }),
+    ).toHaveCount(0);
   });
 });
 

@@ -63,4 +63,11 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
     }
     return this.handlers.onFriction(arrival);
   }
+
+  public async askDiagnostics(token: string): Promise<string | null> {
+    if (!this.numbers.has(token) || this.handlers === null) {
+      return null;
+    }
+    return this.handlers.onDiagnostics(token);
+  }
 }

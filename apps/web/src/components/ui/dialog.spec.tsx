@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { expect, it, vi } from "vitest";
 
@@ -134,4 +134,33 @@ it("keeps the blurred veil on a script dialog", () => {
     "supports-backdrop-filter:backdrop-blur-xs",
   );
   expect(veil).not.toHaveClass("bg-overlay-strong");
+});
+
+it.each([
+  ["a toast", { "data-sonner-toaster": "" }, 0],
+  ["a popover a toast opened", { "data-slot": "popover-content" }, 0],
+  ["anything else", {}, 1],
+])("takes a click on %s for what it is", async (_, attributes, closes) => {
+  const onOpenChange = vi.fn();
+  render(
+    <>
+      <div {...attributes}>
+        <button type="button">Over the dialog</button>
+      </div>
+      <Dialog open onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogTitle>Invite</DialogTitle>
+          <DialogDescription>Share the link.</DialogDescription>
+        </DialogContent>
+      </Dialog>
+    </>,
+  );
+  await new Promise((listening) => {
+    setTimeout(listening, 0);
+  });
+  const outside = screen.getByText("Over the dialog");
+  fireEvent.pointerDown(outside);
+  fireEvent.click(outside);
+
+  expect(onOpenChange).toHaveBeenCalledTimes(closes);
 });

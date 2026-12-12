@@ -8,7 +8,9 @@ import {
   AGENT_PLUGIN_NAME,
   type AgentPluginFile,
   type AgentPluginPlace,
+  REPORT_ISSUE_SKILL_PATH,
 } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
+import { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/agent-skill.catalog";
 
 export class AgentPluginFilesMapper {
   public filesOf({ folder, executable }: AgentPluginPlace): AgentPluginFile[] {
@@ -19,7 +21,7 @@ export class AgentPluginFilesMapper {
           {
             name: AGENT_PLUGIN_NAME,
             description:
-              "The verdikt command, for an agent that runs in a Verdikt session.",
+              "The verdikt command and the skill that reports an issue of Verdikt, for an agent that runs in a Verdikt session.",
           },
           null,
           2,
@@ -37,6 +39,11 @@ export class AgentPluginFilesMapper {
       {
         path: AGENT_COMMAND_SCRIPT_PATH,
         content: AGENT_COMMAND_SCRIPT,
+        mode: 0o644,
+      },
+      {
+        path: REPORT_ISSUE_SKILL_PATH,
+        content: REPORT_ISSUE_SKILL,
         mode: 0o644,
       },
     ];

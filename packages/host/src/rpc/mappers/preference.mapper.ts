@@ -27,6 +27,9 @@ export function toPreferences(
     notifyComments: preferences.notifyComments,
     notifyStorage: preferences.notifyStorage,
     notificationSound: preferences.notificationSound,
+    reportWriter: preferences.reportWriter,
+    reportPostsWithGh: preferences.reportPostsWithGh,
+    reportAttachesActions: preferences.reportAttachesActions,
     currentOrganisation: preferences.currentOrganisation,
   };
 }

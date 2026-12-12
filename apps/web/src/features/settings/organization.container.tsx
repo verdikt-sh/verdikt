@@ -43,7 +43,7 @@ import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
 import { theirDevices } from "~/lib/device-count";
 import { deviceName } from "~/lib/device-name";
-import { notify } from "~/lib/notify";
+import { notify, notifyFailure } from "~/lib/notify";
 
 type OpenDialog =
   | { kind: "invite"; opener: HTMLElement | null }
@@ -69,7 +69,10 @@ function AccountName({ orgId, name, host }: AccountNameProps) {
           {
             onError: (error) => {
               setRefusals((count) => count + 1);
-              notify(exceptionCodeOf(error) ?? "UNEXPECTED", { server: host });
+              notifyFailure(error, {
+                code: "UNEXPECTED",
+                values: { server: host },
+              });
             },
           },
         );
@@ -89,7 +92,7 @@ function Disconnecting({ orgId, organisation }: DisconnectingProps) {
       },
       (error: unknown) => {
         setAsking(false);
-        notify(exceptionCodeOf(error) ?? "UNEXPECTED");
+        notifyFailure(error, "UNEXPECTED");
       },
     );
   };
@@ -166,11 +169,13 @@ export function OrganizationContainer({
             notify("DEVICE.SIGNED_OUT", { device: deviceName(device) });
           },
           onError: (error) => {
-            const code = exceptionCodeOf(error) ?? "UNEXPECTED";
-            if (code !== "SERVER.SESSION_ENDED") {
-              notify(code, {
-                server: connection.server.host,
-                device: deviceName(device),
+            if (exceptionCodeOf(error) !== "SERVER.SESSION_ENDED") {
+              notifyFailure(error, {
+                code: "UNEXPECTED",
+                values: {
+                  server: connection.server.host,
+                  device: deviceName(device),
+                },
               });
             }
           },
@@ -185,10 +190,10 @@ export function OrganizationContainer({
         close();
         return;
       }
-      notify(
-        exceptionCodeOf(error) ?? "UNEXPECTED",
-        memberValuesOf(connection, member),
-      );
+      notifyFailure(error, {
+        code: "UNEXPECTED",
+        values: memberValuesOf(connection, member),
+      });
     };
     const refused = (error: unknown, member?: Member): void => {
       if (refusal.settle(error, member)) {

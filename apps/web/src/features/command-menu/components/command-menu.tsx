@@ -39,6 +39,7 @@ import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useShownSpace, useShowSpace } from "~/hooks/use-current-organisation";
 import { useDocumentCopy } from "~/hooks/use-document-copy";
 import { useRunRowAction } from "~/hooks/use-row-actions";
+import { trackCommand } from "~/lib/activity";
 import { type DocLink, type DocLinkTarget, parseDocUrl } from "~/lib/doc-link";
 import { readsInsights } from "~/lib/insights-access";
 import { describeMenu } from "~/lib/open-in-menu";
@@ -190,7 +191,8 @@ export function CommandMenu({
     onSearch,
     onFieldFocus,
     onChoose: (item: MenuItem) => {
-      chosen.current = item.run({ go, runRowAction, switchTo });
+      trackCommand(item.id);
+      chosen.current = item.run({ go, runRowAction, switchTo, opener });
       onOpenChange(false);
     },
   };

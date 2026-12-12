@@ -86,9 +86,12 @@ export function fakeHostClient(overrides: FakeHostOverrides = {}): HostClient {
       if (typeof procedure !== "function") {
         return pending(signal);
       }
-      const output: unknown = await Reflect.apply(procedure, undefined, [
-        input,
-      ]);
+      const watches = path.at(-1)?.startsWith("watch") === true;
+      const output: unknown = await Reflect.apply(
+        procedure,
+        undefined,
+        watches ? [input, { signal }] : [input],
+      );
       return path.join(".") === "server.get"
         ? withShown(overrides, output)
         : output;
@@ -111,6 +114,7 @@ export function fakeHost(
     restartHost: () => undefined,
     onShortcut: () => unsubscribe,
     onAppLink: () => unsubscribe,
+    onProblemReportAsk: () => unsubscribe,
     onNotification: () => unsubscribe,
     onQuitRequest: () => unsubscribe,
     answerQuit: () => undefined,

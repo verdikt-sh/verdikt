@@ -3,6 +3,7 @@ import type {
   FirstLaunch,
   Model,
   PermissionMode,
+  ReportWriter,
   Theme,
 } from "@repo/core/modules/preference/domain/preference/preference.catalog";
 
@@ -19,5 +20,8 @@ export interface GetPreferencesResponseDto {
   notifyComments: boolean;
   notifyStorage: boolean;
   notificationSound: boolean;
+  reportWriter: ReportWriter;
+  reportPostsWithGh: boolean;
+  reportAttachesActions: boolean;
   currentOrganisation: string | null;
 }

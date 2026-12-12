@@ -22,6 +22,8 @@ export const permissionModeSchema = z.enum([
   "full-access",
 ]);
 
+export const reportWriterSchema = z.enum(["claude", "as-is"]);
+
 export const preferencesSchema = z.strictObject({
   theme: themeSchema,
   firstLaunch: firstLaunchSchema,
@@ -35,6 +37,9 @@ export const preferencesSchema = z.strictObject({
   notifyComments: z.boolean(),
   notifyStorage: z.boolean(),
   notificationSound: z.boolean(),
+  reportWriter: reportWriterSchema,
+  reportPostsWithGh: z.boolean(),
+  reportAttachesActions: z.boolean(),
   currentOrganisation: z.uuid().nullable(),
 });
 
@@ -51,6 +56,9 @@ export const setPreferenceInputSchema = z.discriminatedUnion("name", [
   z.object({ name: z.literal("notifyComments"), value: z.boolean() }),
   z.object({ name: z.literal("notifyStorage"), value: z.boolean() }),
   z.object({ name: z.literal("notificationSound"), value: z.boolean() }),
+  z.object({ name: z.literal("reportWriter"), value: reportWriterSchema }),
+  z.object({ name: z.literal("reportPostsWithGh"), value: z.boolean() }),
+  z.object({ name: z.literal("reportAttachesActions"), value: z.boolean() }),
   z.object({
     name: z.literal("currentOrganisation"),
     value: z.uuid().nullable(),
@@ -69,6 +77,7 @@ export type FirstLaunch = z.infer<typeof firstLaunchSchema>;
 export type Model = z.infer<typeof modelSchema>;
 export type Effort = z.infer<typeof effortSchema>;
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
+export type ReportWriter = z.infer<typeof reportWriterSchema>;
 export type Preferences = z.infer<typeof preferencesSchema>;
 export type SetPreferenceInput = z.infer<typeof setPreferenceInputSchema>;
 export type PreferenceDone = z.infer<typeof preferenceDoneSchema>;
