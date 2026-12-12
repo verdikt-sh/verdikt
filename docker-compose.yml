@@ -38,7 +38,7 @@ services:
     volumes:
       - blob-data:/var/lib/verdikt/blobs
     ports:
-      - "${PORT:-3000}:3000"
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}${PORT:-3000}:3000"
 
 volumes:
   postgres-data:
