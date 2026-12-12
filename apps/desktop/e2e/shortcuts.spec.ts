@@ -351,6 +351,12 @@ const ACTED_ON_IN_THE_READER = [
   "copy-path",
   "close-tab",
   "show-file-full-page",
+  "open-file",
+  "reopen-tab",
+  "next-tab",
+  "previous-tab",
+  "go-to-tab",
+  "switch-view",
 ] as const satisfies readonly ShortcutId[];
 
 const ACTED_ON_IN_THE_TERMINAL = [
@@ -504,6 +510,12 @@ test("every fixed shortcut outside the reader does its action", async () => {
     "copy-contents",
     "copy-path",
     "close-tab",
+    "open-file",
+    "reopen-tab",
+    "next-tab",
+    "previous-tab",
+    "go-to-tab",
+    "switch-view",
     "copy-in-terminal",
     "paste-in-terminal",
   ]);

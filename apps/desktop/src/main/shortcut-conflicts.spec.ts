@@ -32,12 +32,17 @@ type PlatformCase = {
   systemChords: readonly Press[];
   terminalChords: readonly Press[];
   mainBinding: { meta: boolean; ctrl: boolean };
+  controlShortcuts: readonly ShortcutId[];
 };
 
 const DIGIT_CODES = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => `Digit${digit}`);
 
 function command(key: string, code: string): Press {
   return { key, code, with: ["meta"] };
+}
+
+function shiftCommand(key: string, code: string): Press {
+  return { key, code, with: ["meta", "shift"] };
 }
 
 function digits(keys: readonly string[]): Press[] {
@@ -65,6 +70,15 @@ const US: Layout = {
     "copy-contents": [{ key: "C", code: "KeyC", with: ["meta", "shift"] }],
     "copy-path": [{ key: "ç", code: "KeyC", with: ["meta", "alt"] }],
     "close-tab": [command("w", "KeyW")],
+    "open-file": [command("t", "KeyT"), command("p", "KeyP")],
+    "reopen-tab": [shiftCommand("T", "KeyT")],
+    "next-tab": [control("Tab", "Tab"), shiftCommand("}", "BracketRight")],
+    "previous-tab": [
+      controlShift("Tab", "Tab"),
+      shiftCommand("{", "BracketLeft"),
+    ],
+    "go-to-tab": controlDigits(["1", "2", "3", "4", "5", "6", "7", "8", "9"]),
+    "switch-view": [{ key: "Dead", code: "KeyU", with: ["meta", "alt"] }],
     close: [{ key: "Escape", code: "Escape", with: [] }],
     confirm: [command("Enter", "Enter")],
     "copy-in-terminal": [],
@@ -84,6 +98,12 @@ const AZERTY: Layout = {
     back: [command("^", "BracketLeft")],
     forward: [command("$", "BracketRight")],
     "close-tab": [command("w", "KeyZ")],
+    "next-tab": [control("Tab", "Tab"), shiftCommand("*", "BracketRight")],
+    "previous-tab": [
+      controlShift("Tab", "Tab"),
+      shiftCommand("¨", "BracketLeft"),
+    ],
+    "go-to-tab": controlDigits(["&", "é", '"', "'", "(", "§", "è", "!", "ç"]),
   },
 };
 
@@ -112,6 +132,15 @@ const RUSSIAN: Layout = {
     "copy-contents": [{ key: "С", code: "KeyC", with: ["meta", "shift"] }],
     "copy-path": [{ key: "≈", code: "KeyC", with: ["meta", "alt"] }],
     "close-tab": [command("ц", "KeyW")],
+    "open-file": [command("е", "KeyT"), command("з", "KeyP")],
+    "reopen-tab": [shiftCommand("Е", "KeyT")],
+    "next-tab": [control("Tab", "Tab"), shiftCommand("Ъ", "BracketRight")],
+    "previous-tab": [
+      controlShift("Tab", "Tab"),
+      shiftCommand("Х", "BracketLeft"),
+    ],
+    "go-to-tab": controlDigits(["1", "2", "3", "4", "5", "6", "7", "8", "9"]),
+    "switch-view": [{ key: "г", code: "KeyU", with: ["meta", "alt"] }],
     close: US.presses.close,
     confirm: US.presses.confirm,
     "copy-in-terminal": [],
@@ -133,6 +162,11 @@ const GERMAN: Layout = {
     ...US.presses,
     back: [command("ü", "BracketLeft")],
     forward: [],
+    "next-tab": [control("Tab", "Tab"), shiftCommand("*", "BracketRight")],
+    "previous-tab": [
+      controlShift("Tab", "Tab"),
+      shiftCommand("Ü", "BracketLeft"),
+    ],
   },
   yields: { forward: [GERMAN_PLUS] },
 };
@@ -261,8 +295,16 @@ function controlShift(key: string, code: string): Press {
   return { key, code, with: ["control", "shift"] };
 }
 
-function linuxDigits(keys: readonly string[]): Press[] {
+function controlDigits(keys: readonly string[]): Press[] {
   return DIGIT_CODES.map((code, index) => control(keys[index] ?? "", code));
+}
+
+function altDigits(keys: readonly string[]): Press[] {
+  return DIGIT_CODES.map((code, index) => ({
+    key: keys[index] ?? "",
+    code,
+    with: ["control", "alt"],
+  }));
 }
 
 const LINUX_US: Layout = {
@@ -279,7 +321,7 @@ const LINUX_US: Layout = {
     "open-in-finder": [{ key: "o", code: "KeyO", with: ["control", "alt"] }],
     "show-file-full-page": [controlShift("Enter", "Enter")],
     settings: [control(",", "Comma")],
-    "go-to-task": linuxDigits(["1", "2", "3", "4", "5", "6", "7", "8", "9"]),
+    "go-to-task": controlDigits(["1", "2", "3", "4", "5", "6", "7", "8", "9"]),
     back: [controlShift("{", "BracketLeft")],
     forward: [controlShift("}", "BracketRight")],
     find: [controlShift("F", "KeyF")],
@@ -288,6 +330,14 @@ const LINUX_US: Layout = {
     ],
     "copy-path": [{ key: "c", code: "KeyC", with: ["control", "alt"] }],
     "close-tab": [controlShift("W", "KeyW")],
+    "open-file": [controlShift("T", "KeyT"), controlShift("P", "KeyP")],
+    "reopen-tab": [
+      { key: "T", code: "KeyT", with: ["control", "alt", "shift"] },
+    ],
+    "next-tab": [control("Tab", "Tab")],
+    "previous-tab": [controlShift("Tab", "Tab")],
+    "go-to-tab": altDigits(["1", "2", "3", "4", "5", "6", "7", "8", "9"]),
+    "switch-view": [{ key: "u", code: "KeyU", with: ["control", "alt"] }],
     close: [{ key: "Escape", code: "Escape", with: [] }],
     confirm: [control("Enter", "Enter")],
     "copy-in-terminal": [controlShift("C", "KeyC")],
@@ -302,10 +352,11 @@ const LINUX_AZERTY: Layout = {
   presses: {
     ...LINUX_US.presses,
     settings: [control(",", "KeyM")],
-    "go-to-task": linuxDigits(["&", "é", '"', "'", "(", "-", "è", "_", "ç"]),
+    "go-to-task": controlDigits(["&", "é", '"', "'", "(", "-", "è", "_", "ç"]),
     back: [controlShift("¨", "BracketLeft")],
     forward: [controlShift("£", "BracketRight")],
     "close-tab": [controlShift("W", "KeyZ")],
+    "go-to-tab": altDigits(["&", "é", '"', "'", "(", "-", "è", "_", "ç"]),
   },
 };
 
@@ -331,6 +382,11 @@ const LINUX_RUSSIAN: Layout = {
     ],
     "copy-path": [{ key: "с", code: "KeyC", with: ["control", "alt"] }],
     "close-tab": [controlShift("Ц", "KeyW")],
+    "open-file": [controlShift("Е", "KeyT"), controlShift("З", "KeyP")],
+    "reopen-tab": [
+      { key: "Е", code: "KeyT", with: ["control", "alt", "shift"] },
+    ],
+    "switch-view": [{ key: "г", code: "KeyU", with: ["control", "alt"] }],
     "copy-in-terminal": [controlShift("С", "KeyC")],
     "paste-in-terminal": [controlShift("М", "KeyV")],
     "mark-unread": [{ key: "г", code: "KeyU", with: [] }],
@@ -404,6 +460,7 @@ const PLATFORM_CASES: readonly PlatformCase[] = [
     systemChords: MACOS_SYSTEM_CHORDS,
     terminalChords: TERMINAL_CHORDS,
     mainBinding: { meta: true, ctrl: false },
+    controlShortcuts: ["next-tab", "previous-tab", "go-to-tab"],
   },
   {
     platform: "linux",
@@ -414,6 +471,7 @@ const PLATFORM_CASES: readonly PlatformCase[] = [
     systemChords: GNOME_SYSTEM_CHORDS,
     terminalChords: LINUX_TERMINAL_CHORDS,
     mainBinding: { meta: false, ctrl: true },
+    controlShortcuts: [],
   },
 ];
 
@@ -505,15 +563,19 @@ describe.each(PLATFORM_CASES)(
       }
     });
 
-    it("give every shortcut the main process decides the platform's own modifier, so it never takes a key the terminal needs", () => {
-      const { meta, ctrl } = platformCase.mainBinding;
+    it("give every shortcut the main process decides the platform's own modifier, or Ctrl alone to the shortcuts named for it, so it never takes a key the terminal needs", () => {
+      const { mainBinding, controlShortcuts } = platformCase;
+      const onControl = new Set<string>(controlShortcuts);
       for (const shortcut of SHORTCUTS.filter(
         (entry) => entry.route === "main",
       )) {
+        const allowed = onControl.has(shortcut.id)
+          ? [mainBinding, { meta: false, ctrl: true }]
+          : [mainBinding];
         for (const binding of bindingsOn(shortcut, platform)) {
-          expect({ meta: binding.meta, ctrl: binding.ctrl }).toEqual({
-            meta,
-            ctrl,
+          expect(allowed).toContainEqual({
+            meta: binding.meta,
+            ctrl: binding.ctrl,
           });
         }
       }

@@ -1,9 +1,11 @@
 import { Activity, useEffect, useSyncExternalStore } from "react";
 
-import type { TabReader } from "~/features/reader/components/panel/tab-reader";
+import type {
+  TabReader,
+  TabReaderActions,
+} from "~/features/reader/components/panel/tab-reader";
 import type { DocumentDeletion } from "~/features/reader/hooks/use-document-deletion";
 import { useLiveFrames } from "~/features/reader/hooks/use-live-frames";
-import type { PanelActions } from "~/features/reader/hooks/use-panel-actions";
 import {
   shownPlace,
   type PanelState,
@@ -22,7 +24,7 @@ type TabStackProps = {
   deletion?: DocumentDeletion | undefined;
   focusOnShow: string | null;
   links: ReaderLinks;
-  actions: PanelActions;
+  actions: TabReaderActions;
 };
 
 const TAB_READER = loadedCode(

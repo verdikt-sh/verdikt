@@ -1,5 +1,6 @@
 import { CodeXml } from "lucide-react";
 
+import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import {
   SegmentedControl,
@@ -19,8 +20,8 @@ type ViewSwitchProps = {
 };
 
 const VIEWS = [
-  { view: "rendered", label: "Rendered" },
-  { view: "source", label: "Source" },
+  { view: "rendered", label: "Rendered", tooltip: "Show it rendered" },
+  { view: "source", label: "Source", tooltip: "Show its source" },
 ] as const;
 
 function CompactSwitch({
@@ -28,6 +29,8 @@ function CompactSwitch({
   onViewChange,
 }: Omit<ViewSwitchProps, "compact">) {
   const source = view === "source";
+  const other = source ? "rendered" : "source";
+  const tooltip = VIEWS.find((item) => item.view === other)?.tooltip;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -37,14 +40,14 @@ function CompactSwitch({
           aria-label="Source"
           aria-pressed={source}
           onClick={() => {
-            onViewChange(source ? "rendered" : "source");
+            onViewChange(other);
           }}
         >
           <CodeXml aria-hidden="true" />
         </Button>
       </TooltipTrigger>
       <TooltipContent>
-        {source ? "Show it rendered" : "Show its source"}
+        {tooltip} <ShortcutHint id="switch-view" />
       </TooltipContent>
     </Tooltip>
   );
@@ -55,16 +58,23 @@ export function ViewSwitch({ view, onViewChange, compact }: ViewSwitchProps) {
   return (
     <SegmentedControl size="label" aria-label="View">
       {VIEWS.map((item) => (
-        <SegmentedControlItem
-          key={item.view}
-          size="label"
-          aria-current={item.view === view ? "page" : undefined}
-          onClick={() => {
-            onViewChange(item.view);
-          }}
-        >
-          {item.label}
-        </SegmentedControlItem>
+        <Tooltip key={item.view}>
+          <TooltipTrigger asChild>
+            <SegmentedControlItem
+              size="label"
+              aria-current={item.view === view ? "page" : undefined}
+              onClick={() => {
+                onViewChange(item.view);
+              }}
+            >
+              {item.label}
+            </SegmentedControlItem>
+          </TooltipTrigger>
+          <TooltipContent>
+            {item.tooltip}{" "}
+            {item.view !== view && <ShortcutHint id="switch-view" />}
+          </TooltipContent>
+        </Tooltip>
       ))}
     </SegmentedControl>
   );

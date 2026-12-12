@@ -7,6 +7,7 @@ import {
   CommentSurfaceProvider,
   type DocumentOwner,
 } from "~/components/app-shell/comment-surface";
+import { useTabOpened } from "~/components/app-shell/tab-link";
 import { FindBar } from "~/components/find-bar";
 import { useFileContent } from "~/features/reader/api/file.queries";
 import { CodeReader } from "~/features/reader/components/code-reader";
@@ -17,6 +18,7 @@ import { DocumentMenu } from "~/features/reader/components/header/document-menu"
 import { MemberChip } from "~/features/reader/components/header/member-chip";
 import { PathButton } from "~/features/reader/components/header/path-button";
 import {
+  hasTwoViews,
   ReaderHeader,
   type ShownKind,
 } from "~/features/reader/components/header/reader-header";
@@ -63,6 +65,11 @@ import { MESSAGES } from "~/lib/messages";
 import { readerKeyOf } from "~/lib/task-panels";
 import { terminalHasFocus } from "~/lib/terminal-focus";
 
+export type TabReaderActions = Pick<
+  PanelActions,
+  "leaveOut" | "switchView" | "followAnchor" | "setView" | "clearLines"
+>;
+
 type TabReaderProps = {
   taskId: string;
   path: string;
@@ -73,7 +80,7 @@ type TabReaderProps = {
   focusOnShow: boolean;
   place: ShownPlace;
   links: ReaderLinks;
-  actions: PanelActions;
+  actions: TabReaderActions;
 };
 
 type Readable = FileContent & {
@@ -314,7 +321,7 @@ export function TabReader({
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const file = useFileContent({ taskId, path }, source);
   const missing = useMissingAtFirstRead(file, () => {
-    actions.close(path);
+    actions.leaveOut(path);
   });
   useEffect(() => {
     if (!focusOnShow) return;
@@ -334,6 +341,13 @@ export function TabReader({
   const bar = useFindBar(shown);
   useShortcut("find", () => {
     if (shown && !terminalHasFocus()) bar.show();
+  });
+  const tabOpened = useTabOpened();
+  useShortcut("switch-view", () => {
+    if (!shown || !file.data || !isReadable(file.data)) return;
+    if (!hasTwoViews(file.data.kind)) return;
+    actions.switchView();
+    tabOpened();
   });
   const closeFind = () => {
     bar.close();
@@ -365,7 +379,7 @@ export function TabReader({
         action={{
           label: "Close tab",
           onPress: () => {
-            actions.close(path);
+            actions.leaveOut(path);
           },
         }}
       />

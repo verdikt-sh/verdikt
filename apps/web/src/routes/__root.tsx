@@ -16,6 +16,7 @@ import { NotificationBannersContainer } from "~/features/notifications/notificat
 import { ServerCompatibilityContainer } from "~/features/server/server-compatibility.container";
 import { QuitConfirmContainer } from "~/features/session-status/quit-confirm.container";
 import { SessionStatusContainer } from "~/features/session-status/session-status.container";
+import { OpenFileContainer } from "~/features/shortcuts/open-file.container";
 import { ShortcutsContainer } from "~/features/shortcuts/shortcuts.container";
 import { SyncStatusContainer } from "~/features/sync/sync-status.container";
 import { StepStartContainer } from "~/features/terminal/step-start.container";
@@ -58,6 +59,7 @@ function RootLayout() {
         <HostConnectionContainer />
         <ToasterMount />
         <ShortcutsContainer />
+        <OpenFileContainer />
         <CommandMenuContainer />
         <ServerCompatibilityContainer />
         <SyncStatusContainer />

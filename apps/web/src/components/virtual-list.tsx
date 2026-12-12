@@ -1,6 +1,7 @@
 import {
   defaultRangeExtractor,
   useVirtualizer,
+  type VirtualItem,
   type Virtualizer,
 } from "@tanstack/react-virtual";
 import {
@@ -33,12 +34,18 @@ export type VirtualWindow = {
   startOfKey: (key: string) => number;
 };
 
+export type ListPosition = {
+  offset: number;
+  measured: readonly VirtualItem[];
+};
+
 export type MeasuredVirtualListHandle = {
   scrollToKey: (key: string, options: { align: "start" | "center" }) => void;
   scrollToTop: () => void;
   startOfKey: (key: string) => number;
   firstIndex: () => number;
   scrollElement: () => HTMLElement | null;
+  position: () => ListPosition;
 };
 
 type MeasuredVirtualListProps<Row> = React.ComponentPropsWithoutRef<"div"> & {
@@ -49,6 +56,7 @@ type MeasuredVirtualListProps<Row> = React.ComponentPropsWithoutRef<"div"> & {
   overscan?: number;
   paddingStart?: number;
   paddingEnd?: number;
+  openAt?: ListPosition | null;
   handle?: React.Ref<MeasuredVirtualListHandle>;
   onWindowChange?: (window: VirtualWindow) => void;
 };
@@ -237,6 +245,7 @@ export function MeasuredVirtualList<Row>({
   overscan = OVERSCAN,
   paddingStart = 0,
   paddingEnd = 0,
+  openAt = null,
   handle,
   onWindowChange,
   ...container
@@ -257,6 +266,8 @@ export function MeasuredVirtualList<Row>({
     overscan,
     paddingStart,
     paddingEnd,
+    initialOffset: openAt?.offset ?? 0,
+    initialMeasurementsCache: [...(openAt?.measured ?? [])],
     onChange: (instance, sync) => {
       if (!sync && !placeQueued.current) {
         placeQueued.current = true;
@@ -306,6 +317,10 @@ export function MeasuredVirtualList<Row>({
         );
       },
       scrollElement: () => scrollRef.current,
+      position: () => ({
+        offset: virtualizer.scrollOffset ?? 0,
+        measured: virtualizer.takeSnapshot(),
+      }),
     }),
     [virtualizer, paddingStart, rows, rowKey],
   );

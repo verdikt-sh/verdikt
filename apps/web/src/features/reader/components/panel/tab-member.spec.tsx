@@ -52,7 +52,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const PLAN = "# Plan\n\nThe window is short.\n";
 
-const close = vi.fn<(path: string) => void>();
+const leaveOut = vi.fn<(path: string) => void>();
 
 const LINKS: ReaderLinks = {
   resolvePaths: () => Promise.resolve(new Map()),
@@ -115,10 +115,8 @@ function memberTab(path = "plan.md") {
           place={{ view: "source", lines: null, at: null }}
           links={LINKS}
           actions={{
-            close,
-            move: () => undefined,
-            toggleFullPage: () => undefined,
-            showFullPage: () => undefined,
+            leaveOut,
+            switchView: () => undefined,
             setView: () => undefined,
             clearLines: () => undefined,
             followAnchor: () => undefined,
@@ -141,7 +139,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   host.readDocument.mockReset();
   host.readFile.mockReset();
-  close.mockReset();
+  leaveOut.mockReset();
 });
 
 it("reads a colleague's document from the team, says whose it is, and offers nothing to change it", async () => {
@@ -191,7 +189,7 @@ it("closes without a word the tab of a document gone from the colleague's task a
   render(memberTab());
 
   await vi.waitFor(() => {
-    expect(close).toHaveBeenCalledWith("plan.md");
+    expect(leaveOut).toHaveBeenCalledWith("plan.md");
   });
   expect(
     screen.queryByText("plan.md is not in this task"),

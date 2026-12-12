@@ -33,6 +33,7 @@ import { useFindRows } from "~/features/reader/hooks/use-find-rows";
 import { useLinkTooltip } from "~/features/reader/hooks/use-link-tooltip";
 import { useOpeningScroll } from "~/features/reader/hooks/use-opening-scroll";
 import { useReaderAtLeast } from "~/features/reader/hooks/use-reader-at-least";
+import { useReadingPosition } from "~/features/reader/hooks/use-reading-position";
 import { useThreadReveal } from "~/features/reader/hooks/use-thread-reveal";
 import type { AnchorMark } from "~/features/reader/lib/anchor/paint";
 import {
@@ -69,6 +70,7 @@ import type { AnchorCapture } from "~/lib/comment-anchor";
 import { isOutsideLink } from "~/lib/open-outside";
 
 type RenderedViewProps = {
+  id: string;
   name: string;
   fingerprint: string;
   parsed: ParsedDocument;
@@ -187,6 +189,7 @@ function linkOf(target: EventTarget | null): Element | null {
 }
 
 export function RenderedView({
+  id,
   name,
   fingerprint,
   parsed,
@@ -208,12 +211,17 @@ export function RenderedView({
 }: RenderedViewProps) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const list = useRef<MeasuredVirtualListHandle>(null);
+  const openAt = useReadingPosition(list, {
+    key: id,
+    view: "rendered",
+    fingerprint,
+  });
   const timer = useRef(0);
   const reported = useRef(initialAnchor);
   const pending = useRef(initialAnchor);
   const readAt = useRef<number | null>(null);
   const [opening] = useState(() =>
-    lines === null ? blockOf(parsed, initialAnchor) : null,
+    lines === null && openAt === null ? blockOf(parsed, initialAnchor) : null,
   );
   const [active, setActive] = useState(opening === null ? null : initialAnchor);
   const marked = useReaderAtLeast(root, MARKED_WIDTH);
@@ -246,7 +254,7 @@ export function RenderedView({
   const placedAt = placement === undefined ? null : blockKey(placement.block);
   const target = selectedOutdated ? OUTDATED_ROW_KEY : placedAt;
   useThreadReveal({ list, root, selected, target });
-  useOpeningScroll({ list, opening, firstCovered });
+  useOpeningScroll({ list, openAt, opening, firstCovered });
 
   const report = (anchor: string | null) => {
     window.clearTimeout(timer.current);
@@ -428,6 +436,7 @@ export function RenderedView({
         overscan={OVERSCAN}
         paddingStart={TOP}
         paddingEnd={BOTTOM}
+        openAt={openAt}
         handle={list}
         onWindowChange={onWindowChange}
       />

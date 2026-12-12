@@ -1,13 +1,33 @@
 import { useState } from "react";
 
+import { useTabOpened } from "~/components/app-shell/tab-link";
 import type { PanelActions } from "~/features/reader/hooks/use-panel-actions";
 import type { PanelState } from "~/features/reader/hooks/use-panel-state";
 import { useClose } from "~/hooks/use-close";
 import { useShortcut } from "~/hooks/use-shortcut";
 import { terminalHasFocus } from "~/lib/terminal-focus";
 
+const LAST_TAB = 8;
+
 function useTabKeys(state: PanelState, actions: PanelActions): void {
-  const { doc, full } = state;
+  const { tabs, doc, full } = state;
+  const tabOpened = useTabOpened();
+  useShortcut("next-tab", () => {
+    if (doc === null) return;
+    actions.showBeside(1);
+    tabOpened();
+  });
+  useShortcut("previous-tab", () => {
+    if (doc === null) return;
+    actions.showBeside(-1);
+    tabOpened();
+  });
+  useShortcut("go-to-tab", (digit) => {
+    const index = digit === LAST_TAB ? -1 : digit;
+    if (tabs.at(index) === undefined) return;
+    actions.showNumbered(index);
+    tabOpened();
+  });
   useShortcut("close-tab", () => {
     if (doc !== null && !terminalHasFocus()) actions.close(doc);
   });

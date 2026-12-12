@@ -1,4 +1,10 @@
-import type { FileRead, MemberDocument, MemberTaskView, Task } from "@repo/sdk";
+import type {
+  FileRead,
+  MemberDocument,
+  MemberTaskView,
+  ServerIncompatibility,
+  Task,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -37,32 +43,20 @@ type ReadInput = { taskId: string; path: string };
 const host = vi.hoisted(() => ({
   readDocument: vi.fn<(input: ReadInput) => Promise<FileRead>>(),
   readFile: vi.fn<(input: ReadInput) => Promise<FileRead>>(),
-  task: vi.fn<() => Promise<unknown>>(),
+  task: vi.fn<() => Promise<MemberTaskView>>(),
   watchTask: vi.fn<() => Promise<never>>(),
-  incompatibility: null as unknown,
+  incompatibility: null as ServerIncompatibility | null,
   files: {} as Record<string, string>,
 }));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const client = {
-    comment: { listUnread: () => new Promise(() => undefined) },
-    task: {
-      list: () => new Promise(() => undefined),
-      create: () => new Promise(() => undefined),
-    },
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({
     document: {
-      list: () => new Promise(() => undefined),
-      watchList: () => new Promise(() => undefined),
       readFile: (input: ReadInput) => host.readFile(input),
-      listFiles: () => new Promise(() => undefined),
-      watchFiles: () => new Promise(() => undefined),
     },
     server: { get: () => Promise.resolve(serverState()) },
-    preference: {
-      get: () => Promise.resolve({ currentOrganisation: NORTHWIND }),
-    },
-    sync: { mode: () => Promise.resolve({ mode: "organisation" }) },
+    preference: { get: () => Promise.resolve(preferencesShowing(NORTHWIND)) },
     team: {
       documentPath: () => Promise.resolve({ path: null }),
       task: () => host.task(),
@@ -71,17 +65,10 @@ vi.mock("~/lib/host", async () => {
     },
     openIn: {
       list: () => Promise.resolve({ items: [], detected: true }),
-      openFile: () => Promise.resolve({ name: "Zed" }),
+      openFile: () =>
+        Promise.resolve({ outcome: "opened", name: "Zed", shown: null }),
     },
-  };
-  return {
-    hostPlatform: "darwin",
-    documentFrameUrl: "verdikt-document://frame/",
-    onShortcut: () => () => undefined,
-    hostConnectionStatus: () => "connected",
-    onHostConnectionChange: () => () => undefined,
-    orpc: createTanstackQueryUtils(client as never),
-  };
+  });
 });
 
 const MEMBER_TASK_ID = "0190a4c0-0000-7000-8000-000000000042";
@@ -129,6 +116,12 @@ function serverState() {
           origin: "https://verdikt.northwind.dev",
           host: "verdikt.northwind.dev",
         },
+        account: {
+          email: "alex@northwind.dev",
+          name: null,
+          role: "member" as const,
+        },
+        link: "reachable" as const,
         incompatibility: host.incompatibility,
       },
     ],
@@ -216,7 +209,7 @@ function openPanel(
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [MY_TASK, PICKED_UP_TASK],
   });
-  queryClient.setQueryData(serverQuery().queryKey, serverState() as never);
+  queryClient.setQueryData(serverQuery().queryKey, serverState());
   queryClient.setQueryData(
     preferencesQuery().queryKey,
     preferencesShowing(NORTHWIND),

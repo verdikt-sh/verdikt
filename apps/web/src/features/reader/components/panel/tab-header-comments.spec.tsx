@@ -103,10 +103,8 @@ function tabOf(path: string) {
             place={{ view: "source", lines: null, at: null }}
             links={LINKS}
             actions={{
-              close: () => undefined,
-              move: () => undefined,
-              toggleFullPage: () => undefined,
-              showFullPage: () => undefined,
+              leaveOut: () => undefined,
+              switchView: () => undefined,
               setView: () => undefined,
               clearLines: () => undefined,
               followAnchor: () => undefined,

@@ -6,7 +6,7 @@ import { hostPlatform } from "~/lib/host";
 import { shortcutText } from "~/lib/shortcut-keys";
 
 function describeShortcuts(platform: string): string {
-  const modifier = platform === "darwin" ? "⌘" : "Ctrl";
+  const modifier = platform === "darwin" ? "⌘ and ⌃" : "Ctrl";
   const closeTab = shortcutText("close-tab", platform);
   const confirm = shortcutText("confirm", platform);
   return `Fixed: they never change without warning. Every ${modifier} shortcut also works while Claude has focus, except ${closeTab}; Esc, ${confirm} and U stay with Claude.`;

@@ -11,11 +11,13 @@ type ShortcutOnPlatform = { id: ShortcutId; platform: string };
 const KEY_NAMES: Record<string, string> = {
   Enter: "↵",
   Escape: "Esc",
+  Tab: "Tab",
 };
 
 const KEY_WORDS: Record<string, string> = {
   Enter: "Enter",
   Escape: "Esc",
+  Tab: "Tab",
 };
 
 function bindingsOf({
@@ -52,18 +54,31 @@ export function actsWhereFocused(id: ShortcutId): boolean {
   return SHORTCUTS.find((candidate) => candidate.id === id)?.route === "local";
 }
 
-export function shortcutKeys(id: ShortcutId, platform: string): string[] {
-  const bindings = bindingsOf({ id, platform });
+function digitRun(
+  bindings: readonly ShortcutBinding[],
+): [ShortcutBinding, ShortcutBinding] | null {
   const first = bindings.at(0);
   const last = bindings.at(-1);
-  if (first === undefined || last === undefined) {
-    return [];
+  if (first === undefined || last === undefined || first === last) return null;
+  return bindings.every(({ key }) => /^\d$/u.test(key)) ? [first, last] : null;
+}
+
+export function shortcutChords(id: ShortcutId, platform: string): string[][] {
+  const bindings = bindingsOf({ id, platform });
+  const run = digitRun(bindings);
+  if (run !== null) {
+    const [first, last] = run;
+    const range = `${keyName(first, platform)}–${keyName(last, platform)}`;
+    return [[...modifierKeys(first, platform), range]];
   }
-  const key =
-    first === last
-      ? keyName(first, platform)
-      : `${keyName(first, platform)}–${keyName(last, platform)}`;
-  return [...modifierKeys(first, platform), key];
+  return bindings.map((binding) => [
+    ...modifierKeys(binding, platform),
+    keyName(binding, platform),
+  ]);
+}
+
+export function shortcutKeys(id: ShortcutId, platform: string): string[] {
+  return shortcutChords(id, platform)[0] ?? [];
 }
 
 export function shortcutText(id: ShortcutId, platform: string): string {

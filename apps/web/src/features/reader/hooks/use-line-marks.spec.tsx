@@ -58,6 +58,7 @@ function Lines({
   const handle = useRef<MeasuredVirtualListHandle>({
     scrollToKey: () => undefined,
     scrollToTop: () => undefined,
+    position: () => ({ offset: 0, measured: [] }),
     startOfKey: () => 0,
     firstIndex: () => 0,
     scrollElement: () => (scrollElement.available ? scroll.current : null),

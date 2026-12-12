@@ -9,6 +9,7 @@ import {
   type Point,
   zoomedAt,
 } from "~/features/reader/lib/html/page-zoom";
+import { withNewest } from "~/features/reader/lib/newest-kept";
 
 type ZoomState = { places: ReadonlyMap<string, PageView> };
 
@@ -31,14 +32,13 @@ const useZoomStore = create<ZoomState & ZoomActions>()((set) => ({
       ) {
         return state;
       }
-      const places = new Map(state.places);
-      places.delete(key);
-      places.set(key, after);
-      for (const oldest of places.keys()) {
-        if (places.size <= REMEMBERED) break;
-        places.delete(oldest);
-      }
-      return { places };
+      return {
+        places: withNewest(state.places, {
+          key,
+          value: after,
+          kept: REMEMBERED,
+        }),
+      };
     });
   },
 }));

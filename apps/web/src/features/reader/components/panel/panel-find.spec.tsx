@@ -1,4 +1,5 @@
 import type { FileRead, Task } from "@repo/sdk";
+import type { ShortcutFired } from "@repo/sdk/electron-bridge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -20,6 +21,7 @@ import {
 } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { preferencesShowing } from "~/__tests__/server-state";
 import {
   PanelSlot,
   PanelSlotProvider,
@@ -36,55 +38,42 @@ import {
 
 type ReadInput = { taskId: string; path: string };
 
-type Fired = { id: string; index: number };
-
 const host = vi.hoisted(() => ({
-  shortcuts: new Set<(fired: Fired) => void>(),
+  shortcuts: new Set<(fired: ShortcutFired) => void>(),
 }));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const client = {
-    comment: { listUnread: () => new Promise(() => undefined) },
-    team: { documentPath: () => Promise.resolve({ path: null }) },
-    server: { get: () => Promise.resolve({ connections: [] }) },
-    preference: {
-      get: () => Promise.resolve({ currentOrganisation: null }),
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost(
+    {
+      team: { documentPath: () => Promise.resolve({ path: null }) },
+      server: { get: () => Promise.resolve({ connections: [], shown: null }) },
+      preference: { get: () => Promise.resolve(preferencesShowing(null)) },
+      document: {
+        list: () => Promise.resolve({ documents: [] }),
+        readFile: ({ path }: ReadInput) => Promise.resolve(fileRead(path)),
+        listFiles: () =>
+          Promise.resolve({ files: [], truncated: false, next: 1 }),
+        checkPaths: ({ paths }: { paths: string[] }) =>
+          Promise.resolve({
+            paths: paths.map((path) => ({ path, kind: null })),
+          }),
+      },
+      openIn: {
+        list: () => Promise.resolve({ items: [], detected: true }),
+        openFile: () =>
+          Promise.resolve({ outcome: "opened", name: "Zed", shown: null }),
+      },
     },
-    task: {
-      list: () => new Promise(() => undefined),
-      create: () => new Promise(() => undefined),
+    {
+      onShortcut: (listener: (fired: ShortcutFired) => void) => {
+        host.shortcuts.add(listener);
+        return () => {
+          host.shortcuts.delete(listener);
+        };
+      },
     },
-    document: {
-      list: () => Promise.resolve({ documents: [] }),
-      watchList: () => new Promise(() => undefined),
-      readFile: ({ path }: ReadInput) => Promise.resolve(fileRead(path)),
-      listFiles: () =>
-        Promise.resolve({ files: [], truncated: false, next: 1 }),
-      watchFiles: () => new Promise(() => undefined),
-      checkPaths: ({ paths }: { paths: string[] }) =>
-        Promise.resolve({
-          paths: paths.map((path) => ({ path, kind: null })),
-        }),
-    },
-    openIn: {
-      list: () => Promise.resolve({ items: [], detected: true }),
-      openFile: () => Promise.resolve({ name: "Zed" }),
-    },
-  };
-  return {
-    hostPlatform: "darwin",
-    documentFrameUrl: "verdikt-document://frame/",
-    onShortcut: (listener: (fired: Fired) => void) => {
-      host.shortcuts.add(listener);
-      return () => {
-        host.shortcuts.delete(listener);
-      };
-    },
-    hostConnectionStatus: () => "connected",
-    onHostConnectionChange: () => () => undefined,
-    orpc: createTanstackQueryUtils(client as never),
-  };
+  );
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
@@ -192,7 +181,7 @@ function openPanel(path: string, view: "source" | "rendered" = "rendered") {
   );
 }
 
-function press(id: string): void {
+function press(id: ShortcutFired["id"]): void {
   act(() => {
     for (const listener of host.shortcuts) listener({ id, index: 0 });
   });

@@ -141,6 +141,10 @@ export function ShellContainer({
     }
   });
 
+  useShortcut("open-file", () => {
+    if (mode !== "none") show("right");
+  });
+
   const unfoldToRead = (): void => {
     if (rightFolded) {
       actions.unfold("right");

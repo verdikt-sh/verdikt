@@ -22,6 +22,10 @@ type ReaderHeaderProps = {
   more?: React.ReactNode;
 };
 
+export function hasTwoViews(kind: ShownKind): boolean {
+  return kind === "markdown" || (kind === "html" && documentFrameUrl !== null);
+}
+
 export function ReaderHeader({
   path,
   kind,
@@ -51,8 +55,7 @@ export function ReaderHeader({
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
-        {(kind === "markdown" ||
-          (kind === "html" && documentFrameUrl !== null)) && (
+        {hasTwoViews(kind) && (
           <>
             <div className="mr-1 hidden @min-[560px]:flex">
               <ViewSwitch

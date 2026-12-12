@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import {
   actsWhereFocused,
   pressesShortcut,
+  shortcutChords,
   shortcutKeys,
   shortcutText,
 } from "~/lib/shortcut-keys";
@@ -25,6 +26,20 @@ it("names the keys that have no character", () => {
 it("spells a run of chords as the range from its first key to its last", () => {
   expect(shortcutKeys("go-to-task", "darwin")).toEqual(["⌘", "1–9"]);
   expect(shortcutKeys("settings", "darwin")).toEqual(["⌘", ","]);
+});
+
+it("spells each chord of a shortcut that has several, and the first as its hint", () => {
+  expect(shortcutChords("open-file", "darwin")).toEqual([
+    ["⌘", "T"],
+    ["⌘", "P"],
+  ]);
+  expect(shortcutKeys("open-file", "darwin")).toEqual(["⌘", "T"]);
+  expect(shortcutChords("previous-tab", "darwin")).toEqual([
+    ["⌃", "⇧", "Tab"],
+    ["⇧", "⌘", "["],
+  ]);
+  expect(shortcutChords("go-to-tab", "darwin")).toEqual([["⌃", "1–9"]]);
+  expect(shortcutChords("next-tab", "linux")).toEqual([["Ctrl", "Tab"]]);
 });
 
 it("shows no key on a platform the registry declares no chord for", () => {

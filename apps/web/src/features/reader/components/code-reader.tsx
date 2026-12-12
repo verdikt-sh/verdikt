@@ -12,6 +12,7 @@ import {
 import { TokenLine } from "~/features/reader/components/token-line";
 import { useFindRows } from "~/features/reader/hooks/use-find-rows";
 import { useLineMarks } from "~/features/reader/hooks/use-line-marks";
+import { useReadingPosition } from "~/features/reader/hooks/use-reading-position";
 import { useTokens } from "~/features/reader/hooks/use-tokens";
 import {
   lineAttribute,
@@ -150,10 +151,15 @@ function renderLine(
 
 function SourceLines({ document, language, lines, comments }: CodeReaderProps) {
   const list = useRef<MeasuredVirtualListHandle>(null);
-  const scrolledTo = useRef<number | null>(null);
   const shownKey = useRef<string | null>(null);
   const selectedOnce = useRef(false);
   const from = lines?.from ?? null;
+  const openAt = useReadingPosition(list, {
+    key: document.id,
+    view: "source",
+    fingerprint: document.fingerprint,
+  });
+  const scrolledTo = useRef(openAt === null ? null : from);
   const { text } = document;
   const sourceRows = linesOf(text);
   const rows: readonly SourceRow[] =
@@ -203,7 +209,7 @@ function SourceLines({ document, language, lines, comments }: CodeReaderProps) {
     if (selectedKey === null) return;
     const first = !selectedOnce.current;
     selectedOnce.current = true;
-    if (first && from !== null) return;
+    if (first && (from !== null || openAt !== null)) return;
     const handle = list.current;
     const view = handle?.scrollElement() ?? null;
     if (handle === null || view === null) return;
@@ -213,7 +219,7 @@ function SourceLines({ document, language, lines, comments }: CodeReaderProps) {
       top + LINE_HEIGHT <= view.scrollTop + view.clientHeight;
     if (shown) return;
     handle.scrollToKey(selectedKey, { align: "center" });
-  }, [selectedKey, from]);
+  }, [selectedKey, from, openAt]);
 
   return (
     <MeasuredVirtualList
@@ -240,6 +246,7 @@ function SourceLines({ document, language, lines, comments }: CodeReaderProps) {
       overscan={OVERSCAN}
       paddingStart={TOP}
       paddingEnd={BOTTOM}
+      openAt={openAt}
       handle={list}
     />
   );
