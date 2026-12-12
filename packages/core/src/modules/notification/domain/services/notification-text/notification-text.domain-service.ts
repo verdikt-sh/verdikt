@@ -61,6 +61,17 @@ export interface CommentText {
   sound: boolean;
 }
 
+export interface StorageText {
+  orgId: string;
+  organisation: string;
+  subject: string;
+  title: string;
+  deadline: string | null;
+  consequence: string;
+  since: string;
+  sound: boolean;
+}
+
 function inlinePlain(text: string): string {
   return text
     .split(CODE_SPAN)
@@ -187,6 +198,21 @@ export class NotificationTextDomainService {
         taskId: text.taskId,
         sessionId: text.sessionId,
       },
+      sound: text.sound,
+    };
+  }
+
+  public storage(text: StorageText): Notification {
+    return {
+      id: `storage:${text.orgId}:${text.subject}:${text.since}`,
+      kind: "storage",
+      title: text.title,
+      subtitle: text.organisation,
+      body:
+        text.deadline === null
+          ? text.consequence
+          : `At this pace, ${text.deadline}. ${text.consequence}`,
+      target: { kind: "storage", orgId: text.orgId },
       sound: text.sound,
     };
   }

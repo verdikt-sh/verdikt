@@ -11,6 +11,15 @@ const ORGANIZATION_ID = "organization-id";
 export class OrganizationRepository {
   public constructor(@Inject(ACCOUNTS_DB) private readonly db: AccountsDb) {}
 
+  public async findId(): Promise<string | null> {
+    const kept = await this.db
+      .selectFrom("server_setting")
+      .select("value")
+      .where("name", "=", ORGANIZATION_ID)
+      .executeTakeFirst();
+    return kept?.value ?? null;
+  }
+
   public ensureId(candidate: { value: string; at: Date }): Promise<string> {
     return this.db.transaction().execute(async (trx) => {
       await trx

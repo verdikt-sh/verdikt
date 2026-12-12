@@ -13,6 +13,7 @@ const ACTION_LABELS: Record<NotificationKind, string> = {
   "reply-finished": "Open session",
   "needs-you": "Review",
   comment: "Open thread",
+  storage: "Open Storage",
 };
 
 export type BannerPlace = { y: number; scale: number; layer: number };

@@ -17,6 +17,7 @@ export interface SkillUse {
   flowLevel: SkillUseLevel | null;
   flowRun: string | null;
   flowStep: number | null;
+  flowSteps: number | null;
   repo: string | null;
   task: string;
   session: string;
@@ -37,6 +38,7 @@ export interface SharedSkillUse {
   flowLevel: SharedSkillUseLevel | null;
   flowRun: string | null;
   flowStep: number | null;
+  flowSteps: number | null;
   repo: string | null;
   task: string;
   session: string;

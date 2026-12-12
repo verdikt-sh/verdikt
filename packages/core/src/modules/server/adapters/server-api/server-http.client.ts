@@ -54,7 +54,7 @@ export interface HttpAcceptAccessLinkInput {
 
 export interface ServerHttpClientOptions {
   timeoutMs: number;
-  loadClient?: () => Promise<ServerHttpModules>;
+  loadClient?: (() => Promise<ServerHttpModules>) | undefined;
 }
 
 interface CallContext extends ClientContext {

@@ -13,7 +13,11 @@ export function loadRouterOf(
   const os = implement(loadContract).$context<StubContext>();
   return {
     putHours: os.putHours.handler(async ({ context, input }) =>
-      valueOf(await api.putLoadHours(keyOf(context), input.rows)),
+      valueOf(await api.load.putHours(keyOf(context), input.rows)),
     ),
+    share: os.share.handler(async ({ context, input }) => {
+      valueOf(await api.load.share(keyOf(context), input.shares));
+      return {};
+    }),
   };
 }

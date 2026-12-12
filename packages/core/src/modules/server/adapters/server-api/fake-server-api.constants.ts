@@ -20,6 +20,8 @@ export const FORBIDDEN = refused("forbidden");
 
 export const MEMBER_GONE = refused("member-gone");
 
-export type Denied = Unanswered | typeof UNAUTHORIZED | typeof FORBIDDEN;
+export type Unidentified = Unanswered | typeof UNAUTHORIZED;
+
+export type Denied = Unidentified | typeof FORBIDDEN;
 
 export const LINK_UNKNOWN = refused("link-unknown");

@@ -1,4 +1,4 @@
-import type { SyncStatus } from "@repo/sdk";
+import type { ServerConnection, SyncStatus } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -39,7 +39,7 @@ const CONNECTION = {
   account: { email: "alex@northwind.dev", role: "member", name: null },
   link: "reachable",
   incompatibility: null,
-} as const;
+} as const satisfies ServerConnection;
 
 const host = vi.hoisted(() => ({
   run: vi.fn<() => Promise<unknown>>(),
@@ -51,6 +51,7 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     server: { get: () => new Promise(() => undefined) },
+    insights: { watchStorageStatus: () => new Promise(() => undefined) },
     preference: {
       get: () => new Promise(() => undefined),
       set: (input: unknown) => host.setPreference(input),
@@ -88,11 +89,11 @@ beforeEach(() => {
 });
 
 type Seed = {
-  connection?: typeof CONNECTION | null;
+  connection?: ServerConnection | null;
   status?: SyncStatus;
 };
 
-async function mount({ connection, status }: Seed) {
+async function mount({ connection, status }: Seed, at = "/settings") {
   const queryClient = new QueryClient();
   if (connection !== undefined) {
     seedCurrentConnection(queryClient, connection);
@@ -106,7 +107,7 @@ async function mount({ connection, status }: Seed) {
   }
   const router = createRouter({
     routeTree: createRootRoute({ component: SidebarFooterContainer }),
-    history: createMemoryHistory({ initialEntries: ["/settings"] }),
+    history: createMemoryHistory({ initialEntries: [at] }),
   });
   const view = render(
     <QueryClientProvider client={queryClient}>
@@ -288,11 +289,11 @@ const CONTOSO = {
   organisation: { name: "Contoso" },
 };
 
-async function inNorthwindAndContoso() {
-  const mounted = await mount({
-    connection: CONNECTION,
-    status: { state: "synced" },
-  });
+async function inNorthwindAndContoso(at?: string) {
+  const mounted = await mount(
+    { connection: CONNECTION, status: { state: "synced" } },
+    at,
+  );
   act(() => {
     mounted.queryClient.setQueryData(serverQuery().queryKey, {
       connections: [CONNECTION, CONTOSO],
@@ -329,6 +330,48 @@ it("switches to another organisation from the footer, and shows it", async () =>
     expect(router.state.location.pathname).toBe("/");
   });
   expect(screen.getByRole("button", { name: /Contoso/ })).toBeInTheDocument();
+});
+
+it("stays on Insights when it switches to another organisation, with its tab and period but every repo and member", async () => {
+  const { router } = await inNorthwindAndContoso(
+    "/insights?period=7d&repo=widget&member=lea",
+  );
+
+  await openMenu(/Northwind/);
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Contoso" }));
+
+  await waitFor(() => {
+    expect(router.state.location.search).toEqual({ period: "7d" });
+  });
+  expect(router.state.location.pathname).toBe("/insights");
+});
+
+it("leaves Insights for the home page when it switches to Personal", async () => {
+  const { router } = await inNorthwindAndContoso("/insights");
+
+  await openMenu(/Northwind/);
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Personal" }));
+
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe("/");
+  });
+});
+
+it.each([
+  ["owner", 1],
+  ["admin", 1],
+  ["member", 0],
+] as const)("offers Insights to %s: %i entry", async (role, entries) => {
+  await mount({
+    connection: { ...CONNECTION, account: { ...CONNECTION.account, role } },
+    status: { state: "synced" },
+  });
+
+  await openMenu(/Northwind/);
+
+  expect(screen.queryAllByRole("menuitem", { name: /^Insights/ })).toHaveLength(
+    entries,
+  );
 });
 
 it("shows an organisation being left as Leaving… in the footer's menu", async () => {

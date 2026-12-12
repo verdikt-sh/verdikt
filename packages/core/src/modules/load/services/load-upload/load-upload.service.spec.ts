@@ -67,7 +67,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
   }
 
   function sent(): string[][] {
-    return bed.api.batches.map((batch) =>
+    return bed.api.load.batches.map((batch) =>
       batch.map((row) => `${row.hour} ${row.subject} ${row.part}`),
     );
   }
@@ -107,7 +107,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     it("while the app is used alone", async () => {
       await bed.settle();
 
-      expect(bed.api.batches).toEqual([]);
+      expect(bed.api.load.batches).toEqual([]);
     });
 
     it("while the member has not said yes to sharing", async () => {
@@ -115,7 +115,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
 
       await bed.settle();
 
-      expect(bed.api.batches).toEqual([]);
+      expect(bed.api.load.batches).toEqual([]);
     });
 
     it.each([
@@ -138,7 +138,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
 
       await bed.settle();
 
-      expect(bed.api.batches).toEqual([]);
+      expect(bed.api.load.batches).toEqual([]);
     });
 
     it("to a server that does not offer the load", async () => {
@@ -147,7 +147,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
 
       await bed.settle();
 
-      expect(bed.api.batches).toEqual([]);
+      expect(bed.api.load.batches).toEqual([]);
     });
 
     it("to a server out of reach", async () => {
@@ -157,7 +157,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
 
       await bed.settle();
 
-      expect(bed.api.batches).toEqual([]);
+      expect(bed.api.load.batches).toEqual([]);
     });
   });
 
@@ -184,7 +184,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
         "2026-12-07T13:00:00.000Z app all",
       ],
     ]);
-    expect(bed.api.batches[0]?.[1]).toMatchObject({
+    expect(bed.api.load.batches[0]?.[1]).toMatchObject({
       repoName: "shop",
       repoRemote: "github.com/acme/shop",
       machine: { chip: "Fake M1" },
@@ -223,7 +223,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
 
     await bed.settle();
 
-    expect(bed.api.batches[0]?.[0]).toMatchObject({
+    expect(bed.api.load.batches[0]?.[0]).toMatchObject({
       taskId: UPLOAD_TASK,
       repoName: "shop",
       versions: ["0.5.0"],
@@ -272,9 +272,9 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
     await sharing();
     const { api } = bed;
-    api.failing = { ok: false, failure: "unreachable" };
+    api.load.failing = { ok: false, failure: "unreachable" };
     await bed.settle();
-    api.failing = null;
+    api.load.failing = null;
     await bed.check();
 
     await bed.settle();
@@ -294,7 +294,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
 
     await bed.settle();
 
-    expect(bed.api.batches.map((batch) => batch.length)).toEqual([
+    expect(bed.api.load.batches.map((batch) => batch.length)).toEqual([
       300, 300, 500, 1,
     ]);
     expect(await sentThrough()).toEqual([hourAt("2026-12-07T13:00:00.000Z")]);
@@ -335,17 +335,19 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     await manyHoursOf("2026-12-07T13:00:00.000Z", 501);
     await sharing();
     const { api } = bed;
-    api.failing = { ok: false, failure: "unreachable" };
-    api.storedBeforeFailing = 1;
+    api.load.failing = { ok: false, failure: "unreachable" };
+    api.load.storedBeforeFailing = 1;
     await bed.settle();
-    api.failing = null;
+    api.load.failing = null;
     await bed.check();
 
     await bed.settle();
 
-    expect(bed.api.batches.map((batch) => batch.length)).toEqual([500, 1, 1]);
-    expect(bed.api.batches[2]?.[0]?.taskId).toBe(
-      bed.api.batches[1]?.[0]?.taskId,
+    expect(bed.api.load.batches.map((batch) => batch.length)).toEqual([
+      500, 1, 1,
+    ]);
+    expect(bed.api.load.batches[2]?.[0]?.taskId).toBe(
+      bed.api.load.batches[1]?.[0]?.taskId,
     );
     expect(await sentThrough()).toEqual([hourAt("2026-12-07T13:00:00.000Z")]);
   });
@@ -375,8 +377,8 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
 
     await bed.settle();
 
-    expect(bed.api.batches.map((batch) => batch.length)).toEqual([500, 1]);
-    expect(bed.api.batches[0]?.[0]).toMatchObject({
+    expect(bed.api.load.batches.map((batch) => batch.length)).toEqual([500, 1]);
+    expect(bed.api.load.batches[0]?.[0]).toMatchObject({
       subject: "repo",
       commits: ["bbb222"],
     });

@@ -36,6 +36,8 @@ async function renderMenu(props: Partial<OrganisationMenuProps> = {}) {
         organisations={ORGANISATIONS}
         current={NORTHWIND}
         personalUnread={false}
+        insightsOf={null}
+        storageAlert={false}
         onSwitch={onSwitch}
         {...props}
       >
@@ -50,6 +52,11 @@ async function renderMenu(props: Partial<OrganisationMenuProps> = {}) {
         getParentRoute: () => rootRoute,
         path: "/settings/organization",
         component: pageSaying("Organization settings"),
+      }),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/insights",
+        component: pageSaying("Insights page"),
       }),
       createRoute({
         getParentRoute: () => rootRoute,
@@ -170,4 +177,38 @@ it.each([
   fireEvent.click(screen.getByRole("menuitem", { name: item }));
 
   expect(await screen.findByText(page)).toBeInTheDocument();
+});
+
+it("leads to the Insights of the shown organisation, named on the entry", async () => {
+  await renderMenu({ insightsOf: "Northwind" });
+
+  const entry = screen.getByRole("menuitem", { name: /^Insights/ });
+  expect(entry).toHaveTextContent("InsightsNorthwind");
+  fireEvent.click(entry);
+
+  expect(await screen.findByText("Insights page")).toBeInTheDocument();
+});
+
+it("has no Insights entry where the user cannot read them", async () => {
+  await renderMenu({ insightsOf: null });
+
+  expect(
+    screen.queryByRole("menuitem", { name: /Insights/ }),
+  ).not.toBeInTheDocument();
+});
+
+it("marks Insights when the shown organisation runs out of storage", async () => {
+  await renderMenu({ insightsOf: "Northwind", storageAlert: true });
+
+  expect(screen.getByRole("menuitem", { name: /^Insights/ })).toContainElement(
+    screen.getByLabelText("Running out of storage"),
+  );
+});
+
+it("leaves Insights unmarked while there is room", async () => {
+  await renderMenu({ insightsOf: "Northwind" });
+
+  expect(
+    screen.queryByLabelText("Running out of storage"),
+  ).not.toBeInTheDocument();
 });

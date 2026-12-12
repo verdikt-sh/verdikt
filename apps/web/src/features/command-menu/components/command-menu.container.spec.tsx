@@ -125,7 +125,7 @@ function workOn(tasks: readonly Task[]): number {
     recent: [],
     rowContext: ROW_CONTEXT,
     shownDocument: null,
-    spaces: { organisations: [], current: null },
+    spaces: { organisations: [], current: null, insightsOf: null },
   };
   return (
     search(tasksSource(context), "rate").work +
@@ -161,6 +161,11 @@ async function renderHome(
     path: "/archived",
     component: () => <p>Archived page</p>,
   });
+  const insights = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/insights",
+    component: () => <p>Insights page</p>,
+  });
   const session = createRoute({
     getParentRoute: () => rootRoute,
     path: "/tasks/$taskId/sessions/$sessionId",
@@ -177,6 +182,7 @@ async function renderHome(
       home,
       settings,
       archived,
+      insights,
       session,
       memberTask,
     ]),
@@ -476,4 +482,30 @@ it("offers the path alone of a document that is not shared, solo or a plain file
   await screen.findByRole("group", { name: "plan.md" });
 
   expect(copyRows()).toEqual(["Copy path"]);
+});
+
+it("goes to the Insights of the organisation an admin shows", async () => {
+  await renderHome("/", {
+    seed: (queryClient) => {
+      seedCurrentConnection(queryClient, {
+        orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
+        organisation: { name: "Northwind" },
+        server: {
+          origin: "https://verdikt.northwind.dev",
+          host: "verdikt.northwind.dev",
+        },
+        account: { email: "alex@northwind.dev", role: "admin", name: null },
+        link: "reachable",
+        incompatibility: null,
+      });
+    },
+  });
+  pressCommandK();
+  fireEvent.change(await screen.findByRole("combobox"), {
+    target: { value: "insights" },
+  });
+
+  fireEvent.click(await screen.findByRole("option", { name: /Insights/ }));
+
+  expect(await screen.findByText("Insights page")).toBeInTheDocument();
 });

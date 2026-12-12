@@ -108,6 +108,10 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
     return Math.floor(gigabytes * BYTES_PER_GIGABYTE);
   }
 
+  public getDiskAlert(): boolean {
+    return this.get("VERDIKT_DISK_ALERT", { infer: true }) !== "off";
+  }
+
   public getPublicUrl(): string {
     return this.readRequired("VERDIKT_PUBLIC_URL");
   }

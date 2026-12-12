@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CommandBus } from "@nestjs/cqrs";
+import { CommandBus, EventBus } from "@nestjs/cqrs";
 import { RetryOnce } from "@repo/core/libs/async/retry-once";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
@@ -23,14 +23,17 @@ import {
   SYNC_ORGANISATION_REPOSITORY,
   type SyncOrganisationRepositoryPort,
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
+import { StorageSeqPulledEvent } from "@repo/core/modules/sync/domain/sync-organisation/storage-seq-pulled.event";
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { writeCommentThread } from "@repo/core/test-utils/comment-testing";
 import {
   bootDocuments,
   type DocumentBed,
+  documentRowsOf,
   documentTaskId,
   documentTaskTitle,
 } from "@repo/core/test-utils/document-testing";
@@ -173,6 +176,50 @@ describe("SyncPullService, run by the sync engine", () => {
 
   async function cursor(): Promise<number> {
     return (await organisations.findAttached()).at(0)?.cursor ?? 0;
+  }
+
+  it("announces the storage number of a pull each time it moved, and only then", async () => {
+    const heard: StorageSeqPulledEvent[] = [];
+    bed.module.get(EventBus).subscribe((event) => {
+      if (event instanceof StorageSeqPulledEvent) {
+        heard.push(event);
+      }
+    });
+    await connectWithTask();
+    expect(heard).toEqual([]);
+
+    const pulls = vi.mocked(server.pullChanges);
+    for (const storage of [3, 3, null, 4]) {
+      const next = (await cursor()) + 1;
+      pulls.mockResolvedValue({
+        changes: [],
+        cursor: next,
+        reached: next,
+        more: false,
+        directory: null,
+        storage,
+      });
+      sockets.at(-1)?.poke(next);
+      await until(async () => (await cursor()) === next);
+    }
+    await until(() => Promise.resolve(heard.length === 2));
+
+    expect(heard).toEqual([
+      new StorageSeqPulledEvent(CONNECTED_ORGANISATION_ID, 3),
+      new StorageSeqPulledEvent(CONNECTED_ORGANISATION_ID, 4),
+    ]);
+  });
+
+  function threadsOn(taskId: string): Promise<string[]> {
+    return bed.module
+      .get(CommentService)
+      .threadsOf(taskId)
+      .then((threads) => threads.map(({ id }) => id));
+  }
+
+  async function ownRows(): Promise<readonly SyncChange[]> {
+    const { changes } = await pullAll({ after: 0, limit: 500 });
+    return changes;
   }
 
   function title(): Promise<string | null> {
@@ -402,12 +449,14 @@ describe("SyncPullService, run by the sync engine", () => {
         ...pageOf(before, [outside]),
         more: true,
         directory: null,
+        storage: null,
       })
       .mockResolvedValueOnce(pageOf(before + 1, [back]))
       .mockResolvedValueOnce({
         ...pageOf(0, [outside]),
         more: true,
         directory: null,
+        storage: null,
       })
       .mockResolvedValueOnce({ ...pageOf(1, [back]), cursor: reached });
     const asked = pulls.mock.calls.length;
@@ -452,6 +501,101 @@ describe("SyncPullService, run by the sync engine", () => {
     expect(threads.map(({ id }) => id)).toEqual([THEIR_THREAD]);
   });
 
+  describe("what the server deleted under its keeping policy", () => {
+    const THREAD = "0193f5a0-7c1e-7a00-8000-0000000000d1";
+    const FIRST = "0193f5a0-7c1e-7a00-8000-0000000000d2";
+    const REPLY = "0193f5a0-7c1e-7a00-8000-0000000000d3";
+    const PRUNED = { updatedAt: ELSEWHERE, deletedAt: ELSEWHERE };
+
+    function prunedRow(change: SyncChange): Omit<SyncChange, "seq"> {
+      const { table, row } = change;
+      const anchor = { unit: "block", exact: "t", prefix: null, suffix: null };
+      const emptied: Partial<Record<SyncChange["table"], object>> = {
+        comment_thread: { anchor },
+        comment: { body: "" },
+      };
+      return { table, row: { ...row, ...PRUNED, ...emptied[table] } };
+    }
+
+    it("takes its member's own thread away, whose tombstone keeps one character of excerpt, with its comments before it in a page of their own", async () => {
+      await connectWithTask();
+      await writeCommentThread(bed.commands, {
+        threadId: THREAD,
+        taskId: documentTaskId(1),
+        path: "plan.md",
+        commentIds: [FIRST, REPLY],
+      });
+      await engine.wake(null);
+      await until(
+        async () =>
+          (await ownRows()).filter(({ table }) => table === "comment")
+            .length === 2,
+      );
+      await until(
+        async () => (await cursor()) === ((await ownRows()).at(-1)?.seq ?? 0),
+      );
+      expect(await threadsOn(documentTaskId(1))).toEqual([THREAD]);
+      const rows = await ownRows();
+      const thread = rows.filter(({ table }) => table === "comment_thread");
+      const comments = rows.filter(({ table }) => table === "comment");
+
+      await nextPull(pageOf(await cursor(), comments.map(prunedRow)));
+      await nextPull(pageOf(await cursor(), thread.map(prunedRow)));
+
+      expect(await threadsOn(documentTaskId(1))).toEqual([]);
+      expect(bed.logger.messages("warn")).not.toContain(
+        "a pulled comment row could not be read, it is skipped",
+      );
+    });
+
+    it("takes the thread and the document of another member away", async () => {
+      await connectWithTask();
+      const thread: Omit<SyncChange, "seq"> = {
+        table: "comment_thread",
+        row: theirThread(THEIR_TASK),
+      };
+      const document: Omit<SyncChange, "seq"> = {
+        table: "document",
+        row: theirDocument(),
+      };
+      await nextPull(
+        pageOf(await cursor(), [
+          { table: "task", row: theirTask() },
+          document,
+          thread,
+        ]),
+      );
+      expect(await mirroredDocumentIds(bed.module)).toEqual([THEIR_DOCUMENT]);
+      expect(await threadsOn(THEIR_TASK)).toEqual([THEIR_THREAD]);
+
+      await nextPull(
+        pageOf(
+          await cursor(),
+          [document, thread].map((change) => prunedRow({ ...change, seq: 0 })),
+        ),
+      );
+
+      expect(await mirroredDocumentIds(bed.module)).toEqual([]);
+      expect(await threadsOn(THEIR_TASK)).toEqual([]);
+    });
+
+    it("leaves its member's own document as it is here, and sends nothing back", async () => {
+      await connectWithTask();
+      const before = await documentRowsOf(bed, documentTaskId(1));
+      expect(before.map(({ deleted }) => deleted)).toContain(false);
+      const sent = pushed.length;
+      const documents = (await ownRows()).filter(
+        ({ table }) => table === "document",
+      );
+
+      await nextPull(pageOf(await cursor(), documents.map(prunedRow)));
+      await engine.wake(null);
+
+      expect(await documentRowsOf(bed, documentTaskId(1))).toEqual(before);
+      expect(pushed).toHaveLength(sent);
+    });
+  });
+
   it("counts a pull that brought only documents of its member, and not one that brought only the tasks and documents of another", async () => {
     await connectWithTask();
     const statuses = bed.module.get(SyncStatusService);
@@ -493,6 +637,7 @@ describe("SyncPullService, run by the sync engine", () => {
       reached: before + 5,
       more: false,
       directory: null,
+      storage: null,
     });
 
     await renamedElsewhere("Renamed elsewhere");
@@ -518,6 +663,7 @@ describe("SyncPullService, run by the sync engine", () => {
       reached: before + 1,
       more: false,
       directory: null,
+      storage: null,
     });
 
     await renamedElsewhere("Renamed elsewhere");
@@ -736,7 +882,14 @@ function pageOf(
     seq: after + index + 1,
   }));
   const last = after + rows.length;
-  return { changes, cursor: last, reached: last, more: false, directory: null };
+  return {
+    changes,
+    cursor: last,
+    reached: last,
+    more: false,
+    directory: null,
+    storage: null,
+  };
 }
 
 function theirTask(
@@ -803,5 +956,6 @@ function pageOfOne(all: PullResult): PullResult {
     reached: all.reached,
     more: all.changes.length > 1,
     directory: all.directory,
+    storage: all.storage,
   };
 }

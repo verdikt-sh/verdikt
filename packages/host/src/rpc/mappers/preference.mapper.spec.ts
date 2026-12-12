@@ -51,6 +51,7 @@ it("passes every preference through both ways", () => {
     notifyReplyFinished: true,
     notifyNeedsYou: false,
     notifyComments: true,
+    notifyStorage: true,
     notificationSound: false,
     currentOrganisation: ORGANISATION,
   } as const;
@@ -68,6 +69,7 @@ it("passes every preference through both ways", () => {
     { name: "notifyReplyFinished", value: false },
     { name: "notifyNeedsYou", value: true },
     { name: "notifyComments", value: false },
+    { name: "notifyStorage", value: false },
     { name: "notificationSound", value: true },
     { name: "currentOrganisation", value: ORGANISATION },
     { name: "currentOrganisation", value: null },

@@ -7,11 +7,12 @@ export type NotificationTarget =
       memberTask: boolean;
       path: string;
       threadId: string;
-    };
+    }
+  | { kind: "storage"; orgId: string };
 
 export interface Notification {
   id: string;
-  kind: "reply-finished" | "needs-you" | "comment";
+  kind: "reply-finished" | "needs-you" | "comment" | "storage";
   title: string;
   subtitle: string;
   body: string;

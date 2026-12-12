@@ -202,6 +202,23 @@ describe("the synced tables of the two migration lists", () => {
     }
   });
 
+  it("give the tables the server prunes a pruned_through on Postgres alone", async () => {
+    const tables = await migrated({
+      dialect: postgres(),
+      migrations: postgresMigrations,
+      read: describePostgres,
+    });
+
+    const holders = Object.keys(SYNCED_COLUMNS).filter((table) =>
+      tables.get(table)?.has("pruned_through"),
+    );
+    expect(holders.toSorted()).toEqual([
+      "comment",
+      "comment_thread",
+      "document",
+    ]);
+  });
+
   it("accept a column only the server has, typed as the server reads it", async () => {
     await expect(
       compare({

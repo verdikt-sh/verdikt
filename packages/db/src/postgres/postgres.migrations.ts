@@ -19,6 +19,12 @@ import * as addSyncDirectorySeq from "@repo/db/postgres/migrations/0017-add-sync
 import * as createMemberLoadHour from "@repo/db/postgres/migrations/0018-create-member-load-hour";
 import * as createSkillUse from "@repo/db/postgres/migrations/0019-create-skill-use";
 import * as createFriction from "@repo/db/postgres/migrations/0020-create-friction";
+import * as addSkillUseFlowSteps from "@repo/db/postgres/migrations/0021-add-skill-use-flow-steps";
+import * as createStorage from "@repo/db/postgres/migrations/0022-create-storage";
+import * as addConversationCopyPrunedChunks from "@repo/db/postgres/migrations/0023-add-conversation-copy-pruned-chunks";
+import * as addPrunedThrough from "@repo/db/postgres/migrations/0024-add-pruned-through";
+import * as createStorageAlert from "@repo/db/postgres/migrations/0025-create-storage-alert";
+import * as createLoadSharing from "@repo/db/postgres/migrations/0026-create-load-sharing";
 
 export const postgresMigrations: Migrations = {
   "0001-create-auth-tables": createAuthTables,
@@ -41,4 +47,10 @@ export const postgresMigrations: Migrations = {
   "0018-create-member-load-hour": createMemberLoadHour,
   "0019-create-skill-use": createSkillUse,
   "0020-create-friction": createFriction,
+  "0021-add-skill-use-flow-steps": addSkillUseFlowSteps,
+  "0022-create-storage": createStorage,
+  "0023-add-conversation-copy-pruned-chunks": addConversationCopyPrunedChunks,
+  "0024-add-pruned-through": addPrunedThrough,
+  "0025-create-storage-alert": createStorageAlert,
+  "0026-create-load-sharing": createLoadSharing,
 };

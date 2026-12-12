@@ -21,6 +21,8 @@ suite(rule, {
       "uuid-v7.spec.ts",
       "task-title.ts",
       "task-title.spec.ts",
+      "storage-alert-words.ts",
+      "storage-alert-words.spec.ts",
       "system.contract.ts",
       "feature-flags.contract.ts",
       "electron-client.spec.ts",

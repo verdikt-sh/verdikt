@@ -1,3 +1,5 @@
+import { randomUUIDv7 } from "node:crypto";
+
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import type { LoadHourRow } from "@repo/server-contract/load.contract";
@@ -11,7 +13,12 @@ import {
   PASSWORD,
   signedInToken,
 } from "./accounts-fixtures";
-import { serverClient, useServerEnvironment } from "./server-under-test";
+import {
+  type ServerClient,
+  serverClient,
+  useServerEnvironment,
+} from "./server-under-test";
+import { numbered, taskSave } from "./sync-fixtures";
 
 const ALEX = "alex.martin@example.com";
 
@@ -62,6 +69,7 @@ describe("the hourly load a member's devices send to the server, one way", () =>
   let fixtures: AccountsFixtures;
   let app: NestExpressApplication;
   let baseUrl: string;
+  let owner: ServerClient;
   let alex: Joined;
 
   beforeAll(async () => {
@@ -70,7 +78,7 @@ describe("the hourly load a member's devices send to the server, one way", () =>
     ({ app, baseUrl } = await startServer());
     fixtures = new AccountsFixtures(container.getConnectionUri());
     const { sessionToken } = await fixtures.signUpOwner(serverClient(baseUrl));
-    const owner = serverClient(baseUrl, sessionToken);
+    owner = serverClient(baseUrl, sessionToken);
     alex = await join({ baseUrl, owner, email: ALEX });
   });
 
@@ -154,5 +162,74 @@ describe("the hourly load a member's devices send to the server, one way", () =>
         "select subject, part from member_load_hour where subject = 'robot'",
       ),
     ).resolves.toEqual([{ subject: "robot", part: "arm" }]);
+  });
+
+  it("refuses the answer of someone signed out about sharing", async () => {
+    await expect(
+      serverClient(baseUrl).load.share({ shares: true }),
+    ).rejects.toMatchObject({ code: "AUTH.UNAUTHORIZED", status: 401 });
+  });
+
+  it("tells an owner who shares, and the load of the tasks of the organization only", async () => {
+    const taskId = randomUUIDv7();
+    const hour = new Date();
+    hour.setUTCMinutes(0, 0, 0);
+    await owner.sync.push({
+      clientId: randomUUIDv7(),
+      mutations: numbered([
+        taskSave(taskId, { title: "Fix the login", repoName: "shop" }),
+      ]),
+    });
+    const ownerId = (await owner.account.me()).member.id;
+    const task = { hour: hour.toISOString(), part: "all" };
+    await owner.load.share({ shares: false });
+    await expect(alex.client.load.share({ shares: true })).resolves.toEqual({});
+    await alex.client.load.putHours({
+      rows: [
+        hourRow({ ...task, subjectKey: taskId, taskId }),
+        hourRow({ ...task, subjectKey: "personal", taskId: "personal" }),
+        hourRow({ ...task, subject: "repo", subjectKey: "r", taskId: null }),
+      ],
+    });
+
+    const load = await owner.insights.load({ period: "7d" });
+
+    expect(load.sharing).toEqual(
+      expect.arrayContaining([
+        {
+          memberId: ownerId,
+          name: expect.any(String),
+          state: "does-not-share",
+          lastHour: null,
+        },
+        {
+          memberId: alex.memberId,
+          name: expect.any(String),
+          state: "shares",
+          lastHour: hour.toISOString(),
+        },
+      ]),
+    );
+    const figures = { cpuMedian: 12.5, cpuPeak: 80, memoryPeak: 7_000_000_000 };
+    expect({ ...load, sharing: null }).toEqual({
+      sharing: null,
+      tasks: [{ taskId, title: "Fix the login", repo: "shop", ...figures }],
+      repos: [{ repo: "shop", ...figures }],
+      byVersion: [{ version: "0.5.0", hours: 1, ...figures }],
+      byCommit: [
+        {
+          commit: "abc123 feat/cart",
+          hours: 1,
+          ...figures,
+          lastSeenAt: hour.toISOString(),
+        },
+      ],
+    });
+  });
+
+  it("refuses the load of the organization to a member", async () => {
+    await expect(
+      alex.client.insights.load({ period: "30d" }),
+    ).rejects.toMatchObject({ status: 403 });
   });
 });

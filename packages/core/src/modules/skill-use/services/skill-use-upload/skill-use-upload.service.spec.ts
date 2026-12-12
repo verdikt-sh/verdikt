@@ -67,6 +67,7 @@ describe("SkillUseUploadService", () => {
       flowLevel: null,
       flowRun: null,
       flowStep: null,
+      flowSteps: null,
       repo: "verdikt",
       task: TASK,
       session: "session-1",
@@ -291,6 +292,24 @@ describe("SkillUseUploadService", () => {
     expect(await offset()).toBe(file.text().length);
   });
 
+  it("sends how many steps the flow of a call has", async () => {
+    await connect();
+    record({
+      caller: "flow",
+      flow: "ship",
+      flowLevel: "organisation",
+      flowRun: "run-1",
+      flowStep: 0,
+      flowSteps: 3,
+    });
+
+    await recorded();
+
+    expect(api.batches.flat()).toEqual([
+      expect.objectContaining({ flow: "ship", flowStep: 0, flowSteps: 3 }),
+    ]);
+  });
+
   it("empties the flow of a call made in a personal flow", async () => {
     await connect();
     record({
@@ -299,6 +318,7 @@ describe("SkillUseUploadService", () => {
       flowLevel: "personal",
       flowRun: "run-1",
       flowStep: 0,
+      flowSteps: 2,
     });
 
     await recorded();
@@ -310,6 +330,7 @@ describe("SkillUseUploadService", () => {
         flowLevel: null,
         flowRun: null,
         flowStep: null,
+        flowSteps: null,
       }),
     ]);
   });

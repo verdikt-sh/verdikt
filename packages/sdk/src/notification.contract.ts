@@ -5,6 +5,7 @@ export const notificationKindSchema = z.enum([
   "reply-finished",
   "needs-you",
   "comment",
+  "storage",
 ]);
 
 export const sessionNotificationTargetSchema = z.strictObject({
@@ -22,9 +23,15 @@ export const threadNotificationTargetSchema = z.strictObject({
   threadId: z.uuid(),
 });
 
+export const storageNotificationTargetSchema = z.strictObject({
+  kind: z.literal("storage"),
+  orgId: z.uuid(),
+});
+
 export const notificationTargetSchema = z.discriminatedUnion("kind", [
   sessionNotificationTargetSchema,
   threadNotificationTargetSchema,
+  storageNotificationTargetSchema,
 ]);
 
 export const notificationSchema = z.strictObject({
@@ -61,6 +68,9 @@ export type SessionNotificationTarget = z.infer<
 >;
 export type ThreadNotificationTarget = z.infer<
   typeof threadNotificationTargetSchema
+>;
+export type StorageNotificationTarget = z.infer<
+  typeof storageNotificationTargetSchema
 >;
 export type NotificationTarget = z.infer<typeof notificationTargetSchema>;
 export type Notification = z.infer<typeof notificationSchema>;

@@ -23,6 +23,7 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       notifyReplyFinished,
       notifyNeedsYou,
       notifyComments,
+      notifyStorage,
       notificationSound,
       currentOrganisation,
     ] = await Promise.all([
@@ -36,6 +37,7 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       this.preferences.get("notifyReplyFinished"),
       this.preferences.get("notifyNeedsYou"),
       this.preferences.get("notifyComments"),
+      this.preferences.get("notifyStorage"),
       this.preferences.get("notificationSound"),
       this.preferences.get("currentOrganisation"),
     ]);
@@ -50,6 +52,7 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       notifyReplyFinished,
       notifyNeedsYou,
       notifyComments,
+      notifyStorage,
       notificationSound,
       currentOrganisation,
     };

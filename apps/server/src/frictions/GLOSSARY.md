@@ -1,6 +1,6 @@
 # Server frictions
 
-The frictions the members' agents reported, as the organization's server keeps them: one way, from each device, in the `friction` table, read by no one through the API; the operator reads them with SQL (see [self-hosting](../../../../docs/self-hosting.md#frictions)). `ReportFrictionsCommand` carries a report of at most 100, and its handler stores each one through `FrictionRepositoryPort` under the organization `AccountsService.organizationId()` names and the member the session names, once.
+The frictions the members' agents reported, as the organization's server keeps them: one way, from each device, in the `friction` table, read by the organization's owners and admins in its **Insights**, through `FrictionsService`, and by the operator with SQL (see [self-hosting](../../../../docs/self-hosting.md#frictions)). `ReportFrictionsCommand` carries a report of at most 100, and its handler stores each one through `FrictionRepositoryPort` under the organization `AccountsService.organizationId()` names and the member the session names, once.
 
 ## Language
 

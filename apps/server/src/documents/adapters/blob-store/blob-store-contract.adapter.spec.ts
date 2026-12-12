@@ -20,6 +20,7 @@ interface StoreUnderTest {
 describe.each([
   {
     name: "on disk",
+    limits: { total: expect.any(Number), free: expect.any(Number) },
     open: (directory: string): StoreUnderTest => ({
       store: new DiskBlobStoreAdapter({ root: join(directory, "blobs") }),
       unwritable: async () => {
@@ -31,6 +32,7 @@ describe.each([
   },
   {
     name: "in memory",
+    limits: null,
     open: (): StoreUnderTest => ({
       store: new InMemoryBlobStoreAdapter(),
       unwritable: () => {
@@ -40,7 +42,7 @@ describe.each([
       },
     }),
   },
-])("a blob store $name", ({ open }) => {
+])("a blob store $name", ({ limits, open }) => {
   let directory: string;
   let underTest: StoreUnderTest;
 
@@ -68,6 +70,48 @@ describe.each([
 
     await expect(store.has(KEY)).resolves.toBe(false);
     await expect(store.get(KEY)).resolves.toBeNull();
+  });
+
+  it("forgets a key it deletes, and only that one", async () => {
+    const { store } = underTest;
+    await store.put({ key: KEY, bytes: BYTES });
+    await store.put({ key: `${KEY}0`, bytes: BYTES });
+
+    await store.delete(KEY);
+
+    await expect(store.has(KEY)).resolves.toBe(false);
+    await expect(store.get(KEY)).resolves.toBeNull();
+    await expect(store.has(`${KEY}0`)).resolves.toBe(true);
+  });
+
+  it("forgets everything under a prefix, and nothing beside it", async () => {
+    const { store } = underTest;
+    await store.put({ key: "copies/a/0", bytes: BYTES });
+    await store.put({ key: "copies/a/b/1", bytes: BYTES });
+    await store.put({ key: "copies/ab/0", bytes: BYTES });
+
+    await store.deletePrefix("copies/a");
+
+    await expect(store.has("copies/a/0")).resolves.toBe(false);
+    await expect(store.has("copies/a/b/1")).resolves.toBe(false);
+    await expect(store.has("copies/ab/0")).resolves.toBe(true);
+  });
+
+  it("deletes a key or a prefix it never had without failing", async () => {
+    const { store } = underTest;
+
+    await expect(store.delete(KEY)).resolves.toBeUndefined();
+    await expect(store.deletePrefix("copies/a")).resolves.toBeUndefined();
+  });
+
+  it("has a capacity, with no more free room than in total, or no limit at all", async () => {
+    const { store } = underTest;
+    await store.ensureWritable();
+
+    const capacity = await store.capacity();
+
+    expect(capacity).toEqual(limits);
+    expect(capacity?.free ?? 0).toBeLessThanOrEqual(capacity?.total ?? 0);
   });
 
   it("says it can write, and fails when it cannot", async () => {

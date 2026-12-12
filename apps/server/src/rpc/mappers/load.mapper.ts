@@ -1,9 +1,11 @@
 import type {
   LoadHoursInput,
   LoadHoursStored,
+  LoadSharingInput,
 } from "@repo/server-contract/load.contract";
 
 import type { Viewer } from "~/access/viewer";
+import { ShareLoadCommand } from "~/load/commands/share-load/share-load.command";
 import { StoreLoadHoursCommand } from "~/load/commands/store-load-hours/store-load-hours.command";
 import type { StoreLoadHoursResponseDto } from "~/load/commands/store-load-hours/store-load-hours.response.dto";
 
@@ -40,4 +42,15 @@ export function toLoadHoursStored(
   stored: StoreLoadHoursResponseDto,
 ): LoadHoursStored {
   return { stored: stored.stored };
+}
+
+export function toShareLoadCommand(
+  input: LoadSharingInput,
+  viewer: Viewer,
+): ShareLoadCommand {
+  return new ShareLoadCommand({
+    memberId: viewer.memberId,
+    deviceId: viewer.sessionId,
+    shares: input.shares,
+  });
 }

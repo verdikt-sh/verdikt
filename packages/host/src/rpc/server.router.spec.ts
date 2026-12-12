@@ -13,6 +13,7 @@ import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { InsightsService } from "@repo/core/modules/insights/insights.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -155,6 +156,7 @@ describe("server access link procedures over a message port", () => {
       documents: app.get(DocumentService),
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
+      insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
     });
@@ -390,6 +392,7 @@ describe("server member procedures over a message port", () => {
       documents: app.get(DocumentService),
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
+      insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
     });
@@ -497,6 +500,282 @@ describe("server member procedures over a message port", () => {
       codeOfCall(() => client.server.listMembers(ORG)),
     ).resolves.toBe(EXCEPTION_CODES.SERVER_NOT_ALLOWED);
   });
+
+  it("gives an admin the frictions of the organisation and the choices to filter them", async () => {
+    const friction = {
+      id: "friction-1",
+      sentence: "The lint is slow.",
+      taskTitle: null,
+      repo: "billing",
+      memberId: "thomas",
+      memberName: "Thomas Petit",
+      at: new Date().toISOString(),
+    };
+    await script({
+      features: ["insights"],
+      insights: { frictions: [friction] },
+    });
+
+    await expect(
+      client.insights.frictions({
+        ...ORG,
+        period: "30d",
+        repo: null,
+        member: "thomas",
+        search: "lint",
+      }),
+    ).resolves.toEqual({ total: 1, rows: [friction] });
+    await expect(client.insights.filters(ORG)).resolves.toEqual({
+      members: [
+        { id: "marie", name: "Marie Dubois" },
+        { id: "alex", name: "Alex Martin" },
+        { id: "thomas", name: "Thomas Petit" },
+      ],
+      repos: ["billing"],
+    });
+  });
+
+  it("streams how the storage of each connected organisation stands", async () => {
+    const alert = {
+      subject: "conversations",
+      bytes: 9,
+      limit: 10,
+      percent: 90,
+      perMonth: null,
+      fullInDays: null,
+      since: "2026-12-01T10:00:00.000Z",
+    };
+    await script({ features: ["insights"], insights: { alerts: [alert] } });
+    const stream = await client.insights.watchStorageStatus({ after: 0 });
+    await stream.next();
+
+    const told = stream.next();
+    await client.server.check(ORG);
+
+    await expect(told).resolves.toEqual({
+      done: false,
+      value: {
+        organisations: [
+          {
+            ...ORG,
+            storageNumber: null,
+            runningOut: true,
+            since: alert.since,
+            detail: [alert],
+          },
+        ],
+        next: expect.any(Number),
+      },
+    });
+    await stream.return(undefined);
+  });
+
+  it("gives an admin the figures of the conversations and of the comments", async () => {
+    const conversations = {
+      conversations: 2,
+      tasks: 1,
+      storedBytes: 1_800,
+      averageBytes: 900,
+      byMember: [
+        {
+          memberId: "thomas",
+          name: "Thomas Petit",
+          conversations: 2,
+          tasks: 1,
+          bytes: 1_800,
+        },
+      ],
+      byRepo: [{ repo: null, conversations: 2, tasks: 1, bytes: 1_800 }],
+    };
+    const comments = {
+      threads: 1,
+      previousThreads: 2,
+      comments: 3,
+      open: 1,
+      documents: 1,
+      byMember: [
+        { memberId: "thomas", name: "Thomas Petit", threads: 1, comments: 3 },
+      ],
+      byDocument: [
+        {
+          taskId: "task-1",
+          taskTitle: "Fix the login",
+          path: "docs/plan.md",
+          repo: "billing",
+          threads: 1,
+          open: 1,
+          lastAt: new Date().toISOString(),
+        },
+      ],
+    };
+    await script({
+      features: ["insights"],
+      insights: { conversations, comments },
+    });
+    const filters = {
+      ...ORG,
+      period: "30d",
+      repo: null,
+      member: "thomas",
+    } as const;
+
+    await expect(client.insights.conversations(filters)).resolves.toEqual(
+      conversations,
+    );
+    await expect(client.insights.comments(filters)).resolves.toEqual(comments);
+  });
+
+  it("gives an admin the skills, the flows, the overview and the load", async () => {
+    const skills = {
+      skills: [
+        {
+          skill: "acme:review",
+          level: "org",
+          uses: 3,
+          members: 2,
+          byPerson: 1,
+          byFlow: 2,
+          byAgent: 0,
+        },
+        {
+          skill: "deploy",
+          level: "repo",
+          uses: 1,
+          members: 1,
+          byPerson: 0,
+          byFlow: 0,
+          byAgent: 1,
+        },
+      ],
+      flows: [
+        { flow: "ship", steps: 3, starts: 2, members: 1, reachedLast: 1 },
+        { flow: "fix", steps: null, starts: 1, members: 1, reachedLast: 0 },
+      ],
+    };
+    const latest = {
+      id: "0190a3c2-7b1e-7c00-8000-0000000000f1",
+      sentence: "The lint is slow.",
+      taskTitle: null,
+      repo: "billing",
+      memberId: "thomas",
+      memberName: "Thomas Petit",
+      at: new Date().toISOString(),
+    };
+    const overview = {
+      tiles: {
+        skillUses: { current: 4, previous: 2 },
+        flowStarts: { current: 2, previous: 0 },
+        frictions: { current: 1, previous: 1 },
+        conversations: { current: 4, previous: 5 },
+        comments: { current: 5, previous: 6 },
+      },
+      perDay: [
+        { day: "2026-12-09", uses: 4 },
+        { day: "2026-12-10", uses: 0 },
+      ],
+      topSkills: [{ skill: "acme:review", level: "org", uses: 3 }],
+      latestFrictions: [latest],
+      stored: { bytes: 4_200, disk: null },
+    };
+    const storage = {
+      total: 4_200,
+      disk: { total: 20_000, free: 15_000 },
+      perMonth: 1_300,
+      curve: [
+        { day: "2026-12-09", bytes: 4_000 },
+        { day: "2026-12-10", bytes: 4_200 },
+      ],
+      kinds: [
+        {
+          kind: "conversations",
+          bytes: 4_200,
+          count: 4,
+          percent: 21,
+          runningOut: false,
+          policy: { keep: true, maxAgeDays: 90, maxBytes: 20_000, revision: 2 },
+        },
+      ],
+    };
+    const figures = { cpuMedian: 12.5, cpuPeak: 180, memoryPeak: 2_000_000 };
+    const seen = "2026-12-10T08:00:00.000Z";
+    const load = {
+      sharing: [
+        { memberId: "thomas", name: null, state: "shares", lastHour: seen },
+      ],
+      tasks: [{ taskId: "t1", title: "Checkout", repo: "billing", ...figures }],
+      repos: [{ repo: "billing", ...figures }],
+      byVersion: [{ version: "0.5.0", hours: 3, ...figures }],
+      byCommit: [{ commit: "abc1234", hours: 2, lastSeenAt: seen, ...figures }],
+    };
+    await script({
+      features: ["insights"],
+      insights: { skills, overview, storage, load },
+    });
+    const filters = {
+      ...ORG,
+      period: "30d",
+      repo: null,
+      member: null,
+    } as const;
+
+    await expect(
+      client.insights.skills({ ...filters, level: null, caller: "agent" }),
+    ).resolves.toEqual({ ...skills, skills: skills.skills.slice(1) });
+    await expect(client.insights.overview(filters)).resolves.toEqual(overview);
+    await expect(client.insights.load(filters)).resolves.toEqual(load);
+    await expect(
+      client.insights.storage({ ...ORG, period: "90d" }),
+    ).resolves.toEqual(storage);
+  });
+
+  it("lets an admin set what the server keeps, once what it deletes is confirmed", async () => {
+    await script({
+      features: ["insights"],
+      insights: { leaving: { bytes: 1_200, count: 3 } },
+    });
+    const limits = {
+      ...ORG,
+      kind: "conversations",
+      keep: true,
+      maxAgeDays: 90,
+      maxBytes: null,
+    } as const;
+
+    await expect(client.insights.previewStoragePolicy(limits)).resolves.toEqual(
+      { bytes: 1_200, count: 3, revision: 1 },
+    );
+    await expect(
+      codeOfCall(() =>
+        client.insights.setStoragePolicy({
+          ...limits,
+          confirmed: false,
+          revision: 1,
+        }),
+      ),
+    ).resolves.toBe(EXCEPTION_CODES.STORAGE_CONFIRMATION_NEEDED);
+    await expect(
+      client.insights.setStoragePolicy({
+        ...limits,
+        confirmed: true,
+        revision: 1,
+      }),
+    ).resolves.toEqual({ revision: 2 });
+    await expect(
+      codeOfCall(() =>
+        client.insights.setStoragePolicy({
+          ...limits,
+          confirmed: true,
+          revision: 1,
+        }),
+      ),
+    ).resolves.toBe(EXCEPTION_CODES.STORAGE_POLICY_CHANGED);
+  });
+
+  it("sends SERVER.TOO_OLD for the insights of a server that does not offer them", async () => {
+    await expect(codeOfCall(() => client.insights.filters(ORG))).resolves.toBe(
+      EXCEPTION_CODES.SERVER_TOO_OLD,
+    );
+  });
 });
 
 describe("server procedures over a message port", () => {
@@ -528,6 +807,7 @@ describe("server procedures over a message port", () => {
       documents: app.get(DocumentService),
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
+      insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
     });

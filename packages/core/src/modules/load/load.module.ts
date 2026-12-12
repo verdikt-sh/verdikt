@@ -39,6 +39,8 @@ import { LoadAnnotationService } from "@repo/core/modules/load/services/load-ann
 import { LoadContextService } from "@repo/core/modules/load/services/load-context/load-context.service";
 import { LoadHistoryService } from "@repo/core/modules/load/services/load-history/load-history.service";
 import { LoadSamplerService } from "@repo/core/modules/load/services/load-sampler/load-sampler.service";
+import { LoadSharerService } from "@repo/core/modules/load/services/load-sharer/load-sharer.service";
+import { LoadSharingService } from "@repo/core/modules/load/services/load-sharing/load-sharing.service";
 import { LoadUploadService } from "@repo/core/modules/load/services/load-upload/load-upload.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
@@ -127,7 +129,9 @@ export class CoreLoadModule {
       providers: [
         ...loadProviders(options),
         LoadUploadDomainService,
+        LoadSharerService,
         LoadUploadService,
+        LoadSharingService,
       ],
     };
   }

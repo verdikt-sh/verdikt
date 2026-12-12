@@ -6,28 +6,41 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { AccountsModule } from "~/accounts/accounts.module";
 import { AuthModule } from "~/auth/auth.module";
 import { DocumentsModule } from "~/documents/documents.module";
+import { StorageModule } from "~/storage/storage.module";
 import {
   CHANGE_FEED_LIFECYCLE,
   CHANGE_FEED_PORT,
 } from "~/sync/adapters/change-feed/change-feed.port";
 import { PostgresChangeFeedAdapter } from "~/sync/adapters/change-feed/postgres-change-feed.adapter";
 import { PushMutationsCommandHandler } from "~/sync/commands/push-mutations/push-mutations.command-handler";
+import { SharedContentRepository } from "~/sync/database/shared-content.repository";
+import { StoredContentRepository } from "~/sync/database/stored-content.repository";
+import { SyncPruneRepository } from "~/sync/database/sync-prune.repository";
 import { SyncRepository } from "~/sync/database/sync.repository";
 import { SYNC_DB } from "~/sync/database/sync.tables";
 import { DirectoryChangedEventHandler } from "~/sync/events/directory-changed.event-handler";
+import { StorageChangedEventHandler } from "~/sync/events/storage-changed.event-handler";
 import { PokeUpgradeMiddleware } from "~/sync/poke/poke-upgrade.middleware";
 import { PokeGateway } from "~/sync/poke/poke.gateway";
 import { PullChangesQueryHandler } from "~/sync/queries/pull-changes/pull-changes.query-handler";
+import { DocumentBlobsService } from "~/sync/services/document-blobs.service";
+import { StoredContentService } from "~/sync/stored-content.service";
 import { SyncService } from "~/sync/sync.service";
 
 @Module({
-  imports: [AccountsModule, AuthModule, DocumentsModule],
+  imports: [AccountsModule, AuthModule, DocumentsModule, StorageModule],
   providers: [
     CoreDatabaseModule.provideTables(SYNC_DB),
     SyncRepository,
+    SharedContentRepository,
+    StoredContentRepository,
+    SyncPruneRepository,
+    DocumentBlobsService,
+    StoredContentService,
     PushMutationsCommandHandler,
     PullChangesQueryHandler,
     DirectoryChangedEventHandler,
+    StorageChangedEventHandler,
     {
       provide: PostgresChangeFeedAdapter,
       useFactory: (config: CoreConfigService, logger: LoggingService) =>

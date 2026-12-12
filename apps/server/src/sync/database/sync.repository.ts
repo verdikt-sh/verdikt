@@ -7,28 +7,24 @@ import type {
   SyncedChange,
   SyncedTableName,
 } from "@repo/server-contract/sync.contract";
-import {
-  type Expression,
-  type ExpressionBuilder,
-  type SqlBool,
-  sql,
-} from "kysely";
+import type { Expression, ExpressionBuilder, SqlBool } from "kysely";
 
 import {
   SyncRowMapper,
   type SyncedRow,
-  type SyncedResolution,
-  type SyncedUpsert,
   type SyncedWrite,
 } from "~/sync/database/sync-row.mapper";
 import {
-  SYNC_CHANNEL,
+  notifyReached,
+  takeSequence,
+} from "~/sync/database/sync-sequence.repository";
+import {
   SYNC_DB,
   type SyncDb,
-  type SyncNotification,
   type SyncTables,
   type SyncTransaction,
 } from "~/sync/database/sync.tables";
+import { writeSynced } from "~/sync/database/synced-write.repository";
 import type { Mutation } from "~/sync/domain/mutation/mutation";
 import {
   ClientNotYoursException,
@@ -36,7 +32,7 @@ import {
 } from "~/sync/domain/sync.exceptions";
 
 export type Applied =
-  | { status: "applied"; reached: number }
+  | { status: "applied"; reached: number; prunedHash: string | null }
   | { status: "already-applied" }
   | { status: "refused"; code: SyncRefusalCode };
 
@@ -50,6 +46,8 @@ export interface ClientMutation {
 export interface MutationToApply extends ClientMutation {
   organizationId: string;
   mutation: Mutation;
+  keep: boolean;
+  hasBlob(hash: string): Promise<boolean>;
 }
 
 export interface RefusalToRecord extends ClientMutation {
@@ -69,9 +67,10 @@ export interface ChangePage {
   reached: number;
   more: boolean;
   directory: number;
+  storage: number | null;
 }
 
-type Counted = Pick<ChangePage, "reached" | "directory">;
+type Counted = Pick<ChangePage, "reached" | "directory" | "storage">;
 
 type Bounded = ChangeWindow & { reached: number };
 
@@ -91,8 +90,6 @@ function visibleIn(
 }
 
 const NEW_CLIENT_LAST_MUTATION = "0";
-
-const UNNUMBERED = "0";
 
 const REFUSAL_CODES: ReadonlySet<string> = new Set(
   Object.values(SYNC_REFUSAL_CODES),
@@ -122,23 +119,16 @@ export class SyncRepository {
         organizationId: toApply.organizationId,
         owner: toApply.memberId,
       });
-      if (!(await this.write(trx, write))) {
-        return this.refuse(trx, {
-          ...toApply,
-          code:
-            write.kind === "resolve"
-              ? SYNC_REFUSAL_CODES.PARENT_NOT_FOUND
-              : SYNC_REFUSAL_CODES.NOT_OWNER,
-        });
+      const written = await writeSynced(trx, { ...toApply, write });
+      if (written.status === "refused") {
+        return this.refuse(trx, { ...toApply, code: written.code });
       }
-      const reached = await this.take(trx, toApply.organizationId);
+      const { organizationId } = toApply;
+      const reached = await takeSequence(trx, { organizationId, count: 1 });
       await this.number(trx, { write, reached });
       await this.advance(trx, toApply);
-      await this.notify(trx, {
-        organizationId: toApply.organizationId,
-        seq: reached,
-      });
-      return { status: "applied", reached };
+      await notifyReached(trx, { organizationId, seq: reached });
+      return { status: "applied", reached, prunedHash: written.prunedHash };
     });
   }
 
@@ -155,7 +145,7 @@ export class SyncRepository {
       .setIsolationLevel("repeatable read")
       .setAccessMode("read only")
       .execute(async (trx): Promise<ChangePage> => {
-        const { reached, directory } = await this.counted(
+        const { reached, ...numbers } = await this.counted(
           trx,
           window.organizationId,
         );
@@ -166,8 +156,8 @@ export class SyncRepository {
           .slice(0, window.limit);
         const last = changes.at(-1);
         return changes.length === window.limit && last !== undefined
-          ? { changes, cursor: last.seq, reached, more: true, directory }
-          : { changes, cursor: reached, reached, more: false, directory };
+          ? { changes, cursor: last.seq, reached, more: true, ...numbers }
+          : { changes, cursor: reached, reached, more: false, ...numbers };
       });
   }
 
@@ -185,14 +175,25 @@ export class SyncRepository {
   }
 
   public directoryChanged(organizationId: string): Promise<number> {
+    return this.moved(organizationId, "directory_seq");
+  }
+
+  public storageChanged(organizationId: string): Promise<number> {
+    return this.moved(organizationId, "storage_seq");
+  }
+
+  private moved(
+    organizationId: string,
+    number: "directory_seq" | "storage_seq",
+  ): Promise<number> {
     return this.db.transaction().execute(async (trx): Promise<number> => {
-      const reached = await this.take(trx, organizationId);
+      const reached = await takeSequence(trx, { organizationId, count: 1 });
       await trx
         .updateTable("sync_counter")
-        .set({ directory_seq: String(reached) })
+        .set({ [number]: String(reached) })
         .where("org_id", "=", organizationId)
         .execute();
-      await this.notify(trx, { organizationId, seq: reached });
+      await notifyReached(trx, { organizationId, seq: reached });
       return reached;
     });
   }
@@ -203,22 +204,15 @@ export class SyncRepository {
   ): Promise<Counted> {
     const counter = await db
       .selectFrom("sync_counter")
-      .select(["sync_seq", "directory_seq"])
+      .select(["sync_seq", "directory_seq", "storage_seq"])
       .where("org_id", "=", organizationId)
       .executeTakeFirst();
+    const storage = counter?.storage_seq ?? null;
     return {
       reached: Number(counter?.sync_seq ?? 0),
       directory: Number(counter?.directory_seq ?? 0),
+      storage: storage === null ? null : Number(storage),
     };
-  }
-
-  private async notify(
-    trx: SyncTransaction,
-    notification: SyncNotification,
-  ): Promise<void> {
-    await sql`select pg_notify(${SYNC_CHANNEL}, ${JSON.stringify(notification)})`.execute(
-      trx,
-    );
   }
 
   private async visibleAfter(
@@ -357,115 +351,6 @@ export class SyncRepository {
     return parent.attach === "owner" && found.owner !== toApply.memberId
       ? SYNC_REFUSAL_CODES.NOT_OWNER
       : null;
-  }
-
-  private async take(
-    trx: SyncTransaction,
-    organizationId: string,
-  ): Promise<number> {
-    const counter = await trx
-      .insertInto("sync_counter")
-      .values({ org_id: organizationId, sync_seq: "1" })
-      .onConflict((conflict) =>
-        conflict.column("org_id").doUpdateSet({
-          sync_seq: sql<string>`sync_counter.sync_seq + 1`,
-        }),
-      )
-      .returning("sync_seq")
-      .executeTakeFirstOrThrow();
-    return Number(counter.sync_seq);
-  }
-
-  private async write(
-    trx: SyncTransaction,
-    write: SyncedWrite,
-  ): Promise<boolean> {
-    const written =
-      write.kind === "resolve"
-        ? await this.resolve(trx, write.resolution)
-        : await this.upsert(trx, write.upsert);
-    return written.length > 0;
-  }
-
-  private resolve(
-    trx: SyncTransaction,
-    resolution: SyncedResolution,
-  ): Promise<{ id: string }[]> {
-    return trx
-      .updateTable("comment_thread")
-      .set(resolution.resolution)
-      .where("id", "=", resolution.key.id)
-      .where("org_id", "=", resolution.key.org_id)
-      .where("deleted_at", "is", null)
-      .where((eb) =>
-        eb.or([
-          eb("owner", "=", resolution.key.owner),
-          eb("visibility", "=", "organization"),
-        ]),
-      )
-      .returning("id")
-      .execute();
-  }
-
-  private upsert(
-    trx: SyncTransaction,
-    write: SyncedUpsert,
-  ): Promise<{ id: string }[]> {
-    const unnumbered = { sync_seq: UNNUMBERED };
-    if (write.table === "task") {
-      return trx
-        .insertInto("task")
-        .values({ ...write.key, ...write.fields, ...unnumbered })
-        .onConflict((conflict) =>
-          conflict
-            .column("id")
-            .doUpdateSet(write.fields)
-            .whereRef("task.owner", "=", "excluded.owner")
-            .whereRef("task.org_id", "=", "excluded.org_id"),
-        )
-        .returning("id")
-        .execute();
-    }
-    if (write.table === "comment_thread") {
-      return trx
-        .insertInto("comment_thread")
-        .values({ ...write.key, ...write.fields, ...unnumbered })
-        .onConflict((conflict) =>
-          conflict
-            .column("id")
-            .doUpdateSet(write.fields)
-            .whereRef("comment_thread.owner", "=", "excluded.owner")
-            .whereRef("comment_thread.org_id", "=", "excluded.org_id"),
-        )
-        .returning("id")
-        .execute();
-    }
-    if (write.table === "comment") {
-      return trx
-        .insertInto("comment")
-        .values({ ...write.key, ...write.fields, ...unnumbered })
-        .onConflict((conflict) =>
-          conflict
-            .column("id")
-            .doUpdateSet(write.fields)
-            .whereRef("comment.owner", "=", "excluded.owner")
-            .whereRef("comment.org_id", "=", "excluded.org_id"),
-        )
-        .returning("id")
-        .execute();
-    }
-    return trx
-      .insertInto("document")
-      .values({ ...write.key, ...write.fields, ...unnumbered })
-      .onConflict((conflict) =>
-        conflict
-          .column("id")
-          .doUpdateSet(write.fields)
-          .whereRef("document.owner", "=", "excluded.owner")
-          .whereRef("document.org_id", "=", "excluded.org_id"),
-      )
-      .returning("id")
-      .execute();
   }
 
   private async number(

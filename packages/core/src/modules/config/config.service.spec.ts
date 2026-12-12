@@ -124,6 +124,13 @@ describe("CoreConfigService", () => {
     ).toBe(0);
   });
 
+  it("alerts about a full disk unless the operator turned it off", () => {
+    expect(new CoreConfigService({}).getDiskAlert()).toBe(true);
+    expect(
+      new CoreConfigService({ VERDIKT_DISK_ALERT: "off" }).getDiskAlert(),
+    ).toBe(false);
+  });
+
   it("converts the port to a number, 3000 when unset", () => {
     expect(new CoreConfigService({ PORT: "5173" }).getPort()).toBe(5173);
     expect(new CoreConfigService({ PORT: 8080 }).getPort()).toBe(8080);

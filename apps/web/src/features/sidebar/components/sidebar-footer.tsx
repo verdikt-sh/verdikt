@@ -29,6 +29,8 @@ type ShownOrganisation = {
   orgId: string;
   name: string;
   server: string;
+  readsInsights: boolean;
+  storageAlert: boolean;
   status: SidebarFooterStatus | null;
 };
 
@@ -57,6 +59,8 @@ export function SidebarFooter(props: SidebarFooterProps) {
         organisations={organisations}
         current={shown?.orgId ?? null}
         personalUnread={personalUnread}
+        insightsOf={shown?.readsInsights === true ? shown.name : null}
+        storageAlert={shown?.storageAlert === true}
         onSwitch={onSwitch}
       >
         {shown === null ? (

@@ -24,6 +24,7 @@ describe("PREFERENCE_CATALOG", () => {
       "notifyReplyFinished",
       "notifyNeedsYou",
       "notifyComments",
+      "notifyStorage",
       "notificationSound",
       "loadSharing",
     ]);
@@ -36,6 +37,7 @@ describe("PREFERENCE_CATALOG", () => {
     expect(PREFERENCE_CATALOG.notifyReplyFinished.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.notifyNeedsYou.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.notifyComments.defaultValue).toBe(true);
+    expect(PREFERENCE_CATALOG.notifyStorage.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.notificationSound.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.loadSharing.defaultValue).toBeNull();
   });

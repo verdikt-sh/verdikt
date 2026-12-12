@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -13,6 +14,7 @@ import {
   SYNC_ORGANISATION_REPOSITORY,
   type SyncOrganisationRepositoryPort,
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
+import { StorageSeqPulledEvent } from "@repo/core/modules/sync/domain/sync-organisation/storage-seq-pulled.event";
 import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
@@ -38,6 +40,7 @@ export interface SyncPullRun {
 @Injectable()
 export class SyncPullService {
   private readonly logger: LoggerPort;
+  private readonly storageSeqs = new Map<string, number>();
 
   public constructor(
     private readonly sync: SyncSessionService,
@@ -49,6 +52,7 @@ export class SyncPullService {
     private readonly server: ServerService,
     private readonly clock: ClockService,
     private readonly statuses: SyncStatusService,
+    private readonly events: EventBus,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });
@@ -78,6 +82,7 @@ export class SyncPullService {
         return false;
       }
       announced(answer.value.reached);
+      this.storageAt(organisation.orgId, answer.value.storage);
       replay =
         (await this.apply(identity, {
           changes: answer.value.changes,
@@ -107,6 +112,14 @@ export class SyncPullService {
         { err: error },
       );
     }
+  }
+
+  private storageAt(orgId: string, storage: number | null): void {
+    if (storage === null || this.storageSeqs.get(orgId) === storage) {
+      return;
+    }
+    this.storageSeqs.set(orgId, storage);
+    this.events.publish(new StorageSeqPulledEvent(orgId, storage));
   }
 
   private async apply(

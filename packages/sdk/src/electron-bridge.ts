@@ -98,9 +98,13 @@ export function isNotificationTarget(
       isText(Reflect.get(value, "sessionId"))
     );
   }
+  if (kind === "storage") {
+    return keys === 2 && isText(Reflect.get(value, "orgId"));
+  }
   return (
     kind === "thread" &&
-    keys === 5 &&
+    keys === 6 &&
+    isText(Reflect.get(value, "orgId")) &&
     isText(Reflect.get(value, "taskId")) &&
     typeof Reflect.get(value, "memberTask") === "boolean" &&
     isText(Reflect.get(value, "path")) &&

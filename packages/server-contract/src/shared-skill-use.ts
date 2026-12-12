@@ -14,6 +14,7 @@ export const sharedSkillUseSchema = z.object({
   flowLevel: wordSchema.nullable(),
   flowRun: z.string().max(64).nullable(),
   flowStep: z.number().int().min(0).nullable(),
+  flowSteps: z.number().int().min(1).nullable().optional(),
   repo: z.string().max(256).nullable(),
   task: z.string().max(64),
   session: z.string().max(64),

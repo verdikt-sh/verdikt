@@ -639,21 +639,29 @@ describe("ConversationUploadService", () => {
       expect(await bed.rows()).toMatchObject([{ state: "too-large" }]);
     });
 
-    it("sends nothing more in this launch once the store is full", async () => {
+    it("sends nothing more once the store is full, until the server is checked again", async () => {
       const bed = await connected();
       bed.files.write(UPLOAD_FILE, bytesOf(100));
       bed.files.write("/conversations/other.jsonl", bytesOf(100));
       bed.api.answers.set(0, refused("store-full"));
       await bed.kept();
 
-      await bed.kept("/conversations/other.jsonl");
-      await bed.server.check(CONNECTED_ORGANISATION_ID);
-      await bed.settle();
+      await bed.kept("/conversations/other.jsonl", "conversation-2");
 
       expect(bed.api.chunks).toHaveLength(1);
       expect(bed.logger.messages("warn")).toEqual([
-        "the server keeps no more conversations until the app starts again",
+        "the server keeps no more conversations until it is checked again",
       ]);
+
+      await bed.uploads.handle(
+        new ServerCheckedEvent("0190a3c2-7b1e-7c00-8000-0000000000ff"),
+      );
+      expect(bed.api.chunks).toHaveLength(1);
+
+      await bed.server.check(CONNECTED_ORGANISATION_ID);
+      await bed.settle();
+
+      expect(bed.api.chunks).toHaveLength(3);
     });
   });
 

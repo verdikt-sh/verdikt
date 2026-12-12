@@ -43,6 +43,7 @@ function use(id: string): SharedSkillUse {
     flowLevel: "organisation",
     flowRun: "run-1",
     flowStep: 2,
+    flowSteps: 4,
     repo: "verdikt",
     task: "task-1",
     session: "session-1",

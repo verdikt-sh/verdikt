@@ -4,20 +4,21 @@ import type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
   ServerAnswer,
+  SharedSkillUse,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { skillUsesByFit } from "@repo/core/modules/server/adapters/server-api/server-skill-use.mapper";
 import {
   isPersonalSkillUse,
-  type SharedSkillUse,
+  type SharedSkillUse as ContractSkillUse,
   sharedSkillUseSchema,
 } from "@repo/server-contract/shared-skill-use";
 
-export interface ShelvedSkillUse extends SharedSkillUse {
+export interface ShelvedSkillUse extends ContractSkillUse {
   orgId: string | null;
   memberId: string;
 }
 
-function takes(use: SharedSkillUse): boolean {
+function takes(use: ContractSkillUse): boolean {
   return (
     sharedSkillUseSchema.safeParse(use).success && !isPersonalSkillUse(use)
   );
@@ -42,7 +43,7 @@ export class FakeSkillUseShelf {
 
   private append(
     { orgId, memberId }: { orgId: string | null; memberId: string },
-    uses: readonly SharedSkillUse[],
+    uses: readonly ContractSkillUse[],
   ): number | AppendSkillUsesRefusal {
     if (!uses.every(takes)) {
       return "invalid";

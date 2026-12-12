@@ -101,6 +101,7 @@ export interface PreferenceValues {
   notifyReplyFinished: boolean;
   notifyNeedsYou: boolean;
   notifyComments: boolean;
+  notifyStorage: boolean;
   notificationSound: boolean;
   loadSharing: LoadSharing;
 }
@@ -161,6 +162,7 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   notifyReplyFinished: new PreferenceDefinition(z.boolean(), true),
   notifyNeedsYou: new PreferenceDefinition(z.boolean(), true),
   notifyComments: new PreferenceDefinition(z.boolean(), true),
+  notifyStorage: new PreferenceDefinition(z.boolean(), true),
   notificationSound: new PreferenceDefinition(z.boolean(), true),
   loadSharing: new PreferenceDefinition(loadSharingSchema, null),
 };

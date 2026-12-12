@@ -27,6 +27,7 @@ import {
   documentsRouterOf,
 } from "@repo/core/test-utils/contract-server-documents";
 import { frictionsRouterOf } from "@repo/core/test-utils/contract-server-frictions";
+import { insightsRoutersOf } from "@repo/core/test-utils/contract-server-insights";
 import { loadRouterOf } from "@repo/core/test-utils/contract-server-load";
 import { skillUsesRouterOf } from "@repo/core/test-utils/contract-server-skill-uses";
 import { SERVER_API_PREFIX, serverContract } from "@repo/server-contract/index";
@@ -302,6 +303,7 @@ function routerOf(api: ServerApiPort) {
     load: loadRouterOf(api),
     skillUses: skillUsesRouterOf(api),
     frictions: frictionsRouterOf(api),
+    ...insightsRoutersOf(api),
   });
 }
 

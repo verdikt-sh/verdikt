@@ -1,0 +1,288 @@
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { AccountsService } from "~/accounts/accounts.service";
+import type { TakenSnapshot } from "~/storage/database/storage-snapshot.repository";
+import { StorageChangedEvent } from "~/storage/domain/storage-changed.event";
+import type { StoragePolicy } from "~/storage/domain/storage-policy";
+import type { StoredKind, StoredKindName } from "~/storage/domain/stored-kind";
+
+import { StorageTickService } from "./storage-tick.service";
+import { StoredKindsService } from "./stored-kinds.service";
+
+const HOUR_MS = 3_600_000;
+
+const GIGABYTE = 1_000_000_000;
+
+const STARTED = new Date("2026-12-10T22:30:00.000Z");
+
+let seeded: StoragePolicy[];
+let saved: TakenSnapshot[];
+let warnings: string[];
+let published: unknown[];
+
+function tickOf({
+  maxBytes = 20 * GIGABYTE,
+  kinds = [],
+  pruneAll = () => Promise.resolve(),
+  refresh = () => Promise.resolve(),
+}: {
+  maxBytes?: number;
+  kinds?: readonly StoredKind[];
+  pruneAll?: () => Promise<void>;
+  refresh?: () => Promise<void>;
+} = {}): StorageTickService {
+  const registry = new StoredKindsService();
+  for (const kind of kinds) {
+    registry.register(kind);
+  }
+  return new StorageTickService(
+    registry,
+    { pruneAll },
+    {
+      seed: ({ policies }) => {
+        seeded.push(...policies);
+        return Promise.resolve();
+      },
+    },
+    {
+      save: (snapshot) => {
+        saved.push(snapshot);
+        return Promise.resolve();
+      },
+    },
+    { refresh },
+    { organizationId: () => "org-1" } as AccountsService,
+    { getConversationsMaxBytes: () => maxBytes },
+    new ClockService({ now: () => new Date() }),
+    {
+      warn: (message) => {
+        warnings.push(message);
+      },
+    },
+    {
+      publish: (event: unknown) => {
+        published.push(event);
+      },
+    },
+  );
+}
+
+function kindOf(name: StoredKindName, sizes: readonly number[]) {
+  const measure = vi.fn<() => Promise<{ bytes: number; count: number }>>();
+  for (const bytes of sizes) {
+    measure.mockResolvedValueOnce({ bytes, count: 1 });
+  }
+  return {
+    name,
+    measure,
+    preview: () => Promise.resolve({ bytes: 0, count: 0 }),
+    prune: () => Promise.resolve(),
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: STARTED });
+  seeded = [];
+  saved = [];
+  warnings = [];
+  published = [];
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("StorageTickService", () => {
+  it("seeds every kind to be kept without limit, the conversations under the cap of the operator", async () => {
+    await tickOf().start();
+
+    const unlimited = {
+      keep: true,
+      maxAgeDays: null,
+      maxBytes: null,
+      revision: 1,
+      confirmed: false,
+    };
+    expect(seeded).toEqual([
+      { ...unlimited, kind: "conversations", maxBytes: 20 * GIGABYTE },
+      { ...unlimited, kind: "documents" },
+      { ...unlimited, kind: "comments" },
+      { ...unlimited, kind: "frictions" },
+      { ...unlimited, kind: "skill-uses" },
+      { ...unlimited, kind: "load" },
+    ]);
+  });
+
+  it("seeds the conversations as not kept when the operator turned their copy off", async () => {
+    await tickOf({ maxBytes: 0 }).start();
+
+    expect(seeded[0]).toMatchObject({
+      kind: "conversations",
+      keep: false,
+      maxBytes: null,
+    });
+  });
+
+  it("measures at startup, then every hour, under the day it is", async () => {
+    const tick = tickOf({ kinds: [kindOf("documents", [10, 20, 30])] });
+
+    await tick.start();
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+
+    const snapshot = { organizationId: "org-1", kind: "documents", count: 1 };
+    expect(saved).toEqual([
+      { ...snapshot, day: "2026-12-10", bytes: 10 },
+      { ...snapshot, day: "2026-12-10", bytes: 20 },
+      { ...snapshot, day: "2026-12-11", bytes: 30 },
+    ]);
+  });
+
+  it("measures the other kinds when one fails, and tries it again the next hour", async () => {
+    const failing = kindOf("conversations", []);
+    failing.measure
+      .mockRejectedValueOnce(new Error("no such table"))
+      .mockResolvedValueOnce({ bytes: 5, count: 1 });
+    const tick = tickOf({
+      kinds: [failing, kindOf("documents", [10, 20])],
+    });
+
+    await tick.start();
+    expect(saved).toMatchObject([{ kind: "documents", bytes: 10 }]);
+    expect(warnings).toEqual(["the storage of a kind could not be measured"]);
+
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    expect(saved.slice(1)).toMatchObject([
+      { kind: "conversations", bytes: 5 },
+      { kind: "documents", bytes: 20 },
+    ]);
+  });
+
+  it("deletes nothing at startup, and prunes at every hour before it measures", async () => {
+    const pruneAll = vi.fn(() => Promise.resolve());
+    const tick = tickOf({
+      kinds: [kindOf("documents", [10, 20])],
+      pruneAll,
+    });
+
+    await tick.start();
+    expect(pruneAll).not.toHaveBeenCalled();
+
+    pruneAll.mockImplementationOnce(() => {
+      expect(saved).toHaveLength(1);
+      return Promise.resolve();
+    });
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    expect(pruneAll).toHaveBeenCalledOnce();
+    expect(saved).toHaveLength(2);
+  });
+
+  it("computes the storage alert after each measure, and goes on when it cannot", async () => {
+    const refresh = vi.fn(() => {
+      expect(saved).toHaveLength(refresh.mock.calls.length);
+      return Promise.resolve();
+    });
+    const tick = tickOf({
+      kinds: [kindOf("documents", [10, 20, 30])],
+      refresh,
+    });
+
+    await tick.start();
+    await tick.measureAgain();
+    expect(refresh).toHaveBeenCalledTimes(2);
+
+    refresh.mockRejectedValueOnce(new Error("no such table"));
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    expect(warnings).toEqual(["the storage alert could not be computed"]);
+  });
+
+  it("says the storage changed only after an hour that moved a size", async () => {
+    const tick = tickOf({ kinds: [kindOf("documents", [10, 10, 20])] });
+
+    await tick.start();
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    expect(published).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    expect(published).toEqual([new StorageChangedEvent("org-1")]);
+  });
+
+  it("says the storage changed when a count moves at the same size", async () => {
+    const kind = kindOf("documents", [10]);
+    kind.measure.mockResolvedValueOnce({ bytes: 10, count: 2 });
+
+    await tickOf({ kinds: [kind] }).start();
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+
+    expect(published).toEqual([new StorageChangedEvent("org-1")]);
+  });
+
+  it("does not prune again while a prune is still running", async () => {
+    const pruned = Promise.withResolvers<void>();
+    const pruneAll = vi.fn(() => pruned.promise);
+    await tickOf({ pruneAll }).start();
+
+    await vi.advanceTimersByTimeAsync(2 * HOUR_MS);
+    expect(pruneAll).toHaveBeenCalledOnce();
+
+    pruned.resolve();
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    expect(pruneAll).toHaveBeenCalledTimes(2);
+  });
+
+  it("measures again after the measure under way, for what was removed since", async () => {
+    const first = Promise.withResolvers<{ bytes: number; count: number }>();
+    const kind = kindOf("documents", []);
+    kind.measure
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce({ bytes: 4, count: 1 });
+    const tick = tickOf({ kinds: [kind] });
+    const started = tick.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const again = tick.measureAgain();
+    first.resolve({ bytes: 9, count: 1 });
+    await Promise.all([started, again]);
+
+    expect(saved).toMatchObject([{ bytes: 9 }, { bytes: 4 }]);
+  });
+
+  it("does not measure again while a measure is still running", async () => {
+    const slow = kindOf("documents", [10]);
+    const measured = Promise.withResolvers<{ bytes: number; count: number }>();
+    slow.measure.mockReturnValueOnce(measured.promise);
+    const tick = tickOf({ kinds: [slow] });
+    await tick.start();
+
+    await vi.advanceTimersByTimeAsync(2 * HOUR_MS);
+    expect(slow.measure).toHaveBeenCalledTimes(2);
+
+    measured.resolve({ bytes: 20, count: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(saved).toMatchObject([{ bytes: 10 }, { bytes: 20 }]);
+  });
+
+  it("stops at the shutdown, once the measure under way is over", async () => {
+    const slow = kindOf("documents", []);
+    slow.measure.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            resolve({ bytes: 10, count: 1 });
+          }, 5_000);
+        }),
+    );
+    const tick = tickOf({ kinds: [slow] });
+    const started = tick.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const stopped = tick.beforeApplicationShutdown();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await Promise.all([started, stopped]);
+    await vi.advanceTimersByTimeAsync(3 * HOUR_MS);
+
+    expect(saved).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

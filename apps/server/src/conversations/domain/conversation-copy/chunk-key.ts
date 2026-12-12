@@ -5,11 +5,18 @@ export interface ChunkKeyParts {
   hash: string;
 }
 
+export function copyFolderOf({
+  organizationId,
+  copyId,
+}: Pick<ChunkKeyParts, "organizationId" | "copyId">): string {
+  return `conversations/${organizationId}/${copyId}`;
+}
+
 export function chunkKeyOf({
   organizationId,
   copyId,
   seq,
   hash,
 }: ChunkKeyParts): string {
-  return `conversations/${organizationId}/${copyId}/${seq}_${hash}`;
+  return `${copyFolderOf({ organizationId, copyId })}/${seq}_${hash}`;
 }

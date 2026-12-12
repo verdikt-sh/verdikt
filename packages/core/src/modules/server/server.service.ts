@@ -12,7 +12,6 @@ import {
   type DocumentContent,
   type DocumentUpload,
   type SharedSkillUse,
-  type LoadHourUpload,
   type FrictionUpload,
   type SentFrictions,
   type PokeListener,
@@ -22,9 +21,12 @@ import {
   type PushAnswer,
   type PushBatch,
   SERVER_API_PORT,
+  type ServerAnswer,
   type ServerApiPort,
   type SentConversationChunk,
   type ServerDocument,
+  type ServerInsightsPort,
+  type ServerLoadPort,
   type SessionKey,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerOriginVO } from "@repo/core/modules/server/domain/server-origin/server-origin.vo";
@@ -55,6 +57,7 @@ import {
   CONVERSATION_CHUNK_REFUSALS,
   PUT_DOCUMENT_REFUSALS,
   READ_DOCUMENT_REFUSALS,
+  type Refusals,
   ServerAnswerDomainService,
   SIGN_OUT_DEVICE_REFUSALS,
 } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
@@ -66,6 +69,7 @@ import {
 } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
+import { INSIGHTS_FEATURE } from "@repo/server-contract/protocol";
 
 export type {
   Device,
@@ -74,6 +78,23 @@ export type {
   ServerLink,
   ServerSession,
 };
+
+interface LoadCall<Value> {
+  orgId: string;
+  send: (
+    load: ServerLoadPort,
+    session: SessionKey,
+  ) => Promise<ServerAnswer<Value>>;
+}
+
+interface InsightsCall<Value, Refusal extends string> {
+  orgId: string;
+  send: (
+    insights: ServerInsightsPort,
+    session: SessionKey,
+  ) => Promise<ServerAnswer<Value, Refusal>>;
+  refusals: Refusals<Value, Refusal>;
+}
 
 function connectionOf(state: ConnectionState): ServerConnection {
   const { orgId, session, link, incompatibility } = state;
@@ -262,16 +283,10 @@ export class ServerService {
     });
   }
 
-  public putLoadHours({
-    orgId,
-    rows,
-  }: {
-    orgId: string;
-    rows: readonly LoadHourUpload[];
-  }): Promise<{ stored: number }> {
+  public callLoad<Value>({ orgId, send }: LoadCall<Value>): Promise<Value> {
     return this.call({
       orgId,
-      send: (session) => this.api.putLoadHours(session, rows),
+      send: (session) => send(this.api.load, session),
       refusals: {},
     });
   }
@@ -428,6 +443,29 @@ export class ServerService {
     if (dropped !== null) {
       this.calls.signOutLater(dropped, "the disconnected session");
     }
+  }
+
+  public callInsights<Value, Refusal extends string = never>({
+    orgId,
+    send,
+    refusals,
+  }: InsightsCall<Value, Refusal>): Promise<Value> {
+    return this.call({
+      orgId,
+      send: async (session) => {
+        if (!this.offers(orgId, INSIGHTS_FEATURE)) {
+          await this.calls.check(orgId);
+        }
+        if (this.offers(orgId, INSIGHTS_FEATURE)) {
+          return send(this.api.insights, session);
+        }
+        if (this.registry.peek(orgId)?.link === "reachable") {
+          throw new ServerTooOldException("The server does not offer Insights");
+        }
+        return { ok: false, failure: "unreachable" };
+      },
+      refusals,
+    });
   }
 
   public call<Value, Refusal extends string = never>(

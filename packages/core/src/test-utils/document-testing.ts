@@ -2,6 +2,10 @@ import { CoreDocumentModule } from "@repo/core/modules/document/document.module"
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { TaskFolderSignalService } from "@repo/core/modules/document/services/task-folder-signal/task-folder-signal.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
+import {
+  DOCUMENT_REPOSITORY,
+  type DocumentRepositoryPort,
+} from "@repo/core/modules/shareable-document/database/document/document.repository.port";
 import { CoreShareableDocumentModule } from "@repo/core/modules/shareable-document/shareable-document.module";
 import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
@@ -42,6 +46,15 @@ export async function documentTaskTitle(
 ): Promise<string | null> {
   const { tasks } = await bed.queries.execute(new ListTasksQuery());
   return tasks.find(({ id }) => id === documentTaskId(index))?.title ?? null;
+}
+
+export function documentRowsOf(
+  bed: DocumentBed,
+  taskId: string,
+): ReturnType<DocumentRepositoryPort["findByTask"]> {
+  return bed.module
+    .get<symbol, DocumentRepositoryPort>(DOCUMENT_REPOSITORY)
+    .findByTask(taskId);
 }
 
 export async function bootDocuments({

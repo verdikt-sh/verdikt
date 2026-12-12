@@ -46,11 +46,12 @@ afterAll(async () => {
   await container?.stop();
 });
 
-function handler(): ReportFrictionsCommandHandler {
+function handler({ keeps = true } = {}): ReportFrictionsCommandHandler {
   return new ReportFrictionsCommandHandler(
     new FrictionRepository(db),
     { organizationId: () => ORGANIZATION } as unknown as AccountsService,
     new ClockService(new FakeClockAdapter(RECEIVED_AT)),
+    { keeps: () => Promise.resolve(keeps) },
   );
 }
 
@@ -78,6 +79,17 @@ const SECOND = friction(
 );
 
 describe("reporting frictions", () => {
+  it("accepts the frictions without keeping any when the organisation keeps none", async () => {
+    await expect(
+      handler({ keeps: false }).execute(
+        new ReportFrictionsCommand({ memberId: ALEX, frictions: [FIRST] }),
+      ),
+    ).resolves.toEqual({ stored: 0 });
+    await expect(
+      db.selectFrom("friction").select("id").execute(),
+    ).resolves.toEqual([]);
+  });
+
   it("stores each friction under the organisation and the member, received now", async () => {
     await expect(
       handler().execute(

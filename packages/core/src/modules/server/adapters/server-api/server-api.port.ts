@@ -3,6 +3,7 @@ import type {
   AppendSkillUsesRefusal,
   DocumentContent,
   DocumentKind,
+  ForbiddenRefusal,
   FrictionsStored,
   FrictionUpload,
   PutConversationChunkRefusal,
@@ -11,9 +12,30 @@ import type {
   ReadDocumentRefusal,
   SentConversationChunk,
   SentFrictions,
+  SetStoragePolicyRefusal,
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/domain/server/server-answer.types";
+import type {
+  InsightsComments,
+  InsightsConversations,
+  InsightsFilterChoices,
+  InsightsFilters,
+  InsightsFrictions,
+  InsightsFrictionsFilters,
+  InsightsLoad,
+  InsightsOverview,
+  InsightsPeriod,
+  InsightsSkills,
+  InsightsSkillsFilters,
+  InsightsStorage,
+  InsightsStorageFilters,
+  StoragePolicyChange,
+  StoragePolicyLimits,
+  StoragePolicyPreview,
+  StoragePolicySet,
+  StorageStatus,
+} from "@repo/core/modules/server/domain/server/server-insights.types";
 import type { ServerRole } from "@repo/core/modules/server/domain/server/server.catalog";
 import type {
   ServerAnswer,
@@ -37,8 +59,22 @@ export type {
   AppendSkillUsesRefusal,
   DocumentContent,
   DocumentKind,
+  ForbiddenRefusal,
   FrictionsStored,
   FrictionUpload,
+  InsightsComments,
+  InsightsConversations,
+  InsightsFilterChoices,
+  InsightsFilters,
+  InsightsFrictions,
+  InsightsFrictionsFilters,
+  InsightsLoad,
+  InsightsOverview,
+  InsightsPeriod,
+  InsightsSkills,
+  InsightsSkillsFilters,
+  InsightsStorage,
+  InsightsStorageFilters,
   PutConversationChunkRefusal,
   PutFrictionsRefusal,
   PutDocumentRefusal,
@@ -47,6 +83,12 @@ export type {
   SentFrictions,
   SignInRefusal,
   SignOutDeviceRefusal,
+  SetStoragePolicyRefusal,
+  StoragePolicyChange,
+  StoragePolicyLimits,
+  StoragePolicyPreview,
+  StoragePolicySet,
+  StorageStatus,
 };
 
 export type InspectAccessLinkRefusal = "link-unknown";
@@ -57,8 +99,6 @@ export type AcceptAccessLinkRefusal =
   | "link-unknown"
   | "email-taken"
   | "email-required";
-
-export type ForbiddenRefusal = "forbidden";
 
 export type MemberRefusal = "forbidden" | "member-gone";
 
@@ -162,6 +202,7 @@ export type PullResult = {
   reached: number;
   more: boolean;
   directory: number | null;
+  storage: number | null;
 };
 
 export type DocumentUpload = {
@@ -223,6 +264,7 @@ export type SharedSkillUse = {
   flowLevel: string | null;
   flowRun: string | null;
   flowStep: number | null;
+  flowSteps: number | null;
   repo: string | null;
   task: string;
   session: string;
@@ -242,7 +284,60 @@ export interface PokeWatch {
   close(): void;
 }
 
+export interface ServerLoadPort {
+  putHours(
+    session: SessionKey,
+    rows: readonly LoadHourUpload[],
+  ): Promise<ServerAnswer<LoadHoursStored>>;
+  share(session: SessionKey, shares: boolean): Promise<ServerAnswer<null>>;
+}
+
+export interface ServerInsightsPort {
+  filters(
+    session: SessionKey,
+  ): Promise<ServerAnswer<InsightsFilterChoices, ForbiddenRefusal>>;
+  frictions(
+    session: SessionKey,
+    filters: InsightsFrictionsFilters,
+  ): Promise<ServerAnswer<InsightsFrictions, ForbiddenRefusal>>;
+  conversations(
+    session: SessionKey,
+    filters: InsightsFilters,
+  ): Promise<ServerAnswer<InsightsConversations, ForbiddenRefusal>>;
+  comments(
+    session: SessionKey,
+    filters: InsightsFilters,
+  ): Promise<ServerAnswer<InsightsComments, ForbiddenRefusal>>;
+  skills(
+    session: SessionKey,
+    filters: InsightsSkillsFilters,
+  ): Promise<ServerAnswer<InsightsSkills, ForbiddenRefusal>>;
+  overview(
+    session: SessionKey,
+    filters: InsightsFilters,
+  ): Promise<ServerAnswer<InsightsOverview, ForbiddenRefusal>>;
+  load(
+    session: SessionKey,
+    filters: InsightsFilters,
+  ): Promise<ServerAnswer<InsightsLoad, ForbiddenRefusal>>;
+  storage(
+    session: SessionKey,
+    filters: InsightsStorageFilters,
+  ): Promise<ServerAnswer<InsightsStorage, ForbiddenRefusal>>;
+  storageStatus(session: SessionKey): Promise<ServerAnswer<StorageStatus>>;
+  previewStoragePolicy(
+    session: SessionKey,
+    limits: StoragePolicyLimits,
+  ): Promise<ServerAnswer<StoragePolicyPreview, ForbiddenRefusal>>;
+  setStoragePolicy(
+    session: SessionKey,
+    change: StoragePolicyChange,
+  ): Promise<ServerAnswer<StoragePolicySet, SetStoragePolicyRefusal>>;
+}
+
 export interface ServerApiPort {
+  readonly insights: ServerInsightsPort;
+  readonly load: ServerLoadPort;
   compatibility(origin: string): Promise<ServerAnswer<ServerCompatibility>>;
   signIn(
     origin: string,
@@ -314,10 +409,6 @@ export interface ServerApiPort {
     session: SessionKey,
     chunk: ConversationChunkUpload,
   ): Promise<ServerAnswer<null, PutConversationChunkRefusal>>;
-  putLoadHours(
-    session: SessionKey,
-    rows: readonly LoadHourUpload[],
-  ): Promise<ServerAnswer<LoadHoursStored>>;
   appendSkillUses(
     session: SessionKey,
     uses: readonly SharedSkillUse[],

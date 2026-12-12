@@ -1,5 +1,6 @@
 import { randomUUIDv7 } from "node:crypto";
 
+import { EventBus } from "@nestjs/cqrs";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import {
@@ -150,6 +151,40 @@ describe("the poke socket that tells an app the organization moved", () => {
     } finally {
       await listener.end();
     }
+  });
+
+  it("pokes when only the storage of the organization moved", async () => {
+    const socket = await open({ token: alex.sessionToken });
+    const before = await sync.reached();
+    await socket.poked(before);
+
+    const { AccountsService } = await import("~/accounts/accounts.service");
+    const { StorageAlertChangedEvent } =
+      await import("~/storage/domain/storage-alert/storage-alert-changed.event");
+    app
+      .get(EventBus)
+      .publish(
+        new StorageAlertChangedEvent(app.get(AccountsService).organizationId()),
+      );
+
+    await socket.poked(before + 1);
+    await expect(
+      alex.client.sync.pull({ after: before }),
+    ).resolves.toMatchObject({
+      changes: [],
+      cursor: before + 1,
+      storage: before + 1,
+    });
+
+    const { StorageChangedEvent } =
+      await import("~/storage/domain/storage-changed.event");
+    app
+      .get(EventBus)
+      .publish(
+        new StorageChangedEvent(app.get(AccountsService).organizationId()),
+      );
+
+    await socket.poked(before + 2);
   });
 
   it("refuses, before the upgrade, a socket without a session, with an unknown one, or on a version it does not serve", async () => {

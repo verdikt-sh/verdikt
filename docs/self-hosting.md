@@ -38,7 +38,8 @@ The compose file reads these variables from `.env`:
 | `PORT`                                   | The port of the machine the server is published on, `3000` by default.                                                                                                                                                                                                                                                                                             |
 | `POSTGRES_PASSWORD`                      | The password of the database. Set it before the first start: the database keeps the one it was created with.                                                                                                                                                                                                                                                       |
 | `TRUSTED_PROXIES`                        | Empty by default. Behind a reverse proxy, the proxies whose `X-Forwarded-For` the server believes: a number of hops, or a comma-separated list of addresses or ranges. The server limits link and sign-in attempts per address, so without it every member shares one limit.                                                                                       |
-| `VERDIKT_CONVERSATIONS_MAX_GB`           | The most the server keeps of members' conversations, in gigabytes: `20` by default. `0` turns the copy of conversations off. See [Conversations](#conversations).                                                                                                                                                                                                  |
+| `VERDIKT_CONVERSATIONS_MAX_GB`           | The first limit of members' conversations, in gigabytes: `20` by default, `0` to keep none. It only counts at the first start: after that, an owner or an admin sets it in the app. See [What the server keeps](#what-the-server-keeps).                                                                                                                           |
+| `VERDIKT_DISK_ALERT`                     | `on` by default: past 80% of the disk of the server, the app tells the owners, admins and members. `off` leaves the disk out, when something else on it or a monitoring of yours makes that alert useless. See [What the server keeps](#what-the-server-keeps).                                                                                                    |
 | `LOG_LEVEL`                              | `info` by default.                                                                                                                                                                                                                                                                                                                                                 |
 
 The database is created with the `C` collation, so that an upgrade of the system's locales never reorders an index. The server warns in its logs when its database sorts otherwise.
@@ -53,17 +54,25 @@ The database holds the list of documents and the volume holds their content, so 
 
 ### Conversations
 
-The server keeps a copy of each member's conversations with their agents, under `conversations/` in the blob directory. No member can read them, but they are stored as gzip files anyone with the volume can open, and a conversation holds what the agent read and ran, secrets included. Protect and back up this volume with the database. `VERDIKT_CONVERSATIONS_MAX_GB` (default `20`) caps what is kept; `0` turns the copy off.
+The server keeps a copy of each member's conversations with their agents, under `conversations/` in the blob directory. No member can read them, but they are stored as gzip files anyone with the volume can open, and a conversation holds what the agent read and ran, secrets included. Protect and back up this volume with the database.
 
-Each conversation is kept as numbered chunks of at most 1 MiB, one gzip file per chunk, under `conversations/<organization>/<copy>/`: put end to end, the chunks of a copy give the conversation file back. Once a conversation is larger than 256 MiB, nothing more of it is sent: the server keeps only the chunks sent before it grew past that size. Once the cap is reached, the server refuses new chunks until it is raised; it never deletes a copy to make room.
+Each conversation is kept as numbered chunks of at most 1 MiB, one gzip file per chunk, under `conversations/<organization>/<copy>/`: put end to end, the chunks of a copy give the conversation file back. Once a conversation is larger than 256 MiB, nothing more of it is sent: the server keeps only the chunks sent before it grew past that size. Once the limit of the conversations is reached, the server removes the oldest chunks, files included, to make room for the new ones; it refuses a chunk only when its disk is full.
+
+### What the server keeps
+
+An owner or an admin sets what the server keeps of the conversations, documents, comments, frictions, skill uses and load history, in the app, on the **Storage** tab of **Insights**: whether to keep them, for how long, and up to what size. The app shows how much a change deletes and asks before it applies it. What the server deletes is gone for every member: only a backup brings it back.
+
+At its first start, the server keeps everything without limit, except the conversations, which `VERDIKT_CONVERSATIONS_MAX_GB` limits (default `20`; `0` keeps none). Changing the variable later changes nothing. As long as nobody has set the limit in the app, the server deletes nothing at a start, even above it: it only makes room for what arrives.
+
+Once a kind of data reaches 80% of its limit, or the disk of the server 80% of its size, the app tells every owner and admin once, and shows every member that the organization is running out of storage until it goes back below.
 
 ### Frictions
 
-The agents a member runs on a task of the organization can report a friction: one sentence about what slowed them down in a repository, a tool, a doc or a convention. The server keeps each one in the `friction` table, with the member, the task, the session, the repository's name and remote, the model, the Claude Code version, when it was reported and when the server received it. A device sends at most 100 at a time, a sentence holds at most 1,000 characters, a friction sent again is kept once. The server sets no cap of its own: on the device, a session reports at most 20 frictions an hour, and the friction log stops growing at 32 MiB.
+The agents a member runs on a task of the organization can report a friction: one sentence about what slowed them down in a repository, a tool, a doc or a convention. The server keeps each one in the `friction` table, with the member, the task, the session, the repository's name and remote, the model, the Claude Code version, when it was reported and when the server received it. A device sends at most 100 at a time, a sentence holds at most 1,000 characters, a friction sent again is kept once. The server keeps them all unless [a limit is set in the app](#what-the-server-keeps): on the device, a session reports at most 20 frictions an hour, and the friction log stops growing at 32 MiB.
 
 A device sends the frictions of the organization's tasks as soon as the server is in reach and its member signed in, and keeps those of a member's tasks made outside an organization to itself. A device that was offline sends what it kept once it reaches the server again.
 
-No route of the API reads them back: read them in the database, for instance the last hundred:
+An owner or an admin of the organization reads them in the app, on the **Insights** page of the organization menu; a member cannot. They are also in the database, for instance the last hundred:
 
 ```bash
 docker compose exec postgres psql -U verdikt verdikt -c \
