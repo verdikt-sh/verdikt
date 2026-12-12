@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797090927097,
+  "lastUpdate": 1797091600087,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -43174,6 +43174,480 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 465.53591300000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f36687a062b8f3a170a7eab78685d37857147522",
+          "message": "fix(reader): keep an HTML page alive behind another tab (#292)\n\nCloses #285\n\n## Summary\n\n**Before**: an HTML document loaded again each time its tab came back,\nso what you did in it (a screen picked, a box unticked) was lost.\n**After**: it comes back as you left it, and loads again only when its\nfile changes. This holds for the five pages shown last in a panel. **It\nreopens an accepted decision:\n[ADR-0082](https://github.com/verdikt-sh/verdikt/blob/main/docs/adr/0082-a-hidden-tab-keeps-no-html-frame-and-a-shown-one-draws-it-again.md)\nruled hidden frames out, and merging this replaces it with ADR-0188.**\n\n## Screenshots\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Back on the tab, after picking Billing, Mobile and no annotations,\nlight | ![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/0f6bd19a757a3344d7d6b163efd403f888a382ee/mockup-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/0f6bd19a757a3344d7d6b163efd403f888a382ee/mockup-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Back on the tab, after picking Billing, Mobile and no annotations,\ndark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/0f6bd19a757a3344d7d6b163efd403f888a382ee/mockup-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/0f6bd19a757a3344d7d6b163efd403f888a382ee/mockup-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 7 files, ~148 lines, top to bottom.** The tests and the\nplumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`docs/adr/0188-a-hidden-tab-keeps-its-html-frame-alive.md`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-3eec5af751fe81b96b54dce5f9c5b6d44856efb6a2e76a92a53c7300387f9498)**\n| +18 −0 | The decision, which replaces ADR-0082 |\n| 🟢 |\n**[`lib/html/live-frames.ts`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-6a33f117a85356052d162de2ffe379c86e837ab0c8a74e0c0dfa2fa5ed8cbab0)**\n| +12 −0 | Which pages stay alive: the five shown last |\n| 🟢 |\n**[`hooks/use-live-frames.ts`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-39491dd1b1b19838da72ead6f9f4803a75e2eabb913baa549563300c7827b250)**\n| +13 −0 | Remembers the pages shown, per panel |\n| 🟡 |\n**[`components/html-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-92a7f6a453967a12331ddff4ac7bf066751ca577fdbd1d8bce2c876b93f2bf08)**\n| +69 −16 | Keeps its frame while hidden; when it is drawn again |\n| 🟡 |\n**[`components/panel/tab-stack.tsx`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-75dac84570dd327ad6e69666fb0ba9bbfbc8bb2d4a765ca42ee4cb1d4625a225)**\n| +4 −1 | Readers keep one order in the page |\n| 🟡 |\n**[`api/file.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-89d67c44f6e117b5f7d35627e761187e886c06f6cfdcbb41ae128d65519982e6)**\n| +9 −0 | Keeps what an open member tab read in the cache |\n| 🟡 |\n**[`components/panel/member-panel.tsx`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-541b0b79af60f0448eed43eb92bb463b4caf7970ca2f2e813683ae35dc146860)**\n| +5 −1 | Calls it for its open tabs |\n\n<sub>Paths under `apps/web/src/features/reader/`, unless they start with\n`docs/` or `apps/` · 🟢 added · 🟡 modified</sub>\n\n<details><summary>Tests: 11 files, +419 −27</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`components/html-reader.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-84528e7dc8803529ec7c588dcfc49ec9683d21938d2b9a7726c82dc0e7888c2d)\n| +180 −21 | Frame kept, dropped and redrawn; find and zoom on return |\n| 🟢 |\n[`components/panel/tab-stack.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-2783b30f66bc157ffea0171f7743bbf6f4bde8f1127401c3bf8e6b0bdfb16254)\n| +63 −0 | Alive behind another tab; reordering moves no reader |\n| 🟢 |\n[`lib/html/live-frames.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-5e4c0aa69fdfebfc36b5f36de6c48e57bbb818182d308cb7ac6e4ff5a20db89d)\n| +47 −0 | The cap of five, and what counts |\n| 🟡 |\n[`api/file.queries.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-ff1107d632d7b3335d46c8185f906b171405994578332903b4b0cb42bc2a96d4)\n| +45 −1 | Member documents stay cached, unread again |\n| 🟡 |\n[`apps/desktop/e2e/reader-html.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-52ac3450e75d321f4e34450cadef667ca293cba152ce7cf45eb6a1c368c01af0)\n| +67 −1 | In the app: state and scroll kept, redrawn when the file\nchanges or the page reloads itself |\n| 🟡 |\n[`apps/desktop/e2e/reader-find.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-057aab02030fb5bdaefbeac40816f9fe12e358aebe979136a680876e2e970dac)\n| +5 −1 | No longer expects the frame to go |\n| 🟡 |\n[`apps/desktop/e2e/reader-budget.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-b808a53c110d4f81baaaac28f20ef10ef96fcfcfbb178d938a0d00aa8c00e9ec)\n| +8 −3 | Expects the hidden frame to stay |\n| 🟡 |\n[`components/panel/tab-comments-source.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-538b072068a75ba608ad677f5d527929452314f448feb13a466548a98768d3a9)\n| +1 −0 | New `live` prop |\n| 🟡 |\n[`components/panel/tab-comments.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-3130e0c66739cc040a1fe609fab9fb272aa8a79307357b4b25ac47c386d8d78c)\n| +1 −0 | New `live` prop |\n| 🟡 |\n[`components/panel/tab-header-comments.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-5424b78596d98b038560f52eb1a3097eb3cefee2991e379baea3250a7626bc42)\n| +1 −0 | New `live` prop |\n| 🟡 |\n[`components/panel/tab-member.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-521917de520aa1c7bd1efa305622b92aa98c1b5919a92c0bc56a53898ac26e8b)\n| +1 −0 | New `live` prop |\n\n</details>\n\n<details><summary>Plumbing: 4 files, +10 −4</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`components/panel/tab-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-5b54fad1d9c182f34f7e229a707e6fe885017ed16a2c01d8af1e7d72584011ea)\n| +6 −0 | Passes `live` down |\n| 🟡 |\n[`docs/adr/0080….md`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-7790582e9c7d1ded9372138c35805d3430319c72723fd34888992466fafde270)\n| +1 −1 | A fact that changed |\n| 🟡 |\n[`docs/adr/0082….md`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-5004285e047add73a6ef231e98ddaacce20d1b5936ea473cf55a4f07c8b6ddcc)\n| +1 −1 | Superseded by ADR-0188 |\n| 🟡 |\n[`docs/adr/0083….md`](https://github.com/verdikt-sh/verdikt/pull/292/files#diff-b9c75862e16a674257adfbed2d2bb0e12627bac5f46599c7a18ff3a377cdbdd4)\n| +2 −2 | Facts that changed |\n\n</details>\n\n## Technical decisions\n\n- **ADR-0188 replaces ADR-0082**: the scripts of a hidden page keep\nrunning, which ADR-0082 ruled out. The issue asks for it, and the cap\nbounds the cost. *Set aside*: declining until the ADR was reopened,\nsince this review is where a maintainer decides.\n- **At most five live pages per panel**, the least recently shown\ndropped; a dropped page loads again, at its scroll position. *Set\naside*: no cap, which would run every open report.\n- **A page hidden before it loaded, changed on disk while hidden, or\nthat reloads itself is drawn again on return.** A hidden tab hears no\nmessage, so its frame could stay blank. *Set aside*: listening while\nhidden.\n- **The readers keep one sorted order in the page**, whatever the order\nof the tabs, because a browser reloads a frame that moves. Only one is\nvisible, so nothing shows.\n- **Find does not search again on return** when the page already\nanswered, so the page stays where it was. A hidden tab's zero size is\nignored, so the zoom stays too.\n- **A member's open documents stay in the query cache**: after five\nhidden minutes they were dropped, and the page with them. *Set aside*:\nkeeping every document ever read, with no limit.\n- **Places reached**: the task panel and the member panel share\n`TabStack`, so one change covers both. The other readers ignore `live`.\nThe frame's sandbox and policy, the sdk contract and the glossaries are\nunchanged.\n\n## Left for later\n\n- Going from Rendered to Source and back, or leaving the task, still\nloads the page again: `tab-stack.tsx`. *Why not now*: outside the issue.\n- An `.html` tab shown as Source counts in the five: `live-frames.ts`.\n*Why not now*: the cap knows paths, not views.\n- `HtmlReader` matches its per-frame state with the drawing's number by\nhand; a child component keyed by it would reset it: `html-reader.tsx`.\n*Why not now*: a refactor.\n- `shown` and `live` travel together through four layers, and `live`\ncould have a clearer name: `tab-stack.tsx`. *Why not now*: a judgement\ncall.\n- A page that itself posts `{ type: \"ready\" }` is drawn again on return,\nand one that reloads itself while shown stays blank until then:\n`html-reader.tsx`. *Why not now*: the app cannot tell those from the\nframe's own handshake.\n- The find count can be stale when a tab is hidden between two answers:\n`html-reader.tsx`. *Why not now*: the answer does not name its query.\n- A page still restoring its scroll when its tab is hidden may come back\nat the top: `frame-agent.ts`. *Why not now*: not reproduced.\n- The new e2e test uses two fixed one-second waits:\n`reader-html.spec.ts`. *Why not now*: nothing on screen marks the\nmoment.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] The e2e specs `reader-html` and `reader-find` pass.\n`reader-panel:286` fails, a failure already known on `main`.\n- [ ] `reader-budget` is not green: its three \"at rest\" tests count 5\ncallbacks instead of 0. The two without an `.html` fail the same way\nwith `main`'s reader components; the changed `.html` one passes its\nframe checks, then stops at that count.\n- [x] Every hard finding of the code review is fixed, and a review of\nthe fixes found none left.\n- [x] The docs this change makes wrong are updated: ADR-0080, 0082 and\n0083.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-12T16:49:49+01:00",
+          "tree_id": "e8e60769e68c54a8b649469f52b7bc3000c0e882",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/f36687a062b8f3a170a7eab78685d37857147522"
+        },
+        "date": 1797091599305,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20948,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 304488,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 13.39999999999418,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 610.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 368.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 65,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 372.4000000000233,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.348708000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1997.1041249999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 276.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 193.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 202.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 27.502583999999842,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 4.569,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.2230000000000132,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.7065839999999923,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.2272920000000056,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3672080000000051,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 10.226875000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2564999999999884,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7068330000000174,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.26479100000000244,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8665410000000122,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 3.525374999999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.805499999999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.5493330000000185,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.945791000000014,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.9289999999999736,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.944749999999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.47037499999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.2932089999999903,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 50.947541,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 109.39999999996508,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 54,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 309.5999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 155.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 34.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 60.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 45.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 57,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 195.59999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 0.9908899999999998,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 281.470703125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 4.100000000034925,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 2.1000000000931323,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 11.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 42.29999999993015,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 212,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 352,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 445.25902099999985,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
