@@ -1,13 +1,10 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 
 import { AccountsService } from "~/accounts/accounts.service";
-import {
-  BLOB_STORE_PORT,
-  type BlobStoreCapacity,
-  type BlobStorePort,
-} from "~/documents/adapters/blob-store/blob-store.port";
+import { type BlobStoreCapacity } from "~/blob-store/adapters/blob-store/blob-store.port";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { isMissingTable } from "~/libs/postgres/missing-table";
 import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
 import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.repository";
@@ -51,7 +48,7 @@ export class StorageService {
     private readonly accounts: AccountsService,
     private readonly config: CoreConfigService,
     private readonly clock: ClockService,
-    @Inject(BLOB_STORE_PORT) private readonly blobs: BlobStorePort,
+    private readonly blobs: BlobStoreService,
   ) {}
 
   public register(kind: StoredKind): void {

@@ -1,13 +1,10 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { DAYS_IN_PERIOD } from "@repo/server-contract/insights.contract";
 
 import { AccountsService } from "~/accounts/accounts.service";
-import {
-  BLOB_STORE_PORT,
-  type BlobStorePort,
-} from "~/documents/adapters/blob-store/blob-store.port";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
 import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.repository";
 import {
@@ -33,7 +30,7 @@ export class GetStorageQueryHandler implements IQueryHandler<GetStorageQuery> {
     private readonly accounts: AccountsService,
     private readonly policies: StoragePolicyRepository,
     private readonly snapshots: StorageSnapshotRepository,
-    @Inject(BLOB_STORE_PORT) private readonly blobs: BlobStorePort,
+    private readonly blobs: BlobStoreService,
   ) {}
 
   public async execute({

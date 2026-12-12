@@ -12,7 +12,8 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { AccountsService } from "~/accounts/accounts.service";
-import { InMemoryBlobStoreAdapter } from "~/documents/adapters/blob-store/in-memory-blob-store.adapter";
+import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
 import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.repository";
 import type { StorageTables } from "~/storage/database/storage.tables";
@@ -83,7 +84,7 @@ function read(period: InsightsPeriod = "30d"): Promise<GetStorageResponseDto> {
     { organizationId: () => "org-1" } as AccountsService,
     policies,
     snapshots,
-    blobs,
+    new BlobStoreService(blobs),
   ).execute(new GetStorageQuery({ period }));
 }
 

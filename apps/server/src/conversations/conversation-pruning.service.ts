@@ -1,7 +1,8 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 
 import { AccountsService } from "~/accounts/accounts.service";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import {
   type ConversationPrune,
   ConversationPruningRepository,
@@ -12,10 +13,6 @@ import {
   chunkKeyOf,
   copyFolderOf,
 } from "~/conversations/domain/conversation-copy/chunk-key";
-import {
-  BLOB_STORE_PORT,
-  type BlobStorePort,
-} from "~/documents/adapters/blob-store/blob-store.port";
 import type {
   StorageLimits,
   StoragePolicy,
@@ -32,7 +29,7 @@ export interface ArrivedChunk {
 export class ConversationPruningService {
   public constructor(
     private readonly copies: ConversationPruningRepository,
-    @Inject(BLOB_STORE_PORT) private readonly blobs: BlobStorePort,
+    private readonly blobs: BlobStoreService,
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,
   ) {}

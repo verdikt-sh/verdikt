@@ -40,6 +40,7 @@
     "@repo/server-contract": "workspace:*",
     "better-auth": "catalog:",
     "express": "^5.1.0",
+    "google-auth-library": "^11.3.4",
     "kysely": "catalog:",
     "pg": "catalog:",
     "reflect-metadata": "catalog:",
@@ -56,6 +57,7 @@
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "@types/ws": "catalog:",
+    "testcontainers": "catalog:",
     "tsdown": "catalog:",
     "tsx": "catalog:",
     "vitest": "catalog:"

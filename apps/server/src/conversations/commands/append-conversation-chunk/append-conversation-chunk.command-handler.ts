@@ -4,6 +4,8 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 import { AccountsService } from "~/accounts/accounts.service";
+import type { BlobInput } from "~/blob-store/adapters/blob-store/blob-store.port";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { AppendConversationChunkCommand } from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.command";
 import type { AppendConversationChunkResponseDto } from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.response.dto";
 import {
@@ -23,11 +25,6 @@ import {
   ConversationTooLargeException,
 } from "~/conversations/domain/conversation-copy/conversation-copy.exceptions";
 import { ChunkDomainService } from "~/conversations/domain/services/chunk/chunk.domain-service";
-import {
-  type BlobInput,
-  BLOB_STORE_PORT,
-  type BlobStorePort,
-} from "~/documents/adapters/blob-store/blob-store.port";
 import { StorageService } from "~/storage/storage.service";
 
 function isOutOfSpace(error: unknown): boolean {
@@ -38,7 +35,7 @@ function isOutOfSpace(error: unknown): boolean {
 @Injectable()
 export class AppendConversationChunkCommandHandler implements ICommandHandler<AppendConversationChunkCommand> {
   public constructor(
-    @Inject(BLOB_STORE_PORT) private readonly blobs: BlobStorePort,
+    private readonly blobs: BlobStoreService,
     private readonly copies: ConversationCopyRepository,
     private readonly chunks: ChunkDomainService,
     private readonly accounts: AccountsService,

@@ -7,7 +7,8 @@ import { SERVER_ERROR_CODES } from "@repo/server-contract/errors";
 import { describe, expect, it } from "vitest";
 
 import type { AccountsService } from "~/accounts/accounts.service";
-import { InMemoryBlobStoreAdapter } from "~/documents/adapters/blob-store/in-memory-blob-store.adapter";
+import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import type { DocumentSettingsRepository } from "~/documents/database/document-settings.repository";
 import { blobKeyOf } from "~/documents/domain/document/blob-key";
 
@@ -36,7 +37,11 @@ function serverWith(settings: DocumentSettings | null): {
     organizationId: () => ORGANIZATION,
   } as unknown as AccountsService;
   return {
-    handler: new UploadDocumentCommandHandler(blobs, accounts, kept),
+    handler: new UploadDocumentCommandHandler(
+      new BlobStoreService(blobs),
+      accounts,
+      kept,
+    ),
     blobs,
   };
 }

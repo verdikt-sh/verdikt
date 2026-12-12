@@ -21,7 +21,8 @@ import {
 } from "vitest";
 
 import type { AccountsService } from "~/accounts/accounts.service";
-import { InMemoryBlobStoreAdapter } from "~/documents/adapters/blob-store/in-memory-blob-store.adapter";
+import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
 import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.repository";
 import type { StorageTables } from "~/storage/database/storage.tables";
@@ -123,7 +124,7 @@ function storage(
     asked,
     new CoreConfigService({ VERDIKT_CONVERSATIONS_MAX_GB: 0 }),
     new ClockService(new FakeClockAdapter(NOW)),
-    new InMemoryBlobStoreAdapter(),
+    new BlobStoreService(new InMemoryBlobStoreAdapter()),
   );
 }
 

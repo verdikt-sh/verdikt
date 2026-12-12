@@ -30,7 +30,8 @@ import {
 } from "vitest";
 
 import type { AccountsService } from "~/accounts/accounts.service";
-import { InMemoryBlobStoreAdapter } from "~/documents/adapters/blob-store/in-memory-blob-store.adapter";
+import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { DocumentSettingsRepository } from "~/documents/database/document-settings.repository";
 import { DocumentsService } from "~/documents/documents.service";
 import { blobKeyOf } from "~/documents/domain/document/blob-key";
@@ -106,7 +107,10 @@ beforeEach(async () => {
   const pruned = new SyncPruneRepository(db);
   blobsService = new DocumentBlobsService(
     pruned,
-    new DocumentsService(blobs, new DocumentSettingsRepository(db)),
+    new DocumentsService(
+      new BlobStoreService(blobs),
+      new DocumentSettingsRepository(db),
+    ),
     accounts,
   );
   kinds = new Map();
@@ -406,7 +410,10 @@ describe("the content of a deleted document", () => {
       sync,
       accounts,
       new ClockService(new FakeClockAdapter(NOW)),
-      new DocumentsService(blobs, new DocumentSettingsRepository(db)),
+      new DocumentsService(
+        new BlobStoreService(blobs),
+        new DocumentSettingsRepository(db),
+      ),
       { keeps: () => Promise.resolve(false) } as unknown as StorageService,
       blobsService,
       logger,

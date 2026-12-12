@@ -5,7 +5,7 @@ import { sql } from "kysely";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { AuthService } from "~/auth/auth.service";
-import { DocumentsService } from "~/documents/documents.service";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { DatabaseReachService } from "~/startup/database-reach.service";
 import { StorageService } from "~/storage/storage.service";
 import { SyncService } from "~/sync/sync.service";
@@ -23,7 +23,7 @@ export class StartupService implements OnApplicationShutdown {
     private readonly auth: AuthService,
     private readonly accounts: AccountsService,
     private readonly sync: SyncService,
-    private readonly documents: DocumentsService,
+    private readonly blobStore: BlobStoreService,
     private readonly storage: StorageService,
     private readonly logger: LoggingService,
     private readonly databaseReach: DatabaseReachService,
@@ -36,7 +36,7 @@ export class StartupService implements OnApplicationShutdown {
         signal: this.#shutdown.signal,
       });
       await this.database.migrate();
-      await this.documents.ensureBlobStore();
+      await this.blobStore.ensureWritable();
       await this.auth.start();
       await this.accounts.ensureOrganization();
       await this.storage.start();

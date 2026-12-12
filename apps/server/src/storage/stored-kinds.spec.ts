@@ -25,12 +25,13 @@ import {
 } from "vitest";
 
 import type { AccountsService } from "~/accounts/accounts.service";
+import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { ConversationPruningService } from "~/conversations/conversation-pruning.service";
 import { ConversationCopyRepository } from "~/conversations/database/conversation-copy.repository";
 import { ConversationPruningRepository } from "~/conversations/database/conversation-pruning.repository";
 import { chunkKeyOf } from "~/conversations/domain/conversation-copy/chunk-key";
 import { StoredConversationsService } from "~/conversations/stored-conversations.service";
-import { InMemoryBlobStoreAdapter } from "~/documents/adapters/blob-store/in-memory-blob-store.adapter";
 import { DocumentSettingsRepository } from "~/documents/database/document-settings.repository";
 import { DocumentsService } from "~/documents/documents.service";
 import { FrictionRepository } from "~/frictions/database/friction.repository";
@@ -91,7 +92,7 @@ beforeAll(async () => {
       new ConversationCopyRepository(db),
       new ConversationPruningService(
         new ConversationPruningRepository(db),
-        blobs,
+        new BlobStoreService(blobs),
         accounts,
         clock,
       ),
@@ -103,7 +104,10 @@ beforeAll(async () => {
       pruned,
       new DocumentBlobsService(
         pruned,
-        new DocumentsService(blobs, new DocumentSettingsRepository(db)),
+        new DocumentsService(
+          new BlobStoreService(blobs),
+          new DocumentSettingsRepository(db),
+        ),
         accounts,
       ),
       accounts,

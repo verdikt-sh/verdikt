@@ -13,7 +13,8 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { AccountsService } from "~/accounts/accounts.service";
-import { InMemoryBlobStoreAdapter } from "~/documents/adapters/blob-store/in-memory-blob-store.adapter";
+import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { StorageAlertRepository } from "~/storage/database/storage-alert.repository";
 import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
 import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.repository";
@@ -49,7 +50,7 @@ function service(config = {}): StorageAlertService {
       publish: (event: IEvent) => published.push(event),
     } as unknown as EventBus,
     new CoreConfigService(config),
-    blobs,
+    new BlobStoreService(blobs),
   );
 }
 

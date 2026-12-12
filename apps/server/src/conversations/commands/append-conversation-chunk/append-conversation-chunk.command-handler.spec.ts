@@ -21,6 +21,8 @@ import {
 } from "vitest";
 
 import type { AccountsService } from "~/accounts/accounts.service";
+import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { ConversationPruningService } from "~/conversations/conversation-pruning.service";
 import { ConversationCopyRepository } from "~/conversations/database/conversation-copy.repository";
 import { ConversationPruningRepository } from "~/conversations/database/conversation-pruning.repository";
@@ -32,7 +34,6 @@ import {
   ConversationTooLargeException,
 } from "~/conversations/domain/conversation-copy/conversation-copy.exceptions";
 import { ChunkDomainService } from "~/conversations/domain/services/chunk/chunk.domain-service";
-import { InMemoryBlobStoreAdapter } from "~/documents/adapters/blob-store/in-memory-blob-store.adapter";
 import type { StoragePolicy } from "~/storage/domain/storage-policy";
 
 import {
@@ -113,8 +114,9 @@ function handlerOver(
     organizationId: () => ORGANIZATION,
   } as unknown as AccountsService;
   const clock = new ClockService(new FakeClockAdapter());
+  const store = new BlobStoreService(blobs);
   return new AppendConversationChunkCommandHandler(
-    blobs,
+    store,
     new ConversationCopyRepository(db),
     new ChunkDomainService(),
     accounts,
@@ -122,7 +124,7 @@ function handlerOver(
     { policyOf: () => Promise.resolve({ ...UNLIMITED, ...policy }) },
     new ConversationPruningService(
       new ConversationPruningRepository(db),
-      blobs,
+      store,
       accounts,
       clock,
     ),

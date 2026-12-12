@@ -22,6 +22,7 @@ export interface BuiltServerOptions {
   databaseUrl: string;
   port: number;
   logLevel?: string;
+  environment?: Record<string, string>;
 }
 
 export class BuiltServer {
@@ -47,6 +48,7 @@ export class BuiltServer {
         VERDIKT_ORGANIZATION_NAME: ORGANIZATION_NAME,
         VERDIKT_BLOB_DIR: testBlobDir(),
         VERDIKT_DISK_ALERT: "off",
+        ...options.environment,
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
