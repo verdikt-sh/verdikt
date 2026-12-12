@@ -12,9 +12,23 @@ export type TitleStart = {
 
 export type ClaudeTitleScenario = { title: string; titleDelayMs: number };
 
+export type ClaudeReportScenario = {
+  writing: string | null;
+  comparing: string | null;
+  reportDelayMs: number;
+};
+
+export type ReportStart = {
+  args: string[];
+  cwd: string;
+  prompt: string;
+  pid: number;
+};
+
 type StartLine =
   | ({ kind: "probe" } & ProbeStart)
-  | ({ kind: "title" } & TitleStart);
+  | ({ kind: "title" } & TitleStart)
+  | ({ kind: "report" } & ReportStart);
 
 export type ClaudePrintModel = {
   value: string;
@@ -69,4 +83,8 @@ export function titleStartsIn(stateFile: string): TitleStart[] {
         ]
       : [],
   );
+}
+
+export function reportStartsIn(stateFile: string): ReportStart[] {
+  return startsIn(stateFile).filter((line) => line.kind === "report");
 }

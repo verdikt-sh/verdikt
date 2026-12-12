@@ -23,9 +23,12 @@ export type OnHookReport = (report: HookReport) => void;
 
 export type OnFriction = (arrival: FrictionArrival) => FrictionVerdict;
 
+export type OnDiagnostics = (token: string) => Promise<string | null>;
+
 export interface HookHandlers {
   onReport: OnHookReport;
   onFriction: OnFriction;
+  onDiagnostics: OnDiagnostics;
 }
 
 export interface HookReceiverPort {

@@ -236,6 +236,47 @@ test("⌘K on a session runs the actions of its task: Open in, Copy branch name,
   );
 });
 
+test("⌘K copies the diagnostics, found by report too, and gives the focus back to the terminal", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await expect(heading(page)).toBeVisible();
+      const { taskId, sessionId } = await createTask(app, page, ACT_ON_ME);
+      await page.goto(`${APP_URL}tasks/${taskId}/sessions/${sessionId}`);
+      await expect(terminalField(page)).toBeFocused();
+
+      await choose(app, page, "report a prob");
+      await expect(
+        commandMenu(page).getByRole("option", { name: "Copy diagnostics" }),
+      ).toBeVisible();
+      await expect(
+        commandMenu(page).getByRole("option", {
+          name: "Report a problem with this session…",
+        }),
+      ).toBeVisible();
+      await sendKeys(app, ENTER);
+      const box = page.getByRole("textbox", { name: "What happened?" });
+      await expect(box).toBeFocused();
+      await sendKeys(app, ESCAPE);
+      await expect(box).toBeHidden();
+      await expect(terminalField(page)).toBeFocused();
+
+      const copy = await choose(app, page, "copy diag");
+      await expect(
+        copy.getByText("Copy diagnostics", { exact: true }),
+      ).toBeVisible();
+      await sendKeys(app, ENTER);
+      await expect(toast(page, "Diagnostics copied")).toBeVisible();
+      await expect(terminalField(page)).toBeFocused();
+      const text = await app.evaluate(({ clipboard }) => clipboard.readText());
+      expect(text).toMatch(/ command report:copy-diagnostics\n/u);
+      expect(text).not.toContain(ACT_ON_ME);
+    },
+    { env: fakeShell() },
+  );
+});
+
 test("⌘K copies the path of the document on screen, and offers no link in solo", async () => {
   await withApp(
     test.info().outputPath("user-data"),

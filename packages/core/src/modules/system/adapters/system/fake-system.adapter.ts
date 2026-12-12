@@ -1,5 +1,6 @@
 import type {
   SystemMachine,
+  SystemOwner,
   SystemPort,
   SystemProcess,
 } from "@repo/core/modules/system/adapters/system/system.port";
@@ -12,6 +13,13 @@ export class FakeSystemAdapter implements SystemPort {
     memoryBytes: 17_179_869_184,
     os: "darwin",
     osVersion: "24.1.0",
+  };
+
+  public owner: SystemOwner = {
+    home: "/Users/alex",
+    user: "alex",
+    deviceName: "alexs-mbp",
+    osName: "macOS 15.1",
   };
 
   public constructor(
@@ -29,6 +37,10 @@ export class FakeSystemAdapter implements SystemPort {
 
   public describeMachine(): SystemMachine {
     return this.machine;
+  }
+
+  public describeOwner(): Promise<SystemOwner> {
+    return Promise.resolve(this.owner);
   }
 
   public elapsedMs(): number {

@@ -6,6 +6,7 @@ import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { ProcessService } from "@repo/core/modules/process/process.service";
 import {
   CONVERSATION_STORE_PORT,
   type ConversationPlace,
@@ -19,6 +20,7 @@ import {
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
+import { SessionConversationNotFoundException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type { SessionConversation } from "@repo/core/modules/session/domain/session/session.types";
 import {
   type QueuedSession,
@@ -65,6 +67,7 @@ export class SessionConversationService {
     private readonly shellEnvironment: ShellEnvironmentService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
+    private readonly processes: ProcessService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-conversation" });
@@ -133,6 +136,27 @@ export class SessionConversationService {
     }
     this.places.delete(sessionId);
     this.copy(sessionId, followed);
+  }
+
+  public async requireKept(sessionId: string): Promise<void> {
+    const session = await this.writer.found(sessionId);
+    if (
+      session.isOn() ||
+      session.isArchived() ||
+      this.processes.isOwnerLive({ kind: "session", id: sessionId })
+    ) {
+      return;
+    }
+    await this.requireReady(session);
+  }
+
+  public async requireReady(session: SessionAggregate): Promise<void> {
+    if (session.started && !(await this.ready(session))) {
+      throw new SessionConversationNotFoundException(
+        "the conversation of this session is gone and no copy of it is kept",
+        { metadata: { sessionId: session.id } },
+      );
+    }
   }
 
   public async ready(session: SessionAggregate): Promise<boolean> {

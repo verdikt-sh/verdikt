@@ -1,5 +1,9 @@
 import type { Logger } from "@repo/logging/logger";
-import { type Shortcut, SHORTCUTS } from "@repo/sdk/electron-bridge";
+import {
+  type ProblemReportAsk,
+  type Shortcut,
+  SHORTCUTS,
+} from "@repo/sdk/electron-bridge";
 import type { MenuItemConstructorOptions } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,6 +19,8 @@ vi.mock("electron", () => ({
 
 const logger = { warn: vi.fn() } as unknown as Logger;
 
+const onProblemReport = vi.fn<(ask: ProblemReportAsk) => void>();
+
 const CLOSE_TAB = SHORTCUTS.find((entry) => entry.id === "close-tab");
 
 const platform = process.platform;
@@ -24,7 +30,10 @@ function onPlatform(name: NodeJS.Platform): void {
 }
 
 function menuItems(): MenuItemConstructorOptions[] {
-  return buildAppMenu(logger) as unknown as MenuItemConstructorOptions[];
+  return buildAppMenu(
+    logger,
+    onProblemReport,
+  ) as unknown as MenuItemConstructorOptions[];
 }
 
 function closeTab(entry: Partial<Shortcut>): Shortcut {
@@ -63,6 +72,20 @@ describe("closeWindowAccelerator", () => {
 });
 
 describe("buildAppMenu", () => {
+  it.each([
+    ["Report a problem…", "report"],
+    ["Copy diagnostics", "copy-diagnostics"],
+  ])("hands %j of the Help menu to the page", (label, ask) => {
+    const help = menuItems().find((item) => item.role === "help");
+    const entries = (help?.submenu ?? []) as MenuItemConstructorOptions[];
+    const entry = entries.find((item) => item.label === label);
+
+    const click = entry?.click as (() => void) | undefined;
+    click?.();
+
+    expect(onProblemReport).toHaveBeenCalledExactlyOnceWith(ask);
+  });
+
   it("writes the File menu on macOS, with Close Window on ⇧⌘W", () => {
     onPlatform("darwin");
 

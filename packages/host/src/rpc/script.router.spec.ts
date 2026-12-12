@@ -10,6 +10,7 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
@@ -25,8 +26,8 @@ import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
 import type { HostContract, ScriptRun } from "@repo/sdk";
-import { TERMINAL_PORT_FRAME } from "@repo/sdk/electron-bridge";
 import { isExceptionCode } from "@repo/sdk/exception-codes";
+import { TERMINAL_PORT_FRAME } from "@repo/sdk/terminal-channel";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let app: INestApplicationContext;
@@ -72,6 +73,7 @@ async function start(): Promise<void> {
     insights: app.get(InsightsService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
+    problemReports: app.get(ProblemReportService),
   });
   const link = new RPCLink({ port: channel.port1 });
   channel.port1.start();

@@ -1,12 +1,11 @@
 import type { ScriptName } from "@repo/sdk";
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 
 import {
   useDeclineScript,
   useRunScript,
   useTrustScript,
 } from "~/features/task-work/api/script.mutations";
-import { notify } from "~/lib/notify";
+import { notifyFailure } from "~/lib/notify";
 
 export type ScriptActions = {
   runAgain: () => void;
@@ -15,7 +14,7 @@ export type ScriptActions = {
 };
 
 function refused(error: unknown): void {
-  notify(exceptionCodeOf(error) ?? "UNEXPECTED");
+  notifyFailure(error, "UNEXPECTED");
 }
 
 export function useScriptActions(

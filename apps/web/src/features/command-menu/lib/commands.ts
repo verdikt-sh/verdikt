@@ -5,6 +5,10 @@ import { type LucideIcon, Plus, SquarePen } from "lucide-react";
 
 import { insightsSource } from "~/features/command-menu/lib/insights-source";
 import {
+  namesTheReport,
+  reportSource,
+} from "~/features/command-menu/lib/report-source";
+import {
   archivedSource,
   fixedSource,
   type MenuContext,
@@ -113,16 +117,21 @@ const LISTINGS: readonly Listing[] = [
   listingOf(actionsSource),
   listingOf(documentSource),
   listingOf(switchSource),
+  listingOf(reportSource),
 ];
 
 export function menuGroups(
   query: string,
   context: MenuContext,
 ): readonly MenuGroup[] {
-  return LISTINGS.map((listing, index) => ({
+  const groups = LISTINGS.map((listing, index) => ({
     key: String(index),
     ...listing.group(query, context),
   })).filter((group) => group.items.length > 0);
+  const report = groups.find(({ items }) => namesTheReport(items));
+  return report === undefined
+    ? groups
+    : [report, ...groups.filter((group) => group !== report)];
 }
 
 export function preparedWithin(lists: MenuLists, ms: number): boolean {

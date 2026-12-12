@@ -19,6 +19,7 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import {
   isAcknowledgement,
   PTY_INPUT_MAX_CHARS,
@@ -39,12 +40,12 @@ import {
   type TaskList,
   terminalProgramSchema,
 } from "@repo/sdk";
+import { EXCEPTION_CODES, isExceptionCode } from "@repo/sdk/exception-codes";
 import {
   isAcknowledgement as isPageAcknowledgement,
   MAX_INPUT_CHARS,
   TERMINAL_PORT_FRAME,
-} from "@repo/sdk/electron-bridge";
-import { EXCEPTION_CODES, isExceptionCode } from "@repo/sdk/exception-codes";
+} from "@repo/sdk/terminal-channel";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SECRET = "SECRET_/Users/someone/.ssh/id_rsa";
@@ -93,6 +94,7 @@ function contextOf(app: INestApplicationContext): HostContext {
     insights: app.get(InsightsService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
+    problemReports: app.get(ProblemReportService),
   };
 }
 
@@ -123,7 +125,7 @@ describe("host router over a message port", () => {
     failures = [];
     offeredTerminalIds = [];
     context = contextOf(app);
-    const server = new HostRpcServer(hostRouter, (error) => {
+    const server = new HostRpcServer(hostRouter, ({ error }) => {
       failures.push(error);
     });
     server.acceptTerminalPorts((terminalId, port) => {
@@ -226,6 +228,9 @@ describe("host router over a message port", () => {
       notifyComments: true,
       notifyStorage: true,
       notificationSound: true,
+      reportWriter: "claude",
+      reportPostsWithGh: true,
+      reportAttachesActions: true,
       currentOrganisation: null,
     };
 
@@ -872,7 +877,7 @@ describe("host router over a message port", () => {
     const electronLike = new MessageChannel();
     const terminal = new MessageChannel();
     const received: string[] = [];
-    const server = new HostRpcServer(hostRouter, (error) => {
+    const server = new HostRpcServer(hostRouter, ({ error }) => {
       failures.push(error);
     });
     server.acceptTerminalPorts((terminalId) => {

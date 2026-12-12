@@ -35,6 +35,12 @@ export const SESSION_PERMISSION_MODES = [
 
 export type SessionPermissionMode = (typeof SESSION_PERMISSION_MODES)[number];
 
+export interface SessionWording {
+  id: string;
+  taskId: string;
+  title: string;
+}
+
 export interface StepStart {
   index: number;
   prompt: string;

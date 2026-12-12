@@ -34,10 +34,14 @@ const host = vi.hoisted(() => ({
   notify: vi.fn<(code: string) => void>(),
 }));
 
-vi.mock("~/lib/notify", () => ({
-  notify: host.notify,
-  notifySaveRefused: () => undefined,
-}));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return {
+    notify: host.notify,
+    notifySaveRefused: () => undefined,
+    notifyFailure: failureNoticeOn(host.notify),
+  };
+});
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");

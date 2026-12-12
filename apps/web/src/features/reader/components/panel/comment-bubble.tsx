@@ -1,4 +1,3 @@
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { Check, MessageSquarePlus } from "lucide-react";
 
 import { useCommentWrites } from "~/api/comment.mutations";
@@ -10,7 +9,7 @@ import {
 } from "~/components/ui/selection-bubble";
 import type { useSelectionBubble } from "~/features/reader/hooks/use-selection-bubble";
 import { useCommentViewActions } from "~/hooks/use-comment-view";
-import { notify } from "~/lib/notify";
+import { notifyFailure } from "~/lib/notify";
 
 type CommentBubbleProps = {
   taskId: string;
@@ -21,7 +20,7 @@ type CommentBubbleProps = {
 };
 
 function refuse(error: unknown): void {
-  notify(exceptionCodeOf(error) ?? "UNEXPECTED");
+  notifyFailure(error, "UNEXPECTED");
 }
 
 export function CommentBubble({

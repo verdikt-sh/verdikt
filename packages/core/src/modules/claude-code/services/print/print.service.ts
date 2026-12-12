@@ -11,10 +11,11 @@ import type {
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
-const ONE_AT_A_TIME = "print";
-
-function keyOf({ path, version }: ClaudeCodeInstallation): string {
-  return `${path}\n${version ?? ""}`;
+function keyOf(
+  { path, version }: ClaudeCodeInstallation,
+  { isolated }: PrintRequest,
+): string {
+  return [path, version ?? "", isolated ? "isolated" : ""].join("\n");
 }
 
 @Injectable()
@@ -34,7 +35,7 @@ export class PrintService {
     installation: ClaudeCodeInstallation,
     request: PrintRequest,
   ): Promise<string | null> {
-    return this.queue.run(ONE_AT_A_TIME, () =>
+    return this.queue.run(request.queue, () =>
       this.printed(installation, request),
     );
   }
@@ -43,8 +44,8 @@ export class PrintService {
     installation: ClaudeCodeInstallation,
     request: PrintRequest,
   ): Promise<string | null> {
-    const key = keyOf(installation);
-    if (this.unsupported.has(key)) {
+    const key = keyOf(installation, request);
+    if (request.signal?.aborted === true || this.unsupported.has(key)) {
       return null;
     }
     const answer = await this.port.printed(installation.path, request);

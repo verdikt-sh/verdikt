@@ -36,14 +36,14 @@ export function useSetPreference() {
 }
 
 export function useSavePreference(
-  onRefused: (retry: () => void) => void,
+  onRefused: (error: unknown, retry: () => void) => void,
 ): (choice: SetPreferenceInput) => void {
   const queryClient = useQueryClient();
   const { mutate } = useMutation({
     ...preferenceWrite(queryClient),
-    onError: (_error: unknown, choice: SetPreferenceInput) => {
+    onError: (error: unknown, choice: SetPreferenceInput) => {
       if (!overtaken.has(choice)) {
-        onRefused(() => {
+        onRefused(error, () => {
           mutate(choice);
         });
       }

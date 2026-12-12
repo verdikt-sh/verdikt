@@ -124,9 +124,9 @@ export function usePolicyChange(input: InsightsStorageInput): PolicyChanges {
   const run = async (step: () => Promise<void>): Promise<void> => {
     try {
       await step();
-    } catch {
+    } catch (error) {
       setChanging(null);
-      notifySaveRefused();
+      notifySaveRefused(error);
     }
   };
 

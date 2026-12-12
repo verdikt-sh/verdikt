@@ -20,6 +20,9 @@ export const QUIT_REQUEST_MESSAGE = "verdikt:quit-request";
 export const QUIT_ANSWER_MESSAGE = "verdikt:quit-answer";
 export const FULL_SCREEN_MESSAGE = "verdikt:full-screen";
 export const NOTIFICATION_MESSAGE = "verdikt:notification";
+export const PROBLEM_REPORT_REQUEST = "verdikt:problem-report-request";
+export const PROBLEM_REPORT_MESSAGE = "verdikt:problem-report";
+export const ACTIVITY_PREFIX = "verdikt:activity ";
 export const DESKTOP_GLOBAL = "verdiktDesktop";
 export const DOCUMENT_FRAME_SCHEME = "verdikt-document";
 export const DOCUMENT_FRAME_URL = `${DOCUMENT_FRAME_SCHEME}://frame/`;
@@ -131,6 +134,14 @@ export function isAppLink(value: unknown): value is AppLink {
   );
 }
 
+export const PROBLEM_REPORT_ASKS = ["report", "copy-diagnostics"] as const;
+
+export type ProblemReportAsk = (typeof PROBLEM_REPORT_ASKS)[number];
+
+export function isProblemReportAsk(value: unknown): value is ProblemReportAsk {
+  return PROBLEM_REPORT_ASKS.some((ask) => ask === value);
+}
+
 export const QUIT_ANSWERS = ["quit", "keep", "asking"] as const;
 
 export type QuitAnswer = (typeof QUIT_ANSWERS)[number];
@@ -141,30 +152,6 @@ export type QuitSubject = "app" | "window";
 
 export function isQuitAnswer(value: unknown): value is QuitAnswer {
   return QUIT_ANSWERS.some((answer) => answer === value);
-}
-
-export const TERMINAL_PORT_FRAME = "verdikt:terminal-port";
-
-export const MAX_INPUT_CHARS = 65_536;
-
-export function isAcknowledgement(frame: unknown): frame is number {
-  return Number.isSafeInteger(frame) && Number(frame) >= 0;
-}
-
-export type TerminalPortFrame = {
-  type: typeof TERMINAL_PORT_FRAME;
-  terminalId: string;
-};
-
-export function isTerminalPortFrame(
-  value: unknown,
-): value is TerminalPortFrame {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    Reflect.get(value, "type") === TERMINAL_PORT_FRAME &&
-    typeof Reflect.get(value, "terminalId") === "string"
-  );
 }
 
 export type ShortcutBinding = {

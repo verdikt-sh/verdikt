@@ -15,7 +15,7 @@ it("mounts no toaster until a notice is asked for, then shows the notice asked b
   ).not.toBeInTheDocument();
 
   act(() => {
-    notifySaveRefused();
+    notifySaveRefused(null);
   });
   await act(() => loadSonner());
 
@@ -45,7 +45,7 @@ it("renders nothing and keeps the page up when the toasts cannot load", async ()
   );
 
   act(() => {
-    fresh.notify.notifySaveRefused();
+    fresh.notify.notifySaveRefused(null);
   });
 
   await vi.waitFor(() => {

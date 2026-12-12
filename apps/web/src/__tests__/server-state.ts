@@ -15,6 +15,9 @@ const PREFERENCES: Preferences = {
   notifyComments: true,
   notifyStorage: true,
   notificationSound: true,
+  reportWriter: "claude",
+  reportPostsWithGh: true,
+  reportAttachesActions: true,
   currentOrganisation: null,
 };
 

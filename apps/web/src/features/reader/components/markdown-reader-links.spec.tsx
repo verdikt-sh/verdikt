@@ -27,7 +27,10 @@ import type {
 
 const notified = vi.hoisted(() => vi.fn());
 
-vi.mock("~/lib/notify", () => ({ notify: notified }));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return { notify: notified, notifyFailure: failureNoticeOn(notified) };
+});
 
 vi.mock("~/features/reader/lib/mermaid/page-diagram-engine", () => ({
   diagramEngine: () => ({

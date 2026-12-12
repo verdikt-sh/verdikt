@@ -72,6 +72,7 @@ export interface ShareableTask {
 export interface TaskSummary extends ShareableTask {
   title: string;
   repoName: string;
+  repoRemote: string | null;
   branch: string | null;
   state: TaskState;
   archivedAt: Date | null;
@@ -90,6 +91,7 @@ function summaryOf(task: TaskAggregate): TaskSummary {
     archived: task.isArchived(),
     title: task.title,
     repoName: task.repoName,
+    repoRemote: task.repoRemote,
     branch: task.branch,
     state: task.state,
     archivedAt: task.archivedAt,

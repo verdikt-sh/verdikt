@@ -2,6 +2,7 @@ import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { DOCUMENT_FRAME_URL } from "@repo/sdk/electron-bridge";
 import type {
   AppLink,
+  ProblemReportAsk,
   QuitAnswer,
   QuitSubject,
   ShortcutFired,
@@ -19,6 +20,8 @@ import type {
   TerminalHandle,
 } from "@repo/sdk/terminal-channel";
 
+import { trackActivity } from "~/lib/activity";
+
 export const hostAvailable = isDesktopShell();
 
 export const hostPlatform = getDesktopBridge()?.platform ?? null;
@@ -28,6 +31,10 @@ export const documentFrameUrl: string | null = hostAvailable
   : null;
 
 const connection = connectElectronHost();
+
+connection.onShortcut(({ id }) => {
+  trackActivity({ kind: "shortcut", name: id });
+});
 
 export const orpc = createTanstackQueryUtils(connection.client);
 
@@ -55,6 +62,12 @@ export function onShortcut(
 
 export function onAppLink(listener: (link: AppLink) => void): () => void {
   return connection.onAppLink(listener);
+}
+
+export function onProblemReportAsk(
+  listener: (ask: ProblemReportAsk) => void,
+): () => void {
+  return connection.onProblemReportAsk(listener);
 }
 
 export function onNotification(

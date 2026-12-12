@@ -10,7 +10,13 @@ import {
   lines,
   succeeded,
   text,
+  unreadError,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
+import {
+  branchRefsOf,
+  originUrlOf,
+  remoteUrlsOf,
+} from "@repo/core/modules/git/adapters/git/git-remotes.mapper";
 import { GitTreeClient } from "@repo/core/modules/git/adapters/git/git-tree.client";
 import {
   type GitReadInvocation,
@@ -148,20 +154,20 @@ export class CliGitAdapter implements GitPort {
     return name === "" ? null : name;
   }
 
+  public async remoteUrls({
+    git,
+    root: cwd,
+  }: GitRepositoryInput): Promise<string[]> {
+    const args = ["remote", "-v"];
+    return remoteUrlsOf(await this.executable.internal({ git, args, cwd }));
+  }
+
   public async originUrl({
     git,
-    root,
+    root: cwd,
   }: GitRepositoryInput): Promise<string | null> {
-    const ran = await this.executable.internal({
-      git,
-      args: ["remote", "get-url", "origin"],
-      cwd: root,
-    });
-    if (!succeeded(ran)) {
-      return null;
-    }
-    const url = text(ran.output);
-    return url === "" ? null : url;
+    const args = ["remote", "get-url", "origin"];
+    return originUrlOf(await this.executable.internal({ git, args, cwd }));
   }
 
   public async defaultBase({
@@ -320,19 +326,14 @@ export class CliGitAdapter implements GitPort {
       cwd: root,
     });
     const remotes = succeeded(listed) ? lines(listed) : null;
-    const refs = [
-      `refs/heads/${branch}`,
-      ...(remotes ?? []).map((remote) => `refs/remotes/${remote}/${branch}`),
-    ];
+    const refs = branchRefsOf(branch, remotes ?? []);
     const ran = await this.executable.internal({
       git,
       args: ["for-each-ref", "--format=%(refname)", ...refs],
       cwd: root,
     });
     if (remotes === null || !succeeded(ran)) {
-      throw new Error("git could not read where the branch is", {
-        cause: { code: ran.exit.code, stderr: text(ran.stderr) },
-      });
+      throw unreadError("git could not read where the branch is", ran);
     }
     return branchPlaceOf({ branch, remotes, found: lines(ran) });
   }

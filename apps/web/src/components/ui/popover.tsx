@@ -12,6 +12,8 @@ const popoverContentVariants = cva(
         default: "w-72 gap-2.5 p-2.5 text-body",
         files: "max-h-[min(440px,70vh)] w-90 gap-0 p-0",
         comments: "w-90 gap-0 p-0",
+        report:
+          "max-h-(--radix-popover-content-available-height) w-90 max-w-[calc(100vw-1.5rem)] gap-0 overflow-y-auto p-0",
       },
     },
     defaultVariants: { size: "default" },
@@ -28,6 +30,13 @@ function PopoverTrigger({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
+}
+
+function PopoverAnchor({ at }: { at: () => DOMRect }) {
+  const [virtualRef] = React.useState(() => ({
+    current: { getBoundingClientRect: at },
+  }));
+  return <PopoverPrimitive.Anchor virtualRef={virtualRef} />;
 }
 
 function PopoverContent({
@@ -51,4 +60,4 @@ function PopoverContent({
   );
 }
 
-export { Popover, PopoverContent, PopoverTrigger };
+export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger };

@@ -1,20 +1,32 @@
 import { postMessagePortMessage } from "@orpc/client/message-port";
 
-import {
-  TERMINAL_PORT_FRAME,
-  type TerminalPortFrame,
-} from "./electron-bridge.js";
 import type { ElectronHostConnection } from "./electron-client.js";
 import type { TerminalProgram, TerminalSize } from "./terminal.contract.js";
 import { createUuidV7 } from "./uuid-v7.js";
 
-export {
-  isAcknowledgement,
-  isTerminalPortFrame,
-  MAX_INPUT_CHARS,
-  TERMINAL_PORT_FRAME,
-  type TerminalPortFrame,
-} from "./electron-bridge.js";
+export const TERMINAL_PORT_FRAME = "verdikt:terminal-port";
+
+export const MAX_INPUT_CHARS = 65_536;
+
+export function isAcknowledgement(frame: unknown): frame is number {
+  return Number.isSafeInteger(frame) && Number(frame) >= 0;
+}
+
+export type TerminalPortFrame = {
+  type: typeof TERMINAL_PORT_FRAME;
+  terminalId: string;
+};
+
+export function isTerminalPortFrame(
+  value: unknown,
+): value is TerminalPortFrame {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Reflect.get(value, "type") === TERMINAL_PORT_FRAME &&
+    typeof Reflect.get(value, "terminalId") === "string"
+  );
+}
 
 export type TerminalExit = { code: number | null; signal: string | null };
 

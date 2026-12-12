@@ -22,6 +22,7 @@ import {
   type SessionStartInput,
   type TaskLock,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
+import type { SessionEventMoment } from "@repo/core/modules/session/domain/session-event/session-event.types";
 import {
   SessionAggregate,
   type SessionChoices,
@@ -36,12 +37,17 @@ import type {
   SessionExit,
   SessionState,
   SessionStatus,
+  SessionWording,
   StatusReportState,
   StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
+import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
-import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+import {
+  type AnswerDiagnostics,
+  SessionHooksService,
+} from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
@@ -92,6 +98,8 @@ export {
   type SkillCaller,
 } from "@repo/core/modules/session/domain/session/session.types";
 
+export { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/agent-skill.catalog";
+
 export interface SessionStart {
   taskId: string;
   command: string;
@@ -132,6 +140,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly screens: SessionScreenService,
     private readonly views: SessionViewService,
     private readonly plugins: SessionPluginsService,
+    private readonly environments: SessionEnvironmentService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session" });
@@ -145,6 +154,10 @@ export class SessionService implements OnApplicationBootstrap {
         err: error,
       });
     }
+  }
+
+  public answerDiagnosticsWith(answer: AnswerDiagnostics): void {
+    this.hooks.answerDiagnosticsWith(answer);
   }
 
   public lockWith(locks: LockedFolders): void {
@@ -205,6 +218,18 @@ export class SessionService implements OnApplicationBootstrap {
     return (await this.sessions.getById(sessionId))?.title ?? null;
   }
 
+  public async wordings(): Promise<SessionWording[]> {
+    return (await this.sessions.findAll()).map((session) => session.wording);
+  }
+
+  public eventsOf(sessionId: string): Promise<SessionEventMoment[]> {
+    return this.log.momentsOf(sessionId);
+  }
+
+  public environmentNamesOf(sessionId: string): string[] {
+    return this.environments.namesOf(sessionId);
+  }
+
   public archived(): Promise<ArchivedSessionView[]> {
     return this.views.archived();
   }
@@ -215,7 +240,7 @@ export class SessionService implements OnApplicationBootstrap {
     }
     const session = await this.writer.run(sessionId, async (queued) => {
       await this.refuseIfLocked((await this.writer.found(sessionId)).taskId);
-      await this.conversationKept(sessionId);
+      await this.conversations.requireKept(sessionId);
       return this.writer.write(queued, (found, at) => found.turn("on", at));
     });
     return session.taskId;
@@ -280,8 +305,7 @@ export class SessionService implements OnApplicationBootstrap {
   }
 
   public async restore(place: SessionPlace): Promise<SessionView> {
-    const session = await this.writer.restore(place);
-    return this.views.viewOf(session);
+    return this.views.viewOf(await this.writer.restore(place));
   }
 
   public async turnOffAll(taskId: string): Promise<void> {
@@ -295,13 +319,11 @@ export class SessionService implements OnApplicationBootstrap {
   ): Promise<T> {
     return this.writer.run(sessionId, async (queued) => {
       const start = await this.startedOrOff(queued, folders);
-      let started: T;
-      try {
-        started = await spawn(start);
-      } catch (error) {
+      const started = await spawn(start).catch((error: unknown) => {
         this.hooks.close(sessionId);
+        this.environments.forget(sessionId);
         throw error;
-      }
+      });
       this.endedByTurn.delete(sessionId);
       await this.keepStarted(queued);
       return started;
@@ -326,7 +348,7 @@ export class SessionService implements OnApplicationBootstrap {
         { metadata: { sessionId } },
       );
     }
-    await this.conversationReady(session);
+    await this.conversations.requireReady(session);
     const accepted = await this.claudeCode.accepted({
       model: session.model,
       effort: session.effort,
@@ -355,7 +377,7 @@ export class SessionService implements OnApplicationBootstrap {
         lockedFolder,
         pluginDirs: plugins.folders,
       }),
-      env: { ...plugins.env, ...hooks?.env },
+      env: this.environments.give(sessionId, { ...plugins.env, ...hooks?.env }),
     };
   }
 
@@ -368,6 +390,7 @@ export class SessionService implements OnApplicationBootstrap {
         return;
       }
       this.hooks.close(sessionId);
+      this.environments.forget(sessionId);
       this.reports.forget(sessionId);
       this.conversations.stopped(sessionId);
       const turnedOff = this.endedByTurn.delete(sessionId);
@@ -436,27 +459,6 @@ export class SessionService implements OnApplicationBootstrap {
     this.sessionStart.refuseIfRefused(taskId, await this.locks.lockOf(taskId));
   }
 
-  private async conversationKept(sessionId: string): Promise<void> {
-    const session = await this.writer.found(sessionId);
-    if (
-      session.isOn() ||
-      session.isArchived() ||
-      this.processes.isOwnerLive({ kind: "session", id: sessionId })
-    ) {
-      return;
-    }
-    await this.conversationReady(session);
-  }
-
-  private async conversationReady(session: SessionAggregate): Promise<void> {
-    if (session.started && !(await this.conversations.ready(session))) {
-      throw new SessionConversationNotFoundException(
-        "the conversation of this session is gone and no copy of it is kept",
-        { metadata: { sessionId: session.id } },
-      );
-    }
-  }
-
   private async turnOff(sessionId: string): Promise<SessionAggregate> {
     const session = await this.writer.change(sessionId, (found, at) => {
       this.endedByTurn.add(sessionId);
@@ -481,7 +483,6 @@ export class SessionService implements OnApplicationBootstrap {
   }
 
   private async keepStarted(queued: QueuedSession): Promise<void> {
-    const { sessionId } = queued;
     try {
       await this.status.started(queued);
       await this.writer.write(queued, (session, at) => {
@@ -491,7 +492,7 @@ export class SessionService implements OnApplicationBootstrap {
       });
     } catch (error) {
       this.logger.error("the start of a session could not be kept", {
-        sessionId,
+        sessionId: queued.sessionId,
         err: error,
       });
     }

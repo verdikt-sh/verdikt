@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08",
+  "updated": "2026-12-11",
   "version": "0.7.0",
   "tracks": [
     {
@@ -157,7 +157,7 @@
       "epics": [
         {
           "id": "R1",
-          "h": "next",
+          "h": "now",
           "title": "Report a bug",
           "why": "A button reports a bug: it opens the issue with the trace of how you got there (steps, logs, warnings, errors), ready to reproduce. No error swallowed.",
           "issues": [

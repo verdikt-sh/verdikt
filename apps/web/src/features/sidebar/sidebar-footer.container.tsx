@@ -17,8 +17,13 @@ import { useTasksWaitingOnYou } from "~/hooks/use-session-statuses";
 import { useShownSyncing } from "~/hooks/use-shown-syncing";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
 import { readsInsights } from "~/lib/insights-access";
+import { askProblemReport } from "~/lib/problem-report-ask";
 
 const SYNCING: SidebarFooterStatus = { state: "syncing" };
+
+function reportFrom(anchor: DOMRect): void {
+  askProblemReport("report", { failure: null, anchor });
+}
 
 function footerStatus(status: SyncStatus): SidebarFooterStatus | null {
   if (status.state === "uploading") {
@@ -62,6 +67,7 @@ export function SidebarFooterContainer() {
     return (
       <SidebarFooter
         mode="solo"
+        onReport={reportFrom}
         action={
           <ExportButton
             placement="footer"
@@ -76,6 +82,7 @@ export function SidebarFooterContainer() {
   return (
     <SidebarFooter
       mode="connected"
+      onReport={reportFrom}
       organisations={connections.map(({ orgId, organisation }) => ({
         orgId,
         name: organisation.name,

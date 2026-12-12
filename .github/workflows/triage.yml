@@ -21,6 +21,8 @@ jobs:
   # opened through the CLI or the API by anyone without push access. This job
   # writes them with its own token: the type the body proposes, by a
   # `/type <name>` line or else by the headings of the form it follows.
+  # An issue sent from the app says so by a marker in its body, and gets
+  # `from-app`.
   propose:
     if: >-
       ${{ github.event_name == 'issues'
@@ -41,16 +43,19 @@ jobs:
               repo,
               issue_number,
             });
-            if (!issue.labels.some((label) => label.name === "needs-bot")) {
+            const body = issue.body ?? "";
+            const label = async (name) => {
+              if (issue.labels.some((already) => already.name === name)) return;
               await github.rest.issues.addLabels({
                 owner,
                 repo,
                 issue_number,
-                labels: ["needs-bot"],
+                labels: [name],
               });
-            }
+            };
+            await label("needs-bot");
+            if (body.includes("<!-- verdikt:from-app -->")) await label("from-app");
             if (issue.type) return;
-            const body = issue.body ?? "";
             const named = /^\/type[ \t]+(bug|feature|task)[ \t]*$/im.exec(body);
             const headings = {
               Bug: /^###\s+What happened\s*$/m,

@@ -3,8 +3,8 @@ import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import { HOST_CONNECT } from "@repo/host/host-protocol";
-import { TERMINAL_PORT_FRAME } from "@repo/sdk/electron-bridge";
 import type { HostClient } from "@repo/sdk/electron-client";
+import { TERMINAL_PORT_FRAME } from "@repo/sdk/terminal-channel";
 
 type ParentPortEvent = { data: unknown; ports: MessagePort[] };
 type ParentPortListener = (event: ParentPortEvent) => void;

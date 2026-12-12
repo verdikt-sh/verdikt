@@ -8,6 +8,7 @@
     ".": {
       "entry": [
         "scripts/dev/*.spec.mts",
+        "scripts/github/*.spec.mts",
         "scripts/lint/lint-staged.config.mts",
         "scripts/lint/*.spec.mts",
         "scripts/perf/*.spec.mts",

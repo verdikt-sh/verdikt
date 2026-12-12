@@ -14,6 +14,7 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -159,6 +160,7 @@ describe("server access link procedures over a message port", () => {
       insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
+      problemReports: app.get(ProblemReportService),
     });
     const link = new RPCLink({ port: channel.port1 });
     channel.port1.start();
@@ -395,6 +397,7 @@ describe("server member procedures over a message port", () => {
       insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
+      problemReports: app.get(ProblemReportService),
     });
     const link = new RPCLink({ port: channel.port1 });
     channel.port1.start();
@@ -810,6 +813,7 @@ describe("server procedures over a message port", () => {
       insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
+      problemReports: app.get(ProblemReportService),
     });
     const link = new RPCLink({ port: channel.port1 });
     channel.port1.start();

@@ -71,12 +71,16 @@ vi.mock("~/lib/host", async () => {
   };
 });
 
-vi.mock("~/lib/notify", () => ({
-  notifySaveRefused: notices.refused,
-  notify: notices.notify,
-  notifyUndoable: notices.undoable,
-  notifyDismissible: notices.dismissible,
-}));
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return {
+    notifySaveRefused: notices.refused,
+    notify: notices.notify,
+    notifyUndoable: notices.undoable,
+    notifyDismissible: notices.dismissible,
+    notifyFailure: failureNoticeOn(notices.notify),
+  };
+});
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const KEY = `${TASK_ID}\nplan.md`;

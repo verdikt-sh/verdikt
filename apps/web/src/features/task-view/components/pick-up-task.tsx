@@ -21,7 +21,7 @@ import { useCopied } from "~/hooks/use-copied";
 import { writeClipboard } from "~/lib/clipboard";
 import { pickUpRepoQuery } from "~/lib/host-queries";
 import { messageOf } from "~/lib/messages";
-import { notify } from "~/lib/notify";
+import { notify, notifyFailure } from "~/lib/notify";
 
 type PickUpTaskProps = {
   taskId: string;
@@ -111,12 +111,11 @@ function PickUpAction({
           void navigate({ to: "/tasks/$taskId", params: { taskId } });
         },
         onError: (error) => {
-          const code = exceptionCodeOf(error);
-          if (code === REPO_UNKNOWN) {
+          if (exceptionCodeOf(error) === REPO_UNKNOWN) {
             setChoosing(true);
             return;
           }
-          notify(code ?? "UNEXPECTED");
+          notifyFailure(error, "UNEXPECTED");
         },
       },
     );
@@ -139,7 +138,7 @@ function PickUpAction({
         }
       },
       onError: (error) => {
-        notify(exceptionCodeOf(error) ?? "REPO.NOT_ADDED");
+        notifyFailure(error, "REPO.NOT_ADDED");
       },
     });
   };
@@ -236,7 +235,7 @@ function CloneCommand({ remote }: { remote: string }) {
       markCopied();
       notify("TEAM.CLONE_COMMAND_COPIED");
     } else {
-      notify("TEAM.CLONE_COMMAND_NOT_COPIED");
+      notifyFailure(null, "TEAM.CLONE_COMMAND_NOT_COPIED");
     }
   };
   return (

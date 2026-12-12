@@ -11,6 +11,7 @@ const textareaVariants = cva(
         default: "text-base md:text-sm",
         prompt: "",
         body: "",
+        code: "max-h-60 font-mono break-all",
       },
     },
     defaultVariants: {
@@ -24,6 +25,7 @@ type TextareaText = NonNullable<VariantProps<typeof textareaVariants>["text"]>;
 const TEXTAREA_TEXT_ROLES: Partial<Record<TextareaText, string>> = {
   prompt: "text-prompt",
   body: "text-body",
+  code: "text-command",
 };
 
 function Textarea({

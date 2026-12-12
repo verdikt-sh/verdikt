@@ -8,7 +8,7 @@ import { type ClipboardContent, writeClipboard } from "~/lib/clipboard";
 import { buildDocUrl } from "~/lib/doc-link";
 import { ownDocumentPath } from "~/lib/doc-path";
 import { type Message, messageOf } from "~/lib/messages";
-import { notify } from "~/lib/notify";
+import { notify, notifyFailure } from "~/lib/notify";
 import { type SharingPause, sharingPauseOf } from "~/lib/sharing-pause";
 
 export type CopyChoice = {
@@ -70,7 +70,7 @@ async function copied(
 ): Promise<boolean> {
   const done = await writeClipboard(content);
   if (!done) {
-    notify(refused);
+    notifyFailure(null, refused);
   }
   return done;
 }

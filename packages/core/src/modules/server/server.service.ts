@@ -2,6 +2,10 @@ import { Inject, Injectable } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import {
+  ACCOUNT_NAME_PORT,
+  type AccountNamePort,
+} from "@repo/core/modules/server/adapters/account-name/account-name.port";
+import {
   DEVICE_NAME_PORT,
   type DeviceNamePort,
 } from "@repo/core/modules/server/adapters/device-name/device-name.port";
@@ -25,7 +29,6 @@ import {
   type ServerApiPort,
   type SentConversationChunk,
   type ServerDocument,
-  type ServerInsightsPort,
   type ServerLoadPort,
   type SessionKey,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
@@ -57,19 +60,20 @@ import {
   CONVERSATION_CHUNK_REFUSALS,
   PUT_DOCUMENT_REFUSALS,
   READ_DOCUMENT_REFUSALS,
-  type Refusals,
   ServerAnswerDomainService,
   SIGN_OUT_DEVICE_REFUSALS,
 } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
 import { MemberDirectoryService } from "@repo/core/modules/server/services/member-directory/member-directory.service";
-import { ServerCallsService } from "@repo/core/modules/server/services/server-calls/server-calls.service";
+import {
+  type InsightsCall,
+  ServerCallsService,
+} from "@repo/core/modules/server/services/server-calls/server-calls.service";
 import {
   type ConnectionState,
   ServerConnectionsService,
 } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
-import { INSIGHTS_FEATURE } from "@repo/server-contract/protocol";
 
 export type {
   Device,
@@ -87,15 +91,6 @@ interface LoadCall<Value> {
   ) => Promise<ServerAnswer<Value>>;
 }
 
-interface InsightsCall<Value, Refusal extends string> {
-  orgId: string;
-  send: (
-    insights: ServerInsightsPort,
-    session: SessionKey,
-  ) => Promise<ServerAnswer<Value, Refusal>>;
-  refusals: Refusals<Value, Refusal>;
-}
-
 function connectionOf(state: ConnectionState): ServerConnection {
   const { orgId, session, link, incompatibility } = state;
   return { orgId, session, link, incompatibility };
@@ -106,6 +101,7 @@ export class ServerService {
   public constructor(
     @Inject(SERVER_API_PORT) private readonly api: ServerApiPort,
     @Inject(DEVICE_NAME_PORT) private readonly deviceNames: DeviceNamePort,
+    @Inject(ACCOUNT_NAME_PORT) private readonly accountNames: AccountNamePort,
     private readonly kept: SessionSecretService,
     private readonly registry: ServerConnectionsService,
     private readonly calls: ServerCallsService,
@@ -148,6 +144,26 @@ export class ServerService {
     orgId: string,
   ): Promise<ReadonlyMap<string, string>> {
     return this.directory.names(await this.membership(orgId));
+  }
+
+  public async namesOfDevice(): Promise<{
+    account: string | null;
+    device: string;
+  }> {
+    const [account, device] = await Promise.all([
+      this.accountNames.read(),
+      this.deviceNames.read(),
+    ]);
+    return { account, device };
+  }
+
+  public async namesToHide(orgId: string): Promise<string[]> {
+    const membership = await this.membership(orgId);
+    if (membership !== null && (await this.memberNames(orgId)).size === 0) {
+      const owners = new Set([membership.memberId]);
+      await this.learnMembers({ orgId, owners });
+    }
+    return [...(await this.memberNames(orgId)).values()];
   }
 
   public async members(orgId: string): Promise<readonly DirectoryMember[]> {
@@ -266,6 +282,10 @@ export class ServerService {
     return this.features.offers(orgId, feature);
   }
 
+  public releaseOf(orgId: string): string | null {
+    return this.features.releaseOf(orgId);
+  }
+
   public putConversationChunk({
     orgId,
     chunk,
@@ -370,7 +390,7 @@ export class ServerService {
     if (incompatibility !== null) {
       throw this.answers.incompatible(incompatibility);
     }
-    this.features.answered(origin, compatibility.features);
+    this.features.answered(origin, compatibility);
   }
 
   public async callAt<Value, Refusal extends string = never>({
@@ -445,27 +465,10 @@ export class ServerService {
     }
   }
 
-  public callInsights<Value, Refusal extends string = never>({
-    orgId,
-    send,
-    refusals,
-  }: InsightsCall<Value, Refusal>): Promise<Value> {
-    return this.call({
-      orgId,
-      send: async (session) => {
-        if (!this.offers(orgId, INSIGHTS_FEATURE)) {
-          await this.calls.check(orgId);
-        }
-        if (this.offers(orgId, INSIGHTS_FEATURE)) {
-          return send(this.api.insights, session);
-        }
-        if (this.registry.peek(orgId)?.link === "reachable") {
-          throw new ServerTooOldException("The server does not offer Insights");
-        }
-        return { ok: false, failure: "unreachable" };
-      },
-      refusals,
-    });
+  public callInsights<Value, Refusal extends string = never>(
+    call: InsightsCall<Value, Refusal>,
+  ): Promise<Value> {
+    return this.calls.callInsights(call);
   }
 
   public call<Value, Refusal extends string = never>(
