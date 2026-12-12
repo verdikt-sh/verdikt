@@ -56,54 +56,40 @@ const host = vi.hoisted(() => ({
   markAllRead: vi.fn<(input: unknown) => Promise<null>>(),
 }));
 
+function answer<Input>(
+  spy: (input: Input) => Promise<unknown>,
+): (input: Input) => Promise<never> {
+  return (input) => spy(input) as Promise<never>;
+}
+
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const client = {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({
     comment: {
-      listUnread: () => host.listUnread(),
-      markAllRead: (input: unknown) => host.markAllRead(input),
+      listUnread: answer(() => host.listUnread()),
+      markAllRead: answer(host.markAllRead),
     },
     task: {
-      archive: () => new Promise(() => undefined),
-      archiveSettled: () => new Promise(() => undefined),
-      restore: () => new Promise(() => undefined),
-      restoreSettled: () => new Promise(() => undefined),
-      restoreWorktree: () => new Promise(() => undefined),
-      list: () => host.list(),
-      move: (input: unknown) => host.move(input),
-      moveToOrganisation: (input: unknown) => host.moveToOrganisation(input),
-      create: (input: unknown) => host.move(input),
-      rename: (input: unknown) => host.renameTask(input),
-      turn: (input: unknown) => host.turnTask(input),
-      pin: (input: unknown) => host.pinTask(input),
-      unpin: (input: unknown) => host.pinTask(input),
-      worktreePresence: (input: unknown) => host.worktreePresence(input),
+      list: answer(() => host.list()),
+      move: answer(host.move),
+      moveToOrganisation: answer(host.moveToOrganisation),
+      create: answer(host.move),
+      rename: answer(host.renameTask),
+      turn: answer(host.turnTask),
+      pin: answer(host.pinTask),
+      unpin: answer(host.pinTask),
+      worktreePresence: answer(host.worktreePresence),
     },
-    script: { get: () => new Promise(() => undefined) },
     session: {
-      archive: () => new Promise(() => undefined),
-      restore: () => new Promise(() => undefined),
-      rename: (input: unknown) => host.rename(input),
-      turn: (input: unknown) => host.turnTask(input),
-      markUnread: (input: unknown) => host.markUnread(input),
+      rename: answer(host.rename),
+      turn: answer(host.turnTask),
+      markUnread: answer(host.markUnread),
     },
-    preference: {
-      get: () => host.preferences(),
-      set: () => new Promise(() => undefined),
-    },
-    server: { get: () => host.server() },
-    claudeCode: { find: () => host.find() },
-    release: { newer: () => host.newer() },
-    team: { putDown: () => new Promise(() => undefined) },
-    openIn: {
-      list: () => new Promise(() => undefined),
-      openTask: () => new Promise(() => undefined),
-    },
-  };
-  return {
-    hostPlatform: "darwin",
-    orpc: createTanstackQueryUtils(client as never),
-  };
+    preference: { get: answer(() => host.preferences()) },
+    server: { get: answer(() => host.server()) },
+    claudeCode: { find: answer(() => host.find()) },
+    release: { newer: answer(() => host.newer()) },
+  });
 });
 
 vi.mock("~/features/sidebar/components/claude-code-missing-notice", () => ({

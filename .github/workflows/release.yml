@@ -1,7 +1,11 @@
 # Fills a published GitHub Release with what users download (ADR-0117): the
-# macOS app for each arch, signed ad hoc, as a dmg and a zip, the Linux app for
-# each arch as a deb (ADR-0150), their SHA-256 sums, the install steps in the
-# notes, and the server's image on GHCR.
+# macOS app for each arch as a dmg and a zip, the Linux app for each arch as a
+# deb (ADR-0150), their SHA-256 sums, the install steps in the notes, and the
+# server's image on GHCR.
+# The macOS app is signed with the Developer ID and notarized when the `release`
+# environment holds the signing secrets, and then gets the update feed its
+# channel's builds read (ADR-0188); without them it is signed ad hoc, and the
+# release has no update feed.
 # release-please publishes a stable release, beta.yml a beta (ADR-0179); a
 # release can also be filled again by hand from its tag. A stable release gets
 # the Verdikt and the Verdikt Beta downloads, so a beta build can install the
@@ -43,10 +47,37 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    environment: release
     outputs:
       beta: ${{ steps.plan.outputs.beta }}
       channels: ${{ steps.plan.outputs.channels }}
+      signed: ${{ steps.signing.outputs.signed }}
     steps:
+      # The macOS app is signed and notarized with all the secrets, or ad hoc
+      # with none; some of them only is a mistake, which stops the release
+      # before a build signs it with the Developer ID and cannot notarize it.
+      - id: signing
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set=()
+          missing=()
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER; do
+            if [ -n "${!name}" ]; then set+=("$name"); else missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          elif [ "${#set[@]}" -eq 0 ]; then
+            echo "::notice title=Signed ad hoc::The release environment holds no signing secret: the macOS app is signed ad hoc, not notarized, and gets no update feed."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::The release environment holds ${set[*]} but not ${missing[*]}: set them all, or none."
+            exit 1
+          fi
       - id: plan
         run: |
           if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
@@ -89,11 +120,15 @@ jobs:
             downloads: Verdikt-*-amd64.deb
     runs-on: ${{ matrix.target.runner }}
     timeout-minutes: 60
+    environment: release
     permissions:
       contents: write
     env:
       VERDIKT_TARGET_ARCH: ${{ matrix.target.arch }}
       VERDIKT_CHANNEL: ${{ matrix.channel }}
+      SIGNED: ${{ matrix.target.platform == 'macOS' && needs.plan.outputs.signed == 'true' }}
+      # electron-builder writes a channel other than stable in its own folder.
+      RELEASE_DIR: apps/desktop/release${{ matrix.channel != 'stable' && format('/{0}', matrix.channel) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,16 +151,58 @@ jobs:
             manifest.version = process.env.TAG.replace(/^v/, "");
             fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
           '
+      # notarytool reads the App Store Connect API key from a file.
+      - name: Write the notarization key
+        if: ${{ env.SIGNED == 'true' }}
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$APPLE_API_KEY_P8" > "$key"
+          chmod 600 "$key"
+          echo "APPLE_API_KEY=$key" >> "$GITHUB_ENV"
+      # electron-builder signs with the Developer ID it is given and notarizes
+      # with the key; given none, it signs ad hoc (ADR-0188).
       - run: pnpm --filter desktop package:release
+        env:
+          CSC_LINK: ${{ env.SIGNED == 'true' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ env.SIGNED == 'true' && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_API_KEY_ID: ${{ env.SIGNED == 'true' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ env.SIGNED == 'true' && secrets.APPLE_API_ISSUER || '' }}
+      - name: Check that Gatekeeper accepts the app
+        if: ${{ env.SIGNED == 'true' }}
+        working-directory: ${{ env.RELEASE_DIR }}
+        run: |
+          app="$(find mac* -maxdepth 1 -name '*.app' -print -quit)"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          spctl --assess --type execute --verbose=4 "$app"
+          xcrun stapler validate "$app"
       # A download the build did not name as expected fails the upload, so the
       # update check, which looks for these names, never misses a release.
-      # electron-builder writes a channel other than stable in its own folder.
       - name: Upload the downloads to the release
-        working-directory: apps/desktop/release${{ matrix.channel != 'stable' && format('/{0}', matrix.channel) || '' }}
+        working-directory: ${{ env.RELEASE_DIR }}
         env:
           GH_TOKEN: ${{ github.token }}
           DOWNLOADS: ${{ matrix.target.downloads }}
         run: gh release upload "$TAG" $DOWNLOADS --clobber
+      # The blockmap lets an update download only the blocks of the zip that
+      # changed.
+      - name: Upload the zip's blockmap to the release
+        if: ${{ env.SIGNED == 'true' }}
+        working-directory: ${{ env.RELEASE_DIR }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" Verdikt-*-"$VERDIKT_TARGET_ARCH".zip.blockmap --clobber
+      # Each arch's build writes its own feed; the update-feed job merges them
+      # before any goes up, so an app never reads a feed that lacks its arch.
+      - name: Keep the arch's update feed
+        if: ${{ env.SIGNED == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-feed-${{ matrix.channel }}-${{ matrix.target.arch }}
+          path: ${{ env.RELEASE_DIR }}/*-mac.yml
+          if-no-files-found: error
+          retention-days: 7
       # The source maps decode a crash report's stack; they are kept with the
       # run, not offered as a download.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -135,9 +212,44 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  # The feed goes up last, once every download it lists is there: an app that
+  # reads it downloads the zip of its arch from the same release (ADR-0188).
+  # latest-mac.yml is Verdikt's, beta-mac.yml Verdikt Beta's.
+  update-feed:
+    name: update feed
+    needs: [plan, desktop]
+    if: ${{ needs.plan.outputs.signed == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          turbo-cache: release-update-feed
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: update-feed-*
+          path: ${{ runner.temp }}/feeds
+      - name: Merge each channel's feeds and upload them to the release
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir feed
+          for name in $(cd feeds && ls -1 */*-mac.yml | xargs -n1 basename | sort -u); do
+            pnpm --filter desktop merge-update-feed "$PWD/feed/$name" "$PWD"/feeds/*/"$name"
+          done
+          gh release upload "$TAG" feed/*-mac.yml --clobber
+
   checksums:
     name: checksums and notes
-    needs: desktop
+    needs: [plan, desktop, update-feed]
+    if: ${{ !cancelled() && needs.desktop.result == 'success' && needs.update-feed.result != 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -155,12 +267,15 @@ jobs:
           gh release download "$TAG" --dir downloads --pattern 'Verdikt-*'
           (cd downloads && sha256sum Verdikt-* > SHA256SUMS.txt)
           gh release upload "$TAG" downloads/SHA256SUMS.txt --clobber
+      # A release signed ad hoc tells how to open an app Gatekeeper refuses.
       - name: Add the install steps to the release notes
+        env:
+          INSTALL: .github/release-install${{ needs.plan.outputs.signed != 'true' && '-ad-hoc' || '' }}.md
         run: |
           gh release view "$TAG" --json body --jq .body > notes.md
-          if ! grep -qF "com.apple.quarantine" notes.md; then
+          if ! grep -qxF "## Install" notes.md; then
             printf '\n' >> notes.md
-            cat .github/release-install.md >> notes.md
+            cat "$INSTALL" >> notes.md
             gh release edit "$TAG" --notes-file notes.md
           fi
 

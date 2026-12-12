@@ -1,4 +1,4 @@
-import { createORPCClient, DynamicLink, ORPCError } from "@orpc/client";
+import { createORPCClient, DynamicLink } from "@orpc/client";
 import type { ClientLink } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
@@ -13,12 +13,16 @@ import {
   HOST_PORT_REQUEST,
   HOST_RESTART_REQUEST,
   isAppLink,
+  isReleaseVersion,
   isShortcutFired,
   NOTIFICATION_MESSAGE,
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
   TYPING_READY_MESSAGE,
+  UPDATE_INSTALL_REQUEST,
+  UPDATE_READY_MESSAGE,
+  UPDATE_REQUEST,
 } from "./electron-bridge.js";
 import type {
   AppLink,
@@ -27,41 +31,21 @@ import type {
   QuitSubject,
   ShortcutFired,
 } from "./electron-bridge.js";
-import { isExceptionCode } from "./exception-codes.js";
-import type { ExceptionCode } from "./exception-codes.js";
+import {
+  HostConnectionLostError,
+  HostUnavailableError,
+} from "./exception-codes.js";
 import type { HostContract } from "./index.js";
 import { notificationSchema } from "./notification.contract.js";
 import type { Notification } from "./notification.contract.js";
 
-export function exceptionCodeOf(error: unknown): ExceptionCode | null {
-  if (!(error instanceof ORPCError)) {
-    return null;
-  }
-  const code: unknown = error.code;
-  return isExceptionCode(code) ? code : null;
-}
-
-export class HostUnavailableError extends Error {
-  public constructor() {
-    super("the Verdikt host is not running");
-    this.name = "HostUnavailableError";
-  }
-}
-
-export function isHostUnavailable(error: unknown): boolean {
-  return error instanceof HostUnavailableError;
-}
-
-export class HostConnectionLostError extends Error {
-  public constructor(options?: ErrorOptions) {
-    super("the Verdikt host stopped before it answered", options);
-    this.name = "HostConnectionLostError";
-  }
-}
-
-export function isHostConnectionLost(error: unknown): boolean {
-  return error instanceof HostConnectionLostError;
-}
+export {
+  exceptionCodeOf,
+  HostConnectionLostError,
+  HostUnavailableError,
+  isHostConnectionLost,
+  isHostUnavailable,
+} from "./exception-codes.js";
 
 export type HostClient = ContractRouterClient<HostContract>;
 
@@ -87,6 +71,10 @@ export type ElectronHostConnection = {
   typingReady(): void;
   fullScreen(): boolean;
   onFullScreenChange(listener: () => void): () => void;
+  requestUpdate(version: string): void;
+  updateReady(): string | null;
+  onUpdateReady(listener: () => void): () => void;
+  installUpdate(): void;
   dispose(): void;
 };
 
@@ -114,6 +102,8 @@ type ConnectionState = {
   quitListeners: Set<(subject: QuitSubject) => void>;
   fullScreen: boolean;
   fullScreenListeners: Set<() => void>;
+  updateReady: string | null;
+  updateListeners: Set<() => void>;
   appLinks: AppLinkInbox;
 };
 
@@ -164,9 +154,7 @@ function fireShortcut(state: ConnectionState, event: MessageEvent): void {
   if (!isShortcutFired(fired)) {
     return;
   }
-  for (const listener of state.shortcutListeners) {
-    listener({ id: fired.id, index: fired.index });
-  }
+  notify(state.shortcutListeners, { id: fired.id, index: fired.index });
 }
 
 function fireNotification(state: ConnectionState, event: MessageEvent): void {
@@ -176,9 +164,7 @@ function fireNotification(state: ConnectionState, event: MessageEvent): void {
   if (!read.success) {
     return;
   }
-  for (const listener of state.notificationListeners) {
-    listener(read.data);
-  }
+  notify(state.notificationListeners, read.data);
 }
 
 function copyOfAppLink(link: AppLink): AppLink {
@@ -210,9 +196,7 @@ function receiveAppLink(inbox: AppLinkInbox, event: MessageEvent): void {
     inbox.unheard = received;
     return;
   }
-  for (const listener of inbox.listeners) {
-    listener(received);
-  }
+  notify(inbox.listeners, received);
 }
 
 function listenToAppLinks(
@@ -231,6 +215,14 @@ function listenToAppLinks(
     listener(unheard);
   }
   return stop;
+}
+
+function readyUpdate(state: ConnectionState, event: MessageEvent): void {
+  const version: unknown = Reflect.get(Object(event.data), "version");
+  if (isReleaseVersion(version)) {
+    state.updateReady = version;
+    notify(state.updateListeners);
+  }
 }
 
 function unavailable(state: ConnectionState): boolean {
@@ -269,9 +261,7 @@ function setStatus(state: ConnectionState, status: HostConnectionStatus): void {
     return;
   }
   state.status = status;
-  for (const listener of state.statusListeners) {
-    listener();
-  }
+  notify(state.statusListeners);
 }
 
 function failWaiting(state: ConnectionState): void {
@@ -378,9 +368,7 @@ function adoptPort(state: ConnectionState, port: MessagePort): void {
   close(previous);
   setStatus(state, "connected");
   if (reconnected) {
-    for (const listener of state.reconnectListeners) {
-      listener();
-    }
+    notify(state.reconnectListeners);
   }
 }
 
@@ -396,6 +384,15 @@ function restartHost(state: ConnectionState): void {
   }
   setStatus(state, "restarting");
   state.target.postMessage({ type: HOST_RESTART_REQUEST }, "*");
+}
+
+function notify<Args extends unknown[]>(
+  listeners: ReadonlySet<(...args: Args) => void>,
+  ...args: NoInfer<Args>
+): void {
+  for (const listener of listeners) {
+    listener(...args);
+  }
 }
 
 function addListener<Listener>(
@@ -430,6 +427,8 @@ export function connectElectronHost(
     quitListeners: new Set(),
     fullScreen: false,
     fullScreenListeners: new Set(),
+    updateReady: null,
+    updateListeners: new Set(),
     appLinks: { requested: false, listeners: new Set(), unheard: null },
   };
 
@@ -453,19 +452,20 @@ export function connectElectronHost(
         Reflect.get(Object(event.data), "subject") === "window"
           ? "window"
           : "app";
-      for (const listener of state.quitListeners) {
-        listener(subject);
-      }
+      notify(state.quitListeners, subject);
     } else if (type === FULL_SCREEN_MESSAGE) {
       state.fullScreen = Reflect.get(Object(event.data), "fullScreen") === true;
-      for (const listener of state.fullScreenListeners) {
-        listener();
-      }
+      notify(state.fullScreenListeners);
+    } else if (type === UPDATE_READY_MESSAGE) {
+      readyUpdate(state, event);
     }
   };
 
+  const post = (message: object): void => {
+    target.postMessage(message, "*");
+  };
   target.addEventListener("message", onMessage);
-  target.postMessage({ type: HOST_PORT_REQUEST }, "*");
+  post({ type: HOST_PORT_REQUEST });
 
   const link = new DynamicLink<object>(() => currentLink(state));
 
@@ -481,15 +481,15 @@ export function connectElectronHost(
       addListener(state.notificationListeners, listener),
     onAppLink: (listener) => listenToAppLinks(state, listener),
     onQuitRequest: (listener) => addListener(state.quitListeners, listener),
-    answerQuit(answer) {
-      target.postMessage({ type: QUIT_ANSWER_MESSAGE, answer }, "*");
-    },
-    typingReady() {
-      target.postMessage({ type: TYPING_READY_MESSAGE }, "*");
-    },
+    answerQuit: (answer) => post({ type: QUIT_ANSWER_MESSAGE, answer }),
+    typingReady: () => post({ type: TYPING_READY_MESSAGE }),
     fullScreen: () => state.fullScreen,
     onFullScreenChange: (listener) =>
       addListener(state.fullScreenListeners, listener),
+    requestUpdate: (version) => post({ type: UPDATE_REQUEST, version }),
+    updateReady: () => state.updateReady,
+    onUpdateReady: (listener) => addListener(state.updateListeners, listener),
+    installUpdate: () => post({ type: UPDATE_INSTALL_REQUEST }),
     dispose() {
       target.removeEventListener("message", onMessage);
       state.disposed = true;

@@ -15,14 +15,30 @@ if (channelName === "test" && !testBuild) {
     "the test channel needs VERDIKT_TEST_BUILD=1: a distributable build is never of this channel",
   );
 }
-const updateUrl = process.env.VERDIKT_UPDATE_URL;
+const developerId = !testBuild && Boolean(process.env.CSC_LINK);
+const notarizes =
+  Boolean(
+    process.env.APPLE_API_KEY &&
+    process.env.APPLE_API_KEY_ID &&
+    process.env.APPLE_API_ISSUER,
+  ) ||
+  Boolean(
+    process.env.APPLE_ID &&
+    process.env.APPLE_APP_SPECIFIC_PASSWORD &&
+    process.env.APPLE_TEAM_ID,
+  );
+const updateFeed = developerId
+  ? [
+      {
+        provider: "generic",
+        url: "https://github.com/verdikt-sh/verdikt/releases/latest/download",
+        channel: channelName === "beta" ? "beta" : "latest",
+      },
+    ]
+  : null;
 const executableName = channel.productName.toLowerCase().replaceAll(" ", "-");
 const artifactName = `${channel.productName.replaceAll(" ", "-")}-\${version}-\${arch}.\${ext}`;
 const arch = process.env.VERDIKT_TARGET_ARCH ?? process.arch;
-const notarize = Boolean(
-  process.env.APPLE_TEAM_ID &&
-  (process.env.APPLE_API_KEY || process.env.APPLE_ID),
-);
 
 module.exports = {
   appId: channel.appId,
@@ -66,7 +82,7 @@ module.exports = {
   },
   mac: {
     category: "public.app-category.developer-tools",
-    identity: "-",
+    ...(developerId ? {} : { identity: "-" }),
     artifactName,
     target: [
       { target: "dmg", arch: [arch] },
@@ -76,7 +92,8 @@ module.exports = {
     gatekeeperAssess: false,
     entitlements: "build/entitlements.mac.plist",
     entitlementsInherit: "build/entitlements.mac.plist",
-    notarize,
+    notarize: developerId && notarizes,
+    publish: updateFeed,
   },
   dmg: {
     writeUpdateInfo: false,
@@ -103,5 +120,5 @@ module.exports = {
     maintainer: "Verdikt contributors",
     fpm: ["--version", version.replace("-", "~")],
   },
-  publish: updateUrl ? [{ provider: "generic", url: updateUrl }] : null,
+  publish: null,
 };

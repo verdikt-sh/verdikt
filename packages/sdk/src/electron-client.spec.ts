@@ -17,6 +17,9 @@ import {
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
   TYPING_READY_MESSAGE,
+  UPDATE_INSTALL_REQUEST,
+  UPDATE_READY_MESSAGE,
+  UPDATE_REQUEST,
 } from "./electron-bridge.js";
 import type { AccessAppLink, DesktopBridge } from "./electron-bridge.js";
 import {
@@ -815,6 +818,56 @@ describe("ElectronHostConnection full screen", () => {
     postFullScreen(fake, fake.window, "yes");
 
     expect(connection.fullScreen()).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+function postUpdateReady(
+  fake: FakeWindow,
+  source: Window,
+  version: unknown,
+): void {
+  const event = toMessageEvent({
+    source,
+    data: { type: UPDATE_READY_MESSAGE, version },
+    ports: [],
+  });
+  for (const listener of fake.listeners) {
+    listener(event);
+  }
+}
+
+describe("ElectronHostConnection updates", () => {
+  it("asks the desktop app to download a release, and to restart to install it", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+
+    connection.requestUpdate("0.8.0");
+    connection.installUpdate();
+
+    expect(fake.posted).toEqual([
+      { type: HOST_PORT_REQUEST },
+      { type: UPDATE_REQUEST, version: "0.8.0" },
+      { type: UPDATE_INSTALL_REQUEST },
+    ]);
+  });
+
+  it("says which release is downloaded, from the window alone, and tells its listeners until they unsubscribe", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    const listener = vi.fn();
+    const unsubscribe = connection.onUpdateReady(listener);
+
+    expect(connection.updateReady()).toBeNull();
+    postUpdateReady(fake, createFakeWindow().window, "0.8.0");
+    postUpdateReady(fake, fake.window, 8);
+    expect(connection.updateReady()).toBeNull();
+    postUpdateReady(fake, fake.window, "0.8.0");
+    expect(connection.updateReady()).toBe("0.8.0");
+    unsubscribe();
+    postUpdateReady(fake, fake.window, "0.8.1");
+
+    expect(connection.updateReady()).toBe("0.8.1");
     expect(listener).toHaveBeenCalledTimes(1);
   });
 });
