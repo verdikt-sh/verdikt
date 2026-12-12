@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797091600087,
+  "lastUpdate": 1797092908146,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -43648,6 +43648,480 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 445.25902099999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "38decfe323e38c1f324ab19cfe331e77506f606d",
+          "message": "feat(web): open, reopen and go to a tab from the keyboard (#296)\n\nCloses #284\n\n## Summary\n\n**Before**: a tab of the right panel can be closed from the keyboard\n(⌘W), and that is all: opening a file, going to another tab or getting a\nclosed one back takes the mouse.\n**After**: ⌘T or ⌘P opens the list of files with the cursor in its\nsearch, ⌘⇧T reopens the last closed tab where it was read, ⌃Tab and\n⌃⇧Tab (or ⌘⇧] and ⌘⇧[) go to the next and previous tab, ⌃1 to ⌃8 to a\ngiven tab, ⌃9 to the last, and ⌥⌘U switches between rendered and source.\n\n## Screenshots\n\n| State | Before | After |\n| --- | --- | --- |\n| Settings › Shortcuts, at the tabs | ![Settings › Shortcuts, at the\ntabs, before,\nlight](https://github.com/verdikt-sh/verdikt/blob/cb99bd199b17be2a53695348afcd7a6c6f3530ba/settings-shortcuts-before-light.png?raw=true)\n| ![Settings › Shortcuts, at the tabs, after,\nlight](https://github.com/verdikt-sh/verdikt/blob/cb99bd199b17be2a53695348afcd7a6c6f3530ba/settings-shortcuts-after-light.png?raw=true)\n|\n| Hint of the + button | ![Hint of the + button, before,\nlight](https://github.com/verdikt-sh/verdikt/blob/cb99bd199b17be2a53695348afcd7a6c6f3530ba/open-file-tooltip-before-light.png?raw=true)\n| ![Hint of the + button, after,\nlight](https://github.com/verdikt-sh/verdikt/blob/cb99bd199b17be2a53695348afcd7a6c6f3530ba/open-file-tooltip-after-light.png?raw=true)\n|\n| Hint of Rendered / Source | ![Hint of Rendered / Source, before,\nlight](https://github.com/verdikt-sh/verdikt/blob/cb99bd199b17be2a53695348afcd7a6c6f3530ba/switch-view-tooltip-before-light.png?raw=true)\n| ![Hint of Rendered / Source, after,\nlight](https://github.com/verdikt-sh/verdikt/blob/cb99bd199b17be2a53695348afcd7a6c6f3530ba/switch-view-tooltip-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| --- | --- | --- |\n| Settings › Shortcuts, at the tabs | ![Settings › Shortcuts, at the\ntabs, before,\ndark](https://github.com/verdikt-sh/verdikt/blob/cb99bd199b17be2a53695348afcd7a6c6f3530ba/settings-shortcuts-before-dark.png?raw=true)\n| ![Settings › Shortcuts, at the tabs, after,\ndark](https://github.com/verdikt-sh/verdikt/blob/cb99bd199b17be2a53695348afcd7a6c6f3530ba/settings-shortcuts-after-dark.png?raw=true)\n|\n| Hint of the + button | ![Hint of the + button, before,\ndark](https://github.com/verdikt-sh/verdikt/blob/cb99bd199b17be2a53695348afcd7a6c6f3530ba/open-file-tooltip-before-dark.png?raw=true)\n| ![Hint of the + button, after,\ndark](https://github.com/verdikt-sh/verdikt/blob/cb99bd199b17be2a53695348afcd7a6c6f3530ba/open-file-tooltip-after-dark.png?raw=true)\n|\n| Hint of Rendered / Source | ![Hint of Rendered / Source, before,\ndark](https://github.com/verdikt-sh/verdikt/blob/cb99bd199b17be2a53695348afcd7a6c6f3530ba/switch-view-tooltip-before-dark.png?raw=true)\n| ![Hint of Rendered / Source, after,\ndark](https://github.com/verdikt-sh/verdikt/blob/cb99bd199b17be2a53695348afcd7a6c6f3530ba/switch-view-tooltip-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 19 files, ~827 lines, top to bottom.** The tests and the\nplumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`packages/sdk/src/electron-bridge.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-a123329e34d35de2a13069034fb25c6dfc781dd77ab970ca04ccd36a43c791a0)**\n| +102 −87 | The seven shortcuts and their keys on macOS and Linux; the\nfields most shortcuts share now written once |\n| 🟢 |\n**[`docs/adr/0189-tabs-take-control-chords-on-macos.md`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-748bff3d425b4ffab90b533a43bf74c63e4fb4040c6c5b1180daed5a0dd67efe)**\n| +13 −0 | Why the tabs take ⌃ chords on macOS |\n| 🟡 |\n**[`features/reader/lib/tab-moves.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-1cce7e0b2a5138cb2bf9ad6dc50139d7e9c50d53d83434c196839425ea24414e)**\n| +51 −0 | Next, previous, nth and reopened tab, as moves on the URL |\n| 🟡 |\n**[`features/reader/hooks/use-tab-panel.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-effb2ff0103f3666f47be2647f9eb98facea899ef5476e8f3703d39e49fbdea6)**\n| +21 −1 | The keys that go from tab to tab |\n| 🟢 |\n**[`features/reader/stores/closed-tabs.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-813f7182c3ed28f4c538ca0c0c7302cab7b8d85c240f44168b48fbf6e0a7db48)**\n| +41 −0 | The closed tabs of each task, last one first out |\n| 🟡 |\n**[`features/reader/hooks/use-panel-actions.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-8565b9ffaa955f25153778aaf9e8dbf070acd565ededf40ce83c6bb77fee6cf7)**\n| +42 −13 | Closing remembers the tab; a file gone by itself does not |\n| 🟢 |\n**[`features/reader/hooks/use-reopen-tab.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-5080e327fc9dc2d586b7b177e2a6a3485bb3c91d807d80d821eabf49b60fbc5e)**\n| +29 −0 | Reopens at its place, with its view and position |\n| 🟢 |\n**[`features/reader/stores/reading-positions.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-a787d2f11e5113b4f0609f8ed6931bb2d25e2946ef2a83d560e2b0c30068a53f)**\n| +59 −0 | Where each document was left; used only on a reopen |\n| 🟢 |\n**[`features/reader/hooks/use-reading-position.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-a0555d1d6cf9d2c6cae6a9529be47116640a2d027e8ff3a2648bc3b9125f8945)**\n| +26 −0 | Saves the position on leaving, reads it on opening |\n| 🟡 |\n**[`components/virtual-list.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-17e54ce03d8cab862d9f2be6983d4f9f94b9953b19dea6152926ff7cdd47c567)**\n| +15 −0 | The list can open at a given position |\n| 🟡 |\n**[`features/reader/components/markdown/rendered-view.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-586ccac0d272d79561ad23e6c50e6d228fb7a5f37d00bf1dadb88165d5bdf25b)**\n| +11 −2 | Opens a rendered document where it was left |\n| 🟡 |\n**[`features/reader/components/code-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-477a4449b4dc178696d651357b8355cbff9abcc4c27679cc8b3282bafebbfdbe)**\n| +10 −3 | Opens a source where it was left |\n| 🟢 |\n**[`features/reader/components/tabs/files-popover.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-e133e5989a9aa0b1d2fd9835fdc906796a1ca1e14be2f9bfe2187e5d705d4a45)**\n| +121 −0 | The + popover, one for both kinds of panel, opened by ⌘T |\n| 🟢 |\n**[`features/reader/components/files/files-list.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-579d210a564379e73fd636f61b3bd52bea8b36ff321ed1484102b92af20959e8)**\n| +41 −0 | With no tab, ⌘T focuses the list's search |\n| 🟢 |\n**[`features/reader/hooks/use-held-typing.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-5163d7f298c4c250a528d92f2547eb2d2bea511aa885f5bdc91cc37bc4d72cff)**\n| +28 −0 | Keys typed right after ⌘T wait for the search field |\n| 🟢 |\n**[`lib/files-opener.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-0b532a443d1c4c722232adf33665600c23e17d6c7c9d0d77d25cd07d86120b94)**\n| +13 −0 | Lets the shortcut reach whichever list is on screen |\n| 🟡 |\n**[`features/reader/components/panel/tab-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-5b54fad1d9c182f34f7e229a707e6fe885017ed16a2c01d8af1e7d72584011ea)**\n| +17 −3 | ⌥⌘U switches the view of the tab on screen |\n| 🟡 |\n**[`lib/shortcut-keys.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-c750fff5fdf457e164bef3285d4b1f5c15722b892310a5b62392b453fab92b0d)**\n| +24 −9 | A shortcut can show two sets of keys |\n| 🟡 |\n**[`features/settings/components/shortcuts-table.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-3102e6466d4324731fbcb9d29ad4721e47494ace589a45a1582b83f95be3f803)**\n| +34 −11 | Shows both, and the Mission Control note |\n\n<sub>Paths under `apps/web/src/` unless they start with `apps/`,\n`packages/` or `docs/` · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 21 files, +790 −163</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`apps/desktop/e2e/reader-tab-keys.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-d5d402c3124e1005aad21a825297c0a91184ea439a8feea443556646ec5a01ea)\n| +195 −0 | The whole feature in the app, the terminal focused or not,\nand the reading position |\n| 🟡 |\n[`apps/desktop/e2e/settings.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-0e176eedc125174101fa9db1525252cbaaed84307e8e67099d233184b9dc443c)\n| +2 −2 | Settings lists the new shortcuts |\n| 🟡 |\n[`apps/desktop/e2e/shortcuts.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-863a04730e840a60099f56e7b043da376f55a82566065f1436769c8ff73e7d96)\n| +12 −0 | The keys reach the app, not the terminal |\n| 🟡 |\n[`apps/desktop/src/main/shortcut-conflicts.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-c10dfe6d6c7a990864d265d3c861a17a8a2fdb4f878d3d9b3085982082cc9c24)\n| +70 −8 | No key conflict; ⌃ chords only for the tabs |\n| 🟡 |\n[`features/reader/components/panel/member-panel.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-102a013fb9d5ea462b7a46dd4626020d54786d706bf8680895de3f14a13c3c01)\n| +22 −29 | A colleague's panel walks only the shared files |\n| 🟡 |\n[`features/reader/components/panel/panel-find.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-94079a92f8a9510b787c93a17f93c618fd1a3e4926ff15480b1571fa6e602abf)\n| +33 −44 | Follows the new props and host client |\n| 🟡 |\n[`features/reader/components/panel/panel.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-b046b2b658a786b997f67b69e6817b5cbbcc1baf4fc8320451220f11e7e8a9d0)\n| +174 −54 | Each key on the panel, at its edges |\n| 🟡 |\n[`features/reader/components/panel/tab-comments-source.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-538b072068a75ba608ad677f5d527929452314f448feb13a466548a98768d3a9)\n| +2 −4 | Follows the new props and host client |\n| 🟡 |\n[`features/reader/components/panel/tab-comments.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-3130e0c66739cc040a1fe609fab9fb272aa8a79307357b4b25ac47c386d8d78c)\n| +2 −4 | Follows the new props and host client |\n| 🟡 |\n[`features/reader/components/panel/tab-header-comments.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-5424b78596d98b038560f52eb1a3097eb3cefee2991e379baea3250a7626bc42)\n| +2 −4 | Follows the new props and host client |\n| 🟡 |\n[`features/reader/components/panel/tab-member.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-521917de520aa1c7bd1efa305622b92aa98c1b5919a92c0bc56a53898ac26e8b)\n| +5 −7 | Follows the new props and host client |\n| 🟡 |\n[`features/reader/components/view-switch.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-3832b2b006ae641018a22056ebcca827862faf18a87c9f3d526f268d3a052162)\n| +7 −5 | The tooltips of the view switch |\n| 🟡 |\n[`features/reader/hooks/use-anchor-rows.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-93d552b2f2611211089dfbf441725e953ecfd6b0e91765505c60b3ebb824153d)\n| +1 −0 | Follows the new props and host client |\n| 🟡 |\n[`features/reader/hooks/use-line-marks.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-af9258fd21005aca1c3a8d2763bcd71074e91dff15ad1bb40b05714b7df89772)\n| +1 −0 | Follows the new props and host client |\n| 🟡 |\n[`features/reader/hooks/use-thread-reveal.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-451a1afe205120438d2cb484c0f82b28e32068726ca7451f4b117c7c2513d267)\n| +1 −0 | Follows the new props and host client |\n| 🟢 |\n[`features/reader/lib/newest-kept.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-bcf236093986e29e4e6d106520abd5ee3cc566c40f5386ffaa0c3805dd90c0a1)\n| +19 −0 | Only the newest entries are kept |\n| 🟡 |\n[`features/reader/lib/tab-moves.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-65652f30ca5edddf47daa17a2225b2424f945383a60d7923b1866def77b37f1b)\n| +93 −0 | Wrapping, last tab, reopening at its place |\n| 🟢 |\n[`features/reader/stores/closed-tabs.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-5f4e67d9371e31bb5c6f9569cbda6c77536679f9077d6404e3ec824c9344273d)\n| +68 −0 | Order, per task, skips a tab already open |\n| 🟢 |\n[`features/reader/stores/reading-positions.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-d819ab538ca2b4d5e7f7451a9645fcc8daa71956ab36ee0f5d14737a6eb82bdc)\n| +47 −0 | Used once reopened, not if content or view changed |\n| 🟡 |\n[`features/settings/components/shortcuts-table.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-7fb01286689bbf067e5ff7a7990be76768f3ba99bddba117b6772bbcb71e0797)\n| +19 −2 | Two sets of keys and the macOS note |\n| 🟡 |\n[`lib/shortcut-keys.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-e05900bd06cfb9294fbdc7850dae1d5078d1290b5c482a4421073c15b8c48f85)\n| +15 −0 | How the keys are written |\n\n</details>\n\n<details><summary>Plumbing: 25 files, +182 −192</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`features/reader/components/files/files-view.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-2623dc83c9d2c456402f9b289c89e2ac31badc5e5f25ddda336d020b64c848dd)\n| +0 −3 | Drops the header the popover now draws |\n| 🟡 |\n[`features/reader/components/header/reader-header.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-49a285288bd4f7d6384bd323f592eb7d85550829bd3d0716893d79ef8566fb99)\n| +5 −2 | Names which documents have two views |\n| 🟡 |\n[`features/reader/components/markdown-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-9d9674cf6023a64597c9912580d3c13a472a665820a1aaf39d501d783de5a03a)\n| +1 −0 | Passes the document's id |\n| 🟡 |\n[`features/reader/components/panel/member-panel.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-541b0b79af60f0448eed43eb92bb463b4caf7970ca2f2e813683ae35dc146860)\n| +9 −12 | Uses the shared list and tab rule |\n| 🟡 |\n[`features/reader/components/panel/panel.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-b1774a6be6831f39096c026b4a63b9020152e0f03f58e6a2913e85f19ab13ca0)\n| +10 −7 | Uses the shared list |\n| 🟡 |\n[`features/reader/components/panel/tab-stack.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-75dac84570dd327ad6e69666fb0ba9bbfbc8bb2d4a765ca42ee4cb1d4625a225)\n| +5 −3 | Narrower type of actions |\n| 🟡 |\n[`features/reader/components/tabs/add-file-popover.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-2ddd3ecc52973beff48ca2fa771f25afcd4ce5697154bc9dd3bab8458b631241)\n| +4 −77 | Popover moved to `files-popover.tsx` |\n| 🟡 |\n[`features/reader/components/tabs/member-files-popover.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-68f878973c9c1ce6acabccef2f962b41ea9f340c8847399bf029face4463d75e)\n| +5 −52 | Popover moved to `files-popover.tsx` |\n| 🟡 |\n[`features/reader/components/view-switch.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-5bf218db2216f739364cddcfcf5e4fe4af6b1b85c29140629eed287d5e68aa31)\n| +24 −14 | Tooltips with the shortcut |\n| 🟢 |\n[`features/reader/hooks/use-files-opener.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-0f990bcc72766997a147024028bbafecf5eb0f94aa2ca29e8fd7491cb48ac648)\n| +14 −0 | Subscribes a list to ⌘T |\n| 🟡 |\n[`features/reader/hooks/use-opening-scroll.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-4b7d84a98b936682c9f2a1474db3cdab7526ae37bb8f41522ec03d3f2b535b42)\n| +7 −2 | Leaves a restored position alone |\n| 🟢 |\n[`features/reader/hooks/use-write-panel.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-b70c2a58dc797bd28ef44f8e192198d6fbd5d293d6337e23f42f1b8da2ce1bc1)\n| +17 −0 | The URL write, moved out of `use-panel-actions.ts` |\n| 🟢 |\n[`features/reader/lib/files-search-field.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-490ec38c6aede54bb837487d4333e36129188c1524a2d99347eb55bcfa9cc0f1)\n| +4 −0 | Finds the search field, moved |\n| 🟢 |\n[`features/reader/lib/newest-kept.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-8fe7dc8a5d2413569f12371fd9d635ce1ad2ab9dd395335cf9115a6edae1cebe)\n| +15 −0 | Keeps the newest entries, once for three stores |\n| 🟢 |\n[`features/reader/reopen-tab.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-cdeb495f3f514ccdde0f4aea6cd517b6f40bc388eff546560fc01bccf6540589)\n| +12 −0 | Mounts ⌘⇧T |\n| 🟡 |\n[`features/reader/stores/html-scroll.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-622ab79aaf08f7d7d1b2e818c51b06d5351109353a27bfa7fbadd4a758f7685b)\n| +8 −10 | Uses `newest-kept.ts` |\n| 🟡 |\n[`features/reader/stores/html-zoom.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-bba5a1656c55ed9d8152d55d7c58df88d54f0965c6916f47864e1cb59e33c774)\n| +8 −8 | Uses `newest-kept.ts` |\n| 🟡 |\n[`features/settings/shortcuts.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-601846531b84d75eed39814cbe93a1e5c9388fff6af526bf03934251c655da14)\n| +1 −1 | The page says ⌘ and ⌃ |\n| 🟡 |\n[`features/shell/shell.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-e038a59672f012b9cb415d52609602348b273c5ba33f793d1bbe5fb7da6abe51)\n| +4 −0 | ⌘T unfolds the right panel |\n| 🟢 |\n[`features/shortcuts/open-file.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-ae2b092988fb1e8ebe3c9d7fdbb09e2a446653419429c17a45fe19d4aa212fd9)\n| +10 −0 | Mounts ⌘T |\n| 🟡 |\n[`lib/task-panels.ts`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-3e777483abfd1430beeac485c9b1749d4019f41c9a021f8969ab7f7d9d7f892a)\n| +8 −0 | Puts a tab's memory back |\n| 🟡 |\n[`routes/__root.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-9cf47cc915a8ae96883f175e43540fd214a10fa797409a128613573c92b47100)\n| +2 −0 | Mounts ⌘T |\n| 🟡 |\n[`routes/_app.tsx`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-5d290df987151ecae00b2df555c69e4886575b7a579c0d3f0df59222290ac608)\n| +2 −0 | Mounts ⌘⇧T |\n| 🟡 |\n[`docs/adr/0132-every-command-shortcut-works-while-the-terminal-has-focus.md`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-e95b0ca4076e47a29870740b596b8cef35d8bcdde902dbeaa6c0a7b34aa28c94)\n| +2 −0 | Points to ADR-0189 |\n| 🟡 |\n[`packages/core/src/modules/task-panel/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/296/files#diff-cceb3fd9d058bfbcf62647dbb6f105a90e07685ca61c3e44661bb86809aacfbc)\n| +5 −1 | *Closed tab* added, *Reading position* widened |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Closed tab** (`packages/core/src/modules/task-panel/GLOSSARY.md`) |\n— | a tab the user closed, kept with its place among the tabs until the\npage is loaded again |\n| **Reading position** (same file) | tied to the size of the page it was\nmeasured on | tied to what it was measured on; a document that is not\nHTML has one too, for a closed tab the user reopens |\n\nNo domain code changes: closed tabs and these positions live in the\npage's memory.\n\n## Glossary\n\n- **Closed tab** (`task-panel/GLOSSARY.md`): \"A tab the user closed in a\ntask panel, kept with its place among the tabs until the page is loaded\nagain.\"\n- **Reading position** (`task-panel/GLOSSARY.md`): already defined there\nfor HTML pages; reused and widened, because it is the same idea for a\nMarkdown or a source document.\n\n## Technical decisions\n\n**Keys**\n\n- **The tabs take ⌃ chords on macOS**, recorded in ADR-0189: until now\nevery shortcut was a ⌘ chord, and the terminal kept ⌃. A program in the\nterminal no longer receives ⌃Tab, ⌃⇧Tab and ⌃1 to ⌃9. *Set aside*: only\n⌘ chords, which the issue rules out since ⌘1 to ⌘9 go to a task.\n- **Of the optional keys, ⌘P and ⌥⌘U are in, ⌥⌘W is out.** ⌥ chords are\nmatched by physical key, so ⌥⌘W would sit on another letter of an AZERTY\nkeyboard, and it closes tabs. *Set aside*: adding it anyway.\n- **On Linux**: Ctrl+Shift+T or P opens a file, Ctrl+Alt+Shift+T reopens\na tab, Ctrl+Tab goes round, Ctrl+Alt+digit goes to a tab, Ctrl+Alt+U\nswitches the view. *Set aside*: plain Ctrl, which belongs to the\nterminal (ADR-0148) or goes to a task.\n- **Mission Control**: Settings › Shortcuts always shows the note on\nmacOS. *Set aside*: showing it only on a conflict, which the app cannot\ndetect.\n- **No hint for next, previous, go to and reopen**: they have no button\nor menu item to put one next to. *Set aside*: adding a menu for them.\n\n**Reopening a tab**\n\n- **Closed tabs and their positions live in memory only** (20 closed\ntabs per task, 64 positions) and are lost on reload. *Set aside*: saving\nthem on disk, which needs a change to the host's contract.\n- **Only a tab the user closes comes back.** A file deleted or missing,\nand the \"Close tab\" button of an unreadable file, are not recorded. *Set\naside*: recording them, which would reopen an error.\n- **A position is restored only if the file and the view are the same**;\notherwise the document opens at its top. *Set aside*: scrolling to the\nold offset, which would be a wrong place.\n- **⌘⇧T skips a tab already open again.** A colleague's document no\nlonger shared reopens as nothing. *Set aside*: an error message.\n\n**Moving and opening**\n\n- **Next and previous wrap around**, as in a browser.\n- **The new keys unfold a folded panel and work with the terminal\nfocused**, unlike ⌘W, which stays with Claude there. *Set aside*: doing\nnothing visible.\n- **With no tab open, ⌘T focuses the search of the file list** already\non screen, as there is no + button; where there is no panel it does\nnothing. Keys typed right after ⌘T are held until the field is ready\n(ADR-0146).\n- **In a colleague's panel, the keys walk only the files listed there.**\n\n**Code**\n\n- **The fields most shortcuts share are written once in\n`electron-bridge.ts`.** The file reached its 500-line limit, and the\nsdk's list of files is closed. *Set aside*: a new sdk file.\n- **One popover for both panels** (`files-popover.tsx`) instead of two\ncopies that each would have needed the shortcut.\n\n**Places reached**: the shortcut registry (sdk), the main process that\nmatches keys (no code change; its conflict test covers the new ones),\nthe user's and a colleague's panels, the rendered and source readers,\nSettings, two ADRs and one glossary. HTML documents already kept their\nposition and still do.\n\n## Left for later\n\n- The \"open a file\" shortcut has two subscribers, one that unfolds the\npanel and one that opens the list:\n`apps/web/src/features/shell/shell.container.tsx`,\n`apps/web/src/features/shortcuts/open-file.container.tsx`. *Why not\nnow*: merging them would make the shell depend on the reader.\n- The task id lookup and the read of its remembered tabs are written\ntwice: `apps/web/src/features/reader/hooks/use-reopen-tab.ts`,\n`apps/web/src/features/reader/hooks/use-panel-actions.ts`. *Why not\nnow*: three lines, with no rule in them.\n- The stub of the list's `position` is pasted in three specs:\n`use-anchor-rows.spec.tsx`, `use-line-marks.spec.tsx`,\n`use-thread-reveal.spec.tsx`. *Why not now*: those specs already each\nbuild their own fake list.\n- Four `apps/web/src/features/reader/components/panel/tab-*.spec.tsx`\nstill build the host client by hand. *Why not now*: they did before this\nchange.\n- The store's `left` and `back` could have clearer names:\n`apps/web/src/features/reader/stores/reading-positions.ts`. *Why not\nnow*: a matter of taste.\n- The compact button's \"Source\" label repeats the one of the view list:\n`apps/web/src/features/reader/components/view-switch.tsx`. *Why not\nnow*: it was there before.\n- No test covers that a thread already open does not override the\nrestored position in source:\n`apps/web/src/features/reader/components/code-reader.tsx`. *Why not\nnow*: it needs a real layout, so a slow e2e test.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] The e2e specs of the reader, the members, the board, Settings and\nthe shortcuts pass, except `reader-panel.spec.ts:286`, which also fails\non `main`.\n- [x] Every hard finding of the code review is fixed, then a review of\nthe fixes found more, fixed too; those last fixes were checked by the\ntests, not by a third review.\n- [x] The docs this change makes wrong are updated: glossary, ADR-0132,\nnew ADR-0189.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-12T17:08:15+01:00",
+          "tree_id": "326f4d9a2c8e32e366cf392864d07ddc97f2b267",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/38decfe323e38c1f324ab19cfe331e77506f606d"
+        },
+        "date": 1797092906901,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20948,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 306065,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 18.79999999993015,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 823.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 646.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 12,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 150,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 51,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 871,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 60,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 15.320209000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3120.4062919999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 303.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 199.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 229.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 30.39283400000022,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 6.593,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.2185840000000212,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.7455420000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.4387920000000065,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.38862499999999045,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 11.176249999999982,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.27395799999999326,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7409999999999854,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.2615000000000123,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.9493750000000318,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 6.191416999999973,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.5011250000000018,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.8357920000000263,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.49429200000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.4098749999999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 4.179291000000035,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.5033750000000055,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3406250000000455,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 57.338333999999975,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 140,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 91,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 29,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 149,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 953.7000000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 492.0999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 46.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 52,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 54.60000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 5,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 88,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 174.69999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 2.3360499999999944,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 281.564453125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 15,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 5.900000000139698,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 20.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 42.5999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 396,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 600,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 803.7424570000003,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
