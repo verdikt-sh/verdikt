@@ -11,6 +11,8 @@ const LOG_LEVEL_VALUES = [
 
 const RELEASE_CHANNELS = ["stable", "beta", "test", "dev"] as const;
 
+const BLOB_STORE_KINDS = ["disk", "gcs"] as const;
+
 const HOST_PLATFORMS = ["darwin", "linux"] as const;
 
 function blankToAbsent(value: unknown): unknown {
@@ -99,6 +101,8 @@ const coreEnvironmentSchema = z.object({
       })
       .default("https://github.com"),
   ),
+  VERDIKT_BLOB_STORE: variable(z.enum(BLOB_STORE_KINDS).default("disk")),
+  VERDIKT_GCS_BUCKET: variable(z.string().optional()),
   VERDIKT_BLOB_DIR: variable(
     z.string().startsWith("/").default("/var/lib/verdikt/blobs"),
   ),
@@ -117,6 +121,8 @@ export type CoreEnvironmentKey = keyof CoreEnvironmentVariables;
 export type LogLevel = (typeof LOG_LEVEL_VALUES)[number];
 
 export type ReleaseChannel = (typeof RELEASE_CHANNELS)[number];
+
+export type BlobStoreKind = (typeof BLOB_STORE_KINDS)[number];
 
 export type HostPlatform = (typeof HOST_PLATFORMS)[number];
 
@@ -207,6 +213,18 @@ export function validateServerEnvironment(
   if (environment.NODE_ENV === "production" && overrides.length > 0) {
     throw new Error(
       `${overrides.join(", ")} only make a test server announce another compatibility, and a production server must announce its own: unset them, or set NODE_ENV to test or development.`,
+    );
+  }
+  const usesBucket = environment.VERDIKT_BLOB_STORE === "gcs";
+  const namesBucket = environment.VERDIKT_GCS_BUCKET !== undefined;
+  if (usesBucket && !namesBucket) {
+    throw new Error(
+      "VERDIKT_BLOB_STORE is gcs, which keeps blobs in a Google Cloud Storage bucket: set VERDIKT_GCS_BUCKET to the name of the bucket.",
+    );
+  }
+  if (namesBucket && !usesBucket) {
+    throw new Error(
+      "VERDIKT_GCS_BUCKET names a bucket the server would not use, since it keeps blobs on disk: set VERDIKT_BLOB_STORE to gcs, or unset VERDIKT_GCS_BUCKET.",
     );
   }
   return environment;

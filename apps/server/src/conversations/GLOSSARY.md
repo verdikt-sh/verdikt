@@ -1,6 +1,6 @@
 # Server conversations
 
-The copy of each member's conversations with their agents, as the organization's server keeps it: one way, from each device, read by no one for now, under a cap the operator sets (ADR-0112), in the same **Blob store** as the documents, under keys of its own (ADR-0101). `AppendConversationChunkCommand` carries it, and `ChunkDomainService` holds its rules.
+The copy of each member's conversations with their agents, as the organization's server keeps it: one way, from each device, read by no one for now, under a cap the operator sets (ADR-0112), in the same **Blob store** as the documents, under **Blob keys** of its own (ADR-0194). `AppendConversationChunkCommand` carries it, and `ChunkDomainService` holds its rules.
 
 ## Language
 

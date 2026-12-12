@@ -124,6 +124,24 @@ describe("CoreConfigService", () => {
     ).toBe(0);
   });
 
+  it("keeps the blobs on disk by default, and in the store it is given", () => {
+    expect(new CoreConfigService({}).getBlobStore()).toBe("disk");
+    expect(
+      new CoreConfigService({ VERDIKT_BLOB_STORE: "gcs" }).getBlobStore(),
+    ).toBe("gcs");
+  });
+
+  it("reads the bucket of the blob store, and refuses an unset one, naming it", () => {
+    expect(
+      new CoreConfigService({
+        VERDIKT_GCS_BUCKET: "northwind-blobs",
+      }).getGcsBucket(),
+    ).toBe("northwind-blobs");
+    expect(() => new CoreConfigService({}).getGcsBucket()).toThrow(
+      /VERDIKT_GCS_BUCKET/,
+    );
+  });
+
   it("converts the port to a number, 3000 when unset", () => {
     expect(new CoreConfigService({ PORT: "5173" }).getPort()).toBe(5173);
     expect(new CoreConfigService({ PORT: 8080 }).getPort()).toBe(8080);

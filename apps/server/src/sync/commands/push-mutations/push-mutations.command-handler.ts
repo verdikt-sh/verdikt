@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
+import { inBatches } from "@repo/core/libs/async/in-batches";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { SYNC_REFUSAL_CODES } from "@repo/server-contract/errors";
 import { SYNC_MUTATION_NAMES } from "@repo/server-contract/sync.contract";
@@ -17,9 +18,11 @@ import {
   type MutationReading,
 } from "~/sync/domain/mutation/mutation";
 
-interface ReadingInput {
+const BLOB_LOOKUPS_AT_ONCE = 10;
+
+interface BlobsInput {
   organizationId: string;
-  pushed: { name: string; args: Record<string, unknown> };
+  readings: readonly MutationReading[];
 }
 
 @CommandHandler(PushMutationsCommand)
@@ -38,13 +41,21 @@ export class PushMutationsCommandHandler implements ICommandHandler<PushMutation
     props,
   }: PushMutationsCommand): Promise<PushMutationsResponseDto> {
     const organizationId = this.accounts.organizationId();
+    const read = props.mutations.map(({ id, name, args }) => ({
+      id,
+      reading: this.#registry.read(name, args),
+    }));
+    const held = await this.heldBlobs({
+      organizationId,
+      readings: read.map(({ reading }) => reading),
+    });
     const results: PushResultDto[] = [];
-    for (const pushed of props.mutations) {
-      const reading = await this.readingOf({ organizationId, pushed });
+    for (const { id, reading: asked } of read) {
+      const reading = this.withBlob(asked, held);
       const client = {
         memberId: props.memberId,
         clientId: props.clientId,
-        mutationId: pushed.id,
+        mutationId: id,
         at: this.clock.now(),
       };
       const applied =
@@ -55,7 +66,7 @@ export class PushMutationsCommandHandler implements ICommandHandler<PushMutation
               organizationId,
               mutation: reading.mutation,
             });
-      results.push(this.resultOf(pushed.id, applied));
+      results.push(this.resultOf(id, applied));
     }
     return {
       results,
@@ -64,23 +75,40 @@ export class PushMutationsCommandHandler implements ICommandHandler<PushMutation
     };
   }
 
-  private async readingOf({
+  private async heldBlobs({
     organizationId,
-    pushed,
-  }: ReadingInput): Promise<MutationReading> {
-    const reading = this.#registry.read(pushed.name, pushed.args);
-    const { mutation } = reading;
-    if (
-      mutation?.name !== SYNC_MUTATION_NAMES.DOCUMENT_SAVE ||
-      mutation.args.deletedAt !== null ||
-      (await this.documents.hasBlob({
-        organizationId,
-        hash: mutation.args.contentHash,
-      }))
-    ) {
-      return reading;
+    readings,
+  }: BlobsInput): Promise<ReadonlySet<string>> {
+    const hashes = new Set<string>();
+    for (const reading of readings) {
+      const hash = this.neededBlob(reading);
+      if (hash !== null) {
+        hashes.add(hash);
+      }
     }
-    return { mutation: null, refusal: SYNC_REFUSAL_CODES.BLOB_NOT_FOUND };
+    const held = await inBatches([...hashes], {
+      size: BLOB_LOOKUPS_AT_ONCE,
+      map: async (hash) =>
+        (await this.documents.hasBlob({ organizationId, hash })) ? hash : null,
+    });
+    return new Set(held.filter((hash) => hash !== null));
+  }
+
+  private neededBlob({ mutation }: MutationReading): string | null {
+    return mutation?.name === SYNC_MUTATION_NAMES.DOCUMENT_SAVE &&
+      mutation.args.deletedAt === null
+      ? mutation.args.contentHash
+      : null;
+  }
+
+  private withBlob(
+    reading: MutationReading,
+    held: ReadonlySet<string>,
+  ): MutationReading {
+    const hash = this.neededBlob(reading);
+    return hash === null || held.has(hash)
+      ? reading
+      : { mutation: null, refusal: SYNC_REFUSAL_CODES.BLOB_NOT_FOUND };
   }
 
   private resultOf(id: number, applied: Applied): PushResultDto {

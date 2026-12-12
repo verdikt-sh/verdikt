@@ -14,6 +14,9 @@ import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import type { AccountsService } from "~/accounts/accounts.service";
+import type { BlobInput } from "~/blob-store/adapters/blob-store/blob-store.port";
+import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
+import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { ConversationCopyRepository } from "~/conversations/database/conversation-copy.repository";
 import type { ConversationsTables } from "~/conversations/database/conversations.tables";
 import {
@@ -23,7 +26,6 @@ import {
   ConversationTooLargeException,
 } from "~/conversations/domain/conversation-copy/conversation-copy.exceptions";
 import { ChunkDomainService } from "~/conversations/domain/services/chunk/chunk.domain-service";
-import { InMemoryBlobStoreAdapter } from "~/documents/adapters/blob-store/in-memory-blob-store.adapter";
 
 import {
   AppendConversationChunkCommand,
@@ -87,13 +89,35 @@ function handlerOver(
   config = new CoreConfigService({}),
 ): AppendConversationChunkCommandHandler {
   return new AppendConversationChunkCommandHandler(
-    blobs,
+    new BlobStoreService(blobs),
     new ConversationCopyRepository(db),
     new ChunkDomainService(),
     { organizationId: () => ORGANIZATION } as unknown as AccountsService,
     config,
     new ClockService(new FakeClockAdapter()),
   );
+}
+
+class StoreWhile extends InMemoryBlobStoreAdapter {
+  readonly #meanwhile: () => Promise<void>;
+
+  public constructor(meanwhile: () => Promise<void>) {
+    super();
+    this.#meanwhile = meanwhile;
+  }
+
+  public override async put(blob: BlobInput): Promise<void> {
+    await this.#meanwhile();
+    await super.put(blob);
+  }
+}
+
+async function openTransactions(): Promise<number> {
+  const { rows } = await sql<{ open: number }>`
+    select count(*)::int as open from pg_stat_activity
+    where datname = current_database() and state like 'idle in transaction%'
+  `.execute(db);
+  return rows[0]?.open ?? 0;
 }
 
 class UnwritableBlobStore extends InMemoryBlobStoreAdapter {
@@ -352,5 +376,75 @@ describe("AppendConversationChunkCommandHandler", () => {
     ).rejects.toThrow("the disk is gone");
 
     expect(await copies()).toEqual([]);
+  });
+
+  it("writes the blob with no transaction open", async () => {
+    const open: number[] = [];
+    const blobs = new StoreWhile(async () => {
+      open.push(await openTransactions());
+    });
+    const handler = handlerOver(blobs);
+
+    await handler.execute(nth(0));
+    await handler.execute(nth(1));
+
+    expect(open).toEqual([0, 0]);
+    expect(await copies()).toEqual([{ id: COPY, chunks: 2, raw_bytes: 200 }]);
+  });
+
+  it("answers a chunk it holds as stored without writing its blob again", async () => {
+    await handlerOver(new InMemoryBlobStoreAdapter()).execute(nth(0));
+
+    await expect(
+      handlerOver(new UnwritableBlobStore()).execute(nth(0)),
+    ).resolves.toEqual({ stored: true });
+  });
+
+  it("keeps a chunk once when the same one lands while its blob is written", async () => {
+    const other = handlerOver(new InMemoryBlobStoreAdapter());
+    const blobs = new StoreWhile(async () => {
+      await other.execute(nth(0));
+    });
+
+    await expect(handlerOver(blobs).execute(nth(0))).resolves.toEqual({
+      stored: true,
+    });
+
+    expect(await copies()).toEqual([{ id: COPY, chunks: 1, raw_bytes: 100 }]);
+  });
+
+  it("refuses a chunk when other bytes take its number while its blob is written", async () => {
+    const other = handlerOver(new InMemoryBlobStoreAdapter());
+    const blobs = new StoreWhile(async () => {
+      await other.execute(nth(0));
+    });
+
+    await expect(handlerOver(blobs).execute(command(LINES))).rejects.toThrow(
+      ConversationConflictException,
+    );
+
+    expect(await copies()).toEqual([{ id: COPY, chunks: 1, raw_bytes: 100 }]);
+  });
+
+  it("refuses a chunk when the organization reaches its cap while its blob is written", async () => {
+    const config = new CoreConfigService({
+      VERDIKT_CONVERSATIONS_MAX_GB: 0.000001,
+    });
+    const blobs = new StoreWhile(() =>
+      seedCopy({
+        id: OTHER_COPY,
+        organizationId: ORGANIZATION,
+        rawBytes: 1,
+        storedBytes: config.getConversationsMaxBytes(),
+      }),
+    );
+
+    await expect(handlerOver(blobs, config).execute(nth(0))).rejects.toThrow(
+      ConversationStoreFullException,
+    );
+
+    expect(await copies()).toEqual([
+      { id: OTHER_COPY, chunks: 1, raw_bytes: 1 },
+    ]);
   });
 });
