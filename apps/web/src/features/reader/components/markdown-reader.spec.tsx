@@ -413,6 +413,47 @@ describe("MarkdownReader colours", () => {
     ]);
   });
 
+  it.each(["text", "", "diff"])(
+    "colours the signed lines of a file tree in a %j fence, and keeps the tree",
+    async (language) => {
+      const { MarkdownReader } = await freshReader();
+      const tree = `\`\`\`${language}\nsrc/\n├── kept.ts\n+   ├── added.ts\n-   └── removed.ts\n\`\`\``;
+      render(
+        <MarkdownReader
+          {...readerProps(
+            documentOf("plan.md", `# Plan\n\n${tree}\n`),
+            "rendered",
+          )}
+        />,
+      );
+      await waitFor(() => {
+        expect(inked()).toEqual([
+          "added:+   ├── added.ts",
+          "removed:-   └── removed.ts",
+        ]);
+      });
+      expect(
+        screen.getByText(
+          (_, element) => element?.matches("[data-tree] pre") === true,
+        ),
+      ).toHaveTextContent("src/ ├── kept.ts + ├── added.ts - └── removed.ts");
+    },
+  );
+
+  it("asks no colours for a file tree without a signed line", async () => {
+    const { MarkdownReader } = await freshReader();
+    render(
+      <MarkdownReader
+        {...readerProps(
+          documentOf("plan.md", "```text\nsrc/\n└── kept.ts\n```\n"),
+          "rendered",
+        )}
+      />,
+    );
+    expect(await screen.findByText(/kept\.ts/)).toBeInTheDocument();
+    expect(colourAsks()).toEqual([]);
+  });
+
   it("asks nothing for a code block far below the screen", async () => {
     const { MarkdownReader } = await freshReader();
     render(

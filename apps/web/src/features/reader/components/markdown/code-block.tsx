@@ -17,9 +17,11 @@ type CodeBlockProps = {
 
 export function CodeBlock({ block, part }: CodeBlockProps) {
   const { copied, markCopied } = useCopied();
-  const tokens = useTokens(
-    block.tree ? null : { ...part, language: block.language, code: block.code },
-  );
+  const tokens = useTokens({
+    ...part,
+    language: block.language,
+    code: block.code,
+  });
 
   const copy = async () => {
     if (await writeClipboard({ text: block.code, html: null })) {
