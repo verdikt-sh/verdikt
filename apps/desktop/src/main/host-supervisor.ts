@@ -110,6 +110,7 @@ export class HostSupervisor {
   private readonly lostListeners = listeners();
   private readonly restartReadyListeners = listeners();
   private readonly exitListeners = listeners();
+  private wasReady = false;
   private gaveUp = false;
   private stopped = false;
 
@@ -121,6 +122,7 @@ export class HostSupervisor {
         ...process.env,
         ...options.env,
         [HOST_ENV.runId]: options.run,
+        [HOST_ENV.hostStart]: this.wasReady ? "restart" : "app",
       }),
       shutdownMessage: { type: HOST_SHUTDOWN },
       isMessage: isHostToParentMessage,
@@ -316,6 +318,7 @@ export class HostSupervisor {
       spawnToReadyMs,
       generation,
     });
+    this.wasReady = true;
     if (generation > 1) {
       this.restartReadyListeners.fire();
     }

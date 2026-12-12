@@ -1,8 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  type OnApplicationBootstrap,
-} from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -56,7 +52,7 @@ function scriptExitOf(exit: ProcessExit): ScriptExit {
 }
 
 @Injectable()
-export class ScriptRunnerService implements OnApplicationBootstrap {
+export class ScriptRunnerService implements OnModuleInit {
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -72,7 +68,7 @@ export class ScriptRunnerService implements OnApplicationBootstrap {
     this.logger = logging.child({ context: "script" });
   }
 
-  public async onApplicationBootstrap(): Promise<void> {
+  public async onModuleInit(): Promise<void> {
     try {
       await this.failInterrupted();
     } catch (error) {

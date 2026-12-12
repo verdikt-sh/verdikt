@@ -35,7 +35,6 @@ const ROW_CONTEXT: RowContext = {
   agentLaunchBlock: null,
   shownSessionId: null,
   statusOf: (aimed) => aimed.status,
-  runningOf: () => undefined,
   unreadCommentsOf: () => 0,
   surface: "command-menu",
   openIn: null,

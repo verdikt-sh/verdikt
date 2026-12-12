@@ -238,69 +238,16 @@ describe("a task that is off", () => {
     expect(on).toMatchObject({ off: false });
   });
 
-  it("is shown paused, not off, when on but its launch reads stopped, and on while it runs, is ready or has no reading yet", () => {
-    const rows = toTreeRows([task("a"), task("b"), task("c"), task("d")], {
-      expanded: new Set(),
-      readings: new Map([
-        ["a", "stopped"],
-        ["b", "running"],
-        ["c", "ready"],
-      ]),
-    });
-
-    expect(
-      rows
-        .slice(1)
-        .map(
-          (row) => row.kind === "task" && { off: row.off, paused: row.paused },
-        ),
-    ).toEqual([
-      { off: false, paused: true },
-      { off: false, paused: false },
-      { off: false, paused: false },
-      { off: false, paused: false },
-    ]);
-  });
-
-  it("dims the sessions of a paused task as for a task that is off", () => {
-    const rows = toTreeRows([task("a")], {
-      expanded: new Set(["task:a"]),
-      readings: new Map([["a", "stopped"]]),
-    });
-
-    expect(rows.slice(1, 3)).toMatchObject([
-      { kind: "task", off: false, paused: true },
-      { kind: "session", taskOff: true },
-    ]);
-  });
-
-  it("is shown off, not paused, when its state is off or its worktree is missing, whatever its launch reads", () => {
+  it("is shown off when its state is off or its worktree is missing", () => {
     const rows = toTreeRows([task("a", { state: "off" }), task("b")], {
       expanded: new Set(),
       missing: new Set(["b"]),
-      readings: new Map([
-        ["a", "stopped"],
-        ["b", "stopped"],
-      ]),
     });
 
     expect(rows.slice(1)).toMatchObject([
-      { kind: "task", off: true, paused: false },
-      { kind: "task", off: true, paused: false },
+      { kind: "task", off: true },
+      { kind: "task", off: true },
     ]);
-  });
-
-  it("is not shown off while its worktree is being created, even when its launch reads stopped", () => {
-    const [, creating] = toTreeRows(
-      [
-        task("a", {
-          worktree: { status: "creating", path: null, failure: null },
-        }),
-      ],
-      { expanded: new Set(), readings: new Map([["a", "stopped"]]) },
-    );
-
-    expect(creating).toMatchObject({ off: false, paused: false });
   });
 
   it("is shown off while its worktree is known to be missing, sessions dimmed as for a task turned off", () => {
@@ -367,19 +314,12 @@ describe("a picked up task", () => {
     ]);
   });
 
-  it("is shown off once turned off, and paused once its launch stopped, as a task of mine", () => {
-    const rows = toTreeRows(
-      [
-        task("x", { pickedUp: LEA, state: "off" }),
-        task("y", { pickedUp: LEA }),
-      ],
-      { expanded: new Set(), readings: new Map([["y", "stopped"]]) },
-    );
+  it("is shown off once turned off, as a task of mine", () => {
+    const [, row] = toTreeRows([task("x", { pickedUp: LEA, state: "off" })], {
+      expanded: new Set(),
+    });
 
-    expect(rows.slice(1)).toMatchObject([
-      { kind: "task", off: true, paused: false },
-      { kind: "task", off: false, paused: true },
-    ]);
+    expect(row).toMatchObject({ kind: "task", off: true });
   });
 
   it("cannot be dragged", () => {

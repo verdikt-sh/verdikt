@@ -12,10 +12,10 @@ import {
   type ArchiveBed,
   type ArchiveReopenedBed,
   bootArchives,
-  fileDatabase,
   reopenArchives,
 } from "@repo/core/test-utils/archive-run-testing";
 import {
+  fileDatabase,
   SCRIPT_TEST_WORKTREES,
   scriptTaskId,
 } from "@repo/core/test-utils/script-testing";
@@ -267,24 +267,25 @@ describe("RestoreService.startWorktree", () => {
     expect(recreate).toHaveBeenCalledTimes(1);
   });
 
-  it("stops a teardown that outlasts the bound, then brings the worktree back", async () => {
+  it("brings the worktree back once the teardown ended or was stopped at its bound", async () => {
     const worktrees = await missingWorktree();
-    const scripts = bed.module.get(ScriptService);
-    vi.spyOn(scripts, "settled").mockReturnValueOnce(
-      new Promise<void>(() => undefined),
-    );
-    const stop = vi.spyOn(scripts, "stop");
+    const teardown = Promise.withResolvers<"stopped">();
+    const wait = vi
+      .spyOn(bed.module.get(ScriptService), "teardownEnded")
+      .mockReturnValueOnce(teardown.promise);
     const recreate = vi.spyOn(worktrees, "recreate");
 
     await bed.restoreWorktree(1, "kept");
+    await vi.waitFor(() => {
+      expect(wait).toHaveBeenCalledTimes(1);
+    });
+    expect(recreate).not.toHaveBeenCalled();
+    teardown.resolve("stopped");
 
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
     });
-    expect(stop).toHaveBeenCalledWith(TASK);
-    expect(stop.mock.invocationCallOrder[0]).toBeLessThan(
-      recreate.mock.invocationCallOrder[0] ?? 0,
-    );
+    expect(recreate).toHaveBeenCalledTimes(1);
   });
 
   it("forgets the run when the task cannot be turned off", async () => {

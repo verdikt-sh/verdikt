@@ -16,6 +16,7 @@ beforeEach(async () => {
 it("has no reading before the first batch, then keeps the latest reading of each task across batches", () => {
   const { result: actions } = renderHook(() => hooks.useTaskRunningActions());
   const { result: one } = renderHook(() => hooks.useTaskRunning(ONE));
+  const { result: two } = renderHook(() => hooks.useTaskRunning(TWO));
 
   expect(one.current).toBeUndefined();
 
@@ -30,5 +31,5 @@ it("has no reading before the first batch, then keeps the latest reading of each
   });
 
   expect(one.current).toBe("ready");
-  expect(hooks.readTaskRunning(TWO)).toBe("stopped");
+  expect(two.current).toBe("stopped");
 });

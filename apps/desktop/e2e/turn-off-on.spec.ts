@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -58,6 +58,13 @@ const LOOPS = [
 const TEARDOWN = [
   "#!/bin/sh",
   'echo "tearing down $VERDIKT_PORT"',
+  'echo "$VERDIKT_PORT" > .verdikt/torn-down',
+  "",
+].join("\n");
+const SLOW_TEARDOWN = [
+  "#!/bin/sh",
+  "echo tearing > .verdikt/tearing",
+  "while [ ! -e .verdikt/go ]; do sleep 0.1; done",
   'echo "$VERDIKT_PORT" > .verdikt/torn-down',
   "",
 ].join("\n");
@@ -142,10 +149,7 @@ function view(page: Page): Locator {
   return page.getByRole("main", { name: "Task" });
 }
 
-function turnButton(
-  page: Page,
-  name: "Turn off" | "Turn on" | "Resume",
-): Locator {
+function turnButton(page: Page, name: "Turn off" | "Turn on"): Locator {
   return view(page).getByRole("button", { name, exact: true });
 }
 
@@ -354,59 +358,10 @@ test("a teardown.sh changed since it was trusted asks again with its diff", asyn
   );
 });
 
-test("a task on across a relaunch reads paused, and Turn off from its menu runs teardown", async () => {
+test("a task left on is off once the app starts again, its teardown run while the app is in use, and Turn on runs launch again with the same port", async () => {
+  test.setTimeout(SHUTS_A_SHELL);
   const platform = keep(
-    repoWithScripts({ launch: LAUNCH, teardown: TEARDOWN }),
-  );
-  const userData = test.info().outputPath("user-data");
-  const testHome = prepareTestHome();
-  home = testHome;
-  let worktree = "";
-  await withApp(
-    userData,
-    async (app) => {
-      const page = await app.firstWindow();
-      ({ worktree } = await startTask(app, page, platform));
-      await expect(taskShell(page)).toBeVisible();
-    },
-    { home: testHome },
-  );
-
-  await withApp(
-    userData,
-    async (app) => {
-      const page = await reopenApp(app);
-      const paused = taskRow(page, `${TASK}, paused`);
-      await expect(paused).toHaveAttribute("data-paused", "true");
-      await expect(paused).not.toHaveAttribute("data-off");
-      await expect(paused.getByText("paused", { exact: true })).toBeVisible();
-      await expect(paused.getByRole("link")).toHaveCSS("opacity", "0.65");
-      await scanBothThemes(page);
-      await paused.click({ button: "right" });
-      await expect(
-        page.getByRole("menu").getByRole("menuitem").first(),
-      ).toHaveText("Resume");
-      await page
-        .getByRole("menu")
-        .getByRole("menuitem", { name: "Turn off", exact: true })
-        .click();
-      await trustDialog(page)
-        .getByRole("button", { name: /Trust and run/u })
-        .click();
-
-      await expect.poll(() => marker(worktree, "torn-down")).not.toBeNull();
-      await expect(taskRow(page, `${TASK}, off`)).toHaveAttribute(
-        "data-off",
-        "true",
-      );
-    },
-    { home: testHome },
-  );
-});
-
-test("a task on across a relaunch reads Paused in its view, and Resume runs launch again with the same port", async () => {
-  const platform = keep(
-    repoWithScripts({ launch: LAUNCH, teardown: TEARDOWN }),
+    repoWithScripts({ launch: LAUNCH, teardown: SLOW_TEARDOWN }),
   );
   const userData = test.info().outputPath("user-data");
   const testHome = prepareTestHome();
@@ -418,27 +373,51 @@ test("a task on across a relaunch reads Paused in its view, and Resume runs laun
       const page = await app.firstWindow();
       first = await startTask(app, page, platform);
       await expect(taskShell(page)).toBeVisible();
+      await turnOffFromView(page);
+      await trustDialog(page)
+        .getByRole("button", { name: /Trust and run/u })
+        .click();
+      writeFileSync(join(first.worktree, ".verdikt", "go"), "");
+      await expect
+        .poll(() => marker(first.worktree, "torn-down"))
+        .toBe(String(first.port));
+      await turnButton(page, "Turn on").click();
+      await expect
+        .poll(() => marker(first.worktree, "launches"))
+        .toBe(`${String(first.port)}\n${String(first.port)}`);
+      await expect(turnButton(page, "Turn off")).toBeVisible();
     },
     { home: testHome },
   );
+  rmSync(join(first.worktree, ".verdikt", "go"));
+  rmSync(join(first.worktree, ".verdikt", "tearing"));
+  rmSync(join(first.worktree, ".verdikt", "torn-down"));
 
   await withApp(
     userData,
     async (app) => {
       const page = await reopenApp(app);
+      await expect(taskRow(page, `${TASK}, off`)).toHaveAttribute(
+        "data-off",
+        "true",
+      );
       await showTaskView(page, TASK);
-      await expect(page).toHaveURL(/\/tasks\/[^/]+$/u);
-      await expect(view(page)).toContainText("PausedResume");
-      await expectMockupPadding(turnButton(page, "Resume"));
+      await expect(view(page)).toContainText("OffTurn on");
+      expect(marker(first.worktree, "torn-down")).toBeNull();
+      await expect.poll(() => marker(first.worktree, "tearing")).not.toBeNull();
 
-      await turnButton(page, "Resume").click();
+      writeFileSync(join(first.worktree, ".verdikt", "go"), "");
+      await expect
+        .poll(() => marker(first.worktree, "torn-down"))
+        .toBe(String(first.port));
+      await turnButton(page, "Turn on").click();
 
       await expect(page.getByText("Turning on…")).toBeVisible();
       await expect
         .poll(() => marker(first.worktree, "launches"))
-        .toBe(`${String(first.port)}\n${String(first.port)}`);
+        .toBe(Array<string>(3).fill(String(first.port)).join("\n"));
       captured(Number(marker(first.worktree, "server.pid")));
-      await expect(taskRow(page, TASK)).not.toHaveAttribute("data-paused");
+      await expect(taskRow(page, TASK)).not.toHaveAttribute("data-off");
       await expect(page).toHaveURL(/\/tasks\/[^/]+$/u);
     },
     { home: testHome },

@@ -30,15 +30,11 @@ _Avoid_: category, bucket
 
 **State**:
 Whether a task is on, running what it needs, or off, with nothing running and its worktree and branch kept. A picked-up task has its own, kept only on this device (ADR-0184).
-_Avoid_: status, power
+_Avoid_: status, power, paused
 
 **Turn**:
 The change of a task from on to off, or from off to on.
 _Avoid_: toggle
-
-**Paused**:
-A task whose state is on but that runs nothing and whose `launch` has not passed since the app opened, as every task on across a relaunch (ADR-0114, ADR-0123). It offers Resume, which runs `launch` again, and its menus Turn off, which runs `teardown` (ADR-0121).
-_Avoid_: left on, stale task, zombie task, dead task
 
 **Archived**:
 A task the user put away at a date, which stays off, with its sessions off, until the user restores it, which the archive module calls a [Restore](../archive/GLOSSARY.md) (ADR-0089, ADR-0090, ADR-0091).

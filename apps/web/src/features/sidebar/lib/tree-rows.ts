@@ -1,6 +1,6 @@
-import type { MoveTaskInput, Session, Task, TaskRunning } from "@repo/sdk";
+import type { MoveTaskInput, Session, Task } from "@repo/sdk";
 
-import { readsOff, readsPaused } from "~/lib/missing-worktree";
+import { showsOff } from "~/lib/missing-worktree";
 import { isPickedUp, takesNewSessions } from "~/lib/picked-up-task";
 import type { RowTarget } from "~/lib/row-actions";
 import {
@@ -24,7 +24,6 @@ export type TreeRow =
       expanded: boolean;
       worktreeFailed: boolean;
       off: boolean;
-      paused: boolean;
       setSize: number;
       posInSet: number;
     }
@@ -60,11 +59,9 @@ type Placed = { row: TreeRow; top: number };
 type TreeShown = {
   expanded: ReadonlySet<string>;
   missing?: ReadonlySet<string>;
-  readings?: ReadonlyMap<string, TaskRunning>;
 };
 
 const NONE_MISSING: ReadonlySet<string> = new Set();
-const NO_READINGS: ReadonlyMap<string, TaskRunning> = new Map();
 const LABEL_HEIGHT = 30;
 const ITEM_HEIGHT = 28;
 const ARROW_KEYS: ReadonlySet<string> = new Set([
@@ -117,7 +114,7 @@ function worktreeFailed(task: Task): boolean {
 
 export function toTreeRows(
   tasks: readonly Task[],
-  { expanded, missing = NONE_MISSING, readings = NO_READINGS }: TreeShown,
+  { expanded, missing = NONE_MISSING }: TreeShown,
 ): TreeRow[] {
   return SIDEBAR_SECTIONS.flatMap(({ key, text }) => {
     const section = tasks.filter((task) => sidebarSectionOf(task) === key);
@@ -127,11 +124,7 @@ export function toTreeRows(
       ...section.flatMap((task, index) =>
         taskRows(task, {
           expanded: expanded.has(taskRowKey(task.id)),
-          ...readingOf({
-            task,
-            running: readings.get(task.id),
-            missing: missing.has(task.id),
-          }),
+          off: showsOff(task, missing.has(task.id)),
           setSize: section.length,
           posInSet: index + 1,
         }),
@@ -140,29 +133,14 @@ export function toTreeRows(
   });
 }
 
-function readingOf({
-  task,
-  running,
-  missing,
-}: {
-  task: Task;
-  running: TaskRunning | undefined;
-  missing: boolean;
-}): { off: boolean; paused: boolean } {
-  const paused = !missing && readsPaused(task, running);
-  return { off: !paused && (missing || readsOff(task, running)), paused };
-}
-
 function taskRows(
   task: Task,
   {
     off,
-    paused,
     ...position
   }: {
     expanded: boolean;
     off: boolean;
-    paused: boolean;
     setSize: number;
     posInSet: number;
   },
@@ -173,7 +151,6 @@ function taskRows(
     task,
     worktreeFailed: worktreeFailed(task),
     off,
-    paused,
     ...position,
   };
   if (!position.expanded) return [row];
@@ -185,7 +162,7 @@ function taskRows(
       kind: "session",
       key: sessionRowKey(task.id, session.id),
       taskId: task.id,
-      taskOff: off || paused,
+      taskOff: off,
       session,
       setSize,
       posInSet: index + 1,

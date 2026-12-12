@@ -8,6 +8,7 @@ import {
   Pencil,
   Pin,
   PinOff,
+  Play,
   Power,
   SquareArrowOutUpRight,
 } from "lucide-react";
@@ -20,7 +21,6 @@ const ICONS: Record<RowActionId, LucideIcon> = {
   "open-in": SquareArrowOutUpRight,
   "open-in-finder": openInIcon("finder"),
   turn: Power,
-  "turn-off": Power,
   pin: Pin,
   rename: Pencil,
   "mark-unread": CircleDot,
@@ -30,6 +30,11 @@ const ICONS: Record<RowActionId, LucideIcon> = {
   "put-down": ArrowDownToLine,
 };
 
+const ICONS_BY_LABEL: ReadonlyMap<string, LucideIcon> = new Map([
+  ["Unpin", PinOff],
+  ["Turn on", Play],
+]);
+
 export function rowActionIcon(
   action: RowAction,
   openIn: OpenInMenu | null,
@@ -38,5 +43,5 @@ export function rowActionIcon(
   if (action.id === "open-in" && editorKind !== null) {
     return openInIcon(editorKind);
   }
-  return action.label === "Unpin" ? PinOff : ICONS[action.id];
+  return ICONS_BY_LABEL.get(action.label) ?? ICONS[action.id];
 }

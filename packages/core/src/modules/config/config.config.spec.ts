@@ -27,6 +27,7 @@ describe("validateCoreEnvironment", () => {
       VERDIKT_APP_VERSION: "0.0.0",
       VERDIKT_APP_CHANNEL: "dev",
       VERDIKT_HOST_ADAPTERS: "native",
+      VERDIKT_HOST_START: "app",
       VERDIKT_SHELL_ENV: "skip",
       VERDIKT_FIRST_LAUNCH: "ask",
       VERDIKT_ORGANIZATION_PLUGIN_ORIGIN: "https://github.com",
@@ -84,6 +85,16 @@ describe("validateCoreEnvironment", () => {
     expect(() =>
       validateCoreEnvironment({ VERDIKT_FAKE_TEAM: "-1" }, []),
     ).toThrow(/VERDIKT_FAKE_TEAM/);
+  });
+
+  it("reads whether the host starts with the app or again under it, and refuses anything else", () => {
+    expect(
+      validateCoreEnvironment({ VERDIKT_HOST_START: "restart" }, [])
+        .VERDIKT_HOST_START,
+    ).toBe("restart");
+    expect(() =>
+      validateCoreEnvironment({ VERDIKT_HOST_START: "crash" }, []),
+    ).toThrow(/VERDIKT_HOST_START/);
   });
 
   it("reads the login shell only when told to", () => {

@@ -1,5 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
-
 import {
   type BeforeApplicationShutdown,
   Inject,
@@ -10,10 +8,6 @@ import {
   type ArchiveRunRepositoryPort,
 } from "@repo/core/modules/archive/database/archive-run/archive-run.repository.port";
 import type { ArchiveRunAggregate } from "@repo/core/modules/archive/domain/archive-run/archive-run.aggregate";
-import {
-  ARCHIVE_RUN_TIMINGS,
-  type ArchiveRunTimings,
-} from "@repo/core/modules/archive/services/archive-run/archive-run.config";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -52,7 +46,6 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
     private readonly sessions: SessionService,
     private readonly taskPanels: TaskPanelService,
     private readonly clock: ClockService,
-    @Inject(ARCHIVE_RUN_TIMINGS) private readonly timings: ArchiveRunTimings,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "archive" });
@@ -71,16 +64,7 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
   }
 
   public async teardownSettled(taskId: string): Promise<void> {
-    const bound = new AbortController();
-    const signal = AbortSignal.any([bound.signal, this.shutdown.signal]);
-    const settled = await Promise.race([
-      this.scripts.settled(taskId).then(() => true),
-      delay(this.timings.teardownMs, false, { signal }).catch(() => true),
-    ]);
-    bound.abort();
-    if (!settled) {
-      await this.scripts.stop(taskId);
-    }
+    await this.scripts.teardownEnded(taskId, { signal: this.shutdown.signal });
   }
 
   private async finish(input: CleanSteps): Promise<ArchiveOutcome> {

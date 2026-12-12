@@ -32,7 +32,6 @@ function contextIn(current: string | null): MenuContext {
       agentLaunchBlock: null,
       shownSessionId: null,
       statusOf: (listed) => listed.status,
-      runningOf: () => undefined,
       unreadCommentsOf: NO_UNREAD_COMMENTS,
       surface: "command-menu",
       openIn: null,

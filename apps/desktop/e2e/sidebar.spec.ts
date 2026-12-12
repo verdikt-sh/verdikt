@@ -45,10 +45,6 @@ function off(title: string): string {
   return `${title}, off`;
 }
 
-function paused(title: string): string {
-  return `${title}, paused`;
-}
-
 function withMockupTasks(
   use: (app: ElectronApplication) => Promise<void>,
 ): Promise<void> {
@@ -116,11 +112,11 @@ test("opens on the first task of a tree of pinned tasks then the others, each ro
     await expect(tree(page).getByText("Tasks", { exact: true })).toBeVisible();
     const order = await sectionOrder(page);
     expect(order.slice(0, 5)).toEqual([
-      `1/3 ${paused(PINNED_FIRST)}`,
-      `2/3 ${paused("Widget dark mode")}`,
-      `3/3 ${paused("Embed snippet loads twice on SPA pages")}`,
-      `1/57 ${paused(TASKS_FIRST)}`,
-      `2/57 ${paused("Migrate cron jobs to the queue")}`,
+      `1/3 ${off(PINNED_FIRST)}`,
+      `2/3 ${off("Widget dark mode")}`,
+      `3/3 ${off("Embed snippet loads twice on SPA pages")}`,
+      `1/57 ${off(TASKS_FIRST)}`,
+      `2/57 ${off("Migrate cron jobs to the queue")}`,
     ]);
     await expect(item(page, PINNED_FIRST)).toHaveAttribute(
       "aria-expanded",
@@ -130,7 +126,7 @@ test("opens on the first task of a tree of pinned tasks then the others, each ro
       "aria-selected",
       "true",
     );
-    expect(await activeRow(page)).toBe(paused(PINNED_FIRST));
+    expect(await activeRow(page)).toBe(off(PINNED_FIRST));
     await expect(
       page.getByRole("heading", { level: 1, name: PINNED_FIRST }),
     ).toBeVisible();
@@ -176,7 +172,7 @@ test("a click opens, selects and expands a task, a click opens a session, and th
     await chevron(task).click();
     await expect(task).toHaveAttribute("aria-expanded", "false");
     await expect(task).toHaveAttribute("aria-selected", "true");
-    expect(await activeRow(page)).toBe(paused(PINNED_FIRST));
+    expect(await activeRow(page)).toBe(off(PINNED_FIRST));
     await expect(page).toHaveURL(PINNED_FIRST_SESSION);
 
     await chevron(task).click();
@@ -213,10 +209,10 @@ test("the arrows move the selection without opening a task, Enter opens its view
   await withMockupTasks(async (app) => {
     const page = await openApp(app);
     await tree(page).focus();
-    await expect.poll(() => activeRow(page)).toBe(paused(PINNED_FIRST));
+    await expect.poll(() => activeRow(page)).toBe(off(PINNED_FIRST));
 
     await page.keyboard.press("ArrowDown");
-    await expect.poll(() => activeRow(page)).toBe(paused("Widget dark mode"));
+    await expect.poll(() => activeRow(page)).toBe(off("Widget dark mode"));
     await expect(page).toHaveURL(PINNED_FIRST_VIEW);
     await expect(item(page, PINNED_FIRST)).toHaveAttribute(
       "aria-expanded",
@@ -225,7 +221,7 @@ test("the arrows move the selection without opening a task, Enter opens its view
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(WIDGET_VIEW);
     await page.keyboard.press("ArrowUp");
-    await expect.poll(() => activeRow(page)).toBe(paused(PINNED_FIRST));
+    await expect.poll(() => activeRow(page)).toBe(off(PINNED_FIRST));
     await expect(page).toHaveURL(WIDGET_VIEW);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(PINNED_FIRST_VIEW);
@@ -243,7 +239,7 @@ test("the arrows move the selection without opening a task, Enter opens its view
     await expect(page).toHaveURL(PINNED_FIRST_VIEW);
 
     await page.keyboard.press("ArrowLeft");
-    await expect.poll(() => activeRow(page)).toBe(paused(PINNED_FIRST));
+    await expect.poll(() => activeRow(page)).toBe(off(PINNED_FIRST));
     await expect(item(page, PINNED_FIRST)).toHaveAttribute(
       "aria-expanded",
       "false",
@@ -272,7 +268,7 @@ test("the arrows move the selection without opening a task, Enter opens its view
       );
     }).toPass();
     await page.keyboard.press("ArrowDown");
-    await expect.poll(() => activeRow(page)).toBe(paused("Widget dark mode"));
+    await expect.poll(() => activeRow(page)).toBe(off("Widget dark mode"));
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(WIDGET_VIEW);
     await page.keyboard.press("ArrowUp");
@@ -350,16 +346,16 @@ test("a task dragged before another of its section stays there after a reload, a
     await expect
       .poll(async () => (await sectionOrder(page)).slice(3, 6))
       .toEqual([
-        `1/57 ${paused(moved)}`,
-        `2/57 ${paused(TASKS_FIRST)}`,
-        `3/57 ${paused("Migrate cron jobs to the queue")}`,
+        `1/57 ${off(moved)}`,
+        `2/57 ${off(TASKS_FIRST)}`,
+        `3/57 ${off("Migrate cron jobs to the queue")}`,
       ]);
 
     await page.reload();
     await expect(tree(page)).toBeVisible();
     await expect
       .poll(async () => (await sectionOrder(page)).slice(3, 4))
-      .toEqual([`1/57 ${paused(moved)}`]);
+      .toEqual([`1/57 ${off(moved)}`]);
 
     const before = (await sectionOrder(page)).slice(0, SECTION_HEAD);
     await item(page, moved).dragTo(item(page, "Widget dark mode"), {

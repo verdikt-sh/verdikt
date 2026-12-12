@@ -20,25 +20,20 @@ import { GetRestoreRunQuery } from "@repo/core/modules/archive/queries/get-resto
 import type { RestoreRunSnapshotResponseDto } from "@repo/core/modules/archive/queries/get-restore-run/get-restore-run.response.dto";
 import { GetWorktreePresenceQuery } from "@repo/core/modules/archive/queries/get-worktree-presence/get-worktree-presence.query";
 import type { WorktreePresenceResponseDto } from "@repo/core/modules/archive/queries/get-worktree-presence/get-worktree-presence.response.dto";
-import { ARCHIVE_RUN_TIMINGS } from "@repo/core/modules/archive/services/archive-run/archive-run.config";
 import type { RecreateBranch } from "@repo/core/modules/archive/services/restore-run/restore-run.service";
 import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
-import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
 import { CoreDocumentModule } from "@repo/core/modules/document/document.module";
-import { GIT_PORT } from "@repo/core/modules/git/adapters/git/git.port";
-import { PROCESS_PORT } from "@repo/core/modules/process/adapters/process/process.port";
 import type { ProcessService } from "@repo/core/modules/process/process.service";
-import { SCRIPT_DISK_PORT } from "@repo/core/modules/script/adapters/script-disk/script-disk.port";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
+import { TEARDOWN_TIMINGS } from "@repo/core/modules/script/services/teardown-wait/teardown-wait.config";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { ListArchivedQuery } from "@repo/core/modules/task/queries/list-archived/list-archived.query";
 import type { ArchivedTask } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
-import { WORKTREE_DISK_PORT } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
-import { WORKTREE_FILES_PORT } from "@repo/core/modules/worktree/adapters/worktree-files/worktree-files.port";
 import {
   bootScripts,
+  reopenScripts,
   type ScriptBed,
   scriptTaskId,
 } from "@repo/core/test-utils/script-testing";
@@ -98,17 +93,13 @@ const ARCHIVE_IMPORTS = [
   CoreArchiveModule,
 ];
 
-export function fileDatabase(filename: string): DatabaseDialectPort {
-  return new SqliteDatabaseDialectAdapter({ filename });
-}
-
 export async function bootArchives({
   teardownMs,
   dialect,
 }: ArchiveBedOptions): Promise<ArchiveBed> {
   const bed = await bootScripts({
     imports: ARCHIVE_IMPORTS,
-    overrides: [{ provide: ARCHIVE_RUN_TIMINGS, useValue: { teardownMs } }],
+    overrides: [{ provide: TEARDOWN_TIMINGS, useValue: { teardownMs } }],
     ...(dialect === undefined ? {} : { dialect }),
   });
   return { ...bed, ...archiveStepsOf(bed) };
@@ -118,16 +109,9 @@ export async function reopenArchives(
   first: ScriptBed,
   { teardownMs, dialect }: ArchiveBedOptions,
 ): Promise<ArchiveReopenedBed> {
-  const bed = await bootTaskCreation({
-    imports: [CoreScriptModule, ...ARCHIVE_IMPORTS],
-    overrides: [
-      { provide: ARCHIVE_RUN_TIMINGS, useValue: { teardownMs } },
-      { provide: GIT_PORT, useValue: first.git },
-      { provide: WORKTREE_DISK_PORT, useValue: first.disk },
-      { provide: WORKTREE_FILES_PORT, useValue: first.files },
-      { provide: SCRIPT_DISK_PORT, useValue: first.scripts },
-      { provide: PROCESS_PORT, useValue: first.processes },
-    ],
+  const bed = await reopenScripts(first, {
+    imports: ARCHIVE_IMPORTS,
+    overrides: [{ provide: TEARDOWN_TIMINGS, useValue: { teardownMs } }],
     ...(dialect === undefined ? {} : { dialect }),
   });
   return { ...bed, ...archiveStepsOf(bed) };

@@ -19,10 +19,10 @@ import {
   type ArchiveBed,
   type ArchiveReopenedBed,
   bootArchives,
-  fileDatabase,
   reopenArchives,
 } from "@repo/core/test-utils/archive-run-testing";
 import {
+  fileDatabase,
   SCRIPT_TEST_WORKTREES,
   scriptTaskId,
 } from "@repo/core/test-utils/script-testing";
@@ -155,14 +155,14 @@ describe("ArchiveService", () => {
     await boot();
     await trustTeardown();
     const scripts = bed.module.get(ScriptService);
-    const settle = scripts.settled.bind(scripts);
+    const ended = scripts.teardownEnded.bind(scripts);
     const waits: { ended: boolean }[] = [];
-    vi.spyOn(scripts, "settled").mockImplementation((taskId) => {
+    vi.spyOn(scripts, "teardownEnded").mockImplementation((taskId, until) => {
       const wait = { ended: false };
       waits.push(wait);
-      return settle(taskId).then(() => {
+      return ended(taskId, until).then((end) => {
         wait.ended = true;
-        return undefined;
+        return end;
       });
     });
     const published = vi.spyOn(bed.events, "publish");

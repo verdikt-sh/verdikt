@@ -1,4 +1,7 @@
 import type { INestApplicationContext } from "@nestjs/common";
+import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
+import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
+import { GIT_PORT } from "@repo/core/modules/git/adapters/git/git.port";
 import { FakeProcessAdapter } from "@repo/core/modules/process/adapters/process/fake-process.adapter";
 import { PROCESS_PORT } from "@repo/core/modules/process/adapters/process/process.port";
 import { InMemoryScriptDiskAdapter } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
@@ -14,6 +17,8 @@ import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
 import { TurnTaskCommand } from "@repo/core/modules/task/commands/turn-task/turn-task.command";
 import type { TaskState } from "@repo/core/modules/task/task.service";
+import { WORKTREE_DISK_PORT } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
+import { WORKTREE_FILES_PORT } from "@repo/core/modules/worktree/adapters/worktree-files/worktree-files.port";
 import {
   bootTaskCreation,
   firstSessionOf,
@@ -83,6 +88,35 @@ export async function bootScripts({
       ),
     launchOf: (worktree) => `${worktree}/.verdikt/launch.sh`,
   };
+}
+
+export function fileDatabase(filename: string): DatabaseDialectPort {
+  return new SqliteDatabaseDialectAdapter({ filename });
+}
+
+export function reopenScripts(
+  first: ScriptBed,
+  {
+    imports = [],
+    overrides = [],
+    ...options
+  }: Pick<
+    TaskCreationBedOptions,
+    "imports" | "overrides" | "dialect" | "env" | "init"
+  > = {},
+): Promise<TaskCreationBed> {
+  return bootTaskCreation({
+    ...options,
+    imports: [CoreScriptModule, ...imports],
+    overrides: [
+      { provide: GIT_PORT, useValue: first.git },
+      { provide: WORKTREE_DISK_PORT, useValue: first.disk },
+      { provide: WORKTREE_FILES_PORT, useValue: first.files },
+      { provide: SCRIPT_DISK_PORT, useValue: first.scripts },
+      { provide: PROCESS_PORT, useValue: first.processes },
+      ...overrides,
+    ],
+  });
 }
 
 export interface FakeScripts {

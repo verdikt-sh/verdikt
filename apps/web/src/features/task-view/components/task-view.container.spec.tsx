@@ -1058,7 +1058,7 @@ it("greys Turn on out on a picked up task when Claude Code is missing", async ()
   expect(host.turn).not.toHaveBeenCalled();
 });
 
-it("says a picked up task whose scripts stopped is paused, and offers to resume it", async () => {
+it("says a picked up task whose scripts stopped is on, and offers to turn it off", async () => {
   const { result } = renderHook(() => useTaskRunningActions());
   act(() => {
     result.current.apply([{ taskId: TASK_ID, running: "stopped" }]);
@@ -1072,9 +1072,9 @@ it("says a picked up task whose scripts stopped is paused, and offers to resume 
 
   const main = await screen.findByRole("main", { name: "Task" });
   expect(
-    await screen.findByRole("button", { name: "Resume" }),
+    await screen.findByRole("button", { name: "Turn off" }),
   ).toBeInTheDocument();
-  expect(main).toHaveTextContent(`Branch ${BRANCH}PausedResume`);
+  expect(main).toHaveTextContent(`Branch ${BRANCH}OnTurn off`);
 });
 
 it("says a picked up task whose member archived it is off, with no turn, and says why", async () => {

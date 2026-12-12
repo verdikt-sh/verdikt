@@ -29,11 +29,10 @@ type TaskRowProps = {
   onRenameEnd: () => void;
 };
 
-type Mark = "off" | "paused" | "archived" | "removed";
+type Mark = "off" | "archived" | "removed";
 
 const MARK_NAMES = {
   off: "TASK.OFF_NAME",
-  paused: "TASK.PAUSED_NAME",
   archived: "PICKED_UP.ARCHIVED_NAME",
   removed: "PICKED_UP.GONE_NAME",
 } as const satisfies Record<Mark, keyof typeof MESSAGES>;
@@ -74,7 +73,6 @@ function nameOf(row: TaskRowProps["row"], waiting: Waiting): string {
 function markOf(row: TaskRowProps["row"]): Mark | null {
   const end = pickedUpEndOf(row.task);
   if (end !== null) return end === "gone" ? "removed" : "archived";
-  if (row.paused) return "paused";
   return row.off ? "off" : null;
 }
 
@@ -162,7 +160,6 @@ export function TaskRow({
       data-drop-after={drop === "bottom" || undefined}
       data-needs-you={needsYou || undefined}
       data-off={row.off || undefined}
-      data-paused={row.paused || undefined}
       data-dim={mark !== null || undefined}
       data-menu={menu || undefined}
       className="group/row relative flex h-full cursor-pointer items-center gap-1 rounded-md pr-1.5 pl-3 text-item select-none hover:bg-sidebar-accent/60 data-menu:bg-sidebar-accent/60 aria-selected:bg-sidebar-accent aria-selected:text-sidebar-accent-foreground data-dragging:opacity-40 data-drop-after:after:absolute data-drop-after:after:inset-x-1 data-drop-after:after:-bottom-px data-drop-after:after:h-0.5 data-drop-after:after:rounded-full data-drop-after:after:bg-ring data-drop-before:before:absolute data-drop-before:before:inset-x-1 data-drop-before:before:-top-px data-drop-before:before:h-0.5 data-drop-before:before:rounded-full data-drop-before:before:bg-ring"

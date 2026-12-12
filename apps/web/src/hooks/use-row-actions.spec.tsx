@@ -162,7 +162,6 @@ function runner(context: Partial<RowContext> = {}) {
           agentLaunchBlock: null,
           shownSessionId: null,
           statusOf: (listed) => listed.status,
-          runningOf: () => undefined,
           unreadCommentsOf: () => 0,
           surface: "row-menu",
           openIn: null,
@@ -268,39 +267,6 @@ it("marks nothing read on a task with no unread comment", () => {
     kind: "refused",
   });
   expect(host.markAllRead).not.toHaveBeenCalled();
-});
-
-it("resumes a paused task, whose launch is stopped, by turning it on so launch runs again", async () => {
-  host.turnTask.mockResolvedValue(null);
-  const { run } = runner({ runningOf: () => "stopped" });
-
-  act(() => {
-    run(taskTarget("on"), "turn");
-  });
-
-  await vi.waitFor(() => {
-    expect(host.turnTask).toHaveBeenCalledWith({
-      taskId: TASK_ID,
-      state: "on",
-    });
-  });
-});
-
-it("turns off a paused task, whose launch is stopped, so its teardown runs", async () => {
-  host.turnTask.mockResolvedValue(null);
-  const { run } = runner({ runningOf: () => "stopped" });
-
-  act(() => {
-    run(taskTarget("on"), "turn-off");
-  });
-
-  await vi.waitFor(() => {
-    expect(host.turnTask).toHaveBeenCalledWith({
-      taskId: TASK_ID,
-      state: "off",
-    });
-  });
-  expect(host.notify).toHaveBeenCalledWith("TASK.TURNED_OFF");
 });
 
 function pickedUpTarget(state: "on" | "off"): RowTarget {

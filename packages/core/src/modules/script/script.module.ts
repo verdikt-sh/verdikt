@@ -28,6 +28,12 @@ import { ScriptTrustService } from "@repo/core/modules/script/services/script-tr
 import { ScriptTurnService } from "@repo/core/modules/script/services/script-turn/script-turn.service";
 import { ScriptViewService } from "@repo/core/modules/script/services/script-view/script-view.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
+import { StartupTurnOffService } from "@repo/core/modules/script/services/startup-turn-off/startup-turn-off.service";
+import {
+  DEFAULT_TEARDOWN_TIMINGS,
+  TEARDOWN_TIMINGS,
+} from "@repo/core/modules/script/services/teardown-wait/teardown-wait.config";
+import { TeardownWaitService } from "@repo/core/modules/script/services/teardown-wait/teardown-wait.service";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
@@ -60,6 +66,9 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ScriptService,
     ScriptTurnService,
     LaunchWaitService,
+    { provide: TEARDOWN_TIMINGS, useValue: DEFAULT_TEARDOWN_TIMINGS },
+    TeardownWaitService,
+    StartupTurnOffService,
     ScriptRunningService,
     RunScriptCommandHandler,
     TrustScriptCommandHandler,

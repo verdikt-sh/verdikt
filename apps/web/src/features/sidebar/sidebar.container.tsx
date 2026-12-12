@@ -38,7 +38,6 @@ import { useMoveToOrganisation } from "~/hooks/use-move-to-organisation";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { openSessionAgain } from "~/hooks/use-session-statuses";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
-import { useTaskReadings } from "~/hooks/use-task-running";
 import { inSpace } from "~/lib/in-space";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { MESSAGES } from "~/lib/messages";
@@ -98,7 +97,6 @@ function reselectionOf(
 export function SidebarContainer({ footer }: SidebarContainerProps) {
   const taskList = useTaskList();
   const missing = useMissingWorktrees();
-  const readings = useTaskReadings();
   const space = useShownSpace().current;
   const tasks = taskList.data?.tasks.filter((task) => inSpace(task, space));
   const moveTask = useMoveTask();
@@ -149,7 +147,6 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
       : toTreeRows(tasks, {
           expanded,
           missing,
-          readings,
         });
 
   const reselectOpenRow = useEffectEvent(() => {

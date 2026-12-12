@@ -136,7 +136,7 @@ export function seedTasks(
           task.title,
           repoName,
           first + index,
-          archivedAt === null ? (task.state ?? "on") : "archived",
+          archivedAt === null ? (task.state ?? "off") : "archived",
           task.pinned === true ? 1 : 0,
           archivedAt,
           archivedAt === null ? null : (task.archivedDocuments ?? null),

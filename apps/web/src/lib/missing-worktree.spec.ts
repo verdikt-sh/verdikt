@@ -5,8 +5,6 @@ import {
   asksAgain,
   isMissing,
   type MissingPresence,
-  readsOff,
-  readsPaused,
   replayedBranch,
   restoreChoiceOf,
   showsOff,
@@ -80,45 +78,6 @@ it("shows a task off when it is off or its worktree is missing", () => {
   expect(showsOff({ state: "off" }, false)).toBe(true);
   expect(showsOff({ state: "on" }, true)).toBe(true);
   expect(showsOff({ state: "on" }, false)).toBe(false);
-});
-
-const CREATING = {
-  status: "creating",
-  path: null,
-  failure: null,
-} as const;
-const READY_WORKTREE = { ...CREATING, status: "ready" } as const;
-
-it("reads a task off when it is off, or on with its launch stopped", () => {
-  expect(readsOff({ state: "off", worktree: READY_WORKTREE }, undefined)).toBe(
-    true,
-  );
-  expect(readsOff({ state: "on", worktree: READY_WORKTREE }, "stopped")).toBe(
-    true,
-  );
-  expect(readsOff({ state: "on", worktree: READY_WORKTREE }, "ready")).toBe(
-    false,
-  );
-});
-
-it("reads a task on while its worktree is being created, whatever its launch reads", () => {
-  expect(readsOff({ state: "on", worktree: CREATING }, "stopped")).toBe(false);
-  expect(readsOff({ state: "off", worktree: CREATING }, "stopped")).toBe(true);
-});
-
-it("reads a task paused when its state is on but it runs nothing since the app opened, as across a relaunch", () => {
-  expect(
-    readsPaused({ state: "on", worktree: READY_WORKTREE }, "stopped"),
-  ).toBe(true);
-  expect(
-    readsPaused({ state: "off", worktree: READY_WORKTREE }, "stopped"),
-  ).toBe(false);
-  expect(
-    readsPaused({ state: "on", worktree: READY_WORKTREE }, "running"),
-  ).toBe(false);
-  expect(readsPaused({ state: "on", worktree: CREATING }, "stopped")).toBe(
-    false,
-  );
 });
 
 function failed(

@@ -17,3 +17,7 @@ _Avoid_: test mode, mock mode
 **Host platform**:
 The operating system the host runs on, `darwin` or `linux` as Node names them; the host refuses to start on any other, and a module picks what differs from a table with one entry per host platform (ADR-0152).
 _Avoid_: OS, system, platform check
+
+**Host start**:
+Whether the host starts with the app, or is a restart of one that died while the app stayed open. What happens once per launch of Verdikt, such as turning off the tasks left on, skips a restart.
+_Avoid_: boot, respawn, generation
