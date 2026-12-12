@@ -36,6 +36,7 @@ The compose file reads these variables from `.env`:
 | `VERDIKT_ORGANIZATION_NAME`              | The name members see when they are invited and in Settings.                                                                                                                                                                                                                                                                                                        |
 | `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` | Empty by default. A GitHub repository, as `owner/name`, laid out as a Claude Code plugin: its `skills/` and `flows/` reach every member. Each member's app clones it with their own git credentials and keeps it up to date; a member who cannot read it does not see it. See [ADR 0162](adr/0162-organisation-skills-and-flows-come-from-a-plugin-repository.md). |
 | `PORT`                                   | The port of the machine the server is published on, `3000` by default.                                                                                                                                                                                                                                                                                             |
+| `BIND_ADDRESS`                           | Empty by default: the port is published on every address of the machine. Behind a reverse proxy on the same machine, `127.0.0.1`, so that only the proxy reaches the server.                                                                                                                                                                                       |
 | `POSTGRES_PASSWORD`                      | The password of the database. Set it before the first start: the database keeps the one it was created with.                                                                                                                                                                                                                                                       |
 | `TRUSTED_PROXIES`                        | Empty by default. Behind a reverse proxy, the proxies whose `X-Forwarded-For` the server believes: a number of hops, or a comma-separated list of addresses or ranges. The server limits link and sign-in attempts per address, so without it every member shares one limit.                                                                                       |
 | `VERDIKT_CONVERSATIONS_MAX_GB`           | The most the server keeps of members' conversations, in gigabytes: `20` by default. `0` turns the copy of conversations off. See [Conversations](#conversations).                                                                                                                                                                                                  |
@@ -119,7 +120,12 @@ location / {
 }
 ```
 
-where `$connection_upgrade` comes from a `map $http_upgrade $connection_upgrade { default upgrade; '' close; }` in the `http` block. Caddy's `reverse_proxy` and Traefik pass WebSocket upgrades without extra settings. Set `TRUSTED_PROXIES` too, so the server reads the members' addresses from `X-Forwarded-For`.
+where `$connection_upgrade` comes from a `map $http_upgrade $connection_upgrade { default upgrade; '' close; }` in the `http` block. Caddy's `reverse_proxy` and Traefik pass WebSocket upgrades without extra settings.
+
+Two settings go with the proxy, in `.env`:
+
+- **`BIND_ADDRESS=127.0.0.1`**, when the proxy runs on the same machine. Docker publishes port 3000 past firewalls such as `ufw`: left on every address, the server answers in plain HTTP to whoever reaches the machine, and a client that sends its own `X-Forwarded-For` there chooses the address the server limits it by.
+- **`TRUSTED_PROXIES`**, so the server reads the members' addresses from `X-Forwarded-For`: `1` behind one proxy such as the nginx above. Left empty, every member shares one limit of sign-in and link attempts, and the server logs a warning at the first request that comes through a proxy, with the number of addresses its `X-Forwarded-For` held.
 
 ## Links in your proxy's logs
 
