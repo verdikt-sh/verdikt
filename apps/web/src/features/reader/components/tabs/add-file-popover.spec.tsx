@@ -63,7 +63,7 @@ function show() {
             taskId={TASK_ID}
             branch="alex/fix-the-login"
             worktreePath="/Users/someone/worktrees/fix-the-login"
-            documents={[document("task.md"), document("plan.md")]}
+            documents={[document("plan.md"), document("task.md")]}
             failed={false}
             openTabs={[`${FOLDER}/plan.md`]}
             readAt={READ_AT}

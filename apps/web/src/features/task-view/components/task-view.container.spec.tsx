@@ -507,8 +507,8 @@ function documentsSection(): Promise<HTMLElement> {
   return screen.findByRole("region", { name: "Documents" });
 }
 
-it("lists the documents of a ready task, the initial prompt first under the task's title", async () => {
-  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
+it("lists the documents of a ready task in the order the host gives, the initial prompt under the task's title", async () => {
+  host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
   openView({ tasks: [task(READY)] });
 
   const list = await screen.findByRole("list", { name: "Documents" });
@@ -520,11 +520,11 @@ it("lists the documents of a ready task, the initial prompt first under the task
     "2",
   ]);
   expect(items[0]).toHaveAttribute("aria-setsize", "2");
-  expect(items[0]).toHaveTextContent("Fix the login");
-  expect(items[0]).toHaveTextContent("task.mdinitial prompt");
-  expect(items[1]).toHaveTextContent("The plan");
+  expect(items[0]).toHaveTextContent("The plan");
+  expect(items[1]).toHaveTextContent("Fix the login");
+  expect(items[1]).toHaveTextContent("task.mdinitial prompt");
   expect(
-    within(items[1] ?? list).getByRole("img", { name: "Markdown" }),
+    within(items[0] ?? list).getByRole("img", { name: "Markdown" }),
   ).toBeInTheDocument();
 });
 
@@ -541,7 +541,7 @@ it("tells two documents of the same name apart by their paths, and opens each on
     title: "Repo readme",
   };
   host.documents.mockResolvedValue({
-    documents: [PROMPT, rootReadme, taskReadme],
+    documents: [rootReadme, taskReadme, PROMPT],
   });
   openView({ tasks: [task(READY)] });
 
@@ -549,17 +549,17 @@ it("tells two documents of the same name apart by their paths, and opens each on
   const links = await within(list).findAllByRole("link");
 
   expect(links.map((link) => link.textContent)).toEqual([
-    expect.stringContaining("Fix the login"),
     expect.stringContaining("Repo readme"),
     expect.stringContaining("Task readme"),
+    expect.stringContaining("Fix the login"),
   ]);
-  expect(links[1]?.getAttribute("href")).toContain(
+  expect(links[0]?.getAttribute("href")).toContain(
     encodeURIComponent("README.md"),
   );
-  expect(links[2]?.getAttribute("href")).toContain(
+  expect(links[1]?.getAttribute("href")).toContain(
     encodeURIComponent(".verdikt/tasks/fix-the-login/README.md"),
   );
-  expect(links[1]?.getAttribute("href")).not.toContain(
+  expect(links[0]?.getAttribute("href")).not.toContain(
     encodeURIComponent(".verdikt"),
   );
 });
@@ -673,7 +673,7 @@ it("says when the documents could not be loaded", async () => {
 });
 
 it("shows the layout the URL names, and switches it by a link without asking the host again", async () => {
-  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
+  host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
   openView({ tasks: [task(READY)] }, { path: `${VIEW_PATH}?view=list` });
 
   const layout = await screen.findByRole("group", { name: "Layout" });
@@ -682,7 +682,7 @@ it("shows the layout the URL names, and switches it by a link without asking the
   expect(list).toHaveAttribute("aria-current", "page");
   expect(grid).not.toHaveAttribute("aria-current");
   const rows = await screen.findAllByRole("listitem");
-  expect(rows[1]).toHaveTextContent("The planplan.md");
+  expect(rows[0]).toHaveTextContent("The planplan.md");
 
   fireEvent.click(grid);
 
@@ -694,13 +694,13 @@ it("shows the layout the URL names, and switches it by a link without asking the
     const cards = within(
       screen.getByRole("list", { name: "Documents" }),
     ).getAllByRole("listitem");
-    expect(cards[1]).toHaveTextContent("The planReproduce it first.plan.md");
+    expect(cards[0]).toHaveTextContent("The planReproduce it first.plan.md");
   });
   expect(host.documents).toHaveBeenCalledTimes(1);
 });
 
 it("remembers the layout last picked, for the next task opened", async () => {
-  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
+  host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
   openView({ tasks: [task(READY)] });
   const layout = await screen.findByRole("group", { name: "Layout" });
 
@@ -722,11 +722,11 @@ it("remembers the layout last picked, for the next task opened", async () => {
 it.each(["grid", "list"])(
   "opens a document in the panel from its link in the %s",
   async (view) => {
-    host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
+    host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
     openView({ tasks: [task(READY)] }, { path: `${VIEW_PATH}?view=${view}` });
     const list = await screen.findByRole("list", { name: "Documents" });
     const items = await within(list).findAllByRole("listitem");
-    const plan = within(items[1] ?? list).getByRole("link");
+    const plan = within(items[0] ?? list).getByRole("link");
 
     fireEvent.click(plan);
 
@@ -737,7 +737,7 @@ it.each(["grid", "list"])(
         doc: path,
       });
     });
-    expect(within(items[0] ?? list).getByRole("link")).toHaveAttribute(
+    expect(within(items[1] ?? list).getByRole("link")).toHaveAttribute(
       "href",
       expect.stringContaining("task.md"),
     );
@@ -752,7 +752,7 @@ it.each(["grid", "list"])(
   "shows the open comments of each Markdown document in the %s, and their total in the header",
   async (view) => {
     host.documents.mockResolvedValue({
-      documents: [PROMPT, PLAN, PAGE],
+      documents: [PLAN, PAGE, PROMPT],
     });
     host.countOpen.mockResolvedValue({
       counts: [
@@ -771,13 +771,13 @@ it.each(["grid", "list"])(
       const count = within(item).queryByRole("img", NO_COUNT);
       return count && `${count.textContent ?? ""} ${count.ariaLabel ?? ""}`;
     });
-    expect(counts).toEqual(["1 1 open comment", "3 3 open comments", null]);
+    expect(counts).toEqual(["3 3 open comments", null, "1 1 open comment"]);
     expect(host.countOpen).toHaveBeenCalledExactlyOnceWith({ taskId: TASK_ID });
   },
 );
 
 it("marks the open comment count of a document with unread comments, and their total in the header", async () => {
-  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
+  host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
   host.countOpen.mockResolvedValue({
     counts: [
       { path: PROMPT.path, open: 1 },
@@ -801,7 +801,7 @@ it("marks the open comment count of a document with unread comments, and their t
   expect(
     await header.findByRole("img", { name: "4 open comments · 2 unread" }),
   ).toHaveAttribute("data-unread", "true");
-  const [prompt, plan] = screen.getAllByRole("listitem");
+  const [plan, prompt] = screen.getAllByRole("listitem");
   const unread = within(plan ?? document.body).getByRole("img", {
     name: "3 open comments · 2 unread",
   });
@@ -824,7 +824,7 @@ it.each([
 ])(
   "lists the documents with no open comment count when the host %s",
   async (_case, answer: () => Promise<OpenCommentCounts>) => {
-    host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
+    host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
     host.countOpen.mockImplementation(answer);
     openView({ tasks: [task(READY)] });
 
@@ -928,7 +928,7 @@ const MEMBER_VIEW: NonNullable<MemberTaskView> = {
 
 it("lists the documents and comments of the member's task on a picked up task, as its board page does, never my worktree's", async () => {
   host.memberTask.mockResolvedValue(MEMBER_VIEW);
-  host.documents.mockResolvedValue({ documents: [PROMPT, PLAN] });
+  host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
   openView({
     tasks: [
       task(READY, {
@@ -946,9 +946,9 @@ it("lists the documents and comments of the member's task on a picked up task, a
       .getAllByRole("listitem")
       .map((item) => within(item).getByRole("link").textContent),
   ).toEqual([
-    expect.stringContaining("task.md"),
     expect.stringContaining("plan.md"),
     expect.stringContaining("research.md"),
+    expect.stringContaining("task.md"),
   ]);
   expect(
     within(main).getByRole("img", { name: "6 open comments" }),

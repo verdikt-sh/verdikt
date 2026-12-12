@@ -307,7 +307,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({ tasks: [] });
   });
 
-  it("lists the documents of a task, its initial prompt first, then the most recent", async () => {
+  it("lists the documents of a task, the most recently written first, its initial prompt among them", async () => {
     fakes.picker.answer(ROOT);
     const repo = await client.repo.add();
     await client.task.create({
@@ -334,15 +334,6 @@ describe("the repos and the real tasks over the host router", () => {
 
     expect(documents).toEqual([
       {
-        name: "task.md",
-        path: ".verdikt/tasks/fix-the-login/task.md",
-        kind: "markdown",
-        title: "Fix the login",
-        excerpt: "It fails on Safari.",
-        modifiedAt: expect.any(String),
-        initialPrompt: true,
-      },
-      {
         name: "plan.md",
         path: ".verdikt/tasks/fix-the-login/plan.md",
         kind: "markdown",
@@ -359,6 +350,15 @@ describe("the repos and the real tasks over the host router", () => {
         excerpt: "Cookies",
         modifiedAt: "2098-01-01T00:00:00.000Z",
         initialPrompt: false,
+      },
+      {
+        name: "task.md",
+        path: ".verdikt/tasks/fix-the-login/task.md",
+        kind: "markdown",
+        title: "Fix the login",
+        excerpt: "It fails on Safari.",
+        modifiedAt: expect.any(String),
+        initialPrompt: true,
       },
     ]);
   });

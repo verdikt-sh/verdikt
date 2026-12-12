@@ -182,7 +182,7 @@ function view(documents: MemberDocument[]): NonNullable<MemberTaskView> {
 }
 
 const VIEW = view([
-  memberDocument("task.md"),
+  memberDocument("task.md", { updatedAt: "2026-11-20T10:00:00.000Z" }),
   memberDocument("plan.md"),
   memberDocument("research.md"),
 ]);
@@ -546,7 +546,7 @@ it("shows a colleague's document as paused while sharing is paused, with no cont
   ).not.toBeInTheDocument();
 });
 
-it("lists the documents of a task I picked up, the initial prompt first, with my branch and a search, while no tab is open, and opens one read only", async () => {
+it("lists the documents of a task I picked up, the most recently written first, with my branch and a search, while no tab is open, and opens one read only", async () => {
   openPanel(onPickedUpTask());
 
   const list = await screen.findByRole("list", { name: "Artifacts" });
@@ -555,9 +555,9 @@ it("lists the documents of a task I picked up, the initial prompt first, with my
       .getAllByRole("listitem")
       .map((item) => item.textContent),
   ).toEqual([
-    expect.stringContaining("task.md"),
     expect.stringContaining("plan.md"),
     expect.stringContaining("research.md"),
+    expect.stringContaining("task.md"),
   ]);
   expect(within(row()).getByText("me/sso-for-the-console")).toBeVisible();
   expect(
@@ -631,9 +631,9 @@ it("reads the tabs of a task I picked up from the team, read only, as its board 
       .getAllByRole("listitem")
       .map((item) => item.textContent),
   ).toEqual([
-    expect.stringContaining("task.md"),
     expect.stringContaining("plan.md"),
     expect.stringContaining("research.md"),
+    expect.stringContaining("task.md"),
   ]);
 });
 

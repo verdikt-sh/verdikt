@@ -73,7 +73,7 @@ describe("DocumentService", () => {
 
     expect(namesOf(first)).toEqual(["task.md"]);
     expect(first.next).toBeGreaterThan(0);
-    expect(namesOf(second)).toEqual(["task.md", "plan.md"]);
+    expect(namesOf(second)).toEqual(["plan.md", "task.md"]);
     expect(second.next).toBeGreaterThan(first.next);
     expect(bed.watcher.watched).toEqual([folder]);
   });
@@ -89,8 +89,8 @@ describe("DocumentService", () => {
     bed.watcher.write(`${folder}/task.md`);
     write("plan.md");
 
-    expect(namesOf(await take(changes))).toEqual(["task.md", "plan.md"]);
-    expect(namesOf(await waiting)).toEqual(["task.md", "plan.md"]);
+    expect(namesOf(await take(changes))).toEqual(["plan.md", "task.md"]);
+    expect(namesOf(await waiting)).toEqual(["plan.md", "task.md"]);
   });
 
   it("rescans the folder once for many changes that come while it reads", async () => {
@@ -118,7 +118,7 @@ describe("DocumentService", () => {
 
     bed.watcher.emit(folder, "lost");
 
-    expect(namesOf(await take(changes))).toEqual(["task.md", "plan.md"]);
+    expect(namesOf(await take(changes))).toEqual(["plan.md", "task.md"]);
     expect(bed.watcher.started.map((watch) => watch.stopped)).toEqual([
       true,
       false,
@@ -155,7 +155,7 @@ describe("DocumentService", () => {
     });
     write("plan.md");
 
-    expect(namesOf(await take(changes))).toEqual(["task.md", "plan.md"]);
+    expect(namesOf(await take(changes))).toEqual(["plan.md", "task.md"]);
   });
 
   it("watches the task folder of a stream opened before the worktree was ready", async () => {
@@ -390,7 +390,7 @@ describe("DocumentService", () => {
     expect(bed.logger.messages("error")).toContain(
       "the documents of a task could not be read",
     );
-    expect(namesOf(await take(changes))).toEqual(["task.md", "plan.md"]);
+    expect(namesOf(await take(changes))).toEqual(["plan.md", "task.md"]);
   });
 
   it("logs a task whose state could not be read, and neither watches nor rescans it", async () => {

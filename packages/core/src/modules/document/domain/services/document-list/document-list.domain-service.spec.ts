@@ -230,19 +230,20 @@ describe("DocumentListDomainService", () => {
     });
   });
 
-  it("puts the initial prompt first, then the most recently written, then by name", () => {
+  it("puts the most recently written first, the initial prompt like any other, then by name", () => {
     const older = new Date("2026-11-01T08:00:00.000Z");
+    const between = new Date("2026-11-06T08:00:00.000Z");
     const newer = new Date("2026-11-12T08:00:00.000Z");
 
     expect(
       list
         .of([
           { ...file("b.md", ""), modifiedAt: older },
-          { ...file("task.md", ""), modifiedAt: older, initialPrompt: true },
+          { ...file("task.md", ""), modifiedAt: between, initialPrompt: true },
           { ...file("z.md", ""), modifiedAt: newer },
           { ...file("a.md", ""), modifiedAt: older },
         ])
         .map((document) => document.name),
-    ).toEqual(["task.md", "z.md", "a.md", "b.md"]);
+    ).toEqual(["z.md", "task.md", "a.md", "b.md"]);
   });
 });
