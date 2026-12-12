@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797100283201,
+  "lastUpdate": 1797102139153,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -46030,6 +46030,462 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 438.4797749999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "39c48c21ab0089820a945baefe077bdcefb95630",
+          "message": "feat(insights): show an organisation's usage, load and storage, and bound what its server keeps (#304)\n\nCloses #103\n\n## Summary\n\n**Before**: an organization's server keeps everything it receives, and\nnobody sees in the app what it holds. Once the conversations reach their\ncap, it refuses new ones without telling anyone.\n**After**: owners and admins get an **Insights** page (overview, skills\nand flows, frictions, conversations, comments, load, storage), where\nthey set what the server keeps of each kind of data. Everyone is warned\nat 80%; at its limit, a kind loses its oldest data instead of refusing\nnew data. Updating a server deletes nothing at its start.\n\n## Screenshots\n\nThe page and the banners are new: they have no before.\n\n| State | Before | After |\n| --- | --- | --- |\n| Overview | — | ![Overview,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/overview-light.png?raw=true)\n|\n| Skills & flows | — | ![Skills & flows,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/skills-light.png?raw=true)\n|\n| Frictions | — | ![Frictions,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/frictions-light.png?raw=true)\n|\n| Conversations | — | ![Conversations,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/conversations-light.png?raw=true)\n|\n| Comments | — | ![Comments,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/comments-light.png?raw=true)\n|\n| Load | — | ![Load,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/load-light.png?raw=true)\n|\n| Storage, with conversations near their limit | — | ![Storage, with\nconversations near their limit,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/storage-light.png?raw=true)\n|\n| A change of policy that deletes data | — | ![A change of policy that\ndeletes data,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/storage-confirm-light.png?raw=true)\n|\n| The alert inside Insights, for owners and admins | — | ![The alert\ninside Insights, for owners and admins,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/overview-alert-light.png?raw=true)\n|\n| The dot in the organization menu | — | ![The dot in the organization\nmenu,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/switcher-alert-light.png?raw=true)\n|\n| The short banner every member sees | — | ![The short banner every\nmember sees,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/member-banner-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| --- | --- | --- |\n| Overview | — | ![Overview,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/overview-dark.png?raw=true)\n|\n| Skills & flows | — | ![Skills & flows,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/skills-dark.png?raw=true)\n|\n| Frictions | — | ![Frictions,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/frictions-dark.png?raw=true)\n|\n| Conversations | — | ![Conversations,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/conversations-dark.png?raw=true)\n|\n| Comments | — | ![Comments,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/comments-dark.png?raw=true)\n|\n| Load | — | ![Load,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/load-dark.png?raw=true)\n|\n| Storage, with conversations near their limit | — | ![Storage, with\nconversations near their limit,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/storage-dark.png?raw=true)\n|\n| A change of policy that deletes data | — | ![A change of policy that\ndeletes data,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/storage-confirm-dark.png?raw=true)\n|\n| The alert inside Insights, for owners and admins | — | ![The alert\ninside Insights, for owners and admins,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/overview-alert-dark.png?raw=true)\n|\n| The dot in the organization menu | — | ![The dot in the organization\nmenu,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/switcher-alert-dark.png?raw=true)\n|\n| The short banner every member sees | — | ![The short banner every\nmember sees,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/member-banner-dark.png?raw=true)\n|\n\n</details>\n\n<details><summary>Phone width</summary>\n\n| Overview, light | Overview, dark | Storage, light | Storage, dark |\n| --- | --- | --- | --- |\n| ![Overview on a phone,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/overview-phone-light.png?raw=true)\n| ![Overview on a phone,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/overview-phone-dark.png?raw=true)\n| ![Storage on a phone,\nlight](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/storage-phone-light.png?raw=true)\n| ![Storage on a phone,\ndark](https://github.com/verdikt-sh/verdikt/blob/8d8b4c267261458a73de5c427691a7688c3e8323/storage-phone-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 15 files, ~1,800 lines, top to bottom.** The first nine\ndecide what is deleted. The 153 test files and 323 other files are\nfolded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`server/storage/commands/set-storage-policy/set-storage-policy.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-7be6d30f3f7e839ffe7d3081333a77e9215ef40aa43420f473dcfcab1f7f2e5e)**\n| +55 −0 | Changes a policy: refused when it deletes without a\nconfirmation, or on an old revision |\n| 🟢 |\n**[`server/storage/storage-pruning.service.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-6852a9f3802b4e48b217c685317e931b836f95e7ebdb0ed9ba11952a6b10a129)**\n| +49 −0 | The one door to deletion: only a confirmed policy, one kind\nat a time |\n| 🟢 |\n**[`server/storage/database/leaving-rows.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-890b549e9e444b97c6c8878b5d1288e974ce993df7d4a1a971c541cd29c2fbba)**\n| +112 −0 | What a policy removes by age and size: the preview and the\ndeletion share it |\n| 🟢 |\n**[`server/conversations/conversation-pruning.service.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-ef0c0609cbe38c06bff5e1f211ff52e71c63505f08994f1ff692247a36b18228)**\n| +112 −0 | Trims the oldest conversations, then their blobs; makes room\nfor a chunk at the limit |\n| 🟢 |\n**[`server/conversations/database/conversation-pruning.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-1c1c37881bd87fd768edd41e35b1505968ecbd6fe9f77e380007e61764fcafbf)**\n| +194 −0 | Ranks and deletes the chunks, under a lock on their copy |\n| 🟡 |\n**[`server/conversations/commands/append-conversation-chunk/append-conversation-chunk.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-aef43070896986843816957158ea81981d5fc1d97663f48c2260084c7de19a14)**\n| +54 −9 | A full limit stores the chunk and makes room; only a full\ndisk refuses |\n| 🟢 |\n**[`server/sync/database/sync-prune.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-2c6dda374275813b8673d968bfa4b52ad5ad809c9ec49894e465fb83cd1ab9ad)**\n| +296 −0 | Turns the pruned documents and threads into tombstones every\ndevice receives |\n| 🟢 |\n**[`server/sync/database/pruned-write.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-6fad26f182126ff79f8ea0fd6dc2eb597f5be5ef286a48c1200b932ea4a6bbc0)**\n| +56 −0 | What was pruned and is sent again stays deleted, unless its\ncontent is new |\n| 🟢 |\n**[`server/sync/services/document-blobs.service.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-8c9ed6a3745e3934f05ca545201366eb7b31896b126f024c0c61373d41daa757)**\n| +30 −0 | Erases a blob once no live document uses it |\n| 🟡 |\n**[`server/auth/role-permissions.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-6e9169a3b3537211315316560287fff057809639933d657005859a4445bec5d5)**\n| +11 −2 | `insights:read` and `storage:manage`, for owners and admins |\n| 🟢 |\n**[`server/storage/domain/storage-alert/storage-alert.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-cbc393f264aa6635c18d2930ff1e4bf0c7786e31f81f983870f2cbb81bfb6c40)**\n| +79 −0 | The 80% rule: opens, closes, days left |\n| 🟢 |\n**[`server/storage/storage-alert.service.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-606f6075e0829ae2c2238c2cf81fe2caa2f90af874ca46f05a071e418aca620f)**\n| +115 −0 | Measures each kind and the disk, moves the alerts, tells the\nsync |\n| 🟢 |\n**[`core/load/services/load-sharing/load-sharing.service.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-62f361d3891938b9ab3bea69511f847835a682179f072920ebc255bd474bbba8)**\n| +81 −0 | Tells each organization yes or no, also from a device that\ndoes not share |\n| 🟢 |\n**[`web/features/insights/hooks/use-policy-change.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-9df44fe13917c9b2f6430f2abd7597a7492bcda0a8dcc800b908249d17f21008)**\n| +153 −0 | Preview, confirmation, and asking again when another admin\nchanged the policy |\n| 🟢 |\n**[`web/features/insights/insights.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-450ad91f9bb9d47e2c0e5e3ecd63b2a69638da7e0c59fa91cfd13505d43e68ae)**\n| +366 −0 | The page: its seven tabs, refusals and filters |\n\n<sub>Paths without `apps/`, `packages/`, `src/` and, in core, `modules/`\n· 🟢 added · 🟡 modified · 🔴 deleted · of the 32,571 lines added, 4,921\nare the generated OpenAPI file</sub>\n\n<details><summary>Tests: 153 files, +13,648 −197</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`server/storage/commands/set-storage-policy/set-storage-policy.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-519130cfe85cd3be08b841fc69dda40e4ba6166a0a26a2155d6ade0fe85f782a)\n| +293 −0 | A deleting policy needs a confirmation on the current\nrevision; the preview deletes nothing |\n| 🟢 |\n[`server/storage/storage-pruning.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-221e9529236f62bdb54e79b390b861527538125b1a1d6d0ad41cabdd76db4840)\n| +119 −0 | An unconfirmed policy deletes nothing; one failing kind does\nnot stop the others |\n| 🟢 |\n[`server/storage/storage-tick.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-8de78ce0d7399c246157eccacc3768e749aa40bb26c3d197f70e7e15a452a7c6)\n| +288 −0 | A start deletes nothing; each hour prunes, then measures |\n| 🟢 |\n[`server/storage/stored-kinds.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-2df1400ef2794e4d0d73b111f086b6c598f3ce9fbd4a4053188c43966351dd7d)\n| +750 −0 | For each kind on a real Postgres: the preview is what\nleaves, the rest stays |\n| 🟡 |\n[`server/conversations/commands/append-conversation-chunk/append-conversation-chunk.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-18be04d057c0efd5311a8306536bd714ca3a24df52a5f1ba6e295a8683f1fd21)\n| +209 −36 | At the limit, not kept, disk full, and two uploads at once\n|\n| 🟢 |\n[`server/sync/stored-content.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-043806832b8a47edad42d7469355619f8157778dc239c7efe1ad8a26b088722b)\n| +624 −0 | Pruned documents and threads: tombstones, shared blobs, a\nsave during an erasure |\n| 🟢 |\n[`server/sync/database/pruned-write.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-2c9250153b4735a3ae82c6be73856b7181322beece63f2a54eeed85885989bb5)\n| +91 −0 | What was pruned and is sent again stays deleted; a new\ncontent comes back |\n| 🟡 |\n[`core/sync/services/sync-pull/sync-pull.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-69ce98923caf1e1f6cb951a436d75ef7f00d82c890d0a215a54be91d32b06e84)\n| +156 −2 | A pruned document leaves the other devices; its author's\nfile stays |\n| 🟢 |\n[`server/storage/domain/storage-alert/storage-alert.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-100673b1fbdd46d01605978ddbfbb8fa7dd9b81777ba742f14c0ae282d842adf)\n| +91 −0 | When an alert opens and closes, and the days left |\n| 🟢 |\n[`core/load/services/load-sharing/load-sharing.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-0d335ebb3bfdedb3cf44bec0b2b5e971ab4dd66420686982fd8e33783fc2dacc)\n| +174 −0 | Yes or no to each organization, also after a change made\noffline |\n| 🟢 |\n[`web/features/insights/components/insights.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-a62c6165e0a8079ee61257f3ec93d1ffd544dcb55135a1a64b183d011f750069)\n| +1,621 −0 | Every tab, filter, refusal and confirmation of the page |\n| 🟢 |\n[`desktop/e2e/insights.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-cb20c1469260d7b3a0273a265ebffc0af6df6dee9f8b6650aaa4354b7bfbbaab)\n| +655 −0 | The page in the app, for an admin, a member and an old\nserver |\n| 🟢 |\n[`desktop/e2e/storage-alert.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-5d071dea396dc8a756d4fb8779aa1755ccf0377aba450f603f92caf4614cab7b)\n| +166 −0 | The dot, both banners, a dismissal kept after a relaunch |\n| 🟢 |\n[`desktop/e2e/server-live-storage.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-29d5ea04e74fa5e7d5e4add58e31de7ff14a0b6dbedcfb5c7d76f4ff4b96daa6)\n| +235 −0 | Two members on a real server: a pruned document leaves one,\nstays on its author's disk |\n| 🟡 |\n[`desktop/e2e/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-52feb29ca380cb3e12e61f9eeafece9c8268b2e8bdd242a6ffcdc6bd906d1c4b),\n3 files | +324 −0 | The storage notification, a server that answers\nevery Insights route |\n| 🟢 |\n[`server/insights/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-e27a4fc077f3b809dc886229ba5c1c290c4a51bb4b0c8566621b226db9fb485f),\n8 files | +2,106 −0 | The figures of each tab, on a real Postgres; whole\nUTC days |\n| 🟢 |\n[`server/storage/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-bc1ee6858c07ae41112555facb51f2bc0e206bf70c984daeec4f125f4d0356a9),\n4 files | +591 −0 | The Storage tab, the status by role, the monthly\ngrowth |\n| 🟡 |\n[`server/{conversations,documents}/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-5d552cc07ac6536e8e5ec6e0b3288fa2214f9d28ec61399ca99140c63f393396),\n3 files | +74 −27 | Chunk rules after a prune; a blob store that deletes\nand tells its capacity |\n| 🟢🟡 |\n[`server/{frictions,load,skill-uses,sync}/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-92434964c33776d59822e16c7fee572973013e5e4d1b1a3f1c68ed9dcb5e732e),\n9 files | +419 −4 | Kinds not kept, flow starts, tasks shown, the pruned\nrows of the sync |\n| 🟢🟡 | [`server/test/ and its\nvitest.config.ts`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-e8e377024e61d207fb29f7a5fb14dfb1e915263fb065573075a5d6516c261a22),\n13 files | +925 −38 | The built server: access of each route, Insights,\nload, sync pull, push and poke |\n| 🟢🟡 |\n[`core/server/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-4bdfb4ad52201042ee79658480bdcfcb206df0883605a574a69e33ab4ded5ef9),\n14 files | +1,283 −27 | The fake and the HTTP client answer the same\ncontract |\n| 🟢🟡 |\n[`core/{insights,notification}/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-ca47b0521266d4c04b016678eae8d7289276759c781e6777d4081653f061941b),\n6 files | +1,008 −0 | The storage status read again when it moves; one\nnotification per alert |\n| 🟢🟡 |\n[`core/test-utils/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-2c10a11ca43345eaaa23ea2110a8fbaa72ef8922983881553a4e5feac38dcf11),\n9 files | +185 −14 | The contract server and helpers of the specs |\n| 🟡 | [`core/, other\nmodules`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-53b95dbadca25b788dee01370ec9a7fc417b180a04fea2628984475470655e93),\n14 files | +92 −24 | The new preference, the steps of a flow, a full\nstore tried again |\n| 🟡 |\n[`host/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-95dce92812ddf7c223fc0b9e166a1e56f4b2a6b1da5ad433d938a308e2a274fb),\n24 files | +327 −0 | The Insights procedures in `server.router.spec.ts`;\none mock line in the others |\n| 🟢🟡 | [`{sdk,server-contract}/,\noxlint-plugins/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-19d0ccbd88add81a6dbec2b92c05317713736f5a6324b9fddccbeb8c124fd844),\n4 files | +146 −0 | The words of an alert, the notification target, the\nwire format of a skill use |\n| 🟢 |\n[`web/features/insights/lib/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-f4cba0e18b70acffb1ffd7c1a874fe7fa259a8faab7d00feab7ad5fdc675132a),\n2 files | +80 −0 | The chart scale and the text of the alert |\n| 🟢🟡 |\n[`web/features/{storage-alert,notifications,sidebar}/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-65e4b461a8a905bf805a0003bce73565354817439af5f73a4957a0814ba73d4c),\n6 files | +448 −10 | The members' banner, the menu entry and its dot,\nthe click on the notification |\n| 🟢🟡 | [`web/, everything\nelse`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-dfc968f7253475131bd976233f155fae2e50f3a9cb850df4ce796a66cea06108),\n20 files | +168 −15 | Command menu, formats; one new preference in the\nothers' fixtures |\n\n</details>\n\n<details><summary>Plumbing, server: storage and deletion: 53 files,\n+2,122 −209</summary>\n\n| | Files | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`server/storage/database/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-dedc1ba5d7442e3fcdd717dbf744b9cd8170c5f23da335471cb7b5a859a298c0),\n4 files | +288 −0 | Policies, snapshots, alerts in Postgres |\n| 🟢 |\n[`server/storage/domain/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-95c4166af4641e271a50ccbecedd6289b06e810eeccc2d5fff9d3bdc9e92bf72),\n7 files | +150 −0 | Policy, kinds, growth, events, exceptions |\n| 🟢 |\n[`server/storage/{commands,queries,events}/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-da0e65fd64b60752ce966766c1df82c6069225ab2e6a5735c640e2554715686c),\n12 files | +291 −0 | The Storage tab, the status, the preview, pruning\nafter a change |\n| 🟢 |\n[`server/storage/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-8e7e092aecf94e9d826a0afea7c9d3d3a803c798bcd2a6a49ca31c250729c42d),\n5 files | +351 −0 | The module, its hourly tick, its kinds, its glossary\n|\n| 🟢🟡 |\n[`server/sync/database/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-107d6ccd4e028d2a1a4d260e98866eeebf2f0b259f312053af722e392f07aa3b),\n7 files | +645 −155 | `sync.repository.ts` split (−153): sequence,\nlocks, writes, what Insights reads |\n| 🟢🟡 |\n[`server/sync/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-2b5882858deef05b781cc6c698cddcf33d1acdda8042b608e453e70009f9d0bc),\n6 files | +187 −26 | Documents and comments registered as kinds; the\nStorage number |\n| 🟢🟡 |\n[`server/conversations/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-3e94f3f86bbae113a78d3f4e49d0bfb1ed38317d115131e0b343f7287048f49c),\n7 files | +149 −25 | Registers the conversations; skips a chunk that is\nnot kept |\n| 🟡 |\n[`server/documents/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-8425cde9d2ba9571b387b8ab33d48fd92f4f7d1360810cd2f32b84623d0d4942),\n5 files | +61 −3 | The blob store: `delete`, `deletePrefix`, `capacity`\n|\n\n</details>\n\n<details><summary>Plumbing, server: insights, load, skill uses,\nfrictions: 72 files, +2,775 −21</summary>\n\n| | Files | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`server/insights/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-c2d8e21faeec119ae4177652c77068be56885b8a9f3c6cb69c4b273f93bc4a47),\n26 files | +1,132 −0 | One query per tab, and its glossary |\n| 🟢🟡 |\n[`server/skill-uses/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-15c26c9ef4c2a061b60a1c26051e9a7db5ba72977edbbdf86b2281841eda42d9),\n9 files | +452 −3 | Flow starts, the figures of skills, `flowSteps` |\n| 🟢🟡 |\n[`server/load/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-028d69579d98452bb4e1fe3d0b65e267d1d37359e510f3d29f6273c07d95dfdf),\n11 files | +364 −3 | Who shares, the load by version and by commit |\n| 🟢🟡 |\n[`server/frictions/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-29366232b4ba1a702859c8864473fdc04cfe25d1868073b4150d1e790155021b),\n7 files | +229 −2 | Lists, counts and prunes the frictions |\n| 🟢🟡 |\n[`server/rpc/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-9049ac2c56411df34733518f487b90ab3a58adc7c40099b7662e791b14f13d58),\n9 files | +537 −1 | The routes and their mappers |\n| 🟢🟡 | [`server/, everything\nelse`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-283d6b66d1f16b7d0610f4cfcb3871688b78db95a71d674c64e213bdc1a2af9a),\n10 files | +61 −12 | Startup, feature list, environment, accounts |\n\n</details>\n\n<details><summary>Plumbing, contracts and database: 43 files, +6,542\n−254</summary>\n\n| | Files | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`server-contract/openapi/server.openapi.json`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-8f64cafac50a58035137462104334a6b9a59aadfb31470ea6e7276c9a2b607cc)\n| +4,921 −251 | Generated from the contract |\n| 🟢🟡 |\n[`server-contract/src/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-5fac5102a3e7e2da64e2fccf3110d3b9880a9caeed603ffaf5ff8f84408b8602),\n9 files | +419 −1 | Insights and storage contracts, two error codes, the\n`insights` feature |\n| 🟢🟡 |\n[`sdk/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-77164cc5c071d1488e1cf72c0f91fdd99dd8976edb5004c83198bbd517039572),\n8 files | +486 −1 | The Insights contract, the words of an alert;\n`electron-bridge.ts` fixes the comment notification |\n| 🟢🟡 |\n[`db/postgres/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-cc3c21f548b2ef171e1829891782a3a79bd0d116fc56f007457ada476fd50492),\n15 files | +214 −1 | Migrations 0021 to 0026 and their tables |\n| 🟢🟡 |\n[`db/sqlite/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-0f1a6784c4f4c510b211407eb6f9c656271eaff5f6e95c05a00c485e18a017e5),\n4 files | +38 −0 | Migration 0059: the alerts already told |\n| 🟢🟡 |\n[`host/src/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-3e0744559ef3895a479bb249e3d46626177edeb29c4b01f345f3df132bd23988),\n6 files | +464 −0 | The Insights router and its mapper |\n\n</details>\n\n<details><summary>Plumbing, core: 79 files, +2,022 −89</summary>\n\n| | Files | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`core/insights/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-6dc83ea73538ecc58d425ca175acc2e17c1503ba8e77404219b8403041a9d6ea),\n37 files | +661 −0 | The module: one query per tab, the storage status |\n| 🟢🟡 |\n[`core/notification/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-fdc0c62eb63c70e033559d91f2f556e4609e8aa12c05e36cbf3b78810c6b4b49),\n11 files | +343 −7 | The storage notification, told once per alert |\n| 🟢🟡 |\n[`core/server/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-870e1acc8364b922d28ff255d5cfdf054646fe5e03f14b487f95cd84bd3543e9),\n10 files | +931 −55 | The `insights` and `load` sub-ports and their HTTP\nclients |\n| 🟢🟡 |\n[`core/load/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-1bf8b653011d572c3275ca9519e6178b1e880f76874e2d03333c5c9398cb8a36),\n4 files | +38 −25 | Who shares, taken out of the upload |\n| 🟢🟡 |\n[`core/{sync,conversation-upload}/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-633a79232c8438fbfa128fc6b6c8d6ffce5974b5e0b6e740608f16ec6527c34d),\n5 files | +25 −2 | The Storage number of a pull; a full store tried\nagain at the next check |\n| 🟡 | [`core/, everything\nelse`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-2defa542453cf849bf40e3ee4777c98426bb0eb52a36f6e8869cec88023e5bf3),\n12 files | +24 −0 | `notifyStorage`, `flowSteps`, `VERDIKT_DISK_ALERT`,\nexception codes |\n\n</details>\n\n<details><summary>Plumbing, web: 69 files, +3,572 −27</summary>\n\n| | Files | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`web/features/insights/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-52b56eaf97c52b54e854f2158f56acf20590928aa7d724cab05d434c779ee4d6),\n33 files | +2,702 −0 | The tabs, the charts, the filters, the\nconfirmation |\n| 🟢🟡 |\n[`web/features/{storage-alert,sidebar}/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-3ffad6f04c4039ed2d8563da68be8b74849232ad499206d7d976f9dcc595c83f),\n7 files | +150 −1 | The members' banner; the menu entry and its dot |\n| 🟢🟡 |\n[`web/features/{command-menu,notifications,settings}/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-4f2d4cd2caa3a3ddfb62879411e6d9bc9c97893796eeaefd50d28d00a080e93b),\n8 files | +96 −11 | The Insights command, the new notification and its\ntoggle |\n| 🟢🟡 |\n[`web/components/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-577bd33f4d66beabf3a88c565c4613a50ac148b7595cf9b74da98d250cafe384),\n7 files | +235 −10 | shadcn `tabs` and `table`, a banner on two lines,\nthe warning dot |\n| 🟢🟡 |\n[`web/{lib,hooks,api}/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-4478fa3f6ee067f73ef2141a4aa0e4defcd993c87f29316465c5584c1cdd0306),\n9 files | +341 −5 | Sizes and dates, the Insights search and access, the\nstatus query |\n| 🟢🟡 |\n[`web/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-70ad657a634ce55957729ff8d1c93f697cc7e3ca2a5cb5fe6b00c90d7d515fcd),\n5 files | +48 −0 | The route, the root layout, two style tokens |\n\n</details>\n\n<details><summary>Plumbing, docs and lint: 7 files, +127 −15</summary>\n\n| | Files | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`docs/adr/`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-d155d15d9941a27276649e335a6cb66c8fa79b0d61e441766b663824d5043119),\n3 files | +61 −0 | ADR-0190, 0191 and 0192 |\n| 🟡 | [`docs/,\nGLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0),\n3 files | +63 −13 | Self-hosting, load history, the new contexts |\n| 🟡 |\n[`oxlint-plugins/shared/sdk/src-holds-only-known-files.js`](https://github.com/verdikt-sh/verdikt/pull/304/files#diff-20bd66f24ee9ca7bea3eeb4934cfe31153671fdea33da3383019218207a1b5ce)\n| +3 −2 | One sdk file added to its list |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| Storage policy (`server/storage/domain/storage-policy.ts`) | a cap on\nthe conversations, in `VERDIKT_CONVERSATIONS_MAX_GB` | per stored kind:\n`keep`, `maxAgeDays`, `maxBytes`, `revision`, `confirmed`; the variable\nonly seeds the first one |\n| Stored kind (`server/storage/domain/stored-kind.ts`) | — |\nconversations, documents, comments, frictions, skill uses, load history\n|\n| Storage alert (`server/storage/domain/storage-alert/storage-alert.ts`)\n| — | opens at 80% of a limit or of the disk, closes below it |\n| Storage snapshot\n(`server/storage/domain/storage-growth/storage-growth.ts`) | — | bytes\nand count of a kind on a UTC day; gives the growth per month |\n| Conversation copy\n(`server/conversations/domain/services/chunk/chunk.domain-service.ts`) |\n`hasRoom({ kept, storedSize, cap })`, else refused | `hasRoom` is gone;\na pruned chunk sent again is `already` |\n| Flow start\n(`server/skill-uses/domain/flow-start/flow-start.domain-service.ts`) | —\n| `startsOf(uses): FlowStart[]`, each with `reachedLast` |\n| Skill use (`core/skill-use/domain/skill-use/skill-use.types.ts`) |\n`flowStep` | `flowStep`, `flowSteps: number \\| null` |\n| Period (`server/insights/domain/period/`) | — | whole UTC days up to\ntoday: 7, 30, 90 or 365 |\n| Storage status (`core/insights/domain/insights/`) | — |\n`StorageStatusReadEvent(orgId, status)` |\n| Storage number\n(`core/sync/domain/sync-organisation/storage-seq-pulled.event.ts`) | — |\n`StorageSeqPulledEvent(orgId, storage)`, when a pull shows it moved |\n| Notification\n(`core/notification/domain/notification/notification.types.ts`) |\n`reply-finished`, `needs-you`, `comment` | and `storage`, whose click\nopens that organization's Storage tab |\n| Notified storage alert\n(`core/notification/domain/notified-storage-alert/`) | — | `of({ orgId,\nsubject, since })`: an alert is told once |\n\nHow a change of policy deletes:\n\n```mermaid\nflowchart LR\n  A[Change a policy] --> B[Preview]\n  B --> C{Deletes data?}\n  C -- no --> E[Save it]\n  C -- yes --> D{Confirmed?}\n  D -- yes --> E\n  D -- no --> F[Nothing changes]\n  E --> G[Prune after]\n```\n\n## Glossary\n\nNew terms, none of them on `main`:\n\n- **Stored kind** (`server/storage/GLOSSARY.md`): One kind of data the\norganization's server keeps and can measure: the conversations,\ndocuments, comments, frictions, skill uses or load history.\n- **Storage policy** (`server/storage/GLOSSARY.md`): What an\norganization wants done with one stored kind: whether to keep it, for\nhow many days at most, and up to how many bytes. It is confirmed once a\nmember set it in the app.\n- **Prune** (`server/storage/GLOSSARY.md`): To delete, from one stored\nkind, what its confirmed storage policy does not keep, the oldest first.\n`main` only uses the word for `git worktree prune` (ADR-0088), which is\ngit's own.\n- **Storage snapshot** (`server/storage/GLOSSARY.md`): The bytes and the\ncount of one stored kind as last measured on one UTC day.\n- **Storage alert** (`server/storage/GLOSSARY.md`): The stretch of time\nduring which a stored kind fills 80% or more of the most its storage\npolicy keeps, or the server's disk is 80% full or more.\n- **Storage number** (`server/sync/GLOSSARY.md`): A number that moves\neach time a storage alert changes, a prune that followed a policy change\nends, or an hourly measure finds that a size changed, so an app knows to\nread how the storage stands again.\n- **Storage status** (`core/insights/GLOSSARY.md`): Whether an\norganisation's server is running out of storage, and since when; an\nowner or an admin also reads each open storage alert.\n- **Insights** (`server/insights/GLOSSARY.md`,\n`core/insights/GLOSSARY.md`): What the organization's data says about\nits members' work, gathered for its owners and admins.\n- **Period** (same two files): The run of whole UTC days, today\nincluded, that a view of the insights covers: the last 7, 30, 90 or 365\ndays.\n- **Flow start** (`server/skill-uses/GLOSSARY.md`): One time a flow\nbegan in a task, which the page shows as a \"Flow run\". Not \"flow run\":\nthe flow module already uses that term for something else.\n- **Notified storage alert** (`core/notification/GLOSSARY.md`): The last\nstorage alert of one organisation and one subject this device already\ntook into account for its notifications, so one that stays open is told\nonce.\n\nTerms that already existed:\n\n- **Tombstone** (`server/sync/GLOSSARY.md`): A change that says a row is\ndeleted, with nothing left of what a member wrote in a comment or a\nthread. Already used in ADR-0003; now defined.\n- **Load sharing** (`server/load/GLOSSARY.md`): Whether a device of a\nmember sends its load to the organisation. Already the `loadSharing`\npreference (ADR-0171); the server now keeps each device's last answer.\n- **Conversation copy** (`server/conversations/GLOSSARY.md`): once\npruned, it keeps its counters but has lost its first chunks, or all of\nthem.\n\n## Technical decisions\n\nHardest to reverse first.\n\n**What is deleted**\n\n- **At its limit, a kind loses its oldest data; the server refuses only\nwhen its disk is full** (ADR-0190, replaces part of ADR-0112). *Set\naside*: refusing, which loses the newest data instead.\n- **What is not kept is accepted and thrown away, never refused**. *Set\naside*: refusing it, which makes the apps already installed send it\nforever or cut off the whole organization.\n- **A limit nobody confirmed deletes nothing at a start or on the\nhour**; at that limit, a new chunk removes only as much as it brings.\n*Set aside*: applying the operator's cap at once, which would delete on\nthe first start after an update.\n- **`VERDIKT_CONVERSATIONS_MAX_GB` counts once, at the first start**: an\noperator who later sets it to `0` no longer turns the copy off. *Set\naside*: the variable staying above the app, since the admin who decides\nmay have no access to the machine.\n- **The server itself refuses an unconfirmed deletion, or one prepared\non an old revision**. *Set aside*: a confirmation in the page only,\nwhich two admins at once would get around.\n- **Pruned documents and comments go through the sync as tombstones**:\nthey leave the other members' devices, while the author's file stays.\n*Set aside*: deleting on the server only, which leaves every device out\nof step with it.\n- **A pruned document comes back only with a content that is new and\nmore recent than its deletion**. *Set aside*: going by the date alone,\nsince an app may date an unchanged file again.\n- **A pruned conversation keeps its row and counters**, and still counts\nin the number of conversations. *Set aside*: deleting the row, after\nwhich the app sends the whole conversation again.\n- **The age of a conversation is its last chunk, the age of a thread its\nlast comment**. *Set aside*: their creation date, which deletes what is\nstill in use.\n- **The deletion runs after the answer, and each hour takes up what a\nstop left**. *Set aside*: deleting inside the request, which a large\ndeletion outlasts.\n- **A lock per content hash between a document's save and the erasure of\nits blob**. *Set aside*: none, so a save could name a blob being erased.\n\n**What is sent and stored**\n\n- **Six Postgres migrations (0021 to 0026) and one SQLite (0059)**, one\nper table or column added. *Set aside*: a single one, harder to read and\nto review.\n- **`pruned_through` tells what a policy deleted from what its author\ndeleted**, and is never sent to the apps. *Set aside*: `deleted_at`\nalone, which cannot tell them apart.\n- **Two permissions, `insights:read` and `storage:manage`, for owners\nand admins**; a member only learns that the storage runs out, and since\nwhen. *Set aside*: one permission, or figures for everyone.\n- **A device also says that it does *not* share its load** (ADR-0191).\n*Set aside*: deducing it from the absence of rows, which accuses a\nmember whose device is off.\n- **An app sends how many steps a flow has** (ADR-0192). *Set aside*:\nthe server reading the flow, which it does not hold.\n- **Load history is a sixth kind, and Load a seventh tab**, neither in\nthe mockups. *Set aside*: six of each, which leaves out the issue's\ncomment and makes the total wrong.\n- **Commits show without their branch**. *Set aside*: adding it, since\nthe server only receives the hash.\n- **`POST /storage/policy`**, not `PUT`. *Set aside*: `PUT`, which the\ncontract's access guard does not accept.\n\n**How it is built**\n\n- **Each module registers its kinds with `storage`, which imports none\nof them**. *Set aside*: `storage` importing them, a cycle.\n- **`insights` owns no table and reads through the other modules'\nservices**. *Set aside*: reading their tables, which erases the\nboundaries.\n- **The alert travels as a number in the sync's pull, without polling**;\nthe Storage tab reads again when it moves. *Set aside*: a 10-second\nrefresh, which ADR-0034 and ADR-0095 forbid.\n- **An hourly timer of our own**. *Set aside*: `@nestjs/schedule`, a\nlibrary for one timer.\n- **SVG charts of our own**. *Set aside*: a chart library, heavy for two\nshapes.\n- **One procedure per tab**. *Set aside*: a single one, as slow as its\nslowest tab.\n- **The words of an alert live in `packages/sdk`, injected into the\ncore**. *Set aside*: one copy for the page and one for the notification.\n\n**What the user sees**\n\n- **The short banner shows to every member, owners and admins\nincluded**, on every screen, Settings too; only Insights shows its\nreaders the detailed one instead, as mockup 103-1 does. *Set aside*:\nmembers only; the issue says \"every member\".\n- **The disk alert is on by default, `VERDIKT_DISK_ALERT=off` turns it\noff**. *Set aside*: always on, useless on a machine whose disk is\nshared.\n- **One notification per alert, in every connected organization, with a\ntoggle on by default**. *Set aside*: one at each launch while it stays\nopen.\n- **Skills and flow uses count organization and repo levels only; a flow\nrun is counted at its first step**. *Set aside*: counting each session,\nwhich since ADR-0175 counts one run per step.\n- **Figures read as stored**: compressed conversation sizes, whole UTC\ndays, weekly bars over a year. *Set aside*: raw sizes and local days,\nwhich the disk and two members would contradict.\n- **Load leaves out every task and repo the organization does not\nhold**. *Set aside*: showing them, which would reveal personal work.\n- **The lists stop at 200 frictions and 50 documents, tasks or\ncommits**. *Set aside*: pages, not needed at today's sizes.\n- **Over a limit of 80%, the setting's bar turns orange; in Storage,\nRepo and Member are disabled with a tooltip**. *Set aside*: hiding them,\nwhich moves the filters from tab to tab.\n- **Where the mockups and the app differ, the app wins**: short dates,\n\"organization\", one-letter avatars, \"(#96)\" left out. *Set aside*:\ncopying the mockups to the letter.\n\n## Left for later\n\n- Which kinds of documents the server accepts has no admin screen here,\nthough open PR #290 leaves it to #103:\n`apps/web/src/features/insights/components/storage-policies.tsx`. *Why\nnot now*: #290 is not on `main`.\n- SQLite migration 0059 and the 0059 of #290 collide:\n`packages/db/src/sqlite/migrations/0059-create-notified-storage-alert.ts`.\n*Why not now*: whichever merges second renumbers.\n- Blobs of overwritten contents, and of documents their author deleted,\nare still never erased:\n`apps/server/src/sync/services/document-blobs.service.ts`. *Why not\nnow*: already so before this change.\n- Each hourly prune asks the blob store about every pruned content no\nlive document uses, a list that only grows:\n`apps/server/src/sync/services/document-blobs.service.ts`. *Why not\nnow*: cheap on disk; to watch on S3 (#116).\n- \"Delete and apply\" has the pale destructive style of the shared\n`ConfirmDialog`, where mockup 103-7 shows solid red:\n`apps/web/src/features/insights/components/policy-confirmation.tsx`.\n*Why not now*: the change would reach every confirmation.\n- Re-uploading the content of a deleted document: the upload takes no\nlock, so a sweep within seconds can erase the blob and the row is\nrefused `BLOB_NOT_FOUND`:\n`apps/server/src/sync/services/document-blobs.service.ts`. *Why not\nnow*: a window of seconds.\n- The alert is stored, then the Storage number moves apart, with no\nretry: `apps/server/src/storage/storage-alert.service.ts`. *Why not\nnow*: the app also reads the status at each check of its server.\n- The hourly cleanup visits every emptied copy forever:\n`apps/server/src/conversations/conversation-pruning.service.ts`. *Why\nnot now*: a performance point, nothing wrong comes out.\n- The first deletion ranks everything again at each batch, and each\nchunk at the limit counts the total again:\n`apps/server/src/storage/database/leaving-rows.repository.ts`,\n`apps/server/src/sync/database/sync-prune.repository.ts`,\n`apps/server/src/conversations/conversation-pruning.service.ts`. *Why\nnot now*: the same.\n- The flow figures read past uses without a date bound, and the Load tab\nscans `member_load_hour` about six times without an index for it:\n`apps/server/src/skill-uses/database/skill-use-figures.repository.ts`,\n`apps/server/src/load/database/load-figures.repository.ts`. *Why not\nnow*: the same.\n- A start waits for a full measure of the storage:\n`apps/server/src/storage/storage-tick.service.ts`. *Why not now*: the\nsame.\n- The core `insights` module mostly forwards, and three services\nregister their kind the same way: `packages/core/src/modules/insights/`,\n`stored-frictions.service.ts`, `stored-skill-uses.service.ts`,\n`stored-load.service.ts`. *Why not now*: the shape the repo's lint asks\nfor; a judgement call.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] Every hard finding of the code review is fixed, and the fixes were\nreviewed twice; the last small round (renames, glossary wording, the two\nbanners) was only checked by the tests.\n- [x] The docs this change makes wrong are updated: glossaries,\n`GLOSSARY-MAP.md`, ADR-0190 to 0192, `docs/self-hosting.md`,\n`docs/load-history.md`.\n- [ ] The native macOS notification, seen outside the app: not checked.\n- [ ] The full e2e suite: not run, only the suites the diff reaches.\n- [ ] The packaged app: not checked.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-12T19:38:59+01:00",
+          "tree_id": "373336dee3a34405354939211b14604436014550",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/39c48c21ab0089820a945baefe077bdcefb95630"
+        },
+        "date": 1797102137754,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 22495,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 309813,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 25.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 1009.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 589.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 19,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 156,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 61,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 763.7000000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 56,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.97954199999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3348.8717500000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 62,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 577.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 392.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 400.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 54.67170799999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 6.806,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.22320799999999963,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.7170839999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.2874999999999943,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3743329999999787,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.193291000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2705839999999853,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.6917920000000208,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.2449590000000228,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.9398339999999905,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 4.3152919999999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.0845830000000092,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.536500000000018,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.3957910000000027,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.9540409999999895,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 4.168000000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.47620800000001395,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.29162500000001046,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 59.714875000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 130.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 101,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 432.6000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 193.79999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 55.5999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 76.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 106.20000000018626,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 16,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 128,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 267.0999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 2.1610000000000062,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 297.736328125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 3.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 13.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 56.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 51,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 404,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 796,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 489.7873910000003,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
