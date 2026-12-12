@@ -55,6 +55,10 @@ export class InMemoryBlobStoreAdapter implements BlobStorePort {
     this.#capacity = capacity;
   }
 
+  public async *list(): AsyncIterable<string> {
+    yield* await Promise.resolve(this.keys());
+  }
+
   public refuseWrites(): void {
     this.#writable = false;
   }

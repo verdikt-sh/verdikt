@@ -3,10 +3,13 @@ import type { INestApplicationContext } from "@nestjs/common";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { createCli } from "~/app.factory";
+import {
+  BlobStoreAddresses,
+  COPY_BLOBS_USAGE,
+  CopyBlobsCli,
+} from "~/blob-store/copy-blobs-cli";
 
-const COMMANDS = ["first-admin-link"] as const;
-
-const USAGE = `Usage: node dist/cli.js ${COMMANDS.join(" | ")}`;
+const USAGE = `Usage: node dist/cli.js first-admin-link\n       node dist/cli.js ${COPY_BLOBS_USAGE}`;
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -49,15 +52,27 @@ async function firstAdminLink(): Promise<number> {
   return code;
 }
 
-async function run(command: string | null): Promise<number> {
+async function run([command, ...args]: string[]): Promise<number> {
   if (command === "first-admin-link") {
     return firstAdminLink();
+  }
+  if (command === "copy-blobs") {
+    const addresses = new BlobStoreAddresses();
+    return new CopyBlobsCli({
+      open: (address) => addresses.open(address),
+      out: (text) => {
+        process.stdout.write(text);
+      },
+      err: (text) => {
+        process.stderr.write(text);
+      },
+    }).run(args);
   }
   process.stderr.write(`${USAGE}\n`);
   return 1;
 }
 
-run(process.argv[2] ?? null).then(
+run(process.argv.slice(2)).then(
   (code) => {
     process.exitCode = code;
   },

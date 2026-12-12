@@ -9,6 +9,14 @@ const KEY = "0195f0c4-5b7a-7000-8000-000000000001/ab/abcdef";
 
 const BYTES = new TextEncoder().encode("# Plan\n");
 
+async function keysOf(store: BlobStorePort): Promise<string[]> {
+  const keys: string[] = [];
+  for await (const key of store.list()) {
+    keys.push(key);
+  }
+  return keys;
+}
+
 interface StoreUnderTest {
   store: BlobStorePort;
   unwritable: () => Promise<BlobStorePort>;
@@ -98,6 +106,27 @@ export function describeBlobStore({
 
       expect(capacity).toEqual(limits);
       expect(capacity?.free ?? 0).toBeLessThanOrEqual(capacity?.total ?? 0);
+    });
+
+    it("lists the key of every blob it keeps, and nothing it left while checking it can write", async () => {
+      const { store } = underTest;
+      const chunk =
+        "conversations/0195f0c4-5b7a-7000-8000-000000000001/a-copy/0_abcdef";
+
+      await store.ensureWritable();
+      await store.put({ key: KEY, bytes: BYTES });
+      await store.put({ key: chunk, bytes: BYTES });
+
+      await expect(keysOf(store)).resolves.toEqual(
+        expect.arrayContaining([KEY, chunk]),
+      );
+      await expect(keysOf(store)).resolves.toHaveLength(2);
+    });
+
+    it("lists nothing while it keeps nothing", async () => {
+      await underTest.store.ensureWritable();
+
+      await expect(keysOf(underTest.store)).resolves.toEqual([]);
     });
 
     it("says it can write, and fails when it cannot", async () => {

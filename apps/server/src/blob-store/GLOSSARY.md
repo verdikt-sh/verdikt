@@ -2,7 +2,7 @@
 
 Capability: keeps bytes under a name for the other contexts of the server.
 
-They reach it through `BlobStoreService` only. `BlobStoreModule` picks the place from `VERDIKT_BLOB_STORE`, the server's disk or a Google Cloud Storage bucket (ADR-0199), and `StartupService` checks through `BlobStoreService.ensureWritable` that it can be written before the server becomes ready.
+They reach it through `BlobStoreService` only. `BlobStoreModule` picks the place from `VERDIKT_BLOB_STORE`, the server's disk or a Google Cloud Storage bucket (ADR-0199), and `StartupService` checks through `BlobStoreService.ensureWritable` that it can be written before the server becomes ready. The `copy-blobs` command of the CLI makes a blob copy between two blob stores, without the database.
 
 ## Language
 
@@ -17,3 +17,7 @@ _Avoid_: storage, file store
 **Blob key**:
 The name under which the blob store keeps a blob, so that no organization reads another's.
 _Avoid_: path, blob id
+
+**Blob copy**:
+The copy of every blob of one blob store into another, each under the same blob key.
+_Avoid_: migration, sync

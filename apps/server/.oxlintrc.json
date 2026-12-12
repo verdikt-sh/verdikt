@@ -110,6 +110,7 @@
       "files": [
         "src/main.ts",
         "scripts/**",
+        "test/**",
         "**/*.spec.ts",
         "**/*.e2e-spec.ts",
         "**/*.integration-spec.ts"
