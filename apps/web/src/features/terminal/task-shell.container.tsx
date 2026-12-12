@@ -15,7 +15,7 @@ import {
 } from "~/features/terminal/stores/terminal";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { useOpenPath } from "~/hooks/use-open-path";
-import { attachHostTerminal, openHostTerminal } from "~/lib/host";
+import { openHostTerminal } from "~/lib/host";
 
 const FIRST_GRID: TerminalSize = { cols: 80, rows: 24 };
 
@@ -38,10 +38,6 @@ export function TaskShellContainer() {
   const actions = useTerminalActions();
   const hostStatus = useHostConnectionStatus();
   const paths = useOpenPath(taskId);
-
-  useEffect(() => {
-    void actions.restore(attachHostTerminal);
-  }, [actions]);
 
   useEffect(() => {
     if (!restoring) {

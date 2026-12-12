@@ -1,9 +1,10 @@
 import { ORPCError } from "@orpc/client";
 import type { FlowRunChange } from "@repo/sdk";
-import type { TerminalHandle } from "@repo/sdk/terminal-channel";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+
+import { fakeTerminalHandle } from "~/__tests__/fake-terminal-handle";
 
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
 
@@ -38,26 +39,11 @@ vi.mock("~/lib/host", async () => {
   );
 });
 
-function fakeHandle(terminalId: string): TerminalHandle {
-  return {
-    terminalId,
-    input: vi.fn(),
-    acknowledge: vi.fn(),
-    setVisible: vi.fn(),
-    resize: vi.fn(async () => undefined),
-    onOutput: () => () => undefined,
-    onSnapshot: () => () => undefined,
-    onExit: () => () => undefined,
-    onLost: () => () => undefined,
-    close: async () => undefined,
-  };
-}
-
 beforeEach(() => {
   sessionStorage.clear();
   vi.resetModules();
   host.open.mockReset();
-  host.open.mockResolvedValue(fakeHandle("t1"));
+  host.open.mockResolvedValue(fakeTerminalHandle("t1"));
   host.changes = [];
   host.drained = false;
 });

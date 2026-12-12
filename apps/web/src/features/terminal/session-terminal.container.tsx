@@ -27,7 +27,6 @@ import {
   readSessionWaking,
   useSessionWaking,
 } from "~/hooks/use-session-waking";
-import { attachHostTerminal } from "~/lib/host";
 
 const LABEL = "Session";
 
@@ -52,10 +51,6 @@ export function SessionTerminalContainer() {
   const waking = useSessionWaking(sessionId);
   const agentLaunchBlock = useAgentLaunchBlock();
   const seenOff = useRef(false);
-
-  useEffect(() => {
-    void actions.restore(attachHostTerminal);
-  }, [actions]);
 
   useEffect(() => {
     if (state === "off") {
