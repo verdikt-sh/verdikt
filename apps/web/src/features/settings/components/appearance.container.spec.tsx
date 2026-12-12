@@ -1,5 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitForElementToBeRemoved,
+} from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
@@ -67,6 +72,9 @@ it("says a refused theme was not saved, puts the theme back, and saves it again 
     expect(host.set).toHaveBeenCalledTimes(2);
   });
   expect(host.set).toHaveBeenLastCalledWith({ name: "theme", value: "dark" });
+  await waitForElementToBeRemoved(() =>
+    screen.queryByText("Couldn't save your change"),
+  );
 });
 
 it("says nothing when the theme is saved", async () => {
