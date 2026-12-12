@@ -1,9 +1,16 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
 import type { loadMachineSchema } from "@repo/server-contract/load.contract";
+import { sql } from "kysely";
 import { z } from "zod";
 
 import { LOAD_DB, type LoadDb } from "~/load/database/load.tables";
+import {
+  deleteLeavingRows,
+  type RowPrune,
+  sizeOfLeavingRows,
+  type StoredSize,
+} from "~/storage/storage.service";
 
 type LoadMachine = z.infer<typeof loadMachineSchema>;
 
@@ -77,5 +84,30 @@ export class MemberLoadHourRepository {
       )
       .executeTakeFirst();
     return Number(inserted.numInsertedOrUpdatedRows ?? 0n);
+  }
+
+  public async stored(): Promise<StoredSize> {
+    const { bytes, count } = await this.db
+      .selectFrom("member_load_hour")
+      .select((eb) => [
+        sql<string | null>`sum(pg_column_size(member_load_hour.*))`.as("bytes"),
+        eb.fn.countAll<string>().as("count"),
+      ])
+      .executeTakeFirstOrThrow();
+    return { bytes: Number(bytes), count: Number(count) };
+  }
+
+  public leaving(prune: RowPrune): Promise<StoredSize> {
+    return sizeOfLeavingRows(this.db, {
+      rows: { table: "member_load_hour", date: "hour", organizationId: null },
+      ...prune,
+    });
+  }
+
+  public deleteLeaving(prune: RowPrune): Promise<void> {
+    return deleteLeavingRows(this.db, {
+      rows: { table: "member_load_hour", date: "hour", organizationId: null },
+      ...prune,
+    });
   }
 }

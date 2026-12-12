@@ -10,6 +10,7 @@ import { EXCEPTION_CODES as CORE_EXCEPTION_CODES } from "@repo/core/libs/excepti
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { InsightsService } from "@repo/core/modules/insights/insights.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
@@ -61,6 +62,7 @@ describe("archiving a task over the host router", () => {
       documents: app.get(DocumentService),
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
+      insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
     });

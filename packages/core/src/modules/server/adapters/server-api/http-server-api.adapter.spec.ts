@@ -153,6 +153,30 @@ describe("HttpServerApiAdapter on the wire", () => {
     });
   });
 
+  it("pulls from a server too old to number its storage alerts", async () => {
+    answer = json(200, {
+      changes: [],
+      cursor: 4,
+      reached: 4,
+      more: false,
+      directory: null,
+    });
+
+    await expect(
+      api.pullChanges({ origin, token: TOKEN }, { after: 0, limit: 10 }),
+    ).resolves.toEqual({
+      ok: true,
+      value: {
+        changes: [],
+        cursor: 4,
+        reached: 4,
+        more: false,
+        directory: null,
+        storage: null,
+      },
+    });
+  });
+
   it("takes the organisation plugin repository the server publishes", async () => {
     answer = json(200, {
       ...ACCOUNT,

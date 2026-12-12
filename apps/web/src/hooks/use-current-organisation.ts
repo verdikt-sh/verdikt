@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 
 import { useShowOrganisation } from "~/api/server.mutations";
 import { useServer } from "~/api/server.queries";
@@ -36,11 +36,23 @@ export function useCurrentOrganisation(): CurrentOrganisation {
   const shown = useShownSpace();
   const showSpace = useShowSpace();
   const navigate = useNavigate();
+  const router = useRouter();
   return {
     ...shown,
     showSpace,
     switchTo: async (space) => {
       showSpace(space);
+      if (space !== null && router.state.location.pathname === "/insights") {
+        await navigate({
+          to: "/insights",
+          search: (search) => ({
+            ...search,
+            repo: undefined,
+            member: undefined,
+          }),
+        });
+        return;
+      }
       await navigate({ to: "/" });
     },
   };

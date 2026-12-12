@@ -951,6 +951,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
             reached: 2,
             more: true,
             directory: 0,
+            storage: null,
           },
         });
         expect(rest).toMatchObject({
@@ -960,6 +961,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
             cursor: 2,
             more: false,
             directory: 0,
+            storage: null,
           },
         });
         expect(none).toEqual({
@@ -970,6 +972,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
             reached: 2,
             more: false,
             directory: 0,
+            storage: null,
           },
         });
       });

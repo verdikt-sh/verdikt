@@ -35,6 +35,12 @@ const KIND_ROWS = [
     title: "Someone comments",
     description: "On one of your documents, or in a thread you wrote in.",
   },
+  {
+    name: "notifyStorage",
+    kind: "storage",
+    title: "An organization runs out of storage",
+    description: "One you own or administer, when it nears a limit.",
+  },
 ] as const;
 
 type SystemCopy = {

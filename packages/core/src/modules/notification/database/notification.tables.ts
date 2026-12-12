@@ -3,4 +3,6 @@ import type { Kysely } from "kysely";
 
 export const NOTIFICATION_DB = Symbol("NOTIFICATION_DB");
 
-export type NotificationDb = Kysely<ModuleTables<"notified_comment_cursor">>;
+export type NotificationDb = Kysely<
+  ModuleTables<"notified_comment_cursor" | "notified_storage_alert">
+>;

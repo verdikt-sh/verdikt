@@ -24,9 +24,13 @@ import {
   commentThreadResolve,
   commentThreadSave,
   contentHashOf,
+  dated,
   documentSave,
   numbered,
+  setKeep,
   taskSave,
+  type UnnumberedMutation,
+  uploadDocument,
 } from "./sync-fixtures";
 
 async function startServer(): Promise<{
@@ -138,6 +142,35 @@ describe("a pushed mutation, written once and numbered", () => {
     }
     await container?.stop();
   });
+
+  async function statusesOf(
+    mutations: UnnumberedMutation[],
+    client = owner,
+  ): Promise<unknown[]> {
+    const { results } = await client.sync.push({
+      clientId: randomUUIDv7(),
+      mutations: numbered(mutations),
+    });
+    return results.map(({ status, code }) => code ?? status);
+  }
+
+  async function pulledRow(id: string): Promise<Record<string, unknown>> {
+    const { changes } = await alex.client.sync.pull({ after: 0, limit: 500 });
+    return { ...changes.find(({ row }) => row.id === id)?.row };
+  }
+
+  async function emptied(kind: "documents" | "comments"): Promise<void> {
+    await setKeep(owner, { kind, keep: false });
+    await vi.waitFor(async () => {
+      const { kinds } = await owner.storage.read({ period: "30d" });
+      expect(kinds.find((stored) => stored.kind === kind)?.policy.keep).toBe(
+        false,
+      );
+      await expect(
+        sync.livingOf(kind === "documents" ? "document" : "comment_thread"),
+      ).resolves.toEqual([]);
+    });
+  }
 
   it("gives the organization an id of its own", () => {
     expect(organizationId).toMatch(UUID);
@@ -848,6 +881,135 @@ describe("a pushed mutation, written once and numbered", () => {
       ).resolves.toBeOneOf([413, "closed"]);
     },
   );
+
+  describe("what a policy of the organization deletes", () => {
+    const REWRITTEN = "2026-11-20T10:00:00.000Z";
+    let taskId: string;
+
+    async function isStored(content: string): Promise<boolean> {
+      const [result] = await statusesOf([
+        documentSave({ id: randomUUIDv7(), taskId, content }),
+      ]);
+      return result === "applied";
+    }
+
+    beforeAll(async () => {
+      taskId = randomUUIDv7();
+      await statusesOf([taskSave(taskId)]);
+    });
+
+    it("stays deleted when a device sends the same document again, its date rewritten or not, and its content is erased again", async () => {
+      const content = `# Same ${randomUUIDv7()}`;
+      const save = documentSave({ id: randomUUIDv7(), taskId, content });
+      await uploadDocument(owner, content);
+      await statusesOf([save]);
+      await emptied("documents");
+      await setKeep(owner, { kind: "documents", keep: true });
+
+      for (const again of [save, dated(save, REWRITTEN)]) {
+        await uploadDocument(owner, content);
+        await expect(statusesOf([again])).resolves.toEqual(["applied"]);
+        await expect(pulledRow(String(save.args.id))).resolves.toMatchObject({
+          deletedAt: expect.any(String),
+        });
+      }
+      const { updatedAt } = await pulledRow(String(save.args.id));
+      expect(updatedAt).not.toBe(REWRITTEN);
+
+      await expect(isStored(content)).resolves.toBe(false);
+    });
+
+    it("comes back when its author writes a new content", async () => {
+      const id = randomUUIDv7();
+      const first = `# First ${randomUUIDv7()}`;
+      const next = `# Next ${randomUUIDv7()}`;
+      await uploadDocument(owner, first);
+      await statusesOf([documentSave({ id, taskId, content: first })]);
+      await emptied("documents");
+      await setKeep(owner, { kind: "documents", keep: true });
+      await uploadDocument(owner, next);
+
+      const save = dated(
+        documentSave({ id, taskId, content: next }),
+        REWRITTEN,
+      );
+      await expect(statusesOf([save])).resolves.toEqual(["applied"]);
+
+      await expect(pulledRow(id)).resolves.toMatchObject({
+        deletedAt: null,
+        contentHash: contentHashOf(next),
+        updatedAt: REWRITTEN,
+      });
+      await statusesOf([dated(save, "2026-11-21T10:00:00.000Z")]);
+      await expect(pulledRow(id)).resolves.toMatchObject({ deletedAt: null });
+    });
+
+    it("takes what is done to a deleted thread, and keeps it deleted: a comment, the thread again, a resolve", async () => {
+      const [threadId, first, reply] = [
+        randomUUIDv7(),
+        randomUUIDv7(),
+        randomUUIDv7(),
+      ];
+      const thread = commentThreadSave(threadId, taskId);
+      await statusesOf([thread, commentSave(first, threadId)]);
+      await emptied("comments");
+      await setKeep(owner, { kind: "comments", keep: true });
+
+      await expect(
+        statusesOf([dated(thread, REWRITTEN), commentSave(first, threadId)]),
+      ).resolves.toEqual(["applied", "applied"]);
+      await expect(
+        statusesOf(
+          [
+            commentSave(reply, threadId),
+            commentThreadResolve(threadId, REWRITTEN),
+          ],
+          alex.client,
+        ),
+      ).resolves.toEqual(["applied", "applied"]);
+
+      for (const id of [first, reply]) {
+        await expect(pulledRow(id)).resolves.toMatchObject({
+          body: "",
+          deletedAt: expect.any(String),
+        });
+      }
+      const seen = await pulledRow(threadId);
+      expect(seen).toMatchObject({ deletedAt: expect.any(String) });
+      expect(seen).not.toMatchObject({ updatedAt: REWRITTEN });
+      expect(seen).not.toMatchObject({ anchor: { exact: "The plan" } });
+    });
+
+    it("takes every document and comment while the organization keeps none, and keeps none", async () => {
+      await emptied("documents");
+      await emptied("comments");
+      const content = `# Kept nowhere ${randomUUIDv7()}`;
+      const [documentId, threadId, commentId] = [
+        randomUUIDv7(),
+        randomUUIDv7(),
+        randomUUIDv7(),
+      ];
+      await uploadDocument(owner, content);
+
+      await expect(
+        statusesOf([
+          documentSave({ id: documentId, taskId, content }),
+          commentThreadSave(threadId, taskId),
+          commentSave(commentId, threadId),
+        ]),
+      ).resolves.toEqual(["applied", "applied", "applied"]);
+
+      for (const id of [documentId, threadId, commentId]) {
+        await expect(pulledRow(id)).resolves.toMatchObject({
+          deletedAt: expect.any(String),
+        });
+      }
+      await expect(pulledRow(commentId)).resolves.toMatchObject({ body: "" });
+      await setKeep(owner, { kind: "documents", keep: true });
+      await setKeep(owner, { kind: "comments", keep: true });
+      await expect(isStored(content)).resolves.toBe(false);
+    });
+  });
 
   it("refuses a push without a session", async () => {
     await expect(

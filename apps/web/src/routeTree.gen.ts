@@ -16,6 +16,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppArchivedRouteImport } from './routes/_app/archived'
+import { Route as AppInsightsRouteImport } from './routes/_app/insights'
 import { Route as AppNewTaskRouteImport } from './routes/_app/new-task'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsAgentsRouteImport } from './routes/settings/agents'
@@ -86,6 +87,11 @@ const AppArchivedRoute = AppArchivedRouteImport.update({
   path: '/archived',
   getParentRoute: () => AppRoute,
 } as any).lazy(() => import('./routes/_app/archived.lazy').then((d) => d.Route))
+const AppInsightsRoute = AppInsightsRouteImport.update({
+  id: '/insights',
+  path: '/insights',
+  getParentRoute: () => AppRoute,
+} as any).lazy(() => import('./routes/_app/insights.lazy').then((d) => d.Route))
 const AppNewTaskRoute = AppNewTaskRouteImport.update({
   id: '/new-task',
   path: '/new-task',
@@ -237,6 +243,7 @@ export interface FileRoutesByFullPath {
   '/join': typeof JoinLazyRoute
   '/$': typeof AppSplatRoute
   '/archived': typeof AppArchivedRoute
+  '/insights': typeof AppInsightsRoute
   '/new-task': typeof AppNewTaskRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/editor': typeof SettingsEditorRoute
@@ -263,6 +270,7 @@ export interface FileRoutesByTo {
   '/join': typeof JoinLazyRoute
   '/$': typeof AppSplatRoute
   '/archived': typeof AppArchivedRoute
+  '/insights': typeof AppInsightsRoute
   '/new-task': typeof AppNewTaskRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/editor': typeof SettingsEditorRoute
@@ -293,6 +301,7 @@ export interface FileRoutesById {
   '/join': typeof JoinLazyRoute
   '/_app/$': typeof AppSplatRoute
   '/_app/archived': typeof AppArchivedRoute
+  '/_app/insights': typeof AppInsightsRoute
   '/_app/new-task': typeof AppNewTaskRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/editor': typeof SettingsEditorRoute
@@ -324,6 +333,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/$'
     | '/archived'
+    | '/insights'
     | '/new-task'
     | '/settings/agents'
     | '/settings/editor'
@@ -350,6 +360,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/$'
     | '/archived'
+    | '/insights'
     | '/new-task'
     | '/settings/agents'
     | '/settings/editor'
@@ -379,6 +390,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/_app/$'
     | '/_app/archived'
+    | '/_app/insights'
     | '/_app/new-task'
     | '/settings/agents'
     | '/settings/editor'
@@ -458,6 +470,13 @@ declare module '@tanstack/react-router' {
       path: '/archived'
       fullPath: '/archived'
       preLoaderRoute: typeof AppArchivedRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/insights': {
+      id: '/_app/insights'
+      path: '/insights'
+      fullPath: '/insights'
+      preLoaderRoute: typeof AppInsightsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/new-task': {
@@ -606,6 +625,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppArchivedRoute: typeof AppArchivedRoute
+  AppInsightsRoute: typeof AppInsightsRoute
   AppNewTaskRoute: typeof AppNewTaskRoute
   AppIndexRoute: typeof AppIndexRoute
   AppFlowsFlowIdRoute: typeof AppFlowsFlowIdRoute
@@ -621,6 +641,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppArchivedRoute: AppArchivedRoute,
+  AppInsightsRoute: AppInsightsRoute,
   AppNewTaskRoute: AppNewTaskRoute,
   AppIndexRoute: AppIndexRoute,
   AppFlowsFlowIdRoute: AppFlowsFlowIdRoute,

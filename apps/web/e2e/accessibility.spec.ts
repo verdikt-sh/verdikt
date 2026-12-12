@@ -15,6 +15,7 @@ type Screen = {
 const SCREENS: Screen[] = [
   { name: "no host", path: "/", desktop: false, ready: "No host connected" },
   { name: "loading", path: "/", desktop: true, ready: "Loading" },
+  { name: "insights", path: "/insights", desktop: true, ready: "Loading" },
   {
     name: "not found",
     path: "/missing",

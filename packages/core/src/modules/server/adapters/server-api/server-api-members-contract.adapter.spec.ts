@@ -190,6 +190,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
           reached: 3,
           more: false,
           directory: 0,
+          storage: null,
         },
       });
     });

@@ -13,7 +13,11 @@ export function toAppendSkillUsesCommand(
 ): AppendSkillUsesCommand {
   return new AppendSkillUsesCommand({
     memberId: viewer.memberId,
-    uses: input.uses.map((use) => ({ ...use, at: new Date(use.at) })),
+    uses: input.uses.map((use) => ({
+      ...use,
+      at: new Date(use.at),
+      flowSteps: use.flowSteps ?? null,
+    })),
   });
 }
 

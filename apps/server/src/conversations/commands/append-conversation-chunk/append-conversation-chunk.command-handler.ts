@@ -1,11 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { AppendConversationChunkCommand } from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.command";
 import type { AppendConversationChunkResponseDto } from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.response.dto";
+import {
+  type ArrivedChunk,
+  ConversationPruningService,
+} from "~/conversations/conversation-pruning.service";
 import {
   ConversationCopyRepository,
   type LockedCopy,
@@ -20,9 +24,15 @@ import {
 } from "~/conversations/domain/conversation-copy/conversation-copy.exceptions";
 import { ChunkDomainService } from "~/conversations/domain/services/chunk/chunk.domain-service";
 import {
+  type BlobInput,
   BLOB_STORE_PORT,
   type BlobStorePort,
 } from "~/documents/adapters/blob-store/blob-store.port";
+import { StorageService } from "~/storage/storage.service";
+
+function isOutOfSpace(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOSPC";
+}
 
 @CommandHandler(AppendConversationChunkCommand)
 @Injectable()
@@ -32,8 +42,13 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
     private readonly copies: ConversationCopyRepository,
     private readonly chunks: ChunkDomainService,
     private readonly accounts: AccountsService,
-    private readonly config: CoreConfigService,
     private readonly clock: ClockService,
+    @Inject(StorageService)
+    private readonly storage: Pick<StorageService, "policyOf">,
+    @Inject(ConversationPruningService)
+    private readonly pruning: Pick<ConversationPruningService, "makeRoom">,
+    @Inject(LoggingService)
+    private readonly logger: Pick<LoggingService, "warn">,
   ) {}
 
   public async execute({
@@ -59,16 +74,16 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
       hash: props.hash,
       at: this.clock.now(),
     };
-    await this.copies.withCopy(props.copyId, async (copy) => {
+    const policy = await this.storage.policyOf("conversations");
+    const isStored = await this.copies.withCopy(props.copyId, async (copy) => {
       if ((await this.admit(copy, chunk)) === "already") {
-        return;
+        return false;
       }
-      const kept = await copy.keptBytes(chunk.organizationId);
-      const cap = this.config.getConversationsMaxBytes();
-      if (!this.chunks.hasRoom({ kept, storedSize: chunk.storedSize, cap })) {
-        throw new ConversationStoreFullException();
+      if (!policy.keep) {
+        await copy.skipChunk(chunk);
+        return false;
       }
-      await this.blobs.put({
+      await this.write({
         key: chunkKeyOf({
           organizationId: chunk.organizationId,
           copyId: props.copyId,
@@ -78,8 +93,38 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
         bytes: props.gzipped,
       });
       await copy.addChunk(chunk);
+      return true;
     });
+    if (isStored) {
+      await this.makeRoom({
+        copyId: props.copyId,
+        storedSize: chunk.storedSize,
+        policy,
+      });
+    }
     return { stored: true };
+  }
+
+  private async write(blob: BlobInput): Promise<void> {
+    const disk = await this.blobs.capacity();
+    if (disk !== null && disk.free < blob.bytes.length) {
+      throw new ConversationStoreFullException();
+    }
+    try {
+      await this.blobs.put(blob);
+    } catch (error) {
+      throw isOutOfSpace(error) ? new ConversationStoreFullException() : error;
+    }
+  }
+
+  private async makeRoom(arrived: ArrivedChunk): Promise<void> {
+    try {
+      await this.pruning.makeRoom(arrived);
+    } catch (error) {
+      this.logger.warn("the oldest conversations could not be pruned", {
+        err: error,
+      });
+    }
   }
 
   private async admit(

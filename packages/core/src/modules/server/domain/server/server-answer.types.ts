@@ -48,3 +48,10 @@ export type FrictionsStored = { stored: number };
 export type PutFrictionsRefusal = "invalid";
 
 export type SentFrictions = FrictionsStored | PutFrictionsRefusal;
+
+export type ForbiddenRefusal = "forbidden";
+
+export type SetStoragePolicyRefusal =
+  | ForbiddenRefusal
+  | "confirmation-needed"
+  | "policy-changed";

@@ -46,6 +46,7 @@ export class BuiltServer {
         VERDIKT_PUBLIC_URL: `http://localhost:${options.port}`,
         VERDIKT_ORGANIZATION_NAME: ORGANIZATION_NAME,
         VERDIKT_BLOB_DIR: testBlobDir(),
+        VERDIKT_DISK_ALERT: "off",
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -118,6 +119,7 @@ export function runCli({
       VERDIKT_PUBLIC_URL: publicUrl,
       VERDIKT_ORGANIZATION_NAME: ORGANIZATION_NAME,
       VERDIKT_BLOB_DIR: testBlobDir(),
+      VERDIKT_DISK_ALERT: "off",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

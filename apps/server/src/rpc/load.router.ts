@@ -5,6 +5,7 @@ import { accessMiddleware, signedInMiddleware } from "~/rpc/access.middleware";
 import { exceptionMiddleware } from "~/rpc/exception.middleware";
 import {
   toLoadHoursStored,
+  toShareLoadCommand,
   toStoreLoadHoursCommand,
 } from "~/rpc/mappers/load.mapper";
 import type { ServerContext } from "~/rpc/server.context";
@@ -24,4 +25,12 @@ export const loadRouter = {
         ),
       ),
     ),
+  share: os.share
+    .use(signedInMiddleware)
+    .handler(async ({ context, input }) => {
+      await context.commandBus.execute(
+        toShareLoadCommand(input, context.viewer),
+      );
+      return {};
+    }),
 };

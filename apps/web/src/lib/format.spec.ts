@@ -1,11 +1,14 @@
 import { expect, it } from "vitest";
 
 import {
+  formatAverage,
   formatBytes,
   formatChange,
   formatCount,
   formatPercent,
+  formatPercentChange,
   formatSeconds,
+  formatStoredBytes,
 } from "~/lib/format";
 
 it("writes a count with its thousands separators", () => {
@@ -49,3 +52,28 @@ it.each([
     expect(formatBytes(bytes)).toBe(text);
   },
 );
+
+it.each([
+  [0, "0 kB"],
+  [1, "1 kB"],
+  [999_000, "999 kB"],
+  [999_001, "1 MB"],
+  [1_500_000, "2 MB"],
+  [999_499_999, "999 MB"],
+  [999_500_000, "1 GB"],
+  [1_024_000_000, "1 GB"],
+  [1_480_000_000_000, "1,480 GB"],
+])("writes %s stored bytes as %s", (bytes, written) => {
+  expect(formatStoredBytes(bytes)).toBe(written);
+});
+
+it("writes an average with one decimal at most", () => {
+  expect(formatAverage(2.1666)).toBe("2.2");
+  expect(formatAverage(3)).toBe("3");
+});
+
+it("signs a change of a figure as a whole percentage", () => {
+  expect(formatPercentChange(-0.316)).toBe("−32%");
+  expect(formatPercentChange(1.5)).toBe("+150%");
+  expect(formatPercentChange(0)).toBe("0%");
+});

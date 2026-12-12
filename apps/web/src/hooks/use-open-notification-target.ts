@@ -4,15 +4,18 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 
 import { useCommentViewActions } from "~/hooks/use-comment-view";
+import { connectionOf } from "~/hooks/use-current-connection";
 import { useCurrentOrganisation } from "~/hooks/use-current-organisation";
 import { serverQuery, taskListQuery } from "~/lib/host-queries";
 import type { Space } from "~/lib/in-space";
 import { cleared, PANEL_KEYS, type PanelSearch } from "~/lib/panel-search";
 import { awaitArrival, linkedPanel } from "~/lib/task-panels";
 
+type TaskNotificationTarget = Exclude<NotificationTarget, { kind: "storage" }>;
+
 function spaceOfTarget(
   queryClient: QueryClient,
-  target: NotificationTarget,
+  target: TaskNotificationTarget,
 ): Space | undefined {
   const server = queryClient.getQueryData<Server>(serverQuery().queryKey);
   const tasks = queryClient.getQueryData<TaskList>(taskListQuery().queryKey);
@@ -37,6 +40,18 @@ export function useOpenNotificationTarget(): (
   const { request } = useCommentViewActions();
   const { showSpace } = useCurrentOrganisation();
   return async (target) => {
+    if (target.kind === "storage") {
+      const server = await queryClient.query({
+        ...serverQuery(),
+        staleTime: Infinity,
+      });
+      if (connectionOf(server, target.orgId) === null) {
+        return;
+      }
+      showSpace(target.orgId);
+      await router.navigate({ to: "/insights", search: { tab: "storage" } });
+      return;
+    }
     const space = spaceOfTarget(queryClient, target);
     if (space !== undefined) {
       showSpace(space);

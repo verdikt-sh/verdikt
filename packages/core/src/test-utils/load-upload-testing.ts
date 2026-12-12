@@ -16,12 +16,15 @@ import {
   LOAD_TIMINGS,
 } from "@repo/core/modules/load/load.config";
 import { loadRepositories } from "@repo/core/modules/load/load.module";
+import { LoadSharerService } from "@repo/core/modules/load/services/load-sharer/load-sharer.service";
+import { LoadSharingService } from "@repo/core/modules/load/services/load-sharing/load-sharing.service";
 import { LoadUploadService } from "@repo/core/modules/load/services/load-upload/load-upload.service";
 import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import { FakeLoadShelf } from "@repo/core/modules/server/adapters/server-api/fake-load-shelf.fixture";
 import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import {
   type LoadHoursStored,
@@ -62,21 +65,40 @@ const SCRIPT: FakeServerScriptInput = {
 
 type LoadAnswer = ServerAnswer<LoadHoursStored>;
 
-export class LoadServer extends RecordingServer {
+class RecordingLoadShelf extends FakeLoadShelf {
   public readonly batches: LoadHourUpload[][] = [];
+  public readonly shared: boolean[] = [];
   public failing: LoadAnswer | null = null;
+  public sharingFails = false;
   public storedBeforeFailing = 0;
 
-  public override putLoadHours(
+  public override putHours(
     session: SessionKey,
     rows: readonly LoadHourUpload[],
   ): Promise<LoadAnswer> {
     this.batches.push([...rows]);
     return this.failing === null ||
       this.batches.length <= this.storedBeforeFailing
-      ? super.putLoadHours(session, rows)
+      ? super.putHours(session, rows)
       : Promise.resolve(this.failing);
   }
+
+  public override share(
+    session: SessionKey,
+    shares: boolean,
+  ): Promise<ServerAnswer<null>> {
+    if (this.sharingFails) {
+      return Promise.resolve({ ok: false, failure: "unreachable" });
+    }
+    this.shared.push(shares);
+    return super.share(session, shares);
+  }
+}
+
+class LoadServer extends RecordingServer {
+  public override readonly load = new RecordingLoadShelf((session) =>
+    this.member(session),
+  );
 }
 
 class StubRepos {
@@ -110,7 +132,9 @@ class LoadUploadTestingModule {
         { provide: TaskService, useValue: new StubTasks() },
         { provide: SystemService, useValue: new SystemService(system) },
         LoadUploadDomainService,
+        LoadSharerService,
         LoadUploadService,
+        LoadSharingService,
       ],
     };
   }
@@ -125,6 +149,7 @@ export interface LoadUploadBed {
   server: ServerService;
   preferences: PreferenceService;
   uploads: LoadUploadService;
+  sharing: LoadSharingService;
   connect: () => Promise<void>;
   orgId: () => string;
   check: () => Promise<void>;
@@ -187,6 +212,7 @@ export async function bootLoadUploads(
     server,
     preferences,
     uploads,
+    sharing: module.get(LoadSharingService),
     orgId: () => orgId,
     check: () => server.check(orgId),
     membership: () => server.membership(orgId),

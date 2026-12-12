@@ -41,6 +41,7 @@ function skillUse(overrides: Partial<SharedSkillUse> = {}): SharedSkillUse {
     flowLevel: "project",
     flowRun: randomUUIDv7(),
     flowStep: 2,
+    flowSteps: 4,
     repo: "verdikt",
     task: randomUUIDv7(),
     session: randomUUIDv7(),
@@ -51,7 +52,7 @@ function skillUse(overrides: Partial<SharedSkillUse> = {}): SharedSkillUse {
   };
 }
 
-describe("skill uses sent to the server by members, kept and read by no one", () => {
+describe("skill uses sent to the server by members, and kept", () => {
   let container: StartedPostgreSqlContainer;
   let db: Kysely<SkillUsesTables>;
   let app: NestExpressApplication;
@@ -94,6 +95,7 @@ describe("skill uses sent to the server by members, kept and read by no one", ()
       flowLevel: null,
       flowRun: null,
       flowStep: null,
+      flowSteps: null,
       repo: null,
       conversation: null,
       model: null,
@@ -131,6 +133,7 @@ describe("skill uses sent to the server by members, kept and read by no one", ()
         flow_level: use.flowLevel,
         flow_run: use.flowRun,
         flow_step: use.flowStep,
+        flow_steps: use.flowSteps,
         repo: use.repo,
         task_id: use.task,
         session_id: use.session,
@@ -141,6 +144,21 @@ describe("skill uses sent to the server by members, kept and read by no one", ()
         created: true,
       })),
     );
+  });
+
+  it("keeps a skill use of an app that does not say how many steps its flow has", async () => {
+    const { flowSteps: _, ...before } = skillUse();
+
+    await expect(
+      alex.client.skillUses.append({ uses: [before] }),
+    ).resolves.toEqual({ stored: 1 });
+    await expect(
+      db
+        .selectFrom("skill_use")
+        .select("flow_steps")
+        .where("id", "=", before.id)
+        .execute(),
+    ).resolves.toEqual([{ flow_steps: null }]);
   });
 
   it("stores nothing from an empty batch", async () => {

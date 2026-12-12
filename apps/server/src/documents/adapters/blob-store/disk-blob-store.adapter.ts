@@ -5,11 +5,16 @@ import {
   readFile,
   rename,
   rm,
+  statfs,
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import type { BlobInput, BlobStorePort } from "./blob-store.port";
+import type {
+  BlobInput,
+  BlobStoreCapacity,
+  BlobStorePort,
+} from "./blob-store.port";
 
 const SAFE_KEY = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/u;
 
@@ -70,6 +75,14 @@ export class DiskBlobStoreAdapter implements BlobStorePort {
     }
   }
 
+  public async delete(key: string): Promise<void> {
+    await rm(this.pathOf(key), { force: true });
+  }
+
+  public async deletePrefix(prefix: string): Promise<void> {
+    await rm(this.pathOf(prefix), { recursive: true, force: true });
+  }
+
   public async ensureWritable(): Promise<void> {
     const { root } = this.options;
     try {
@@ -83,6 +96,11 @@ export class DiskBlobStoreAdapter implements BlobStorePort {
         { cause: error },
       );
     }
+  }
+
+  public async capacity(): Promise<BlobStoreCapacity> {
+    const { blocks, bavail, bsize } = await statfs(this.options.root);
+    return { total: blocks * bsize, free: bavail * bsize };
   }
 
   private pathOf(key: string): string {

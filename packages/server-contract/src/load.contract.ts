@@ -54,12 +54,19 @@ export const loadHoursStoredSchema = z.object({
   stored: z.number().int().min(0),
 });
 
+export const loadSharingInputSchema = z.object({ shares: z.boolean() });
+
 export const loadContract = {
   putHours: serverProcedure
     .meta({ access: "member" })
     .route({ method: "POST", path: "/load/hours" })
     .input(loadHoursInputSchema)
     .output(loadHoursStoredSchema),
+  share: serverProcedure
+    .meta({ access: "member" })
+    .route({ method: "POST", path: "/load/sharing" })
+    .input(loadSharingInputSchema)
+    .output(z.object({})),
 };
 
 export type LoadHourRow = z.infer<typeof loadHourRowSchema>;
@@ -67,3 +74,5 @@ export type LoadHourRow = z.infer<typeof loadHourRowSchema>;
 export type LoadHoursInput = z.infer<typeof loadHoursInputSchema>;
 
 export type LoadHoursStored = z.infer<typeof loadHoursStoredSchema>;
+
+export type LoadSharingInput = z.infer<typeof loadSharingInputSchema>;

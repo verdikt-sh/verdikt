@@ -13,7 +13,11 @@ import {
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SHOWING_NORTHWIND, serverWith } from "~/__tests__/server-state";
+import {
+  NORTHWIND_ID,
+  SHOWING_NORTHWIND,
+  serverWith,
+} from "~/__tests__/server-state";
 import { useAppLink } from "~/hooks/use-app-link";
 
 const JOIN = {
@@ -342,6 +346,7 @@ describe("a notification's link", () => {
       target: {
         kind: "thread",
         taskId: ALANS,
+        orgId: NORTHWIND_ID,
         memberTask: true,
         path: PLAN,
         threadId: THREAD,

@@ -25,6 +25,8 @@ export const SERVER_ERROR_CODES = {
   CONVERSATIONS_TOO_LARGE: "CONVERSATIONS.TOO_LARGE",
   CONVERSATIONS_CONFLICT: "CONVERSATIONS.CONFLICT",
   CONVERSATIONS_STORE_FULL: "CONVERSATIONS.STORE_FULL",
+  STORAGE_CONFIRMATION_NEEDED: "STORAGE.CONFIRMATION_NEEDED",
+  STORAGE_POLICY_CHANGED: "STORAGE.POLICY_CHANGED",
   SKILL_USES_PERSONAL: "SKILL_USES.PERSONAL",
 } as const;
 
@@ -170,7 +172,7 @@ export const conversationChunkErrors = {
   },
   [SERVER_ERROR_CODES.CONVERSATIONS_STORE_FULL]: {
     status: 507,
-    message: "The server keeps no more conversations: its cap is reached.",
+    message: "The server keeps no more conversations: its disk is full.",
   },
 } as const;
 
@@ -178,6 +180,17 @@ export const skillUsesErrors = {
   [SERVER_ERROR_CODES.SKILL_USES_PERSONAL]: {
     status: 400,
     message: "A personal skill use never leaves its device.",
+  },
+} as const;
+
+export const storagePolicyErrors = {
+  [SERVER_ERROR_CODES.STORAGE_CONFIRMATION_NEEDED]: {
+    status: 409,
+    message: "This policy deletes what the server keeps: confirm it first.",
+  },
+  [SERVER_ERROR_CODES.STORAGE_POLICY_CHANGED]: {
+    status: 409,
+    message: "This policy changed since it was read: read it again.",
   },
 } as const;
 

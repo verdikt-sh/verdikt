@@ -68,6 +68,7 @@ function nothingAfter(window: PullWindow): Promise<PullResult> {
     reached: window.after,
     more: false,
     directory: null,
+    storage: null,
   });
 }
 
@@ -79,6 +80,7 @@ const CHANGED: PullResult = {
   reached: 6,
   more: false,
   directory: null,
+  storage: null,
 };
 
 const MEMBERSHIP = {
@@ -411,6 +413,7 @@ describe.each([
           reached,
           more: false,
           directory: null,
+          storage: null,
         },
       });
     },

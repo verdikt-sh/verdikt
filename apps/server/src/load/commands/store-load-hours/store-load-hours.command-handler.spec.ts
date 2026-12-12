@@ -25,6 +25,7 @@ const HOUR = new Date("2026-12-07T11:00:00.000Z");
 let container: StartedPostgreSqlContainer;
 let db: Kysely<LoadTables>;
 let handler: StoreLoadHoursCommandHandler;
+let keeps = true;
 
 beforeAll(async () => {
   container = await startPostgres();
@@ -40,10 +41,12 @@ beforeAll(async () => {
   handler = new StoreLoadHoursCommandHandler(
     new MemberLoadHourRepository(db),
     new ClockService(new FakeClockAdapter(AT)),
+    { keeps: () => Promise.resolve(keeps) },
   );
 });
 
 afterEach(async () => {
+  keeps = true;
   await sql`delete from member_load_hour`.execute(db);
 });
 
@@ -90,6 +93,17 @@ function command(device: string, hours: SentLoadHour[]): StoreLoadHoursCommand {
 }
 
 describe("StoreLoadHoursCommandHandler", () => {
+  it("accepts the hours without keeping any when the organisation keeps none", async () => {
+    keeps = false;
+
+    await expect(
+      handler.execute(command("device-1", [sent()])),
+    ).resolves.toEqual({ stored: 0 });
+    await expect(
+      db.selectFrom("member_load_hour").select("member_id").execute(),
+    ).resolves.toEqual([]);
+  });
+
   it("stores the hours under the member and the device that sent them, at the server's time", async () => {
     await expect(
       handler.execute(command("device-1", [sent()])),

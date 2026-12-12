@@ -20,6 +20,7 @@ interface CopyNames {
 
 export interface CopyHead extends CopyNames {
   chunks: number;
+  prunedChunks: number;
   rawBytes: number;
 }
 
@@ -55,12 +56,6 @@ export interface ChunkJudged {
   held: HeldChunk | null;
 }
 
-export interface ChunkRoom {
-  kept: number;
-  storedSize: number;
-  cap: number;
-}
-
 @Injectable()
 export class ChunkDomainService {
   public async read({ gzipped, hash }: SentChunk): Promise<ChunkRead> {
@@ -89,6 +84,9 @@ export class ChunkDomainService {
     if (!this.sameNames(head, claim)) {
       return "conflict";
     }
+    if (claim.seq < head.prunedChunks) {
+      return "already";
+    }
     if (claim.seq < head.chunks) {
       return held !== null &&
         held.start === claim.start &&
@@ -100,10 +98,6 @@ export class ChunkDomainService {
       return "conflict";
     }
     return this.fits(head.rawBytes, claim) ? "append" : "too-large";
-  }
-
-  public hasRoom({ kept, storedSize, cap }: ChunkRoom): boolean {
-    return kept + storedSize <= cap;
   }
 
   private isTooLarge(error: unknown): boolean {

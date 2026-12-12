@@ -9,10 +9,63 @@ import {
   documentSettingsOf,
 } from "@repo/server-contract/document-path";
 import { documentSettingsSchema } from "@repo/server-contract/documents.contract";
+import { insightsLoadSchema } from "@repo/server-contract/insights.contract";
 import { signInRequestSchema } from "@repo/server-contract/sign-in";
 import { z } from "zod";
 
 export const FAKE_ORGANISATION_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
+
+const frictionSchema = z.object({
+  id: z.string(),
+  sentence: z.string(),
+  taskTitle: z.string().nullable().default(null),
+  repo: z.string(),
+  memberId: z.string(),
+  memberName: z.string().nullable(),
+  at: z.string(),
+});
+
+const usedSkillSchema = z.object({
+  skill: z.string(),
+  level: z.enum(["org", "repo"]),
+  uses: z.number(),
+});
+
+const diskSchema = z.object({ total: z.number(), free: z.number() });
+
+const storageSchema = z.object({
+  total: z.number(),
+  disk: diskSchema.nullable(),
+  perMonth: z.number().nullable(),
+  curve: z.array(z.object({ day: z.string(), bytes: z.number() })),
+  kinds: z.array(
+    z.object({
+      kind: z.string(),
+      bytes: z.number(),
+      count: z.number(),
+      percent: z.number().nullable(),
+      runningOut: z.boolean(),
+      policy: z.object({
+        keep: z.boolean(),
+        maxAgeDays: z.number().nullable(),
+        maxBytes: z.number().nullable(),
+        revision: z.number(),
+      }),
+    }),
+  ),
+});
+
+const storageAlertSchema = z.object({
+  subject: z.string(),
+  bytes: z.number(),
+  limit: z.number(),
+  percent: z.number(),
+  perMonth: z.number().nullable(),
+  fullInDays: z.number().nullable(),
+  since: z.string(),
+});
+
+const tileSchema = z.object({ current: z.number(), previous: z.number() });
 
 export const fakeServerScriptSchema = z.object({
   answers: z.enum(["ok", "unreachable", "busy"]),
@@ -72,6 +125,124 @@ export const fakeServerScriptSchema = z.object({
       }),
     )
     .default([]),
+  insights: z
+    .object({
+      frictions: z.array(frictionSchema).default([]),
+      conversations: z
+        .object({
+          conversations: z.number(),
+          tasks: z.number(),
+          storedBytes: z.number(),
+          averageBytes: z.number(),
+          byMember: z.array(
+            z.object({
+              memberId: z.string(),
+              name: z.string().nullable(),
+              conversations: z.number(),
+              tasks: z.number(),
+              bytes: z.number(),
+            }),
+          ),
+          byRepo: z.array(
+            z.object({
+              repo: z.string().nullable(),
+              conversations: z.number(),
+              tasks: z.number(),
+              bytes: z.number(),
+            }),
+          ),
+        })
+        .nullable()
+        .default(null),
+      comments: z
+        .object({
+          threads: z.number(),
+          previousThreads: z.number(),
+          comments: z.number(),
+          open: z.number(),
+          documents: z.number(),
+          byMember: z.array(
+            z.object({
+              memberId: z.string(),
+              name: z.string().nullable(),
+              threads: z.number(),
+              comments: z.number(),
+            }),
+          ),
+          byDocument: z.array(
+            z.object({
+              taskId: z.string(),
+              taskTitle: z.string(),
+              path: z.string(),
+              repo: z.string(),
+              threads: z.number(),
+              open: z.number(),
+              lastAt: z.string(),
+            }),
+          ),
+        })
+        .nullable()
+        .default(null),
+      skills: z
+        .object({
+          skills: z.array(
+            usedSkillSchema.extend({
+              members: z.number(),
+              byPerson: z.number(),
+              byFlow: z.number(),
+              byAgent: z.number(),
+            }),
+          ),
+          flows: z.array(
+            z.object({
+              flow: z.string(),
+              steps: z.number().nullable(),
+              starts: z.number(),
+              members: z.number(),
+              reachedLast: z.number(),
+            }),
+          ),
+        })
+        .default({ skills: [], flows: [] }),
+      overview: z
+        .object({
+          tiles: z.object({
+            skillUses: tileSchema,
+            flowStarts: tileSchema,
+            frictions: tileSchema,
+            conversations: tileSchema,
+            comments: tileSchema,
+          }),
+          perDay: z.array(z.object({ day: z.string(), uses: z.number() })),
+          topSkills: z.array(usedSkillSchema),
+          latestFrictions: z.array(frictionSchema),
+          stored: z
+            .object({ bytes: z.number(), disk: diskSchema.nullable() })
+            .nullable()
+            .default(null),
+        })
+        .nullable()
+        .default(null),
+      load: insightsLoadSchema.nullable().default(null),
+      storage: storageSchema.nullable().default(null),
+      storageNumber: z.number().int().nullable().default(null),
+      alerts: z.array(storageAlertSchema).default([]),
+      leaving: z
+        .object({ bytes: z.number(), count: z.number() })
+        .default({ bytes: 0, count: 0 }),
+    })
+    .default({
+      frictions: [],
+      conversations: null,
+      comments: null,
+      skills: { skills: [], flows: [] },
+      overview: null,
+      load: null,
+      storage: null,
+      storageNumber: null,
+      alerts: [],
+      leaving: { bytes: 0, count: 0 },
+    }),
   issues: z
     .object({
       invitation: z.string().default("fake-invitation"),

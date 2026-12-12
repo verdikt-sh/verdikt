@@ -9,7 +9,7 @@ type BannerTone = "muted" | "destructive" | "warning";
 
 type BannerFit = "line" | "wrap";
 
-type BannerEdge = "top" | "bottom";
+type BannerEdge = "top" | "bottom" | "around";
 
 type BannerAction = {
   label: string;
@@ -27,13 +27,14 @@ type BannerProps = {
   edge?: BannerEdge;
   icon: React.ReactNode;
   title: string;
+  note?: string;
   detail?: string | undefined;
   aside?: React.ReactNode;
   actions?: BannerAction[];
 };
 
 const bannerVariants = cva(
-  "flex shrink-0 items-center px-4 text-row [&>svg]:shrink-0 [&>svg:not([class*='size-'])]:size-4",
+  "flex shrink-0 px-4 text-row [&>svg]:shrink-0 [&>svg:not([class*='size-'])]:size-4",
   {
     variants: {
       tone: {
@@ -42,8 +43,10 @@ const bannerVariants = cva(
         warning: "border-warning/25 bg-warning/8",
       },
       edge: {
-        top: "gap-2.5 border-b",
-        bottom: "gap-3 border-t",
+        top: "items-center gap-2.5 border-b",
+        bottom: "items-center gap-3 border-t",
+        around:
+          "items-start gap-3 rounded-lg border py-2.5 *:data-[slot=warning-dot]:mt-1.5",
       },
       fit: {
         line: "",
@@ -66,12 +69,15 @@ const textVariants = cva("min-w-0 flex-1", {
 });
 
 const detailVariants = cva("text-muted-foreground", {
-  variants: { fit: { line: "", wrap: "hidden @min-[720px]:inline" } },
+  variants: {
+    fit: { line: "", wrap: "hidden @min-[720px]:inline" },
+    edge: { top: "", bottom: "", around: "block" },
+  },
 });
 
 const buttonVariants = cva("", {
   variants: {
-    edge: { top: "", bottom: "" },
+    edge: { top: "", bottom: "", around: "bg-background" },
     fit: { line: "", wrap: "" },
     first: { true: "", false: "" },
   },
@@ -82,7 +88,7 @@ const buttonVariants = cva("", {
   ],
 });
 
-const ACTION_SIZE = { top: "xs", bottom: "sm" } as const;
+const ACTION_SIZE = { top: "xs", bottom: "sm", around: "sm" } as const;
 
 const titleVariants = cva("", {
   variants: {
@@ -136,6 +142,7 @@ function Banner({
   edge = "top",
   icon,
   title,
+  note,
   detail,
   aside,
   actions = [],
@@ -152,7 +159,7 @@ function Banner({
       {icon}
       <p
         className={cn(
-          textVariants({ fit }),
+          textVariants({ fit: edge === "around" ? "wrap" : fit }),
           detail === undefined && titleVariants({ tone }),
         )}
       >
@@ -161,7 +168,8 @@ function Banner({
         ) : (
           <>
             <span className={titleVariants({ tone })}>{title}</span>{" "}
-            <span className={detailVariants({ fit })}>{detail}</span>
+            {note === undefined ? null : `${note} `}
+            <span className={detailVariants({ fit, edge })}>{detail}</span>
           </>
         )}
       </p>

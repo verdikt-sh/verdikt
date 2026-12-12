@@ -25,6 +25,52 @@ const PICKED_UP_MESSAGES = {
   },
 } as const;
 
+type InsightsCode =
+  | "INSIGHTS.PAUSED"
+  | "INSIGHTS.NOT_LOADED"
+  | "INSIGHTS.SERVER_TOO_OLD"
+  | "INSIGHTS.UNREACHABLE"
+  | "INSIGHTS.NOT_ALLOWED";
+
+const INSIGHTS_MESSAGES = {
+  "INSIGHTS.PAUSED": { text: "Insights are paused" },
+  "INSIGHTS.NOT_LOADED": {
+    text: "Insights could not be loaded.",
+    detail: "Something went wrong on the way. Your work is not affected.",
+    action: "Retry",
+  },
+  "INSIGHTS.SERVER_TOO_OLD": { text: "This server has no Insights yet" },
+  "INSIGHTS.UNREACHABLE": {
+    text: "Insights come from the server. They show up here when it is back.",
+  },
+  "INSIGHTS.NOT_ALLOWED": {
+    text: "Owners and admins only",
+    detail:
+      "Insights show what every member of the organization does. Ask an owner or an admin for what you need.",
+  },
+} as const;
+
+type StorageCode =
+  | "STORAGE.RUNNING_OUT"
+  | "STORAGE.RUNNING_OUT_MARK"
+  | "STORAGE.EVERYONE_TOLD"
+  | "STORAGE.CHANGED_MEANWHILE";
+
+const STORAGE_MESSAGES = {
+  "STORAGE.RUNNING_OUT": {
+    text: "{organisation} is running out of storage.",
+    detail: "Ask an admin of {organisation} to sort it out.",
+    action: "Dismiss",
+  },
+  "STORAGE.RUNNING_OUT_MARK": { text: "Running out of storage" },
+  "STORAGE.EVERYONE_TOLD": {
+    text: "Every owner and admin got a notification, and every member sees a banner asking them to contact an admin.",
+  },
+  "STORAGE.CHANGED_MEANWHILE": {
+    text: "Someone changed this setting meanwhile.",
+  },
+} as const;
+
 type FlowCode = "FLOWS.NOT_LOADED" | "FLOWS.EMPTY";
 
 const FLOW_MESSAGES = {
@@ -34,7 +80,13 @@ const FLOW_MESSAGES = {
   },
 } as const;
 
-export type MessageCode = ExceptionCode | PageCode | PickedUpCode | FlowCode;
+export type MessageCode =
+  | ExceptionCode
+  | PageCode
+  | PickedUpCode
+  | FlowCode
+  | StorageCode
+  | InsightsCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
 
@@ -101,6 +153,12 @@ const EXCEPTION_MESSAGES = {
   },
   "SERVER.ORIGIN_TAKEN": {
     text: "{server} now answers for another organization. Disconnect it in Settings › Organization first.",
+  },
+  "STORAGE.CONFIRMATION_NEEDED": {
+    text: "This change deletes something. Confirm it first.",
+  },
+  "STORAGE.POLICY_CHANGED": {
+    text: "Someone changed this setting meanwhile. Check it, then try again.",
   },
   "GIT.MISSING": {
     text: "Git is not installed on this device.",
@@ -233,6 +291,8 @@ export const MESSAGES = {
   ...PAGE_MESSAGES,
   ...PICKED_UP_MESSAGES,
   ...FLOW_MESSAGES,
+  ...STORAGE_MESSAGES,
+  ...INSIGHTS_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;
 

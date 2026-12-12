@@ -7,6 +7,7 @@ import { AccountsService } from "~/accounts/accounts.service";
 import { AuthService } from "~/auth/auth.service";
 import { DocumentsService } from "~/documents/documents.service";
 import { DatabaseReachService } from "~/startup/database-reach.service";
+import { StorageService } from "~/storage/storage.service";
 import { SyncService } from "~/sync/sync.service";
 
 const SORTING_COLLATION = "C";
@@ -23,6 +24,7 @@ export class StartupService implements OnApplicationShutdown {
     private readonly accounts: AccountsService,
     private readonly sync: SyncService,
     private readonly documents: DocumentsService,
+    private readonly storage: StorageService,
     private readonly logger: LoggingService,
     private readonly databaseReach: DatabaseReachService,
   ) {}
@@ -37,6 +39,7 @@ export class StartupService implements OnApplicationShutdown {
       await this.documents.ensureBlobStore();
       await this.auth.start();
       await this.accounts.ensureOrganization();
+      await this.storage.start();
       await this.sync.startPoke();
       await this.warnAboutCollation();
       await this.accounts.ensureFirstAdminLink();

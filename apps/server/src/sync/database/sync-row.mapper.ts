@@ -12,12 +12,19 @@ import type { Mutation } from "~/sync/domain/mutation/mutation";
 
 const ANCHOR = versionedJson(commentAnchorSchema);
 
+export const PRUNED_ANCHOR = ANCHOR.stringify({
+  unit: "block",
+  exact: "…",
+  prefix: null,
+  suffix: null,
+});
+
 export interface RowStamp {
   organizationId: string;
   owner: string;
 }
 
-interface RowKey {
+export interface RowKey {
   id: string;
   org_id: string;
   owner: string;
@@ -26,7 +33,7 @@ interface RowKey {
 type RowFields<Table extends SyncedTableName> = Omit<
   Insertable<SyncTables[Table]>,
   keyof RowKey | "sync_seq"
->;
+> & { updated_at: Date };
 
 export type SyncedUpsert =
   | { table: "task"; key: RowKey; fields: RowFields<"task"> }

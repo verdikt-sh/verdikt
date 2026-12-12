@@ -23,6 +23,7 @@ const HEAD: CopyHead = {
   sessionId: "session-1",
   conversationId: "conversation-1",
   chunks: 2,
+  prunedChunks: 0,
   rawBytes: 2000,
 };
 
@@ -44,6 +45,25 @@ function claim(overrides: Partial<ChunkClaim> = {}): ChunkClaim {
 const chunks = new ChunkDomainService();
 
 describe("ChunkDomainService.judge", () => {
+  it("answers a pruned chunk sent again as already stored, and takes the one that follows", () => {
+    const head = { ...HEAD, prunedChunks: 2 };
+
+    expect(
+      chunks.judge({ head, claim: claim({ seq: 1, start: 1 }), held: null }),
+    ).toBe("already");
+    expect(chunks.judge({ head, claim: claim(), held: null })).toBe("append");
+  });
+
+  it("refuses a pruned chunk another member sends", () => {
+    expect(
+      chunks.judge({
+        head: { ...HEAD, prunedChunks: 2 },
+        claim: claim({ seq: 1, owner: "member-2" }),
+        held: null,
+      }),
+    ).toBe("conflict");
+  });
+
   it("opens a copy with its first chunk, from the first byte", () => {
     expect(
       chunks.judge({
@@ -169,17 +189,5 @@ describe("ChunkDomainService.read", () => {
     await expect(
       chunks.read(sent(new Uint8Array(CONVERSATION_CHUNK_LARGEST_BYTES + 1))),
     ).resolves.toBe("too-large");
-  });
-});
-
-describe("ChunkDomainService.hasRoom", () => {
-  it("has room for a chunk up to the cap on what the organization keeps, and no further", () => {
-    expect(chunks.hasRoom({ kept: 600, storedSize: 400, cap: 1000 })).toBe(
-      true,
-    );
-    expect(chunks.hasRoom({ kept: 600, storedSize: 401, cap: 1000 })).toBe(
-      false,
-    );
-    expect(chunks.hasRoom({ kept: 0, storedSize: 1, cap: 0 })).toBe(false);
   });
 });

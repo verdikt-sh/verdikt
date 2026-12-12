@@ -1,0 +1,414 @@
+import { createHash, randomUUIDv7 } from "node:crypto";
+import { gzipSync } from "node:zlib";
+
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { startPostgres } from "@repo/core/test-utils/postgres.container";
+import type { ReportedFriction } from "@repo/server-contract/frictions.contract";
+import type { SharedSkillUse } from "@repo/server-contract/shared-skill-use";
+import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { AccountsFixtures, type Joined, join } from "./accounts-fixtures";
+import {
+  type ServerClient,
+  serverClient,
+  useServerEnvironment,
+} from "./server-under-test";
+import {
+  commentSave,
+  commentThreadSave,
+  numbered,
+  taskSave,
+  type UnnumberedMutation,
+} from "./sync-fixtures";
+
+async function startServer(): Promise<{
+  app: NestExpressApplication;
+  baseUrl: string;
+}> {
+  vi.resetModules();
+  const { createApp } = await import("~/app.factory");
+  const { StartupService } = await import("~/startup/startup.service");
+  const app = await createApp();
+  await app.listen(0, "127.0.0.1");
+  await app.get(StartupService).run();
+  return { app, baseUrl: await app.getUrl() };
+}
+
+function frictionOf({
+  sentence,
+  taskId,
+  reportedAt = new Date(),
+}: {
+  sentence: string;
+  taskId: string;
+  reportedAt?: Date;
+}): ReportedFriction {
+  return {
+    id: randomUUIDv7(),
+    reportedAt: reportedAt.toISOString(),
+    sentence,
+    taskId,
+    sessionId: randomUUIDv7(),
+    repo: {
+      name: "billing",
+      remote: "git@github.com:northwind/billing.git",
+    },
+    model: "claude-opus-4-1",
+    claudeCodeVersion: "2.1.120",
+  };
+}
+
+const JUST_NOW = new Date(Date.now() - 60_000).toISOString();
+
+function justNow({ name, args }: UnnumberedMutation): UnnumberedMutation {
+  return { name, args: { ...args, createdAt: JUST_NOW } };
+}
+
+async function sendConversation(
+  client: ServerClient,
+  taskId: string,
+): Promise<void> {
+  const bytes = Buffer.from('{"type":"user"}\n');
+  await client.conversations.appendChunk({
+    query: {
+      copy: randomUUIDv7(),
+      task: taskId,
+      session: randomUUIDv7(),
+      conversation: randomUUIDv7(),
+      seq: 0,
+      start: 0,
+      hash: createHash("sha256").update(bytes).digest("hex"),
+    },
+    body: new File([gzipSync(bytes)], "chunk.gz", {
+      type: "application/gzip",
+    }),
+  });
+}
+
+function step(
+  flowStep: number,
+  run: { flowRun: string; task: string },
+): SharedSkillUse {
+  return {
+    id: randomUUIDv7(),
+    at: new Date(Date.now() - 60_000 + flowStep * 1_000).toISOString(),
+    skill: `step-${String(flowStep)}`,
+    level: "project",
+    caller: "flow",
+    flow: "ship",
+    flowLevel: "project",
+    flowStep,
+    flowSteps: 2,
+    repo: "verdikt",
+    session: run.flowRun,
+    conversation: null,
+    model: null,
+    effort: null,
+    ...run,
+  };
+}
+
+describe("the insights of the organisation", () => {
+  let container: StartedPostgreSqlContainer;
+  let app: NestExpressApplication;
+  let baseUrl: string;
+  let owner: ServerClient;
+  let alex: Joined;
+  const taskId = randomUUIDv7();
+  const threadId = randomUUIDv7();
+
+  beforeAll(async () => {
+    container = await startPostgres();
+    useServerEnvironment(container.getConnectionUri());
+    ({ app, baseUrl } = await startServer());
+    const fixtures = new AccountsFixtures(container.getConnectionUri());
+    const { sessionToken } = await fixtures.signUpOwner(serverClient(baseUrl));
+    owner = serverClient(baseUrl, sessionToken);
+    alex = await join({ baseUrl, owner, email: "alex.martin@example.com" });
+    await owner.sync.push({
+      clientId: randomUUIDv7(),
+      mutations: numbered([
+        taskSave(taskId),
+        justNow(commentThreadSave(threadId, taskId)),
+        justNow(commentSave(randomUUIDv7(), threadId)),
+      ]),
+    });
+    await sendConversation(alex.client, taskId);
+    await alex.client.frictions.report({
+      frictions: [
+        frictionOf({
+          sentence: "`pnpm test:one` is not in the README.",
+          taskId,
+          reportedAt: new Date(Date.now() - 60_000),
+        }),
+        frictionOf({ sentence: "The lint is slow.", taskId: randomUUIDv7() }),
+      ],
+    });
+    const stopped = { flowRun: randomUUIDv7(), task: randomUUIDv7() };
+    const finished = { flowRun: randomUUIDv7(), task: randomUUIDv7() };
+    await alex.client.skillUses.append({
+      uses: [step(0, stopped), step(0, finished), step(1, finished)],
+    });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await container?.stop();
+  });
+
+  it("shows an owner the frictions, with their task, and the choices of the filters", async () => {
+    await expect(
+      owner.insights.frictions({ period: "7d", search: "README" }),
+    ).resolves.toEqual({
+      total: 1,
+      rows: [
+        {
+          id: expect.any(String),
+          sentence: "`pnpm test:one` is not in the README.",
+          taskTitle: "Fix the login",
+          repo: "billing",
+          memberId: alex.memberId,
+          memberName: expect.any(String),
+          at: expect.any(String),
+        },
+      ],
+    });
+    await expect(
+      owner.insights.frictions({ period: "30d" }),
+    ).resolves.toMatchObject({
+      total: 2,
+      rows: [{ taskTitle: null }, { taskTitle: "Fix the login" }],
+    });
+    await expect(owner.insights.filters()).resolves.toMatchObject({
+      members: expect.arrayContaining([
+        { id: alex.memberId, name: expect.any(String) },
+      ]),
+      repos: ["billing", "verdikt"],
+    });
+  });
+
+  it("shows an owner the conversations, by member and by repository", async () => {
+    const copied = {
+      conversations: 1,
+      tasks: 1,
+      bytes: expect.any(Number),
+    };
+    await expect(
+      owner.insights.conversations({ period: "30d" }),
+    ).resolves.toEqual({
+      conversations: 1,
+      tasks: 1,
+      storedBytes: expect.any(Number),
+      averageBytes: expect.any(Number),
+      byMember: [
+        { memberId: alex.memberId, name: expect.any(String), ...copied },
+      ],
+      byRepo: [{ repo: "verdikt", ...copied }],
+    });
+  });
+
+  it("shows an owner the comments, by member and by document", async () => {
+    await expect(owner.insights.comments({ period: "30d" })).resolves.toEqual({
+      threads: 1,
+      previousThreads: 0,
+      comments: 1,
+      open: 1,
+      documents: 1,
+      byMember: [
+        {
+          memberId: expect.any(String),
+          name: expect.any(String),
+          threads: 1,
+          comments: 1,
+        },
+      ],
+      byDocument: [
+        {
+          taskId,
+          taskTitle: "Fix the login",
+          path: "docs/plan.md",
+          repo: "verdikt",
+          threads: 1,
+          open: 1,
+          lastAt: JUST_NOW,
+        },
+      ],
+    });
+  });
+
+  it("shows an owner the skills used, and the flow's starts that reached its last step", async () => {
+    const used = { level: "repo", members: 1, byPerson: 0, byAgent: 0 };
+    await expect(owner.insights.skills({ period: "30d" })).resolves.toEqual({
+      skills: [
+        { ...used, skill: "step-0", uses: 2, byFlow: 2 },
+        { ...used, skill: "step-1", uses: 1, byFlow: 1 },
+      ],
+      flows: [
+        { flow: "ship", steps: 2, starts: 2, members: 1, reachedLast: 1 },
+      ],
+    });
+    await expect(
+      owner.insights.skills({ period: "30d", level: "org", caller: "agent" }),
+    ).resolves.toEqual({ skills: [], flows: [] });
+  });
+
+  it("shows an owner the period at a glance", async () => {
+    const { perDay, ...overview } = await owner.insights.overview({
+      period: "7d",
+    });
+    expect(overview).toEqual({
+      tiles: {
+        skillUses: { current: 3, previous: 0 },
+        flowStarts: { current: 2, previous: 0 },
+        frictions: { current: 2, previous: 0 },
+        conversations: { current: 1, previous: 0 },
+        comments: { current: 1, previous: 0 },
+      },
+      topSkills: [
+        { skill: "step-0", level: "repo", uses: 2 },
+        { skill: "step-1", level: "repo", uses: 1 },
+      ],
+      latestFrictions: [
+        expect.objectContaining({ taskTitle: null }),
+        expect.objectContaining({ taskTitle: "Fix the login" }),
+      ],
+      stored: {
+        bytes: 0,
+        disk: { total: expect.any(Number), free: expect.any(Number) },
+      },
+    });
+    expect(perDay).toHaveLength(7);
+    expect(perDay.reduce((sum, { uses }) => sum + uses, 0)).toBe(3);
+  });
+
+  it("shows an owner what the server stores, one row a kind, as it measured it at startup", async () => {
+    const policy = {
+      keep: true,
+      maxAgeDays: null,
+      maxBytes: null,
+      revision: 1,
+    };
+    const empty = {
+      bytes: 0,
+      count: 0,
+      percent: null,
+      runningOut: false,
+      policy,
+    };
+    await expect(owner.storage.read({ period: "30d" })).resolves.toEqual({
+      total: 0,
+      disk: { total: expect.any(Number), free: expect.any(Number) },
+      perMonth: null,
+      curve: [{ day: expect.any(String), bytes: 0 }],
+      kinds: [
+        {
+          ...empty,
+          kind: "conversations",
+          percent: 0,
+          policy: { ...policy, maxBytes: 20_000_000_000 },
+        },
+        { ...empty, kind: "documents" },
+        { ...empty, kind: "comments" },
+        { ...empty, kind: "frictions" },
+        { ...empty, kind: "skill-uses" },
+        { ...empty, kind: "load" },
+      ],
+    });
+  });
+
+  it("tells an owner what is running out, and a member only that something is", async () => {
+    await expect(owner.storage.status()).resolves.toEqual({
+      runningOut: false,
+      since: null,
+      detail: [],
+    });
+    await expect(alex.client.storage.status()).resolves.toEqual({
+      runningOut: false,
+      since: null,
+      detail: null,
+    });
+
+    const { bytes } = await owner.storage.previewPolicy({
+      kind: "conversations",
+      keep: false,
+      maxAgeDays: null,
+      maxBytes: null,
+    });
+    await owner.storage.setPolicy({
+      kind: "conversations",
+      keep: true,
+      maxAgeDays: null,
+      maxBytes: bytes,
+      confirmed: true,
+      revision: 1,
+    });
+    await expect
+      .poll(async () => (await alex.client.storage.status()).runningOut)
+      .toBe(true);
+
+    const { since } = await alex.client.storage.status();
+    await expect(alex.client.storage.status()).resolves.toEqual({
+      runningOut: true,
+      since: expect.any(String),
+      detail: null,
+    });
+    await expect(owner.storage.status()).resolves.toEqual({
+      runningOut: true,
+      since,
+      detail: [
+        {
+          subject: "conversations",
+          bytes,
+          limit: bytes,
+          percent: 100,
+          perMonth: null,
+          fullInDays: null,
+          since,
+        },
+      ],
+    });
+  });
+
+  it("refuses them to a member", async () => {
+    const refusal = { code: "AUTH.FORBIDDEN", status: 403 };
+    await expect(
+      alex.client.insights.frictions({ period: "30d" }),
+    ).rejects.toMatchObject(refusal);
+    await expect(
+      alex.client.insights.conversations({ period: "30d" }),
+    ).rejects.toMatchObject(refusal);
+    await expect(
+      alex.client.insights.comments({ period: "30d" }),
+    ).rejects.toMatchObject(refusal);
+    await expect(
+      alex.client.insights.skills({ period: "30d" }),
+    ).rejects.toMatchObject(refusal);
+    await expect(
+      alex.client.insights.overview({ period: "30d" }),
+    ).rejects.toMatchObject(refusal);
+    await expect(
+      alex.client.storage.read({ period: "30d" }),
+    ).rejects.toMatchObject(refusal);
+    const nothingKept = {
+      kind: "frictions",
+      keep: false,
+      maxAgeDays: null,
+      maxBytes: null,
+    } as const;
+    await expect(
+      alex.client.storage.previewPolicy(nothingKept),
+    ).rejects.toMatchObject(refusal);
+    await expect(
+      alex.client.storage.setPolicy({
+        ...nothingKept,
+        confirmed: true,
+        revision: 1,
+      }),
+    ).rejects.toMatchObject(refusal);
+    await expect(
+      owner.insights.frictions({ period: "30d" }),
+    ).resolves.not.toMatchObject({ total: 0 });
+    await expect(alex.client.insights.filters()).rejects.toMatchObject(refusal);
+  });
+});

@@ -29,7 +29,16 @@ export async function bootNotifications(
           filename: join(directory, "verdikt.db"),
         })
       : undefined,
-    imports: [CoreNotificationModule.forRoot({ notifier: SILENT_DELEGATES })],
+    imports: [
+      CoreNotificationModule.forRoot({
+        notifier: SILENT_DELEGATES,
+        sayStorageAlert: ({ subject, percent }) => ({
+          title: `${subject} at ${percent}%`,
+          deadline: null,
+          consequence: "The oldest goes.",
+        }),
+      }),
+    ],
   });
   return {
     ...bed,

@@ -207,6 +207,7 @@ export class SyncSessionService implements BeforeApplicationShutdown {
         reached: 0,
         more: false,
         directory: null,
+        storage: null,
       },
     });
   }

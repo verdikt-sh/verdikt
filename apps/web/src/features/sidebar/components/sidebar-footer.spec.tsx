@@ -47,6 +47,8 @@ function connected(status: SidebarFooterStatus | null) {
       orgId: NORTHWIND,
       name: "Northwind",
       server: "verdikt.northwind.dev",
+      readsInsights: false,
+      storageAlert: false,
       status,
     },
     onSwitch: vi.fn(),

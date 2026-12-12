@@ -90,6 +90,7 @@ const PREFERENCES: Preferences = {
   notifyReplyFinished: true,
   notifyNeedsYou: true,
   notifyComments: true,
+  notifyStorage: true,
   notificationSound: true,
   currentOrganisation: null,
 };

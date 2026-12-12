@@ -1,3 +1,5 @@
+import type { RowPrune, StoredSize } from "~/storage/storage.service";
+
 export const FRICTION_REPOSITORY = Symbol("FRICTION_REPOSITORY");
 
 export interface MemberFriction {
@@ -15,6 +17,26 @@ export interface MemberFriction {
   receivedAt: Date;
 }
 
+export interface FrictionFilters {
+  orgId: string;
+  since: Date;
+  until: Date | null;
+  repoName: string | null;
+  memberId: string | null;
+  search: string;
+}
+
+export type ReadFriction = Pick<
+  MemberFriction,
+  "id" | "memberId" | "taskId" | "repoName" | "sentence" | "reportedAt"
+>;
+
 export interface FrictionRepositoryPort {
   insertMany(frictions: readonly MemberFriction[]): Promise<number>;
+  page(filters: FrictionFilters, limit: number): Promise<ReadFriction[]>;
+  count(filters: FrictionFilters): Promise<number>;
+  repoNames(orgId: string): Promise<string[]>;
+  stored(orgId: string): Promise<StoredSize>;
+  leaving(orgId: string, prune: RowPrune): Promise<StoredSize>;
+  deleteLeaving(orgId: string, prune: RowPrune): Promise<void>;
 }

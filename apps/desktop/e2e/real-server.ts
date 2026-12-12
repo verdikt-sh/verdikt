@@ -496,6 +496,7 @@ export class RealServer {
         VERDIKT_ORGANIZATION_NAME: ORGANIZATION,
         VERDIKT_APP_CHANNEL: appChannel(),
         VERDIKT_BLOB_DIR: this.blobDir,
+        VERDIKT_DISK_ALERT: "off",
         ...env,
       },
       stdio: ["ignore", "pipe", "pipe"],

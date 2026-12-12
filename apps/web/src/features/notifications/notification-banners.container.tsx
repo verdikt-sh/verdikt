@@ -10,12 +10,18 @@ import {
   useNotificationBanners,
 } from "~/features/notifications/hooks/use-notification-banners";
 import { playChime } from "~/features/notifications/lib/chime";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useOpenNotificationTarget } from "~/hooks/use-open-notification-target";
 import { useWindowFocused } from "~/hooks/use-window-focused";
 import { onNotification } from "~/lib/host";
 import { taskListQuery } from "~/lib/host-queries";
 
-type ViewedPlace = { pathname: string; doc: string | null };
+type ViewedPlace = {
+  pathname: string;
+  doc: string | null;
+  tab: string | null;
+  orgId: string | null;
+};
 
 function taskPaths(taskId: string): readonly string[] {
   return [`/tasks/${taskId}`, `/board/tasks/${taskId}`];
@@ -25,14 +31,22 @@ function under(pathname: string, base: string): boolean {
   return pathname === base || pathname.startsWith(`${base}/`);
 }
 
-function placeOf(location: { pathname: string; search: unknown }): ViewedPlace {
-  const doc: unknown =
-    typeof location.search === "object" && location.search !== null
-      ? Reflect.get(location.search, "doc")
+function textIn(search: unknown, name: string): string | null {
+  const value: unknown =
+    typeof search === "object" && search !== null
+      ? Reflect.get(search, name)
       : undefined;
+  return typeof value === "string" ? value : null;
+}
+
+function placeOf(location: {
+  pathname: string;
+  search: unknown;
+}): Omit<ViewedPlace, "orgId"> {
   return {
     pathname: location.pathname,
-    doc: typeof doc === "string" ? doc : null,
+    doc: textIn(location.search, "doc"),
+    tab: textIn(location.search, "tab"),
   };
 }
 
@@ -40,6 +54,13 @@ function targetShown(target: NotificationTarget, place: ViewedPlace): boolean {
   if (target.kind === "session") {
     return (
       place.pathname === `/tasks/${target.taskId}/sessions/${target.sessionId}`
+    );
+  }
+  if (target.kind === "storage") {
+    return (
+      place.pathname === "/insights" &&
+      place.tab === "storage" &&
+      place.orgId === target.orgId
     );
   }
   return (
@@ -52,7 +73,7 @@ function targetGone(
   target: NotificationTarget,
   list: TaskList | undefined,
 ): boolean {
-  if (list === undefined) return false;
+  if (target.kind === "storage" || list === undefined) return false;
   if (target.kind === "thread" && target.memberTask) return false;
   const task = list.tasks.find(({ id }) => id === target.taskId);
   if (task === undefined) return true;
@@ -70,10 +91,17 @@ export function NotificationBannersContainer() {
   const focused = useWindowFocused();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const doc = useRouterState({ select: (s) => placeOf(s.location).doc });
+  const tab = useRouterState({ select: (s) => placeOf(s.location).tab });
+  const orgId = useShownSpace().current;
   const { data: taskList } = useQuery({ ...taskListQuery(), enabled: false });
 
   const receive = useEffectEvent((notification: Notification) => {
-    if (targetShown(notification.target, placeOf(router.state.location))) {
+    if (
+      targetShown(notification.target, {
+        ...placeOf(router.state.location),
+        orgId,
+      })
+    ) {
       return;
     }
     if (show(notification) === "shown" && notification.sound) playChime();
@@ -90,9 +118,10 @@ export function NotificationBannersContainer() {
   useEffect(() => {
     dismissWhere(
       ({ target }) =>
-        targetShown(target, { pathname, doc }) || targetGone(target, taskList),
+        targetShown(target, { pathname, doc, tab, orgId }) ||
+        targetGone(target, taskList),
     );
-  }, [dismissWhere, pathname, doc, taskList]);
+  }, [dismissWhere, pathname, doc, tab, orgId, taskList]);
 
   return (
     <NotificationStack

@@ -17,6 +17,7 @@ const IN_A_FLOW: SkillUse = {
   flowLevel: "organisation",
   flowRun: "0190a3c2-7b1e-7c00-9000-000000000001",
   flowStep: 1,
+  flowSteps: 3,
   repo: "verdikt",
   task: "0190a3c2-7b1e-7c00-8000-000000000001",
   session: "0190a3c2-7b1e-7c00-9000-000000000001",
@@ -34,6 +35,7 @@ const ALONE: SkillUse = {
   flowLevel: null,
   flowRun: null,
   flowStep: null,
+  flowSteps: null,
   repo: null,
   conversation: null,
   model: null,
@@ -59,6 +61,7 @@ describe("SkillUseLineDomainService", () => {
         flowLevel: "organisation",
         flowRun: "0190a3c2-7b1e-7c00-9000-000000000001",
         flowStep: 1,
+        flowSteps: 3,
         repo: "verdikt",
         task: "0190a3c2-7b1e-7c00-8000-000000000001",
         session: "0190a3c2-7b1e-7c00-9000-000000000001",
@@ -75,6 +78,12 @@ describe("SkillUseLineDomainService", () => {
     { kind: "out of a flow, with nothing known of its repo", use: ALONE },
   ])("reads back the skill use it wrote $kind", ({ use }) => {
     expect(lines.useOf(lines.lineOf(use))).toEqual(use);
+  });
+
+  it("reads a line written before the number of steps was kept, with none", () => {
+    const before = lines.lineOf(IN_A_FLOW).replace('"flowSteps":3,', "");
+
+    expect(lines.useOf(before)).toEqual({ ...IN_A_FLOW, flowSteps: null });
   });
 
   it.each([

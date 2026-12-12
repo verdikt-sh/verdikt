@@ -26,6 +26,7 @@ export const MEMBER_NAMES_FEATURE = "member-names";
 export const LOAD_FEATURE = "load";
 export const SKILL_USES_FEATURE = "skill-uses";
 export const FRICTIONS_FEATURE = "frictions";
+export const INSIGHTS_FEATURE = "insights";
 
 export const FEATURES: readonly string[] = [
   "sync",
@@ -33,6 +34,7 @@ export const FEATURES: readonly string[] = [
   LOAD_FEATURE,
   SKILL_USES_FEATURE,
   FRICTIONS_FEATURE,
+  INSIGHTS_FEATURE,
 ];
 
 export const CONVERSATIONS_FEATURE = "conversations";

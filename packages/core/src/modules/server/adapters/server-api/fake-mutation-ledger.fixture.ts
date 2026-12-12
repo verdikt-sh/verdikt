@@ -109,8 +109,22 @@ export class FakeMutationLedger {
       .slice(0, window.limit);
     const last = changes.at(-1);
     return changes.length === window.limit && last !== undefined
-      ? { changes, cursor: last.seq, reached, more: true, directory: null }
-      : { changes, cursor: reached, reached, more: false, directory: null };
+      ? {
+          changes,
+          cursor: last.seq,
+          reached,
+          more: true,
+          directory: null,
+          storage: null,
+        }
+      : {
+          changes,
+          cursor: reached,
+          reached,
+          more: false,
+          directory: null,
+          storage: null,
+        };
   }
 
   public rowsOf(orgId: string | null, table: SyncTable): SyncChange["row"][] {

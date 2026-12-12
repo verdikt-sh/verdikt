@@ -133,6 +133,7 @@ describe("SkillUseService", () => {
     flowLevel: null,
     flowRun: null,
     flowStep: null,
+    flowSteps: null,
   };
 
   it("writes one line for a skill a person calls outside a flow", async () => {
@@ -174,6 +175,7 @@ describe("SkillUseService", () => {
         flowLevel: "project",
         flowRun: SESSION_ID,
         flowStep: 0,
+        flowSteps: 2,
       },
     ]);
   });
@@ -190,6 +192,7 @@ describe("SkillUseService", () => {
         caller: "agent",
         flow: "ship",
         flowStep: 1,
+        flowSteps: 2,
       },
     ]);
   });

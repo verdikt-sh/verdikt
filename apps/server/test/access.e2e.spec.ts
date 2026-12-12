@@ -121,6 +121,7 @@ describe("who may call what on the server", () => {
         body: new File(["{}"], "chunk.gz"),
       }),
     "load.putHours": () => anonymous.load.putHours({ rows: [] }),
+    "load.share": () => anonymous.load.share({ shares: true }),
     "skillUses.append": () => anonymous.skillUses.append({ uses: [] }),
     "frictions.report": () =>
       anonymous.frictions.report({
@@ -136,6 +137,32 @@ describe("who may call what on the server", () => {
             claudeCodeVersion: null,
           },
         ],
+      }),
+    "insights.filters": () => anonymous.insights.filters(),
+    "insights.frictions": () => anonymous.insights.frictions({ period: "30d" }),
+    "insights.conversations": () =>
+      anonymous.insights.conversations({ period: "30d" }),
+    "insights.comments": () => anonymous.insights.comments({ period: "30d" }),
+    "insights.skills": () => anonymous.insights.skills({ period: "30d" }),
+    "insights.load": () => anonymous.insights.load({ period: "30d" }),
+    "insights.overview": () => anonymous.insights.overview({ period: "30d" }),
+    "storage.status": () => anonymous.storage.status(),
+    "storage.read": () => anonymous.storage.read({ period: "30d" }),
+    "storage.previewPolicy": () =>
+      anonymous.storage.previewPolicy({
+        kind: "frictions",
+        keep: false,
+        maxAgeDays: null,
+        maxBytes: null,
+      }),
+    "storage.setPolicy": () =>
+      anonymous.storage.setPolicy({
+        kind: "frictions",
+        keep: false,
+        maxAgeDays: null,
+        maxBytes: null,
+        confirmed: true,
+        revision: 1,
       }),
   };
 

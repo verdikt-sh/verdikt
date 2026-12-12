@@ -35,10 +35,12 @@ import type {
   ShownDocument,
 } from "~/features/command-menu/lib/sources";
 import type { SpaceChoices } from "~/features/command-menu/lib/switch-source";
+import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useShownSpace, useShowSpace } from "~/hooks/use-current-organisation";
 import { useDocumentCopy } from "~/hooks/use-document-copy";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { type DocLink, type DocLinkTarget, parseDocUrl } from "~/lib/doc-link";
+import { readsInsights } from "~/lib/insights-access";
 import { describeMenu } from "~/lib/open-in-menu";
 import { type Place, recentPlaces } from "~/lib/recent-places";
 import {
@@ -93,6 +95,7 @@ export function keepMenuPrepared(queryClient: QueryClient): () => void {
 
 function useSpaceChoices(): SpaceChoices {
   const { current } = useShownSpace();
+  const { connection } = useCurrentConnection();
   const connections = useServer().data?.connections ?? [];
   return {
     organisations: connections.map(({ orgId, organisation }) => ({
@@ -100,6 +103,10 @@ function useSpaceChoices(): SpaceChoices {
       name: organisation.name,
     })),
     current,
+    insightsOf:
+      connection !== null && readsInsights(connection)
+        ? connection.organisation.name
+        : null,
   };
 }
 

@@ -637,6 +637,7 @@ describe("FlowService", () => {
       level: "project",
       run: SESSION_ID,
       step: 1,
+      steps: 3,
       skill: "implement",
     });
     await expect(flows.stepOf(SESSION_ID, 3)).resolves.toBeNull();
@@ -768,6 +769,7 @@ describe("FlowService with the organisation plugin", () => {
         level: "organisation",
         run: SESSION_ID,
         step: 0,
+        steps: 1,
         skill: "northwind:review",
       });
     });

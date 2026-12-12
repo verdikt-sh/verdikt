@@ -1,11 +1,12 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { SYNC_REFUSAL_CODES } from "@repo/server-contract/errors";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SYNC_MUTATION_NAMES } from "@repo/server-contract/sync.contract";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { DocumentsService } from "~/documents/documents.service";
+import { StorageService } from "~/storage/storage.service";
 import { PushMutationsCommand } from "~/sync/commands/push-mutations/push-mutations.command";
 import type {
   PushMutationsResponseDto,
@@ -13,15 +14,15 @@ import type {
 } from "~/sync/commands/push-mutations/push-mutations.response.dto";
 import { type Applied, SyncRepository } from "~/sync/database/sync.repository";
 import {
+  type Mutation,
   MutationRegistry,
-  type MutationReading,
 } from "~/sync/domain/mutation/mutation";
+import { DocumentBlobsService } from "~/sync/services/document-blobs.service";
 
-interface ReadingInput {
-  organizationId: string;
-  registry: MutationRegistry;
-  pushed: { name: string; args: Record<string, unknown> };
-}
+const COMMENT_SAVES: ReadonlySet<string> = new Set([
+  SYNC_MUTATION_NAMES.COMMENT_SAVE,
+  SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE,
+]);
 
 @CommandHandler(PushMutationsCommand)
 @Injectable()
@@ -31,6 +32,10 @@ export class PushMutationsCommandHandler implements ICommandHandler<PushMutation
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,
     private readonly documents: DocumentsService,
+    private readonly storage: StorageService,
+    private readonly blobs: DocumentBlobsService,
+    @Inject(LoggingService)
+    private readonly logger: Pick<LoggingService, "warn">,
   ) {}
 
   public async execute({
@@ -40,11 +45,7 @@ export class PushMutationsCommandHandler implements ICommandHandler<PushMutation
     const registry = new MutationRegistry(await this.documents.settings());
     const results: PushResultDto[] = [];
     for (const pushed of props.mutations) {
-      const reading = await this.readingOf({
-        organizationId,
-        registry,
-        pushed,
-      });
+      const reading = registry.read(pushed.name, pushed.args);
       const client = {
         memberId: props.memberId,
         clientId: props.clientId,
@@ -58,7 +59,13 @@ export class PushMutationsCommandHandler implements ICommandHandler<PushMutation
               ...client,
               organizationId,
               mutation: reading.mutation,
+              keep: await this.keeps(reading.mutation),
+              hasBlob: (hash) =>
+                this.documents.hasBlob({ organizationId, hash }),
             });
+      if (applied.status === "applied" && applied.prunedHash !== null) {
+        await this.eraseUnused(applied.prunedHash);
+      }
       results.push(this.resultOf(pushed.id, applied));
     }
     return {
@@ -68,24 +75,21 @@ export class PushMutationsCommandHandler implements ICommandHandler<PushMutation
     };
   }
 
-  private async readingOf({
-    organizationId,
-    registry,
-    pushed,
-  }: ReadingInput): Promise<MutationReading> {
-    const reading = registry.read(pushed.name, pushed.args);
-    const { mutation } = reading;
-    if (
-      mutation?.name !== SYNC_MUTATION_NAMES.DOCUMENT_SAVE ||
-      mutation.args.deletedAt !== null ||
-      (await this.documents.hasBlob({
-        organizationId,
-        hash: mutation.args.contentHash,
-      }))
-    ) {
-      return reading;
+  private async keeps({ name }: Mutation): Promise<boolean> {
+    if (name === SYNC_MUTATION_NAMES.DOCUMENT_SAVE) {
+      return this.storage.keeps("documents");
     }
-    return { mutation: null, refusal: SYNC_REFUSAL_CODES.BLOB_NOT_FOUND };
+    return !COMMENT_SAVES.has(name) || (await this.storage.keeps("comments"));
+  }
+
+  private async eraseUnused(hash: string): Promise<void> {
+    try {
+      await this.blobs.eraseUnused(hash);
+    } catch (error) {
+      this.logger.warn("a content the server does not keep was not erased", {
+        err: error,
+      });
+    }
   }
 
   private resultOf(id: number, applied: Applied): PushResultDto {

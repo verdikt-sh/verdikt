@@ -25,6 +25,7 @@ export function toPreferences(
     notifyReplyFinished: preferences.notifyReplyFinished,
     notifyNeedsYou: preferences.notifyNeedsYou,
     notifyComments: preferences.notifyComments,
+    notifyStorage: preferences.notifyStorage,
     notificationSound: preferences.notificationSound,
     currentOrganisation: preferences.currentOrganisation,
   };

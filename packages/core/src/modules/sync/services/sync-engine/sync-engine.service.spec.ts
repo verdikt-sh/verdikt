@@ -410,6 +410,7 @@ describe("SyncEngineService", () => {
         reached,
         more: false,
         directory: null,
+        storage: null,
       }),
     );
     await connect();

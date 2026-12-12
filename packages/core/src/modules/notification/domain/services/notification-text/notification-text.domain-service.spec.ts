@@ -259,4 +259,38 @@ describe("NotificationTextDomainService", () => {
     expect(written(false).title).toBe("Alex commented on plan.md");
     expect(written(false, "").subtitle).toBe("");
   });
+
+  it.each([
+    {
+      deadline: "they reach it in 1 day",
+      body: "At this pace, they reach it in 1 day. Past it, the oldest are deleted.",
+    },
+    { deadline: null, body: "Past it, the oldest are deleted." },
+  ])(
+    "says what runs out of storage, with the deadline $deadline",
+    ({ deadline, body }) => {
+      const since = "2026-12-01T09:00:00.000Z";
+
+      expect(
+        texts.storage({
+          orgId: ORG,
+          organisation: "Acme",
+          subject: "comments",
+          title: "Comments are at 85% of their limit",
+          deadline,
+          consequence: "Past it, the oldest are deleted.",
+          since,
+          sound: true,
+        }),
+      ).toEqual({
+        id: `storage:${ORG}:comments:${since}`,
+        kind: "storage",
+        title: "Comments are at 85% of their limit",
+        subtitle: "Acme",
+        body,
+        target: { kind: "storage", orgId: ORG },
+        sound: true,
+      });
+    },
+  );
 });

@@ -2,7 +2,6 @@ import { createHash, randomBytes } from "node:crypto";
 import { gzipSync } from "node:zlib";
 
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { FakeClockAdapter } from "@repo/core/test-utils/fake-adapters";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import { DatabaseMigrator } from "@repo/db/migrator/database-migrator";
@@ -11,10 +10,20 @@ import { CONVERSATION_COPY_LARGEST_BYTES } from "@repo/server-contract/conversat
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import type { AccountsService } from "~/accounts/accounts.service";
+import { ConversationPruningService } from "~/conversations/conversation-pruning.service";
 import { ConversationCopyRepository } from "~/conversations/database/conversation-copy.repository";
+import { ConversationPruningRepository } from "~/conversations/database/conversation-pruning.repository";
 import type { ConversationsTables } from "~/conversations/database/conversations.tables";
 import {
   ConversationConflictException,
@@ -24,6 +33,7 @@ import {
 } from "~/conversations/domain/conversation-copy/conversation-copy.exceptions";
 import { ChunkDomainService } from "~/conversations/domain/services/chunk/chunk.domain-service";
 import { InMemoryBlobStoreAdapter } from "~/documents/adapters/blob-store/in-memory-blob-store.adapter";
+import type { StoragePolicy } from "~/storage/domain/storage-policy";
 
 import {
   AppendConversationChunkCommand,
@@ -35,6 +45,7 @@ const ORGANIZATION = "0195f0c4-5b7a-7000-8000-000000000001";
 const OTHER_ORGANIZATION = "0195f0c4-5b7a-7000-8000-000000000002";
 const COPY = "0195f0c4-5b7a-7000-8000-0000000000c1";
 const OTHER_COPY = "0195f0c4-5b7a-7000-8000-0000000000c2";
+const FOREIGN_COPY = "0195f0c4-5b7a-7000-8000-0000000000c3";
 const AT = new Date("2026-11-26T10:00:00.000Z");
 const MIB = 1024 * 1024;
 
@@ -52,6 +63,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
+  warnings = [];
   await sql`delete from conversation_copy`.execute(db);
 });
 
@@ -82,18 +94,72 @@ function command(
   });
 }
 
+const UNLIMITED: StoragePolicy = {
+  kind: "conversations",
+  keep: true,
+  maxAgeDays: null,
+  maxBytes: null,
+  revision: 1,
+  confirmed: false,
+};
+
+let warnings: string[] = [];
+
 function handlerOver(
   blobs: InMemoryBlobStoreAdapter,
-  config = new CoreConfigService({}),
+  policy: Partial<StoragePolicy> = {},
 ): AppendConversationChunkCommandHandler {
+  const accounts = {
+    organizationId: () => ORGANIZATION,
+  } as unknown as AccountsService;
+  const clock = new ClockService(new FakeClockAdapter());
   return new AppendConversationChunkCommandHandler(
     blobs,
     new ConversationCopyRepository(db),
     new ChunkDomainService(),
-    { organizationId: () => ORGANIZATION } as unknown as AccountsService,
-    config,
-    new ClockService(new FakeClockAdapter()),
+    accounts,
+    clock,
+    { policyOf: () => Promise.resolve({ ...UNLIMITED, ...policy }) },
+    new ConversationPruningService(
+      new ConversationPruningRepository(db),
+      blobs,
+      accounts,
+      clock,
+    ),
+    { warn: (message) => warnings.push(message) },
   );
+}
+
+async function keepChunks(
+  blobs: InMemoryBlobStoreAdapter,
+  { copyId, updatedAt }: { copyId: string; updatedAt: Date },
+): Promise<void> {
+  const handler = handlerOver(blobs);
+  for (const seq of [0, 1, 2]) {
+    await handler.execute(nth(seq, { copyId }));
+  }
+  await db
+    .updateTable("conversation_copy")
+    .set({ updated_at: updatedAt })
+    .where("id", "=", copyId)
+    .execute();
+}
+
+async function storedBytes(): Promise<number> {
+  const rows = await db
+    .selectFrom("conversation_copy")
+    .select("stored_bytes")
+    .execute();
+  return rows.reduce((total, row) => total + row.stored_bytes, 0);
+}
+
+async function prunedChunks(copyId: string): Promise<number | undefined> {
+  const row = await db
+    .selectFrom("conversation_copy")
+    .select("pruned_chunks")
+    .where("id", "=", copyId)
+    .executeTakeFirst();
+  return row?.pruned_chunks;
 }
 
 class UnwritableBlobStore extends InMemoryBlobStoreAdapter {
@@ -300,50 +366,157 @@ describe("AppendConversationChunkCommandHandler", () => {
     expect(blobs.keys()).toEqual([]);
   });
 
-  it("refuses a chunk past the cap on what the organization keeps, counting its every copy and no other organization's", async () => {
+  it("stores a chunk past the first limit of the server, then removes only as much as what arrived", async () => {
     const blobs = new InMemoryBlobStoreAdapter();
-    const config = new CoreConfigService({
-      VERDIKT_CONVERSATIONS_MAX_GB: 0.000001,
-    });
-    const cap = config.getConversationsMaxBytes();
-    const sent = nth(0);
-    const size = sent.props.gzipped.length;
+    await keepChunks(blobs, { copyId: OTHER_COPY, updatedAt: AT });
     await seedCopy({
-      id: OTHER_COPY,
+      id: FOREIGN_COPY,
       organizationId: OTHER_ORGANIZATION,
       rawBytes: 1,
-      storedBytes: cap,
-    });
-    await seedCopy({
-      id: "0195f0c4-5b7a-7000-8000-0000000000c3",
-      organizationId: ORGANIZATION,
-      rawBytes: 1,
-      storedBytes: cap - size + 1,
+      storedBytes: 5_000_000,
     });
 
-    await expect(handlerOver(blobs, config).execute(sent)).rejects.toThrow(
-      ConversationStoreFullException,
-    );
+    await expect(
+      handlerOver(blobs, { maxBytes: 1 }).execute(nth(0)),
+    ).resolves.toEqual({ stored: true });
+
+    await expect(prunedChunks(OTHER_COPY)).resolves.toBe(1);
+    await expect(prunedChunks(COPY)).resolves.toBe(0);
+    await expect(prunedChunks(FOREIGN_COPY)).resolves.toBe(0);
+    expect(blobs.keys()).toHaveLength(3);
+  });
+
+  it("removes nothing while the organization is under its limit", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    await keepChunks(blobs, { copyId: OTHER_COPY, updatedAt: AT });
+    const arriving = nth(0);
+    const maxBytes = (await storedBytes()) + arriving.props.gzipped.length;
+
+    await handlerOver(blobs, { maxBytes, confirmed: true }).execute(arriving);
+
+    expect(blobs.keys()).toHaveLength(4);
+  });
+
+  it("removes the oldest until it is under a confirmed limit, the conversation being received last", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    await keepChunks(blobs, { copyId: COPY, updatedAt: new Date(0) });
+    await keepChunks(blobs, { copyId: OTHER_COPY, updatedAt: AT });
+    const arriving = nth(3);
+    const size = arriving.props.gzipped.length;
+
+    await handlerOver(blobs, {
+      maxBytes: 2 * size + 10,
+      confirmed: true,
+    }).execute(arriving);
+
+    await expect(prunedChunks(OTHER_COPY)).resolves.toBe(3);
+    await expect(prunedChunks(COPY)).resolves.toBe(2);
+    expect(blobs.keys().toSorted()).toEqual([
+      expect.stringContaining(`${COPY}/2_`),
+      expect.stringContaining(`${COPY}/3_`),
+    ]);
+  });
+
+  it("stores the next chunk of a pruned conversation, and a pruned chunk sent again is already stored", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    await keepChunks(blobs, { copyId: COPY, updatedAt: AT });
+    const handler = handlerOver(blobs, { maxBytes: 1, confirmed: true });
+
+    await handler.execute(nth(3));
+    await expect(prunedChunks(COPY)).resolves.toBe(4);
+    for (const chunk of [nth(1), nth(3)]) {
+      await expect(handler.execute(chunk)).resolves.toEqual({ stored: true });
+    }
+    await expect(handlerOver(blobs).execute(nth(4))).resolves.toEqual({
+      stored: true,
+    });
+
+    expect(blobs.keys()).toEqual([expect.stringContaining(`${COPY}/4_`)]);
+    expect(await copies()).toEqual([{ id: COPY, chunks: 5, raw_bytes: 500 }]);
+  });
+
+  it("accepts chunks without writing anything when the organization does not keep conversations", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    const handler = handlerOver(blobs, { keep: false });
+
+    for (const seq of [0, 1, 1]) {
+      await expect(handler.execute(nth(seq))).resolves.toEqual({
+        stored: true,
+      });
+    }
+
     expect(blobs.keys()).toEqual([]);
-    expect(await copies()).toHaveLength(2);
+    await expect(
+      db.selectFrom("conversation_chunk").selectAll().execute(),
+    ).resolves.toEqual([]);
+    await expect(storedBytes()).resolves.toBe(0);
+    expect(await copies()).toEqual([{ id: COPY, chunks: 2, raw_bytes: 200 }]);
+    await expect(handlerOver(blobs).execute(nth(2))).resolves.toEqual({
+      stored: true,
+    });
+    expect(blobs.keys()).toHaveLength(1);
+  });
 
-    await db
-      .updateTable("conversation_copy")
-      .set({ stored_bytes: cap - size })
-      .where("org_id", "=", ORGANIZATION)
-      .execute();
-    await expect(handlerOver(blobs, config).execute(sent)).resolves.toEqual({
+  it("refuses a chunk as full only when the disk has no room for it", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    const size = nth(0).props.gzipped.length;
+    blobs.limitTo({ total: 1_000, free: size - 1 });
+
+    await expect(
+      handlerOver(blobs, { maxBytes: 1 }).execute(nth(0)),
+    ).rejects.toThrow(ConversationStoreFullException);
+    expect(await copies()).toEqual([]);
+
+    blobs.limitTo({ total: 1_000, free: size });
+    await expect(handlerOver(blobs).execute(nth(0))).resolves.toEqual({
       stored: true,
     });
   });
 
-  it("refuses every chunk under a cap of 0", async () => {
+  it("refuses a chunk as full when the disk runs out of room while it is written", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    vi.spyOn(blobs, "put").mockRejectedValue(
+      Object.assign(new Error("no space left on device"), { code: "ENOSPC" }),
+    );
+
+    await expect(handlerOver(blobs).execute(nth(0))).rejects.toThrow(
+      ConversationStoreFullException,
+    );
+    expect(await copies()).toEqual([]);
+  });
+
+  it("keeps the chunk it stored when the room could not be made", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    vi.spyOn(blobs, "delete").mockRejectedValue(new Error("the disk is gone"));
+
     await expect(
-      handlerOver(
-        new InMemoryBlobStoreAdapter(),
-        new CoreConfigService({ VERDIKT_CONVERSATIONS_MAX_GB: 0 }),
-      ).execute(command(LINES)),
-    ).rejects.toThrow(ConversationStoreFullException);
+      handlerOver(blobs, { maxBytes: 1 }).execute(nth(0)),
+    ).resolves.toEqual({ stored: true });
+
+    expect(warnings).toEqual(["the oldest conversations could not be pruned"]);
+  });
+
+  it("takes two conversations at once at the limit without waiting on each other forever", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    await keepChunks(blobs, { copyId: FOREIGN_COPY, updatedAt: AT });
+    const size = nth(0).props.gzipped.length;
+    const handler = handlerOver(blobs, { maxBytes: 4 * size, confirmed: true });
+
+    for (let seq = 0; seq < 20; seq += 1) {
+      await expect(
+        Promise.all(
+          [COPY, OTHER_COPY].map((copyId) =>
+            handler.execute(nth(seq, { copyId })),
+          ),
+        ),
+      ).resolves.toEqual([{ stored: true }, { stored: true }]);
+    }
+
+    expect(warnings).toEqual([]);
+    expect(await storedBytes()).toBeLessThanOrEqual(4 * size + 10);
+    expect(
+      (await db.selectFrom("conversation_chunk").selectAll().execute()).length,
+    ).toBe(blobs.keys().length);
   });
 
   it("keeps no copy when its first chunk could not be stored", async () => {

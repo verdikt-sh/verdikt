@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { HardDrive } from "lucide-react";
+import { ChartColumn, HardDrive } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { OrganisationTile } from "~/components/organisation-tile";
@@ -13,6 +13,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import { WarningDot } from "~/components/ui/warning-dot";
+import { MESSAGES } from "~/lib/messages";
 
 const PERSONAL = "personal";
 
@@ -27,6 +29,8 @@ export type OrganisationMenuProps = {
   organisations: readonly MenuOrganisation[];
   current: string | null;
   personalUnread: boolean;
+  insightsOf: string | null;
+  storageAlert: boolean;
   onSwitch: (space: string | null) => void;
   children: ReactNode;
 };
@@ -35,6 +39,8 @@ export function OrganisationMenu({
   organisations,
   current,
   personalUnread,
+  insightsOf,
+  storageAlert,
   onSwitch,
   children,
 }: OrganisationMenuProps) {
@@ -80,6 +86,27 @@ export function OrganisationMenu({
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        {insightsOf !== null && (
+          <DropdownMenuItem asChild>
+            <Link to="/insights">
+              <ChartColumn
+                aria-hidden="true"
+                className="size-3.5 text-muted-foreground"
+              />
+              <span className="flex flex-1 items-center gap-2">
+                Insights
+                {storageAlert && (
+                  <WarningDot
+                    label={MESSAGES["STORAGE.RUNNING_OUT_MARK"].text}
+                  />
+                )}
+              </span>
+              <span className="min-w-0 truncate text-muted-foreground">
+                {insightsOf}
+              </span>
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild>
           <Link to="/settings/organization/connect">
             Join another organization

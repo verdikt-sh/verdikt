@@ -15,12 +15,19 @@ import { TestNotificationCommandHandler } from "@repo/core/modules/notification/
 import { NOTIFICATION_DB } from "@repo/core/modules/notification/database/notification.tables";
 import { NotifiedCommentCursorRepository } from "@repo/core/modules/notification/database/notified-comment-cursor/notified-comment-cursor.repository";
 import { NOTIFIED_COMMENT_CURSOR_REPOSITORY } from "@repo/core/modules/notification/database/notified-comment-cursor/notified-comment-cursor.repository.port";
+import { NotifiedStorageAlertRepository } from "@repo/core/modules/notification/database/notified-storage-alert/notified-storage-alert.repository";
+import { NOTIFIED_STORAGE_ALERT_REPOSITORY } from "@repo/core/modules/notification/database/notified-storage-alert/notified-storage-alert.repository.port";
 import { NotificationTextDomainService } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
 import { NotificationService } from "@repo/core/modules/notification/notification.service";
 import { GetNotificationPermissionQueryHandler } from "@repo/core/modules/notification/queries/get-notification-permission/get-notification-permission.query-handler";
 import { CommentNotificationService } from "@repo/core/modules/notification/services/comment-notification/comment-notification.service";
 import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
 import { SessionNotificationService } from "@repo/core/modules/notification/services/session-notification/session-notification.service";
+import {
+  SAY_STORAGE_ALERT,
+  type SayStorageAlert,
+} from "@repo/core/modules/notification/services/storage-notification/storage-alert-words.port";
+import { StorageNotificationService } from "@repo/core/modules/notification/services/storage-notification/storage-notification.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
@@ -28,12 +35,14 @@ import { CoreTeamModule } from "@repo/core/modules/team/team.module";
 
 export interface NotificationModuleOptions {
   notifier: NotifierDelegates;
+  sayStorageAlert: SayStorageAlert;
 }
 
 @Module({})
 export class CoreNotificationModule {
   public static forRoot({
     notifier,
+    sayStorageAlert,
   }: NotificationModuleOptions): DynamicModule {
     return {
       module: CoreNotificationModule,
@@ -50,6 +59,10 @@ export class CoreNotificationModule {
           useClass: NotifiedCommentCursorRepository,
         },
         {
+          provide: NOTIFIED_STORAGE_ALERT_REPOSITORY,
+          useClass: NotifiedStorageAlertRepository,
+        },
+        {
           provide: NOTIFIER_PORT,
           useFactory: (config: CoreConfigService): NotifierPort =>
             config.getAdapterMode() === "fake"
@@ -57,10 +70,12 @@ export class CoreNotificationModule {
               : new DelegatedNotifierAdapter(notifier),
           inject: [CoreConfigService],
         },
+        { provide: SAY_STORAGE_ALERT, useValue: sayStorageAlert },
         NotificationTextDomainService,
         NotificationDeliveryService,
         SessionNotificationService,
         CommentNotificationService,
+        StorageNotificationService,
         NotificationService,
         GetNotificationPermissionQueryHandler,
         TestNotificationCommandHandler,

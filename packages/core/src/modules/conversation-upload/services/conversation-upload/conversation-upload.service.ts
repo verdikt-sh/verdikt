@@ -130,6 +130,9 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     if (event instanceof OrganisationLeftEvent) {
       this.left.add(event.orgId);
     }
+    if (event instanceof ServerCheckedEvent) {
+      this.storeFull.delete(event.orgId);
+    }
     if (event instanceof TaskMovedToOrganisationEvent) {
       this.moved.add(event.taskId);
     }
@@ -420,7 +423,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     if (answer === "store-full") {
       this.storeFull.add(upload.orgId);
       this.logger.warn(
-        "the server keeps no more conversations until the app starts again",
+        "the server keeps no more conversations until it is checked again",
         { orgId: upload.orgId },
       );
       return "stop";

@@ -8,7 +8,7 @@ import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import { CONVERSATION_COPY_LARGEST_BYTES } from "@repo/server-contract/conversations.contract";
 import { SERVER_API_PREFIX } from "@repo/server-contract/index";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
-import { Kysely, PostgresDialect } from "kysely";
+import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -355,11 +355,22 @@ describe("a conversation copied to the server chunk by chunk, read by no one", (
     }
   });
 
-  describe("on a server whose cap on conversations is reached", () => {
+  async function storedBytes(): Promise<number> {
+    const rows = await db
+      .selectFrom("conversation_copy")
+      .select("stored_bytes")
+      .execute();
+    return rows.reduce((total, row) => total + row.stored_bytes, 0);
+  }
+
+  describe("on a server started for the first time above its cap", () => {
     let full: NestExpressApplication;
     let fullOwner: ServerClient;
+    let storedBefore: number;
 
     beforeAll(async () => {
+      storedBefore = await storedBytes();
+      await sql`delete from storage_policy`.execute(db);
       useServerEnvironment(container.getConnectionUri(), {
         VERDIKT_CONVERSATIONS_MAX_GB: "0.000001",
       });
@@ -372,7 +383,12 @@ describe("a conversation copied to the server chunk by chunk, read by no one", (
       await full?.close();
     });
 
-    it("refuses a new chunk, keeping nothing of it", async () => {
+    it("deletes nothing, though far above it", async () => {
+      expect(storedBefore).toBeGreaterThan(10_000);
+      await expect(storedBytes()).resolves.toBe(storedBefore);
+    });
+
+    it("stores a new chunk, and removes the oldest by about what arrived, never down to the cap", async () => {
       const copy = newCopy();
 
       await expect(
@@ -382,48 +398,80 @@ describe("a conversation copied to the server chunk by chunk, read by no one", (
           start: 0,
           bytes: conversationOf(500),
         }),
-      ).rejects.toMatchObject({
-        code: "CONVERSATIONS.STORE_FULL",
-        status: 507,
-      });
-      expect(await blobsOf(copy.copy)).toEqual([]);
-    });
+      ).resolves.toEqual({ stored: true });
 
-    it("still announces the copy, which an administrator can make room for", async () => {
-      await expect(fullOwner.compatibility.get()).resolves.toMatchObject({
-        features: [
-          "sync",
-          "member-names",
-          "load",
-          "skill-uses",
-          "frictions",
-          "conversations",
-        ],
-      });
+      expect(await blobsOf(copy.copy)).toHaveLength(1);
+      const stored = await storedBytes();
+      expect(stored).toBeLessThanOrEqual(storedBefore);
+      expect(stored).toBeGreaterThan(1_000);
     });
   });
 
-  describe("on a server whose cap is 0", () => {
-    let off: NestExpressApplication;
-    let offClient: ServerClient;
+  describe("once an administrator sets what the server keeps", () => {
+    const off = {
+      kind: "conversations",
+      keep: false,
+      maxAgeDays: null,
+      maxBytes: null,
+    } as const;
 
-    beforeAll(async () => {
-      useServerEnvironment(container.getConnectionUri(), {
-        VERDIKT_CONVERSATIONS_MAX_GB: "0",
-      });
-      const started = await startServer();
-      off = started.app;
-      offClient = serverClient(started.baseUrl, ownerToken);
+    it("refuses a member the preview and the change", async () => {
+      const refusal = { code: "AUTH.FORBIDDEN", status: 403 };
+
+      await expect(
+        alex.client.storage.previewPolicy(off),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        alex.client.storage.setPolicy({ ...off, confirmed: true, revision: 1 }),
+      ).rejects.toMatchObject(refusal);
     });
 
-    afterAll(async () => {
-      await off?.close();
+    it("refuses what deletes without a confirmation, or over a stale revision, deleting nothing", async () => {
+      const before = await storedBytes();
+      const preview = await owner.storage.previewPolicy(off);
+      expect(preview).toMatchObject({ bytes: before, revision: 1 });
+
+      await expect(
+        owner.storage.setPolicy({ ...off, confirmed: false, revision: 1 }),
+      ).rejects.toMatchObject({
+        code: "STORAGE.CONFIRMATION_NEEDED",
+        status: 409,
+      });
+      await expect(
+        owner.storage.setPolicy({ ...off, confirmed: true, revision: 0 }),
+      ).rejects.toMatchObject({ code: "STORAGE.POLICY_CHANGED", status: 409 });
+
+      await expect(storedBytes()).resolves.toBe(before);
     });
 
-    it("does not announce the copy of conversations", async () => {
-      await expect(offClient.compatibility.get()).resolves.toMatchObject({
-        features: ["sync", "member-names", "load", "skill-uses", "frictions"],
+    it("turns the conversations off: what is stored leaves, what arrives is accepted and not written", async () => {
+      const kept = newCopy();
+      const first = conversationOf(500);
+      await send(owner, { ...kept, seq: 0, start: 0, bytes: first });
+
+      await expect(
+        owner.storage.setPolicy({ ...off, confirmed: true, revision: 1 }),
+      ).resolves.toEqual({ revision: 2 });
+      await vi.waitFor(async () => {
+        expect(await storedBytes()).toBe(0);
+        expect(await blobsOf(kept.copy)).toEqual([]);
       });
+
+      await expect(
+        send(owner, {
+          ...kept,
+          seq: 1,
+          start: first.length,
+          bytes: conversationOf(300),
+        }),
+      ).resolves.toEqual({ stored: true });
+      expect(await blobsOf(kept.copy)).toEqual([]);
+    });
+
+    it("no longer announces the copy of conversations, whatever the variable says", async () => {
+      const { features } = await owner.compatibility.get();
+
+      expect(features).not.toContain("conversations");
     });
   });
 });

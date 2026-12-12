@@ -15,7 +15,6 @@ import type { ConversationsTables } from "./conversations.tables";
 
 const ORGANIZATION = "0195f0c4-5b7a-7000-8000-000000000001";
 const COPY = "0195f0c4-5b7a-7000-8000-0000000000c1";
-const OTHER_COPY = "0195f0c4-5b7a-7000-8000-0000000000c2";
 const AT = new Date("2026-11-26T10:00:00.000Z");
 
 let container: StartedPostgreSqlContainer;
@@ -93,6 +92,7 @@ describe("ConversationCopyRepository.withCopy", () => {
         sessionId: "session-1",
         conversationId: "conversation-1",
         chunks: 0,
+        prunedChunks: 0,
         rawBytes: 0,
       });
     });
@@ -132,25 +132,20 @@ describe("ConversationCopyRepository.withCopy", () => {
     );
   });
 
-  it("counts the bytes an organization keeps across its copies, and no other organization's", async () => {
+  it("passes over a chunk the organization does not keep: the copy advances and holds nothing of it", async () => {
     await repository.withCopy(COPY, async (copy) => {
       await copy.open(NAMES);
-      await copy.addChunk(nth(0, { storedSize: 600 }));
-    });
-    await repository.withCopy(OTHER_COPY, async (copy) => {
-      await copy.open({
-        ...NAMES,
-        organizationId: "0195f0c4-5b7a-7000-8000-000000000002",
-      });
-      await copy.addChunk(nth(0, { storedSize: 900 }));
+      await copy.skipChunk(nth(0));
     });
 
     await repository.withCopy(COPY, async (copy) => {
-      expect(await copy.keptBytes(ORGANIZATION)).toBe(600);
-      expect(await copy.keptBytes("0195f0c4-5b7a-7000-8000-000000000003")).toBe(
-        0,
-      );
+      await expect(copy.head()).resolves.toMatchObject({
+        chunks: 1,
+        prunedChunks: 1,
+        rawBytes: 1000,
+      });
     });
+    expect(await chunks()).toEqual([]);
   });
 
   it("keeps nothing of a copy when its work fails", async () => {

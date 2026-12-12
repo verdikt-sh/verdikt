@@ -15,6 +15,7 @@ import { CoreExportModule } from "@repo/core/modules/export/export.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreFrictionModule } from "@repo/core/modules/friction/friction.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
+import { CoreInsightsModule } from "@repo/core/modules/insights/insights.module";
 import { loadTimingsOf } from "@repo/core/modules/load/load.config";
 import { CoreLoadModule } from "@repo/core/modules/load/load.module";
 import { CoreLoggingModule } from "@repo/core/modules/logging/logging.module";
@@ -45,7 +46,13 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { HOST_SERVICE } from "@repo/host/host-protocol";
+import { storageAlertWords } from "@repo/sdk/storage-alert-words";
 import type { Kysely } from "kysely";
+
+const PERCENT = new Intl.NumberFormat("en", {
+  style: "percent",
+  maximumFractionDigits: 0,
+});
 
 export const TEST_AGENTS_DB = Symbol("TEST_AGENTS_DB");
 
@@ -132,6 +139,7 @@ export class HostModule {
         CoreWorktreeModule,
         CoreTaskModule,
         CoreFrictionModule,
+        CoreInsightsModule,
         CoreTeamModule,
         CoreSessionModule,
         CoreSecretStoreModule.forRoot({ cipher }),
@@ -154,6 +162,8 @@ export class HostModule {
         CoreExportModule,
         CoreNotificationModule.forRoot({
           notifier: notifier ?? SILENT_NOTIFIER,
+          sayStorageAlert: (alert) =>
+            storageAlertWords(alert, (ratio) => PERCENT.format(ratio)),
         }),
         CoreTaskPanelModule,
         CoreLoadModule.forRoot({ timings: loadTimingsOf(testLoad ?? null) }),

@@ -44,6 +44,7 @@ describe("GetPreferencesQueryHandler", () => {
       notifyReplyFinished: true,
       notifyNeedsYou: true,
       notifyComments: true,
+      notifyStorage: true,
       notificationSound: true,
       currentOrganisation: null,
     });
@@ -61,6 +62,7 @@ describe("GetPreferencesQueryHandler", () => {
     await preferences.set("notifyReplyFinished", false);
     await preferences.set("notifyNeedsYou", false);
     await preferences.set("notifyComments", false);
+    await preferences.set("notifyStorage", false);
     await preferences.set("notificationSound", false);
 
     await expect(
@@ -76,6 +78,7 @@ describe("GetPreferencesQueryHandler", () => {
       notifyReplyFinished: false,
       notifyNeedsYou: false,
       notifyComments: false,
+      notifyStorage: false,
       notificationSound: false,
       currentOrganisation: null,
     });

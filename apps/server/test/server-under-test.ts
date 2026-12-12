@@ -40,6 +40,7 @@ export function useServerEnvironment(
     VERDIKT_PUBLIC_URL: "http://localhost:3000",
     VERDIKT_ORGANIZATION_NAME: ORGANIZATION_NAME,
     VERDIKT_BLOB_DIR: testBlobDir(),
+    VERDIKT_DISK_ALERT: "off",
     ...overrides,
   });
 }

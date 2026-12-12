@@ -1,4 +1,5 @@
 import type { TableColumns } from "@repo/db/table-columns/table-columns";
+import type { Generated } from "kysely";
 
 export interface ConversationCopyTable {
   id: string;
@@ -8,6 +9,7 @@ export interface ConversationCopyTable {
   session_id: string;
   conversation_id: string;
   chunks: number;
+  pruned_chunks: Generated<number>;
   raw_bytes: number;
   stored_bytes: number;
   created_at: Date;
@@ -22,6 +24,7 @@ export const CONVERSATION_COPY_COLUMNS = {
   session_id: { kind: "text", nullable: false, optional: false },
   conversation_id: { kind: "text", nullable: false, optional: false },
   chunks: { kind: "number", nullable: false, optional: false },
+  pruned_chunks: { kind: "number", nullable: false, optional: true },
   raw_bytes: { kind: "number", nullable: false, optional: false },
   stored_bytes: { kind: "number", nullable: false, optional: false },
   created_at: { kind: "timestamp", nullable: false, optional: false },

@@ -26,3 +26,39 @@ describe("isAppLink for a document link", () => {
     expect(isAppLink(link)).toBe(false);
   });
 });
+
+const ORG = "0192f0a1-7c3e-7b2a-9c1d-3e4f5a6b7c8e";
+
+const THREAD = {
+  kind: "thread",
+  orgId: ORG,
+  taskId: DOC.taskId,
+  memberTask: true,
+  path: DOC.path,
+  threadId: "0192f0a1-7c3e-7b2a-9c1d-3e4f5a6b7c8f",
+} as const;
+
+describe("isAppLink for the target of a notification", () => {
+  it.each([
+    [
+      "a session",
+      { kind: "session", taskId: DOC.taskId, sessionId: DOC.taskId },
+    ],
+    ["a thread", THREAD],
+    ["the storage of an organisation", { kind: "storage", orgId: ORG }],
+  ])("accepts %s", (_case, target) => {
+    expect(isAppLink({ kind: "notification", target })).toBe(true);
+  });
+
+  it.each([
+    ["a thread without its organisation", { ...THREAD, orgId: undefined }],
+    ["the storage of no organisation", { kind: "storage" }],
+    [
+      "the storage with a field too many",
+      { kind: "storage", orgId: ORG, tab: "storage" },
+    ],
+    ["a target it does not know", { kind: "later" }],
+  ])("refuses %s", (_case, target) => {
+    expect(isAppLink({ kind: "notification", target })).toBe(false);
+  });
+});

@@ -21,27 +21,26 @@ import {
 import { HttpServerConversationsClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversations.client";
 import { HttpServerDocumentsClient } from "@repo/core/modules/server/adapters/server-api/http-server-documents.client";
 import { HttpServerFrictionsClient } from "@repo/core/modules/server/adapters/server-api/http-server-frictions.client";
+import { HttpServerInsightsClient } from "@repo/core/modules/server/adapters/server-api/http-server-insights.client";
 import { HttpServerLoadClient } from "@repo/core/modules/server/adapters/server-api/http-server-load.client";
 import { HttpServerSkillUsesClient } from "@repo/core/modules/server/adapters/server-api/http-server-skill-uses.client";
 import { knownChangesOf } from "@repo/core/modules/server/adapters/server-api/http-server-sync.mapper";
 import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
-  AppendedSkillUses,
   AppendSkillUsesRefusal,
-  Device,
-  DirectoryMember,
+  AppendedSkillUses,
   ConversationChunkUpload,
-  LoadHoursStored,
-  LoadHourUpload,
+  Device,
+  DevicesSignedOut,
+  DirectoryMember,
   DocumentContent,
   DocumentUpload,
-  DevicesSignedOut,
   ForbiddenRefusal,
-  FrictionsStored,
   FrictionUpload,
-  InspectedAccessLink,
+  FrictionsStored,
   InspectAccessLinkRefusal,
+  InspectedAccessLink,
   IssuedAccessLink,
   Member,
   MemberRefusal,
@@ -59,11 +58,13 @@ import type {
   ServerAnswer,
   ServerApiPort,
   ServerDocument,
+  ServerInsightsPort,
+  ServerLoadPort,
   SessionKey,
+  SharedSkillUse,
   SignInInput,
   SignInRefusal,
   SignOutDeviceRefusal,
-  SharedSkillUse,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   ServerHttpClient,
@@ -96,23 +97,20 @@ export class HttpServerApiAdapter implements ServerApiPort {
   private readonly pokes: WsPokeClient;
   private readonly documents: HttpServerDocumentsClient;
   private readonly conversations: HttpServerConversationsClient;
-  private readonly load: HttpServerLoadClient;
   private readonly skillUses: HttpServerSkillUsesClient;
   private readonly frictions: HttpServerFrictionsClient;
+  public readonly insights: ServerInsightsPort;
+  public readonly load: ServerLoadPort;
 
   public constructor(private readonly options: HttpServerApiOptions) {
     const timeoutMs = options.timeoutMs ?? CALL_TIMEOUT_MS;
-    this.http = new ServerHttpClient({
-      timeoutMs,
-      ...(options.loadClient === undefined
-        ? {}
-        : { loadClient: options.loadClient }),
-    });
+    this.http = new ServerHttpClient({ ...options, timeoutMs });
     this.documents = new HttpServerDocumentsClient(this.http);
     this.conversations = new HttpServerConversationsClient(this.http);
-    this.load = new HttpServerLoadClient(this.http);
+    this.load = new HttpServerLoadClient(this.http, options.logger);
     this.skillUses = new HttpServerSkillUsesClient(this.http);
     this.frictions = new HttpServerFrictionsClient(this.http);
+    this.insights = new HttpServerInsightsClient(this.http, options.logger);
     this.pokes = new WsPokeClient({
       handshakeTimeoutMs: timeoutMs,
       logger: options.logger,
@@ -446,18 +444,6 @@ export class HttpServerApiAdapter implements ServerApiPort {
       outcome: await this.conversations.append(session, chunk),
       refusals: PUT_CONVERSATION_CHUNK_REFUSALS,
       toValue: () => null,
-    });
-  }
-
-  public async putLoadHours(
-    session: SessionKey,
-    rows: readonly LoadHourUpload[],
-  ): Promise<ServerAnswer<LoadHoursStored>> {
-    return this.answer({
-      procedure: "load.putHours",
-      outcome: await this.load.putHours(session, rows),
-      refusals: [],
-      toValue: (stored) => stored,
     });
   }
 

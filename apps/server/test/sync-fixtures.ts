@@ -4,6 +4,7 @@ import type { PushedMutation } from "@repo/server-contract/sync.contract";
 import { Client } from "pg";
 
 import type { AccountsFixtures } from "./accounts-fixtures";
+import type { ServerClient } from "./server-under-test";
 
 export type UnnumberedMutation = Omit<PushedMutation, "id">;
 
@@ -109,6 +110,42 @@ const DOCUMENT_COLUMNS: DocumentColumns = {
   deletedAt: null,
   visibility: "organization",
 };
+
+export function dated(
+  mutation: UnnumberedMutation,
+  updatedAt: string,
+): UnnumberedMutation {
+  return { ...mutation, args: { ...mutation.args, updatedAt } };
+}
+
+export async function uploadDocument(
+  client: ServerClient,
+  content: string,
+): Promise<void> {
+  await client.documents.upload({
+    query: { hash: contentHashOf(content) },
+    body: new File([content], "document", {
+      type: "application/octet-stream",
+    }),
+  });
+}
+
+export async function setKeep(
+  client: ServerClient,
+  { kind, keep }: { kind: "documents" | "comments"; keep: boolean },
+): Promise<void> {
+  const { kinds } = await client.storage.read({ period: "30d" });
+  const revision = kinds.find((stored) => stored.kind === kind)?.policy
+    .revision;
+  await client.storage.setPolicy({
+    kind,
+    keep,
+    maxAgeDays: null,
+    maxBytes: null,
+    confirmed: true,
+    revision: revision ?? 0,
+  });
+}
 
 export function contentHashOf(content: string | Uint8Array): string {
   return createHash("sha256").update(content).digest("hex");
@@ -220,6 +257,16 @@ export class SyncFixtures {
        where task.id = $1`,
       [id, copies],
     );
+  }
+
+  public async livingOf(
+    table: "comment_thread" | "comment" | "document",
+  ): Promise<string[]> {
+    const rows = await this.accounts.query<{ id: string }>(
+      `select id from ${table} where deleted_at is null and org_id in (select org_id from sync_counter)`,
+      [],
+    );
+    return rows.map(({ id }) => id);
   }
 
   public async reached(): Promise<number> {

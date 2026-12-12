@@ -100,7 +100,7 @@ const TASKS_ONLY: MenuContext = {
   recent: [],
   rowContext: ROW_CONTEXT,
   shownDocument: null,
-  spaces: { organisations: [], current: null },
+  spaces: { organisations: [], current: null, insightsOf: null },
 };
 
 const WITH_ARCHIVED: MenuContext = { ...TASKS_ONLY, archived: ARCHIVED };

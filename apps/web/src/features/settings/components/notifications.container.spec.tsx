@@ -23,6 +23,7 @@ const host = vi.hoisted(() => ({
     notifyReplyFinished: true,
     notifyNeedsYou: true,
     notifyComments: false,
+    notifyStorage: true,
     notificationSound: true,
     currentOrganisation: null,
   } satisfies Preferences,
@@ -202,4 +203,21 @@ it("names the desktop rather than macOS on Linux, and offers no settings it cann
     screen.getByText(/When you are in another app, your desktop shows it\./u),
   ).toBeInTheDocument();
   expect(screen.queryByText(/macOS/u)).not.toBeInTheDocument();
+});
+
+it("saves whether it tells of an organization running out of storage", async () => {
+  renderNotifications();
+
+  fireEvent.click(
+    await screen.findByRole("switch", {
+      name: "An organization runs out of storage",
+    }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.set).toHaveBeenCalledWith({
+      name: "notifyStorage",
+      value: false,
+    });
+  });
 });

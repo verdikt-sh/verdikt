@@ -182,7 +182,12 @@ describe("a synced row, from the pushed arguments to the pulled change", () => {
       ...threadRow,
       sync_seq: undefined,
     });
-    expect(rows.toChange({ table: "comment_thread", row: threadRow })).toEqual({
+    expect(
+      rows.toChange({
+        table: "comment_thread",
+        row: { ...threadRow, pruned_through: null },
+      }),
+    ).toEqual({
       seq: 8,
       table: "comment_thread",
       row: { ...threadArgs, owner: OWNER },
@@ -195,7 +200,12 @@ describe("a synced row, from the pushed arguments to the pulled change", () => {
       ...commentRow,
       sync_seq: undefined,
     });
-    expect(rows.toChange({ table: "comment", row: commentRow })).toEqual({
+    expect(
+      rows.toChange({
+        table: "comment",
+        row: { ...commentRow, pruned_through: null },
+      }),
+    ).toEqual({
       seq: 9,
       table: "comment",
       row: { ...commentArgs, owner: OWNER },

@@ -2,6 +2,7 @@ import type { SyncStatus } from "@repo/sdk";
 
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
 import { useServer } from "~/api/server.queries";
+import { useStorageStatus } from "~/api/storage-status.queries";
 import { useLeaving } from "~/api/sync.mutations";
 import { useSyncStatus } from "~/api/sync.queries";
 import { useTaskList } from "~/api/task.queries";
@@ -15,6 +16,7 @@ import { useExport } from "~/hooks/use-export";
 import { useTasksWaitingOnYou } from "~/hooks/use-session-statuses";
 import { useShownSyncing } from "~/hooks/use-shown-syncing";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
+import { readsInsights } from "~/lib/insights-access";
 
 const SYNCING: SidebarFooterStatus = { state: "syncing" };
 
@@ -42,6 +44,7 @@ function useUnreadSpaces(): ReadonlySet<string | null> {
 export function SidebarFooterContainer() {
   const space = useCurrentOrganisation();
   const connections = useServer().data?.connections;
+  const storage = useStorageStatus(space.current);
   const unread = useUnreadSpaces();
   const leaving = useLeaving();
   const work = useExport();
@@ -86,6 +89,8 @@ export function SidebarFooterContainer() {
               orgId: shown.orgId,
               name: shown.organisation.name,
               server: shown.server.host,
+              readsInsights: readsInsights(shown),
+              storageAlert: storage?.runningOut === true,
               status: shownStatus,
             }
       }

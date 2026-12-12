@@ -52,8 +52,11 @@ const KIND_OF: Readonly<Record<PortableType, ColumnKind>> = {
   json: "json",
 };
 
-const SERVER_ONLY_COLUMNS: Readonly<Record<string, string>> = {
-  sync_seq: "bigint",
+const SERVER_ONLY_COLUMNS: Readonly<
+  Record<string, { type: string; nullable: boolean }>
+> = {
+  sync_seq: { type: "bigint", nullable: false },
+  pruned_through: { type: "timestamp with time zone", nullable: true },
 };
 
 const BOOKKEEPING_TABLE = /^kysely_/;
@@ -189,7 +192,7 @@ function compareColumn(options: {
   const { name, where, shape, sqlite, postgres } = options;
   const serverOnly = SERVER_ONLY_COLUMNS[name];
   if (serverOnly !== undefined) {
-    return compareServerOnlyColumn({ ...options, type: serverOnly });
+    return compareServerOnlyColumn({ ...options, read: serverOnly });
   }
   const absent = [
     shape === undefined ? "the TypeScript interface" : null,
@@ -246,12 +249,12 @@ function compareColumn(options: {
 
 function compareServerOnlyColumn(options: {
   where: string;
-  type: string;
+  read: { type: string; nullable: boolean };
   shape: ColumnShape | undefined;
   sqlite: DescribedColumn | undefined;
   postgres: DescribedColumn | undefined;
 }): string[] {
-  const { where, type, shape, sqlite, postgres } = options;
+  const { where, read, shape, sqlite, postgres } = options;
   const present = [
     shape === undefined ? null : "the TypeScript interface",
     sqlite === undefined ? null : "SQLite",
@@ -262,9 +265,12 @@ function compareServerOnlyColumn(options: {
       `${where} belongs to the server alone, so it must be missing from ${present.join(" and ")}`,
     );
   }
-  if (postgres !== undefined && (postgres.type !== type || postgres.nullable)) {
+  if (
+    postgres !== undefined &&
+    (postgres.type !== read.type || postgres.nullable !== read.nullable)
+  ) {
     problems.push(
-      `${where} is ${postgres.type} ${nullability(postgres.nullable)} on Postgres, but the server reads it as ${type} not null`,
+      `${where} is ${postgres.type} ${nullability(postgres.nullable)} on Postgres, but the server reads it as ${read.type} ${nullability(read.nullable)}`,
     );
   }
   return problems;

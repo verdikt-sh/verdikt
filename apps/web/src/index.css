@@ -542,4 +542,8 @@
   [data-slot="progress"]::-webkit-progress-value {
     background-color: var(--brand);
   }
+
+  [data-slot="progress"][data-tone="warning"]::-webkit-progress-value {
+    background-color: var(--warning);
+  }
 }

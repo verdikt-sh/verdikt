@@ -31,6 +31,10 @@ import {
   type LinkTable,
 } from "@repo/db/postgres/tables/link.table";
 import {
+  LOAD_SHARING_COLUMNS,
+  type LoadSharingTable,
+} from "@repo/db/postgres/tables/load-sharing.table";
+import {
   MEMBER_LOAD_HOUR_COLUMNS,
   type MemberLoadHourTable,
 } from "@repo/db/postgres/tables/member-load-hour.table";
@@ -42,6 +46,18 @@ import {
   SKILL_USE_COLUMNS,
   type SkillUseTable,
 } from "@repo/db/postgres/tables/skill-use.table";
+import {
+  STORAGE_ALERT_COLUMNS,
+  type StorageAlertTable,
+} from "@repo/db/postgres/tables/storage-alert.table";
+import {
+  STORAGE_POLICY_COLUMNS,
+  type StoragePolicyTable,
+} from "@repo/db/postgres/tables/storage-policy.table";
+import {
+  STORAGE_SNAPSHOT_COLUMNS,
+  type StorageSnapshotTable,
+} from "@repo/db/postgres/tables/storage-snapshot.table";
 import {
   SYNC_CLIENT_COLUMNS,
   type SyncClientTable,
@@ -59,6 +75,7 @@ import {
   type SyncedDatabase,
 } from "@repo/db/synced/synced.database";
 import type { DatabaseColumns } from "@repo/db/table-columns/table-columns";
+import type { ColumnType } from "kysely";
 
 export interface SyncJournalTables {
   sync_counter: SyncCounterTable;
@@ -70,8 +87,16 @@ export interface SyncSeqColumn {
   sync_seq: string;
 }
 
+export interface PrunedThroughColumn {
+  pruned_through: ColumnType<Date | null, Date | null | undefined, Date | null>;
+}
+
+export type PrunableTableName = "document" | "comment_thread" | "comment";
+
 export type SyncSeqTables = {
-  [Table in keyof SyncedDatabase]: SyncedDatabase[Table] & SyncSeqColumn;
+  [Table in keyof SyncedDatabase]: SyncedDatabase[Table] &
+    SyncSeqColumn &
+    (Table extends PrunableTableName ? PrunedThroughColumn : unknown);
 };
 
 export interface ServerTables {
@@ -84,8 +109,12 @@ export interface ServerTables {
   conversation_copy: ConversationCopyTable;
   conversation_chunk: ConversationChunkTable;
   member_load_hour: MemberLoadHourTable;
+  load_sharing: LoadSharingTable;
   skill_use: SkillUseTable;
   friction: FrictionTable;
+  storage_alert: StorageAlertTable;
+  storage_policy: StoragePolicyTable;
+  storage_snapshot: StorageSnapshotTable;
 }
 
 export type PostgresDatabase = SyncedDatabase &
@@ -106,6 +135,10 @@ export const POSTGRES_COLUMNS = {
   conversation_copy: CONVERSATION_COPY_COLUMNS,
   conversation_chunk: CONVERSATION_CHUNK_COLUMNS,
   member_load_hour: MEMBER_LOAD_HOUR_COLUMNS,
+  load_sharing: LOAD_SHARING_COLUMNS,
   skill_use: SKILL_USE_COLUMNS,
   friction: FRICTION_COLUMNS,
+  storage_alert: STORAGE_ALERT_COLUMNS,
+  storage_policy: STORAGE_POLICY_COLUMNS,
+  storage_snapshot: STORAGE_SNAPSHOT_COLUMNS,
 } as const satisfies DatabaseColumns<PostgresDatabase>;

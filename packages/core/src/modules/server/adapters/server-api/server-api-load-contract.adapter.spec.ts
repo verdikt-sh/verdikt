@@ -89,10 +89,10 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
 
     it("stores the hours it does not have yet and says how many", async () => {
       expect(
-        await api.putLoadHours(session, [hourRow(), hourRow({ part: "all" })]),
+        await api.load.putHours(session, [hourRow(), hourRow({ part: "all" })]),
       ).toEqual({ ok: true, value: { stored: 2 } });
       expect(
-        await api.putLoadHours(session, [
+        await api.load.putHours(session, [
           hourRow(),
           hourRow({ hour: "2026-12-07T12:00:00.000Z" }),
         ]),
@@ -100,15 +100,31 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     });
 
     it("stores nothing for an empty batch", async () => {
-      expect(await api.putLoadHours(session, [])).toEqual({
+      expect(await api.load.putHours(session, [])).toEqual({
         ok: true,
         value: { stored: 0 },
       });
     });
 
+    it("takes the answer of a device, yes then no", async () => {
+      expect(await api.load.share(session, true)).toEqual({
+        ok: true,
+        value: null,
+      });
+      expect(await api.load.share(session, false)).toEqual({
+        ok: true,
+        value: null,
+      });
+    });
+
     it("answers unauthorized to a session it does not know", async () => {
       expect(
-        await api.putLoadHours({ origin, token: "not-a-session" }, [hourRow()]),
+        await api.load.putHours({ origin, token: "not-a-session" }, [
+          hourRow(),
+        ]),
+      ).toEqual({ ok: false, failure: "unauthorized" });
+      expect(
+        await api.load.share({ origin, token: "not-a-session" }, true),
       ).toEqual({ ok: false, failure: "unauthorized" });
     });
   },

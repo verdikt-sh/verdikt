@@ -40,11 +40,15 @@ afterAll(async () => {
   await container?.stop();
 });
 
-function handler(clock: FakeClockAdapter): AppendSkillUsesCommandHandler {
+function handler(
+  clock: FakeClockAdapter,
+  { keeps = true } = {},
+): AppendSkillUsesCommandHandler {
   return new AppendSkillUsesCommandHandler(
     new SkillUseRepository(db),
     { organizationId: () => ORGANIZATION } as unknown as AccountsService,
     new ClockService(clock),
+    { keeps: () => Promise.resolve(keeps) },
   );
 }
 
@@ -61,6 +65,7 @@ function command(ids: string[]): AppendSkillUsesCommand {
       flowLevel: null,
       flowRun: null,
       flowStep: null,
+      flowSteps: null,
       repo: null,
       task: "task-1",
       session: "session-1",
@@ -72,6 +77,17 @@ function command(ids: string[]): AppendSkillUsesCommand {
 }
 
 describe("AppendSkillUsesCommandHandler", () => {
+  it("accepts the skill uses without keeping any when the organisation keeps none", async () => {
+    await expect(
+      handler(new FakeClockAdapter(), { keeps: false }).execute(
+        command(["use-1"]),
+      ),
+    ).resolves.toEqual({ stored: 0 });
+    await expect(
+      db.selectFrom("skill_use").select("id").execute(),
+    ).resolves.toEqual([]);
+  });
+
   it("keeps the skill uses under the server's organisation and the sending member, stamped with when they arrived", async () => {
     const clock = new FakeClockAdapter();
 

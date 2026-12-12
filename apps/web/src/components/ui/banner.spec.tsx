@@ -275,3 +275,22 @@ it("shows what its caller puts beside the action, and the action's icon", () => 
     "sm",
   );
 });
+
+it("shows its detail on a line of its own when it has an edge all around", () => {
+  render(
+    <Banner
+      tone="warning"
+      role="status"
+      edge="around"
+      icon={null}
+      title="Almost full"
+      note="(9 of 10)."
+      detail="Make room."
+    />,
+  );
+
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Almost full (9 of 10). Make room.",
+  );
+  expect(screen.getByText("Make room.")).toHaveClass("block");
+});
