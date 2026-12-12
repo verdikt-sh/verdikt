@@ -77,6 +77,7 @@ export const HOST_ENV = {
   version: "VERDIKT_APP_VERSION",
   channel: "VERDIKT_APP_CHANNEL",
   adapters: "VERDIKT_HOST_ADAPTERS",
+  hostStart: "VERDIKT_HOST_START",
   shellEnvironment: "VERDIKT_SHELL_ENV",
   agentCommandExecutable: "VERDIKT_AGENT_COMMAND_EXECUTABLE",
   compileCacheDir: "VERDIKT_COMPILE_CACHE_DIR",

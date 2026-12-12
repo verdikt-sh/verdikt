@@ -9,7 +9,6 @@ import { useOpenInDefault } from "~/hooks/use-open-in-task";
 import { usePutDown } from "~/hooks/use-put-down";
 import { useTurnTaskWithNotice } from "~/hooks/use-turn-task";
 import { copyBranch } from "~/lib/copy-branch";
-import { readsOff } from "~/lib/missing-worktree";
 import { notify, notifySaveRefused } from "~/lib/notify";
 import {
   type RowActionId,
@@ -51,9 +50,7 @@ export function useRunRowAction<Renamed>({
     if (target.kind === "task") {
       turnTask({
         taskId: target.task.id,
-        state: readsOff(target.task, context.runningOf(target.task.id))
-          ? "on"
-          : "off",
+        state: target.task.state === "off" ? "on" : "off",
       });
       return;
     }
@@ -113,9 +110,6 @@ export function useRunRowAction<Renamed>({
         return;
       case "turn":
         turn(target);
-        return;
-      case "turn-off":
-        turnTask({ taskId: target.task.id, state: "off" });
         return;
       case "pin":
         pin(target);

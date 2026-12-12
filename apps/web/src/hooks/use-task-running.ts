@@ -34,14 +34,6 @@ export function useTaskRunning(taskId: string): TaskRunning | undefined {
   return useTaskRunningStore((state) => state.readings.get(taskId));
 }
 
-export function useTaskReadings(): ReadonlyMap<string, TaskRunning> {
-  return useTaskRunningStore((state) => state.readings);
-}
-
-export function readTaskRunning(taskId: string): TaskRunning | undefined {
-  return useTaskRunningStore.getState().readings.get(taskId);
-}
-
 export function useTaskRunningActions(): TaskRunningActions {
   return useTaskRunningStore((state) => state.actions);
 }

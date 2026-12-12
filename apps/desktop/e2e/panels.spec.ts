@@ -281,7 +281,7 @@ test("widths and folds survive a reload and a relaunch", async () => {
         const page = await reopenApp(app);
         await expect(page).toHaveURL(TASK_VIEW);
         await page.goto(work);
-        await expect(page.getByRole("main")).toBeVisible();
+        await expect(page.getByRole("region", { name: "Task" })).toBeVisible();
         await expectWidths(page, { sidebar: 340, right: 0 });
         await edgeHandle(page, "right").click();
         await expectWidths(page, { sidebar: 340, right: 300 });

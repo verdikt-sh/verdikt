@@ -383,12 +383,7 @@ test("a relaunch opens on the session looked at last, off behind its bar and sel
             "u",
           ),
         );
-        await expect(
-          sessionOffBar(
-            page,
-            /This session is off\. Its conversation is kept\./u,
-          ),
-        ).toBeVisible();
+        await expect(sessionOffBar(page, TASK_OFF)).toBeVisible();
         const row = sessionRow(page, `${TITLE}, off`);
         await expect(row).toHaveAttribute("aria-selected", "true");
         await page.waitForTimeout(LONGER_THAN_A_WAKE_MS);

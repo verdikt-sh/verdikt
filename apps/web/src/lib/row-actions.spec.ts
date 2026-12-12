@@ -1,4 +1,4 @@
-import type { Session, Task, TaskRunning } from "@repo/sdk";
+import type { Session, Task } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
 import type { OpenInMenu } from "~/lib/open-in-menu";
@@ -16,7 +16,6 @@ const READY: RowContext = {
   agentLaunchBlock: null,
   shownSessionId: null,
   statusOf: (listed) => listed.status,
-  runningOf: () => undefined,
   unreadCommentsOf: () => 0,
   surface: "row-menu",
   openIn: null,
@@ -105,15 +104,6 @@ function markUnreadOf(
   return actions.find((action) => action.id === "mark-unread");
 }
 
-function turnOf(running: TaskRunning | undefined): string | undefined {
-  return labels(
-    rowActions(
-      { kind: "task", task: task() },
-      { ...READY, runningOf: () => running },
-    ),
-  )[0];
-}
-
 it("offers a task Turn off, Pin, Rename then Archive, in the mockup's order", () => {
   expect(rowActions({ kind: "task", task: task() }, READY)).toEqual([
     {
@@ -177,45 +167,6 @@ it("offers Mark comments as read on a task row only, greyed out while none is un
   ).not.toContain("mark-comments-read");
 });
 
-it("offers Resume for a paused task, whose launch is stopped, and Turn off while it runs or before any reading", () => {
-  expect(turnOf("stopped")).toBe("Resume");
-  expect(turnOf("running")).toBe("Turn off");
-  expect(turnOf("ready")).toBe("Turn off");
-  expect(turnOf(undefined)).toBe("Turn off");
-});
-
-it("offers Turn off next to Resume for a paused task, so its teardown can still run", () => {
-  const actions = rowActions(
-    { kind: "task", task: task() },
-    { ...BLOCKED, runningOf: () => "stopped" },
-  );
-
-  expect(actions.slice(0, 2)).toEqual([
-    {
-      id: "turn",
-      label: "Resume",
-      shortcut: null,
-      disabled: true,
-      detail: null,
-    },
-    {
-      id: "turn-off",
-      label: "Turn off",
-      shortcut: null,
-      disabled: false,
-      detail: null,
-    },
-  ]);
-  expect(
-    labels(
-      rowActions(
-        { kind: "task", task: task({ state: "off" }) },
-        { ...READY, runningOf: () => "stopped" },
-      ),
-    ),
-  ).toEqual(["Turn on", "Pin", "Rename", "Mark comments as read", "Archive"]);
-});
-
 it("offers Turn off, not Turn on, for a task whose worktree is being created", () => {
   expect(
     labels(
@@ -226,7 +177,7 @@ it("offers Turn off, not Turn on, for a task whose worktree is being created", (
             worktree: { status: "creating", path: null, failure: null },
           }),
         },
-        { ...READY, runningOf: () => "stopped" },
+        READY,
       ),
     ),
   ).toEqual(["Turn off", "Pin", "Rename", "Mark comments as read"]);
@@ -394,13 +345,6 @@ describe("a picked-up task", () => {
   const pickedUp = task({
     pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
   });
-  const TURN_OFF = {
-    id: "turn-off",
-    label: "Turn off",
-    shortcut: null,
-    disabled: false,
-    detail: null,
-  };
   const PUT_DOWN = {
     id: "put-down",
     label: "Put down",
@@ -439,20 +383,6 @@ describe("a picked-up task", () => {
       label: "Turn on",
       disabled: true,
     });
-  });
-
-  it("offers Resume and Turn off once its scripts stopped", () => {
-    expect(
-      rowActions(
-        { kind: "task", task: task({ ...pickedUp, sessions: [] }) },
-        { ...READY, runningOf: () => "stopped" },
-      ),
-    ).toEqual([
-      { ...TURN, label: "Resume" },
-      TURN_OFF,
-      MARK_COMMENTS_READ,
-      PUT_DOWN,
-    ]);
   });
 
   it("offers no turn once its member archived or removed the task", () => {

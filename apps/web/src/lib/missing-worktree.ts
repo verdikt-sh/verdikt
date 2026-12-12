@@ -3,15 +3,12 @@ import type {
   RestoreRun,
   RestoreWorktreeInput,
   Task,
-  TaskRunning,
   WorktreePresence,
 } from "@repo/sdk";
 
 import { messageOf } from "~/lib/messages";
 
 export type MissingPresence = WorktreePresence & { kind: "missing" };
-
-type ReadTask = Pick<Task, "state" | "worktree">;
 
 export type RestoreChoice = {
   branch: RestoreWorktreeInput["branch"];
@@ -52,23 +49,6 @@ export function isMissing(
   presence: WorktreePresence | undefined,
 ): presence is MissingPresence {
   return presence?.kind === "missing";
-}
-
-export function readsOff(
-  task: ReadTask,
-  running: TaskRunning | undefined,
-): boolean {
-  if (task.state === "off") {
-    return true;
-  }
-  return task.worktree.status !== "creating" && running === "stopped";
-}
-
-export function readsPaused(
-  task: ReadTask,
-  running: TaskRunning | undefined,
-): boolean {
-  return task.state === "on" && readsOff(task, running);
 }
 
 export function showsOff(

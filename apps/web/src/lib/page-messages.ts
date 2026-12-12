@@ -23,7 +23,6 @@ export type PageCode =
   | "TASK.WORKTREE_FAILED"
   | "TASK.WORKTREE_FAILED_NAME"
   | "TASK.OFF_NAME"
-  | "TASK.PAUSED_NAME"
   | "TASK.SESSION_FAILED"
   | "TASK.SESSION_FAILED_NAME"
   | "TASK.TURNED_OFF"
@@ -215,7 +214,6 @@ export const PAGE_MESSAGES = {
   },
   "TASK.WORKTREE_FAILED_NAME": { text: "{title}, worktree failed" },
   "TASK.OFF_NAME": { text: "{title}, off" },
-  "TASK.PAUSED_NAME": { text: "{title}, paused" },
   "TASK.SESSION_FAILED": { text: "A session of this task failed" },
   "TASK.SESSION_FAILED_NAME": { text: "Session failed" },
   "TASK.TURNED_OFF": {

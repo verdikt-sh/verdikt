@@ -14,10 +14,6 @@ import { AwaitRestoreQueryHandler } from "@repo/core/modules/archive/queries/awa
 import { GetRestoreRunQueryHandler } from "@repo/core/modules/archive/queries/get-restore-run/get-restore-run.query-handler";
 import { GetWorktreePresenceQueryHandler } from "@repo/core/modules/archive/queries/get-worktree-presence/get-worktree-presence.query-handler";
 import { ListUncommittedQueryHandler } from "@repo/core/modules/archive/queries/list-uncommitted/list-uncommitted.query-handler";
-import {
-  ARCHIVE_RUN_TIMINGS,
-  DEFAULT_ARCHIVE_RUN_TIMINGS,
-} from "@repo/core/modules/archive/services/archive-run/archive-run.config";
 import { ArchiveRunService } from "@repo/core/modules/archive/services/archive-run/archive-run.service";
 import { RestoreRunService } from "@repo/core/modules/archive/services/restore-run/restore-run.service";
 import { RestoreWatchService } from "@repo/core/modules/archive/services/restore-run/restore-watch.service";
@@ -46,7 +42,6 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreDatabaseModule.provideTables(ARCHIVE_DB),
     { provide: ARCHIVE_RUN_REPOSITORY, useClass: ArchiveRunRepository },
     { provide: RESTORE_RUN_REPOSITORY, useClass: RestoreRunRepository },
-    { provide: ARCHIVE_RUN_TIMINGS, useValue: DEFAULT_ARCHIVE_RUN_TIMINGS },
     ArchiveRunService,
     RestoreWatchService,
     RestoreRunService,

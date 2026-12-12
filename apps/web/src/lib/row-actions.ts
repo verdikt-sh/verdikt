@@ -1,9 +1,7 @@
-import type { Session, SessionStatus, Task, TaskRunning } from "@repo/sdk";
+import type { Session, SessionStatus, Task } from "@repo/sdk";
 import type { ShortcutId } from "@repo/sdk/electron-bridge";
 
 import { readSessionStatus } from "~/hooks/use-session-statuses";
-import { readTaskRunning } from "~/hooks/use-task-running";
-import { readsOff, readsPaused } from "~/lib/missing-worktree";
 import type { OpenInMenu } from "~/lib/open-in-menu";
 import {
   isPickedUp,
@@ -19,7 +17,6 @@ export type RowActionId =
   | "open-in"
   | "open-in-finder"
   | "turn"
-  | "turn-off"
   | "pin"
   | "rename"
   | "mark-unread"
@@ -40,7 +37,6 @@ export type RowContext = {
   agentLaunchBlock: string | null;
   shownSessionId: string | null;
   statusOf: (session: Session) => SessionStatus;
-  runningOf: (taskId: string) => TaskRunning | undefined;
   unreadCommentsOf: (taskId: string) => number;
   surface: "row-menu" | "command-menu";
   openIn: OpenInMenu | null;
@@ -69,7 +65,6 @@ export function rowContextOf(
     ...place,
     agentLaunchBlock,
     statusOf: readSessionStatus,
-    runningOf: readTaskRunning,
   };
 }
 
@@ -84,40 +79,13 @@ export function sessionToMark(
   );
 }
 
-function turnOffPausedActions(
-  target: RowTarget,
-  context: RowContext,
-): RowAction[] {
-  if (
-    target.kind !== "task" ||
-    !readsPaused(target.task, context.runningOf(target.task.id))
-  ) {
-    return [];
-  }
-  return [
-    {
-      id: "turn-off",
-      label: "Turn off",
-      shortcut: null,
-      disabled: false,
-      detail: null,
-    },
-  ];
-}
-
-function turnLabel(off: boolean, paused: boolean): string {
-  if (paused) return "Resume";
-  return off ? "Turn on" : "Turn off";
-}
-
 function turnAction(target: RowTarget, context: RowContext): RowAction {
   const blocked = context.agentLaunchBlock !== null;
   if (target.kind === "task") {
-    const running = context.runningOf(target.task.id);
-    const off = readsOff(target.task, running);
+    const off = target.task.state === "off";
     return {
       id: "turn",
-      label: turnLabel(off, readsPaused(target.task, running)),
+      label: off ? "Turn on" : "Turn off",
       shortcut: null,
       disabled: off && blocked,
       detail: null,
@@ -239,7 +207,7 @@ function pickedUpTaskActions(
 ): RowAction[] {
   if (context.surface === "row-menu") {
     const turns = pickedUpTurns(target.task)
-      ? [turnAction(target, context), ...turnOffPausedActions(target, context)]
+      ? [turnAction(target, context)]
       : [];
     return [...turns, ...markCommentsReadActions(target, context), PUT_DOWN];
   }
@@ -260,7 +228,6 @@ export function rowActions(
   }
   const shared: RowAction[] = [
     turnAction(target, context),
-    ...turnOffPausedActions(target, context),
     ...pinActions(target),
     {
       id: "rename",

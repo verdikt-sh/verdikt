@@ -73,6 +73,10 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
     return this.get("VERDIKT_HOST_ADAPTERS", { infer: true }) ?? "native";
   }
 
+  public getHostStart(): "app" | "restart" {
+    return this.get("VERDIKT_HOST_START", { infer: true }) ?? "app";
+  }
+
   public getShellEnvironmentMode(): "read" | "skip" {
     return this.get("VERDIKT_SHELL_ENV", { infer: true }) ?? "skip";
   }

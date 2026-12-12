@@ -44,6 +44,10 @@ import {
   type WatchScriptRunInput,
 } from "@repo/core/modules/script/services/script-view/script-view.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
+import {
+  type TeardownEnd,
+  TeardownWaitService,
+} from "@repo/core/modules/script/services/teardown-wait/teardown-wait.service";
 import { TaskOffException } from "@repo/core/modules/task/domain/task/task.exceptions";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
@@ -104,6 +108,7 @@ export class ScriptService implements IEventHandler<WorktreeReadyEvent> {
     private readonly clock: ClockService,
     private readonly tasks: TaskService,
     private readonly launches: LaunchWaitService,
+    private readonly teardowns: TeardownWaitService,
     private readonly running: ScriptRunningService,
     logging: LoggingService,
   ) {
@@ -203,8 +208,11 @@ export class ScriptService implements IEventHandler<WorktreeReadyEvent> {
     return this.runner.stop(taskId);
   }
 
-  public settled(taskId: string): Promise<void> {
-    return this.watch.settled(scriptRunIdOf(taskId, "teardown"));
+  public teardownEnded(
+    taskId: string,
+    wait: { signal: AbortSignal },
+  ): Promise<TeardownEnd> {
+    return this.teardowns.ended(taskId, wait);
   }
 
   public async shellPlace(taskId: string): Promise<ShellPlace> {

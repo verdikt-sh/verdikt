@@ -91,7 +91,6 @@ function Harness({ aim, spies }: { aim: Aim; spies: Spies }) {
                 agentLaunchBlock: null,
                 shownSessionId: null,
                 statusOf: (session) => aim.status ?? session.status,
-                runningOf: () => undefined,
                 unreadCommentsOf: () => 0,
                 surface: "row-menu",
                 openIn: null,

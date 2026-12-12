@@ -4,7 +4,7 @@ status: accepted
 
 # 0114 — A task reads what it runs, not its flag
 
-[ADR-0121](0121-a-task-reads-on-while-its-worktree-is-created-and-turns-off-when-left-on.md) replaces how a task that is on reads while its worktree is created, and adds "Turn off" to the menus of a task left on. [ADR-0123](0123-a-task-on-across-a-relaunch-reads-paused-with-resume.md) names such a task Paused, with "Resume".
+[ADR-0121](0121-a-task-reads-on-while-its-worktree-is-created-and-turns-off-when-left-on.md) replaces how a task that is on reads while its worktree is created. [ADR-0193](0193-a-task-is-on-or-off-and-one-left-on-turns-off-at-start.md) has a task that is on read On when it is `stopped`, and turns a task left on off when Verdikt starts, which this ADR rejects below: `teardown` runs, and only the tasks this device runs are turned off.
 
 The state of a task ([ADR-0049](0049-turning-a-task-off-or-on-is-an-event-the-script-module-applies.md)) is the user's intention, kept in a synced column. Nothing compared it with what runs: quitting the app stops every process `launch` left, yet a task left on still said "On" after a relaunch. This ADR replaces the part of ADR-0049 that says `TurnTaskCommand` publishes an event only when the state changed; the rest of ADR-0049 stands.
 

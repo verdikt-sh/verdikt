@@ -10,7 +10,7 @@ import {
 } from "~/components/ui/tooltip";
 import { cn } from "~/lib/cn";
 
-export type TaskReading = "on" | "ready" | "paused" | "off";
+export type TaskReading = "on" | "ready" | "off";
 
 type TaskStateSwitchProps = {
   reading: TaskReading;
@@ -22,20 +22,10 @@ type TaskStateSwitchProps = {
 const LABELS: Record<TaskReading, string> = {
   on: "On",
   ready: "Ready",
-  paused: "Paused",
   off: "Off",
 };
 
-const TURNS_ON: Record<Exclude<TaskReading, "on" | "ready">, string> = {
-  paused: "Resume",
-  off: "Turn on",
-};
-
-const TURNS_ON_HINTS: Record<keyof typeof TURNS_ON, string> = {
-  paused: "Run launch again, then resume",
-  off: "Run launch, then resume",
-};
-
+const TURN_ON_HINT = "Run launch";
 const TURN_OFF_HINT = "Stop its sessions and run teardown";
 
 export function readingOf({
@@ -50,10 +40,7 @@ export function readingOf({
   if (state === "off") {
     return "off";
   }
-  if (sessionOn || running === undefined || running === "running") {
-    return "on";
-  }
-  return running === "ready" ? "ready" : "paused";
+  return running === "ready" && !sessionOn ? "ready" : "on";
 }
 
 export function TaskStateSwitch({
@@ -62,7 +49,7 @@ export function TaskStateSwitch({
   turns,
   onTurn,
 }: TaskStateSwitchProps) {
-  const on = reading === "on" || reading === "ready";
+  const on = reading !== "off";
   const blocked = on ? null : disabledReason;
   return (
     <span className="flex items-center gap-2">
@@ -89,11 +76,11 @@ export function TaskStateSwitch({
               }}
             >
               {on ? <Power aria-hidden="true" /> : <Play aria-hidden="true" />}
-              {on ? "Turn off" : TURNS_ON[reading]}
+              {on ? "Turn off" : "Turn on"}
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            {blocked ?? (on ? TURN_OFF_HINT : TURNS_ON_HINTS[reading])}
+            {blocked ?? (on ? TURN_OFF_HINT : TURN_ON_HINT)}
           </TooltipContent>
         </Tooltip>
       )}

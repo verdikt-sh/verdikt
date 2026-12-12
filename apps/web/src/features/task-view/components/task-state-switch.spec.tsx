@@ -90,9 +90,7 @@ it("says a task is off in words, offers Turn on with what it does, and turns it 
   act(() => {
     button.focus();
   });
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(
-    /^Run launch, then resume$/,
-  );
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(/^Run launch$/);
 
   fireEvent.click(button);
   expect(onTurn).toHaveBeenCalledExactlyOnceWith("on");
@@ -128,46 +126,21 @@ it("says a task whose launch left nothing running is ready, and still offers Tur
   expect(container).toHaveTextContent(/^ReadyTurn off$/);
 });
 
-it("says a task that is on but whose launch has not run since the app opened is paused, and Resume turns it on so launch runs", async () => {
-  const onTurn = vi.fn();
+it("says a task whose launch stopped is on, and offers Turn off", () => {
   const { container } = renderSwitch({
     state: "on",
     running: "stopped",
     disabledReason: null,
-    onTurn,
+    onTurn: vi.fn(),
   });
 
-  expect(container).toHaveTextContent(/^PausedResume$/);
-  const button = screen.getByRole("button", { name: "Resume" });
-  act(() => {
-    button.focus();
-  });
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(
-    /^Run launch again, then resume$/,
-  );
-  fireEvent.click(button);
-  expect(onTurn).toHaveBeenCalledExactlyOnceWith("on");
-});
-
-it("greys Resume out with the reason when agents cannot start, and resumes nothing", () => {
-  const onTurn = vi.fn();
-  renderSwitch({
-    state: "on",
-    running: "stopped",
-    disabledReason: MISSING,
-    onTurn,
-  });
-
-  const button = screen.getByRole("button", { name: "Resume" });
-  expect(button).toHaveAttribute("aria-disabled", "true");
-  fireEvent.click(button);
-  expect(onTurn).not.toHaveBeenCalled();
+  expect(container).toHaveTextContent(/^OnTurn off$/);
 });
 
 it("says a task is on while one of its sessions runs, whatever launch left", () => {
   const { container } = renderSwitch({
     state: "on",
-    running: "stopped",
+    running: "ready",
     sessionOn: true,
     disabledReason: null,
     onTurn: vi.fn(),

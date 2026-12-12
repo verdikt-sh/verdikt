@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: superseded by ADR-0193
 ---
 
 # 0123 — A task on across a relaunch reads Paused, with Resume
+
+[ADR-0193](0193-a-task-is-on-or-off-and-one-left-on-turns-off-at-start.md) replaces it: a task left on turns off when Verdikt starts, and no task reads Paused.
 
 [ADR-0114](0114-a-task-reads-what-it-runs-not-its-flag.md) pairs the state of a task with a reading of what it runs, and [ADR-0121](0121-a-task-reads-on-while-its-worktree-is-created-and-turns-off-when-left-on.md) calls a task that is on but reads `stopped` Off, with "Turn on" and "Turn off" in its menus. After a relaunch every task the user had on read Off, the same word as a task the user turned off, so the sidebar could not tell "I turned it off" from "the app was quit while it ran". This ADR replaces how ADR-0121 names such a task and its first action; the rest of ADR-0114 and ADR-0121 stands.
 

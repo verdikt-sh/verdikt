@@ -296,6 +296,25 @@ describe("HostSupervisor", () => {
     expect(forked[1]?.env).toHaveProperty("VERDIKT_E2E_LATE");
   });
 
+  it("tells a host it is a restart only once one was ready since the app started", async () => {
+    const supervisor = supervisorWith({});
+    vi.stubEnv(HOST_ENV.hostStart, "restart");
+    supervisor.start();
+
+    fail(forked[0], HOST_FATAL_REASON.bootFailed);
+    await vi.runAllTimersAsync();
+    forked[1]?.emit("message", { type: HOST_READY, bootMs: 1, pid: 2 });
+    fail(forked[1], HOST_FATAL_REASON.crashed);
+    await vi.runAllTimersAsync();
+    vi.unstubAllEnvs();
+
+    expect(forked.map((child) => child.env[HOST_ENV.hostStart])).toEqual([
+      "app",
+      "app",
+      "restart",
+    ]);
+  });
+
   it("gives up and tells the user after five failed starts in a row", async () => {
     const logger = new RecordingLogger();
     const onLost = vi.fn();

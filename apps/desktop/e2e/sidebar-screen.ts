@@ -7,10 +7,7 @@ function escaped(text: string): string {
 }
 
 export function onOrOff(title: string): RegExp {
-  return new RegExp(
-    `^${escaped(title)}(?:, (?:off|paused))?(?:${WAITING})?$`,
-    "u",
-  );
+  return new RegExp(`^${escaped(title)}(?:, off)?(?:${WAITING})?$`, "u");
 }
 
 export function withoutWaiting(name: string): string {

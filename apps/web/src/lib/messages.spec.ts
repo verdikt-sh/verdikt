@@ -199,7 +199,7 @@ it("says a task turned off or on, and names a task that is off, the way the mock
   });
   expect(MESSAGES["TASK.TURNING_ON"]).toEqual({ text: "Turning on…" });
   expect(MESSAGES["TASK.OFF_NAME"]).toEqual({ text: "{title}, off" });
-  expect(MESSAGES["TASK.PAUSED_NAME"]).toEqual({ text: "{title}, paused" });
+
   expect(MESSAGES["TASK.OFF"]).toEqual({
     text: "This task is off. Its worktree and branch are kept.",
   });

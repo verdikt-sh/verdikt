@@ -12,6 +12,7 @@ import {
   withRealServer,
 } from "./real-server.js";
 import { openApp, openOrganization, sidebar } from "./server-screen.js";
+import { showTaskView } from "./session-status-screen.js";
 import {
   argsOf,
   leaveSettings,
@@ -101,6 +102,14 @@ test("after it connects again, the sidebar's foot says Synced only once this dev
       await expect
         .poll(async () => rowsOf(await server.dump(), "task").length)
         .toBe(1);
+      await showTaskView(page, TITLE);
+      await page.getByRole("button", { name: "Turn off", exact: true }).click();
+      await expect
+        .poll(async () =>
+          rowsOf(await server.dump(), "task").map(({ state }) => state),
+        )
+        .toEqual(["off"]);
+      await expect(syncStatus(page)).toHaveText("Synced");
     });
 
     await workElsewhere(server);
