@@ -11,8 +11,11 @@ import type {
 import { withFrameAgent } from "~/features/reader/lib/html/frame-document";
 import { framePoint, type Point } from "~/features/reader/lib/html/page-zoom";
 import { wheelFactor } from "~/features/reader/lib/mermaid/zoom";
+import {
+  documentZoom,
+  useDocumentZoom,
+} from "~/features/reader/stores/document-zoom";
 import { htmlScroll } from "~/features/reader/stores/html-scroll";
-import { htmlZoom, useHtmlZoom } from "~/features/reader/stores/html-zoom";
 import { documentFrameUrl } from "~/lib/host";
 
 type HtmlReaderProps = {
@@ -145,7 +148,7 @@ export function HtmlReader({
   const { active, query, move, report, close } = useFind();
   const handled = useRef(move.count);
   const box = useRef<HTMLDivElement>(null);
-  const view = useHtmlZoom(tabKey);
+  const view = useDocumentZoom(tabKey);
   const zoomed = view.zoom > 1;
 
   const send = (message: ToFrame) => {
@@ -165,7 +168,7 @@ export function HtmlReader({
   });
 
   const zoomAt = (at: Point, wheel: { deltaY: number; pinch: boolean }) => {
-    htmlZoom.pinch(tabKey, {
+    documentZoom.pinch(tabKey, {
       factor: wheelFactor({
         deltaY: wheel.deltaY,
         ctrlKey: wheel.pinch && Math.abs(wheel.deltaY) < PINCH_DELTA,
@@ -227,15 +230,15 @@ export function HtmlReader({
         break;
       }
       case "pinch": {
-        zoomAt(framePoint(htmlZoom.viewOf(tabKey), message), message);
+        zoomAt(framePoint(documentZoom.viewOf(tabKey), message), message);
         break;
       }
       case "pan": {
-        const rest = htmlZoom.pan(tabKey, {
+        const rest = documentZoom.pan(tabKey, {
           by: { x: message.x, y: message.y },
           box: sizeOf(),
         });
-        const scale = htmlZoom.viewOf(tabKey).zoom;
+        const scale = documentZoom.viewOf(tabKey).zoom;
         if (rest.x !== 0 || rest.y !== 0) {
           send({ type: "scroll", x: rest.x / scale, y: rest.y / scale });
         }
@@ -335,7 +338,7 @@ export function HtmlReader({
 
   const refit = useEffectEvent(() => {
     const size = sizeOf();
-    if (size.width > 0 && size.height > 0) htmlZoom.fit(tabKey, size);
+    if (size.width > 0 && size.height > 0) documentZoom.fit(tabKey, size);
   });
 
   useEffect(() => {

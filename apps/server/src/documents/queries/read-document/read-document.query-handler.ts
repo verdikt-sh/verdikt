@@ -1,6 +1,18 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
-import { documentKindOf } from "@repo/server-contract/document-path";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { isDocumentText } from "@repo/server-contract/document-content";
+import {
+  type DocumentKind,
+  documentKindOf,
+  drawnMediaTypeOf,
+  isTextDocumentKind,
+} from "@repo/server-contract/document-path";
+import {
+  DOCUMENT_BYTES_CONTENT_TYPE,
+  DOCUMENT_CONTENT_TYPE,
+} from "@repo/server-contract/documents.contract";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import {
@@ -13,14 +25,26 @@ import { DocumentNotFoundException } from "~/documents/domain/document/document.
 import { ReadDocumentQuery } from "~/documents/queries/read-document/read-document.query";
 import type { ReadDocumentResponseDto } from "~/documents/queries/read-document/read-document.response.dto";
 
+function mediaTypeOf(kind: DocumentKind, path: string): string {
+  if (isTextDocumentKind(kind)) {
+    return DOCUMENT_CONTENT_TYPE;
+  }
+  return drawnMediaTypeOf(path) ?? DOCUMENT_BYTES_CONTENT_TYPE;
+}
+
 @QueryHandler(ReadDocumentQuery)
 @Injectable()
 export class ReadDocumentQueryHandler implements IQueryHandler<ReadDocumentQuery> {
+  private readonly logger: LoggerPort;
+
   public constructor(
     private readonly documents: DocumentRepository,
     @Inject(BLOB_STORE_PORT) private readonly blobs: BlobStorePort,
     private readonly accounts: AccountsService,
-  ) {}
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "documents" });
+  }
 
   public async execute({
     props,
@@ -33,12 +57,19 @@ export class ReadDocumentQueryHandler implements IQueryHandler<ReadDocumentQuery
     });
     const kind = document === null ? null : documentKindOf(document.path);
     const bytes =
-      document === null
+      document === null || kind === null || !props.kinds.includes(kind)
         ? null
         : await this.blobs.get(blobKeyOf(organizationId, document.contentHash));
-    if (kind === null || bytes === null) {
+    if (document === null || kind === null || bytes === null) {
       throw new DocumentNotFoundException();
     }
-    return { kind, bytes };
+    if (isTextDocumentKind(kind) && !isDocumentText(bytes)) {
+      this.logger.warn(
+        "a text document was not served: its content is not text",
+        { documentId: document.id, contentHash: document.contentHash, kind },
+      );
+      throw new DocumentNotFoundException();
+    }
+    return { kind, mediaType: mediaTypeOf(kind, document.path), bytes };
   }
 }

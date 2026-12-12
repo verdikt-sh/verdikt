@@ -148,6 +148,7 @@ function memberDocument(
   return {
     id: `id-${path}`,
     path,
+    kind: path.endsWith(".html") ? "html" : "markdown",
     size: 100,
     updatedAt: UPDATED,
     openComments: 0,

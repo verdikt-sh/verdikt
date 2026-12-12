@@ -1,11 +1,11 @@
-export type DocumentKind = "markdown" | "html";
+import type { DocumentKind } from "@repo/core/libs/document-kind/document-kind";
 
-export const KINDS_BY_EXTENSION: ReadonlyMap<string, DocumentKind> = new Map([
-  [".md", "markdown"],
-  [".html", "html"],
-]);
+export type { DocumentKind };
+
+export const DRAWN_MAX_BYTES = 50 * 1024 * 1024;
 
 export interface DocumentHead {
+  kind: DocumentKind;
   name: string;
   path: string;
   head: string;

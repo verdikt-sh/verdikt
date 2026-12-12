@@ -72,6 +72,7 @@ describe("GetMemberTaskQueryHandler, on SQLite", () => {
         {
           id: theirDocument(2).id,
           path: "notes.md",
+          kind: "markdown",
           size: 12,
           updatedAt: new Date(CREATED),
           openComments: 0,
@@ -82,6 +83,7 @@ describe("GetMemberTaskQueryHandler, on SQLite", () => {
         {
           id: theirDocument(1).id,
           path: "plan.md",
+          kind: "markdown",
           size: 40,
           updatedAt: new Date(EDITED),
           openComments: 1,

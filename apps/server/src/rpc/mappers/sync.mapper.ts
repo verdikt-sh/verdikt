@@ -1,3 +1,4 @@
+import { documentKindsRead } from "@repo/server-contract/document-path";
 import type {
   PullInput,
   Pulled,
@@ -46,6 +47,7 @@ export function toPullChangesQuery(
     memberId: viewer.memberId,
     after: input.after,
     limit: input.limit,
+    kinds: documentKindsRead(input.kinds),
   });
 }
 

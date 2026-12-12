@@ -15,6 +15,7 @@ import {
 } from "@repo/core/modules/team/database/member-document-copy/member-document-copy.repository.port";
 import { MemberDocumentCopyAggregate } from "@repo/core/modules/team/domain/member-document-copy/member-document-copy.aggregate";
 import { GetBoardQuery } from "@repo/core/modules/team/queries/get-board/get-board.query";
+import { GetMemberTaskQuery } from "@repo/core/modules/team/queries/get-member-task/get-member-task.query";
 import { ReadMemberDocumentQuery } from "@repo/core/modules/team/queries/read-member-document/read-member-document.query";
 import type { ReadMemberDocumentResponseDto } from "@repo/core/modules/team/queries/read-member-document/read-member-document.response.dto";
 import { BoardService } from "@repo/core/modules/team/services/board/board.service";
@@ -47,6 +48,10 @@ const EDITED = "2026-11-03T09:00:00.000Z";
 const EDITED_AGAIN = "2026-11-04T09:00:00.000Z";
 
 const FIVE_MIB = 5 * 1024 * 1024;
+
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+const PDF = new TextEncoder().encode("%PDF-1.7\n%%EOF\n");
 
 const PLAN_PLACE = {
   orgId: TEAM_ORG,
@@ -445,6 +450,81 @@ describe("MemberDocumentService, through the read member document query", () => 
     await expect(reading.read(theirTaskId(1), "design.md")).resolves.toBeNull();
     await expect(reading.read(theirTaskId(9))).resolves.toBeNull();
     await expect(reading.read(theirTaskId(1), "notes.md")).resolves.toBeNull();
+  });
+
+  it("gives a member's image and PDF their kind and their file name for a title, without reading them", async () => {
+    await shelveTheirDocument(bed, { index: 1, path: "shot.png", text: PNG });
+    await shelveTheirDocument(bed, { index: 2, path: "spec.pdf", text: PDF });
+    await pullTheirs(bed, {
+      tasks: [theirTask(1)],
+      documents: [
+        theirDocument(1, {
+          path: "shot.png",
+          contentHash: hashOf(PNG),
+          size: PNG.byteLength,
+        }),
+        theirDocument(2, {
+          path: "spec.pdf",
+          contentHash: hashOf(PDF),
+          size: PDF.byteLength,
+        }),
+      ],
+    });
+    const reads = vi.spyOn(bed.server, "readDocument");
+
+    const task = await bed.queries.execute(
+      new GetMemberTaskQuery({ taskId: theirTaskId(1) }),
+    );
+
+    expect(task?.documents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "shot.png",
+          kind: "image",
+          title: "shot.png",
+          excerpt: "",
+        }),
+        expect.objectContaining({
+          path: "spec.pdf",
+          kind: "pdf",
+          title: "spec.pdf",
+          excerpt: "",
+        }),
+      ]),
+    );
+    expect(reads).not.toHaveBeenCalled();
+  });
+
+  it("reads a member's other file whose bytes are not text as an other file, never as text", async () => {
+    const bytes = Uint8Array.from([0x00, 0x01, 0xff, 0xfe, 0x00]);
+    await pullTheirs(bed, {
+      tasks: [theirTask(1)],
+      documents: [
+        theirDocument(1, {
+          path: "data.bin",
+          contentHash: hashOf(bytes),
+          size: bytes.byteLength,
+        }),
+      ],
+    });
+    await copies.write({ ...PLAN_PLACE, file: "repo/data.bin" }, bytes);
+    await copyRows.save(
+      MemberDocumentCopyAggregate.keep({
+        orgId: TEAM_ORG,
+        taskId: theirTaskId(1),
+        path: "data.bin",
+        contentHash: hashOf(bytes),
+        at: new Date(EDITED),
+      }),
+    );
+
+    await expect(
+      reading.read(theirTaskId(1), "data.bin"),
+    ).resolves.toMatchObject({
+      kind: "other",
+      content: null,
+      fingerprint: null,
+    });
   });
 
   it("lets a server refusal other than unreachable or signed out pass with its own code", async () => {

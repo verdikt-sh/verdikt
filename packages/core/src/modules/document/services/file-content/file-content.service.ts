@@ -1,10 +1,25 @@
+import { basename, extname } from "node:path";
+
 import { Injectable } from "@nestjs/common";
+import {
+  DocumentNotDrawnException,
+  DocumentTooLargeToShowException,
+} from "@repo/core/modules/document/domain/document/document.exceptions";
+import {
+  DRAWN_MAX_BYTES,
+  type FileKind,
+} from "@repo/core/modules/document/domain/document/document.types";
 import { FileKindDomainService } from "@repo/core/modules/document/domain/services/file-kind/file-kind.domain-service";
+import type { DocumentBytesResponseDto } from "@repo/core/modules/document/queries/read-document-bytes/read-document-bytes.response.dto";
 import type { FileContentResponseDto } from "@repo/core/modules/document/queries/read-document/read-document.response.dto";
 import {
   type WorktreeFileTarget,
   WorktreeService,
 } from "@repo/core/modules/worktree/worktree.service";
+import {
+  DOCUMENT_EXTENSIONS,
+  drawnMediaTypeOf,
+} from "@repo/server-contract/document-path";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -41,6 +56,58 @@ export class FileContentService {
     return file === null ? null : this.contentOf(file);
   }
 
+  public async kindsOf(
+    taskId: string,
+    paths: readonly string[],
+  ): Promise<(FileKind | null)[]> {
+    const heads = await this.worktrees.probeFiles(taskId, {
+      paths,
+      sniffBytes: this.kinds.sniffBytes,
+    });
+    return paths.map((path, index) => {
+      const head = heads[index] ?? null;
+      return head === null ? null : this.kindOf(path, head);
+    });
+  }
+
+  public mediaTypeToDraw(path: string): string {
+    const mediaType = drawnMediaTypeOf(path);
+    if (mediaType === null) {
+      throw new DocumentNotDrawnException(`${path} is not an image or a PDF`);
+    }
+    return mediaType;
+  }
+
+  public refuseTooLargeToShow(path: string, size: number): void {
+    if (size > DRAWN_MAX_BYTES) {
+      throw new DocumentTooLargeToShowException(
+        `${path} is larger than ${DRAWN_MAX_BYTES} bytes`,
+      );
+    }
+  }
+
+  public async readDrawn(
+    taskId: string,
+    path: string,
+  ): Promise<DocumentBytesResponseDto | null> {
+    const mediaType = this.mediaTypeToDraw(path);
+    const file = await this.worktrees.readFile(taskId, {
+      path,
+      maxBytes: DRAWN_MAX_BYTES,
+      sniffBytes: 0,
+    });
+    if (file === null) {
+      return null;
+    }
+    this.refuseTooLargeToShow(path, file.size);
+    return {
+      name: basename(file.path),
+      bytes: file.bytes,
+      mediaType,
+      size: file.size,
+    };
+  }
+
   public fileOf({
     path,
     bytes,
@@ -56,8 +123,14 @@ export class FileContentService {
     });
   }
 
+  private kindOf(path: string, head: Uint8Array): FileKind {
+    const kind =
+      DOCUMENT_EXTENSIONS.get(extname(path).toLowerCase())?.kind ?? null;
+    return this.kinds.of({ path, head, kind });
+  }
+
   private async contentOf(file: ReadFile): Promise<FileContentResponseDto> {
-    const kind = this.kinds.of(
+    const kind = this.kindOf(
       file.path,
       file.bytes.subarray(0, this.kinds.sniffBytes),
     );

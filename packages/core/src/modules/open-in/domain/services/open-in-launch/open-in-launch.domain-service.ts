@@ -1,7 +1,10 @@
 import { dirname } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
-import { OPEN_IN_CATALOG } from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
+import {
+  DEFAULT_APP,
+  OPEN_IN_CATALOG,
+} from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
 import {
   OpenInAppMissingException,
   OpenInCommandFailedException,
@@ -88,6 +91,16 @@ export class OpenInLaunchDomainService {
       args: [this.shellText(command)],
       cwd: worktree,
       env: { [PATH_VARIABLE]: path },
+    };
+  }
+
+  public defaultAppPlan(path: string): LaunchPlan {
+    return {
+      itemId: DEFAULT_APP.id,
+      program: "open",
+      args: [path],
+      cwd: "/",
+      env: {},
     };
   }
 

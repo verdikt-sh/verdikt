@@ -56,6 +56,22 @@ describe("DeleteDocumentCommandHandler", () => {
     ]);
   });
 
+  it("deletes an image, a PDF or any other file of the task folder", async () => {
+    write(`${bed.taskFolderOf(SLUG)}/shot.png`);
+    write(`${bed.taskFolderOf(SLUG)}/spec.pdf`);
+    write(`${bed.taskFolderOf(SLUG)}/notes.txt`);
+
+    await deleteDocument(`${FOLDER}/shot.png`);
+    await deleteDocument(`${FOLDER}/spec.pdf`);
+    await deleteDocument(`${FOLDER}/notes.txt`);
+
+    await expect(listedPaths()).resolves.toEqual([
+      `${FOLDER}/draft.md`,
+      `${FOLDER}/page.html`,
+      `${FOLDER}/task.md`,
+    ]);
+  });
+
   it("does nothing for a document already gone", async () => {
     await expect(deleteDocument(`${FOLDER}/gone.md`)).resolves.toBeUndefined();
   });
@@ -78,12 +94,12 @@ describe("DeleteDocumentCommandHandler", () => {
   });
 
   it("refuses a file that is not a document of the task folder", async () => {
-    write(`${bed.taskFolderOf(SLUG)}/notes.txt`);
+    write(`${bed.taskFolderOf(SLUG)}/.env`);
     write(`${bed.worktreeOf(SLUG)}/docs/plan.md`);
     write(`${bed.taskFolderOf(SLUG)}/deep/inside.md`);
 
     for (const path of [
-      `${FOLDER}/notes.txt`,
+      `${FOLDER}/.env`,
       "docs/plan.md",
       `${FOLDER}/deep/inside.md`,
       `.verdikt/tasks/other/draft.md`,
@@ -94,9 +110,7 @@ describe("DeleteDocumentCommandHandler", () => {
         DocumentNotDeletableException,
       );
     }
-    expect(bed.disk.files.has(`${bed.taskFolderOf(SLUG)}/notes.txt`)).toBe(
-      true,
-    );
+    expect(bed.disk.files.has(`${bed.taskFolderOf(SLUG)}/.env`)).toBe(true);
     expect(bed.disk.files.has(`${bed.worktreeOf(SLUG)}/docs/plan.md`)).toBe(
       true,
     );

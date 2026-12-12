@@ -100,6 +100,43 @@ afterEach(async () => {
 });
 
 describe("the documents and files of a task over the host router", () => {
+  it("reads an image as a File with its bytes and media type, and none that is gone", async () => {
+    const png = Uint8Array.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+    fakes.disk.writeBytes({ path: `${FOLDER}/shot.png`, bytes: png });
+
+    const read = await client.document.readBytes({
+      taskId: TASK_ID,
+      path: ".verdikt/tasks/fix-the-login/shot.png",
+    });
+
+    expect(read?.file).toBeInstanceOf(File);
+    expect(read?.file.name).toBe("shot.png");
+    expect(read?.file.type).toBe("image/png");
+    expect(new Uint8Array((await read?.file.arrayBuffer()) ?? [])).toEqual(png);
+    expect(read).toMatchObject({ mediaType: "image/png", size: 8 });
+    await expect(
+      client.document.readBytes({
+        taskId: TASK_ID,
+        path: ".verdikt/tasks/fix-the-login/gone.pdf",
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it("refuses to read a markdown document as bytes", async () => {
+    fakes.disk.writeFile({ path: `${FOLDER}/plan.md`, content: "# Plan" });
+
+    const [error] = await safe(
+      client.document.readBytes({
+        taskId: TASK_ID,
+        path: ".verdikt/tasks/fix-the-login/plan.md",
+      }),
+    );
+
+    expect(codeOf(error)).toBe("DOCUMENT.NOT_DRAWN");
+  });
+
   it("reads a document of the task folder whole, and none that is not there", async () => {
     fakes.disk.writeFile({
       path: `${FOLDER}/plan.md`,

@@ -59,6 +59,7 @@ vi.mock("~/lib/host", async () => {
       get: () => Promise.resolve({ currentOrganisation: null }),
     },
     document: {
+      sharing: () => Promise.resolve({ items: [] }),
       list: () => new Promise(() => undefined),
       readFile: (input: { path: string }) => host.readFile(input),
     },

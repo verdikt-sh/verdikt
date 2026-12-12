@@ -1,4 +1,4 @@
-import { basename, dirname, extname, isAbsolute } from "node:path";
+import { basename, dirname, isAbsolute } from "node:path";
 
 import { Injectable } from "@nestjs/common";
 import { TASKS_FOLDER } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
@@ -90,15 +90,6 @@ export class WorktreePathDomainService {
 
   public taskFolderNameOf(path: string): string | null {
     return this.taskFolderFileOf(path)?.name ?? null;
-  }
-
-  public withExtensions(
-    extensions: readonly string[],
-  ): (name: string) => boolean {
-    const wanted = new Set(
-      extensions.map((extension) => extension.toLowerCase()),
-    );
-    return (name) => wanted.has(extname(name).toLowerCase());
   }
 
   public document({ slug, name }: TaskFolderName): string | null {

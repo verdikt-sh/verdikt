@@ -68,6 +68,7 @@ vi.mock("~/lib/host", async () => {
       server: { get: () => Promise.resolve({ connections: [], shown: null }) },
       preference: { get: () => Promise.resolve(preferencesShowing(null)) },
       document: {
+        sharing: () => Promise.resolve({ items: [] }),
         list: (input: unknown) => host.documents(input),
         readFile: (input: PathInput) => host.readFile(input),
         delete: (input: PathInput) => host.delete(input),
@@ -705,7 +706,10 @@ describe("a tab", () => {
   });
 
   it.each([
-    ["a binary file", { kind: "other", content: null, fingerprint: null }],
+    [
+      "a file Verdikt does not show",
+      { kind: "other", content: null, fingerprint: null },
+    ],
     ["a file over 5 MB", { tooLarge: true, content: null, fingerprint: null }],
   ])("says %s cannot be shown here", async (_, file) => {
     host.readFile.mockResolvedValue({

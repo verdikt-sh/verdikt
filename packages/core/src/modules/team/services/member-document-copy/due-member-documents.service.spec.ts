@@ -6,6 +6,7 @@ import {
   type TeamDb,
 } from "@repo/core/modules/team/database/team.tables";
 import { DueMemberDocumentsService } from "@repo/core/modules/team/services/member-document-copy/due-member-documents.service";
+import { BACKGROUND_COPY_BYTES } from "@repo/core/modules/team/services/member-document-copy/member-document-copy.service";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { startDatabaseUnderTest } from "@repo/core/test-utils/database-under-test";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
@@ -158,6 +159,7 @@ describe("DueMemberDocumentsService, on SQLite", () => {
         document: {
           id: changed,
           path: "notes.md",
+          kind: "markdown",
           size: 12,
           updatedAt: minutesAfter(1),
           openComments: 0,
@@ -182,6 +184,18 @@ describe("DueMemberDocumentsService, on SQLite", () => {
     await hold({ task: 2, path: "plan.md" });
 
     await expect(dueIds()).resolves.toEqual([atTheCap]);
+  });
+
+  it("copies an image of 800 KiB in the background, and leaves a PDF of 2 MiB to be read when opened", async () => {
+    await mirror(1);
+    const image = await hold({ task: 1, path: "shot.png", size: 800 * 1024 });
+    await hold({ task: 1, path: "spec.pdf", size: 2 * 1024 * 1024 });
+
+    const found = await due.findDue({ maxSize: BACKGROUND_COPY_BYTES });
+
+    expect(found.map(({ document }) => document)).toEqual([
+      expect.objectContaining({ id: image, path: "shot.png", kind: "image" }),
+    ]);
   });
 
   it("leaves out a document whose task is not in the mirror", async () => {

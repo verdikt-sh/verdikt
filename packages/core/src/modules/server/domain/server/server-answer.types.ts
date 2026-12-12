@@ -1,3 +1,4 @@
+import type { DocumentKind } from "@repo/core/libs/document-kind/document-kind";
 export type {
   CommonRefusal,
   ServerAnswer,
@@ -7,9 +8,13 @@ export type SignInRefusal = "credentials" | "email-invalid" | "bad-request";
 
 export type SignOutDeviceRefusal = "device-gone";
 
-export type DocumentKind = "markdown" | "html";
+export type { DocumentKind };
 
-export type PutDocumentRefusal = "hash-mismatch" | "not-text";
+export type PutDocumentRefusal =
+  | "hash-mismatch"
+  | "not-text"
+  | "kind-not-kept"
+  | "too-large";
 
 export type DocumentContent = { kind: DocumentKind; bytes: Uint8Array };
 

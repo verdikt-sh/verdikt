@@ -47,7 +47,7 @@ function viewOf(key: string): PageView {
   return useZoomStore.getState().places.get(key) ?? ACTUAL_SIZE;
 }
 
-export const htmlZoom = {
+export const documentZoom = {
   viewOf,
   pinch: (
     key: string,
@@ -60,11 +60,14 @@ export const htmlZoom = {
     useZoomStore.getState().change(key, () => view);
     return rest;
   },
+  reset: (key: string): void => {
+    useZoomStore.getState().change(key, () => ACTUAL_SIZE);
+  },
   fit: (key: string, box: Box): void => {
     useZoomStore.getState().change(key, (view) => clamped(view, box));
   },
 };
 
-export function useHtmlZoom(key: string): PageView {
+export function useDocumentZoom(key: string): PageView {
   return useZoomStore((state) => state.places.get(key) ?? ACTUAL_SIZE);
 }

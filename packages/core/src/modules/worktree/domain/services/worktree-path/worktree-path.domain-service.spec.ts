@@ -126,15 +126,4 @@ describe("WorktreePathDomainService", () => {
       expect(paths.taskFolderFileOf(path)).toEqual(file);
     });
   });
-
-  describe("a file name with one of the wanted extensions", () => {
-    it.each([
-      ["plan.md", true],
-      ["PAGE.HTML", true],
-      ["notes.txt", false],
-      ["md", false],
-    ])("%j is kept: %j", (name, kept) => {
-      expect(paths.withExtensions([".md", ".Html"])(name)).toBe(kept);
-    });
-  });
 });

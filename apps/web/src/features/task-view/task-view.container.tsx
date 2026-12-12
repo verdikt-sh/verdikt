@@ -9,6 +9,7 @@ import {
   useOpenCommentCounts,
   useUnreadCommentsByPath,
 } from "~/api/comment.queries";
+import { useNotShared } from "~/api/document-sharing.queries";
 import { useDocumentList } from "~/api/document.queries";
 import { useMemberTask } from "~/api/member-task.queries";
 import { useAnyConnection } from "~/api/server.queries";
@@ -88,6 +89,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
     task?.worktree.status === "ready",
   ).data;
   const unreadComments = useUnreadCommentsByPath(taskId);
+  const notShared = useNotShared(taskId);
   const openComments = useOpenCommentCounts(taskId, {
     enabled: task !== null && !pickedUp,
   });
@@ -209,6 +211,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                     readAt={new Date(documentList.dataUpdatedAt)}
                     openComments={openComments}
                     unreadComments={unreadComments}
+                    notShared={notShared}
                   />
                 )
               }

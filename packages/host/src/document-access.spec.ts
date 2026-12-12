@@ -195,7 +195,11 @@ describe("the documents and files of a real worktree", () => {
       });
 
       await expect(
-        client.openIn.openFile({ taskId: TASK_ID, path: "src/app.ts" }),
+        client.openIn.openFile({
+          taskId: TASK_ID,
+          path: "src/app.ts",
+          with: null,
+        }),
       ).resolves.toMatchObject({ outcome: "opened", name: "Witness" });
       await expect(readFile(witness, "utf8")).resolves.toBe(
         join(worktree, "src", "app.ts"),

@@ -111,7 +111,7 @@ it("opens a file it can read in a tab at once, with its lines, without asking th
   expect(router.history.length).toBe(1);
 });
 
-it("sends a binary file to the default editor, without a toast", async () => {
+it("sends a non-text worktree file outside the task folder to the default editor, without a toast", async () => {
   host.openFile.mockResolvedValue(OPENED_IN_ZED);
   const router = await mount(() => undefined);
 
@@ -125,6 +125,7 @@ it("sends a binary file to the default editor, without a toast", async () => {
   expect(host.openFile).toHaveBeenCalledWith({
     taskId: TASK_ID,
     path: "src/ui/logo.png",
+    with: null,
   });
   expect(router.state.location.search).toEqual({ view: "list" });
 });
@@ -139,6 +140,7 @@ it("follows the target it is given over the file's extension", async () => {
     expect(host.openFile).toHaveBeenCalledWith({
       taskId: TASK_ID,
       path: "bin/tool",
+      with: null,
     });
   });
 });

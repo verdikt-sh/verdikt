@@ -12,6 +12,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 export interface DocumentSourceFile {
   path: string;
   stamp: string;
+  size: number;
 }
 
 export interface DocumentSourceRead extends DocumentReadInput {
@@ -41,6 +42,10 @@ export class DocumentSourceService {
     private readonly shareable: ShareableContentService,
   ) {}
 
+  private isShareable(name: string): boolean {
+    return this.documents.isDocument(name);
+  }
+
   public async files({
     taskId,
     archived,
@@ -55,7 +60,7 @@ export class DocumentSourceService {
       this.worktrees.taskFolderOf(taskId),
       this.worktrees.taskFolderNames({
         taskId,
-        extensions: this.documents.extensions,
+        keep: (name) => this.isShareable(name),
       }),
     ]);
     if (folder === null) {
@@ -76,14 +81,14 @@ export class DocumentSourceService {
       }),
     });
     return stated.flatMap(({ path, file }) =>
-      file === null ? [] : [{ path, stamp: stampOf(file) }],
+      file === null ? [] : [{ path, stamp: stampOf(file), size: file.size }],
     );
   }
 
   public async count(task: ShareableTask): Promise<number> {
     const named = {
       taskId: task.taskId,
-      extensions: this.documents.extensions,
+      keep: (name: string) => this.isShareable(name),
     };
     const kept = task.archived
       ? await this.worktrees.keptTaskFolderNames(named)

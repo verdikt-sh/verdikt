@@ -32,12 +32,26 @@ describe("SyncOutboxesService", () => {
     await bed.module.close();
   });
 
+  it("uploads the document kinds after the comments, the displayed ones first, then markdown, html, images, PDFs and other files", () => {
+    expect(SYNC_UPLOAD_PHASES.slice(4)).toEqual([
+      "displayed",
+      "markdown",
+      "html",
+      "image",
+      "pdf",
+      "other-file",
+    ]);
+  });
+
   it("hands out one outbox per upload phase, each sending its own mutation", () => {
     expect(SYNC_UPLOAD_PHASES.map((phase) => outboxes.of(phase).name)).toEqual([
       "task.save",
       "commentThread.save",
       "comment.save",
       "commentThread.resolve",
+      "document.save",
+      "document.save",
+      "document.save",
       "document.save",
       "document.save",
       "document.save",

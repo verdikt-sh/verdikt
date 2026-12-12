@@ -10,6 +10,7 @@ import {
 import type { Carried } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import { documentContentHash } from "@repo/server-contract/document-content";
+import { documentKindOf } from "@repo/server-contract/document-path";
 
 const UPLOADS_AT_ONCE = 4;
 
@@ -67,7 +68,11 @@ export class SyncDocumentCarryService {
     }
     const answer = await this.sync.putDocument({
       identity,
-      upload: { hash, bytes },
+      upload: {
+        hash,
+        kind: documentKindOf(row.path) ?? "other-file",
+        bytes,
+      },
     });
     if (!answer.ok) {
       return "unreachable";

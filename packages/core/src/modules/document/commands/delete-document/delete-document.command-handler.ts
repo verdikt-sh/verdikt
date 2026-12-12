@@ -1,5 +1,3 @@
-import { extname } from "node:path";
-
 import { Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { DeleteDocumentCommand } from "@repo/core/modules/document/commands/delete-document/delete-document.command";
@@ -7,10 +5,10 @@ import {
   TaskFolderReadOnlyException,
   DocumentNotDeletableException,
 } from "@repo/core/modules/document/domain/document/document.exceptions";
-import { DocumentListDomainService } from "@repo/core/modules/document/domain/services/document-list/document-list.domain-service";
 import { TaskFolderSignalService } from "@repo/core/modules/document/services/task-folder-signal/task-folder-signal.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import { isTaskDocument } from "@repo/server-contract/document-path";
 
 @CommandHandler(DeleteDocumentCommand)
 @Injectable()
@@ -18,7 +16,6 @@ export class DeleteDocumentCommandHandler implements ICommandHandler<DeleteDocum
   public constructor(
     private readonly worktrees: WorktreeService,
     private readonly tasks: TaskService,
-    private readonly documentList: DocumentListDomainService,
     private readonly signals: TaskFolderSignalService,
   ) {}
 
@@ -50,10 +47,7 @@ export class DeleteDocumentCommandHandler implements ICommandHandler<DeleteDocum
     path: string,
   ): Promise<string | null> {
     const file = this.worktrees.taskFolderFileOf(path);
-    if (
-      file === null ||
-      !this.documentList.extensions.includes(extname(file.name).toLowerCase())
-    ) {
+    if (file === null || !isTaskDocument(file.name)) {
       return null;
     }
     const [folder, pickedUp] = await Promise.all([

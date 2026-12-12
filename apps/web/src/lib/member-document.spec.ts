@@ -14,6 +14,7 @@ function memberDocument(
   return {
     id: `id-${path}`,
     path,
+    kind: "markdown",
     size: 120,
     updatedAt: "2026-11-24T10:00:00.000Z",
     openComments: 0,
@@ -52,10 +53,18 @@ describe("toDocuments", () => {
     ]);
   });
 
-  it("tells an HTML page from a Markdown document by its extension", () => {
+  it("keeps the kind the host gives each document, an image and a PDF included", () => {
     expect(
-      toDocuments([memberDocument("saml-flow.html")]).map(({ kind }) => kind),
-    ).toEqual(["html"]);
+      toDocuments([
+        memberDocument("saml-flow.html", { kind: "html" }),
+        memberDocument("diagram.png", { kind: "image" }),
+        memberDocument("spec.pdf", { kind: "pdf" }),
+      ]).map(({ path, kind }) => [path, kind]),
+    ).toEqual([
+      ["diagram.png", "image"],
+      ["saml-flow.html", "html"],
+      ["spec.pdf", "pdf"],
+    ]);
   });
 
   it("puts the most recent first, the initial prompt like any other", () => {

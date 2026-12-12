@@ -344,7 +344,11 @@ export class FakeServerApiAdapter implements ServerApiPort {
     upload: DocumentUpload,
   ): Promise<ServerAnswer<null, PutDocumentRefusal>> {
     return this.asMember(session, ({ script }) =>
-      this.shelf.put(script.organisationId, upload),
+      this.shelf.put({
+        orgId: script.organisationId,
+        upload,
+        settings: script.documents,
+      }),
     );
   }
 

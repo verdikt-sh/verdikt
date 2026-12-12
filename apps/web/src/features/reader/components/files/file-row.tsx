@@ -2,7 +2,6 @@ import { TabLink } from "~/components/app-shell/tab-link";
 import { Button } from "~/components/ui/button";
 import { FileKindIcon } from "~/components/ui/document-thumbnail";
 import type { FileOption } from "~/features/reader/hooks/use-file-search";
-import { iconKindOf } from "~/features/reader/lib/file-path";
 import { opensIn } from "~/features/reader/lib/reader-document";
 
 type FileRowProps = {
@@ -56,11 +55,7 @@ function RowBody({
   const nameStart = file.label.lastIndexOf("/") + 1;
   return (
     <>
-      <FileKindIcon
-        kind={iconKindOf(file.path)}
-        tone="muted"
-        className="size-4 shrink-0"
-      />
+      <FileKindIcon kind={file.icon} tone="muted" className="size-4 shrink-0" />
       <span
         className="flex min-w-0 flex-1 items-baseline gap-2 [&_mark]:bg-transparent [&_mark]:text-foreground"
         title={file.path}

@@ -1,9 +1,9 @@
 import { extname } from "node:path";
 
 import { Injectable } from "@nestjs/common";
-import {
-  type FileKind,
-  KINDS_BY_EXTENSION,
+import type {
+  DocumentKind,
+  FileKind,
 } from "@repo/core/modules/document/domain/document/document.types";
 
 const SNIFF_BYTES = 8 * 1024;
@@ -63,16 +63,27 @@ const BINARY_EXTENSIONS: ReadonlySet<string> = new Set([
 ]);
 const NUL = 0;
 
+export interface FileHead {
+  path: string;
+  head: Uint8Array;
+  kind: DocumentKind | null;
+}
+
 @Injectable()
 export class FileKindDomainService {
   public readonly sniffBytes: number = SNIFF_BYTES;
 
-  public of(path: string, head: Uint8Array): FileKind {
+  public of({ path, head, kind }: FileHead): FileKind {
     const extension = extname(path).toLowerCase();
-    if (BINARY_EXTENSIONS.has(extension) || !this.looksLikeText(head)) {
+    if (
+      BINARY_EXTENSIONS.has(extension) ||
+      kind === "image" ||
+      kind === "pdf" ||
+      !this.looksLikeText(head)
+    ) {
       return "other";
     }
-    return KINDS_BY_EXTENSION.get(extension) ?? "text";
+    return kind === "markdown" || kind === "html" ? kind : "text";
   }
 
   public text(bytes: Uint8Array): string | null {

@@ -237,6 +237,72 @@ describe("the changes an app pulls after a number", () => {
     expect(syncMutationArgs[SAVE_OF.document].parse(args)).toEqual(saved.args);
   });
 
+  it("holds the documents of other kinds back from an app that names no kinds, as one of before the document kinds, and moves its cursor past them", async () => {
+    const shot = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]);
+    const plan = `# Plan ${randomUUIDv7()}\n`;
+    await owner.documents.upload({
+      query: { hash: contentHashOf(shot), kind: "image" },
+      body: new File([shot], "document", { type: "application/octet-stream" }),
+    });
+    await owner.documents.upload({
+      query: { hash: contentHashOf(plan) },
+      body: new File([plan], "document", { type: "application/octet-stream" }),
+    });
+    const taskId = randomUUIDv7();
+    const image = documentSave(
+      { id: randomUUIDv7(), taskId, content: shot },
+      { path: ".verdikt/tasks/fix-login/shot.png" },
+    );
+    const markdown = documentSave({
+      id: randomUUIDv7(),
+      taskId,
+      content: plan,
+    });
+    const before = await sync.reached();
+    await push(owner, [taskSave(taskId), image, markdown]);
+
+    const old = await alex.client.sync.pull({ after: before });
+    const upgraded = await alex.client.sync.pull({
+      after: before,
+      kinds: ["markdown", "html", "image", "pdf", "other-file"],
+    });
+
+    expect(old.changes.map(({ seq }) => seq)).toEqual([before + 1, before + 3]);
+    expect(old.cursor).toBe(before + 3);
+    expect(upgraded.changes.map(({ seq }) => seq)).toEqual([
+      before + 1,
+      before + 2,
+      before + 3,
+    ]);
+  });
+
+  it("holds a document back from an app that does not name its kind, even on a full page, and still moves the cursor past it", async () => {
+    const shot = Uint8Array.from([0x47, 0x49, 0x46, 0x38, 0x00, 0xfe]);
+    await owner.documents.upload({
+      query: { hash: contentHashOf(shot), kind: "image" },
+      body: new File([shot], "document", { type: "application/octet-stream" }),
+    });
+    const taskId = randomUUIDv7();
+    const before = await sync.reached();
+    await push(owner, [
+      taskSave(taskId),
+      documentSave(
+        { id: randomUUIDv7(), taskId, content: shot },
+        { path: ".verdikt/tasks/fix-login/shot.gif" },
+      ),
+      taskSave(),
+    ]);
+
+    const page = await alex.client.sync.pull({
+      after: before,
+      limit: 2,
+      kinds: ["markdown", "html", "pdf"],
+    });
+
+    expect(page.changes.map(({ seq }) => seq)).toEqual([before + 1]);
+    expect(page).toMatchObject({ cursor: before + 2, more: true });
+  });
+
   it("gives a row changed then deleted once, in its last state", async () => {
     const taskId = randomUUIDv7();
     const deleted = taskSave(taskId, {

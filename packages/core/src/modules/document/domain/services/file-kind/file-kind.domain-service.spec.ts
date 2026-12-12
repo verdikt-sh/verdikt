@@ -1,7 +1,14 @@
 import { FileKindDomainService } from "@repo/core/modules/document/domain/services/file-kind/file-kind.domain-service";
+import { documentKindOf } from "@repo/server-contract/document-path";
 import { describe, expect, it } from "vitest";
 
-const kinds = new FileKindDomainService();
+const service = new FileKindDomainService();
+
+const kinds = {
+  of: (path: string, head: Uint8Array) =>
+    service.of({ path, head, kind: documentKindOf(path) }),
+  text: (head: Uint8Array) => service.text(head),
+};
 
 function bytes(text: string): Uint8Array {
   return new TextEncoder().encode(text);
@@ -18,6 +25,11 @@ describe("FileKindDomainService", () => {
       [".env", "text"],
     ])("of %s, written as text, is %s", (path, kind) => {
       expect(kinds.of(path, bytes("# Hello, é"))).toBe(kind);
+    });
+
+    it("is other for an image or a PDF, an SVG written as text included, so the text reader leaves them to their own reader", () => {
+      expect(kinds.of("diagram.svg", bytes("<svg></svg>"))).toBe("other");
+      expect(kinds.of("report.pdf", bytes("%PDF-1.7"))).toBe("other");
     });
 
     it("is other for a known binary extension, whatever it holds", () => {

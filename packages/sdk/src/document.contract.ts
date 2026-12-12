@@ -1,7 +1,13 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-export const documentKindSchema = z.enum(["markdown", "html"]);
+export const documentKindSchema = z.enum([
+  "markdown",
+  "html",
+  "image",
+  "pdf",
+  "other-file",
+]);
 
 export const documentSchema = z.strictObject({
   name: z.string(),
@@ -37,6 +43,14 @@ export const documentPathInputSchema = z.object({
 });
 
 export const documentDoneSchema = z.null();
+
+export const documentBytesSchema = z
+  .strictObject({
+    file: z.file(),
+    mediaType: z.string(),
+    size: z.number().int().min(0),
+  })
+  .nullable();
 
 export const fileKindSchema = z.enum(["markdown", "html", "text", "other"]);
 
@@ -75,6 +89,21 @@ export const checkedPathsSchema = z.strictObject({
   paths: z.array(checkedPathSchema),
 });
 
+export const documentSharingInputSchema = z.object({
+  taskId: z.uuid(),
+});
+
+export const notSharedDocumentSchema = z.strictObject({
+  name: z.string(),
+  kind: documentKindSchema,
+  notShared: z.enum(["kind", "size"]),
+  maxBytes: z.number().int().nonnegative(),
+});
+
+export const documentSharingSchema = z.strictObject({
+  items: z.array(notSharedDocumentSchema),
+});
+
 export const listWorktreeFilesInputSchema = z.object({
   taskId: z.uuid(),
 });
@@ -105,6 +134,8 @@ export const documentContract = {
     .input(watchWorktreeFilesInputSchema)
     .output(eventIterator(worktreeFileListSchema)),
   delete: oc.input(documentPathInputSchema).output(documentDoneSchema),
+  readBytes: oc.input(documentPathInputSchema).output(documentBytesSchema),
+  sharing: oc.input(documentSharingInputSchema).output(documentSharingSchema),
 };
 
 export type DocumentKind = z.infer<typeof documentKindSchema>;
@@ -132,3 +163,7 @@ export type WatchWorktreeFilesInput = z.infer<
 export type WorktreeFileList = z.infer<typeof worktreeFileListSchema>;
 export type DocumentPathInput = z.infer<typeof documentPathInputSchema>;
 export type DocumentDone = z.infer<typeof documentDoneSchema>;
+export type DocumentBytes = z.infer<typeof documentBytesSchema>;
+export type DocumentSharingInput = z.infer<typeof documentSharingInputSchema>;
+export type NotSharedDocument = z.infer<typeof notSharedDocumentSchema>;
+export type DocumentSharing = z.infer<typeof documentSharingSchema>;

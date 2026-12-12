@@ -19,14 +19,13 @@ import {
 
 interface ReadingInput {
   organizationId: string;
+  registry: MutationRegistry;
   pushed: { name: string; args: Record<string, unknown> };
 }
 
 @CommandHandler(PushMutationsCommand)
 @Injectable()
 export class PushMutationsCommandHandler implements ICommandHandler<PushMutationsCommand> {
-  readonly #registry = new MutationRegistry();
-
   public constructor(
     private readonly sync: SyncRepository,
     private readonly accounts: AccountsService,
@@ -38,9 +37,14 @@ export class PushMutationsCommandHandler implements ICommandHandler<PushMutation
     props,
   }: PushMutationsCommand): Promise<PushMutationsResponseDto> {
     const organizationId = this.accounts.organizationId();
+    const registry = new MutationRegistry(await this.documents.settings());
     const results: PushResultDto[] = [];
     for (const pushed of props.mutations) {
-      const reading = await this.readingOf({ organizationId, pushed });
+      const reading = await this.readingOf({
+        organizationId,
+        registry,
+        pushed,
+      });
       const client = {
         memberId: props.memberId,
         clientId: props.clientId,
@@ -66,9 +70,10 @@ export class PushMutationsCommandHandler implements ICommandHandler<PushMutation
 
   private async readingOf({
     organizationId,
+    registry,
     pushed,
   }: ReadingInput): Promise<MutationReading> {
-    const reading = this.#registry.read(pushed.name, pushed.args);
+    const reading = registry.read(pushed.name, pushed.args);
     const { mutation } = reading;
     if (
       mutation?.name !== SYNC_MUTATION_NAMES.DOCUMENT_SAVE ||

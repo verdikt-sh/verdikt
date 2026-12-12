@@ -1,3 +1,5 @@
+import type { DocumentKind } from "@repo/core/libs/document-kind/document-kind";
+
 export type DocumentSaveArgs = {
   id: string;
   visibility: string;
@@ -10,7 +12,7 @@ export type DocumentSaveArgs = {
   size: number;
 };
 
-export type DocumentUploadKind = "displayed" | "markdown" | "html";
+export type DocumentUploadKind = "displayed" | DocumentKind;
 
 export type DocumentUploadScope = { orgId: string; since: Date | null };
 
@@ -27,4 +29,11 @@ export type DocumentSent = { id: string; revision: number };
 export interface DocumentReadInput {
   taskId: string;
   path: string;
+}
+
+export interface NotShared {
+  name: string;
+  kind: DocumentKind;
+  notShared: "kind" | "size";
+  maxBytes: number;
 }

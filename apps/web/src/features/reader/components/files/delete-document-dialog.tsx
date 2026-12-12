@@ -9,7 +9,7 @@ type DeleteDocumentDialogProps = {
 };
 
 const LANDINGS =
-  '[role="document"], [role="combobox"][aria-label="Search files"]';
+  '[role="document"], [data-slot="drawn-document"], [role="combobox"][aria-label="Search files"]';
 
 function isShown(element: HTMLElement): boolean {
   return element.closest('[style*="display: none"]') === null;

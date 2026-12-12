@@ -69,12 +69,14 @@ import {
   ServerHttpClient,
   type ServerHttpClientOptions,
 } from "@repo/core/modules/server/adapters/server-api/server-http.client";
+import { serverIdentityOf } from "@repo/core/modules/server/adapters/server-api/server-identity.mapper";
 import { skillUsesByFit } from "@repo/core/modules/server/adapters/server-api/server-skill-use.mapper";
 import { WsPokeClient } from "@repo/core/modules/server/adapters/server-api/ws-poke.client";
 import type {
   ServerCompatibility,
   ServerIdentity,
 } from "@repo/core/modules/server/domain/server/server.types";
+import { DOCUMENT_KINDS } from "@repo/server-contract/document-path";
 import { z } from "zod";
 
 const CALL_TIMEOUT_MS = 10_000;
@@ -153,14 +155,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
       procedure: "account.me",
       outcome: await this.http.account(session),
       refusals: [],
-      toValue: (account) => ({
-        organisation: account.organization.name,
-        organisationId: account.organization.id ?? null,
-        pluginRepository: account.organization.pluginRepository?.trim() || null,
-        memberId: account.member.id,
-        email: account.member.email,
-        role: account.member.role,
-      }),
+      toValue: serverIdentityOf,
     });
   }
 
@@ -390,7 +385,10 @@ export class HttpServerApiAdapter implements ServerApiPort {
   ): Promise<ServerAnswer<PullResult>> {
     return this.answer({
       procedure: "sync.pull",
-      outcome: await this.http.pull(session, window),
+      outcome: await this.http.pull(session, {
+        ...window,
+        kinds: [...DOCUMENT_KINDS],
+      }),
       refusals: [],
       toValue: (pulled) => ({
         ...pulled,

@@ -72,6 +72,23 @@ describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
     ).resolves.toEqual([{ leaving_at: AT }]);
   });
 
+  it("pulls every organisation again from the start, so the documents of every kind an older app was not handed come down (ADR-0191)", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0059")).migrateToLatest();
+    await db
+      .insertInto("sync_organisation")
+      .values([
+        { ...organisation(NORTHWIND, true), cursor: 42 },
+        { ...organisation(CONTOSO, false), cursor: 7 },
+      ])
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db.selectFrom("sync_organisation").select("cursor").execute(),
+    ).resolves.toEqual([{ cursor: 0 }, { cursor: 0 }]);
+  });
+
   it("takes the current organisation from the organisation attached before the update", async () => {
     await new DatabaseMigrator(db, migrationsBefore("0048")).migrateToLatest();
     await db

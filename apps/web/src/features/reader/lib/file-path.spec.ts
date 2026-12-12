@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 
 import {
-  documentKindOf,
   fileName,
   iconKindOf,
   shownPathOf,
@@ -31,12 +30,4 @@ it("draws a file by the kind its extension names", () => {
   expect(iconKindOf("old/report.HTM")).toBe("html");
   expect(iconKindOf("src/api/router.ts")).toBe("text");
   expect(iconKindOf("Makefile")).toBe("text");
-});
-
-it("knows a document only by the extensions the host lists as documents", () => {
-  expect(documentKindOf("docs/plan.MD")).toBe("markdown");
-  expect(documentKindOf("report.html")).toBe("html");
-  expect(documentKindOf("old/report.htm")).toBeNull();
-  expect(documentKindOf("NOTES.markdown")).toBeNull();
-  expect(documentKindOf("src/api/router.ts")).toBeNull();
 });

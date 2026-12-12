@@ -172,6 +172,7 @@ export class SyncEngineService
       );
       return;
     }
+    await this.outboxes.follow(orgId, await this.sync.documentSettings(orgId));
     const attached = await this.organisations.findAttachedTo(orgId);
     const organisation =
       attached?.isFor(identity) === true && attached.stage !== "restamping"

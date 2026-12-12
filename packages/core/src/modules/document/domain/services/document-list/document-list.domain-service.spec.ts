@@ -1,11 +1,13 @@
 import type { DocumentHead } from "@repo/core/modules/document/domain/document/document.types";
 import { DocumentListDomainService } from "@repo/core/modules/document/domain/services/document-list/document-list.domain-service";
+import { documentKindOf } from "@repo/server-contract/document-path";
 import { describe, expect, it } from "vitest";
 
 const AT = new Date("2026-11-10T08:00:00.000Z");
 
 function file(name: string, head: string): DocumentHead {
   return {
+    kind: documentKindOf(name) ?? "other-file",
     name,
     path: `.verdikt/tasks/fix/${name}`,
     head,
@@ -29,8 +31,7 @@ describe("DocumentListDomainService", () => {
     return document;
   }
 
-  it("asks for the Markdown and HTML files, and the first 4096 bytes of each", () => {
-    expect(list.extensions).toEqual([".md", ".html"]);
+  it("asks for the first 4096 bytes of each file", () => {
     expect(list.headBytes).toBe(4096);
   });
 
@@ -164,39 +165,67 @@ describe("DocumentListDomainService", () => {
     expect(document?.excerpt).toHaveLength(299);
   });
 
-  it("gives each document its kind by extension, whatever its case, and leaves out other files", () => {
+  it("gives each document the kind of its file", () => {
     expect(
       list
         .of([
           file("a.MD", ""),
           file("b.Html", ""),
-          file("c.txt", ""),
-          file("d.htm", ""),
+          file("c.PNG", ""),
+          file("d.pdf", ""),
+          file("e.zip", ""),
+          file("f.htm", ""),
         ])
         .map((document) => [document.name, document.kind]),
     ).toEqual([
       ["a.MD", "markdown"],
       ["b.Html", "html"],
+      ["c.PNG", "image"],
+      ["d.pdf", "pdf"],
+      ["e.zip", "other-file"],
+      ["f.htm", "other-file"],
     ]);
   });
 
-  it("reads one content as the list reads it, and nothing for a file that is not a document", () => {
+  it("titles an image, a PDF or another file by its file name, with no excerpt", () => {
+    expect(read("shot.png", "\u0089PNG binary # Heading")).toEqual({
+      title: "shot.png",
+      excerpt: "",
+    });
+    expect(read("report.pdf", "%PDF-1.7 <title>No</title>")).toEqual({
+      title: "report.pdf",
+      excerpt: "",
+    });
+    expect(read("notes.txt", "# Not a heading")).toEqual({
+      title: "notes.txt",
+      excerpt: "",
+    });
+  });
+
+  it("reads one content as the list reads it", () => {
     const head = "# Plan\n\nShip the **sync**.\n";
     const [listed] = list.of([file("plan.md", head)]);
 
     expect(
-      list.reading({ name: "plan.md", head, initialPrompt: false }),
+      list.reading({
+        kind: "markdown",
+        name: "plan.md",
+        head,
+        initialPrompt: false,
+      }),
     ).toEqual({
       kind: listed?.kind,
       title: listed?.title,
       excerpt: listed?.excerpt,
     });
     expect(
-      list.reading({ name: "notes.md", head: "", initialPrompt: false }),
+      list.reading({
+        kind: "markdown",
+        name: "notes.md",
+        head: "",
+        initialPrompt: false,
+      }),
     ).toEqual({ kind: "markdown", title: "notes.md", excerpt: "" });
-    expect(
-      list.reading({ name: "app.ts", head, initialPrompt: false }),
-    ).toBeNull();
   });
 
   describe("the initial prompt", () => {

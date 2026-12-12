@@ -1,6 +1,7 @@
 import { FileKindDomainService } from "@repo/core/modules/document/domain/services/file-kind/file-kind.domain-service";
 import { CheckPathsQuery } from "@repo/core/modules/document/queries/check-paths/check-paths.query";
 import { CheckPathsQueryHandler } from "@repo/core/modules/document/queries/check-paths/check-paths.query-handler";
+import { FileContentService } from "@repo/core/modules/document/services/file-content/file-content.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   bootTaskCreation,
@@ -36,8 +37,7 @@ describe("CheckPathsQueryHandler", () => {
       () => Promise.resolve(),
     );
     handler = new CheckPathsQueryHandler(
-      worktrees,
-      new FileKindDomainService(),
+      new FileContentService(worktrees, new FileKindDomainService()),
     );
   });
 

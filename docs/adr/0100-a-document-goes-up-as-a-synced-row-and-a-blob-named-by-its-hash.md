@@ -25,3 +25,5 @@ Set aside: the bytes inside the mutation, which a 5 MiB document cannot fit in a
 [ADR-0111](0111-member-documents-are-kept-as-files-on-this-mac.md) makes a second exception to the sentence saying the server's copy is never pulled into the files: each document of a live member task is kept, read-only, under `shared-documents/` of the app's data folder.
 
 [ADR-0128](0128-only-the-owner-of-a-task-writes-its-documents.md) adds a refusal: the server refuses `SYNC.NOT_OWNER` a `document.save` on a task another member owns.
+
+[ADR-0191](0191-a-document-is-any-file-of-its-task-folder-and-the-server-keeps-the-kinds-its-settings-allow.md) makes a document any file of its task folder, sends its blob with its kind, and has the server keep only the kinds and the size its document settings allow.

@@ -1,7 +1,7 @@
 import {
-  SYNC_DOCUMENT_MAX_BYTES,
+  type DocumentSettings,
   documentKindOf,
-  documentPathRefusal,
+  sharingOf,
 } from "@repo/server-contract/document-path";
 import {
   type DocumentSaveArgs,
@@ -16,19 +16,21 @@ export interface DocumentSaveMutation {
   parent: { table: "task"; id: string; attach: "owner" };
 }
 
-function fits(args: DocumentSaveArgs): boolean {
+function fits(args: DocumentSaveArgs, settings: DocumentSettings): boolean {
   const kind = documentKindOf(args.path);
   return (
     kind !== null &&
-    documentPathRefusal(args.path) === null &&
-    args.size <= SYNC_DOCUMENT_MAX_BYTES[kind]
+    (args.deletedAt !== null ||
+      sharingOf(kind, args.size, settings) === "shared")
   );
 }
 
 export class DocumentSaveReader {
+  public constructor(private readonly settings: DocumentSettings) {}
+
   public read(args: unknown): DocumentSaveMutation | null {
     const parsed = documentSaveArgsSchema.safeParse(args);
-    if (!parsed.success || !fits(parsed.data)) {
+    if (!parsed.success || !fits(parsed.data, this.settings)) {
       return null;
     }
     return {

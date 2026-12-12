@@ -28,6 +28,7 @@ import {
   usePanelState,
 } from "~/features/reader/hooks/use-panel-state";
 import { useTabPanel } from "~/features/reader/hooks/use-tab-panel";
+import { kindsByPath } from "~/features/reader/lib/file-path";
 import { editorLabel } from "~/features/reader/lib/opens-where";
 import type { ReaderLinks } from "~/features/reader/lib/reader-document";
 import { listedAmong } from "~/features/reader/lib/tab-moves";
@@ -131,6 +132,7 @@ function MemberTaskPanel({
           <TabBar
             tabs={shown.tabs}
             doc={doc}
+            kinds={kindsByPath(view.documents)}
             unreadComments={unreadComments}
             onClose={actions.close}
             onMove={actions.move}

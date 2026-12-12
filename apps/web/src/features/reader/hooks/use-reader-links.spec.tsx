@@ -12,12 +12,15 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { useReaderLinks } from "~/features/reader/hooks/use-reader-links";
 import type { ReaderLinks } from "~/features/reader/lib/reader-document";
 
+const FOLDER = ".verdikt/tasks/fix-the-login";
+
 type CheckInput = { taskId: string; paths: string[] };
 
 const WORKTREE_KINDS: Record<string, FileKind> = {
   "plan.md": "markdown",
   "src/api/router.ts": "text",
   "src/ui/logo.png": "other",
+  [`${FOLDER}/shot.png`]: "other",
 };
 
 let links: ReaderLinks | null = null;
@@ -47,8 +50,6 @@ vi.mock("~/lib/host", async () => {
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
-const FOLDER = ".verdikt/tasks/fix-the-login";
-
 function document(name: string): Document {
   return {
     name,
@@ -61,7 +62,11 @@ function document(name: string): Document {
   };
 }
 
-const DOCUMENTS = [document("plan.md"), document("notes.md")];
+const DOCUMENTS = [
+  document("plan.md"),
+  document("notes.md"),
+  { ...document("shot.png"), kind: "image" as const },
+];
 
 function Reader() {
   links = useReaderLinks({
@@ -127,6 +132,20 @@ it("resolves a path of the worktree before a document of the task, and leaves a 
   ]);
 });
 
+it("opens an image of the task folder in the reader, though the host cannot show it as text", async () => {
+  await mount();
+
+  const resolved = await current().resolvePaths([
+    "shot.png",
+    `${FOLDER}/shot.png`,
+  ]);
+
+  expect([...resolved]).toEqual([
+    ["shot.png", { path: `${FOLDER}/shot.png`, target: "tab" }],
+    [`${FOLDER}/shot.png`, { path: `${FOLDER}/shot.png`, target: "tab" }],
+  ]);
+});
+
 it("opens a document of the task by its path in the task folder, with its lines", async () => {
   const router = await mount();
   const resolved = await current().resolvePaths(["notes.md", "plan.md"]);
@@ -156,6 +175,7 @@ it("sends a file the host cannot show to the editor", async () => {
     expect(host.openFile).toHaveBeenCalledWith({
       taskId: TASK_ID,
       path: "src/ui/logo.png",
+      with: null,
     });
   });
 });

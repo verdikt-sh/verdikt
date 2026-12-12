@@ -7,6 +7,7 @@ import { ORPCError, type Router, onError } from "@orpc/server";
 import { BodyLimitPlugin } from "@orpc/server/node";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
 import type { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { DOCUMENT_UPLOAD_CEILING_BYTES } from "@repo/server-contract/document-path";
 import { SERVER_API_PREFIX } from "@repo/server-contract/index";
 
 import { ClientAddress } from "~/access/client-address";
@@ -30,8 +31,6 @@ export interface ServerRpcHandlerOptions {
 
 const COOKIE_HEADER = "cookie";
 
-const MAX_BODY_BYTES = 8 * 1024 * 1024;
-
 function headersOf(request: IncomingMessage): Headers {
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
@@ -54,7 +53,7 @@ export class ServerRpcHandler {
     this.handler = new OpenAPIHandler(options.router, {
       plugins: [
         new ResponseHeadersPlugin(),
-        new BodyLimitPlugin({ maxBodySize: MAX_BODY_BYTES }),
+        new BodyLimitPlugin({ maxBodySize: DOCUMENT_UPLOAD_CEILING_BYTES }),
       ],
       interceptors: [
         onError((error) => {

@@ -28,14 +28,16 @@ import { WorktreePathDomainService } from "@repo/core/modules/worktree/domain/se
 
 const MAX_LISTED_FILES = 50_000;
 
+export type TaskFolderKeep = (name: string) => boolean;
+
 export interface TaskFolderRequest {
-  extensions: readonly string[];
+  keep: TaskFolderKeep;
   headBytes: number;
 }
 
 export interface TaskFolderNamesRequest {
   taskId: string;
-  extensions: readonly string[];
+  keep: TaskFolderKeep;
 }
 
 export interface TaskFolderEntry extends TaskFolderHead {
@@ -60,7 +62,7 @@ export interface WorktreeProbeRequest {
 }
 
 export interface TaskFolderWatchRequest {
-  extensions: readonly string[];
+  keep: TaskFolderKeep;
   onSignal: (signal: FileWatchSignal) => void;
 }
 
@@ -87,7 +89,7 @@ export class WorktreeFileService {
     const heads = await this.disk.readTaskFolder({
       worktree,
       slug,
-      keep: this.paths.withExtensions(request.extensions),
+      keep: request.keep,
       headBytes: request.headBytes,
     });
     return heads.map((head) => ({
@@ -99,7 +101,7 @@ export class WorktreeFileService {
 
   public async taskFolderNames({
     taskId,
-    extensions,
+    keep,
   }: TaskFolderNamesRequest): Promise<string[]> {
     const worktree = await this.readyPath(taskId);
     if (worktree === null) {
@@ -109,7 +111,7 @@ export class WorktreeFileService {
       worktree,
       slug: basename(worktree),
     });
-    return names.filter(this.paths.withExtensions(extensions));
+    return names.filter(keep);
   }
 
   public async deleteTaskFile(
@@ -161,7 +163,7 @@ export class WorktreeFileService {
     }
     return this.watcher.watch({
       folder,
-      keep: this.paths.withExtensions(request.extensions),
+      keep: request.keep,
       onSignal: request.onSignal,
     });
   }

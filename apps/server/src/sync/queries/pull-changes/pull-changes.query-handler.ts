@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
+import { readsChange } from "@repo/server-contract/document-path";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { SyncRepository } from "~/sync/database/sync.repository";
@@ -14,10 +15,16 @@ export class PullChangesQueryHandler implements IQueryHandler<PullChangesQuery> 
     private readonly accounts: AccountsService,
   ) {}
 
-  public execute({ props }: PullChangesQuery): Promise<PullChangesResponseDto> {
-    return this.sync.changesAfter({
-      ...props,
+  public async execute({
+    props: { kinds, ...window },
+  }: PullChangesQuery): Promise<PullChangesResponseDto> {
+    const page = await this.sync.changesAfter({
+      ...window,
       organizationId: this.accounts.organizationId(),
     });
+    return {
+      ...page,
+      changes: page.changes.filter((change) => readsChange(kinds, change)),
+    };
   }
 }

@@ -26,6 +26,7 @@ import type {
   BoardPort,
   BoardTaskQuery,
 } from "@repo/core/modules/team/services/board/board.port";
+import { documentKindOf } from "@repo/server-contract/document-path";
 
 const YOU = "You";
 
@@ -100,6 +101,7 @@ export class StoredBoardService implements BoardPort {
         .map((document) => ({
           id: document.id,
           path: document.path,
+          kind: documentKindOf(document.path) ?? "other-file",
           size: document.size,
           updatedAt: document.updatedAt,
           openComments: counts.get(taskId)?.get(document.path) ?? 0,

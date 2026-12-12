@@ -255,7 +255,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
     });
   });
 
-  it("reads a loaded document's title from what it learned, without reading its copy on every send", async () => {
+  it("reads a loaded document's title from what it learned, without reading its copy on every send, and titles an image by its name unread", async () => {
     await shelveAll(bed);
     await shelveTheirDocument(bed, {
       index: PATHS.length + 1,
@@ -278,7 +278,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
       { taskId: theirTaskId(1), after: 0 },
       { signal: controller.signal },
     );
-    await untilTitled(stream, PATHS.length);
+    const titled = await untilTitled(stream, PATHS.length + 1);
     await settle();
     const copies = bed.module.get<symbol, MemberDocumentCopiesPort>(
       MEMBER_DOCUMENT_COPIES,
@@ -293,8 +293,15 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
     await settle();
     controller.abort();
 
-    expect(reads.count()).toBe(PATHS.length + 1);
+    expect(reads.count()).toBe(PATHS.length);
     expect(copyReads).not.toHaveBeenCalled();
+    expect(titled?.documents).toContainEqual(
+      expect.objectContaining({
+        path: "diagram.png",
+        kind: "image",
+        title: "diagram.png",
+      }),
+    );
   });
 
   it("loads a document that arrives while the task's documents are loading", async () => {

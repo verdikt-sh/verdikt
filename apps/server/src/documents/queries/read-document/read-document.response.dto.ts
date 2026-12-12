@@ -1,6 +1,7 @@
-import type { SyncDocumentKind } from "@repo/server-contract/document-path";
+import type { DocumentKind } from "@repo/server-contract/document-path";
 
 export interface ReadDocumentResponseDto {
-  kind: SyncDocumentKind;
+  kind: DocumentKind;
+  mediaType: string;
   bytes: Uint8Array;
 }

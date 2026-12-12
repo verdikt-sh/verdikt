@@ -5,6 +5,7 @@ import { join, relative } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
+import { pdfOf, pngOf, writeTaskFile } from "./drawn-files.js";
 import { withApp } from "./launch-app.js";
 import { openTaskWork } from "./new-task-screen.js";
 import { writeTaskDocument } from "./reader-screen.js";
@@ -28,10 +29,14 @@ const PLAN = ["# The plan", "", "We throttle every token by key.", ""].join(
   "\n",
 );
 const REPORT = "<!doctype html><title>Report</title><p>Tokens throttled.</p>";
-const WRITTEN = {
+const DIAGRAM = pngOf(4, 3);
+const SPEC = pdfOf(2);
+const WRITTEN: Record<string, string | Buffer> = {
   "task.md": SERVER_TASK,
   "plan.md": PLAN,
   "report.html": REPORT,
+  "diagram.png": DIAGRAM,
+  "spec.pdf": SPEC,
 };
 const REWRITTEN_PLAN = [
   "# The plan",
@@ -48,14 +53,14 @@ test.afterEach(() => {
   cleanCreatedTasks();
 });
 
-function hashOf(text: string): string {
-  return createHash("sha256").update(text).digest("hex");
+function hashOf(content: string | Buffer): string {
+  return createHash("sha256").update(content).digest("hex");
 }
 
 async function serverHolds(
   server: RealServer,
   { worktree, taskFolder }: { worktree: string; taskFolder: string },
-  written: Record<string, string> = WRITTEN,
+  written: Record<string, string | Buffer> = WRITTEN,
 ): Promise<void> {
   const wanted = Object.entries(written)
     .map(
@@ -155,6 +160,8 @@ test("a worktree deleted outside Verdikt gets back from the server every documen
         writeTaskDocument(created.taskFolder, "task.md", SERVER_TASK);
         writeTaskDocument(created.taskFolder, "plan.md", PLAN);
         writeTaskDocument(created.taskFolder, "report.html", REPORT);
+        writeTaskFile(created.taskFolder, "diagram.png", DIAGRAM);
+        writeTaskFile(created.taskFolder, "spec.pdf", SPEC);
         await serverHolds(server, created);
 
         await restoreTheMissingWorktree(page, created);
@@ -164,10 +171,10 @@ test("a worktree deleted outside Verdikt gets back from the server every documen
         await expect(restoring.getByRole("listitem")).toHaveCount(4);
         await expect(restoredToast(page)).toBeVisible({ timeout: 60_000 });
 
-        for (const [name, text] of Object.entries(WRITTEN)) {
+        for (const [name, content] of Object.entries(WRITTEN)) {
           const file = join(created.taskFolder, name);
           expect(existsSync(file)).toBe(true);
-          expect(readFileSync(file, "utf8")).toBe(text);
+          expect(readFileSync(file).equals(Buffer.from(content))).toBe(true);
         }
         expect(
           readFileSync(join(created.taskFolder, "..", ".gitignore"), "utf8"),

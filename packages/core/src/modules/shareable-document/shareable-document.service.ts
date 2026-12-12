@@ -10,9 +10,11 @@ import type {
   DocumentReadInput,
   DocumentSaveArgs,
   DocumentUploadScope,
+  NotShared,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
 import { DocumentFactsService } from "@repo/core/modules/shareable-document/services/document-facts/document-facts.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
+import { DocumentSharingService } from "@repo/core/modules/shareable-document/services/document-sharing/document-sharing.service";
 import {
   type DocumentSourceFile,
   DocumentSourceService,
@@ -20,11 +22,17 @@ import {
 import { DocumentSyncOutboxesService } from "@repo/core/modules/shareable-document/services/document-sync-outboxes/document-sync-outboxes.service";
 import { ShareableContentService } from "@repo/core/modules/shareable-document/services/shareable-content/shareable-content.service";
 import type { ShareableTask } from "@repo/core/modules/task/task.service";
+import {
+  DOCUMENT_UPLOAD_CEILING_BYTES,
+  type DocumentSettings,
+  documentKindOf,
+} from "@repo/server-contract/document-path";
 
 export type {
   DocumentReadInput,
   DocumentSaveArgs,
   DocumentUploadScope,
+  NotShared,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
 
 export type { DocumentSourceFile };
@@ -42,6 +50,7 @@ export class ShareableDocumentService {
     private readonly scans: DocumentScanService,
     private readonly shareable: ShareableContentService,
     private readonly facts: DocumentFactsService,
+    private readonly sharing: DocumentSharingService,
     @Inject(DOCUMENT_REPOSITORY)
     private readonly documents: DocumentRepositoryPort,
   ) {}
@@ -52,6 +61,10 @@ export class ShareableDocumentService {
 
   public followTasks(tasks: readonly TaskWriter[]): Promise<void> {
     return this.documents.followTasks(tasks);
+  }
+
+  public followMove(taskId: string): Promise<void> {
+    return this.scans.followMove(taskId);
   }
 
   public updatedAts(taskIds: readonly string[]): Promise<Map<string, Date[]>> {
@@ -99,23 +112,35 @@ export class ShareableDocumentService {
     return this.scans.inventory(scope);
   }
 
+  public follow(orgId: string, settings: DocumentSettings): Promise<void> {
+    return this.scans.follow(orgId, settings);
+  }
+
+  public sharingFor(taskId: string): Promise<NotShared[]> {
+    return this.sharing.heldBack(taskId);
+  }
+
   public refuse(document: DocumentReadInput): Promise<void> {
     return this.scans.refuse(document);
   }
 
   public async read(input: DocumentReadInput): Promise<Uint8Array | null> {
-    const maxBytes = this.shareable.maxBytesOf(input.path);
-    if (maxBytes === null) {
+    if (documentKindOf(input.path) === null) {
       return null;
     }
-    const read = await this.source.read({ ...input, maxBytes });
+    const read = await this.source.read({
+      ...input,
+      maxBytes: DOCUMENT_UPLOAD_CEILING_BYTES,
+    });
     return read?.complete === true ? read.bytes : null;
   }
 
   public readKept(input: DocumentReadInput): Promise<Uint8Array | null> {
-    const maxBytes = this.shareable.maxBytesOf(input.path);
-    return maxBytes === null
+    return documentKindOf(input.path) === null
       ? Promise.resolve(null)
-      : this.source.readKept({ ...input, maxBytes });
+      : this.source.readKept({
+          ...input,
+          maxBytes: DOCUMENT_UPLOAD_CEILING_BYTES,
+        });
   }
 }

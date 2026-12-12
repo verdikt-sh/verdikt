@@ -1,11 +1,19 @@
 import { CommandBus } from "@nestjs/cqrs";
-import { OpenFileCommand } from "@repo/core/modules/open-in/commands/open-file/open-file.command";
+import {
+  OpenFileCommand,
+  type OpenWith,
+} from "@repo/core/modules/open-in/commands/open-file/open-file.command";
 import { SaveOpenInCommand } from "@repo/core/modules/open-in/commands/save-open-in/save-open-in.command";
+import {
+  LINUX_CATALOG,
+  MACOS_CATALOG,
+} from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
 import {
   OpenInAppMissingException,
   OpenInFolderMissingException,
   OpenInWorktreeNotReadyException,
 } from "@repo/core/modules/open-in/domain/open-in/open-in.exceptions";
+import type { OpenInCatalog } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
 import {
   bootOpenIn,
   type OpenInBed,
@@ -27,18 +35,27 @@ describe("OpenFileCommandHandler", () => {
   let bed: OpenInBed;
   let taskId: string;
 
-  async function boot(detected: readonly string[]): Promise<void> {
-    bed = await bootOpenIn({ detected });
+  async function boot(
+    detected: readonly string[],
+    catalog: OpenInCatalog = MACOS_CATALOG,
+  ): Promise<void> {
+    bed = await bootOpenIn({ detected, catalog });
     taskId = await bed.createTask({ index: 1, title: "Fix the login" });
     await vi.waitFor(() => bed.worktreeOf(taskId));
     bed.folders.addFolder(WORKTREE);
     bed.folders.addFile(NOTES);
   }
 
-  function open(path: string, id = taskId) {
+  function open(
+    path: string,
+    {
+      id = taskId,
+      using = null,
+    }: { id?: string; using?: OpenWith | null } = {},
+  ) {
     return bed.module
       .get(CommandBus)
-      .execute(new OpenFileCommand({ taskId: id, path }));
+      .execute(new OpenFileCommand({ taskId: id, path, with: using }));
   }
 
   afterEach(async () => {
@@ -62,6 +79,81 @@ describe("OpenFileCommandHandler", () => {
         env: {},
       },
     ]);
+  });
+
+  it("opens a file in the editor when asked for the editor", async () => {
+    await boot(["finder", "zed"]);
+
+    await expect(open("docs/notes.md", { using: "editor" })).resolves.toEqual({
+      outcome: "opened",
+      name: "Zed",
+      shown: "~/Verdikt/worktrees/platform/fix-the-login/docs/notes.md",
+    });
+  });
+
+  it.each([
+    ["macOS", MACOS_CATALOG],
+    ["Linux", LINUX_CATALOG],
+  ])(
+    "opens a file in the default app of the system on %s, whatever the editor",
+    async (_system, catalog) => {
+      await boot(["finder", "zed"], catalog);
+
+      await expect(
+        open("docs/notes.md", { using: "default-app" }),
+      ).resolves.toEqual({
+        outcome: "opened",
+        name: "the default app",
+        shown: "~/Verdikt/worktrees/platform/fix-the-login/docs/notes.md",
+      });
+      expect(bed.launcher.plans).toEqual([
+        {
+          itemId: "default-app",
+          program: "open",
+          args: [NOTES],
+          cwd: "/",
+          env: {},
+        },
+      ]);
+    },
+  );
+
+  it("shows a file selected in Finder on macOS", async () => {
+    await boot(["finder", "zed"]);
+
+    await expect(
+      open("docs/notes.md", { using: "file-manager" }),
+    ).resolves.toMatchObject({ outcome: "opened", name: "Finder" });
+    expect(bed.launcher.plans).toEqual([
+      {
+        itemId: "finder",
+        program: "open",
+        args: ["-R", NOTES],
+        cwd: "/",
+        env: {},
+      },
+    ]);
+  });
+
+  it("shows the folder of a file in the file manager on Linux", async () => {
+    await boot(["finder", "zed"], LINUX_CATALOG);
+
+    await expect(
+      open("docs/notes.md", { using: "file-manager" }),
+    ).resolves.toMatchObject({ outcome: "opened", name: "Files" });
+    expect(bed.launcher.plans[0]?.args).toEqual([`${WORKTREE}/docs`]);
+  });
+
+  it("says the default app is missing when the system cannot open the file", async () => {
+    await boot(["finder", "zed"]);
+    bed.launcher.answer(
+      { program: "open", args: [NOTES] },
+      { state: "exited", code: 1 },
+    );
+
+    await expect(
+      open("docs/notes.md", { using: "default-app" }),
+    ).rejects.toThrow(OpenInAppMissingException);
   });
 
   it("opens a file given by its absolute path in a custom command first in the list", async () => {
@@ -120,9 +212,9 @@ describe("OpenFileCommandHandler", () => {
   it("says the worktree is not ready for a task without one", async () => {
     await boot(["finder"]);
 
-    await expect(open("docs/notes.md", openInTaskId(9))).rejects.toThrow(
-      OpenInWorktreeNotReadyException,
-    );
+    await expect(
+      open("docs/notes.md", { id: openInTaskId(9) }),
+    ).rejects.toThrow(OpenInWorktreeNotReadyException);
   });
 
   it("says the folder is missing when the worktree left the disk", async () => {

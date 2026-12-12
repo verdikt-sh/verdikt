@@ -7,6 +7,14 @@ export const OPEN_IN_CATALOG = Symbol("OPEN_IN_CATALOG");
 
 const FINDER_ID = "finder";
 
+export const DEFAULT_APP: OpenInApp = {
+  id: "default-app",
+  name: "the default app",
+  kind: "finder",
+  bundleId: null,
+  command: null,
+};
+
 function bundled(
   app: Pick<OpenInApp, "id" | "name" | "kind">,
   bundleId: string,

@@ -21,6 +21,11 @@ allowBuilds:
   ssh2: false
   "@parcel/watcher": false
 
+# pdfjs-dist draws PDFs in the page; this native canvas only serves pdf.js in
+# Node, which nothing runs (ADR-0192).
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"
+
 # Security fixes for transitive dependencies (Dependabot). Drop an entry once
 # its parent depends on a fixed version.
 overrides:

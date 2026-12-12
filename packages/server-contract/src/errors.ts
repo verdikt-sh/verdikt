@@ -19,6 +19,8 @@ export const SERVER_ERROR_CODES = {
   DOCUMENTS_HASH_MISMATCH: "DOCUMENTS.HASH_MISMATCH",
   DOCUMENTS_NOT_TEXT: "DOCUMENTS.NOT_TEXT",
   DOCUMENTS_NOT_FOUND: "DOCUMENTS.NOT_FOUND",
+  DOCUMENTS_KIND_NOT_KEPT: "DOCUMENTS.KIND_NOT_KEPT",
+  DOCUMENTS_TOO_LARGE: "DOCUMENTS.TOO_LARGE",
   CONVERSATIONS_HASH_MISMATCH: "CONVERSATIONS.HASH_MISMATCH",
   CONVERSATIONS_TOO_LARGE: "CONVERSATIONS.TOO_LARGE",
   CONVERSATIONS_CONFLICT: "CONVERSATIONS.CONFLICT",
@@ -133,6 +135,14 @@ export const documentUploadErrors = {
   [SERVER_ERROR_CODES.DOCUMENTS_NOT_TEXT]: {
     status: 400,
     message: "A document must be UTF-8 text without a NUL character.",
+  },
+  [SERVER_ERROR_CODES.DOCUMENTS_KIND_NOT_KEPT]: {
+    status: 400,
+    message: "This server does not keep documents of this kind.",
+  },
+  [SERVER_ERROR_CODES.DOCUMENTS_TOO_LARGE]: {
+    status: 400,
+    message: "This document is larger than this server keeps.",
   },
 } as const;
 

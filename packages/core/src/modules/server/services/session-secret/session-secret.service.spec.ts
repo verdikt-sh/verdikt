@@ -26,6 +26,7 @@ const VERSION_4_SESSION = {
   incompatibility: null,
   organisationId: NORTHWIND,
   pluginRepository: null,
+  documents: null,
   memberId: "0193f5a0-7c1e-7a00-8000-0000000000a1",
 };
 
@@ -73,7 +74,7 @@ describe("SessionSecretService", () => {
       "server-sessions",
     ]);
     expect(JSON.parse((await keptSessionSecret(directory)) ?? "")).toEqual({
-      v: 5,
+      v: 6,
       value: { [NORTHWIND]: VERSION_4_SESSION },
     });
   });

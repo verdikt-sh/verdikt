@@ -12,9 +12,20 @@ export const SYNC_UPLOAD_PHASES = [
   "displayed",
   "markdown",
   "html",
+  "image",
+  "pdf",
+  "other-file",
 ] as const;
 
 export type SyncUploadPhase = (typeof SYNC_UPLOAD_PHASES)[number];
+
+const DOCUMENT_PHASES: readonly SyncUploadPhase[] = [
+  "markdown",
+  "html",
+  "image",
+  "pdf",
+  "other-file",
+];
 
 export function nextUploadPhase(
   phase: SyncUploadPhase,
@@ -28,7 +39,7 @@ export function sentIn(
 ): SyncUploadTotals {
   return {
     tasks: phase === "tasks" ? counted : 0,
-    documents: phase === "markdown" || phase === "html" ? counted : 0,
+    documents: DOCUMENT_PHASES.includes(phase) ? counted : 0,
   };
 }
 

@@ -7,6 +7,10 @@ import {
   valueOf,
 } from "@repo/core/test-utils/contract-server-answers";
 import {
+  documentKindsRead,
+  readsChange,
+} from "@repo/server-contract/document-path";
+import {
   DOCUMENT_CONTENT_TYPE,
   documentsContract,
 } from "@repo/server-contract/documents.contract";
@@ -21,11 +25,14 @@ export function documentsRouterOf(
       refusedOr(
         await api.putDocument(keyOf(context), {
           hash: input.query.hash,
+          kind: input.query.kind ?? "markdown",
           bytes,
         }),
         {
           "hash-mismatch": errors["DOCUMENTS.HASH_MISMATCH"],
           "not-text": errors["DOCUMENTS.NOT_TEXT"],
+          "kind-not-kept": errors["DOCUMENTS.KIND_NOT_KEPT"],
+          "too-large": errors["DOCUMENTS.TOO_LARGE"],
         },
       );
       return { stored: true };
@@ -38,6 +45,9 @@ export function documentsRouterOf(
         await api.readDocument(keyOf(context), input.id),
         { "document-gone": errors["DOCUMENTS.NOT_FOUND"] },
       );
+      if (!documentKindsRead(input.kinds).includes(kind)) {
+        throw errors["DOCUMENTS.NOT_FOUND"]();
+      }
       return {
         headers: {
           "x-content-type-options": "nosniff" as const,
@@ -50,4 +60,11 @@ export function documentsRouterOf(
       };
     }),
   };
+}
+
+export function changesReadBy<
+  Change extends { table: string; row: Record<string, unknown> },
+>(named: readonly string[] | undefined, changes: readonly Change[]): Change[] {
+  const kinds = documentKindsRead(named);
+  return changes.filter((change) => readsChange(kinds, change));
 }

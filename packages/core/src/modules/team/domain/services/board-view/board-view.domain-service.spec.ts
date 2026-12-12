@@ -60,6 +60,7 @@ describe("BoardViewDomainService", () => {
           {
             id: "plan",
             path: "plan.md",
+            kind: "markdown",
             size: 12,
             updatedAt: new Date(EDITED),
             openComments: 0,
@@ -76,5 +77,47 @@ describe("BoardViewDomainService", () => {
       next: 3,
     });
     expect(views.task(null)).toBeNull();
+  });
+
+  it("gives each document of a member task its kind, a PDF titled by its file name", () => {
+    const pdf = {
+      id: "spec",
+      path: "spec.pdf",
+      kind: "pdf" as const,
+      size: 2048,
+      updatedAt: new Date(EDITED),
+      openComments: 0,
+      contentHash: "hash-spec",
+      title: "spec.pdf",
+      excerpt: "",
+    };
+    expect(
+      views.task({
+        task: {
+          taskId: "task",
+          title: "Their task",
+          repoName: "verdikt",
+          repoRemote: null,
+          branch: null,
+          state: "off",
+          createdAt: new Date(CREATED),
+          archivedAt: null,
+        },
+        member: { id: "grace", name: "Grace" },
+        documents: [pdf],
+        next: 1,
+      })?.documents,
+    ).toEqual([
+      {
+        id: "spec",
+        path: "spec.pdf",
+        kind: "pdf",
+        size: 2048,
+        updatedAt: EDITED,
+        openComments: 0,
+        title: "spec.pdf",
+        excerpt: "",
+      },
+    ]);
   });
 });

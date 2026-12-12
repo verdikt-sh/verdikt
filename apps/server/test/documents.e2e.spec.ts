@@ -2,6 +2,12 @@ import { randomUUIDv7 } from "node:crypto";
 
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
+import {
+  DEFAULT_DOCUMENT_SETTINGS,
+  DOCUMENT_KINDS,
+  type DocumentKind,
+  type DocumentSettings,
+} from "@repo/server-contract/document-path";
 import { SERVER_API_PREFIX } from "@repo/server-contract/index";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -59,12 +65,63 @@ describe("a document's content, sent by hash and read back by its row", () => {
   let owner: ServerClient;
   let ownerToken: string;
   let alex: Joined;
+  let fixtures: AccountsFixtures;
+
+  async function keeping<T>(
+    settings: DocumentSettings,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    await fixtures.query(
+      "insert into server_setting (name, value, created_at) values ('document-settings', $1, now())",
+      [JSON.stringify({ v: 1, value: settings })],
+    );
+    try {
+      return await run();
+    } finally {
+      await fixtures.query(
+        "delete from server_setting where name = 'document-settings'",
+      );
+    }
+  }
+
+  async function readRaw(
+    documentId: string,
+    kinds: readonly string[] = DOCUMENT_KINDS,
+  ): Promise<Response> {
+    const named = kinds.map((kind, at) => `&kinds[${String(at)}]=${kind}`);
+    return fetch(
+      `${baseUrl}${SERVER_API_PREFIX}/documents/content?id=${documentId}${named.join("")}`,
+      { headers: { authorization: `Bearer ${ownerToken}` } },
+    );
+  }
+
+  async function savedAs(
+    bytes: Uint8Array,
+    { kind, name }: { kind: DocumentKind; name: string },
+  ): Promise<string> {
+    const taskId = randomUUIDv7();
+    const documentId = randomUUIDv7();
+    await owner.documents.upload({
+      query: { hash: contentHashOf(bytes), kind },
+      body: fileOf(bytes),
+    });
+    await expect(
+      pushAll(owner, [
+        taskSave(taskId),
+        documentSave(
+          { id: documentId, taskId, content: bytes },
+          { path: `.verdikt/tasks/fix-login/${name}` },
+        ),
+      ]),
+    ).resolves.toEqual([null, null]);
+    return documentId;
+  }
 
   beforeAll(async () => {
     container = await startPostgres();
     useServerEnvironment(container.getConnectionUri());
     ({ app, baseUrl } = await startServer());
-    const fixtures = new AccountsFixtures(container.getConnectionUri());
+    fixtures = new AccountsFixtures(container.getConnectionUri());
     ({ sessionToken: ownerToken } = await fixtures.signUpOwner(
       serverClient(baseUrl),
     ));
@@ -110,6 +167,187 @@ describe("a document's content, sent by hash and read back by its row", () => {
     const read = await alex.client.documents.read({ id: documentId });
     expect(read.headers["x-verdikt-document-type"]).toBe("markdown");
     expect(await read.body.text()).toBe(PLAN);
+  });
+
+  it.each([
+    {
+      what: "an image",
+      name: "screen.png",
+      kind: "image",
+      mediaType: "image/png",
+    },
+    {
+      what: "a drawing",
+      name: "flow.svg",
+      kind: "image",
+      mediaType: "image/svg+xml",
+    },
+    {
+      what: "a PDF",
+      name: "spec.pdf",
+      kind: "pdf",
+      mediaType: "application/pdf",
+    },
+  ] as const)(
+    "gives back $what as its own media type, sandboxed and never shown inline",
+    async ({ name, kind, mediaType }) => {
+      const bytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]);
+      const taskId = randomUUIDv7();
+      const documentId = randomUUIDv7();
+      await expect(
+        owner.documents.upload({
+          query: { hash: contentHashOf(bytes), kind },
+          body: fileOf(bytes),
+        }),
+      ).resolves.toEqual({ stored: true });
+      await expect(
+        pushAll(owner, [
+          taskSave(taskId),
+          documentSave(
+            { id: documentId, taskId, content: bytes },
+            { path: `.verdikt/tasks/fix-login/${name}` },
+          ),
+        ]),
+      ).resolves.toEqual([null, null]);
+
+      const response = await readRaw(documentId);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe(mediaType);
+      expect(response.headers.get("content-security-policy")).toBe(
+        "sandbox; default-src 'none'",
+      );
+      expect(response.headers.get("content-disposition")).toBe("attachment");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("x-verdikt-document-type")).toBe(kind);
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+    },
+  );
+
+  it("serves only Markdown and HTML to an app that does not name the kinds it reads, as an app of before images and PDFs", async () => {
+    const bytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x01, 0xfe]);
+    const documentId = await savedAs(bytes, {
+      kind: "image",
+      name: "screen.png",
+    });
+
+    await expect(
+      alex.client.documents.read({ id: documentId }),
+    ).rejects.toMatchObject({ code: "DOCUMENTS.NOT_FOUND", status: 404 });
+    expect((await readRaw(documentId, [])).status).toBe(404);
+    expect((await readRaw(documentId, ["markdown", "html"])).status).toBe(404);
+    const read = await alex.client.documents.read({
+      id: documentId,
+      kinds: ["markdown", "html", "image"],
+    });
+    expect(read.headers["x-verdikt-document-type"]).toBe("image");
+    expect(new Uint8Array(await read.body.arrayBuffer())).toEqual(bytes);
+  });
+
+  it("never serves as Markdown a content sent as another kind that is not text", async () => {
+    const bytes = Uint8Array.from([0x23, 0x20, 0xff, 0x00, 0xfe]);
+    const documentId = await savedAs(bytes, { kind: "pdf", name: "notes.md" });
+
+    expect((await readRaw(documentId)).status).toBe(404);
+  });
+
+  it("never serves as HTML a content sent as another kind that is not text", async () => {
+    const bytes = Uint8Array.from([0x3c, 0x70, 0x3e, 0xff, 0x00, 0xfd]);
+    const documentId = await savedAs(bytes, {
+      kind: "image",
+      name: "page.html",
+    });
+
+    expect((await readRaw(documentId)).status).toBe(404);
+  });
+
+  it("gives back any other file as bytes once the settings keep other files", async () => {
+    const bytes = Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0x00]);
+    const taskId = randomUUIDv7();
+    const documentId = randomUUIDv7();
+
+    const response = await keeping(
+      {
+        keptKinds: [...DEFAULT_DOCUMENT_SETTINGS.keptKinds, "other-file"],
+        maxBytes: 1024,
+      },
+      async () => {
+        await owner.documents.upload({
+          query: { hash: contentHashOf(bytes), kind: "other-file" },
+          body: fileOf(bytes),
+        });
+        await pushAll(owner, [
+          taskSave(taskId),
+          documentSave(
+            { id: documentId, taskId, content: bytes },
+            { path: ".verdikt/tasks/fix-login/data.zip" },
+          ),
+        ]);
+        return readRaw(documentId);
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe(
+      "application/octet-stream",
+    );
+    expect(response.headers.get("x-verdikt-document-type")).toBe("other-file");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+  });
+
+  it("refuses an upload of a kind the settings do not keep, or larger than they keep", async () => {
+    const pdf = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]);
+    const image = new Uint8Array(2048);
+
+    await keeping(
+      { keptKinds: ["markdown", "image"], maxBytes: 1024 },
+      async () => {
+        await expect(
+          owner.documents.upload({
+            query: { hash: contentHashOf(pdf), kind: "pdf" },
+            body: fileOf(pdf),
+          }),
+        ).rejects.toMatchObject({
+          code: "DOCUMENTS.KIND_NOT_KEPT",
+          status: 400,
+        });
+        await expect(
+          owner.documents.upload({
+            query: { hash: contentHashOf(image), kind: "image" },
+            body: fileOf(image),
+          }),
+        ).rejects.toMatchObject({ code: "DOCUMENTS.TOO_LARGE", status: 400 });
+      },
+    );
+  });
+
+  it("takes a 30 MiB upload when the settings keep that size", async () => {
+    const bytes = new Uint8Array(30 * 1024 * 1024).fill(0x41);
+
+    await keeping(
+      { keptKinds: ["pdf"], maxBytes: 100 * 1024 * 1024 },
+      async () => {
+        await expect(
+          owner.documents.upload({
+            query: { hash: contentHashOf(bytes), kind: "pdf" },
+            body: fileOf(bytes),
+          }),
+        ).resolves.toEqual({ stored: true });
+      },
+    );
+  });
+
+  it("tells a signed-in member which kinds and size the server keeps", async () => {
+    await expect(owner.account.me()).resolves.toMatchObject({
+      organization: { documents: DEFAULT_DOCUMENT_SETTINGS },
+    });
+    await keeping({ keptKinds: ["markdown"], maxBytes: 2048 }, async () => {
+      await expect(owner.account.me()).resolves.toMatchObject({
+        organization: {
+          documents: { keptKinds: ["markdown", "html"], maxBytes: 2048 },
+        },
+      });
+    });
   });
 
   it("lists and reads only the live documents a member may see", async () => {

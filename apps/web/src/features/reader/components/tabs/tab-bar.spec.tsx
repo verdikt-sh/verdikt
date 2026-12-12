@@ -1,3 +1,4 @@
+import type { DocumentKind } from "@repo/sdk";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -33,6 +34,10 @@ const NAMES = ["plan.md", "router.ts"];
 
 const NONE_UNREAD: ReadonlyMap<string, number> = new Map();
 
+const KINDS: ReadonlyMap<string, DocumentKind> = new Map([
+  ["docs/plan.md", "markdown"],
+]);
+
 function laidOut(element: HTMLElement): DOMRect {
   if (element.dataset.slot === "tab-strip") return new DOMRect(0, 0, 300, 36);
   if (!element.hasAttribute("data-tab")) return new DOMRect();
@@ -47,7 +52,15 @@ function placed(element: HTMLElement): DOMRect {
 
 async function bar(
   doc: string | null,
-  unreadComments: ReadonlyMap<string, number> = NONE_UNREAD,
+  {
+    unreadComments = NONE_UNREAD,
+    tabs = ["docs/plan.md", "src/router.ts"],
+    kinds = KINDS,
+  }: {
+    unreadComments?: ReadonlyMap<string, number>;
+    tabs?: string[];
+    kinds?: ReadonlyMap<string, DocumentKind>;
+  } = {},
 ) {
   const onClose = vi.fn<(path: string) => void>();
   const onMove = vi.fn<(path: string, index: number) => void>();
@@ -57,8 +70,9 @@ async function bar(
       component: () => (
         <TooltipProvider>
           <TabBar
-            tabs={["docs/plan.md", "src/router.ts"]}
+            tabs={tabs}
             doc={doc}
+            kinds={kinds}
             unreadComments={unreadComments}
             onClose={onClose}
             onMove={onMove}
@@ -75,7 +89,9 @@ async function bar(
 }
 
 it("dots the tab of a document with unread comments, in the close button's spot until hovered", async () => {
-  await bar("docs/plan.md", new Map([["docs/plan.md", 2]]));
+  await bar("docs/plan.md", {
+    unreadComments: new Map([["docs/plan.md", 2]]),
+  });
 
   const dots = screen.getAllByRole("img", { name: "Unread comments" });
   expect(dots).toHaveLength(1);
@@ -84,6 +100,24 @@ it("dots the tab of a document with unread comments, in the close button's spot 
     "opacity-0",
     "group-hover/tab:opacity-100",
   );
+});
+
+it("marks each tab with the icon of its document kind, and a file outside the task folder by its name", async () => {
+  await bar(null, {
+    tabs: ["docs/shot.png", "docs/spec.pdf", "docs/build.bin", "src/router.ts"],
+    kinds: new Map([
+      ["docs/shot.png", "image"],
+      ["docs/spec.pdf", "pdf"],
+      ["docs/build.bin", "other-file"],
+    ]),
+  });
+
+  expect(screen.getAllByRole("tab").map((tab) => tab.innerHTML)).toEqual([
+    expect.stringContaining("lucide-file-image"),
+    expect.stringContaining("lucide-file-type"),
+    expect.stringMatching(/lucide-file[\s"]/),
+    expect.stringContaining("lucide-file-code"),
+  ]);
 });
 
 it("names each tab by its file, and marks the one on display", async () => {

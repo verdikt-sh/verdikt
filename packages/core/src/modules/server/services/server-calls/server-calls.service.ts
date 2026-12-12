@@ -14,7 +14,7 @@ import {
 } from "@repo/core/modules/server/domain/server/server-call.types";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
-import { IDENTITY_FIELDS } from "@repo/core/modules/server/domain/server/server.catalog";
+import { sameIdentity } from "@repo/core/modules/server/domain/server/server.catalog";
 import {
   ServerSessionEndedException,
   ServerUnreachableException,
@@ -155,7 +155,7 @@ export class ServerCallsService {
 
   private async refresh(turn: Turn, identity: ServerIdentity): Promise<void> {
     const { session } = turn;
-    if (IDENTITY_FIELDS.every((field) => session[field] === identity[field])) {
+    if (sameIdentity(session, identity)) {
       return;
     }
     if (identity.organisationId !== turn.orgId) {

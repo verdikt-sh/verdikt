@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import {
+  formatBytes,
   formatChange,
   formatCount,
   formatPercent,
@@ -32,3 +33,19 @@ it("writes a ratio as a whole percentage", () => {
   expect(formatPercent(6)).toBe("600%");
   expect(formatPercent(1)).toBe("100%");
 });
+
+it.each([
+  [1, "1 byte"],
+  [900, "900 bytes"],
+  [1024, "1 kB"],
+  [1536 * 1024, "1.5 MB"],
+  [25 * 1024 * 1024, "25 MB"],
+  [2_516_582, "2.4 MB"],
+  [3 * 1024 * 1024 * 1024, "3 GB"],
+  [2048 * 1024 * 1024 * 1024, "2,048 GB"],
+])(
+  "writes the size of %i bytes in the largest unit under it",
+  (bytes, text) => {
+    expect(formatBytes(bytes)).toBe(text);
+  },
+);

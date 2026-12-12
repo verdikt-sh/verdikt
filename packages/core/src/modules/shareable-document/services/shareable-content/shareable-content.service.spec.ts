@@ -1,6 +1,5 @@
 import { ShareableContentService } from "@repo/core/modules/shareable-document/services/shareable-content/shareable-content.service";
 import { documentContentHash } from "@repo/server-contract/document-content";
-import { SYNC_DOCUMENT_MAX_BYTES } from "@repo/server-contract/document-path";
 import { describe, expect, it } from "vitest";
 
 const FOLDER = ".verdikt/tasks/fix-login";
@@ -11,14 +10,16 @@ function bytesOf(text: string): Uint8Array {
 
 describe("ShareableContentService", () => {
   const shareable = new ShareableContentService();
-  it("takes a Markdown or HTML file named directly in the task folder", () => {
+  it("takes any file named directly in the task folder, whatever its kind", () => {
     expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/plan.md`)).toBe(true);
     expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/review.html`)).toBe(
       true,
     );
+    expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/spec.pdf`)).toBe(true);
+    expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/data.csv`)).toBe(true);
   });
 
-  it("refuses a file outside the task folder, a nested file, another task's folder, or a file of no document kind", () => {
+  it("refuses a file outside the task folder, a nested file, another task's folder, or a hidden file", () => {
     expect(shareable.isTaskDocument(FOLDER, "docs/notes.md")).toBe(false);
     expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/deep/inner.md`)).toBe(
       false,
@@ -27,21 +28,14 @@ describe("ShareableContentService", () => {
       shareable.isTaskDocument(FOLDER, ".verdikt/tasks/other/plan.md"),
     ).toBe(false);
     expect(shareable.isTaskDocument(FOLDER, "README.md")).toBe(false);
-    expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/notes.txt`)).toBe(false);
+    expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/.env`)).toBe(false);
   });
 
   it("refuses a path the shared refusal list refuses", () => {
     expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/%2e%2e.md`)).toBe(false);
   });
 
-  it("caps the bytes read by the document kind of the path", () => {
-    expect(shareable.maxBytesOf(`${FOLDER}/plan.md`)).toBe(
-      SYNC_DOCUMENT_MAX_BYTES.markdown,
-    );
-    expect(shareable.maxBytesOf(`${FOLDER}/notes.txt`)).toBeNull();
-  });
-
-  it("gives the fingerprint and size of text bytes within the cap", async () => {
+  it("gives the fingerprint and size of text bytes", async () => {
     const bytes = bytesOf("# Plan");
 
     await expect(
@@ -52,17 +46,26 @@ describe("ShareableContentService", () => {
     });
   });
 
-  it("refuses bytes over the cap, bytes that are not text, and a path of no kind", async () => {
-    const big = bytesOf("x".repeat(SYNC_DOCUMENT_MAX_BYTES.markdown + 1));
+  it("gives the fingerprint of the bytes of an image, a PDF or another file, text or not", async () => {
+    const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0]);
 
     await expect(
-      shareable.contentOf(`${FOLDER}/big.md`, big),
-    ).resolves.toBeNull();
+      shareable.contentOf(`${FOLDER}/spec.pdf`, bytes),
+    ).resolves.toEqual({
+      contentHash: await documentContentHash(bytes),
+      size: bytes.byteLength,
+    });
+    await expect(
+      shareable.contentOf(`${FOLDER}/data.bin`, bytes),
+    ).resolves.not.toBeNull();
+  });
+
+  it("refuses Markdown or HTML bytes that are not text, and a path of no kind", async () => {
     await expect(
       shareable.contentOf(`${FOLDER}/plan.md`, new Uint8Array([0x23, 0])),
     ).resolves.toBeNull();
     await expect(
-      shareable.contentOf(`${FOLDER}/notes.txt`, bytesOf("notes")),
+      shareable.contentOf(`${FOLDER}/.env`, bytesOf("A=1")),
     ).resolves.toBeNull();
   });
 });

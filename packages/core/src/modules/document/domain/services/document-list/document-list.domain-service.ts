@@ -3,7 +3,6 @@ import {
   type Document,
   type DocumentHead,
   type DocumentReading,
-  KINDS_BY_EXTENSION,
 } from "@repo/core/modules/document/domain/document/document.types";
 
 const TITLE_LENGTH = 120;
@@ -55,54 +54,43 @@ interface Reading {
 
 @Injectable()
 export class DocumentListDomainService {
-  public readonly extensions: readonly string[] = [
-    ...KINDS_BY_EXTENSION.keys(),
-  ];
   public readonly headBytes: number = HEAD_BYTES;
 
   public of(heads: readonly DocumentHead[]): Document[] {
     return heads
-      .flatMap((head) => this.toDocument(head))
+      .map((head) => this.toDocument(head))
       .toSorted((one, other) => this.compare(one, other));
   }
 
   public reading(
-    file: Pick<DocumentHead, "name" | "head" | "initialPrompt">,
-  ): DocumentReading | null {
-    const kind = KINDS_BY_EXTENSION.get(this.extensionOf(file.name)) ?? null;
-    if (kind === null) {
-      return null;
-    }
-    const reading =
-      kind === "markdown"
-        ? this.readMarkdown(file.head, file.initialPrompt)
-        : this.readHtml(file.head);
+    file: Pick<DocumentHead, "kind" | "name" | "head" | "initialPrompt">,
+  ): DocumentReading {
+    const reading = this.readingOfKind(file);
     return {
-      kind,
+      kind: file.kind,
       title: this.cut(reading.title ?? file.name, TITLE_LENGTH),
       excerpt: this.cut(reading.excerpt, EXCERPT_LENGTH),
     };
   }
 
-  private toDocument(file: DocumentHead): Document[] {
-    const reading = this.reading(file);
-    if (reading === null) {
-      return [];
+  private readingOfKind(
+    file: Pick<DocumentHead, "kind" | "head" | "initialPrompt">,
+  ): Reading {
+    if (file.kind === "markdown") {
+      return this.readMarkdown(file.head, file.initialPrompt);
     }
-    return [
-      {
-        name: file.name,
-        path: file.path,
-        ...reading,
-        modifiedAt: file.modifiedAt,
-        initialPrompt: file.initialPrompt,
-      },
-    ];
+    if (file.kind === "html") return this.readHtml(file.head);
+    return { title: null, excerpt: "" };
   }
 
-  private extensionOf(name: string): string {
-    const dot = name.lastIndexOf(".");
-    return dot <= 0 ? "" : name.slice(dot).toLowerCase();
+  private toDocument(file: DocumentHead): Document {
+    return {
+      name: file.name,
+      path: file.path,
+      ...this.reading(file),
+      modifiedAt: file.modifiedAt,
+      initialPrompt: file.initialPrompt,
+    };
   }
 
   private compare(one: Document, other: Document): number {

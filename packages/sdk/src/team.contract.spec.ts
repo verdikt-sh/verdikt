@@ -37,6 +37,7 @@ const TASK = {
     {
       id: "0193f5a0-7c1e-7d00-8000-000000000001",
       path: "plan.md",
+      kind: "markdown",
       size: 12,
       updatedAt: "2026-11-03T09:00:00.000Z",
       openComments: 1,
@@ -48,13 +49,14 @@ const TASK = {
 };
 
 describe("teamContract", () => {
-  it("is mounted on the host contract as team, with its board, its task, their streams, the content of a document, the path of its copy, the repository a member task would be picked up in, the pick up of a member task and its put down", () => {
+  it("is mounted on the host contract as team, with its board, its task, their streams, the content of a document, its bytes, the path of its copy, the repository a member task would be picked up in, the pick up of a member task and its put down", () => {
     expect(Object.keys(hostContract.team)).toEqual([
       "board",
       "watchBoard",
       "task",
       "watchTask",
       "readDocument",
+      "readDocumentBytes",
       "documentPath",
       "pickUpRepo",
       "pickUp",
@@ -148,11 +150,23 @@ describe("teamContract", () => {
     ).toBe(false);
   });
 
-  it("takes the task of a member, or null when there is none", () => {
+  it("takes the task of a member, each document with its kind, or null when there is none", () => {
+    const [plan] = TASK.documents;
+    const shot = { ...plan, path: "shot.png", kind: "image" };
+
     expect(memberTaskViewSchema.parse(TASK)).toEqual(TASK);
+    expect(
+      memberTaskViewSchema.parse({ ...TASK, documents: [shot] })?.documents,
+    ).toEqual([shot]);
     expect(memberTaskViewSchema.parse(null)).toBeNull();
     expect(
       memberTaskViewSchema.safeParse({ ...TASK, documents: [{}] }).success,
+    ).toBe(false);
+    expect(
+      memberTaskViewSchema.safeParse({
+        ...TASK,
+        documents: [{ ...plan, kind: "nope" }],
+      }).success,
     ).toBe(false);
   });
 

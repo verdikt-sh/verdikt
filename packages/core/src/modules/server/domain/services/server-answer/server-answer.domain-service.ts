@@ -55,6 +55,8 @@ export const APPEND_SKILL_USES_REFUSALS: Refusals<
 export const PUT_DOCUMENT_REFUSALS: Refusals<boolean, PutDocumentRefusal> = {
   "hash-mismatch": () => ({ value: false }),
   "not-text": () => ({ value: false }),
+  "kind-not-kept": () => ({ value: false }),
+  "too-large": () => ({ value: false }),
 };
 
 export const FRICTIONS_REFUSALS: Refusals<SentFrictions, PutFrictionsRefusal> =

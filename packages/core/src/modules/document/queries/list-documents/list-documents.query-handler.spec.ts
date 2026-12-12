@@ -40,15 +40,30 @@ describe("ListDocumentsQueryHandler", () => {
     await bed.module.close();
   });
 
-  it("lists the documents of the task folder, the most recently written first, with ISO dates", async () => {
+  it("lists every file of the task folder as a typed document, the most recently written first, with ISO dates", async () => {
     bed.disk.writeFile({
       path: `${FOLDER}/plan.md`,
       content: "# Plan\n\nA bucket per key.",
       at: new Date("2099-01-01T00:00:00.000Z"),
     });
     bed.disk.writeFile({
+      path: `${FOLDER}/shot.png`,
+      content: "png bytes",
+      at: new Date("2098-01-01T00:00:00.000Z"),
+    });
+    bed.disk.writeFile({
+      path: `${FOLDER}/spec.pdf`,
+      content: "%PDF-1.7",
+      at: new Date("2097-01-01T00:00:00.000Z"),
+    });
+    bed.disk.writeFile({
       path: `${FOLDER}/notes.txt`,
-      content: "not a document",
+      content: "a note",
+      at: new Date("2096-01-01T00:00:00.000Z"),
+    });
+    bed.disk.writeFile({
+      path: `${FOLDER}/.env`,
+      content: "SECRET=1",
     });
 
     const { documents } = await handler.execute(
@@ -63,6 +78,33 @@ describe("ListDocumentsQueryHandler", () => {
         title: "Plan",
         excerpt: "A bucket per key.",
         modifiedAt: "2099-01-01T00:00:00.000Z",
+        initialPrompt: false,
+      },
+      {
+        name: "shot.png",
+        path: ".verdikt/tasks/rate-limit-the-public-api/shot.png",
+        kind: "image",
+        title: "shot.png",
+        excerpt: "",
+        modifiedAt: "2098-01-01T00:00:00.000Z",
+        initialPrompt: false,
+      },
+      {
+        name: "spec.pdf",
+        path: ".verdikt/tasks/rate-limit-the-public-api/spec.pdf",
+        kind: "pdf",
+        title: "spec.pdf",
+        excerpt: "",
+        modifiedAt: "2097-01-01T00:00:00.000Z",
+        initialPrompt: false,
+      },
+      {
+        name: "notes.txt",
+        path: ".verdikt/tasks/rate-limit-the-public-api/notes.txt",
+        kind: "other-file",
+        title: "notes.txt",
+        excerpt: "",
+        modifiedAt: "2096-01-01T00:00:00.000Z",
         initialPrompt: false,
       },
       {

@@ -44,6 +44,10 @@ import type {
   SyncSessionStatus,
   SyncWatchInput,
 } from "@repo/core/modules/sync/services/sync-session/sync-session.types";
+import {
+  type DocumentSettings,
+  LEGACY_DOCUMENT_SETTINGS,
+} from "@repo/server-contract/document-path";
 
 export type SyncServer = Pick<
   ServerService,
@@ -321,6 +325,11 @@ export class SyncSessionService implements BeforeApplicationShutdown {
       link: connection.link === "unreachable" ? "unreachable" : "reachable",
       compatible: connection.incompatibility === null && named,
     };
+  }
+
+  public async documentSettings(orgId: string): Promise<DocumentSettings> {
+    const connection = await this.server.connection(orgId);
+    return connection?.session.documents ?? LEGACY_DOCUMENT_SETTINGS;
   }
 
   public async memberIdentity(orgId: string): Promise<WriteIdentity | null> {

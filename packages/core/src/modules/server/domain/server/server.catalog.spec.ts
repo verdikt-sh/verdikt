@@ -1,4 +1,8 @@
-import { SESSION_JSON } from "@repo/core/modules/server/domain/server/server.catalog";
+import {
+  SESSION_JSON,
+  sameIdentity,
+} from "@repo/core/modules/server/domain/server/server.catalog";
+import { DEFAULT_DOCUMENT_SETTINGS } from "@repo/server-contract/document-path";
 import { describe, expect, it } from "vitest";
 
 const NORTHWIND_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
@@ -22,11 +26,21 @@ const VERSION_4 = {
   memberId: MEMBER_ID,
 };
 
+const VERSION_6 = { ...VERSION_4, documents: DEFAULT_DOCUMENT_SETTINGS };
+
 describe("SESSION_JSON", () => {
-  it("reads a session kept in version 4 as the one session of its organisation", () => {
+  it("reads a session kept in version 4 as the one session of its organisation, its document settings not yet known", () => {
     expect(
       SESSION_JSON.parse(JSON.stringify({ v: 4, value: VERSION_4 })),
-    ).toEqual({ [NORTHWIND_ID]: VERSION_4 });
+    ).toEqual({ [NORTHWIND_ID]: { ...VERSION_4, documents: null } });
+  });
+
+  it("reads the sessions kept in version 5 with their document settings not yet known", () => {
+    expect(
+      SESSION_JSON.parse(
+        JSON.stringify({ v: 5, value: { [NORTHWIND_ID]: VERSION_4 } }),
+      ),
+    ).toEqual({ [NORTHWIND_ID]: { ...VERSION_4, documents: null } });
   });
 
   it("reads a session kept in version 3 without the organisation plugin repository", () => {
@@ -41,7 +55,7 @@ describe("SESSION_JSON", () => {
     });
 
     expect(SESSION_JSON.parse(kept)).toEqual({
-      [NORTHWIND_ID]: { ...VERSION_4, pluginRepository: null },
+      [NORTHWIND_ID]: { ...VERSION_4, pluginRepository: null, documents: null },
     });
   });
 
@@ -59,12 +73,13 @@ describe("SESSION_JSON", () => {
     ).toEqual({});
   });
 
-  it("keeps the session of each organisation, with both ids and the organisation plugin repository", () => {
+  it("keeps the session of each organisation, with both ids, the organisation plugin repository and its document settings", () => {
     const contosoId = "0193f5a0-7c1e-7a00-8000-000000000003";
     const sessions = {
-      [NORTHWIND_ID]: VERSION_4,
+      [NORTHWIND_ID]: VERSION_6,
       [contosoId]: {
-        ...VERSION_4,
+        ...VERSION_6,
+        documents: null,
         origin: "https://verdikt.contoso.dev",
         organisationId: contosoId,
       },
@@ -72,6 +87,38 @@ describe("SESSION_JSON", () => {
 
     expect(SESSION_JSON.parse(SESSION_JSON.stringify(sessions))).toEqual(
       sessions,
+    );
+  });
+});
+
+describe("sameIdentity", () => {
+  it("holds two identities the same when their document settings say the same", () => {
+    expect(
+      sameIdentity(VERSION_6, {
+        ...VERSION_6,
+        documents: {
+          keptKinds: [...DEFAULT_DOCUMENT_SETTINGS.keptKinds],
+          maxBytes: DEFAULT_DOCUMENT_SETTINGS.maxBytes,
+        },
+      }),
+    ).toBe(true);
+  });
+
+  it("tells two identities apart when their document settings differ", () => {
+    expect(
+      sameIdentity(VERSION_6, {
+        ...VERSION_6,
+        documents: { keptKinds: ["markdown"], maxBytes: 1024 },
+      }),
+    ).toBe(false);
+    expect(sameIdentity(VERSION_6, { ...VERSION_6, documents: null })).toBe(
+      false,
+    );
+  });
+
+  it("tells two identities apart when their role differs", () => {
+    expect(sameIdentity(VERSION_6, { ...VERSION_6, role: "admin" })).toBe(
+      false,
     );
   });
 });

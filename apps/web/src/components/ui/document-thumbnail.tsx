@@ -1,9 +1,12 @@
 import type { DocumentKind } from "@repo/sdk";
 import { cva, type VariantProps } from "class-variance-authority";
 import {
+  File,
   FileCode,
   FileCodeCorner,
+  FileImage,
   FileText,
+  FileType,
   type LucideIcon,
 } from "lucide-react";
 import { useId } from "react";
@@ -69,11 +72,33 @@ function HtmlSheet({ excerpt }: { excerpt: string }) {
   );
 }
 
+function FileSheet() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 120 40"
+      preserveAspectRatio="none"
+      className="mt-2 block h-9 w-full text-foreground"
+    >
+      <rect
+        width="120"
+        height="40"
+        rx="3"
+        fill="currentColor"
+        fillOpacity="0.06"
+      />
+    </svg>
+  );
+}
+
 type FileIconKind = DocumentKind | "text";
 
 const FILE_ICONS: Record<FileIconKind, { Icon: LucideIcon; tint: string }> = {
   markdown: { Icon: FileText, tint: "text-document-markdown" },
   html: { Icon: FileCodeCorner, tint: "text-document-html" },
+  image: { Icon: FileImage, tint: "text-document-image" },
+  pdf: { Icon: FileType, tint: "text-document-pdf" },
+  "other-file": { Icon: File, tint: "text-document-file" },
   text: { Icon: FileCode, tint: "text-muted-foreground" },
 };
 
@@ -86,6 +111,9 @@ const KINDS: Record<
 > = {
   markdown: { name: "Markdown", Sheet: MarkdownSheet },
   html: { name: "HTML", Sheet: HtmlSheet },
+  image: { name: "Image", Sheet: FileSheet },
+  pdf: { name: "PDF", Sheet: FileSheet },
+  "other-file": { name: "File", Sheet: FileSheet },
 };
 
 const kindIconVariants = cva(

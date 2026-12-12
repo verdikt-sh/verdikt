@@ -11,6 +11,7 @@ import type {
   MemberTaskDetail,
 } from "@repo/core/modules/team/domain/board/board.types";
 import type { BoardPulsePort } from "@repo/core/modules/team/services/board/board-pulse.port";
+import { documentKindOf } from "@repo/server-contract/document-path";
 
 const MEMBERS_AT_MOST = 50;
 
@@ -190,6 +191,7 @@ export class InMemoryBoardCatalogAdapter
     return DOCUMENT_TEXTS.slice(0, card.documents).map((text, position) => ({
       id: `0193f5a0-7c1e-7c00-8000-${hex(index * DOCUMENT_TEXTS.length + position, 12)}`,
       path: text.path,
+      kind: documentKindOf(text.path) ?? "other-file",
       size: text.bytes.length,
       updatedAt: position === 0 ? card.changedAt : this.minutesAgo(index + 1),
       openComments: position === 0 ? card.openComments : 0,

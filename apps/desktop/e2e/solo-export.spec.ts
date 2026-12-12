@@ -6,6 +6,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { commentOnDocument } from "./comments-screen.js";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
+import { pdfOf, pngOf, writeTaskFile } from "./drawn-files.js";
 import { installFakeOpen } from "./fake-open.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
@@ -21,6 +22,8 @@ const PLAN = ["# The plan", "", "We throttle every token by key.", ""].join(
 );
 const REPORT = "<!doctype html><title>Report</title><p>Tokens throttled.</p>";
 const QUOTE = "throttle every token";
+const DIAGRAM = pngOf(4, 3);
+const SPEC = pdfOf(2);
 const EXPORT_NAME = /^verdikt-export-\d{4}-\d{2}-\d{2}\.zip$/u;
 
 test.afterEach(() => {
@@ -47,6 +50,10 @@ function entryOf(zip: string, path: string): string {
   });
 }
 
+function bytesOf(zip: string, path: string): Buffer {
+  return execFileSync("/usr/bin/unzip", ["-p", zip, path]);
+}
+
 test("Export writes a zip of the solo work into Downloads and Show in Finder, or in folder, reveals it", async () => {
   const fake = installFakeOpen(test.info().outputPath("fake-open"));
   await withApp(
@@ -57,6 +64,8 @@ test("Export writes a zip of the solo work into Downloads and Show in Finder, or
       await openSessionView(page, created, TITLE);
       writeTaskDocument(created.taskFolder, "plan.md", PLAN);
       writeTaskDocument(created.taskFolder, "report.html", REPORT);
+      writeTaskFile(created.taskFolder, "diagram.png", DIAGRAM);
+      writeTaskFile(created.taskFolder, "spec.pdf", SPEC);
       await commentOnDocument(page, {
         taskId: created.taskId,
         name: "plan.md",
@@ -81,10 +90,14 @@ test("Export writes a zip of the solo work into Downloads and Show in Finder, or
           `${FOLDER}/task.md`,
           `${FOLDER}/plan.md`,
           `${FOLDER}/report.html`,
+          `${FOLDER}/diagram.png`,
+          `${FOLDER}/spec.pdf`,
           "manifest.json",
         ]),
       );
       expect(entryOf(zip, `${FOLDER}/plan.md`)).toBe(PLAN);
+      expect(bytesOf(zip, `${FOLDER}/diagram.png`).equals(DIAGRAM)).toBe(true);
+      expect(bytesOf(zip, `${FOLDER}/spec.pdf`).equals(SPEC)).toBe(true);
       const manifest = entryOf(zip, "manifest.json");
       expect(manifest).not.toContain(home);
       expect(manifest).not.toContain(created.taskId);
@@ -96,6 +109,11 @@ test("Export writes a zip of the solo work into Downloads and Show in Finder, or
             title: TITLE,
             documents: expect.arrayContaining([
               expect.objectContaining({ file: "plan.md" }),
+              expect.objectContaining({
+                file: "diagram.png",
+                size: DIAGRAM.length,
+              }),
+              expect.objectContaining({ file: "spec.pdf", size: SPEC.length }),
             ]),
             threads: [{ file: "plan.md" }],
           },

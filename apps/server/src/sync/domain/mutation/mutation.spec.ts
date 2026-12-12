@@ -1,9 +1,10 @@
+import { DEFAULT_DOCUMENT_SETTINGS } from "@repo/server-contract/document-path";
 import { describe, expect, it } from "vitest";
 
 import { MutationRegistry } from "~/sync/domain/mutation/mutation";
 
 describe("the registry of mutation names", () => {
-  const registry = new MutationRegistry();
+  const registry = new MutationRegistry(DEFAULT_DOCUMENT_SETTINGS);
 
   it("refuses a name it does not know, even one an object inherits", () => {
     for (const name of ["task.delete", "toString", "__proto__"]) {

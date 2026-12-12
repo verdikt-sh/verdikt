@@ -26,6 +26,7 @@ export class SyncMoveService {
     const owner = await this.tasks.ownerOf(input.taskId);
     if (owner !== null) {
       await this.follow([{ taskId: input.taskId, ...owner }]);
+      await this.documents.followMove(input.taskId);
     }
   }
 

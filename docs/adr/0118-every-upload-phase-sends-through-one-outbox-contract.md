@@ -15,3 +15,5 @@ The sync engine sends seven upload phases in order: tasks, threads, comments, re
 **What waits is counted as before.** Each outbox answers its own `waiting`, honestly: the resolutions and the document queue count their entries. The count the sync status shows (ADR-0095) stays the tasks, threads and comments waiting, as the user saw it: counting the resolutions and the documents would change the number the Server row shows, which no product decision asked for. The registry keeps that choice in one list of phases, so counting them later is one line.
 
 Set aside: one outbox per module with a kind argument, which keeps the shareable document module's three phases behind a parameter the contract would have to know; counting every outbox in what waits, a change the user sees that no product decision asked for; keeping the relays beside the contract, two ways to reach one outbox.
+
+[ADR-0191](0191-a-document-is-any-file-of-its-task-folder-and-the-server-keeps-the-kinds-its-settings-allow.md) gives the shareable document module six upload phases, one per kind of document after the documents of the tasks on screen.

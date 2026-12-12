@@ -94,6 +94,8 @@ export const PUT_DOCUMENT_REFUSALS: readonly RefusalRule<PutDocumentRefusal>[] =
   [
     { when: "DOCUMENTS.HASH_MISMATCH", reason: "hash-mismatch" },
     { when: "DOCUMENTS.NOT_TEXT", reason: "not-text" },
+    { when: "DOCUMENTS.KIND_NOT_KEPT", reason: "kind-not-kept" },
+    { when: "DOCUMENTS.TOO_LARGE", reason: "too-large" },
   ];
 
 export const PUT_CONVERSATION_CHUNK_REFUSALS: readonly RefusalRule<PutConversationChunkRefusal>[] =

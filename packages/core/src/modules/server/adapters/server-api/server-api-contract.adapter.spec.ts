@@ -16,6 +16,7 @@ import {
   closeReachedServers,
   SERVER_API_IMPLEMENTATIONS,
 } from "@repo/core/test-utils/server-api-implementations";
+import { DEFAULT_DOCUMENT_SETTINGS } from "@repo/server-contract/document-path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SCRIPT: FakeServerScriptInput = {
@@ -233,6 +234,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
           memberId: memberIdOf("alex@northwind.dev"),
           email: "alex@northwind.dev",
           role: "member",
+          documents: DEFAULT_DOCUMENT_SETTINGS,
         },
       });
     });
@@ -459,6 +461,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
           memberId: memberIdOf("sam@northwind.dev"),
           email: "sam@northwind.dev",
           role: "member",
+          documents: DEFAULT_DOCUMENT_SETTINGS,
         },
       });
     });

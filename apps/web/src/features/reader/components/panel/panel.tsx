@@ -28,6 +28,7 @@ import {
 import { useParseAhead } from "~/features/reader/hooks/use-parsed-document";
 import { useReaderLinks } from "~/features/reader/hooks/use-reader-links";
 import { useTabPanel } from "~/features/reader/hooks/use-tab-panel";
+import { kindsByPath } from "~/features/reader/lib/file-path";
 import type { ReaderSource } from "~/features/reader/lib/reader-document";
 import { copyBranch } from "~/lib/copy-branch";
 import { isPickedUp } from "~/lib/picked-up-task";
@@ -132,6 +133,7 @@ export function Panel() {
               <TabBar
                 tabs={state.tabs}
                 doc={doc}
+                kinds={kindsByPath(files.documents ?? NO_DOCUMENTS)}
                 unreadComments={unreadComments}
                 onClose={actions.close}
                 onMove={actions.move}

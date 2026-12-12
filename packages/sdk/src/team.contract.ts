@@ -1,7 +1,11 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { fileReadSchema } from "./document.contract.js";
+import {
+  documentBytesSchema,
+  documentKindSchema,
+  fileReadSchema,
+} from "./document.contract.js";
 import { taskDoneSchema, taskSchema } from "./task.contract.js";
 
 export const boardMemberSchema = z.strictObject({
@@ -45,6 +49,7 @@ export const memberTaskSchema = z.strictObject({
 export const memberDocumentSchema = z.strictObject({
   id: z.string().min(1),
   path: z.string().min(1),
+  kind: documentKindSchema,
   size: z.number().int().nonnegative(),
   updatedAt: z.iso.datetime(),
   openComments: z.number().int().nonnegative(),
@@ -114,6 +119,9 @@ export const teamContract = {
     .input(watchMemberTaskInputSchema)
     .output(eventIterator(memberTaskViewSchema)),
   readDocument: oc.input(readMemberDocumentInputSchema).output(fileReadSchema),
+  readDocumentBytes: oc
+    .input(readMemberDocumentInputSchema)
+    .output(documentBytesSchema),
   documentPath: oc
     .input(memberDocumentPathInputSchema)
     .output(memberDocumentPathSchema),

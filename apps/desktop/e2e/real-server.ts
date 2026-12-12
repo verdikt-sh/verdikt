@@ -307,6 +307,17 @@ export class RealServer {
     };
   }
 
+  public async keepDocuments(settings: {
+    keptKinds: string[];
+    maxBytes: number;
+  }): Promise<void> {
+    await query(
+      this.databaseUrl,
+      "insert into server_setting (name, value, created_at) values ('document-settings', $1, now()) on conflict (name) do update set value = excluded.value",
+      [JSON.stringify({ v: 1, value: settings })],
+    );
+  }
+
   public async sessionsOf(email: string): Promise<number> {
     const [row] = await query<{ count: string }>(
       this.databaseUrl,

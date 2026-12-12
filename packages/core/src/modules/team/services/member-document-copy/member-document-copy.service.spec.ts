@@ -29,7 +29,7 @@ import {
   BACKGROUND_COPY_BYTES,
   MemberDocumentCopyService,
 } from "@repo/core/modules/team/services/member-document-copy/member-document-copy.service";
-import { MemberDocumentService } from "@repo/core/modules/team/services/member-document/member-document.service";
+import { MemberDocumentReaderService } from "@repo/core/modules/team/services/member-document-reader/member-document-reader.service";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import {
@@ -399,7 +399,7 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
         return readDocument(id);
       });
     const demand = bed.module
-      .get(MemberDocumentService)
+      .get(MemberDocumentReaderService)
       .read({ taskId: theirTaskId(1), path: "doc-1.md" });
     await vi.waitFor(() => {
       expect(reads).toHaveBeenCalledTimes(1);
@@ -637,7 +637,7 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
     await expect(copiedPaths()).resolves.toEqual([]);
 
     await bed.module
-      .get(MemberDocumentService)
+      .get(MemberDocumentReaderService)
       .read({ taskId: theirTaskId(1), path: "large.md" });
 
     await expect(copiedPaths()).resolves.toEqual(["large.md"]);
@@ -741,7 +741,7 @@ describe("MemberDocumentCopyService, copying many documents to the disk of this 
       const contentHash = createHash("sha256").update(bytes).digest("hex");
       await bed.server.putDocument({
         orgId: CONNECTED_ORGANISATION_ID,
-        upload: { hash: contentHash, bytes },
+        upload: { hash: contentHash, kind: "markdown", bytes },
       });
       const document = theirDocument(index, {
         path: `docs/doc-${String(index)}.md`,

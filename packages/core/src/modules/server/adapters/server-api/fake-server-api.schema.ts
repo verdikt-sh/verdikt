@@ -4,6 +4,11 @@ import { readFile } from "node:fs/promises";
 import type { Device } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { SERVER_ROLES } from "@repo/core/modules/server/domain/server/server.catalog";
 import type { ServerIdentity } from "@repo/core/modules/server/domain/server/server.types";
+import {
+  DEFAULT_DOCUMENT_SETTINGS,
+  documentSettingsOf,
+} from "@repo/server-contract/document-path";
+import { documentSettingsSchema } from "@repo/server-contract/documents.contract";
 import { signInRequestSchema } from "@repo/server-contract/sign-in";
 import { z } from "zod";
 
@@ -14,6 +19,13 @@ export const fakeServerScriptSchema = z.object({
   organisation: z.string(),
   organisationId: z.string().nullable().default(FAKE_ORGANISATION_ID),
   pluginRepository: z.string().nullable().default(null),
+  documents: documentSettingsSchema
+    .transform(documentSettingsOf)
+    .nullable()
+    .default({
+      keptKinds: [...DEFAULT_DOCUMENT_SETTINGS.keptKinds],
+      maxBytes: DEFAULT_DOCUMENT_SETTINGS.maxBytes,
+    }),
   release: z.string(),
   protocol: z.number().int(),
   appFloor: z.object({ protocol: z.number().int(), release: z.string() }),
@@ -165,6 +177,7 @@ export function identityOf(
     memberId: memberIdOf(account.email),
     email: account.email,
     role: account.role,
+    documents: script.documents,
   };
 }
 

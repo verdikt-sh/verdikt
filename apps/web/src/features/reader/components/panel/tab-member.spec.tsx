@@ -28,6 +28,7 @@ vi.mock("~/lib/host", async () => {
       readFile: (input: unknown) => host.readFile(input),
     },
     team: {
+      task: () => new Promise(() => undefined),
       documentPath: () => Promise.resolve({ path: null }),
       readDocument: (input: unknown) => host.readDocument(input),
     },

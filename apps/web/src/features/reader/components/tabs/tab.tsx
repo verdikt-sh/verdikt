@@ -1,3 +1,5 @@
+import type { DocumentKind } from "@repo/sdk";
+
 import { TabLink } from "~/components/app-shell/tab-link";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { FileKindIcon } from "~/components/ui/document-thumbnail";
@@ -22,6 +24,7 @@ export type TabGestures = {
 
 type TabProps = TabGestures & {
   path: string;
+  kind: DocumentKind | null;
   shown: boolean;
   lifted: boolean;
   unread: boolean;
@@ -30,6 +33,7 @@ type TabProps = TabGestures & {
 
 export function Tab({
   path,
+  kind,
   shown,
   lifted,
   unread,
@@ -69,7 +73,7 @@ export function Tab({
                   }
                 }}
               >
-                <FileKindIcon kind={iconKindOf(path)} tone="current" />
+                <FileKindIcon kind={kind ?? iconKindOf(path)} tone="current" />
                 <span className="truncate">{name}</span>
               </TabLink>
             </TabStripTrigger>

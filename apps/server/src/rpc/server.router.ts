@@ -23,6 +23,7 @@ import {
   toSignOutDeviceCommand,
   toSignedOut,
 } from "~/rpc/mappers/devices.mapper";
+import { toGetDocumentSettingsQuery } from "~/rpc/mappers/documents.mapper";
 import {
   toAcceptLinkCommand,
   toAcceptedLink,
@@ -72,6 +73,7 @@ export const serverRouter = os.router({
       .handler(async ({ context }) =>
         toAccount(
           await context.queryBus.execute(toGetAccountQuery(context.viewer)),
+          await context.queryBus.execute(toGetDocumentSettingsQuery()),
         ),
       ),
     rename: os.account.rename
