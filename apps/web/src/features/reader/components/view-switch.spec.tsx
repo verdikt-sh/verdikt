@@ -18,11 +18,13 @@ describe("ViewSwitch", () => {
     const user = userEvent.setup();
     const onViewChange = vi.fn<(view: "rendered" | "source") => void>();
     render(
-      <ViewSwitch
-        view="rendered"
-        onViewChange={onViewChange}
-        compact={false}
-      />,
+      <TooltipProvider>
+        <ViewSwitch
+          view="rendered"
+          onViewChange={onViewChange}
+          compact={false}
+        />
+      </TooltipProvider>,
     );
     expect(screen.getByRole("group", { name: "View" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Rendered" })).toHaveAttribute(

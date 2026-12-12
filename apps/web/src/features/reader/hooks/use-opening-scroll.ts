@@ -1,21 +1,26 @@
 import { useLayoutEffect, useRef } from "react";
 
-import type { MeasuredVirtualListHandle } from "~/components/virtual-list";
+import type {
+  ListPosition,
+  MeasuredVirtualListHandle,
+} from "~/components/virtual-list";
 import { blockKey } from "~/features/reader/lib/reading/block-key";
 
 type OpeningScroll = {
   list: React.RefObject<MeasuredVirtualListHandle | null>;
+  openAt: ListPosition | null;
   opening: number | null;
   firstCovered: number | null;
 };
 
 export function useOpeningScroll({
   list,
+  openAt,
   opening,
   firstCovered,
 }: OpeningScroll): void {
   const opened = useRef(false);
-  const coveredFrom = useRef<number | null>(null);
+  const coveredFrom = useRef(openAt === null ? null : firstCovered);
 
   useLayoutEffect(() => {
     if (opening === null || opened.current) return;

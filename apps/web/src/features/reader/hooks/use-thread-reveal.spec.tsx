@@ -18,6 +18,7 @@ function fakeList(scroller: HTMLElement) {
     current: {
       scrollToKey,
       scrollToTop: () => undefined,
+      position: () => ({ offset: 0, measured: [] }),
       startOfKey: () => 0,
       firstIndex: () => 0,
       scrollElement: () => scroller,

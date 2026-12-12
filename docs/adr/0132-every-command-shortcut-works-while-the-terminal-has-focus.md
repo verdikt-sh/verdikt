@@ -16,3 +16,5 @@ Two shortcuts read the focus in the page, from the DOM, when they arrive:
 - ⌘F finds in the terminal that has focus, and in the document elsewhere. The terminal's find uses xterm's search addon, as iTerm and VS Code do: it searches the terminal's buffer, which for a full-screen program such as Claude is only the screen on display, and highlights each match. Its bar is the reader's find bar, under its own label.
 
 We accept that a program in the terminal can no longer take any ⌘ chord, and that the terminal's find does not see what a full-screen program has scrolled off its own screen.
+
+[ADR-0189](0189-tabs-take-control-chords-on-macos.md) adds ⌃ chords on macOS, for the tabs only.

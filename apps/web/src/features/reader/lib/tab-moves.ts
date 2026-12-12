@@ -15,6 +15,53 @@ export function withoutTab(search: PanelSearch, path: string): PanelSearch {
   return withTab({ ...search, tabs: left }, { path: shown });
 }
 
+export function withTabAt(
+  search: PanelSearch,
+  { path, index }: { path: string; index: number },
+): PanelSearch {
+  const tabs = (search.tabs ?? []).filter((tab) => tab !== path);
+  return withTab(
+    { ...search, tabs: [...tabs.slice(0, index), path, ...tabs.slice(index)] },
+    { path },
+  );
+}
+
+function withTabShown(search: PanelSearch, path?: string): PanelSearch {
+  return path === undefined || path === search.doc
+    ? search
+    : withTab(search, { path });
+}
+
+export function listedAmong(
+  { tabs, doc }: { tabs: readonly string[]; doc: string | null },
+  listed: (path: string) => boolean,
+): { tabs: readonly string[]; doc: string | null } {
+  const left = tabs.filter(listed);
+  const shown = doc !== null && left.includes(doc) ? doc : null;
+  return { tabs: left, doc: shown ?? left.at(-1) ?? null };
+}
+
+export function withTabBeside(
+  search: PanelSearch,
+  { step, listed }: { step: 1 | -1; listed: (path: string) => boolean },
+): PanelSearch {
+  if (search.doc === undefined) return search;
+  const { tabs, doc } = listedAmong(
+    { tabs: search.tabs ?? [], doc: search.doc },
+    listed,
+  );
+  if (doc === null) return search;
+  const from = tabs.indexOf(doc);
+  return withTabShown(search, tabs.at((from + step) % tabs.length));
+}
+
+export function withTabNumbered(
+  search: PanelSearch,
+  { index, listed }: { index: number; listed: (path: string) => boolean },
+): PanelSearch {
+  return withTabShown(search, (search.tabs ?? []).filter(listed).at(index));
+}
+
 export function withTabMoved(
   search: PanelSearch,
   move: { path: string; index: number },
@@ -32,6 +79,10 @@ export function withTabMoved(
 
 export function withView(search: PanelSearch, view: ReaderView): PanelSearch {
   return { ...search, dv: view === "source" ? "source" : undefined };
+}
+
+export function withOtherView(search: PanelSearch): PanelSearch {
+  return withView(search, search.dv === "source" ? "rendered" : "source");
 }
 
 export function withLines(

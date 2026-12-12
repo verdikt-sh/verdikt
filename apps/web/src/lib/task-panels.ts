@@ -185,6 +185,14 @@ function changeTab(tab: TaskTab, change: Partial<TabMemory>): void {
   });
 }
 
+export function restoreTab(taskId: string, tab: TabMemory): void {
+  const memory = memoryOf(taskId) ?? emptyPanel(taskId);
+  save({
+    ...memory,
+    tabs: [...memory.tabs.filter(({ path }) => path !== tab.path), tab],
+  });
+}
+
 export function rememberPanel(taskId: string, search: PanelSearch): void {
   const previous = memoryOf(taskId) ?? undefined;
   const tabs = tabsFrom(search, previous);

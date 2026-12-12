@@ -11,6 +11,7 @@ import {
   useRereadMemberDocuments,
 } from "~/features/reader/api/file.queries";
 import { BranchLine } from "~/features/reader/components/files/branch-line";
+import { FilesList } from "~/features/reader/components/files/files-list";
 import {
   TabStack,
   warmTabReader,
@@ -29,6 +30,7 @@ import {
 import { useTabPanel } from "~/features/reader/hooks/use-tab-panel";
 import { editorLabel } from "~/features/reader/lib/opens-where";
 import type { ReaderLinks } from "~/features/reader/lib/reader-document";
+import { listedAmong } from "~/features/reader/lib/tab-moves";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { copyBranch } from "~/lib/copy-branch";
@@ -52,15 +54,10 @@ function tabsWithin<State extends PanelState>(
   documents: readonly MemberDocument[],
 ): State {
   const known = new Set(documents.map(({ path }) => path));
-  const tabs = state.tabs.filter((path) => known.has(path));
-  if (tabs.length === state.tabs.length) {
-    return state;
-  }
-  const doc =
-    state.doc !== null && known.has(state.doc)
-      ? state.doc
-      : (tabs.at(-1) ?? null);
-  return { ...state, tabs, doc };
+  const listed = listedAmong(state, (path) => known.has(path));
+  return listed.tabs.length === state.tabs.length
+    ? state
+    : { ...state, ...listed };
 }
 
 function useShownBranch(memberBranch: string | null): string | null {
@@ -84,7 +81,6 @@ function MemberTaskPanel({
 }: {
   state: PanelState & { taskId: string };
 }) {
-  const actions = usePanelActions();
   const { taskId } = state;
   const organisation = useAnyConnection() === true;
   const pause = useSharingPause();
@@ -93,6 +89,7 @@ function MemberTaskPanel({
   });
   const view = memberTask.data ?? null;
   const shown = view === null ? state : tabsWithin(state, view.documents);
+  const actions = usePanelActions((path) => shown.tabs.includes(path));
   const focusOnShow = useTabPanel(shown, actions);
   const unreadComments = useUnreadCommentsByPath(taskId);
   const branch = useShownBranch(view?.task.branch ?? null);
@@ -120,9 +117,9 @@ function MemberTaskPanel({
             <BranchLine branch={branch} onCopy={copyBranchOf} />
           )}
         </PanelPortal>
-        <div className="flex min-h-0 flex-1 flex-col">
+        <FilesList>
           <MemberFiles {...files} />
-        </div>
+        </FilesList>
       </>
     );
   }

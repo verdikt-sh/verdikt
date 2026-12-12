@@ -39,7 +39,6 @@ type FilesViewProps = {
   readAt: Date;
   onWarm: () => void;
   onOpened?: () => void;
-  header?: React.ReactNode;
   below?: React.ReactNode;
   deletion?: DocumentDeletion | undefined;
   keepsQuery?: boolean;
@@ -158,7 +157,6 @@ export function FilesView({
   readAt,
   onWarm,
   onOpened,
-  header,
   below,
   deletion,
   keepsQuery = false,
@@ -199,7 +197,6 @@ export function FilesView({
       : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {header}
       <SearchField
         listId={listId}
         expanded={search.searching}

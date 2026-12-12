@@ -8,6 +8,7 @@ import {
 import { ArchiveConfirmContainer } from "~/features/archive/archive-confirm.container";
 import { DocumentCommentsContainer } from "~/features/comments/document-comments.container";
 import { ReaderPanelContainer } from "~/features/reader/reader-panel.container";
+import { ReopenTabContainer } from "~/features/reader/reopen-tab.container";
 import { ServerBannerContainer } from "~/features/server/server-banner.container";
 import { ShellContainer } from "~/features/shell/shell.container";
 import { SidebarFooterContainer } from "~/features/sidebar/sidebar-footer.container";
@@ -56,6 +57,7 @@ function AppLayout() {
         }
         list={screen?.rightPanel !== false}
       >
+        <ReopenTabContainer />
         <Outlet />
       </ShellContainer>
     </>

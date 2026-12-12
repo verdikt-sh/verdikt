@@ -10,6 +10,7 @@ import {
 } from "~/features/reader/api/file.queries";
 import { BranchLine } from "~/features/reader/components/files/branch-line";
 import { DeleteDocumentDialog } from "~/features/reader/components/files/delete-document-dialog";
+import { FilesList } from "~/features/reader/components/files/files-list";
 import { FilesView } from "~/features/reader/components/files/files-view";
 import {
   TabStack,
@@ -100,7 +101,7 @@ export function Panel() {
     taskId: state.taskId ?? "",
     documents: files.documents,
     enabled: files.task !== null && !isPickedUp(files.task),
-    onDeleted: actions.close,
+    onDeleted: actions.leaveOut,
   });
   const { taskId, doc, full } = state;
   const focusOnShow = useTabPanel(state, actions);
@@ -161,12 +162,14 @@ export function Panel() {
           actions={actions}
         />
       ) : (
-        <FilesView
-          key={taskId}
-          {...shownFiles}
-          deletion={deleting.deletion}
-          keepsQuery
-        />
+        <FilesList>
+          <FilesView
+            key={taskId}
+            {...shownFiles}
+            deletion={deleting.deletion}
+            keepsQuery
+          />
+        </FilesList>
       )}
       {deleting.pending !== null && (
         <DeleteDocumentDialog

@@ -1,5 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import type { Document, DocumentList, FileRead, Task } from "@repo/sdk";
+import type { ShortcutFired } from "@repo/sdk/electron-bridge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -11,6 +12,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import {
   afterEach,
   beforeAll,
@@ -24,6 +26,7 @@ import {
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { resetStores } from "~/__tests__/resettable-stores";
+import { preferencesShowing } from "~/__tests__/server-state";
 import {
   PanelSlot,
   PanelSlotProvider,
@@ -33,6 +36,8 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { Panel } from "~/features/reader/components/panel/panel";
 import { createEngineHandler } from "~/features/reader/lib/engine/engine-handler";
 import type { EngineRequest } from "~/features/reader/lib/engine/engine-protocol";
+import { ReopenTabContainer } from "~/features/reader/reopen-tab.container";
+import { OpenFileContainer } from "~/features/shortcuts/open-file.container";
 import { documentListQuery, taskListQuery } from "~/lib/host-queries";
 import { keepTabsInTheirTask } from "~/lib/panel-owner";
 import {
@@ -43,71 +48,60 @@ import { memoryOf } from "~/lib/task-panels";
 
 type PathInput = { taskId: string; path: string };
 
-type Fired = { id: string; index: number };
-
 type Heard = (request: EngineRequest, answer: () => Promise<boolean>) => void;
 
 const host = vi.hoisted(() => ({
   documents: vi.fn<(input: unknown) => Promise<DocumentList>>(),
   delete: vi.fn<(input: PathInput) => Promise<null>>(),
   readFile: vi.fn<(input: PathInput) => Promise<FileRead>>(),
-  shortcuts: new Set<(fired: Fired) => void>(),
+  shortcuts: new Set<(fired: ShortcutFired) => void>(),
+  typingReady: vi.fn<() => void>(),
 }));
 
 vi.mock("zustand", () => import("~/__tests__/resettable-stores"));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const client = {
-    comment: { listUnread: () => new Promise(() => undefined) },
-    team: { documentPath: () => Promise.resolve({ path: null }) },
-    server: { get: () => Promise.resolve({ connections: [] }) },
-    preference: {
-      get: () => Promise.resolve({ currentOrganisation: null }),
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost(
+    {
+      team: { documentPath: () => Promise.resolve({ path: null }) },
+      server: { get: () => Promise.resolve({ connections: [], shown: null }) },
+      preference: { get: () => Promise.resolve(preferencesShowing(null)) },
+      document: {
+        list: (input: unknown) => host.documents(input),
+        readFile: (input: PathInput) => host.readFile(input),
+        delete: (input: PathInput) => host.delete(input),
+        listFiles: () =>
+          Promise.resolve({
+            files: ["README.md", "src/api/router.ts"],
+            truncated: false,
+            next: 1,
+          }),
+        checkPaths: ({ paths }: { paths: string[] }) =>
+          Promise.resolve({
+            paths: paths.map((path) => ({ path, kind: null })),
+          }),
+      },
+      openIn: {
+        list: () =>
+          Promise.resolve({
+            items: [{ id: "zed", kind: "editor", name: "Zed", hidden: false }],
+            detected: true,
+          }),
+        openFile: () =>
+          Promise.resolve({ outcome: "opened", name: "Zed", shown: null }),
+      },
     },
-    task: {
-      list: () => new Promise(() => undefined),
-      create: () => new Promise(() => undefined),
+    {
+      typingReady: host.typingReady,
+      onShortcut: (listener: (fired: ShortcutFired) => void) => {
+        host.shortcuts.add(listener);
+        return () => {
+          host.shortcuts.delete(listener);
+        };
+      },
     },
-    document: {
-      list: (input: unknown) => host.documents(input),
-      watchList: () => new Promise(() => undefined),
-      readFile: (input: PathInput) => host.readFile(input),
-      delete: (input: PathInput) => host.delete(input),
-      listFiles: () =>
-        Promise.resolve({
-          files: ["README.md", "src/api/router.ts"],
-          truncated: false,
-          next: 1,
-        }),
-      watchFiles: () => new Promise(() => undefined),
-      checkPaths: ({ paths }: { paths: string[] }) =>
-        Promise.resolve({
-          paths: paths.map((path) => ({ path, kind: null })),
-        }),
-    },
-    openIn: {
-      list: () =>
-        Promise.resolve({
-          items: [{ id: "zed", kind: "editor", name: "Zed", hidden: false }],
-          detected: true,
-        }),
-      openFile: () => Promise.resolve({ name: "Zed" }),
-    },
-  };
-  return {
-    hostPlatform: "darwin",
-    documentFrameUrl: "verdikt-document://frame/",
-    onShortcut: (listener: (fired: Fired) => void) => {
-      host.shortcuts.add(listener);
-      return () => {
-        host.shortcuts.delete(listener);
-      };
-    },
-    hostConnectionStatus: () => "connected",
-    onHostConnectionChange: () => () => undefined,
-    orpc: createTanstackQueryUtils(client as never),
-  };
+  );
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
@@ -253,6 +247,8 @@ function openPanel(query = "", task: Task = TASK) {
     },
     component: () => (
       <>
+        <OpenFileContainer />
+        <ReopenTabContainer />
         <Panel />
         <Outlet />
       </>
@@ -290,9 +286,9 @@ function handledFirst(event: KeyboardEvent): void {
   event.preventDefault();
 }
 
-function press(id: string): void {
+function press(id: ShortcutFired["id"], index = 0): void {
   act(() => {
-    for (const listener of host.shortcuts) listener({ id, index: 0 });
+    for (const listener of host.shortcuts) listener({ id, index });
   });
 }
 
@@ -783,6 +779,130 @@ describe("the keys and the full page", () => {
     });
     expect(screen.queryByRole("search")).not.toBeInTheDocument();
     terminal.remove();
+  });
+
+  it("goes from tab to tab, around the ends, and to a tab by its number", async () => {
+    const tabs = [PLAN_PATH, NOTES_PATH];
+    openPanel(search({ tabs, doc: PLAN_PATH, at: "rollout" }));
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+
+    press("previous-tab");
+    await vi.waitFor(() => {
+      expect(locationSearch()).toEqual({ tabs, doc: NOTES_PATH });
+    });
+    press("next-tab");
+    await vi.waitFor(() => {
+      expect(locationSearch()).toEqual({ tabs, doc: PLAN_PATH, at: "rollout" });
+    });
+    press("go-to-tab", 8);
+    await vi.waitFor(() => {
+      expect(locationSearch()).toEqual({ tabs, doc: NOTES_PATH });
+    });
+    press("go-to-tab", 5);
+    expect(locationSearch()).toEqual({ tabs, doc: NOTES_PATH });
+    press("go-to-tab", 0);
+    await vi.waitFor(() => {
+      expect(locationSearch()).toMatchObject({ doc: PLAN_PATH });
+    });
+  });
+
+  it("reopens the closed tabs one by one where they were, the last closed first, with their view", async () => {
+    openPanel(
+      search({ tabs: [PLAN_PATH, NOTES_PATH], doc: PLAN_PATH, dv: "source" }),
+    );
+    await screen.findByRole("tab", { name: "plan.md", selected: true });
+    press("reopen-tab");
+    press("close-tab");
+    await vi.waitFor(() => {
+      expect(locationSearch()).toEqual({ tabs: [NOTES_PATH], doc: NOTES_PATH });
+    });
+    await screen.findByRole("tab", { name: "notes.md", selected: true });
+    press("close-tab");
+    await vi.waitFor(() => {
+      expect(locationSearch()).toEqual({});
+    });
+
+    press("reopen-tab");
+    await vi.waitFor(() => {
+      expect(locationSearch()).toEqual({ tabs: [NOTES_PATH], doc: NOTES_PATH });
+    });
+    press("reopen-tab");
+    await vi.waitFor(() => {
+      expect(locationSearch()).toEqual({
+        tabs: [PLAN_PATH, NOTES_PATH],
+        doc: PLAN_PATH,
+        dv: "source",
+      });
+    });
+    press("reopen-tab");
+    expect(locationSearch()).toMatchObject({ tabs: [PLAN_PATH, NOTES_PATH] });
+  });
+
+  it("passes over a closed tab the user opened again", async () => {
+    const tabs = [PLAN_PATH, NOTES_PATH];
+    openPanel(search({ tabs, doc: NOTES_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "Notes" });
+    press("close-tab");
+    await vi.waitFor(() => {
+      expect(locationSearch()).toMatchObject({ tabs: [PLAN_PATH] });
+    });
+    await act(() =>
+      router.navigate({ to: ".", search: { tabs, doc: PLAN_PATH } as never }),
+    );
+
+    press("reopen-tab");
+
+    expect(locationSearch()).toMatchObject({ tabs, doc: PLAN_PATH });
+  });
+
+  it("opens the + on ⌘T with the cursor in its search, and gives the focus back on Escape", async () => {
+    openPanel(search({ doc: PLAN_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+    const field = window.document.createElement("textarea");
+    window.document.body.append(field);
+    field.focus();
+
+    press("open-file");
+
+    const files = await screen.findByRole("dialog", {
+      name: "Files of the task",
+    });
+    const searchField = within(files).getByRole("combobox");
+    await vi.waitFor(() => {
+      expect(searchField).toHaveFocus();
+      expect(host.typingReady).toHaveBeenCalled();
+    });
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => {
+      expect(field).toHaveFocus();
+    });
+    field.remove();
+  });
+
+  it("puts the cursor in the list's search on ⌘T when no tab is open", async () => {
+    openPanel();
+    const searchField = await screen.findByRole("combobox");
+
+    press("open-file");
+
+    await vi.waitFor(() => {
+      expect(searchField).toHaveFocus();
+    });
+    expect(host.typingReady).toHaveBeenCalled();
+  });
+
+  it("turns the file on display to its source and back on ⌥⌘U", async () => {
+    openPanel(search({ doc: PLAN_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+
+    press("switch-view");
+    await vi.waitFor(() => {
+      expect(locationSearch()).toMatchObject({ dv: "source" });
+    });
+    press("switch-view");
+    await vi.waitFor(() => {
+      expect(locationSearch()).not.toHaveProperty("dv");
+    });
   });
 
   it("opens and leaves the full page on ⇧⌘↵ and from its button", async () => {

@@ -1,19 +1,6 @@
 import type { MemberDocument } from "@repo/sdk";
-import { Plus } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
 
-import { Button } from "~/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "~/components/ui/popover";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip";
-import { BranchLine } from "~/features/reader/components/files/branch-line";
 import {
   FileGroups,
   GroupTitle,
@@ -21,7 +8,7 @@ import {
 } from "~/features/reader/components/files/file-groups";
 import { FileRow } from "~/features/reader/components/files/file-row";
 import { SearchField } from "~/features/reader/components/files/search-field";
-import { focusSearch } from "~/features/reader/components/tabs/add-file-popover";
+import { FilesPopover } from "~/features/reader/components/tabs/files-popover";
 import {
   optionId,
   type TaskFile,
@@ -139,43 +126,9 @@ export function MemberFilesPopover({
   onCopyBranch,
   ...files
 }: MemberFilesPopoverProps) {
-  const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <Button
-              variant="ghost-muted"
-              size="icon-xs"
-              aria-label="Open a file"
-              className="app-no-drag ml-0.5 shrink-0"
-            >
-              <Plus aria-hidden="true" className="size-3.5" />
-            </Button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent>Open a file</TooltipContent>
-      </Tooltip>
-      <PopoverContent
-        size="files"
-        align="start"
-        sideOffset={8}
-        aria-label="Files of the task"
-        onOpenAutoFocus={focusSearch}
-      >
-        {branch === null ? null : (
-          <div className="flex h-9 shrink-0 items-center border-b px-3">
-            <BranchLine branch={branch} onCopy={onCopyBranch} />
-          </div>
-        )}
-        <MemberFiles
-          {...files}
-          onOpened={() => {
-            setOpen(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
+    <FilesPopover branch={branch} onCopyBranch={onCopyBranch}>
+      {(close) => <MemberFiles {...files} onOpened={close} />}
+    </FilesPopover>
   );
 }

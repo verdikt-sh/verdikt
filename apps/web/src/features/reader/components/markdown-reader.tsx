@@ -190,6 +190,7 @@ export function MarkdownReader({
       return (
         <RenderedView
           key={document.fingerprint}
+          id={document.id}
           name={document.name}
           fingerprint={document.fingerprint}
           parsed={parsed.document}

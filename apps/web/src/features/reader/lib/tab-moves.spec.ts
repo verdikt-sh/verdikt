@@ -3,8 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   withAnchor,
   withLines,
+  withOtherView,
   withoutTab,
+  withTabAt,
+  withTabBeside,
   withTabMoved,
+  withTabNumbered,
   withView,
 } from "~/features/reader/lib/tab-moves";
 import type { TabPlace } from "~/lib/panel-search";
@@ -19,6 +23,10 @@ const SHOWN = {
   lines: "12-30",
   dw: 700,
 };
+
+function listed(): boolean {
+  return true;
+}
 
 function leftAt(path: string, place: TabPlace): void {
   enterTask("one");
@@ -134,5 +142,90 @@ describe("withTabMoved", () => {
 
   it("changes nothing for a tab that is not open", () => {
     expect(withTabMoved(SHOWN, { path: "z.md", index: 0 })).toBe(SHOWN);
+  });
+});
+
+describe("withTabAt", () => {
+  it("puts the tab back where it was and shows it", () => {
+    expect(withTabAt(SHOWN, { path: "d.md", index: 1 })).toMatchObject({
+      tabs: ["a.md", "d.md", "b.md", "c.md"],
+      doc: "d.md",
+    });
+  });
+
+  it("puts it last when fewer tabs are left", () => {
+    expect(withTabAt(SHOWN, { path: "d.md", index: 9 })).toMatchObject({
+      tabs: ["a.md", "b.md", "c.md", "d.md"],
+    });
+  });
+});
+
+describe("withTabBeside", () => {
+  it("shows the next tab, and goes around the ends", () => {
+    expect(withTabBeside(SHOWN, { step: 1, listed })).toMatchObject({
+      doc: "c.md",
+    });
+    expect(
+      withTabBeside({ ...SHOWN, doc: "c.md" }, { step: 1, listed }),
+    ).toMatchObject({
+      doc: "a.md",
+    });
+    expect(
+      withTabBeside({ ...SHOWN, doc: "a.md" }, { step: -1, listed }),
+    ).toMatchObject({
+      doc: "c.md",
+    });
+  });
+
+  it("changes nothing with one tab, or none", () => {
+    const one = { tabs: ["a.md"], doc: "a.md", lines: "1-2" };
+    expect(withTabBeside(one, { step: 1, listed })).toBe(one);
+    expect(withTabBeside({}, { step: 1, listed })).toEqual({});
+  });
+});
+
+describe("the tabs a panel does not list", () => {
+  const search = { tabs: ["a.md", "gone.md", "c.md"], doc: "a.md" };
+
+  it("are passed over by the next tab and by the number of a tab", () => {
+    expect(
+      withTabBeside(search, { step: 1, listed: (path) => path !== "gone.md" }),
+    ).toMatchObject({
+      doc: "c.md",
+    });
+    expect(
+      withTabNumbered(search, {
+        index: 1,
+        listed: (path) => path !== "gone.md",
+      }),
+    ).toMatchObject({ doc: "c.md" });
+  });
+
+  it("leave the last listed one on display, from which the next one counts", () => {
+    expect(
+      withTabBeside(
+        { ...search, doc: "gone.md" },
+        { step: 1, listed: (path) => path !== "gone.md" },
+      ),
+    ).toMatchObject({ doc: "a.md" });
+  });
+});
+
+describe("withTabNumbered", () => {
+  it("shows the tab at its index, the last one at -1, and none past the end", () => {
+    expect(withTabNumbered(SHOWN, { index: 0, listed })).toMatchObject({
+      doc: "a.md",
+    });
+    expect(withTabNumbered(SHOWN, { index: -1, listed })).toMatchObject({
+      doc: "c.md",
+    });
+    expect(withTabNumbered(SHOWN, { index: 7, listed })).toBe(SHOWN);
+  });
+});
+
+describe("withOtherView", () => {
+  it("goes from the rendered view to the source and back", () => {
+    expect(withOtherView(SHOWN).dv).toBeUndefined();
+    expect(withOtherView({ ...SHOWN, dv: undefined }).dv).toBe("source");
   });
 });

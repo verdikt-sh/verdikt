@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { withNewest } from "~/features/reader/lib/newest-kept";
 import { keptReadingScroll, rememberReadingScroll } from "~/lib/task-panels";
 
 export type ScrollPoint = { x: number; y: number };
@@ -24,16 +25,13 @@ const useScrollStore = create<ScrollState>()((set) => ({
   places: new Map(),
   actions: {
     remember: ({ key, fingerprint }, at) => {
-      set((state) => {
-        const places = new Map(state.places);
-        places.delete(key);
-        places.set(key, { fingerprint, ...at });
-        for (const oldest of places.keys()) {
-          if (places.size <= REMEMBERED) break;
-          places.delete(oldest);
-        }
-        return { places };
-      });
+      set((state) => ({
+        places: withNewest(state.places, {
+          key,
+          value: { fingerprint, ...at },
+          kept: REMEMBERED,
+        }),
+      }));
     },
     forget: (key) => {
       set((state) => {

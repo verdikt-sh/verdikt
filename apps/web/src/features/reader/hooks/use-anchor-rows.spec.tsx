@@ -64,6 +64,7 @@ function Rows({
   const handle = useRef<MeasuredVirtualListHandle>({
     scrollToKey: () => undefined,
     scrollToTop: () => undefined,
+    position: () => ({ offset: 0, measured: [] }),
     startOfKey: () => 0,
     firstIndex: () => 0,
     scrollElement: () => scroll.current,

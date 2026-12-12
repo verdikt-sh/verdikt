@@ -216,11 +216,11 @@ test(
       await nav.getByRole("link", { name: "Shortcuts" }).click();
       const shortcuts = page.getByRole("list", { name: "Shortcuts" });
       await expect(shortcuts.getByRole("listitem")).toHaveCount(
-        process.platform === "darwin" ? 18 : 20,
+        process.platform === "darwin" ? 24 : 26,
       );
       await expect(
         page.getByText(
-          `Every ${process.platform === "darwin" ? "⌘" : "Ctrl"} shortcut also works while Claude has focus`,
+          `Every ${process.platform === "darwin" ? "⌘ and ⌃" : "Ctrl"} shortcut also works while Claude has focus`,
           { exact: false },
         ),
       ).toBeVisible();

@@ -28,10 +28,8 @@ function stack(tabs: readonly string[], doc: string) {
         editorName: "your editor",
       }}
       actions={{
-        close: NOTHING,
-        move: NOTHING,
-        showFullPage: NOTHING,
-        toggleFullPage: NOTHING,
+        leaveOut: NOTHING,
+        switchView: NOTHING,
         setView: NOTHING,
         clearLines: NOTHING,
         followAnchor: NOTHING,

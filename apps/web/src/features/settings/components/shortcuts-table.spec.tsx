@@ -25,9 +25,9 @@ function keysOn(label: string): string[] {
 it("lists every shortcut of the registry, in its order", () => {
   render(<ShortcutsTable shortcuts={SHORTCUTS} platform="darwin" />);
 
-  expect(rows()).toHaveLength(18);
+  expect(rows()).toHaveLength(24);
   expect(rows()[0]).toHaveTextContent(/^Command menu/);
-  expect(rows()[17]).toHaveTextContent(/^Mark as unread/);
+  expect(rows()[23]).toHaveTextContent(/^Mark as unread/);
 });
 
 it("shows each chord one key per key cap, and a run of digits as a range", () => {
@@ -58,4 +58,21 @@ it("lists on Linux the terminal's copy and paste, which macOS leaves to its Edit
     "C",
   ]);
   expect(keysOn("Paste in the terminal")).toEqual(["Ctrl", "Shift", "V"]);
+});
+
+it("shows every chord of a shortcut that has several", () => {
+  render(<ShortcutsTable shortcuts={SHORTCUTS} platform="darwin" />);
+
+  expect(keysOn("Next tab")).toEqual(["⌃", "Tab", "⇧", "⌘", "]"]);
+  expect(row("Next tab")).toHaveTextContent("⌃Tabor⇧⌘]");
+});
+
+it("says on macOS alone that the system may keep the keys that go to a tab", () => {
+  const { rerender } = render(
+    <ShortcutsTable shortcuts={SHORTCUTS} platform="darwin" />,
+  );
+  expect(row("Go to tab 1 to 8")).toHaveTextContent(/Mission Control/);
+
+  rerender(<ShortcutsTable shortcuts={SHORTCUTS} platform="linux" />);
+  expect(row("Go to tab 1 to 8")).not.toHaveTextContent(/Mission Control/);
 });
