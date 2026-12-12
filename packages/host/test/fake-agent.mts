@@ -30,6 +30,8 @@ const FLOOD_RECORDS_PER_WRITE = 2048;
 const BURST_PAUSE_MS = 500;
 const LINES_COMMAND = /^lines (\d+)$/;
 const FLOOD_COMMAND = /^flood (\d+)$/;
+const FLOOD_WHEN_COMMAND = /^flood-when (\d+) (.+)$/;
+const FLOOD_WHEN_POLL_MS = 100;
 const LATER_COMMAND = /^later (\d+) (\S+)$/;
 const FAIL_LATER_COMMAND = /^fail-later (\d+)$/;
 const LINK_COMMAND = /^link (\S+)$/;
@@ -126,6 +128,15 @@ function flood({ bytes, from = 0, done = () => {} }: FloodOptions): void {
     });
   };
   writeNext();
+}
+
+function floodWhen(path: string, bytes: number): void {
+  const timer = setInterval(() => {
+    if (existsSync(path)) {
+      clearInterval(timer);
+      flood({ bytes });
+    }
+  }, FLOOD_WHEN_POLL_MS);
 }
 
 function exitWith(code: number): void {
@@ -602,6 +613,20 @@ function shellCommand(typed: string): boolean {
   return true;
 }
 
+function printCommand(typed: string): boolean {
+  const link = LINK_COMMAND.exec(typed);
+  if (link !== null) {
+    process.stdout.write(
+      `\u001B]8;;${link[1]}\u0007${LINK_TEXT}\u001B]8;;\u0007\r\n`,
+    );
+    return true;
+  }
+  const plain = PLAIN_COMMAND.exec(typed);
+  if (plain === null) return false;
+  process.stdout.write(`${plain[1]}\r\n`);
+  return true;
+}
+
 function typedLine(line: string): void {
   if (statusProbeInput(line) || clipboardCommand(line)) {
     return;
@@ -609,12 +634,12 @@ function typedLine(line: string): void {
   const typed = line.trimEnd();
   const lines = LINES_COMMAND.exec(typed);
   const flooding = FLOOD_COMMAND.exec(typed);
+  const floodingWhen = FLOOD_WHEN_COMMAND.exec(typed);
   const later = LATER_COMMAND.exec(typed);
   const failing = FAIL_LATER_COMMAND.exec(typed);
-  const link = LINK_COMMAND.exec(typed);
-  const plain = PLAIN_COMMAND.exec(typed);
   if (
     typedHook(typed) ||
+    printCommand(typed) ||
     statusCommand(typed) ||
     writeCommand(typed) ||
     shellCommand(typed) ||
@@ -633,12 +658,6 @@ function typedLine(line: string): void {
     process.stdout.write(
       `size:${process.stdout.columns}x${process.stdout.rows}\r\n`,
     );
-  } else if (link !== null) {
-    process.stdout.write(
-      `\u001B]8;;${link[1]}\u0007${LINK_TEXT}\u001B]8;;\u0007\r\n`,
-    );
-  } else if (plain !== null) {
-    process.stdout.write(`${plain[1]}\r\n`);
   } else if (failing !== null) {
     failLater(Number(failing[1]));
   } else if (later !== null) {
@@ -647,6 +666,8 @@ function typedLine(line: string): void {
     writeLines(Number(lines[1]));
   } else if (flooding !== null) {
     flood({ bytes: Number(flooding[1]) });
+  } else if (floodingWhen !== null) {
+    floodWhen(floodingWhen[2] ?? "", Number(floodingWhen[1]));
   } else {
     process.stdout.write(`echo:${typed}\r\n`);
   }

@@ -145,7 +145,11 @@ const useTerminalStore = create<TerminalState>()((set, get) => {
     attach: (terminalId: string) => Promise<TerminalHandle>,
   ): Promise<void> => {
     try {
-      track(place, await attach(terminalId));
+      const handle = await attach(terminalId);
+      if (get().terminals.get(terminalId)?.phase === "restoring") {
+        handle.setVisible(false);
+      }
+      track(place, handle);
     } catch (error) {
       drop(terminalId);
       if (!FORGOTTEN_BY_THE_HOST.has(exceptionCodeOf(error))) {

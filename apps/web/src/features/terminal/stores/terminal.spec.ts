@@ -17,6 +17,7 @@ type FakeHandle = TerminalHandle & {
   exit(exit: TerminalExit): void;
   lose(): void;
   closed: number;
+  visibility: boolean[];
   readonly listening: number;
 };
 
@@ -38,12 +39,15 @@ function fakeHandle(terminalId: string): FakeHandle {
   const handle: FakeHandle = {
     terminalId,
     closed: 0,
+    visibility: [],
     get listening() {
       return exits.size + losses.size;
     },
     input: vi.fn(),
     acknowledge: vi.fn(),
-    setVisible: vi.fn(),
+    setVisible(visible) {
+      handle.visibility.push(visible);
+    },
     resize: vi.fn(async () => undefined),
     onOutput: () => () => undefined,
     onSnapshot: () => () => undefined,
@@ -489,6 +493,41 @@ describe("after a reload", () => {
     expect(result.current.shown).toBe("t1");
     expect(result.current.handle).toBe(handle);
     expect(readTerminalIds()).toEqual(["t1"]);
+  });
+
+  it("hides the terminal it attached back, which no view acknowledges yet", async () => {
+    const { result } = renderStore();
+    const handle = fakeHandle("t1");
+
+    await act(() => result.current.actions.restore(async () => handle));
+
+    expect(handle.visibility).toEqual([false]);
+  });
+
+  it("leaves shown a terminal a view already shows when a double restore comes back", async () => {
+    const { result } = renderStore();
+    const handle = fakeHandle("t1");
+    const { promise: second, resolve: answerSecond } =
+      Promise.withResolvers<TerminalHandle>();
+    const attach = vi
+      .fn<() => Promise<TerminalHandle>>()
+      .mockResolvedValueOnce(handle)
+      .mockReturnValueOnce(second);
+    let restored: Promise<void[]> = Promise.resolve([]);
+    await act(async () => {
+      restored = Promise.all([
+        result.current.actions.restore(attach),
+        result.current.actions.restore(attach),
+      ]);
+    });
+    result.current.handle?.setVisible(true);
+
+    await act(async () => {
+      answerSecond(handle);
+      await restored;
+    });
+
+    expect(handle.visibility).toEqual([false, true]);
   });
 
   it("follows a terminal once when a double restore gets back the one attach the SDK shares while it is in flight", async () => {

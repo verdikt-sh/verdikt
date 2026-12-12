@@ -19,6 +19,7 @@ import { SessionStatusContainer } from "~/features/session-status/session-status
 import { ShortcutsContainer } from "~/features/shortcuts/shortcuts.container";
 import { SyncStatusContainer } from "~/features/sync/sync-status.container";
 import { StepStartContainer } from "~/features/terminal/step-start.container";
+import { TerminalAttachContainer } from "~/features/terminal/terminal-attach.container";
 import { useAppLink } from "~/hooks/use-app-link";
 import {
   claudeCodeQuery,
@@ -61,6 +62,7 @@ function RootLayout() {
         <ServerCompatibilityContainer />
         <SyncStatusContainer />
         <NotificationBannersContainer />
+        <TerminalAttachContainer />
         {open && <OpenAppFeeds />}
         <Outlet />
       </BannerSlotProvider>
