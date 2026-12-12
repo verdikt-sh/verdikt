@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797106616422,
+  "lastUpdate": 1797108123546,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -47770,6 +47770,648 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 805.6836599999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "79d22451896986517335aa08c998871d6752a13a",
+          "message": "feat(server): the server keeps its blobs on disk or in Google Cloud Storage (#308)\n\nCloses #188\n\n## Summary\n\n**Before**: an organization's server keeps shared documents and\nconversation copies on its own disk only. On Cloud Run that disk is lost\nwhen the container stops, and two instances do not share it.\n**After**: the operator chooses the disk (still the default) or a Google\nCloud Storage bucket with two settings. Several instances share the\nbucket, and the server checks at each start that it can write there.\n`docs/self-hosting.md` shows both, with an example and how to back up\nthe bucket with the database.\n\n## File map\n\n> [!IMPORTANT]\n> **Review 6 files, ~633 lines, top to bottom.** The tests and the\nplumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`docs/adr/0199-one-module-picks-the-blob-store-disk-or-google-cloud-storage.md`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-d01cc28ad9b7ca804c8fbe75dd55f183d79641cb87fd3c1bb046e21d45795a26)**\n| +31 −0 | the decisions behind the rest |\n| 🟢 |\n**[`blob-store/blob-store.module.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-6c2a1ce9c4809b44e419ddfb44ebc0204e9dd48898df7937707e4a4b558c8e05)**\n| +38 −0 | the one place that picks the storage |\n| 🟢 |\n**[`blob-store/blob-store.service.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-b17db091e754db3ad0ce28c529476cdc497ed93590c6c22ca7f477adbd3814af)**\n| +43 −0 | what the other modules call |\n| 🟢 |\n**[`blob-store/adapters/blob-store/gcs-blob-store.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-a93017dcea0870fd0d9f730cfc36933eb753969addf638fb9c6bd61e76cb8786)**\n| +376 −0 | the bucket: five calls, deadline, retries, errors; deletes,\nand knows no capacity |\n| 🟡 |\n**[`packages/core/src/modules/config/config.config.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-f7659e6e98ef067b66378478b585fa5d2b011f68ae2c038f4a5381036a5d40b4)**\n| +18 −0 | the two settings, refused when they do not go together |\n| 🟡 |\n**[`docs/self-hosting.md`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-34e4471c8ecccbe2a9aecd0756e00fcbe9fd057fe7a63eb8e84d79aca8798b27)**\n| +122 −5 | both storages with an example, errors, backup |\n\n<sub>Server paths under `apps/server/src/` · 🟢 added · 🟡 modified · 🔴\ndeleted</sub>\n\n<details><summary>Tests: 19 files, +1345 −140</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`blob-store/adapters/blob-store/gcs-blob-store.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-8d5b2e85af8722dd9f926c050944bd9ad53778c5f0ea179b25f739667b2a0944)\n| +553 −0 | retries, deadline, token, error texts, no key content in\nerrors, deletion page after page, no capacity |\n| 🟢 |\n[`blob-store/adapters/blob-store/gcs-blob-store-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-4d5582f7086dd31641cdabbcf59ff03a692ec4c8477cac2905724762ecac5395)\n| +88 −0 | the bucket keeps the port's contract, on an emulator |\n| 🟢 |\n[`blob-store/adapters/blob-store/blob-store-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-7f445ec528591a87d6b69928ecfcb1d49216eae5f38ccec2017df733929e5189)\n| +49 −0 | disk and memory keep the same contract, with their capacity |\n| 🟢 |\n[`blob-store/test-utils/blob-store-contract.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-16787731588ee8fa7988b0b6260062f2253639b258aaabc5e5921c3c8dd90351)\n| +110 −0 | the cases of that contract, deletion and capacity included |\n| 🟢 |\n[`blob-store/test-utils/fake-gcs.container.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-8c7eec4282b783d04025282aa6705c3122c6dd989be965f3767f5f4b7a8f2430)\n| +63 −0 | starts the emulator |\n| 🟢 |\n[`blob-store/blob-store.module.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-c22e1d38fa0d5ee937ebae319046026d8bd21a9a1014c5212a7794e67dcc2314)\n| +54 −0 | the setting picks the storage |\n| 🟢 |\n[`apps/server/test/blob-store.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-a1ba90f89ead8f8fbafee7ebeca440e90080aa26c9e3f55e8f497f9fcbfa2880)\n| +262 −0 | two servers share blobs through one bucket |\n| 🟢 |\n[`apps/server/test/blob-store-startup.e2e.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-c6b59a682ca858164faf6032a33fcca0ebe042d76492805211e644871b43d82f)\n| +54 −0 | a server that cannot write logs why and stops |\n| 🟡 |\n[`apps/server/test/built-server.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-64a81628069ecb39d6438b1fd822858a2ef713b4bba6d40a27d7efc2f27e500a)\n| +2 −0 | lets a test set the environment |\n| 🟡 |\n[`conversations/commands/append-conversation-chunk/append-conversation-chunk.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-18be04d057c0efd5311a8306536bd714ca3a24df52a5f1ba6e295a8683f1fd21)\n| +5 −3 | goes through `BlobStoreService` |\n| 🟡 |\n[`packages/core/src/modules/config/config.config.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-6425ceecc38fca5b4d10153fc8539232822143beebaba96f9b183bad0d318c18)\n| +54 −0 | which settings are refused |\n| 🟡 |\n[`packages/core/src/modules/config/config.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-32b3216c05c9ae57fa1c12119443ebea7ca4717304634dd1471389f7835573d2)\n| +18 −0 | reading the settings |\n| 🟡 |\n[`storage/commands/set-storage-policy/set-storage-policy.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-519130cfe85cd3be08b841fc69dda40e4ba6166a0a26a2155d6ade0fe85f782a)\n| +3 −2 | wraps the store in `BlobStoreService` |\n| 🟡 |\n[`storage/queries/get-storage-status/get-storage-status.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-5a643a55a40c07e145c64944ea6befb529b5f997619963d7a366ef09f3180b00)\n| +3 −2 | wraps the store in `BlobStoreService` |\n| 🟡 |\n[`storage/queries/get-storage/get-storage.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-9429ce59885f72ab0de99224e82240c2a86984378ebdab48b05c0af379e8a097)\n| +3 −2 | wraps the store in `BlobStoreService` |\n| 🟡 |\n[`storage/stored-kinds.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-2df1400ef2794e4d0d73b111f086b6c598f3ce9fbd4a4053188c43966351dd7d)\n| +7 −3 | wraps the store in `BlobStoreService` |\n| 🟡 |\n[`sync/stored-content.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-043806832b8a47edad42d7469355619f8157778dc239c7efe1ad8a26b088722b)\n| +10 −3 | wraps the store in `BlobStoreService` |\n| 🟡 |\n[`documents/commands/upload-document/upload-document.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-05ee1888feebef1cbe58019e886a73adbb033dbe5dcedb7942884d871a96ead9)\n| +7 −2 | wraps the store in `BlobStoreService` |\n| 🔴 |\n[`documents/adapters/blob-store/blob-store-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-9b0d0d969789f5fb9b56712c07543bfb39360fe3801494d123134d5ce1d7ac79)\n| +0 −123 | moved to `blob-store` |\n\n</details>\n\n<details><summary>Plumbing: 32 files, +429 −310</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🔴 |\n[`documents/adapters/blob-store/blob-store.port.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-2a37d4bce2760666dd4c3ef1a7490c39d4656c2b40cade746ff02681dbe75b4b)\n| +0 −21 | moved, unchanged |\n| 🟢 |\n[`blob-store/adapters/blob-store/blob-store.port.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-8a9e5abdddf50051410bb080f3357f74bd3f66f571c5c7c6b04f6eb84c2ffb6a)\n| +21 −0 | moved, unchanged |\n| 🔴 |\n[`documents/adapters/blob-store/disk-blob-store.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-ae18b0e24cf04e046ab6a9c2b592103c6ce4b5a81a7dca64ff2f013338048f6d)\n| +0 −112 | moved, unchanged |\n| 🟢 |\n[`blob-store/adapters/blob-store/disk-blob-store.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-c98075dcdd63c91bd7df3af5534e08328f47af6d23c635c09b66e432745a5fe5)\n| +112 −0 | moved, unchanged |\n| 🔴 |\n[`documents/adapters/blob-store/in-memory-blob-store.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-415cace9da930238bc75d3edddb1e8868d987731a257b09cf2b14035fea5ff3e)\n| +0 −65 | moved, unchanged |\n| 🟢 |\n[`blob-store/adapters/blob-store/in-memory-blob-store.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-2e25d37baa5a398422e186fa0cc3fdba81cc3cd4dbcccfe1f9af97a3b030f102)\n| +65 −0 | moved, unchanged |\n| 🟡 |\n[`conversations/commands/append-conversation-chunk/append-conversation-chunk.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-aef43070896986843816957158ea81981d5fc1d97663f48c2260084c7de19a14)\n| +3 −6 | uses `BlobStoreService`; the write stays under the copy lock\n(ADR-0194) |\n| 🟡 |\n[`conversations/conversation-pruning.service.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-ef0c0609cbe38c06bff5e1f211ff52e71c63505f08994f1ff692247a36b18228)\n| +3 −6 | uses `BlobStoreService` |\n| 🟡 |\n[`storage/storage.module.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-c328fa343259f8e52959c203aab08b0cfaca887a361176cc11478e4320aa866f)\n| +2 −11 | uses `BlobStoreService` |\n| 🟡 |\n[`storage/storage.service.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-e10720c17d47fbd8c96a07465211f8b97a7c00ba950b58ffbbce40d76ca4cf60)\n| +4 −7 | uses `BlobStoreService` |\n| 🟡 |\n[`storage/storage-alert.service.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-606f6075e0829ae2c2238c2cf81fe2caa2f90af874ca46f05a071e418aca620f)\n| +3 −6 | uses `BlobStoreService` |\n| 🟡 |\n[`storage/queries/get-storage/get-storage.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-1f5c434c23a53e5a3a6dbac9828cd4b71fcc8a7770623e8155c209bf8d6b123e)\n| +3 −6 | uses `BlobStoreService` |\n| 🟡 |\n[`conversations/conversations.module.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-66ecec35d0bb5b0262d8419d40c11ba55c844b94839b68163b307c0b1c5986ef)\n| +2 −11 | uses `BlobStoreService` |\n| 🟡 |\n[`documents/documents.module.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-4f5707faf9ed3ccfd324a6b2d80d7d7aafa4e455e0a06d8cf9ee458734113ba3)\n| +2 −11 | uses `BlobStoreService` |\n| 🟡 |\n[`documents/documents.service.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-ed9d2650dc40ad5f05ebee45a96e21f30f6a70bf349607e269516f106f3e2e40)\n| +3 −10 | uses `BlobStoreService` |\n| 🟡 |\n[`documents/commands/upload-document/upload-document.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-3b423fe989f13736a0a19e46e78feabd4153bd7486841b48dd9739da6adb4279)\n| +3 −6 | uses `BlobStoreService` |\n| 🟡 |\n[`documents/queries/read-document/read-document.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-7704ac6f8e5efc9c0c1e4c7aa6930801281a564e688a754f874a519fde923868)\n| +3 −6 | uses `BlobStoreService` |\n| 🟡 |\n[`startup/startup.module.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-2b54b0d8ee7a29c9e3e6d757e9da08e7d40e7f6aba33f539263369c447c015ed)\n| +2 −2 | uses `BlobStoreService` |\n| 🟡 |\n[`startup/startup.service.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-ae8e52822d4cc96c824c8390956e06d0bad61c5f22c5ae114297a3808e669eb6)\n| +3 −3 | uses `BlobStoreService` |\n| 🟡 |\n[`packages/core/src/modules/config/config.service.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-b5df6e8de8e269404b4e009c582b7803c0e04eb47bbbcf20a765af7a5dcb864e)\n| +9 −0 | reads the settings |\n| 🟡 |\n[`docker-compose.yml`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-e45e45baeda1c1e73482975a664062aa56f20c03dd9d64a827aba57775bed0d3)\n| +2 −0 | passes the settings |\n| 🟡 |\n[`apps/server/.env.example`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-283d6b66d1f16b7d0610f4cfcb3871688b78db95a71d674c64e213bdc1a2af9a)\n| +4 −0 | shows the settings |\n| 🟡 |\n[`apps/server/package.json`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-fafe51f68c0409784dd523adb04b10cb09fe3b7d48c7646c325fecab5fb4ebd2)\n| +2 −0 | new dependencies |\n| 🟡 |\n[`pnpm-lock.yaml`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-32824c984905bb02bc7ffcef96a77addd1f1602cff71a11fbbfdd7f53ee026bb)\n| +143 −0 | lockfile |\n| 🟡 |\n[`apps/server/vitest.config.ts`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-70c51e762f9cebcd8c54f32949d3a8826a6de17d5bd593ad4d3db851af35a415)\n| +1 −0 | the emulator spec is an integration test |\n| 🟡 |\n[`docs/agents/testing.md`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-d00af24f807aed3edd173c6e7d4bcf4a694b2ccf26b17a19105e534d94f43164)\n| +2 −2 | names the emulator |\n| 🟡 |\n[`docs/adr/0101-the-server-keeps-blobs-behind-a-blob-store-port-on-disk-first.md`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-f303215d3f80ea5220e19d20ce670460e8edb8e642e6ce22077d6f2b96130cbc)\n| +3 −3 | points to ADR-0199 |\n| 🟡 |\n[`docs/adr/0112-conversations-are-copied-to-the-server.md`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-0e9d587fc1d97a2cf9baf7e1b86148157cb30ea01ca1d4a0da5e3abbb61cac47)\n| +1 −1 | points to ADR-0199 |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +4 −2 | the new context and its links |\n| 🟢 |\n[`blob-store/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-f23d6c4c371387ecc5f16f6bb9c4c3e06bd00f2a7836ddce9fee6df71858ae3f)\n| +19 −0 | new glossary |\n| 🟡 |\n[`documents/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-8425cde9d2ba9571b387b8ab33d48fd92f4f7d1360810cd2f32b84623d0d4942)\n| +4 −12 | blob terms moved out |\n| 🟡 |\n[`conversations/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/308/files#diff-3e94f3f86bbae113a78d3f4e49d0bfb1ed38317d115131e0b343f7287048f49c)\n| +1 −1 | names the blob keys |\n\n</details>\n\n## Glossary\n\n- **Blob**, **Blob store**, **Blob key**\n(`apps/server/src/blob-store/GLOSSARY.md`): moved from the documents'\nglossary, since conversations use them too. A **Blob** is now \"The bytes\nof one document content or of one conversation chunk, which never change\nonce kept.\"\n- **Document content** (`apps/server/src/documents/GLOSSARY.md`): \"The\ntext of a document as its author last sent it, which the server keeps\nonce per organization and fingerprint, whatever the documents that share\nit.\"\n\n## Technical decisions\n\n- **One module picks the storage, from a table with one entry each, and\nexports only `BlobStoreService`** (ADR-0199, which partly replaces 0101\nand 0112; renumbered from 0194, which #304 took, then by the ADR bot\nfrom 0197, which #310 took). *Set aside*: a global module that gives out\nthe port, which ADR-0023 rules out.\n- **Two settings, `VERDIKT_BLOB_STORE` and `VERDIKT_GCS_BUCKET`; a\nbucket without `gcs`, or the reverse, is refused at start**. *Set\naside*: choosing from the presence of a bucket, which does not extend to\na third storage.\n- **`google-auth-library` and `fetch`**. *Set aside*:\n`@google-cloud/storage`: in 8.4.0 one 503 during a read crashes the\nserver.\n- **At most 8 seconds and 3 attempts per call, waiting 250 ms then 500\nms**, since the app gives up after 10 seconds. The access token gets\nhalf of it, and a token request that hangs is dropped so that the next\ncall starts another.\n- **A write never replaces (`ifGenerationMatch=0`)**: Google's 412 means\nalready kept. *Set aside*: checking first, one more request and a race.\n- **A 404 is a missing blob, except for a missing bucket, which is an\nerror**. *Set aside*: treating both alike, which would make a deleted\nbucket look like documents nobody shared.\n- **The start writes and deletes a probe object; a failure is logged and\nthe server exits with code 1** (ADR-0120). So the guide advises against\na retention policy on the bucket.\n- **Deleting from a bucket follows ADR-0194**: `delete` sends one\n`DELETE`, and Google's 404 means already gone, except for a missing\nbucket; `deletePrefix` lists `prefix/` a page at a time and deletes ten\nobjects at once. So storage policies, the conversation purge and pruning\nwork on a bucket as on the disk.\n- **`capacity()` answers nothing (unbounded) on a bucket**: Google has\nno free space to report. So the disk alert stays quiet and no chunk is\nrefused for lack of room there; the guide tells the operator to watch\nthe bucket's quotas and bill instead. *Set aside*: inventing a limit\nfrom a quota, which Google does not expose per bucket.\n- **The blob checks stay where ADR-0194 put them**: a push looks up its\nblobs inside the transaction, under the shared lock, and a chunk is\nwritten under the copy lock. On a bucket a slow Google holds that lock\nfor up to 8 seconds. *Set aside*: the earlier version of this PR, which\nlooked blobs up in a batch before the transaction and wrote chunks\noutside it; a deletion could then slip between the check and the row.\n- **No setting points the server at an emulator**: the adapter takes the\naddress and the token as test options. *Set aside*: a test-only setting\nin production.\n- **Backup**: the bucket is copied after the database and restored with\nit, so no row lacks its content.\n\n## Left for later\n\n- A missing bucket is recognised by Google's exact English text:\n`gcs-blob-store.adapter.ts`. *Why not now*: nothing else in the answer\ntells it apart, and ADR-0199 accepts it.\n- **Document content** may be close to **Blob**:\n`documents/GLOSSARY.md`. *Why not now*: a wording choice; one is the\ntext, the other the bytes kept.\n- Two places time the access token, so the error says `The operation was\naborted due to timeout` without the duration:\n`gcs-blob-store.adapter.ts`. *Why not now*: the log still names the\ntoken as the cause.\n- A push of many documents makes one Google look-up per blob inside its\ntransaction, one after another:\n`sync/database/synced-write.repository.ts`. *Why not now*: ADR-0194\nwants the check under the lock; batching it there is a change of its\nown.\n- No end-to-end test deletes through a bucket:\n`test/blob-store.e2e.spec.ts`. *Why not now*: the contract runs `delete`\nand `deletePrefix` against the emulator.\n\n## Checklist\n\n- [x] Typecheck, lints, the server's unit tests and the integration\ntests of blob-store, documents, conversations, storage and sync pass,\nthe bucket contract on the emulator included.\n- [x] Every hard finding of the first code review is fixed. The rebase\non #304 (deletion, capacity, checks under the lock) has had no separate\nreview.\n- [x] The docs this change makes wrong are updated: glossaries, ADRs,\n`docs/self-hosting.md`, `docs/agents/testing.md`.\n- [ ] Not checked: a real bucket with a real account or key file. The\ntests use an emulator, which checks no rights.\n- [ ] Not checked: the `gcloud` commands of the guide were not run.\n- [ ] Not checked locally: the whole e2e suite. After the rebase on\n#304, the blob-store, blob-store-startup and insights specs pass; CI\nruns the rest.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-12T21:17:36+01:00",
+          "tree_id": "33200832a5689fb7186049aae6c835d3766ce153",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/79d22451896986517335aa08c998871d6752a13a"
+        },
+        "date": 1797108122028,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 22744,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 314414,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 17.900000000023283,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 763,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 534.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 14,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 265,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 52,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 884.7999999999884,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 17.66758299999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 2975.34925,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 489.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 289.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 345.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 83.4782499999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 4.971,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.2173750000000041,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6214589999999873,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.2218750000000114,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3751660000000072,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.088583,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2610829999999851,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.6903330000000096,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.24220800000000509,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8432499999999834,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 7.768749999999983,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 2.359624999999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.5266249999999957,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 5.371415999999982,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 5.542042000000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 4.2529169999999965,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 1.1129159999999843,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.2978339999999946,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 67.84854099999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 3.648541000000023,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 1.8581249999999727,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 9.973041999999964,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 14.725207999999952,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 5.400499999999965,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 11.627459000000044,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 1.7188749999999118,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 2.1919169999999895,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 3.6512919999998985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 4.6017499999999245,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 19.756166000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 6.704083000000082,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 19.645665999999892,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 2.281833000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 7.010250000000042,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 5.085333999999989,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 10.490332999999964,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 8.64366700000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 6.109416999999894,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 7.086542000000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 87.83658300000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 55.07075000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 79.721083,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 55.53495800000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 64.212083,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 53.30975000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 106.14929200000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 74.2054159999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 90.76933400000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 141.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 5,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 121,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 513.3999999999651,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 278.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 41.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 37.59999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 43.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 7,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 111,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 242.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.6608599999999956,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 300.642578125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 11.900000000023283,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 5.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 15.399999999906868,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 44.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 436,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 600,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 468.11178100000006,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
