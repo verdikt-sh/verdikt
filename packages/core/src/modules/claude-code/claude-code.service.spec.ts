@@ -873,6 +873,7 @@ describe("ClaudeCodeService.print", () => {
   const REQUEST: PrintRequest = {
     model: "haiku",
     system: "Write a title.",
+    answerLanguage: "the language of the prompt",
     prompt: "Fix the login page",
     timeoutMs: 30_000,
   };

@@ -1,3 +1,4 @@
+import type { PrintRequest } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.types";
 import { STRICT_MCP_FLAG } from "@repo/core/modules/claude-code/adapters/claude-code/claude-control.constants";
 
 export const PRINT_OWNER = { kind: "claude-code", id: "print" } as const;
@@ -13,7 +14,11 @@ export const PRINT_END_GRACE_MS = 2000;
 
 export const UNKNOWN_OPTION = "unknown option";
 
-export function printArgs(model: string, system: string): string[] {
+export function printArgs({
+  model,
+  system,
+  answerLanguage,
+}: Pick<PrintRequest, "model" | "system" | "answerLanguage">): string[] {
   return [
     "-p",
     "--model",
@@ -23,7 +28,7 @@ export function printArgs(model: string, system: string): string[] {
     "--no-session-persistence",
     STRICT_MCP_FLAG,
     "--settings",
-    JSON.stringify({ disableAllHooks: true }),
+    JSON.stringify({ disableAllHooks: true, language: answerLanguage }),
     "--tools",
     "",
     "--max-turns",

@@ -85,6 +85,9 @@ describe("SessionTitleService", () => {
     });
     const [asked] = claudeCode.asked;
     expect(asked?.model).toBe("haiku");
+    expect(asked?.answerLanguage).toBe(
+      "the language of the <message> you are given",
+    );
     expect(asked?.timeoutMs).toBe(30_000);
     expect(asked?.prompt).toBe(
       `<message>\n${PROMPT}${"x".repeat(4000 - PROMPT.length)}\n</message>\n\nTitle of the message above, in its language, without answering it:`,

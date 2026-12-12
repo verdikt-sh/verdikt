@@ -58,6 +58,7 @@ export type ProbeAnswer = ModelListing | "unsupported" | null;
 export interface PrintRequest {
   model: string;
   system: string;
+  answerLanguage: string;
   prompt: string;
   timeoutMs: number;
 }

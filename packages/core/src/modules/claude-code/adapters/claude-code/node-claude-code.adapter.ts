@@ -160,7 +160,7 @@ export class NodeClaudeCodeAdapter implements ClaudeCodePort {
     executable: string,
     request: PrintRequest,
   ): Promise<PrintAnswer> {
-    const args = printArgs(request.model, request.system);
+    const args = printArgs(request);
     const first = await this.print(executable, { args, request });
     if (first !== "managed-mcp") {
       return first;
