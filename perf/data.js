@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797092908146,
+  "lastUpdate": 1797096187457,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -44122,6 +44122,492 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 803.7424570000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2a079776765d8b89721410878f28b272a21d623c",
+          "message": "feat(flow): read project flows and skills from the base ref (#281)\n\nCloses #257\n\n## Summary\n\n**Before**: Verdikt read a repo's project flows and project skills from\nthe clone's working tree, whatever branch it sat on, while a task's\nworktree branches from `origin/HEAD`. A flow merged on the default\nbranch stayed hidden until the clone was checked out and pulled, a flow\nonly on the clone's branch started in a worktree that lacked it, and\nsteps were checked against the wrong skills.\n**After**: project flows and skills are read with git at the base ref\n(`origin/HEAD`, symlinks followed inside the commit), and the host\nfetches it in the background as it starts and after each task launch (at\nmost every five minutes per repo). A flow's page says `origin/main ·\nabc1234`, or `working tree` for a repo without `origin/HEAD`. A\nworking-tree flow missing from the base or different is a **Local\ndraft**: badged, still launchable, and New task warns the worktree may\nnot have it.\n\n\n## Screenshots\n\nThese states are new, so only the after is shown.\n\n| State | After |\n| ----- | ----- |\n| Flows list: a local draft badge, light | ![Flows list: a local draft\nbadge,\nlight](https://github.com/verdikt-sh/verdikt/blob/d26d337ac7ca378001cf23e6cff0bcfbb39ba316/flows-list-after-light.png?raw=true)\n|\n| A flow read at the base ref: its source line, light | ![A flow read at\nthe base ref: its source line,\nlight](https://github.com/verdikt-sh/verdikt/blob/d26d337ac7ca378001cf23e6cff0bcfbb39ba316/flow-base-after-light.png?raw=true)\n|\n| A local draft flow: badge and working-tree source, light | ![A local\ndraft flow: badge and working-tree source,\nlight](https://github.com/verdikt-sh/verdikt/blob/d26d337ac7ca378001cf23e6cff0bcfbb39ba316/flow-draft-after-light.png?raw=true)\n|\n| New task: warning before launching a local draft, light | ![New task:\nwarning before launching a local draft,\nlight](https://github.com/verdikt-sh/verdikt/blob/d26d337ac7ca378001cf23e6cff0bcfbb39ba316/new-task-draft-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | After |\n| ----- | ----- |\n| Flows list: a local draft badge, dark | ![Flows list: a local draft\nbadge,\ndark](https://github.com/verdikt-sh/verdikt/blob/d26d337ac7ca378001cf23e6cff0bcfbb39ba316/flows-list-after-dark.png?raw=true)\n|\n| A flow read at the base ref: its source line, dark | ![A flow read at\nthe base ref: its source line,\ndark](https://github.com/verdikt-sh/verdikt/blob/d26d337ac7ca378001cf23e6cff0bcfbb39ba316/flow-base-after-dark.png?raw=true)\n|\n| A local draft flow: badge and working-tree source, dark | ![A local\ndraft flow: badge and working-tree source,\ndark](https://github.com/verdikt-sh/verdikt/blob/d26d337ac7ca378001cf23e6cff0bcfbb39ba316/flow-draft-after-dark.png?raw=true)\n|\n| New task: warning before launching a local draft, dark | ![New task:\nwarning before launching a local draft,\ndark](https://github.com/verdikt-sh/verdikt/blob/d26d337ac7ca378001cf23e6cff0bcfbb39ba316/new-task-draft-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 16 files, ~901 lines, top to bottom.** The tests and the\nplumbing (contracts, wiring, glossaries, the git runner moved out of the\nadapter) are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`docs/adr/0186-project-flows-and-skills-are-read-at-the-base-ref.md`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-3fd6831432288bbc3538792f5ed09df94901eaffdafce6b7223d9586b5e43cdb)**\n| +19 −0 | The decision: base ref as source of truth, local drafts,\nfetch, fallback |\n| 🟡 |\n**[`repo/repo.service.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-fa7c7f9cd629693eb79cc7dcc56845fd45736ce5a048fa5a9feeaae7a05e1958)**\n| +116 −3 | `base`, `baseFiles`, and `fetchBase` at start-up, throttled,\npublishing `RepoBaseMovedEvent` |\n| 🟢 |\n**[`git/adapters/git/git-tree.client.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-87b562615c0735f47d8d055a99ca3f791549bfc9321ff91c779dfc58874179c0)**\n| +180 −0 | `origin/HEAD` resolution, `ls-tree` + one `cat-file\n--batch`, symlinks followed inside the commit |\n| 🟢 |\n**[`git/adapters/git/git-tree.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-88f0b001b47b46bdc83e6933647866be497eb6aa93419427c96a2ac63c7da9b6)**\n| +81 −0 | Parses `ls-tree` and `cat-file --batch` output, resolves a\nsymlink's target path |\n| 🟡 |\n**[`git/adapters/git/git.port.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-04e6a1e2ba5aa396439b9497134f90d2e1e3b14278f55be843fb092dd93fdf9c)**\n| +21 −0 | `baseRef`, `treeFiles`, `fetch` |\n| 🟡 |\n**[`skill/skill.service.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-04e9a926552267ab25dd3c457ccb1cab1eefc847220861c3859072c4a6e1edfb)**\n| +63 −11 | Project skills read at the base commit, working tree as\nfallback |\n| 🟢 |\n**[`flow/services/flow-folder-read/flow-folder-read.service.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-fa6e64612f2e2dcb78e6ad3e843679854f392ad1ceaed652838b379d77e6f073)**\n| +130 −0 | Reads a repo's project flows at the base and the working\ntree, and the skills each sees |\n| 🟡 |\n**[`flow/services/flow-catalog/flow-catalog.service.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-5d116bb61cb54cc138337539f89a3ab09cec1026ca96f2f8336e4d2d93c70652)**\n| +99 −37 | Resolves the base once per repo, carries the flow source,\nrereads on `RepoBaseMovedEvent` |\n| 🟡 |\n**[`flow/domain/services/flow-resolution/flow-resolution.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-008267f6870abe72cfe314be68e372d8c071e43127e881a5670d8e88dea63ed9)**\n| +47 −0 | The local draft rule: a working-tree flow missing from the\nbase or differing from it |\n| 🟡 |\n**[`task/services/task-creation/task-creation.service.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-1db49711b2fd0ce297f49d71fc45cedaff1676ad59ef48ca85699c40f5ecc53f)**\n| +1 −0 | Fetches the repo's base once the new task's worktree is made |\n| 🟡 |\n**[`flow/services/flow-folder-watch/flow-folder-watch.service.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-947c8d172df564a7f73d3c003a55633262f021c06eaf2f1cf30f5227fc4dc296)**\n| +24 −12 | Also watches the base ref's file under `.git/refs/remotes/`\n|\n| 🟡 |\n**[`packages/sdk/src/flow.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-f5d943257dee417484b3db3d9d8fd546a82ec01e072de3569dc5572dcd6cb9f4)**\n| +12 −0 | `draft` on a flow, `source` on its detail |\n| 🟡 |\n**[`apps/web/src/features/new-task/lib/skill-tokens.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-31c4c0d1693b4b920f67ef668dab8837aecaa8bef489fc92954333723b44e6e3)**\n| +14 −2 | `localDraftOf`: the draft flow a prompt starts with |\n| 🟡 |\n**[`apps/web/src/features/new-task/hooks/use-composer.tsx`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-92280be7614ee5e6e0e9d24feb72d2b873e3c6c298b882ac484de01c7b9ff117)**\n| +2 −0 | Passes the draft the prompt starts with to the note |\n| 🟡 |\n**[`apps/web/src/features/new-task/components/new-task-note.tsx`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-a915fb2227a6c13f2f3657c3578318a43967ebf89c441c0eb41eccd42f4f3bc2)**\n| +10 −0 | The local draft warning |\n| 🟡 |\n**[`apps/web/src/features/flows/components/flow-heading.tsx`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-0a73a3a66c8e606e4a6992613f2a3497692c4859d600cdd2305112ed8c2abbe0)**\n| +15 −2 | Badge and the `origin/main · abc1234` or `working tree` line\n|\n\n<sub>Paths under `packages/core/src/modules/` are shortened to the\nmodule · 🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 20 files, +835 −14</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`apps/web/src/features/flows/components/flows.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-9d58f930a33bdb6047eb99532433fc705841b59ed3f191d34496827c805bf6dc)\n| +49 −0 | The draft badge in the list and on the page, and the source\nline |\n| 🟡 |\n[`apps/web/src/features/new-task/components/new-task.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-2a1800699334f597d92f5e1abfc90ee1d3f98f0a194fa0a8d2cdffbad2cf1116)\n| +35 −0 | The draft warning, and a draft still launches |\n| 🟡 |\n[`apps/web/src/features/new-task/components/prompt-field.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-14f482845d6668e78b37aa141b178af7d429c407905bf7a0dedc86498aeb7401)\n| +25 −2 | The badge in the `/` menu |\n| 🟡 |\n[`apps/web/src/features/new-task/lib/skill-tokens.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-4f1a54b2c0b59bdb921799ce28eab91f9b03fec9d8865fb06bd953e05af8c260)\n| +37 −2 | `localDraftOf` |\n| 🟡 |\n[`flow/adapters/flow-disk/fake-flow-disk.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-19de164fe97de277d82f5e6a34c34d1a1cc7800151d8e9ca7395d1ff1a103806)\n| +10 −1 | Fake: `parsed` |\n| 🟡 |\n[`flow/adapters/flow-disk/flow-disk-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-e5cc647e26df4a5330a8e877066d27076808ebb222b229a4b06d79b94d12178d)\n| +11 −0 | `parsed` on both adapters |\n| 🟡 |\n[`flow/domain/services/flow-expansion/flow-expansion.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-82fc898cdb794b02dbb8ed407b41390be543b70d041a76c935fd78ac4d9601b3)\n| +1 −0 | Fixture: `draft` field |\n| 🟡 |\n[`flow/domain/services/flow-resolution/flow-resolution.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-408cf7ab3045c3a9024f3240352f1258643d2ea723a0393713c81cd7f521ada2)\n| +76 −0 | Merged, draft, deleted in the working tree; which skills each\nis checked against |\n| 🟡 |\n[`flow/queries/get-flow/get-flow.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-01469996fa4f88700b56cc4ed5fff5921dd0cfedf67c4419b4432e79e5bf120d)\n| +11 −0 | The detail carries its source |\n| 🟡 |\n[`flow/queries/list-flow-groups/list-flow-groups.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-d402823f453dfa96970c6f60ee3bd00aae99f53ba2e7d1a7de264596c279f3cb)\n| +2 −0 | Fixture: `draft` field |\n| 🟢 |\n[`flow/services/flow-catalog/flow-catalog-base.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-e35cf15ab956525673c0abe51d592a5de9b52758337721d9b9e53767d7470007)\n| +204 −0 | A merged flow is offered while the clone sits elsewhere;\ndrafts; no `origin/HEAD`; watch; fetch at start-up and its five-minute\ncap |\n| 🟡 |\n[`flow/services/flow-folder-watch/flow-folder-watch.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-4eb2bfd6e773c890eeb8739b99ecbccdda6bae3f14feab902ce1d3bd69873308)\n| +19 −3 | One file of a folder is watched when the plan names it |\n| 🟢 |\n[`git/adapters/git/fake-git-tree.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-446c33f443445cff3789d19fa274eec28beefab9cfa83f88f64d6c9f2be5c186)\n| +54 −0 | Fake: a commit's tree |\n| 🟡 |\n[`git/adapters/git/fake-git.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-5ab786b7a2c85407f9102e5f8bc5d9e2740bba5a79ab4c00bf0bf74cfa6a6e02)\n| +73 −0 | Fake: `baseRef`, `treeFiles`, `fetch` |\n| 🟡 |\n[`git/adapters/git/git-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-e955a25f595c708aadc11e4a9ea7641013cc61368b8398a2f8ee72ee15445c4c)\n| +160 −1 | Real git: `origin/HEAD`, files at a commit through symlinks,\nfetch |\n| 🟡 |\n[`process/adapters/process/fake-process.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-92e3b71e600218fcfab1c7767c7ea87bd2a61168dae553d32307f1b757a172f5)\n| +12 −4 | Fake: stdin input |\n| 🟡 |\n[`process/adapters/process/process-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-8698f54da9345e5983656f23a1b6d290e5339ff8b3437b148a00a60f24355088)\n| +26 −0 | A run's input reaches its stdin |\n| 🟡 |\n[`task/commands/create-task/create-task.command-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-ce9779d65c96763e5f828aea8cd00f0ae34b88c67c19fd23487e1d4da4645d19)\n| +8 −0 | A launch fetches its repo's base |\n| 🟡 |\n[`packages/core/src/test-utils/flow-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-852b589ae2a4fd35e3f4ff60def4d9bf9c501ec23d17bd425b6ee4cacdb0e3b7)\n| +1 −0 | Fixture: `draft` field |\n| 🟡 |\n[`packages/host/src/rpc/flow.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-fbc66c4e1aeab49be7904cc83350b71986dadff6ca01f9fe104a2d18984f7b6b)\n| +21 −1 | The router maps `draft` and `source` |\n\n</details>\n\n<details><summary>Plumbing: 26 files, +378 −175</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +3 −3 | Repo → Skill, Repo → Flow and Repo → Task |\n| 🟡 |\n[`apps/web/src/api/flow.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-68bf5611873d50a14fefefc7b11bdc23b052a255cae9edf2c97911bf6ae516ce)\n| +1 −0 | The skills query rereads with the catalog |\n| 🟢 |\n[`apps/web/src/components/local-draft-badge.tsx`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-0d0427b7e7bbf840ec68a08d80f679edcf4c4ad96aee5ca098f1e8ac0dcbbe8d)\n| +12 −0 | The badge |\n| 🟡 |\n[`apps/web/src/components/ui/prompt-field.tsx`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-dc117b3e274fceeed405c479ef539481149ef793c3e389c63fbcd6d82311aa3c)\n| +3 −0 | A menu item may carry a badge |\n| 🟡 |\n[`apps/web/src/features/flows/components/flow-row.tsx`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-1837a4e4e4e31e16b4e32e01854fefdba60f0086c5b952a0cfbfa3bb6a5b07ea)\n| +2 −0 | Badge in the list |\n| 🟡 |\n[`apps/web/src/features/new-task/components/prompt-field.tsx`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-20583e70380a04b8e79709abc03acffa94694ee0599af9b9b2460a785c63d4eb)\n| +4 −0 | Badge for a draft flow in the `/` menu |\n| 🟡 |\n[`flow/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-d9d095d7b0d4045687a764f258f919ac307411c92def53429f95014bf09fa7b7)\n| +10 −2 | Local draft, Flow source |\n| 🟡 |\n[`flow/adapters/flow-disk/flow-disk.port.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-18f531d0083667f54e8f4e3e06697c64b99c3771e81664a4b9c770a9f044f118)\n| +6 −0 | `parsed`: parse a file's text |\n| 🟡 |\n[`flow/adapters/flow-disk/fs-flow-disk.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-35976d3c29e246c7d9782811e26485fcbe38963f181fc6ffa86ad0df41959427)\n| +6 −0 | `parsed` |\n| 🟡 |\n[`flow/domain/flow/flow.types.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-8fc3ac19736d7fb6266218c95337641762106a650d5ee6eac7e14d16262d4125)\n| +1 −0 | `draft` |\n| 🟡 |\n[`flow/flow.module.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-a14f997d75041595e56618d0d851348e6dec72eebed4cbbb0229352c5eef0af6)\n| +2 −0 | Provides `FlowFolderReadService` |\n| 🟡 |\n[`flow/queries/get-flow/get-flow.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-343b8b75f0fdd03759a42ff944cc26e709162a6c742386c81412288965943a7c)\n| +15 −0 | `source` |\n| 🟡 |\n[`flow/queries/list-flows/list-flows.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-48c85ff54fbf40b4af7defa4df56b6c6eebea533565cee06cb59c62ba3e5184a)\n| +2 −1 | `draft` |\n| 🟡 |\n[`flow/queries/list-flows/list-flows.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-79d4fa1bf01f65448749389fcac09b2cc096c46abf65851f1e2905a58fd30495)\n| +1 −0 | `draft` |\n| 🟡 |\n[`git/adapters/git/cli-git.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-19d29029ddb680738c6e9e2c28e31ee07495d99b67bb80bbfbbcaa83f67e8959)\n| +89 −165 | Runner moved out; delegates to the tree client |\n| 🟢 |\n[`git/adapters/git/git-executable.client.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-625818d066302561311b9184cc12f2beb5a0bfd07619eefe0c71afb8cb2833f6)\n| +170 −0 | The git runner, moved out of the adapter (max-lines) |\n| 🟡 |\n[`git/git.service.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-237cd5dac0b37a09ea879315908cd3881362ff4bfe82ea80d0299283f75a2bbf)\n| +20 −0 | Passes through `baseRef`, `treeFiles`, `fetch` |\n| 🟡 |\n[`process/adapters/process/node-process.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-0e441cd7e8210906bd21e60207cc9a7640e9dabc257e4a3459cf3de83c49220a)\n| +14 −1 | Writes a run's input to stdin |\n| 🟡 |\n[`process/adapters/process/process.port.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-5335b37192d27f9f4b30ce6aa06e90c44f75cf475f9c27812e4dea639f72820e)\n| +1 −0 | `input` |\n| 🟡 |\n[`process/process.service.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-e3ec333e6482ea1b89d0ae19a6cb1521ff2dce0f58a20c0d4e703d5829954d58)\n| +1 −0 | `input` |\n| 🟡 |\n[`process/services/process-launch/process-launch.types.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-641881dc1a5658c16cf9bf3b30b000476566b4a0c3dce398f454a34003f7e941)\n| +1 −0 | `input` |\n| 🟡 |\n[`repo/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-b8d93e79a05cae1d2145609e85d9e72d8ee87c91f031d0a3620dd10d1b477b16)\n| +5 −1 | Base ref |\n| 🟢 |\n[`repo/domain/repo/repo-base-moved.event.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-eb20a7db6e890fd118a1f0b50fe48442232c678188cc12f681ba508a7782c38b)\n| +3 −0 | The event |\n| 🟡 |\n[`skill/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-2ce9bad1c54a6855ec5638f5ce582420cfcaa92ef799a81eed0a6990da0db9f6)\n| +1 −1 | Project skills at the base ref |\n| 🟡 |\n[`worktree/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-40eb5b69a29e1a96f5900643a070087a3afa9b1541a1b0676b0e1d77f6ac2ac1)\n| +1 −1 | Says base ref |\n| 🟡 |\n[`packages/host/src/rpc/mappers/flow.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/281/files#diff-3879bec52ec2c095931001d5244517c1d06550d63fb29a5ec3c9bdae03e194d9)\n| +4 −0 | `draft`, `source` |\n\n</details>\n\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| Base ref (`repo/GLOSSARY.md`) | — | `RepoService.base({ root })`: the\nref `origin/HEAD` points to and its commit; `baseFiles` reads a folder\nat that commit |\n| `RepoBaseMovedEvent` (`repo/domain/repo/repo-base-moved.event.ts`) | —\n| Published when a fetch Verdikt ran moved the base commit; the flow\ncatalog rereads on it |\n| Project flow (`flow/GLOSSARY.md`) | Read under\n`<root>/.verdikt/flows/` | Read at the repo's base ref, working tree\nwhen there is none |\n| Local draft (`flow/GLOSSARY.md`) | — | A working-tree project flow\nmissing from the base or differing from it; checked against the skills\nof both, launchable |\n| Flow source (`flow/GLOSSARY.md`) | — | `{ kind: \"base\", ref, commit }`\nor `{ kind: \"working-tree\" }` on a project flow's detail |\n| Project skill (`skill/GLOSSARY.md`) | Read under\n`<root>/.claude/skills/` | Read at the base ref, working tree when there\nis none (ADR-0186) |\n\n```mermaid\nflowchart LR\n  A[Start or launch] --> B[git fetch origin]\n  B -->|base moved| C[RepoBaseMovedEvent]\n  D[Ref file changed] --> E[Catalog rereads]\n  C --> E\n  E --> F[Flows at base]\n  E --> G[Working tree]\n  G -->|missing or differs| H[Local draft]\n```\n\n## Glossary\n\n- **Base ref** (`repo/GLOSSARY.md`): The remote branch `origin/HEAD` of\na repo points to, such as `origin/main`, which a task's new worktree\nbranches from and whose commit the project flows and project skills are\nread at (ADR-0186). | Already used in `worktree/GLOSSARY.md`, the\nworktree specs and `defaultBase` as what a new worktree branches from;\nreused rather than \"default branch\", which is now in its `_Avoid_`.\n- **Local draft** (`flow/GLOSSARY.md`): A project flow whose file in the\nrepo's working tree is missing from the base ref or differs from it, so\na task's worktree may not have it (ADR-0186). | New; the issue proposed\n\"local draft\", and `git grep -i 'local draft' origin/main` finds\nnothing.\n- **Flow source** (`flow/GLOSSARY.md`): Where a project flow was read:\nthe base ref and its commit, or the working tree when the repo has no\nbase ref (ADR-0186). | New; `git grep -i 'flow source' origin/main`\nfinds nothing.\n\n## Technical decisions\n\n- **How fresh: the last fetched ref, plus a background `git fetch\norigin` the host runs for every repo as it starts and for a task's repo\nonce its worktree is made, at most once every five minutes per repo**\n(question 1). *Set aside*: the issue's guess, a fetch when New task\nopens: it is a host call on the ⌘N path, which `new-task.spec.ts` and\n`new-task-composer.spec.ts` require to have none, as the organisation\nplugin's fetch is already left to the host. Like the worktree and script\nstart-up work, a repo list that cannot be read at start is logged and\nnever stops the host. Also set aside GitHub's API (token, offline,\nGitHub only) and a timer (network when nobody looks).\n- **Trying a flow before merging: a working-tree flow missing from the\nbase or different is a local draft, listed, badged and launchable, with\na warning in New task** (question 2). *Set aside*: reading the task's\nown worktree, which does not exist before launch.\n- **A draft is compared by its parsed definition, not its text**, so\ncomments or layout alone do not make one. *Set aside*: a byte compare,\nwhich flags reformatting.\n- **A draft offers \"Open in <editor>\", never \"Edit on GitHub\"**, whose\naddress would show the base's file.\n- **No `origin/HEAD`, or git failing: fall back to the working tree, and\nthe page says `working tree`** (question 4). A missing git is not\nlogged; any other failure is logged at warn.\n- **Running steps unchanged** (question 3): each step already starts in\nthe task's worktree and the flow is frozen at launch (ADR-0175); nothing\nelse reads the clone's working tree for a running flow.\n- **Git is reached through `GitPort` → `GitService` → `RepoService`\n(`base`, `baseFiles`, `fetchBase`), not a second\n`FlowDiskPort`/`SkillDiskPort` adapter**: it needs the repo's base,\nwhich only the repo module knows, and the catalog still reads the\nworking tree for drafts. Recorded in ADR-0186, which amends ADR-0164 and\nADR-0047. *Set aside*: a git adapter per disk port, which would\nduplicate base resolution.\n- **Files are read with `git ls-tree` and one `git cat-file --batch`, no\ncheckout**; a symlink is followed when its target is in the same commit.\nThis needed a stdin `input` on a process run (`ProcessPort`), covered by\nthe process contract spec. *Set aside*: `git show` per file (one process\nper file) and a worktree of the base (a copy of the repo for a list).\n- **The base is resolved once per repo per catalog read**\n(`FlowCatalogService.atBaseOf`), and skills and flows are read at that\nsame commit, so they never mix two commits.\n- **The catalog rereads on `RepoBaseMovedEvent` and also watches the\nbase ref's file under `.git/refs/remotes/`**, so a fetch run outside\nVerdikt refreshes it too. The skills query in the web app is invalidated\nwith the catalog.\n- **`GitExecutableClient` was moved out of `cli-git.adapter.ts`** and\nthe tree reading went to `git-tree.client.ts` / `git-tree.mapper.ts`:\nthe adapter would have passed the 500-line cap.\n- **`FlowFolderReadService` is new**: it reads a repo's flows at the\nbase and in the working tree and the skills each sees, so\n`FlowCatalogService` stays under the cap and keeps one job.\n- **ADR numbered 0186**: the next free number after the rebase onto\n`main`.\n- **Every place the change reaches, and how it is covered**:\n- Skill module (`SkillService.list`, `levelOf`, `projectAt`):\n`flow-catalog-base.service.spec.ts` checks steps against the base's\nskills; `SkillService.project` had one caller and is gone.\n- Flow catalog, list and detail queries:\n`flow-catalog-base.service.spec.ts`, `get-flow.query-handler.spec.ts`,\n`flow.router.spec.ts`.\n  - Flow resolution rule: `flow-resolution.domain-service.spec.ts`.\n  - Folder watch: `flow-folder-watch.service.spec.ts`.\n- Git port and both adapters: `git-contract.adapter.spec.ts` runs on\nreal git and the fake.\n  - Process port: `process-contract.adapter.spec.ts`.\n- Repo module: the start-up fetch and its cap in\n`flow-catalog-base.service.spec.ts`.\n- Task module: a launch fetches its repo's base after the worktree is\nmade, `create-task.command-handler.spec.ts`; the worktree still branches\noff `origin/HEAD` as before.\n- sdk contract (`draft`, `source`): additive fields; the server does not\nserve these routes.\n- Web: Flows tab and New task specs; the e2e specs `flows.spec.ts`,\n`new-task.spec.ts` and `new-task-composer.spec.ts`.\n- Worktree module: unchanged, it already branches from `origin/HEAD`;\nonly its glossary says \"base ref\" now.\n- The ⌘N path still makes no host call: `new-task.spec.ts` and\n`new-task-composer.spec.ts`.\n- Glossaries (flow, repo, skill, worktree), `GLOSSARY-MAP.md` and\nADR-0186 updated.\n\n## Left for later\n\n- Opening a base-only flow in the editor opens the working-tree path,\nwhich may not exist:\n`apps/web/src/features/flows/components/flow-heading.tsx`. *Why not\nnow*: what to open (the GitHub file at the commit, or a read-only copy)\nis a product choice.\n- The worktree's base (`defaultBase`: `origin/HEAD`, else `HEAD`) and\nthe catalog's base (`baseRef`: `origin/HEAD`, else the working tree) are\nresolved in two places: `cli-git.adapter.ts`, `git-tree.client.ts`. *Why\nnot now*: merging them reshapes worktree creation, outside this issue.\n- The ref watch reads `.git/refs/remotes/...`; a ref kept only in\n`packed-refs` or reftable is not watched (Verdikt's own fetch still\nannounces `RepoBaseMovedEvent`): `flow-catalog.service.ts`. *Why not\nnow*: moving the watch into the repo module means amending ADR-0186;\nworth its own change.\n- A draft is a flow whose parsed definition differs from the base, so a\nchange in comments or layout alone is not a draft:\n`flow-resolution.domain-service.ts`. *Why not now*: deliberate, the\ndefinition is what runs.\n- Skills that exist only in the working tree are not offered in the `/`\nmenu, though a draft flow may call them: `skill.service.ts`. *Why not\nnow*: the issue reads project skills at the base; offering draft skills\ntoo needs a product call.\n- The draft warning shows in New task only, not in the new-session\ncomposer: `new-task-note.tsx`. *Why not now*: a second screen, a design\ncall.\n- `fetchBase` marks the five-minute cap before the fetch succeeds, so a\nfailed fetch waits five minutes before the next try: `repo.service.ts`.\n*Why not now*: acceptable with the fallback; retry policy is a separate\nchoice.\n- No cache of base reads: every catalog read runs `ls-tree` and\n`cat-file` per repo: `git-tree.client.ts`. *Why not now*: no measured\ncost yet.\n- `FlowDiskPort.parsed` is pure parsing on a disk port:\n`flow-disk.port.ts`. *Why not now*: it keeps YAML parsing in the adapter\nthat already owns it.\n- `GitReadInvocation` lives in `git-uncommitted.client.ts` while two\nother clients import it: `git-executable.client.ts`. *Why not now*: a\nmove of an existing type, no behaviour.\n- When `.claude` itself is a symbolic link in the commit, the pathspec\nfor skills matches nothing: `git-tree.client.ts`. *Why not now*: rare\nlayout, would need resolving the link before `ls-tree`.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] Every hard finding of the code review is fixed, and a review of\nthe fixes found none left.\n- [x] The docs this change makes wrong are updated: flow, repo, skill\nand worktree glossaries, `GLOSSARY-MAP.md`, ADR-0186.\n- [x] The e2e specs of the Flows tab and New task pass.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-12T18:02:29+01:00",
+          "tree_id": "e7fc0c0c8dae19215e74e8b1c5de6df5b893e8f0",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/2a079776765d8b89721410878f28b272a21d623c"
+        },
+        "date": 1797096186650,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20948,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 306113,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 15.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: typing a query: longest long task (max, 0 when none)",
+            "value": 75,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 468.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 531.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 88,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 70,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 451.29999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 10.645667000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3925.4138749999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 329.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 240.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 269.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 39.52904200000012,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 6.238,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.32575000000002774,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 1.3932089999999562,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.497415999999987,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3951250000000073,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 14.905750000000012,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.6757080000000428,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7062080000000037,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.3003330000000233,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 1.1293339999999716,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 8.840250000000026,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.1055840000000217,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 2.5770410000000084,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.6194169999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.7390829999999937,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 6.945834000000048,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.6582080000000019,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.6110840000000053,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 87.92683299999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 115.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 69,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 127,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 336,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 249.59999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 36.60000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 43.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 52.60000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 92,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 186.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.2794199999999918,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 285.658203125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 3.099999999976717,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 3.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 6.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 41.9000000001397,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 344,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 508,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 604.1068740000001,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
