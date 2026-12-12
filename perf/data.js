@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797098530852,
+  "lastUpdate": 1797100283201,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -45562,6 +45562,474 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 454.0256209999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d9100120d6d6b1194c1c0692a7aaf34f10ba7bd0",
+          "message": "feat(document): every task folder file is a document, kept by the server as its settings allow (#290)\n\nCloses #142\n\n## Summary\n\n**Before**: a task lists only the Markdown and HTML files of its folder.\nA screenshot, a PDF or any other file an agent leaves there is shown\nnowhere, and the organisation's server never receives it.\n\n**After**: every file of the task folder is a document. An image or a\nPDF is drawn in the reader, any other file offers **Open** and **Show in\nFinder**. The server keeps the kinds and the size its settings allow (by\ndefault Markdown, HTML, images and PDFs up to 25 MB), and a file it does\nnot keep stays on the device, marked **Not shared**. The admin screen\nthat edits these settings is #103.\n\n## Screenshots\n\n| | Before | After |\n| --- | --- | --- |\n| The files of a task folder |\n![files-before-light](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/files-before-light.png?raw=true)\n|\n![files-after-light](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/files-after-light.png?raw=true)\n|\n| An image | not listed |\n![image-after-light](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/image-after-light.png?raw=true)\n|\n| A PDF | not listed |\n![pdf-after-light](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/pdf-after-light.png?raw=true)\n|\n| Any other file | not listed |\n![other-file-after-light](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/other-file-after-light.png?raw=true)\n|\n| Files the server does not keep | no such state |\n![not-shared-list-after-light](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/not-shared-list-after-light.png?raw=true)\n|\n| The reader of one | no such state |\n![not-shared-reader-after-light](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/not-shared-reader-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| | Before | After |\n| --- | --- | --- |\n| The files of a task folder |\n![files-before-dark](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/files-before-dark.png?raw=true)\n|\n![files-after-dark](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/files-after-dark.png?raw=true)\n|\n| An image | not listed |\n![image-after-dark](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/image-after-dark.png?raw=true)\n|\n| A PDF | not listed |\n![pdf-after-dark](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/pdf-after-dark.png?raw=true)\n|\n| Any other file | not listed |\n![other-file-after-dark](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/other-file-after-dark.png?raw=true)\n|\n| Files the server does not keep | no such state |\n![not-shared-list-after-dark](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/not-shared-list-after-dark.png?raw=true)\n|\n| The reader of one | no such state |\n![not-shared-reader-after-dark](https://github.com/verdikt-sh/verdikt/blob/0de563ec3a6e86e9bc2be473d78e45e2daf22d6e/not-shared-reader-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 22 files, ~1360 lines, top to bottom.** The tests and the\nplumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`server-contract/src/document-path.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-6eebdb380e5e96af131c22cf9b9c5a700814cd96db62180197bce949bb930c81)**\n| +150 −21 | The rule: the kind of a file, what settings keep, what an\napp reads |\n| 🟢 |\n**[`docs/adr/0189-a-document-is-any-file-of-its-task-folder-and-the-server-keeps-the-kinds-its-settings-allow.md`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-d25d69e14c1e078705a19a3cb3129604b3b360a0a8b9cbd67928d9cd599dd228)**\n| +21 −0 | The decision, in full |\n| 🟡 |\n**[`server:documents/…/upload-document.command-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-3b423fe989f13736a0a19e46e78feabd4153bd7486841b48dd9739da6adb4279)**\n| +52 −4 | Refuses a kind or a size not kept |\n| 🟢 |\n**[`server:documents/database/document-settings.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-5aa92b3ab1efb09094027e6dcfcd2397e40ce35ee66896c6d750f55284fea543)**\n| +39 −0 | Reads the settings row, with its defaults |\n| 🟡 |\n**[`server:documents/…/read-document.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-7704ac6f8e5efc9c0c1e4c7aa6930801281a564e688a754f874a519fde923868)**\n| +36 −5 | Serves only the kinds the app names |\n| 🟡 |\n**[`server:rpc/mappers/documents.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-7230581a07e08545275d992a30d051f592d9d023ae2b3e8d922c48b2a2ccee43)**\n| +19 −5 | Content type and safe headers of a read |\n| 🟡 |\n**[`server:sync/…/document-save.mutation.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-94f21e9e1e5398f4036108faed935c20d7e668dcbbec8556051c198965c27075)**\n| +8 −6 | The same refusal for a synced row |\n| 🟡 |\n**[`server:sync/…/pull-changes.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-19ef8588662bf71568f2e4aebce8889f75175b3b692bf351c9ffccc9241bbff2)**\n| +10 −3 | Holds back rows an older app cannot read |\n| 🟡 |\n**[`shareable-document/…/document-scan.service.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-232e5244319fd35c1d54fa590905bfb94328013d860bd90e6bc643d22cf29ba2)**\n| +44 −5 | What a scan sends or refuses, and the rescan |\n| 🟢 |\n**[`shareable-document/…/document-settings.service.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-e38342ec6ddd785ac2c35e79360508b6d71b6c1948401ec90d6e419960e2469d)**\n| +25 −0 | The settings followed, per organisation |\n| 🟡 |\n**[`shareable-document/…/document-outbox.service.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-672e16af7ed29ba72af32a050ba1970318786c08c84bbb7825b7a07756746e0d)**\n| +54 −11 | One outbox per kind, kept rows only |\n| 🟢 |\n**[`shareable-document/…/document-sharing.service.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-e03add0720bc05c30835bef62b8f12924acf1bc8e20c218c19400b59d04c0a00)**\n| +44 −0 | Which files are held back, and why |\n| 🟡 |\n**[`shareable-document/shareable-document.service.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-52e3142c2cfba0cb15fb97952dacfdee0ec121cd2e64f9fb629118f5ac193c5c)**\n| +31 −6 | `follow`, `followMove`, `heldBack` |\n| 🟢 |\n**[`team/…/member-document-reader.service.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-646c773de060b5dfcfe426f4cdb2c2fa6effe6b9dbd59fbdeb5834194b21ad49)**\n| +68 −0 | Reads a colleague's document, text or drawn |\n| 🟡 |\n**[`document/…/file-content.service.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-74344d0dbd6b595452e278885214292d123295db90f47b5ac9251f3ab24983b6)**\n| +74 −1 | Bytes of an image or a PDF, 50 MiB at most |\n| 🟢 |\n**[`db/…/0059-pull-every-document-kind.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-c22847111d04bfdf7adade8fea57118a629313b627072c24c5ae879a940e61ce)**\n| +5 −0 | Pulls every row again after the update |\n| 🟢 |\n**[`web/…/drawn-document.tsx`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-9c029ac18c023907b3716d168091e1abb50f80757ff948249120dbbfe94f095f)**\n| +95 −0 | Chooses the image, PDF or card view |\n| 🟢 |\n**[`web/…/image-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-80ca7bb282a2d686ba0630b85f7926ac8490491fa7baa4c97b3ac2bbe792a9bd)**\n| +118 −0 | Image by blob URL, with zoom |\n| 🟢 |\n**[`web/…/pdf-engine.ts`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-4b92c9f9c592200c9d06b12d62c6853b692b2a6b4aac736a97263623c759ba8b)**\n| +60 −0 | pdf.js, loaded on demand |\n| 🟢 |\n**[`web/…/pdf-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-393076cb400c3efe20124611ca046100b82d5e7d4c2eb8edd9a4d14540e0799e)**\n| +171 −0 | Draws a page when it comes into view |\n| 🟢 |\n**[`web/…/file-card.tsx`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-1676067659611f99cd476ccc9fbbc2a9353e24447bae96fa5f95bcde2d2a4d37)**\n| +53 −0 | Card of any other file |\n| 🟡 |\n**[`web/…/tab-reader.tsx`](https://github.com/verdikt-sh/verdikt/pull/290/files#diff-5b54fad1d9c182f34f7e229a707e6fe885017ed16a2c01d8af1e7d72584011ea)**\n| +70 −50 | The reader picks its view by kind |\n\n<sub>Paths under `packages/core/src/modules/`, unless they start with\n`server:` (`apps/server/`), `web/` (`apps/web/src/`), `desktop/`\n(`apps/desktop/`), another package or `docs/`; `…` skips folders · 🟢\nadded · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 100 files, +3909 −249</summary>\n\n| | File | Lines | What it proves |\n|:-:|-|-:|-|\n\n|🟢|[`desktop/e2e/drawn-files.ts`](/verdikt-sh/verdikt/pull/290/files#diff-e43128f8157e70898303d79efc97c2ecca824e884424f9bfaf81368dafc31124)|+65\n−0|Fixture: an image and a PDF|\n\n|🟢|[`desktop/e2e/reader-image.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-3f6a3cb26a2800d914446b960e4b4ca068b20ae8b5d82dd5d530224bb2ef5c32)|+73\n−0|Draws an image, zooms, opens another file|\n\n|🟢|[`desktop/e2e/reader-pdf.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-cc18eb5f67a4890621eeefb40d49e434eee3f35abdf040d4f5a2fbc6e0af7e5c)|+43\n−0|Draws each page, offline|\n\n|🟡|[`desktop/e2e/reader-screen.ts`](/verdikt-sh/verdikt/pull/290/files#diff-3cf6ad78d8ef3543c7fe42961e3f488071f09a88a69728f0f7e21a1a151ce712)|+4\n−0|Finds a drawn document|\n\n|🟡|[`desktop/e2e/real-server.ts`](/verdikt-sh/verdikt/pull/290/files#diff-34465f747f883a1684060e743ddee1e2fc762f4b3b8275e2082b00bf6bd7698b)|+11\n−0|Sets the kept kinds|\n\n|🟡|[`desktop/e2e/restore-from-server.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-0872165b177b8337aa6fe649a4b3a9e8fdbbef9aba84e26e50b2e29d882c2b43)|+13\n−6|An image and a PDF come back|\n\n|🟡|[`desktop/e2e/server-member-copies.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-ed2fe44c426751540331f419de88852ae07690542c1c1176d55d7b3b920b61e6)|+37\n−1|A colleague's image is there|\n\n|🟡|[`desktop/e2e/solo-export.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-9e9d64d10f155a5f625749580d494aed716ea8562e37d5880cb398f787f637b4)|+18\n−0|An image and a PDF are exported|\n\n|🟡|[`desktop/e2e/sync-upload.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-ca626b72c53f8fae5ed8b39f52d8a6460542ca4de93f4bbc7e4db91203e74908)|+92\n−5|Goes up, or stays Not shared|\n\n|🟡|[`desktop/…/content-security-policy.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-d4bfb1373cfeb8cb3382b40f1dd032e8ac07e0746da46352489ef8f10cda9b1f)|+8\n−0|Blob image and PDF worker allowed|\n\n|🟢|[`server:documents/…/upload-document.command-handler.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-05ee1888feebef1cbe58019e886a73adbb033dbe5dcedb7942884d871a96ead9)|+125\n−0|What is kept, what is refused|\n\n|🟢|[`server:documents/database/document-settings.repository.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-26ac3b318acd0b29a98aa5dcaa36d9ba10bd5aef6abad1156e3b37db9b07999a)|+109\n−0|Defaults and the stored row|\n\n|🟡|[`server:sync/database/sync-row.mapper.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-62bd92cbdddf8c00b6cd45bde354ce5581042d08c32175240e6f7d480107dec8)|+2\n−1|Adapts to the settings|\n\n|🟢|[`server:sync/…/document-save.mutation.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-b8730f5a0126b5c699bc8b8274a5a2afc59ee03cb2c7e788819c94035b28b116)|+81\n−0|Rows kept and refused|\n\n|🟡|[`server:sync/…/mutation.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-1eb3286788c96f9525680fe8e811599e98577d1ada7fda60665890b200a5b1e9)|+2\n−1|Adapts to the settings|\n\n|🟡|[`server:test/documents.e2e.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-710a2f6ec0d2b23e8092bd1a8962c7193fd04e0095bc672c3eba3536a53428a8)|+239\n−1|Upload and read of each kind|\n\n|🟡|[`server:test/sync-fixtures.ts`](/verdikt-sh/verdikt/pull/290/files#diff-8603e08a61b1cf6a01bea57588e602d1686949f73cb983e2b7371be4df7c945b)|+1\n−1|Fixture: bytes|\n\n|🟡|[`server:test/sync-pull.e2e.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-36157cbe23a20d8ba707ed495dced0bb9a2c6d9c765b96550dbc17c43fb26815)|+66\n−0|An older app gets no new kind|\n\n|🟡|[`server:test/sync-push.e2e.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-7977365bb06aece9794e50739cb1e567def158642c867af92edb636d5f43f80d)|+86\n−4|Rows follow the settings|\n\n|🟢|[`web/…/document-thumbnail.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-0028fbccc82c996678deaa9853e8dfe3db724c10ec1ea7e6d6b9940908152ef0)|+32\n−0|Icon per kind|\n\n|🟡|[`web/…/files-view.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-e377e16ee5a5a11d572e6e303f9f3248bf9dde10367165bfc3da53e4a24b6ef5)|+26\n−2|Search, and non-text files|\n\n|🟡|[`web/reader/html-reader.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-84528e7dc8803529ec7c588dcfc49ec9683d21938d2b9a7726c82dc0e7888c2d)|+7\n−7|Renamed zoom store|\n\n|🟢|[`web/…/image-reader.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-238fb8e2c94ab9e078d3407816f73c25de4c84ff5dc89be17c23db534866b5d7)|+84\n−0|Blob URL and zoom|\n\n|🟢|[`web/…/file-card.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-9d4c5cad6d0c95839de591de5e88bf22b6785d15598ca08802c8c99ce64be492)|+100\n−0|Name, size and actions|\n\n|🟡|[`web/…/member-panel.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-102a013fb9d5ea462b7a46dd4626020d54786d706bf8680895de3f14a13c3c01)|+1\n−0|Adapts to the kinds|\n\n|🟢|[`web/…/not-shared-banner.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-cea98047e7c2fb6af6ceb19a048bfaa0f5456a137cb8eb7e8f0925e9b2aa267a)|+91\n−0|When the banner shows|\n\n|🟡|[`web/…/panel-find.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-94079a92f8a9510b787c93a17f93c618fd1a3e4926ff15480b1571fa6e602abf)|+1\n−0|Adapts the fixture|\n\n|🟡|[`web/…/panel.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-b046b2b658a786b997f67b69e6817b5cbbcc1baf4fc8320451220f11e7e8a9d0)|+5\n−1|Adapts to the kinds|\n\n|🟡|[`web/…/tab-comments-source.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-538b072068a75ba608ad677f5d527929452314f448feb13a466548a98768d3a9)|+1\n−0|Adapts the fixture|\n\n|🟡|[`web/…/tab-comments.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-3130e0c66739cc040a1fe609fab9fb272aa8a79307357b4b25ac47c386d8d78c)|+1\n−0|Adapts the fixture|\n\n|🟢|[`web/…/tab-drawn.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-5ccf6a97560df573a4cf097251aa63124865ba4521eb89211e7a84f26bff7f6c)|+330\n−0|Image, PDF and card in a tab|\n\n|🟡|[`web/…/tab-header-comments.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-5424b78596d98b038560f52eb1a3097eb3cefee2991e379baea3250a7626bc42)|+1\n−0|Adapts the fixture|\n\n|🟡|[`web/…/tab-member.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-521917de520aa1c7bd1efa305622b92aa98c1b5919a92c0bc56a53898ac26e8b)|+1\n−0|Adapts the fixture|\n\n|🟢|[`web/…/pdf-reader.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-aa904e1b2417d97b11af13612cee2f9fd3b79557bfe000b3bf3f2e8d57b6c75c)|+130\n−0|Draws in view, says when unreadable|\n\n|🟡|[`web/…/tab-bar.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-ab8ef50c3c72cc99b6415693de140a875d6edb34f701dcde3dda5f75535cfd14)|+37\n−3|Icon by kind|\n\n|🟡|[`web/…/use-open-file.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-eca3096f79171f4720fd52a5dc80983f0dc16d30cea868e79d3d90349c17ec6e)|+3\n−1|Non-text file to the editor|\n\n|🟡|[`web/…/use-reader-links.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-601b34f35ba445c98136bdf566623255f2bdf369281922660827ee61e2b25195)|+23\n−3|An image link opens the reader|\n\n|🟡|[`web/…/file-path.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-7b81c92374d0f541877eda902c42ffdd7c455ff9187ad8ad4d7bff6958f277fa)|+0\n−9|Drops the guessed kind|\n\n|🔴|[`web/…/html-zoom.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-5ed643d1045f22f990356469d12d10ca4fc2f113a5cb67207cfee35170cf9022)|+0\n−76|Renamed|\n\n|🟢|[`web/…/document-zoom.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-f7bd022b0dc44b074972cd09cd08e5a2469905da13df889c4b5809578fdfcc3f)|+76\n−0|Zoom of a document|\n\n|🟡|[`web/task-view/member-task.container.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-15768c1d90e48bda9e12a012079f235cd74e02d754ac69c41d498b9e926ad3fc)|+1\n−0|Adapts the fixture|\n\n|🟢|[`web/task-view/not-shared-badge.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-6419d382c0cd81e021682d570b95eef94103f1145bd282fa028b5a3f74152b64)|+19\n−0|When the badge shows|\n\n|🟡|[`web/task-view/task-view-missing.container.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-adeb939eac96177bbb47b8af8ce713ad4e5797990fd24511f5dcbf251dfe8a6b)|+5\n−1|Adapts the fixture|\n\n|🟡|[`web/task-view/task-view.container.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-84bdd2fbfd2cf556043e0fd52a505c0ca33df035ce043fbc1d1b1e4b80400174)|+2\n−0|Adapts the fixture|\n\n|🟡|[`web/hooks/use-open-path.spec.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-45bbd6820d774cbbcef50ce0c48dd70abe029d038c462e9008c8d4b92c292f4e)|+1\n−0|Adapts to `with`|\n\n|🟡|[`web/lib/format.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-c0752463aa3a1fa7fb9198f73821d39bb968cdcb838fc5d6cadff5b86c537390)|+17\n−0|Sizes in words|\n\n|🟡|[`web/lib/member-document.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-e58d5c1fe753624a66f877edd9d5595d3f1e759fe5d7cc5c4ceea1d1306182c4)|+12\n−3|Keeps the host's kind|\n\n|🟢|[`web/lib/not-shared-text.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-43eb2256d506e028f299ce11547b9360cf5961d849550b2bbfee8a7d2a8d9133)|+37\n−0|Each reason|\n\n|🟡|[`core/…/exception.codes.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-53b95dbadca25b788dee01370ec9a7fc417b180a04fea2628984475470655e93)|+2\n−0|The two codes|\n\n|🟡|[`document/…/delete-document.command-handler.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-2557111a82089d7430e6aaf8a0846e62736ed62f064a66644d82866c33b71244)|+19\n−5|Deletes any kind|\n\n|🟡|[`document/…/document-list.domain-service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-e59f2acaba2eaa8509888b930da437d578cee2f45752f33c60b160ac03f4f5fb)|+40\n−11|Kinds, and hidden files left out|\n\n|🟡|[`document/…/file-kind.domain-service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-b1f54d1f82a256e86700c4ccf6c084c7076e5d283826ac552b6480b54209cc26)|+13\n−1|Images and PDFs are not text|\n\n|🟡|[`document/…/list-documents.query-handler.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-6fe1b2865a7fc98e7c98e5e7bd1e04b0868ec1bd61f0ff8065614e5fa5d8ca75)|+44\n−2|Lists every kind|\n\n|🟢|[`document/…/read-document-bytes.query-handler.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-4a7cd68b0bbad5511c2605005e191691ad301ee652765912b9b604ca31708e92)|+111\n−0|Bytes, type and refusals|\n\n|🟡|[`document/…/read-document.query-handler.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-0ec744d68b47d91ce0b679214ea36e6179b5679df831818e9aad487ebe5a8e36)|+1\n−1|No text for an image|\n\n|🟡|[`document/…/read-worktree-file.query-handler.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-a66c1b6a97dd92f2f5daf48d86417d3313a858888fd9cacedc67c6d0f703241c)|+1\n−1|Renames a case|\n\n|🟡|[`export/export.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-fbea62ea212cbe2f5a5e7d4cc047b887fcc977638dc7bd1eca2cd79e43299bba)|+48\n−1|Byte for byte|\n\n|🟡|[`open-in/…/open-file.command-handler.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-d65b8a31e24f1e49248e9c54f84b76a95432c258cfcc7aab24479e25e36c0474)|+100\n−8|Editor, default app, file manager|\n\n|🟡|[`open-in/open-in.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-0b47c4e6419d725d29eb916e52717ae4183722786a488304f49bd5df222ea7c6)|+1\n−1|Adapts to the new answer|\n\n|🟡|[`server/…/fake-document-shelf.fixture.ts`](/verdikt-sh/verdikt/pull/290/files#diff-b85abd9484bb577952375fd4ba718f5183472ff1ad25dad3db0ac6a937a54895)|+29\n−6|Fake server: refusals|\n\n|🟡|[`server/…/fake-server-api.adapter.ts`](/verdikt-sh/verdikt/pull/290/files#diff-bc8cfda77f83b3e79eed7e9869b447d91debd4e538fe57e54b2da44125b299e4)|+5\n−1|Fake server: kinds|\n\n|🟡|[`server/…/fake-server-api.schema.ts`](/verdikt-sh/verdikt/pull/290/files#diff-11d38b205d2045cc15557a501d7cd315a437e5c7f0b97c481228e462c274c0e9)|+13\n−0|Fake server: settings|\n\n|🟡|[`server/…/http-server-api.adapter.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-9087202ec956d51ed117165b1418d8a9461fac4509301824df998c6ac875237b)|+39\n−0|Takes the announced settings|\n\n|🟡|[`server/…/server-api-contract.adapter.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-f1d033e05451067dd17f4ed396326e84e6a4fefb8150ce74e758142207d27e04)|+3\n−0|Adapts to the settings|\n\n|🟡|[`server/…/server-api-documents-contract.adapter.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-b3f6ce075bba758e34c7d793a9e5836ca354d655d12ebddc44ea8036a8f0435f)|+112\n−8|Same contract, fake and real|\n\n|🟡|[`server/…/server.catalog.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-c2d8e660f8fb4a37ad5ec65c2a32931e0b5344fb8cac56f669c09284f93f16a3)|+54\n−7|Older sessions still read|\n\n|🟡|[`server/server.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-1a02b61309be3b7c3b2481c8c4e271e281bae57921ce65a5db360a1078d41b68)|+2\n−0|Adapts the fixture|\n\n|🟡|[`server/…/session-secret.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-eba0feba481437524542a4ed59a7d8079955162cef1de771a89e382931a11160)|+2\n−1|Adapts the fixture|\n\n|🟢|[`shareable-document/…/document-sharing.query-handler.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-98a95f91884afcc7bb6ea27f35051e675ecceb045674617726db04ab7d9805bc)|+110\n−0|Held back by kind or size|\n\n|🟡|[`shareable-document/…/document-scan.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-8d665b1dd9d28960d29951d754243b739270b47847253ff4466a18dfb65484f6)|+154\n−0|Sends what is kept, rescans|\n\n|🟡|[`sync/…/move-task-to-organisation.command-handler.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-3bcfbfce13adb871a65911de2498280d76e0870d7c0b7d647c6d929b78d7a4db)|+24\n−0|A moved task goes up whole|\n\n|🟡|[`sync/…/sync-announcement.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-e3590361896a4eb3e352ef16804e52bb83a966ecc229d9806c812e13449d1a52)|+3\n−3|Counts every file|\n\n|🟡|[`sync/…/sync-outboxes.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-71132bda46e186187cc568c86e85aa805a581e12b6c75172968e45e4e0d49f38)|+14\n−0|Order of the phases|\n\n|🟡|[`sync/…/sync-restore.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-314ea88e9a09402e3e3d893032c23b96fe91b8a13d67569098fc0350c47309d9)|+26\n−4|Byte for byte|\n\n|🟡|[`sync/…/sync-session.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-66b68c61038b1c469ef7ed75b1f007057881efa5d9b1d91632d52151e25e3b20)|+6\n−1|Adapts to the settings|\n\n|🟡|[`team/…/board-view.domain-service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-3b980e956ec766b4798aa246889faff219a0b6afd8fc541532e2f8bd1eeffa06)|+43\n−0|Kind of each document|\n\n|🟡|[`team/…/get-member-task.query-handler.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-0d4f2061072966631b78ea9c0e28b2170d2973fa549c855da1a3614e21ae68ab)|+2\n−0|Adapts to the kind|\n\n|🟢|[`team/…/read-member-document-bytes.query-handler.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-acf7cc130c20d904cb4e863f3105796223c0abae5944d1947137d2b7859a9d93)|+171\n−0|From the copy or the server|\n\n|🟡|[`team/…/due-member-documents.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-bdeef0fadb9f06e49f16d360fa6564999844427eb30a13ba259b92f98584c9df)|+14\n−0|Copies only small files|\n\n|🟡|[`team/…/member-document-copy.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-d8e29756dccdfb512ca8befac2c000e8c3b9624e7f0dcaa6f585d7a73513c2bd)|+4\n−4|Adapts to the kind|\n\n|🟡|[`team/…/member-document.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-1352ca76ca316f7c01a38ddd4f18c58d4cdeda6db1ecfdab97c64c41e8e9bd30)|+80\n−0|Titles without reading|\n\n|🟡|[`team/…/member-task.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-aa9943cc59c467f1764a1ae9b1f857da95f0db21dce2333ab564fd565864ffd5)|+10\n−3|Titles an image by name|\n\n|🟡|[`worktree/…/worktree-path.domain-service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-a71ff61b3669e169d98982c5ca8224756a44f85f466bfecf73d618e9af25d408)|+0\n−11|Drops the extension filter|\n\n|🟡|[`worktree/worktree.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-c30df2481e222e21e47e4282325fa373c7c5928c885ed86f0a020799bac40686)|+8\n−5|Keeps files by predicate|\n\n|🟡|[`core/…/contract-server-documents.ts`](/verdikt-sh/verdikt/pull/290/files#diff-7218df9b8cb3d6ab0b2de988bbf2f1b6d3b9ad0c85a6d72074840905c80f2b77)|+17\n−0|Contract server: kinds|\n\n|🟡|[`core/…/contract-server.ts`](/verdikt-sh/verdikt/pull/290/files#diff-023b748f6ab2ba4d87aa5158968bf7bf3ce78b2b90bded3c4d2ccda9151edbd5)|+16\n−2|Contract server: settings|\n\n|🟡|[`core/…/organisation-plugin-testing.ts`](/verdikt-sh/verdikt/pull/290/files#diff-5df0172e4ff39516553b20bc0380fc9e5a0ba6593bc7e29d450f540dff48c9e8)|+1\n−0|Adapts the fixture|\n\n|🟡|[`core/…/team-testing.ts`](/verdikt-sh/verdikt/pull/290/files#diff-c49ea9c2e17da6cac1d8025fdc9c6f586c89b0a5af14c04fdcf363654f12356a)|+9\n−3|Fixture: bytes|\n\n|🟡|[`db/…/sqlite.migrations.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-806a881ba26fb69fc78a239ff15e47063ea5913453e6983eb2f899472a9fd773)|+17\n−0|The cursor goes back to 0|\n\n|🟡|[`host/src/document-access.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-1d2ed44cc0dc44675187ab1bf950f2d576cfa9f297b7d1b20c67a5ef2be217ca)|+5\n−1|Adapts to `with`|\n\n|🟡|[`host/…/document.router.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-7701981397bd392ae7cd784b0b97b51c55bff86f7d852e1d2f2f9d9eb8789f6a)|+37\n−0|Bytes as a File|\n\n|🟡|[`host/…/open-in.mapper.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-c11ee5add315750df4b374bcb84dc968bc2d53119e36e67c7bb9cf5ae6084fbf)|+6\n−2|`with`|\n\n|🟡|[`host/…/open-in.router.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-38f7a20ee02d5ef90d86d3d3d861792095858097d3794f156d688360a3365d38)|+7\n−3|`with`|\n\n|🟡|[`host/…/team.router.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-64fd0dfa2bc5cf7c0200405ddbe388eb064c0eff719db14379458a01aab52d6c)|+42\n−2|A colleague's image|\n\n|🟡|[`sdk/src/team.contract.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-32f1ff0f2775484e20455f142213f4312860cbb4c45bb4f34d78750d28788941)|+16\n−2|The new shapes|\n\n|🟡|[`server-contract/test/document-path.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-791f33e27dd182199244942b64c12dbe4a25913ed4b7626ecdce12bc0a4c53c0)|+193\n−4|The rule, case by case|\n\n|🟢|[`server-contract/test/documents-contract.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-e84f6f8be6a4cfdf6988c43ffdb94f2e30064b8f040af25976973d2c7ccd38ef)|+61\n−0|Tolerates a later server|\n\n|🟢|[`core/…/document-kind.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-6d037daf99d5e2a772148e8b049c121914a7204b261e75db6c9a3d57214fd682)|+33\n−0|Same kinds as the contract|\n\n|🟡|[`document/…/check-paths.query-handler.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-0248d726461b30440f39b7a2f83bee4e0a31ebf33963104ba5589bc09f2bea8a)|+2\n−2|The kind of each path|\n\n|🟡|[`shareable-document/…/shareable-content.service.spec.ts`](/verdikt-sh/verdikt/pull/290/files#diff-1d4d82db5d12765e43de54430210f54bf1f2ae835c9990607eae594c54dad914)|+20\n−17|Any kind, right in the folder|\n\n</details>\n\n<details><summary>Plumbing: 143 files, +1528 −337</summary>\n\n| | File | Lines | What changed |\n|:-:|-|-:|-|\n\n|🟡|[`GLOSSARY-MAP.md`](/verdikt-sh/verdikt/pull/290/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)|+3\n−3|What links the changed contexts|\n\n|🟡|[`server:documents/GLOSSARY.md`](/verdikt-sh/verdikt/pull/290/files#diff-8425cde9d2ba9571b387b8ab33d48fd92f4f7d1360810cd2f32b84623d0d4942)|+9\n−1|Document settings, Kept kind|\n\n|🟡|[`server:documents/…/upload-document.command.ts`](/verdikt-sh/verdikt/pull/290/files#diff-b0a688fd5255ebbf46f7a50b4c13a821bd5f7304cc8082e3bd2e223e713b33e0)|+2\n−0|Takes the kind|\n\n|🟡|[`server:documents/database/document.tables.ts`](/verdikt-sh/verdikt/pull/290/files#diff-ec0c87069d19d41c560de662306f1bcbc9eb2b354335f8784fc9db7a179705d0)|+1\n−1|Reads `server_setting`|\n\n|🟡|[`server:documents/documents.module.ts`](/verdikt-sh/verdikt/pull/290/files#diff-4f5707faf9ed3ccfd324a6b2d80d7d7aafa4e455e0a06d8cf9ee458734113ba3)|+4\n−0|Registers the new handlers|\n\n|🟡|[`server:documents/documents.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-ed9d2650dc40ad5f05ebee45a96e21f30f6a70bf349607e269516f106f3e2e40)|+7\n−0|Gives the settings to sync|\n\n|🟡|[`server:documents/…/document.exceptions.ts`](/verdikt-sh/verdikt/pull/290/files#diff-e713332de43de1f41fadf65a5372b574376488ace0c75cf334078a636a0e08fa)|+18\n−0|The two refusals|\n\n|🟢|[`server:documents/…/get-document-settings.query-handler.ts`](/verdikt-sh/verdikt/pull/290/files#diff-cfe6aa84054c47492d74ad697e739c33a3440d3646daa8e12a7bfd39f73ff9f6)|+16\n−0|Answers the settings|\n\n|🟢|[`server:documents/…/get-document-settings.query.ts`](/verdikt-sh/verdikt/pull/290/files#diff-4bf1266cb92dd572f4e711f92838a080a23cf0aacb584e37ee650dd64631ef40)|+5\n−0|The query|\n\n|🟢|[`server:documents/…/get-document-settings.response.dto.ts`](/verdikt-sh/verdikt/pull/290/files#diff-e2fed7c34f8799fe062d3c60d09b63562e4f2e85760d7bd5a266fa83bb1f84b0)|+3\n−0|Its answer|\n\n|🟡|[`server:documents/…/read-document.query.ts`](/verdikt-sh/verdikt/pull/290/files#diff-45ff90e553e5fe237ba35b1cc050676fac5835976d1721b74db5869bca505cf9)|+2\n−0|Takes the kinds|\n\n|🟡|[`server:documents/…/read-document.response.dto.ts`](/verdikt-sh/verdikt/pull/290/files#diff-417c517e7cea89634c8fca14e0b03f52bbafec894eb0807c6fa0cb05dbf797a1)|+3\n−2|Kind and media type|\n\n|🟡|[`server:rpc/mappers/account.mapper.ts`](/verdikt-sh/verdikt/pull/290/files#diff-7514353b4f56ac26ff994c9e24764ba5b91f5f717eb9295c8534f94a523e8f8d)|+9\n−1|Announces the settings|\n\n|🟡|[`server:rpc/mappers/sync.mapper.ts`](/verdikt-sh/verdikt/pull/290/files#diff-5adf888417876980875b7e17f10a62ae11e490dadaf4b2f6bf50cd903beeee78)|+2\n−0|Passes the kinds|\n\n|🟡|[`server:rpc/server.handler.ts`](/verdikt-sh/verdikt/pull/290/files#diff-49f2fb9d3229ca16900585677164ca989a956568a15e9c68e4928ee3d9665de9)|+2\n−3|Body limit at 100 MiB|\n\n|🟡|[`server:rpc/server.router.ts`](/verdikt-sh/verdikt/pull/290/files#diff-dcb036ce91764aa4868cb3d157fb5a0fa76360a7747d94c30c282556c92f9b32)|+2\n−0|Joins settings to `account.me`|\n\n|🟡|[`server:sync/…/push-mutations.command-handler.ts`](/verdikt-sh/verdikt/pull/290/files#diff-6e2bfc5a70c8238b4f0eafb28cfc39838d19db5bc28108adc553431946275430)|+9\n−4|Hands the settings to the mutations|\n\n|🟡|[`server:sync/…/mutation.ts`](/verdikt-sh/verdikt/pull/290/files#diff-82abf7f43a2d5f186a023c1b9e0fe731dabe973d2637d5ec157fc4ee37592c95)|+15\n−13|The registry takes the settings|\n\n|🟡|[`server:sync/…/pull-changes.query.ts`](/verdikt-sh/verdikt/pull/290/files#diff-1b968d5ecff8bdf3854b0870b0cc8b9cf50048575aa085b5e0c5e82e9a26eeb1)|+2\n−0|Takes the kinds|\n\n|🟡|[`server:vitest.config.ts`](/verdikt-sh/verdikt/pull/290/files#diff-70c51e762f9cebcd8c54f32949d3a8826a6de17d5bd593ad4d3db851af35a415)|+1\n−0|A spec needing a database|\n\n|🟡|[`apps/web/package.json`](/verdikt-sh/verdikt/pull/290/files#diff-14b60f636e1a2b0061da57aaf231cb1ed15a5dc0c592425ed82e58fec95d42d8)|+1\n−0|Adds pdf.js|\n\n|🟢|[`web/api/document-sharing.queries.ts`](/verdikt-sh/verdikt/pull/290/files#diff-2ccb892950b81cab16db7ff262d985c64793396f2c5b3607828e7f6069adf073)|+56\n−0|Reads what is held back|\n\n|🟡|[`web/api/document.queries.ts`](/verdikt-sh/verdikt/pull/290/files#diff-8985c4d2781d984eb64f4e467eb34563bd257c713db7bd9c2ae1113552371694)|+14\n−1|Kind from the cached list|\n\n|🟡|[`web/api/member-task.queries.ts`](/verdikt-sh/verdikt/pull/290/files#diff-9527b055ecc3ad718eb11557af58a0999cdc3307a785f0632e062a8b2a7b3e28)|+24\n−1|Kind of a colleague's document|\n\n|🟡|[`web/…/document-thumbnail.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-1e8c70b411ea008b27010c5634faefff43723ba8989aceaec57dae4adb38e01a)|+28\n−0|Icon and sheet per kind|\n\n|🟡|[`web/css-properties.d.ts`](/verdikt-sh/verdikt/pull/290/files#diff-9a69d17a23f93d51a1562961f468d02933b77584e356510b4f17cb280ff71f91)|+1\n−0|Types `--page-ratio`|\n\n|🟢|[`web/…/document-bytes.queries.ts`](/verdikt-sh/verdikt/pull/290/files#diff-c534278185aa86c8a383e56adac6ff2bb7d8a715838ce185acc1d2ff45b4f11a)|+25\n−0|Reads the bytes|\n\n|🟡|[`web/…/delete-document-dialog.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-576491f3e8508aa45eb22cd960351b1d0c80cd3f6c97e1d1de1224072d1f9b5b)|+1\n−1|Focus back on a drawn document|\n\n|🟡|[`web/…/file-row.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-62ef3e72d0d72095f7da855330db5fd1137e158645f66e356dc831bc0ab6da5d)|+1\n−6|Icon by kind|\n\n|🟡|[`web/…/files-view.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-2623dc83c9d2c456402f9b289c89e2ac31badc5e5f25ddda336d020b64c848dd)|+1\n−0|Passes the kind|\n\n|🟡|[`web/reader/html-reader.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-92a7f6a453967a12331ddff4ac7bf066751ca577fdbd1d8bce2c876b93f2bf08)|+10\n−7|Uses the shared zoom|\n\n|🟡|[`web/…/file-not-shown.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-82cf5bf1b2c18e2efa13c93736aeb90a19c5a33e9b61c05967cd32f0fa87121c)|+1\n−0|PDF not read|\n\n|🟡|[`web/…/member-panel.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-541b0b79af60f0448eed43eb92bb463b4caf7970ca2f2e813683ae35dc146860)|+2\n−0|Passes the kinds to the tabs|\n\n|🟢|[`web/…/not-shared-banner.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-30090f0c7df12cce9be0e6128599cee283c8755bdbb6af31800402f4ee302ed4)|+22\n−0|The banner of the reader|\n\n|🟡|[`web/…/panel.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-b1774a6be6831f39096c026b4a63b9020152e0f03f58e6a2913e85f19ab13ca0)|+2\n−0|Passes the kinds to the tabs|\n\n|🟢|[`web/…/tab-reader-states.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-a1a61d6a22dccd706665964983541cf2e7ba35b57eafa519d690b1ac8807d190)|+47\n−0|Split out of `tab-reader.tsx`|\n\n|🟢|[`web/…/loaded-pdf-reader.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-7d21c30b17d45122dc58098e853bdf8dd324109d6bd1a8f4642983fe8f235794)|+13\n−0|Loads the engine, then draws|\n\n|🟡|[`web/…/member-files-popover.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-68f878973c9c1ce6acabccef2f962b41ea9f340c8847399bf029face4463d75e)|+1\n−0|Passes the kind|\n\n|🟡|[`web/…/tab-bar.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-71907151430b2626fa18949cfa29d5609ae6f3d746e1bba40be32be4ad8086bf)|+4\n−0|Icon of a tab by kind|\n\n|🟡|[`web/…/tab.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-6ff38c3f681d1afead9428f3222af79e35d35a5d5ce426eac5d714a7f46a90e9)|+5\n−1|Icon of a tab by kind|\n\n|🟡|[`web/…/use-file-search.ts`](/verdikt-sh/verdikt/pull/290/files#diff-12927e7f9f6f0b62872afb6e2f137ed89f5792b8f3494a306b7a7d35d34f8240)|+13\n−2|A document opens in the reader|\n\n|🟡|[`web/…/use-reader-links.ts`](/verdikt-sh/verdikt/pull/290/files#diff-b5b92aa0036d191fca9d9490668a9d48f818e7f583434abdd1e8445c530ac6ba)|+5\n−1|A link to a document too|\n\n|🟡|[`web/…/file-path.ts`](/verdikt-sh/verdikt/pull/290/files#diff-beaec71302f297e440acb0d5bd9b882847691853726fb85cc854719eba411351)|+4\n−9|No longer guesses the kind|\n\n|🔴|[`web/…/html-zoom.ts`](/verdikt-sh/verdikt/pull/290/files#diff-bba5a1656c55ed9d8152d55d7c58df88d54f0965c6916f47864e1cb59e33c774)|+0\n−70|Renamed|\n\n|🟢|[`web/…/document-zoom.ts`](/verdikt-sh/verdikt/pull/290/files#diff-9f433b075e3cebedbbade3153b16550d2f59d142e81d5fedb715a87676bc44cc)|+73\n−0|Zoom of HTML and images|\n\n|🟡|[`web/task-view/document-card.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-08445598b0884e447e7fe985dfa377639781c53a9e374b7322e5dc902dcca650)|+4\n−0|Shows the badge|\n\n|🟡|[`web/task-view/document-list.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-4df4f24372c420e02a7428136a656d2668d70c00ff1f994c4569f8eaa52046b2)|+4\n−0|Passes the badge|\n\n|🟡|[`web/task-view/document-row.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-8049077547114fb9125539011fedb93191940069d171bc4a8885401fd51fde71)|+4\n−0|Shows the badge|\n\n|🟡|[`web/task-view/member-document-list.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-1ba3a7870647973105e3cd3642db252007efca43deb9ba9025d4e532ccabc62e)|+4\n−1|No badge for a colleague|\n\n|🟢|[`web/task-view/not-shared-badge.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-152b0b19ec7c08c81df7f71f346cd2bd791c7428463d75fe4307e404d394c517)|+9\n−0|The badge|\n\n|🟡|[`web/task-view/task-view.container.tsx`](/verdikt-sh/verdikt/pull/290/files#diff-c22f0979de6593410eaac3dac9d693abcced7fb22ede9f17dff9c5ad951a965d)|+3\n−0|Reads what is held back|\n\n|🟡|[`web/hooks/use-open-path.ts`](/verdikt-sh/verdikt/pull/290/files#diff-bd4e6169653ef183b965357091ee1a5685de0b09a2e6269fed91b13a10f857ab)|+36\n−12|Open in the default app or Finder|\n\n|🟡|[`web/index.css`](/verdikt-sh/verdikt/pull/290/files#diff-70ad657a634ce55957729ff8d1c93f697cc7e3ca2a5cb5fe6b00c90d7d515fcd)|+6\n−0|Colours per kind|\n\n|🟡|[`web/lib/format.ts`](/verdikt-sh/verdikt/pull/290/files#diff-3bd2a3c5fb5c6ee5f8d7cfc9af2bccab2769a05c78f5117d4876d83a778b094b)|+36\n−0|`formatBytes`, through Intl|\n\n|🟡|[`web/lib/member-document.ts`](/verdikt-sh/verdikt/pull/290/files#diff-0ce3b51eff8044334f399c07238e3776e4b7f21a5bf699e9414622613c2f6c0b)|+1\n−5|Kind given by the host|\n\n|🟡|[`web/lib/messages.ts`](/verdikt-sh/verdikt/pull/290/files#diff-0cb1d268e5f0c940ed0caff6c03af5d566c9ebfb1342898ed5577e7fd53c1f3f)|+2\n−0|Two messages|\n\n|🟢|[`web/lib/not-shared-text.ts`](/verdikt-sh/verdikt/pull/290/files#diff-2adc69abd05cb03e8b795539cc66a40b556e8e1300b22079985830fb17903fe0)|+20\n−0|The reason, in words|\n\n|🟡|[`web/lib/reader-messages.ts`](/verdikt-sh/verdikt/pull/290/files#diff-72faaa651319f134e7d7c1761dfac89a936b30aa0ba38afd877898a7e0b639f1)|+5\n−0|PDF not read|\n\n|🟡|[`docs/adr/0100-a-document-goes-up-as-a-synced-row-and-a-blob-named-by-its-hash.md`](/verdikt-sh/verdikt/pull/290/files#diff-7d5460437ece8f44736e79bc473a40b5b275fb316d6c87b1ac85ec5777c22db7)|+2\n−0|Points to ADR-0189|\n\n|🟡|[`docs/adr/0118-every-upload-phase-sends-through-one-outbox-contract.md`](/verdikt-sh/verdikt/pull/290/files#diff-19aca9b31ff5d18d841548b7ef521c8a2e6a4bdfc09d541ea8e7fbbb9c813a61)|+2\n−0|Points to ADR-0189|\n\n|🟡|[`docs/adr/0169-a-tasks-documents-are-the-files-of-its-task-folder-only.md`](/verdikt-sh/verdikt/pull/290/files#diff-5c1bbd74bf2ced62904a555f238dc2756e8c843dca06a7d46dda81e789e4d4ec)|+2\n−0|Points to ADR-0189|\n\n|🟢|[`docs/adr/0188-pdfs-are-drawn-by-pdfjs-in-the-page.md`](/verdikt-sh/verdikt/pull/290/files#diff-6226df0e6352591171cea80a407c8b5974d96d5597c1eadb90f25f982ede08cc)|+17\n−0|PDFs drawn by pdf.js|\n\n|🟡|[`docs/self-hosting.md`](/verdikt-sh/verdikt/pull/290/files#diff-34e4471c8ecccbe2a9aecd0756e00fcbe9fd057fe7a63eb8e84d79aca8798b27)|+2\n−0|Proxy body limit|\n\n|🟡|[`core/…/exception.codes.ts`](/verdikt-sh/verdikt/pull/290/files#diff-2defa542453cf849bf40e3ee4777c98426bb0eb52a36f6e8869cec88023e5bf3)|+4\n−0|Two codes|\n\n|🟡|[`document/GLOSSARY.md`](/verdikt-sh/verdikt/pull/290/files#diff-ff7ccdea499c35047aa35cb31101b57792b56e288c03a7421bd7f4d6c6b45ad1)|+8\n−4|Other file; Document widened|\n\n|🟡|[`document/…/delete-document.command-handler.ts`](/verdikt-sh/verdikt/pull/290/files#diff-d7b2101c843bcaf63e068af280e18e5a1e0ff13f2d89fefe6876d7c209bde407)|+2\n−8|Deletes any kind|\n\n|🟡|[`document/document.module.ts`](/verdikt-sh/verdikt/pull/290/files#diff-54232b63abaf65075f545c0305057b3109e631b710bfee7f09601fd8373ba8a6)|+2\n−0|Registers the query|\n\n|🟡|[`document/document.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-bbbbdbd9864e79dde4a61a931c002ff822a8c0cc45f832681f5315fba35e106f)|+15\n−2|Exposes the drawing rules|\n\n|🟡|[`document/…/document.exceptions.ts`](/verdikt-sh/verdikt/pull/290/files#diff-d5e822be0bceb7a0b6dda923ad5ac8cc3e71ed4267f755638c6aa41bc42920aa)|+8\n−0|Not drawn, too large to show|\n\n|🟡|[`document/…/document.types.ts`](/verdikt-sh/verdikt/pull/290/files#diff-d68b07e768559542a7dc4c8f76c41c5c5fd0a865d6f66c1babb40cb98e8b0262)|+5\n−5|Kind from the contract|\n\n|🟡|[`document/…/document-list.domain-service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-3ebc610e7d17c4445a145b714b457c6f6dcfaf35b63eaed17ed2b5760847c0b7)|+20\n−32|Every file not hidden|\n\n|🟡|[`document/…/file-kind.domain-service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-30216736cda3d473d519ec780a8aadcdb0830ba48a11687a7a22c047978c87cd)|+17\n−6|Images and PDFs are not text|\n\n|🟢|[`document/…/read-document-bytes.query-handler.ts`](/verdikt-sh/verdikt/pull/290/files#diff-44dcfbf48e497783e699828fde57cee42bb0c3d2184e586429a7145f0cc61d67)|+17\n−0|Reads the bytes|\n\n|🟢|[`document/…/read-document-bytes.query.ts`](/verdikt-sh/verdikt/pull/290/files#diff-d600b996ac7f8a0f7c5056b3052f94b44fdc9e4196d266b8e4a4414bd0d260e0)|+13\n−0|The query|\n\n|🟢|[`document/…/read-document-bytes.response.dto.ts`](/verdikt-sh/verdikt/pull/290/files#diff-2131a940edda0913d6113efa94e05a3b413f72ce165b7991404cda448918f301)|+6\n−0|Its answer|\n\n|🟡|[`document/…/document-list.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-1422fe76234be6365ebec61b7a54808ce524248008ec7c459fc0d7a1bd0b4a6a)|+21\n−7|Keeps files by predicate|\n\n|🟡|[`document/…/document-watch.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-2b8eac6fd49c563a649336e4cdba76fb465b35bface46f7f4555f1f76ed12dda)|+1\n−1|Watches by predicate|\n\n|🟡|[`open-in/GLOSSARY.md`](/verdikt-sh/verdikt/pull/290/files#diff-333d9ad5a2077c74ac48c82f121451d72e91bf1e7551de08bd2cb8de0e655d15)|+5\n−1|Default app|\n\n|🟡|[`open-in/…/open-file.command-handler.ts`](/verdikt-sh/verdikt/pull/290/files#diff-8f260bdaf58939bfad999d3bc5a73597e67495af1d496c930eea7c7d81dcae72)|+28\n−3|Editor, default app or file manager|\n\n|🟡|[`open-in/…/open-file.command.ts`](/verdikt-sh/verdikt/pull/290/files#diff-4350e2ecbfa462153884897411a1957a1af8c9d0bb43cb4a5c60f45942e30146)|+3\n−0|`with`|\n\n|🟡|[`open-in/…/open-in.catalog.ts`](/verdikt-sh/verdikt/pull/290/files#diff-2f221a0ced07b821698d6cda3a7252287f53f10851cc911d223e17f56497cbbd)|+8\n−0|The default app|\n\n|🟡|[`open-in/…/open-in-launch.domain-service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-c78c156769e34ea93758ab2d1e7502f4d1f8eb9897065f07c96633202a18632b)|+14\n−1|Its launch plan|\n\n|🟡|[`open-in/open-in.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-8b23556e14dd7dd558de81096766a363498ab9619dd28faf61450af81f8c61b1)|+19\n−4|Opens a file three ways|\n\n|🟡|[`server/…/http-server-api.adapter.ts`](/verdikt-sh/verdikt/pull/290/files#diff-870e1acc8364b922d28ff255d5cfdf054646fe5e03f14b487f95cd84bd3543e9)|+7\n−9|Names the kinds on a pull|\n\n|🟡|[`server/…/http-server-api.constants.ts`](/verdikt-sh/verdikt/pull/290/files#diff-3cccf3cfa3a56396c856cbe46e7dd671961f0760b3726ee9c050a084cd56aac0)|+2\n−0|Maps the refusals|\n\n|🟡|[`server/…/http-server-documents.client.ts`](/verdikt-sh/verdikt/pull/290/files#diff-b4a6c3d31733bc1e3f6833afd5281e6c7dfe51c6d8dcd917626f17ba6bda3fdc)|+18\n−8|Sends the kind, names those it reads|\n\n|🟡|[`server/…/server-api.port.ts`](/verdikt-sh/verdikt/pull/290/files#diff-814b031dc67140e50ec9a00f6521a4d208ff9b177be1b3d4d3d476d9096f917b)|+5\n−1|Upload kind, two refusals|\n\n|🟢|[`server/…/server-identity.mapper.ts`](/verdikt-sh/verdikt/pull/290/files#diff-1414927cb0d9c1c42c95a4480887b79578eefaaf66376b47752b97fca57383fb)|+18\n−0|Split out, reads the settings|\n\n|🟡|[`server/…/server.catalog.ts`](/verdikt-sh/verdikt/pull/290/files#diff-bd21db2ca2c630739d1f08c2203e55274f8efb733498cbc0cf7b2d2624a7abf7)|+46\n−2|Session version 6, with settings|\n\n|🟡|[`server/…/server.types.ts`](/verdikt-sh/verdikt/pull/290/files#diff-bd0a0cef7fafb15ed92c485696fd8b0a0a50e1e8fd8a3b110cbc6ac4512aefb7)|+2\n−0|`documents` on the identity|\n\n|🟡|[`server/…/server-answer.domain-service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-2fa9334c9aa64a07da7af8b3b9611dc74fc7c7e312ce3df603c9fb32c3dc296f)|+2\n−0|The two refusals|\n\n|🟡|[`server/…/server-calls.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-77276d3e65b563af4cb0c7f7b89db0b225e5ca15477035792ebf5bd2a81d83bf)|+2\n−2|Compares settings too|\n\n|🟡|[`shareable-document/GLOSSARY.md`](/verdikt-sh/verdikt/pull/290/files#diff-3da68731d8fca62894b8c1c958b36d4d964719954a5c6a2a56ee2b46aebf76cc)|+11\n−3|Document settings, Held back|\n\n|🟡|[`shareable-document/…/document.types.ts`](/verdikt-sh/verdikt/pull/290/files#diff-ed8faf0c32232f88579b43b679f2cc8cd2a006ce665526dcd3feb0b450773366)|+10\n−1|Phases and `NotShared`|\n\n|🟢|[`shareable-document/…/document-sharing.query-handler.ts`](/verdikt-sh/verdikt/pull/290/files#diff-aabad4fa21528de5455c2b340cb2e0da31d41d933c09ef2734702e07c412d599)|+17\n−0|Answers what is held back|\n\n|🟢|[`shareable-document/…/document-sharing.query.ts`](/verdikt-sh/verdikt/pull/290/files#diff-62bc582127b2f8d5be47777b6d16337e8b757e223ab7b29073ffad559f35e2e6)|+12\n−0|The query|\n\n|🟢|[`shareable-document/…/document-sharing.response.dto.ts`](/verdikt-sh/verdikt/pull/290/files#diff-3dc329f0cb3b904e6a3943be21b26576529e95ad14d95917489323a4135cd1a7)|+5\n−0|Its answer|\n\n|🟡|[`shareable-document/…/document-files.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-17a0e68c66eddeece91fa9d3e562d40f3675dcc84a062104ed5c872c60943c81)|+21\n−0|Forgets refused stamps|\n\n|🟡|[`shareable-document/…/document-source.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-36eb472803f6ff4475caddc03d36ca355d9c8b416a4458aaeea69887644052d5)|+8\n−3|Any kind, with its size|\n\n|🟡|[`shareable-document/…/document-sync-outboxes.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-a04480327778f61f373a63bf066daa9e623f67e8aebca54bb3ddb940cd76175c)|+3\n−0|Six outboxes|\n\n|🟡|[`shareable-document/shareable-document.module.ts`](/verdikt-sh/verdikt/pull/290/files#diff-b995de5c1113b847f2115e28ea3d11ea4b23010b86e6a9aa8290f9bbbf4dadd0)|+6\n−0|Registers the services|\n\n|🟡|[`sync/…/sync-organisation.types.ts`](/verdikt-sh/verdikt/pull/290/files#diff-a0d63f79de7091cf46d1b7eec3bbda86c67841877d256371bca37d975689e47d)|+12\n−1|Three upload phases|\n\n|🟡|[`sync/…/sync-document-carry.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-141ba10c10f62791ebfc0f96fa36ab5c1a221ca1dd60cc2e1320097ae70de780)|+6\n−1|Sends the kind|\n\n|🟡|[`sync/…/sync-engine.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-7ed691d36e885912a9cf87242053a5cc512a51a48973c6b569dd940543bb3fd4)|+1\n−0|Follows the settings each run|\n\n|🟡|[`sync/…/sync-move.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-1d06e8a7dc303dbc4cf2c8ee8f01fa4f9393b1db6c1976518bb30e9d2357b6e1)|+1\n−0|Looks again after a move|\n\n|🟡|[`sync/…/sync-outboxes.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-dd6f43e5a2d20681825e31fe47b5157c4e857282c77e20882c72b68d364d9f21)|+5\n−0|Passes the settings on|\n\n|🟡|[`sync/…/sync-session.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-99aa0f2b6f87b4c5d89daa9abcd9f1729365306879f76e273d5f00fc90a6073d)|+9\n−0|Settings, or the legacy ones|\n\n|🟡|[`team/…/in-memory-board-catalog.adapter.ts`](/verdikt-sh/verdikt/pull/290/files#diff-89b58117efd4f9ed107d97df090e657eab4f57fbe8abb051a6b262f1db282f51)|+2\n−0|Gives the kind|\n\n|🟡|[`team/…/board.types.ts`](/verdikt-sh/verdikt/pull/290/files#diff-1d901b79f49c47bd2a316ea564cfe066b51e2a366b1a261544f713701c7079a3)|+3\n−0|Kind of a member document|\n\n|🟡|[`team/…/board-view.domain-service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-c02d0c22edf2a0287cd5183cebb0512bfceb710d70a13d67ff8dfcbee7a3a3df)|+1\n−0|Passes the kind|\n\n|🟢|[`team/…/read-member-document-bytes.query-handler.ts`](/verdikt-sh/verdikt/pull/290/files#diff-b94c22092ffc86ce77fac625ed7baad5feda8527f060a3c8fc90e2f0d86f33ff)|+19\n−0|Reads the bytes|\n\n|🟢|[`team/…/read-member-document-bytes.query.ts`](/verdikt-sh/verdikt/pull/290/files#diff-24b0dad0ebc9eaf5092092829ce71625b4ab7cd7e5015fe69e1377aa59ea2f8d)|+13\n−0|The query|\n\n|🟢|[`team/…/read-member-document-bytes.response.dto.ts`](/verdikt-sh/verdikt/pull/290/files#diff-7664c82eb3aee05a8042db083dc2ca8a144a6f01acb9257f4d10d04c4a306696)|+3\n−0|Its answer|\n\n|🟡|[`team/…/read-member-document.query-handler.ts`](/verdikt-sh/verdikt/pull/290/files#diff-953dc6ae2efaebee6a14fc1db17ef7cf33e8c04d743385776652237ab9da1240)|+4\n−2|Uses the reader service|\n\n|🟡|[`team/…/stored-board.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-27075f4a6aa47efb64df22d736b73b4aa49bc87212e201e6bd65b9f82c2aee86)|+2\n−0|Gives the kind|\n\n|🟡|[`team/…/due-member-documents.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-6cb8ac48dc40adf0a3146651e7f76ada7bfe2a00462dbfaa6686449a9aa9e179)|+2\n−0|Gives the kind|\n\n|🟡|[`team/…/member-document.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-398f9db9902e8253e2a1ae5c0c77fc56a0f8b30ec13c74c084283dcc1e965c54)|+19\n−22|Title without reading the copy|\n\n|🟡|[`team/team.module.ts`](/verdikt-sh/verdikt/pull/290/files#diff-aecd1758d52d942b8ac861ea12fb10526b39c6a52a1026d79716afeb270f308c)|+4\n−0|Registers the reader|\n\n|🟡|[`worktree/…/worktree-path.domain-service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-f715d09ea5534a7c5ecc921e444faf0ffc74beb7d1286be462ecea926bc71de9)|+1\n−10|Drops the extension filter|\n\n|🟡|[`worktree/…/worktree-documents.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-703ce525d41b618547f0a0e5703b981fd214186f78f57f6e27d433b24468d282)|+2\n−3|Takes a predicate|\n\n|🟡|[`worktree/…/worktree-file.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-c4b2853cb6faeafcab05ae4ed09402fffda8aaedc47bc9cf13ca14fc4f15c60e)|+9\n−7|Takes a predicate|\n\n|🟡|[`db/…/sqlite.migrations.ts`](/verdikt-sh/verdikt/pull/290/files#diff-4116f450940c286ba8fc85e3530c842e670eae5fe62f2668fa63460d3c9c5cf7)|+2\n−0|Registers 0059|\n\n|🟡|[`host/…/document.router.ts`](/verdikt-sh/verdikt/pull/290/files#diff-caf7dec031422456d7fcafe541f3df76ee5268abeefa425d5c41175b6f43e8c2)|+14\n−0|Two procedures|\n\n|🟡|[`host/…/document.mapper.ts`](/verdikt-sh/verdikt/pull/290/files#diff-3e787772cb0c7ae0cd02a4f2e126793760b75c241696824b1e0185c5639ba689)|+47\n−0|Bytes and sharing|\n\n|🟡|[`host/…/open-in.mapper.ts`](/verdikt-sh/verdikt/pull/290/files#diff-1d71b24f94764b70869595cec9cb1c1efaa0f4f4a726b98ceeeb78efec83afe0)|+5\n−1|`with`|\n\n|🟡|[`host/…/team.mapper.ts`](/verdikt-sh/verdikt/pull/290/files#diff-47b6166ce77cf24b9ed89961c3079a24d479e5d01087bba5caf934751ed70077)|+10\n−0|Bytes of a colleague's document|\n\n|🟡|[`host/…/team.router.ts`](/verdikt-sh/verdikt/pull/290/files#diff-5822dae169dabe1ccd9487a05c85aeac1eff572812595ff5210ce02894f16d90)|+8\n−0|One procedure|\n\n|🟡|[`sdk/src/document.contract.ts`](/verdikt-sh/verdikt/pull/290/files#diff-045c8af14a99e72f67715ad081f141ea82378b16a2c2132bae2463115da9d63c)|+36\n−1|`readBytes`, `sharing`, kinds|\n\n|🟡|[`sdk/src/exception-codes.ts`](/verdikt-sh/verdikt/pull/290/files#diff-3e0eef520c8bb6881edda34eb56886447dc4f96c6beb7027368701e0de1f873b)|+2\n−0|Two codes|\n\n|🟡|[`sdk/src/index.ts`](/verdikt-sh/verdikt/pull/290/files#diff-7defdb66d87b1af98d5f3645f0da5fec53479a6f59a38af6fd2c9b619dd5f58c)|+10\n−0|Exports|\n\n|🟡|[`sdk/src/open-in.contract.ts`](/verdikt-sh/verdikt/pull/290/files#diff-494a1a5853bc4ef3f54532e06b8f0d772816a4efcd4c16b6256df71a74c02788)|+4\n−0|`with`|\n\n|🟡|[`sdk/src/team.contract.ts`](/verdikt-sh/verdikt/pull/290/files#diff-ccc102cb7ef95ab6d3c433664a02666517abfe4173e066b830619c883a37140a)|+9\n−1|`readDocumentBytes`, kind|\n\n|🟡|[`server-contract/openapi/server.openapi.json`](/verdikt-sh/verdikt/pull/290/files#diff-8f64cafac50a58035137462104334a6b9a59aadfb31470ea6e7276c9a2b607cc)|+106\n−1|Generated|\n\n|🟡|[`server-contract/src/account.contract.ts`](/verdikt-sh/verdikt/pull/290/files#diff-e42790bae920438a48b037e41c8f8c1db67a0de247f6211394f380b3492e6727)|+2\n−0|Optional settings|\n\n|🟡|[`server-contract/src/documents.contract.ts`](/verdikt-sh/verdikt/pull/290/files#diff-cdafdf5cd6fd953b4cc0aef34fbdd08525595c70b60a2f6a7c4e34e7c286f6d1)|+41\n−5|Optional `kind` and `kinds`|\n\n|🟡|[`server-contract/src/errors.ts`](/verdikt-sh/verdikt/pull/290/files#diff-50ba8ae41b219e3fb95017c759d9bd17676449c2c227a58565cc4c8a696643e1)|+10\n−0|Two refusals|\n\n|🟡|[`server-contract/src/sync.contract.ts`](/verdikt-sh/verdikt/pull/290/files#diff-2ccf5014341fdf4d3acf0dab0e01740e5fb2d2150f3728d5e9175496ef165460)|+5\n−1|Optional `kinds`|\n\n|🟡|[`pnpm-lock.yaml`](/verdikt-sh/verdikt/pull/290/files#diff-32824c984905bb02bc7ffcef96a77addd1f1602cff71a11fbbfdd7f53ee026bb)|+12\n−0|pdf.js|\n\n|🟡|[`pnpm-workspace.yaml`](/verdikt-sh/verdikt/pull/290/files#diff-18ae0a0fab29a7db7aded913fd05f30a2c8f6c104fadae86c9d217091709794c)|+5\n−0|Leaves out a native canvas|\n\n|🟢|[`core/…/document-kind.ts`](/verdikt-sh/verdikt/pull/290/files#diff-7191ba17760149356d45aefc1152508d90fbca55cda05829ad74bc3d800dd3e8)|+25\n−0|The kinds and the settings, for the domains|\n\n|🟡|[`document/…/check-paths.query-handler.ts`](/verdikt-sh/verdikt/pull/290/files#diff-a121352b6585f9d6b979a8f0e7a280d39402142ed0e25406e4b7dee328e927b9)|+7\n−14|Gives the kinds of the paths|\n\n|🟡|[`server/…/server-answer.types.ts`](/verdikt-sh/verdikt/pull/290/files#diff-73b3f90810619e3b2668e3cb7494ce420b53146f42448bf728e4cdcd2f88b36c)|+7\n−2|The two refusals|\n\n|🟡|[`shareable-document/…/shareable-content.service.ts`](/verdikt-sh/verdikt/pull/290/files#diff-d991fb290517d0af39a9e743e49b40c87178c499fcbb71ebd2df654634dee6fb)|+4\n−17|Any kind is shareable|\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Document** (`document`) | a `.md` or `.html` file of the task folder\n| any file of the task folder whose name does not start with a dot |\n| **Document kind** (`document`) | `\"markdown\" \\| \"html\"`, a table of\nits own | `\"markdown\" \\| \"html\" \\| \"image\" \\| \"pdf\" \\| \"other-file\"`,\nfrom `@repo/server-contract/document-path` |\n| **Other file** (`document`) | — | a document of none of the other\nkinds |\n| Refusals to draw (`document.exceptions.ts`) | — |\n`DocumentNotDrawnException`, `DocumentTooLargeToShowException` (over 50\nMiB) |\n| **Default app** (`open-in`) | a file opens in the editor only |\n`defaultAppPlan(path)` |\n| **Document settings** (server `documents`) | Markdown and HTML up to 5\nMiB, fixed | kinds and size read from `server_setting`, 25 MiB by\ndefault, 100 MiB at most |\n| **Kept kind** (server `documents`) | — | a kind the settings list;\nMarkdown and HTML always are |\n| `document.save` (`document-save.mutation.ts`) | refused outside `.md`\n/ `.html` or over 5 MiB | refused outside the document settings; a\ndeletion always passes |\n| Server identity (`server.types.ts`) | no document settings |\n`documents: DocumentSettings \\| null`, null for a server that announces\nnone |\n| **Held back** (`shareable-document`) | — | a file of a shared task the\nsettings do not keep, with its reason (`NotShared`) |\n| Upload phases (`sync-organisation.types.ts`) | displayed, Markdown,\nHTML | and then image, PDF, other file |\n| **Member document** (`team`) | its kind guessed by the page | carries\n`kind`, set by the host |\n\n```mermaid\nflowchart LR\n  F[Task file] --> K{Kind kept?}\n  K -- no --> N[Not shared]\n  K -- yes --> S{Size kept?}\n  S -- no --> N\n  S -- yes --> U[Uploaded]\n  C[Settings change] --> F\n```\n\n## Glossary\n\n- **Other file** (`packages/core/src/modules/document/GLOSSARY.md`): a\ndocument whose extension names none of the other kinds: neither\nMarkdown, HTML, an image nor a PDF.\n- **Default app** (`packages/core/src/modules/open-in/GLOSSARY.md`): the\napp the operating system names for a file's type, the one that opens the\nfile when the user double-clicks it in the file manager.\n- **Document settings** (`apps/server/src/documents/GLOSSARY.md`, and\nthe app's side in\n`packages/core/src/modules/shareable-document/GLOSSARY.md`): the kinds\nof document the server keeps, Markdown and HTML always among them, and\nthe size, at most 100 MiB, it keeps them up to. One concept on both\nsides, so one term.\n- **Kept kind** (`apps/server/src/documents/GLOSSARY.md`): a document\nkind the document settings list.\n- **Held back**\n(`packages/core/src/modules/shareable-document/GLOSSARY.md`): said of a\nfile of a shared task that the document settings do not keep, by its\nkind or its size. The screen says \"Not shared\".\n- **Document** (`packages/core/src/modules/document/GLOSSARY.md`):\nmoved, from the Markdown and HTML files of a task's folder to every file\nthere whose name does not start with a dot.\n\n## Technical decisions\n\nScope and compatibility:\n\n- **The server reads, applies and announces its settings; nothing writes\nthem yet.** *Set aside*: the admin screen, deleting what is already\nstored and measuring storage, which are #103. For #137, only serving\nimages and PDFs with their type is here.\n- **An app of before this change never receives a new kind**:\n`documents.read` and `sync.pull` take an optional `kinds`, and serve\nMarkdown and HTML alone without it. *Set aside* after review: an\nunfiltered pull, which breaks ADR-0007, since 0.7.0 then keeps none of a\ntask's locked copies.\n- **Migration 0059 sets every organisation's cursor back to 0**, so an\nupdated app pulls the rows held back from it, as ADR-0104 and ADR-0145\ndid. *Set aside*: storing the rows skipped for each device.\n- **Tolerant wire shapes**: an unknown kind is ignored, no size bound in\nthe contract; the server forces Markdown and HTML and caps the size when\nit reads its row. *Set aside* after review: a strict enum and `.max`,\nwhich make an app refuse a later server (ADR-0007).\n- **The settings are an optional `organization.documents` of\n`account.me`**, the query `kind` is optional too: both pass the API\ncompatibility check. Without them the old rule holds (Markdown and HTML,\n5 MiB), and nothing is marked Not shared until the settings are known.\n- **`DocumentSettings`, its comparison and the kinds live once in\n`document-path.ts`**, with one `readsChange` for the server and the\ncontract server. *Set aside* after review: a schema-inferred type, which\nmade an import cycle.\n\nKinds and sharing:\n\n- **A kind comes from the extension, in one table of\n`server-contract`**; a hidden file is not a document. *Set aside* after\nreview: a second table in the core, pinned by a spec, since one concept\nhas one implementation. The page no longer guesses.\n- **\"Not shared\" is computed, not stored**, by `document.sharing`. *Set\naside*: a field on the document, which would tie the `document` module\nto sharing (ADR-0122).\n- **A settings change forgets the refused stamps and scans again**; so\ndoes moving a Personal task into an organisation.\n- **One upload phase per kind**, text first (ADR-0118). The outboxes\nfilter by kept kind and size, and deletions always pass.\n- **The announcement counts every file of the task folder**, kept or\nnot.\n- **The server's body limit is 100 MiB on every route**, the ceiling of\nany setting. A self-hosted proxy must allow it: `docs/self-hosting.md`\nsays so.\n- **`server.router` joins the settings to `account.me`.** *Set aside*:\nan import between the accounts and documents modules, which would be a\ncycle.\n\nServing and security:\n\n- **A read is sandboxed, `nosniff` and an attachment**, with the media\ntype only for an image or a PDF, bytes otherwise; these headers are\noptional in the contract.\n- **A Markdown or HTML row whose content is not text is never served**,\nchecked at read. *Set aside*: typing the blob when stored, since a blob\nis shared between rows by its fingerprint.\n- **An SVG is only ever an `<img>` from a blob URL**, never put in the\nDOM.\n\nReading:\n\n- **PDFs are drawn by pdf.js in the page, when a page comes into view,\nwithout a text layer** (ADR-0188). *Set aside*: Chromium's viewer, which\nthe content policy (ADR-0080) and a mobile client rule out. No zoom, and\nno WebAssembly.\n- **`@napi-rs/canvas`, optional in pdf.js and for Node only, is left out\nof the install**, so no unused native binary ships.\n- **Bytes reach the page as a `File` over oRPC** (`document.readBytes`,\n`team.readDocumentBytes`), up to 50 MiB; the size is checked before any\ndownload. The size and the type rule are in one place, and the page does\nnot check again.\n- **`document.readBytes` answers null for a file that is gone**, and\n`DOCUMENT.NOT_DRAWN` for another kind.\n- **The image and PDF readers are named, focusable regions**, not\n`role=\"document\"`, which stays for text.\n- **In the list, the reader's links and the tabs, a document's icon and\ntarget follow its kind**; a worktree file outside the task folder keeps\nthe old behaviour, and still opens in the editor when it is not text.\n- **Another file whose content is text opens in the code reader**,\notherwise as a card. `openIn.openFile` gains `with`, null for the\neditor. A colleague's file has no Open nor Show in Finder: it is in no\nfolder of this device.\n- **The list draws an icon and a sheet per kind, not a real thumbnail.**\n- **Sizes go through one Intl `formatBytes`.** *Set aside* after review:\na hand-written \"25 MB\".\n- **`html-zoom` becomes `document-zoom`**, shared by HTML pages and\nimages (ADR-0083).\n\nColleagues, restore and export:\n\n- **Opening a colleague's task no longer downloads its images, PDFs and\nother files** to title them: they are copied in the background up to 1\nMiB, or when first read.\n- **`MemberDocumentReaderService` is split from\n`MemberDocumentService`**, which had passed the file length limit.\n- **Picking up, restoring and exporting already carried bytes**: only\ntests are added. An export now takes every file of the task folder, up\nto 100 MiB each.\n- **ADR-0100, 0118 and 0169 stay accepted**: ADR-0189 replaces one part\nof each, as `docs/agents/domain.md` asks.\n- **The sync test reopens the app to read \"Synced\"**, because of the\nstale status listed below.\n\n## Left for later\n\n- A kind a later server adds is held back from this release although it\ncould read it as an other file, and each new kind needs a cursor reset:\n`packages/server-contract/src/document-path.ts` (`readsDocument`),\n`pull-changes.query-handler.ts`. *Why not now*: no such kind exists yet.\n- The solo test writes six files that are never read; assert\n`followed(null)` is null instead:\n`document-sharing.query-handler.spec.ts`. *Why not now*: a judgement\ncall on a test.\n- `Change extends { table; row }` restates `ChangedRow`:\n`packages/core/src/test-utils/contract-server-documents.ts`. *Why not\nnow*: a judgement call in a test helper.\n- The default literal copies `DEFAULT_DOCUMENT_SETTINGS`:\n`fake-server-api.schema.ts`. *Why not now*: a judgement call in a fake.\n- The test \"drops a document row that names no document path\" uses a\nhidden file, so its name misleads:\n`packages/server-contract/test/document-path.spec.ts`. *Why not now*:\nnaming only.\n- A blob sent under a non-text kind is stored even if a text row later\npoints to it; it is never served but takes space:\n`apps/server/src/documents/commands/upload-document`. *Why not now*: no\nharm beyond the space.\n- The sync status of the sidebar goes stale when the shown space\nchanges: `packages/core/src/modules/sync` (`sync-status.service.ts`).\n*Why not now*: already so on `main`.\n\n## Checklist\n\n- [x] The push hook passes on this commit.\n- [x] Every hard finding of the code review is fixed, and a review of\nthe fixes found none left.\n- [x] The docs this change makes wrong are updated: glossaries, ADRs,\n`docs/self-hosting.md`.\n- [x] Desktop e2e specs the change reaches pass, apart from four that\nalso fail on `main`: `reader-panel:286`, `file-search:148`,\n`reader-mermaid:453` and `:662`.\n- [ ] Not checked: **Open** on Linux (`xdg-open`) and Windows.\n- [ ] Not checked: the drawing speed of a PDF of more than 200 pages.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-12T19:10:22+01:00",
+          "tree_id": "d24256a3f965f9753fb8ec62c60379b331443056",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/d9100120d6d6b1194c1c0692a7aaf34f10ba7bd0"
+        },
+        "date": 1797100281763,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 21044,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 306553,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 12.600000000034925,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 656.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 287.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 8,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 125,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 596.1000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 16.54529099999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 2742.99025,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 582.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 273.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 287.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 72.60779099999945,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 10.542,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.2213750000000232,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6844169999999963,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.210458000000017,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.37916699999999537,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.317042000000015,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.26029199999999264,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7948749999999905,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.2286670000000015,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8758330000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 4.617125000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9394580000000019,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.5405409999999904,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.3810000000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.9459170000000086,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.234041999999988,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.4707089999999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.29641700000001947,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 49.59170900000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 118.69999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 7,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 137,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 473.0999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 249.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 44.60000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 37.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 37.0999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 50,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 267.89999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.2977199999999984,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 289.751953125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 11.20000000006985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 9.600000000093132,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 3.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 41.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 52,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 256,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 508,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 438.4797749999998,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
