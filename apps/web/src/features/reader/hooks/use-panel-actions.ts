@@ -3,13 +3,12 @@ import { useNavigate } from "@tanstack/react-router";
 import type { ReaderView } from "~/features/reader/lib/reader-document";
 import {
   withAnchor,
-  withFullPage,
   withLines,
   withoutTab,
   withTabMoved,
   withView,
 } from "~/features/reader/lib/tab-moves";
-import type { PanelSearch } from "~/lib/panel-search";
+import { type PanelSearch, withFullPage } from "~/lib/panel-search";
 import { withTab } from "~/lib/task-panels";
 
 export type PanelActions = {

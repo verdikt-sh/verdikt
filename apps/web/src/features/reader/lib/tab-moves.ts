@@ -30,13 +30,6 @@ export function withTabMoved(
   return withTab(reordered, { path: move.path });
 }
 
-export function withFullPage(search: PanelSearch, full: boolean): PanelSearch {
-  return {
-    ...search,
-    full: full && search.doc !== undefined ? true : undefined,
-  };
-}
-
 export function withView(search: PanelSearch, view: ReaderView): PanelSearch {
   return { ...search, dv: view === "source" ? "source" : undefined };
 }

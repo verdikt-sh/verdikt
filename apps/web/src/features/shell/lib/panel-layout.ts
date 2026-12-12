@@ -1,4 +1,4 @@
-import type { PanelBounds } from "~/lib/panel-search";
+import { type PanelBounds, READING_BOUNDS } from "~/lib/panel-search";
 
 export type PanelSide = "sidebar" | "right";
 
@@ -93,6 +93,20 @@ export function fitReading(
   const besideSidebar = fitPanels(intent, { ...space, kept: "sidebar" });
   if (besideSidebar.right > 0 || intent.right.folded) return besideSidebar;
   return fitPanels(intent, { ...space, kept: "right" });
+}
+
+export function readingRoom(sidebar: PanelLayout, width: number): PanelWidths {
+  return fitReading(
+    { sidebar, right: { width, folded: false } },
+    { width, right: READING_BOUNDS },
+  );
+}
+
+export function asksFullPage(reader: {
+  dragged: number;
+  room: number;
+}): boolean {
+  return reader.room > 0 && reader.dragged > reader.room + COLLAPSE_BELOW_MIN;
 }
 
 export function readWidths(

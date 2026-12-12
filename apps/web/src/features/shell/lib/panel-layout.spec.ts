@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  asksFullPage,
   fitPanels,
   fitReading,
   foldedSides,
@@ -8,6 +9,7 @@ import {
   PANEL_BOUNDS,
   type PanelLayout,
   type PanelsLayout,
+  readingRoom,
   readWidths,
   rightPanelMode,
   sameWidths,
@@ -99,7 +101,7 @@ it("bounds and rounds a width to its panel", () => {
   expect(boundWidth(PANEL_BOUNDS.sidebar, 100)).toBe(200);
   expect(boundWidth(PANEL_BOUNDS.sidebar, 312.6)).toBe(313);
   expect(boundWidth(PANEL_BOUNDS.right, 2000)).toBe(520);
-  expect(boundWidth(READING_BOUNDS, 2000)).toBe(900);
+  expect(boundWidth(READING_BOUNDS, 2000)).toBe(2000);
   expect(boundWidth(READING_BOUNDS, 100)).toBe(380);
 });
 
@@ -169,6 +171,38 @@ describe("fitReading", () => {
         readingWindow(1440),
       ),
     ).toEqual({ sidebar: 260, right: 0 });
+  });
+});
+
+describe("readingRoom", () => {
+  const sidebar = { width: 260, folded: false };
+
+  it("goes as far as the main panel's minimum beside the sidebar", () => {
+    expect(readingRoom(sidebar, 1440)).toEqual({ sidebar: 260, right: 740 });
+    expect(readingRoom(sidebar, 2560)).toEqual({ sidebar: 260, right: 1860 });
+  });
+
+  it("takes the room of a folded sidebar", () => {
+    expect(readingRoom({ width: 260, folded: true }, 1440)).toEqual({
+      sidebar: 0,
+      right: 1000,
+    });
+  });
+
+  it("folds the sidebar of a window too narrow for both", () => {
+    expect(readingRoom(sidebar, 1040)).toEqual({ sidebar: 0, right: 600 });
+  });
+});
+
+describe("asksFullPage", () => {
+  it("waits for the drag to pass the room by as much as a panel folds", () => {
+    expect(asksFullPage({ dragged: 740, room: 740 })).toBe(false);
+    expect(asksFullPage({ dragged: 810, room: 740 })).toBe(false);
+    expect(asksFullPage({ dragged: 811, room: 740 })).toBe(true);
+  });
+
+  it("never asks in a window without room for the reader", () => {
+    expect(asksFullPage({ dragged: 700, room: 0 })).toBe(false);
   });
 });
 

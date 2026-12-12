@@ -12,7 +12,7 @@ export type PanelSearch = {
 
 export type PanelKey = keyof PanelSearch;
 
-export type PanelBounds = { defaultWidth: number; min: number; max: number };
+export type PanelBounds = { defaultWidth: number; min: number; max?: number };
 
 export type PanelTab = { path: string; lines?: string };
 
@@ -39,7 +39,6 @@ export type TabPlace = Pick<PanelSearch, (typeof PLACE_KEYS)[number]>;
 export const READING_BOUNDS: PanelBounds = {
   defaultWidth: 620,
   min: 380,
-  max: 900,
 };
 
 const PATH_LIMIT = 1024;
@@ -51,13 +50,21 @@ export const panelSearchMiddlewares = [
 ];
 
 export function boundWidth(bounds: PanelBounds, width: number): number {
-  return Math.round(Math.min(bounds.max, Math.max(bounds.min, width)));
+  const wide = Math.max(bounds.min, width);
+  return Math.round(Math.min(bounds.max ?? wide, wide));
 }
 
 export function cleared(keys: readonly PanelKey[]): PanelSearch {
   const search: PanelSearch = {};
   for (const key of keys) search[key] = undefined;
   return search;
+}
+
+export function withFullPage(search: PanelSearch, full: boolean): PanelSearch {
+  return {
+    ...search,
+    full: full && search.doc !== undefined ? true : undefined,
+  };
 }
 
 function copied<Key extends PanelKey>(

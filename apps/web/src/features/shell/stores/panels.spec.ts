@@ -190,13 +190,18 @@ it("keeps the reading width apart from the list's, and finds it on the next page
   expect(next.current.reading).toBe(812);
 });
 
-it("bounds the reading width and resets it to 620", () => {
+it("keeps any reading width above its minimum and resets it to 620", () => {
   const { result } = panels();
 
   act(() => {
     result.current.actions.readingResized(2000);
   });
-  expect(result.current.reading).toBe(900);
+  expect(result.current.reading).toBe(2000);
+
+  act(() => {
+    result.current.actions.readingResized(100);
+  });
+  expect(result.current.reading).toBe(380);
 
   act(() => {
     result.current.actions.readingReset();
