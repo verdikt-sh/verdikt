@@ -62,7 +62,9 @@ const statusProbe: {
 const LINK_TEXT = "open-the-link";
 const BRACKETED_COMMAND = "bracketed";
 const BRACKETED_PASTE_ON = "\u001B[?2004h";
-const MOUSE_REPORTS_ON = "\u001B[?1049h\u001B[?1000h\u001B[?1006h";
+const MOUSE_COMMAND = "mouse-reports";
+const MOUSE_CLICKS_ON = "\u001B[?1000h\u001B[?1006h";
+const MOUSE_REPORTS_ON = `\u001B[?1049h${MOUSE_CLICKS_ON}`;
 const LINE_DIGITS = 6;
 const YES_LINES_PER_WRITE = 4096;
 const STOPPED_MARKER = "stopped-by-ctrl-c";
@@ -504,6 +506,14 @@ function bracketedCommand(typed: string): boolean {
   return true;
 }
 
+function mouseCommand(typed: string): boolean {
+  if (typed !== MOUSE_COMMAND) {
+    return false;
+  }
+  process.stdout.write(`${MOUSE_CLICKS_ON}mouse:on\r\n`);
+  return true;
+}
+
 function statusCommand(typed: string): boolean {
   const state = STATUS_COMMAND.exec(typed);
   const subagent = STATUS_SUBAGENT_COMMAND.exec(typed);
@@ -608,7 +618,8 @@ function typedLine(line: string): void {
     statusCommand(typed) ||
     writeCommand(typed) ||
     shellCommand(typed) ||
-    bracketedCommand(typed)
+    bracketedCommand(typed) ||
+    mouseCommand(typed)
   ) {
     return;
   }

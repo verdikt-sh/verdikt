@@ -16,8 +16,9 @@ import {
   linkUnderMouse,
   OPENING_MODIFIER,
 } from "./terminal-links.js";
-import { expectTerminalText } from "./terminal-screen.js";
+import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
 
+const MOUSE_REPORT = "[<0;";
 const NOTHING_OPENED_MS = 500;
 const SHOWS_IN_READER = /(⌘|Ctrl)\s*click\s*shows it in the reader/u;
 
@@ -109,6 +110,30 @@ test("shows a path of the worktree the program prints in the reader on a ⌘-cli
     await clickHoveredLink(page, OPENING_MODIFIER);
     await expect.poll(() => fake.calls().length).toBe(1);
     expect(openedFile(fake, 0)).toBe(realpathSync(picture));
+  });
+});
+
+test("keeps the ⌘-click on a path from a program that reports the mouse, and still gives it a plain click", async () => {
+  await withTaskShell(async (page, { worktree }) => {
+    mkdirSync(join(worktree, "src"), { recursive: true });
+    writeFileSync(join(worktree, "src", "a.ts"), "export const a = 1;\n");
+    await page.keyboard.type("mouse-reports");
+    await page.keyboard.press("Enter");
+    await expectTerminalText(page, "mouse:on");
+    await printed(page, "src/a.ts");
+    await hoverLink(page, startOf("src/a.ts"));
+
+    await clickHoveredLink(page, OPENING_MODIFIER);
+
+    await expect(reader(page, "a.ts, source")).toBeVisible();
+    await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+    await page.waitForTimeout(NOTHING_OPENED_MS);
+    await expect(terminalScreen(page)).not.toContainText(MOUSE_REPORT);
+
+    await hoverLink(page, startOf("src/a.ts"));
+    await clickHoveredLink(page);
+
+    await expect(terminalScreen(page)).toContainText(MOUSE_REPORT);
   });
 });
 
