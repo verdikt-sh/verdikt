@@ -145,6 +145,7 @@ async function renderBanners(at = "/") {
       page("/tasks/$taskId"),
       page("/tasks/$taskId/sessions/$sessionId"),
       page("/board/tasks/$taskId"),
+      page("/insights"),
     ]),
     history: createMemoryHistory({ initialEntries: [at] }),
   });
@@ -625,4 +626,74 @@ it("opens a session in the space of its task", async () => {
   await vi.waitFor(() => {
     expect(shownSpace(queryClient)).toBe(NORTHWIND);
   });
+});
+
+const STORAGE_TARGET: NotificationTarget = { kind: "storage", orgId: CONTOSO };
+
+function connectedTo(
+  queryClient: QueryClient,
+  orgIds: readonly string[],
+): void {
+  queryClient.setQueryData(serverQuery().queryKey, {
+    connections: orgIds.map((orgId) => ({ orgId })) as never,
+    shown: NORTHWIND,
+  });
+}
+
+it("opens the storage of the organisation a notification is about, from another one", async () => {
+  const { router, queryClient } = await renderBanners();
+  connectedTo(queryClient, [NORTHWIND, CONTOSO]);
+  arrive(
+    notification({ kind: "storage", title: "Full", target: STORAGE_TARGET }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Open Storage" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe("/insights");
+  });
+  expect(router.state.location.search).toEqual({ tab: "storage" });
+  expect(queryClient.getQueryData(serverQuery().queryKey)?.shown).toBe(CONTOSO);
+});
+
+it("shows no storage banner over the Storage of its organisation", async () => {
+  const { queryClient } = await renderBanners("/insights?tab=storage");
+  connectedTo(queryClient, [NORTHWIND, CONTOSO]);
+
+  arrive(
+    notification({
+      kind: "storage",
+      title: "Northwind full",
+      target: { kind: "storage", orgId: NORTHWIND },
+    }),
+  );
+  arrive(
+    notification({
+      kind: "storage",
+      title: "Contoso full",
+      target: STORAGE_TARGET,
+    }),
+  );
+
+  expect(banner("Contoso full")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("group", { name: "Northwind full" }),
+  ).not.toBeInTheDocument();
+});
+
+it("stays where it is for an organisation that was left", async () => {
+  const { router, queryClient } = await renderBanners();
+  connectedTo(queryClient, [NORTHWIND]);
+  arrive(
+    notification({ kind: "storage", title: "Full", target: STORAGE_TARGET }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Open Storage" }));
+
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByRole("group", { name: "Full" }),
+    ).not.toBeInTheDocument();
+  });
+  expect(router.state.location.pathname).toBe("/");
 });

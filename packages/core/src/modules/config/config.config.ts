@@ -104,6 +104,7 @@ const coreEnvironmentSchema = z.object({
     z.string().startsWith("/").default("/var/lib/verdikt/blobs"),
   ),
   VERDIKT_CONVERSATIONS_MAX_GB: variable(z.coerce.number().min(0).default(20)),
+  VERDIKT_DISK_ALERT: variable(z.enum(["on", "off"]).default("on")),
   VERDIKT_COMPAT_PROTOCOL: variable(z.coerce.number().int().min(0).optional()),
   VERDIKT_COMPAT_MIN_APP_PROTOCOL: variable(
     z.coerce.number().int().min(0).optional(),

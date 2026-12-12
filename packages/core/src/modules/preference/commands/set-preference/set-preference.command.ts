@@ -17,6 +17,7 @@ interface SettableValues {
   notifyReplyFinished: boolean;
   notifyNeedsYou: boolean;
   notifyComments: boolean;
+  notifyStorage: boolean;
   notificationSound: boolean;
   currentOrganisation: string | null;
 }

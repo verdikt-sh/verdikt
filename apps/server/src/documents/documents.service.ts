@@ -28,6 +28,10 @@ export class DocumentsService {
     return this.blobs.has(blobKeyOf(organizationId, hash));
   }
 
+  public eraseBlob({ organizationId, hash }: HeldBlob): Promise<void> {
+    return this.blobs.delete(blobKeyOf(organizationId, hash));
+  }
+
   public ensureBlobStore(): Promise<void> {
     return this.blobs.ensureWritable();
   }

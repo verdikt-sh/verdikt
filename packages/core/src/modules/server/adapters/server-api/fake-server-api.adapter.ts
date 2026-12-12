@@ -3,6 +3,7 @@ import { FakeAccounts } from "@repo/core/modules/server/adapters/server-api/fake
 import { FakeConversationShelf } from "@repo/core/modules/server/adapters/server-api/fake-conversation-shelf.fixture";
 import { FakeDocumentShelf } from "@repo/core/modules/server/adapters/server-api/fake-document-shelf.fixture";
 import { FakeFrictionShelf } from "@repo/core/modules/server/adapters/server-api/fake-friction-shelf.fixture";
+import { FakeInsightsShelf } from "@repo/core/modules/server/adapters/server-api/fake-insights-shelf.fixture";
 import { FakeLoadShelf } from "@repo/core/modules/server/adapters/server-api/fake-load-shelf.fixture";
 import { FakeMemberDirectory } from "@repo/core/modules/server/adapters/server-api/fake-member-directory.fixture";
 import { FakeMutationLedger } from "@repo/core/modules/server/adapters/server-api/fake-mutation-ledger.fixture";
@@ -41,8 +42,6 @@ import type {
   Device,
   DevicesSignedOut,
   ConversationChunkUpload,
-  LoadHoursStored,
-  LoadHourUpload,
   DirectoryMember,
   DocumentContent,
   DocumentUpload,
@@ -91,9 +90,13 @@ export class FakeServerApiAdapter implements ServerApiPort {
     this.ledger.rowsOf(orgId, "document"),
   );
   private readonly conversations = new FakeConversationShelf();
-  private readonly load = new FakeLoadShelf();
   private readonly skillUses = new FakeSkillUseShelf();
   private readonly frictions = new FakeFrictionShelf();
+  public readonly load = new FakeLoadShelf((key) => this.member(key));
+  public readonly insights = new FakeInsightsShelf({
+    actor: (key) => this.actor(key),
+    member: (key) => this.member(key),
+  });
 
   public constructor(private readonly scriptFile: string | null) {}
 
@@ -324,6 +327,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
       value: {
         ...this.ledger.pull(script.organisationId, window),
         directory: this.members.directoryNumber,
+        storage: script.insights.storageNumber,
       },
     }));
   }
@@ -380,13 +384,6 @@ export class FakeServerApiAdapter implements ServerApiPort {
     );
   }
 
-  public async putLoadHours(
-    session: SessionKey,
-    rows: readonly LoadHourUpload[],
-  ): Promise<ServerAnswer<LoadHoursStored>> {
-    return this.asMember(session, () => this.load.put(session.token, rows));
-  }
-
   public async appendSkillUses(
     session: SessionKey,
     uses: readonly SharedSkillUse[],
@@ -415,7 +412,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
     return "failure" in granted ? granted : await answer(granted);
   }
 
-  private async member(
+  protected async member(
     session: SessionKey,
   ): Promise<Granted | Unanswered | typeof UNAUTHORIZED> {
     const script = await this.script();

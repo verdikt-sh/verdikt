@@ -17,6 +17,7 @@ const USE: SkillUse = {
   flowLevel: "project",
   flowRun: "run-1",
   flowStep: 2,
+  flowSteps: 4,
   repo: "verdikt",
   task: "task-1",
   session: "session-1",
@@ -35,6 +36,7 @@ const SHARED = {
   flowLevel: "project",
   flowRun: "run-1",
   flowStep: 2,
+  flowSteps: 4,
   repo: "verdikt",
   task: "task-1",
   session: "session-1",
@@ -63,6 +65,7 @@ describe("SkillUseSharingDomainService", () => {
       flowLevel: null,
       flowRun: null,
       flowStep: null,
+      flowSteps: null,
     } as const;
 
     expect(
@@ -91,6 +94,7 @@ describe("SkillUseSharingDomainService", () => {
       flowLevel: null,
       flowRun: null,
       flowStep: null,
+      flowSteps: null,
     });
   });
 

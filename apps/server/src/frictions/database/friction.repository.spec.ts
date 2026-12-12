@@ -71,4 +71,30 @@ describe("FrictionRepository", () => {
     ).resolves.toBe(2);
     await expect(repository.insertMany([])).resolves.toBe(0);
   });
+
+  it("pages and counts the frictions that match, newest first", async () => {
+    await repository.insertMany([
+      friction({ id: "a", reportedAt: new Date("2026-12-07T10:00:00.000Z") }),
+      friction({ id: "b", reportedAt: new Date("2026-12-07T11:00:00.000Z") }),
+      friction({ id: "c", repoName: "billing" }),
+      friction({ id: "d", orgId: "org-2", repoName: "theirs" }),
+    ]);
+    const filters = {
+      orgId: "org-1",
+      since: new Date("2026-12-07T00:00:00.000Z"),
+      until: null,
+      repoName: "shop",
+      memberId: null,
+      search: "HELPER",
+    };
+
+    await expect(repository.page(filters, 1)).resolves.toMatchObject([
+      { id: "b", repoName: "shop" },
+    ]);
+    await expect(repository.count(filters)).resolves.toBe(2);
+    expect((await repository.repoNames("org-1")).toSorted()).toEqual([
+      "billing",
+      "shop",
+    ]);
+  });
 });

@@ -3,6 +3,7 @@ import type { ShortcutId } from "@repo/sdk/electron-bridge";
 import { type QueryClient, QueryObserver } from "@tanstack/react-query";
 import { type LucideIcon, Plus, SquarePen } from "lucide-react";
 
+import { insightsSource } from "~/features/command-menu/lib/insights-source";
 import {
   archivedSource,
   fixedSource,
@@ -93,7 +94,11 @@ const ONLY_NEW_TASK: readonly CreateRow[] = [NEW_TASK];
 
 const NO_CHOICES: readonly CopyChoice[] = [];
 
-const NO_SPACES: SpaceChoices = { organisations: [], current: null };
+const NO_SPACES: SpaceChoices = {
+  organisations: [],
+  current: null,
+  insightsOf: null,
+};
 
 const createRowsByTask = new WeakMap<Task, readonly CreateRow[]>();
 
@@ -103,6 +108,7 @@ const LISTINGS: readonly Listing[] = [
   listingOf(sessionsSource),
   listingOf(archivedSource),
   listingOf(() => pagesSource),
+  listingOf(insightsSource),
   listingOf(createSource),
   listingOf(actionsSource),
   listingOf(documentSource),

@@ -35,6 +35,7 @@ services:
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       VERDIKT_BLOB_DIR: /var/lib/verdikt/blobs
       VERDIKT_CONVERSATIONS_MAX_GB: ${VERDIKT_CONVERSATIONS_MAX_GB:-20}
+      VERDIKT_DISK_ALERT: ${VERDIKT_DISK_ALERT:-on}
     volumes:
       - blob-data:/var/lib/verdikt/blobs
     ports:

@@ -10,6 +10,7 @@ import type {
   PutDocumentRefusal,
   ReadDocumentRefusal,
   RevokeAccessLinkRefusal,
+  SetStoragePolicyRefusal,
   SignInRefusal,
   SignOutDeviceRefusal,
   SyncTable,
@@ -76,6 +77,13 @@ const FORBIDDEN_STATUS = 403;
 export const FORBIDDEN_REFUSALS: readonly RefusalRule<ForbiddenRefusal>[] = [
   { when: FORBIDDEN_STATUS, reason: "forbidden" },
 ];
+
+export const SET_STORAGE_POLICY_REFUSALS: readonly RefusalRule<SetStoragePolicyRefusal>[] =
+  [
+    { when: "STORAGE.CONFIRMATION_NEEDED", reason: "confirmation-needed" },
+    { when: "STORAGE.POLICY_CHANGED", reason: "policy-changed" },
+    { when: FORBIDDEN_STATUS, reason: "forbidden" },
+  ];
 
 export const MEMBER_REFUSALS: readonly RefusalRule<MemberRefusal>[] = [
   { when: "MEMBER.NOT_FOUND", reason: "member-gone" },

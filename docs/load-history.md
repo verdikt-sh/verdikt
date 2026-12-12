@@ -58,6 +58,23 @@ where member_id = :member_id
 order by hour desc;
 ```
 
+## What the organisation sees
+
+Whether it shares or not, a device tells each organisation it is connected to a yes or a no, and nothing else, with `POST /load/sharing`: at each check of a server that offers the `insights` feature, and when the `loadSharing` preference changes (ADR-0195). The server keeps the last answer of each device in `load_sharing` (`device_id`, `member_id`, `shares`, `updated_at`).
+
+The owners and admins read, in the **Load** tab of the Insights:
+
+| What                                | From                                                                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| who shares, member by member        | _Shares_, _Does not share_ or _Not known yet_, from the answers of their connected devices, and the last hour the server received from them |
+| the load of the tasks and the repos | the `all` rows of the period; the median CPU is that of the hours, each weighed by its minutes, and the peaks are the highest               |
+| the load by Verdikt version         | the repo rows; an hour in which two versions ran counts for both                                                                            |
+| the load by commit                  | the task rows; an hour on two commits counts for both                                                                                       |
+
+A task the organisation's server does not hold is left out, and so is a repo none of its tasks is in: the load of a Personal task never shows.
+
+## Reading the figures
+
 For an end-to-end test, `VERDIKT_TEST_LOAD` holds JSON that overrides the timings of the load module, such as `{"sampleMs":500,"flushMs":2000,"uploadMs":10000}`.
 
 A CPU share is a share of one core, so a task busy on four cores reads 400. A task's `all` row is the sum of its parts at each sample, and a repo's the sum of its tasks, before the median.

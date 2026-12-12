@@ -58,5 +58,6 @@ export function toPulled(pulled: PullChangesResponseDto): Pulled {
     reached: pulled.reached,
     more: pulled.more,
     directory: pulled.directory,
+    storage: pulled.storage,
   };
 }

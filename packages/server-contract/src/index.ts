@@ -4,10 +4,12 @@ import { conversationsContract } from "./conversations.contract.js";
 import { devicesContract } from "./devices.contract.js";
 import { documentsContract } from "./documents.contract.js";
 import { frictionsContract } from "./frictions.contract.js";
+import { insightsContract } from "./insights.contract.js";
 import { linksContract } from "./links.contract.js";
 import { loadContract } from "./load.contract.js";
 import { membersContract } from "./members.contract.js";
 import { skillUsesContract } from "./skill-uses.contract.js";
+import { storageContract } from "./storage.contract.js";
 import { syncContract } from "./sync.contract.js";
 
 export const SERVER_API_PREFIX = "/api/v1";
@@ -24,6 +26,8 @@ export const serverContract = {
   load: loadContract,
   skillUses: skillUsesContract,
   frictions: frictionsContract,
+  insights: insightsContract,
+  storage: storageContract,
 };
 
 export type ServerContract = typeof serverContract;

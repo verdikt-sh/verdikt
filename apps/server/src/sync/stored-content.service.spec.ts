@@ -1,0 +1,629 @@
+import { randomUUIDv7 } from "node:crypto";
+
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { FakeClockAdapter } from "@repo/core/test-utils/fake-adapters";
+import { startPostgres } from "@repo/core/test-utils/postgres.container";
+import { DatabaseMigrator } from "@repo/db/migrator/database-migrator";
+import {
+  POSTGRES_COLUMNS,
+  type PostgresDatabase,
+  type SyncJournalTables,
+  type SyncSeqTables,
+} from "@repo/db/postgres/postgres.database";
+import { postgresMigrations } from "@repo/db/postgres/postgres.migrations";
+import { ColumnConversionPlugin } from "@repo/db/table-columns/table-columns";
+import { DEFAULT_DOCUMENT_SETTINGS } from "@repo/server-contract/document-path";
+import { SYNC_REFUSAL_CODES } from "@repo/server-contract/errors";
+import { SYNC_MUTATION_NAMES } from "@repo/server-contract/sync.contract";
+import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import { Kysely, PostgresDialect, sql } from "kysely";
+import { Client, Pool } from "pg";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
+
+import type { AccountsService } from "~/accounts/accounts.service";
+import { InMemoryBlobStoreAdapter } from "~/documents/adapters/blob-store/in-memory-blob-store.adapter";
+import { DocumentSettingsRepository } from "~/documents/database/document-settings.repository";
+import { DocumentsService } from "~/documents/documents.service";
+import { blobKeyOf } from "~/documents/domain/document/blob-key";
+import type { StorageLimits } from "~/storage/domain/storage-policy";
+import type { StoredKind } from "~/storage/domain/stored-kind";
+import type { StorageService } from "~/storage/storage.service";
+import { PushMutationsCommand } from "~/sync/commands/push-mutations/push-mutations.command";
+import { PushMutationsCommandHandler } from "~/sync/commands/push-mutations/push-mutations.command-handler";
+import { StoredContentRepository } from "~/sync/database/stored-content.repository";
+import { SyncPruneRepository } from "~/sync/database/sync-prune.repository";
+import { type Applied, SyncRepository } from "~/sync/database/sync.repository";
+import { SYNC_CHANNEL } from "~/sync/database/sync.tables";
+import {
+  type Mutation,
+  MutationRegistry,
+} from "~/sync/domain/mutation/mutation";
+import { DocumentBlobsService } from "~/sync/services/document-blobs.service";
+import { StoredContentService } from "~/sync/stored-content.service";
+
+type Database = PostgresDatabase & SyncSeqTables & SyncJournalTables;
+
+const NOW = new Date("2026-12-10T15:42:00.000Z");
+const OLD = new Date("2026-06-01T10:00:00.000Z");
+const RECENT = new Date("2026-12-09T10:00:00.000Z");
+const OURS = "org-1";
+const OTHERS = "org-2";
+const ALEX = "member-alex";
+const TASK = "0198f3a0-0000-7000-8000-000000000001";
+
+const NINETY_DAYS: StorageLimits = {
+  keep: true,
+  maxAgeDays: 90,
+  maxBytes: null,
+};
+const NOTHING: StorageLimits = {
+  keep: false,
+  maxAgeDays: null,
+  maxBytes: null,
+};
+
+let container: StartedPostgreSqlContainer;
+let db: Kysely<Database>;
+let blobs: InMemoryBlobStoreAdapter;
+let sync: SyncRepository;
+let blobsService: DocumentBlobsService;
+let kinds: Map<string, StoredKind>;
+
+const accounts = { organizationId: () => OURS } as AccountsService;
+
+beforeAll(async () => {
+  container = await startPostgres();
+  const plain = new Kysely<Database>({
+    dialect: new PostgresDialect({
+      pool: new Pool({ connectionString: container.getConnectionUri() }),
+    }),
+  });
+  await new DatabaseMigrator(plain, postgresMigrations).migrateToLatest();
+  db = plain.withPlugin(
+    new ColumnConversionPlugin("postgres", POSTGRES_COLUMNS),
+  );
+  await sql`insert into auth_user (id, name, email, email_verified,
+    created_at, updated_at)
+    values (${ALEX}, 'Alex', 'alex@acme.test', true, ${NOW}, ${NOW})`.execute(
+    db,
+  );
+});
+
+beforeEach(async () => {
+  await sql`truncate document, comment, comment_thread, task, sync_counter,
+    sync_client, sync_refused_mutation`.execute(db);
+  blobs = new InMemoryBlobStoreAdapter();
+  sync = new SyncRepository(db);
+  const pruned = new SyncPruneRepository(db);
+  blobsService = new DocumentBlobsService(
+    pruned,
+    new DocumentsService(blobs, new DocumentSettingsRepository(db)),
+    accounts,
+  );
+  kinds = new Map();
+  const storage = {
+    register: (kind: StoredKind) => {
+      kinds.set(kind.name, kind);
+    },
+  } as unknown as StorageService;
+  new StoredContentService(
+    new StoredContentRepository(db),
+    pruned,
+    blobsService,
+    accounts,
+    new ClockService(new FakeClockAdapter(NOW)),
+    storage,
+  ).onModuleInit();
+  await db
+    .insertInto("task")
+    .values({
+      ...synced({ at: OLD }),
+      id: TASK,
+      title: "Fix the cart",
+      repo_name: "shop",
+      repo_remote: null,
+      branch: null,
+      position: 1,
+      archived_at: null,
+      archived_documents: null,
+    })
+    .execute();
+});
+
+afterAll(async () => {
+  await db?.destroy();
+  await container?.stop();
+});
+
+async function prune(
+  kind: "documents" | "comments",
+  limits: StorageLimits,
+): Promise<void> {
+  await kinds.get(kind)?.prune(limits);
+}
+
+function synced({
+  at,
+  orgId = OURS,
+}: {
+  at: Date;
+  orgId?: string | undefined;
+}) {
+  return {
+    id: randomUUIDv7(),
+    org_id: orgId,
+    owner: ALEX,
+    visibility: "organization",
+    created_at: at,
+    updated_at: at,
+    deleted_at: null,
+    sync_seq: "1",
+  } as const;
+}
+
+async function addDocument({
+  hash = randomUUIDv7(),
+  at = OLD,
+  orgId,
+}: { hash?: string; at?: Date; orgId?: string } = {}): Promise<string> {
+  const row = synced({ at, orgId });
+  await db
+    .insertInto("document")
+    .values({
+      ...row,
+      task_id: TASK,
+      path: `docs/${row.id}.md`,
+      content_hash: hash,
+      size: 700,
+    })
+    .execute();
+  await blobs.put({
+    key: blobKeyOf(orgId ?? OURS, hash),
+    bytes: Buffer.from(hash),
+  });
+  return row.id;
+}
+
+async function addThread(
+  comments: { at: Date; deletedAt?: Date }[],
+  orgId?: string,
+): Promise<string> {
+  const row = synced({ at: OLD, orgId });
+  await db
+    .insertInto("comment_thread")
+    .values({
+      ...row,
+      task_id: TASK,
+      path: "docs/plan.md",
+      anchor_json: `{"v":1,"exact":"The private plan"}`,
+      resolved_at: null,
+      resolved_by: null,
+    })
+    .execute();
+  for (const { at, deletedAt = null } of comments) {
+    await db
+      .insertInto("comment")
+      .values({
+        ...synced({ at, orgId }),
+        deleted_at: deletedAt,
+        thread_id: row.id,
+        body: "Why this?",
+      })
+      .execute();
+  }
+  return row.id;
+}
+
+function held(hash: string, orgId = OURS): Promise<boolean> {
+  return blobs.has(blobKeyOf(orgId, hash));
+}
+
+async function living(
+  table: "document" | "comment_thread" | "comment",
+): Promise<string[]> {
+  const rows = await db
+    .selectFrom(table)
+    .select("id")
+    .where("deleted_at", "is", null)
+    .orderBy("id")
+    .execute();
+  return rows.map(({ id }) => id);
+}
+
+function hashOf(letter: string): string {
+  return letter.repeat(64);
+}
+
+function read(name: string, args: Record<string, unknown>): Mutation {
+  const { mutation } = new MutationRegistry(DEFAULT_DOCUMENT_SETTINGS).read(
+    name,
+    {
+      visibility: "organization",
+      createdAt: NOW.toISOString(),
+      updatedAt: NOW.toISOString(),
+      deletedAt: null,
+      ...args,
+    },
+  );
+  if (mutation === null) {
+    throw new Error("the mutation is not one the server reads");
+  }
+  return mutation;
+}
+
+function documentSave(hash: string, id: string = randomUUIDv7()): Mutation {
+  return read(SYNC_MUTATION_NAMES.DOCUMENT_SAVE, {
+    id,
+    taskId: TASK,
+    path: "docs/plan.md",
+    contentHash: hash,
+    size: 64,
+  });
+}
+
+function apply(mutation: Mutation, hasBlob = held): Promise<Applied> {
+  return sync.apply({
+    memberId: ALEX,
+    clientId: randomUUIDv7(),
+    mutationId: 1,
+    at: NOW,
+    organizationId: OURS,
+    mutation,
+    keep: true,
+    hasBlob: (hash) => hasBlob(hash),
+  });
+}
+
+async function openTransaction() {
+  const writing = await db.startTransaction().execute();
+  onTestFinished(async () => {
+    if (!writing.isCommitted) {
+      await writing.rollback().execute();
+    }
+  });
+  return writing;
+}
+
+async function waitForLock(): Promise<void> {
+  await vi.waitFor(async () => {
+    const { rows } =
+      await sql`select pid from pg_locks where not granted`.execute(db);
+    expect(rows).not.toHaveLength(0);
+  });
+}
+
+function gate() {
+  const opened = Promise.withResolvers<void>();
+  const reached = Promise.withResolvers<void>();
+  onTestFinished(() => {
+    opened.resolve();
+  });
+  return {
+    pass: async () => {
+      reached.resolve();
+      await opened.promise;
+    },
+    reached: reached.promise,
+    open: () => {
+      opened.resolve();
+    },
+  };
+}
+
+describe("the content of a deleted document", () => {
+  it("stays while another live document shares it, and goes with the last one", async () => {
+    const hash = hashOf("a");
+    await addDocument({ hash, at: OLD });
+    const kept = await addDocument({ hash, at: RECENT });
+
+    await prune("documents", NINETY_DAYS);
+
+    await expect(living("document")).resolves.toEqual([kept]);
+    await expect(held(hash)).resolves.toBe(true);
+
+    await prune("documents", NOTHING);
+
+    await expect(living("document")).resolves.toEqual([]);
+    await expect(held(hash)).resolves.toBe(false);
+  });
+
+  it("goes at the next prune when an erasure failed", async () => {
+    const hash = hashOf("b");
+    await addDocument({ hash });
+    vi.spyOn(blobs, "delete").mockRejectedValueOnce(new Error("no store"));
+
+    await expect(prune("documents", NINETY_DAYS)).rejects.toThrow("no store");
+    await expect(held(hash)).resolves.toBe(true);
+    await prune("documents", NINETY_DAYS);
+
+    await expect(held(hash)).resolves.toBe(false);
+  });
+
+  it("is asked for again when a device saves a document while it is erased", async () => {
+    const hash = hashOf("c");
+    await addDocument({ hash });
+    const erasing = gate();
+    const erase = blobs.delete.bind(blobs);
+    vi.spyOn(blobs, "delete").mockImplementationOnce(async (key) => {
+      await erasing.pass();
+      await erase(key);
+    });
+
+    const pruning = prune("documents", NINETY_DAYS);
+    await erasing.reached;
+    const saving = apply(documentSave(hash));
+    await waitForLock();
+    erasing.open();
+    await pruning;
+
+    await expect(saving).resolves.toEqual({
+      status: "refused",
+      code: SYNC_REFUSAL_CODES.BLOB_NOT_FOUND,
+    });
+    await blobs.put({ key: blobKeyOf(OURS, hash), bytes: Buffer.from("c") });
+    await expect(apply(documentSave(hash))).resolves.toMatchObject({
+      status: "applied",
+      prunedHash: null,
+    });
+    await prune("documents", NINETY_DAYS);
+    await expect(held(hash)).resolves.toBe(true);
+  });
+
+  it("is kept when a device is saving a document that has it", async () => {
+    const hash = hashOf("d");
+    await addDocument({ hash });
+    const saved = gate();
+
+    const saving = apply(documentSave(hash), async (asked) => {
+      await saved.pass();
+      return held(asked);
+    });
+    await saved.reached;
+    const pruning = prune("documents", NINETY_DAYS);
+    await waitForLock();
+    saved.open();
+
+    await expect(saving).resolves.toMatchObject({ status: "applied" });
+    await pruning;
+    await expect(held(hash)).resolves.toBe(true);
+  });
+
+  it("does not fail the push that sent it, when it cannot be erased", async () => {
+    const hash = hashOf("e");
+    await blobs.put({ key: blobKeyOf(OURS, hash), bytes: Buffer.from("e") });
+    vi.spyOn(blobs, "delete").mockRejectedValueOnce(new Error("no store"));
+    const logger = { warn: vi.fn() };
+    const handler = new PushMutationsCommandHandler(
+      sync,
+      accounts,
+      new ClockService(new FakeClockAdapter(NOW)),
+      new DocumentsService(blobs, new DocumentSettingsRepository(db)),
+      { keeps: () => Promise.resolve(false) } as unknown as StorageService,
+      blobsService,
+      logger,
+    );
+    const { name, args } = documentSave(hash);
+
+    const { results } = await handler.execute(
+      new PushMutationsCommand({
+        memberId: ALEX,
+        clientId: randomUUIDv7(),
+        mutations: [{ id: 1, name, args }],
+      }),
+    );
+
+    expect(results).toEqual([{ id: 1, status: "applied", code: null }]);
+    expect(logger.warn).toHaveBeenCalledOnce();
+    await expect(held(hash)).resolves.toBe(true);
+    await prune("documents", NINETY_DAYS);
+    await expect(held(hash)).resolves.toBe(false);
+  });
+});
+
+describe("the rows of a prune", () => {
+  it("are numbered one by one, and announced once", async () => {
+    await db
+      .insertInto("sync_counter")
+      .values({ org_id: OURS, sync_seq: "40" })
+      .execute();
+    const ids = [await addDocument(), await addDocument(), await addDocument()];
+    const listener = new Client({
+      connectionString: container.getConnectionUri(),
+    });
+    await listener.connect();
+    onTestFinished(() => listener.end());
+    const announced: unknown[] = [];
+    listener.on("notification", ({ payload }) => {
+      announced.push(JSON.parse(payload ?? "null"));
+    });
+    await listener.query(`listen ${SYNC_CHANNEL}`);
+
+    await prune("documents", NINETY_DAYS);
+
+    const rows = await db
+      .selectFrom("document")
+      .selectAll()
+      .orderBy("sync_seq")
+      .execute();
+    expect(rows.map(({ sync_seq }) => Number(sync_seq))).toEqual([41, 42, 43]);
+    expect(rows.map(({ id }) => id).toSorted()).toEqual(ids.toSorted());
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        path: `docs/${row.id}.md`,
+        size: 700,
+        deleted_at: NOW,
+        updated_at: NOW,
+        pruned_through: OLD,
+      });
+    }
+    await listener.query("select 1");
+    expect(announced).toEqual([{ organizationId: OURS, seq: 43 }]);
+  });
+
+  it("carry a later date even when the device's clock was ahead of the server's", async () => {
+    const ahead = new Date("2027-01-01T00:00:00.000Z");
+    await addDocument({ at: ahead });
+
+    await prune("documents", NOTHING);
+
+    await expect(
+      db.selectFrom("document").selectAll().executeTakeFirst(),
+    ).resolves.toMatchObject({
+      pruned_through: ahead,
+      updated_at: new Date("2027-01-01T00:00:00.001Z"),
+    });
+  });
+
+  it("leave no document over the limit, however many there are", async () => {
+    await addDocument();
+    await sql`insert into document select (jsonb_populate_record(
+      document, jsonb_build_object('id', gen_random_uuid()))).*
+      from document, generate_series(1, 1100)`.execute(db);
+    const kept = await addDocument({ at: RECENT });
+
+    await prune("documents", NINETY_DAYS);
+
+    await expect(living("document")).resolves.toEqual([kept]);
+  });
+
+  it("leave no comment over the limit, however many threads there are", async () => {
+    await sql`insert into comment_thread (id, org_id, owner, visibility,
+        created_at, updated_at, sync_seq, task_id, path, anchor_json)
+      select 'thread-' || n, ${OURS}, ${ALEX}, 'organization', ${OLD}, ${OLD},
+        1, ${TASK}, 'docs/plan.md', '{}' from generate_series(1, 250) as n`.execute(
+      db,
+    );
+    await sql`insert into comment (id, org_id, owner, visibility,
+        created_at, updated_at, sync_seq, thread_id, body)
+      select 'comment-' || n, ${OURS}, ${ALEX}, 'organization', ${OLD}, ${OLD},
+        1, 'thread-' || n, 'Why this?' from generate_series(1, 250) as n`.execute(
+      db,
+    );
+
+    await prune("comments", NINETY_DAYS);
+
+    await expect(living("comment_thread")).resolves.toEqual([]);
+    await expect(living("comment")).resolves.toEqual([]);
+  });
+
+  it("are the organization's own", async () => {
+    const hash = hashOf("f");
+    await addDocument();
+    const document = await addDocument({ hash, orgId: OTHERS });
+    await addThread([{ at: OLD }]);
+    const thread = await addThread([{ at: OLD }], OTHERS);
+
+    await prune("documents", NOTHING);
+    await prune("comments", NOTHING);
+
+    await expect(living("document")).resolves.toEqual([document]);
+    await expect(living("comment_thread")).resolves.toEqual([thread]);
+    await expect(held(hash, OTHERS)).resolves.toBe(true);
+  });
+});
+
+describe("a pruned thread", () => {
+  it("is as old as its last comment, and goes whole", async () => {
+    const kept = await addThread([{ at: OLD }, { at: RECENT }]);
+    await addThread([{ at: OLD }, { at: OLD, deletedAt: OLD }]);
+    const keptComments = await db
+      .selectFrom("comment")
+      .select("id")
+      .where("thread_id", "=", kept)
+      .orderBy("id")
+      .execute();
+
+    await prune("comments", NINETY_DAYS);
+
+    await expect(living("comment_thread")).resolves.toEqual([kept]);
+    await expect(living("comment")).resolves.toEqual(
+      keptComments.map(({ id }) => id),
+    );
+  });
+
+  it("leaves nothing that was written in it, and is numbered after its comments", async () => {
+    const id = await addThread([{ at: OLD }, { at: OLD, deletedAt: OLD }]);
+
+    await prune("comments", NINETY_DAYS);
+
+    const thread = await db
+      .selectFrom("comment_thread")
+      .selectAll()
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    const comments = await db.selectFrom("comment").selectAll().execute();
+    expect(thread.anchor_json).not.toContain("private plan");
+    expect(comments.map(({ body }) => body)).toEqual(["", ""]);
+    expect(
+      comments.every((row) => Number(row.sync_seq) < Number(thread.sync_seq)),
+    ).toBe(true);
+  });
+
+  it("goes when its author had deleted it and comments were left under it", async () => {
+    const id = await addThread([{ at: OLD }]);
+    await db
+      .updateTable("comment_thread")
+      .set({ deleted_at: OLD })
+      .where("id", "=", id)
+      .execute();
+
+    await prune("comments", NINETY_DAYS);
+
+    await expect(living("comment")).resolves.toEqual([]);
+  });
+});
+
+describe("what a member writes while a prune waits", () => {
+  it("keeps the document they save", async () => {
+    const id = await addDocument();
+    const writing = await openTransaction();
+    await writing
+      .updateTable("document")
+      .set({ updated_at: RECENT, content_hash: hashOf("9") })
+      .where("id", "=", id)
+      .execute();
+
+    const pruning = prune("documents", NINETY_DAYS);
+    await waitForLock();
+    await writing.commit().execute();
+    await pruning;
+
+    await expect(living("document")).resolves.toEqual([id]);
+  });
+
+  it("keeps the thread they comment", async () => {
+    const id = await addThread([{ at: OLD }]);
+    const writing = await openTransaction();
+    await writing
+      .selectFrom("comment_thread")
+      .select("id")
+      .where("id", "=", id)
+      .forKeyShare()
+      .execute();
+    await writing
+      .insertInto("comment")
+      .values({
+        ...synced({ at: RECENT }),
+        thread_id: id,
+        body: "Still relevant.",
+      })
+      .execute();
+
+    const pruning = prune("comments", NINETY_DAYS);
+    await waitForLock();
+    await writing.commit().execute();
+    await pruning;
+
+    await expect(living("comment_thread")).resolves.toEqual([id]);
+    await expect(living("comment")).resolves.toHaveLength(2);
+  });
+});

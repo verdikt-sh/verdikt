@@ -16,6 +16,7 @@ import {
   ServerOriginTakenException,
   ServerAppTooOldException,
   ServerKeychainUnavailableException,
+  ServerNotAllowedException,
   ServerSessionEndedException,
   ServerSkillUsesRefusedException,
   ServerSignInRefusedException,
@@ -85,6 +86,7 @@ function use(id: string): SharedSkillUse {
     flowLevel: null,
     flowRun: null,
     flowStep: null,
+    flowSteps: null,
     repo: "verdikt",
     task: "task-1",
     session: "session-1",
@@ -1268,6 +1270,52 @@ describe("ServerService", () => {
       ]);
       await expect((await boot()).service.connections()).resolves.toMatchObject(
         [{ orgId: CONTOSO.organisationId }],
+      );
+    });
+  });
+
+  describe("the insights", () => {
+    const ASK = {
+      orgId: ORG,
+      send: (insights, session) => insights.filters(session),
+      refusals: {
+        forbidden: () => new ServerNotAllowedException("not allowed"),
+      },
+    } satisfies Parameters<ServerService["callInsights"]>[0];
+
+    it("asks a server that offers them, as the signed-in member", async () => {
+      await script({ features: ["insights"] });
+      const { service } = await boot();
+      await service.connect(CONNECT_INPUT);
+
+      await expect(service.callInsights(ASK)).rejects.toThrow(
+        ServerNotAllowedException,
+      );
+    });
+
+    it("says a server that does not offer them is too old, until it is upgraded", async () => {
+      const { service, server } = await boot();
+      await service.connect(CONNECT_INPUT);
+      const asked = vi.spyOn(server.insights, "filters");
+
+      await expect(service.callInsights(ASK)).rejects.toThrow(
+        ServerTooOldException,
+      );
+      expect(asked).not.toHaveBeenCalled();
+
+      await script({ features: ["insights"] });
+      await expect(service.callInsights(ASK)).rejects.toThrow(
+        ServerNotAllowedException,
+      );
+    });
+
+    it("says a server it never reached in this launch is unreachable, not too old", async () => {
+      await script({ features: ["insights"] });
+      const { service } = await connectedThenRelaunched();
+      await script({ features: ["insights"], answers: "unreachable" });
+
+      await expect(service.callInsights(ASK)).rejects.toThrow(
+        ServerUnreachableException,
       );
     });
   });

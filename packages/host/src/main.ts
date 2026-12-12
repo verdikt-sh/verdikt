@@ -7,6 +7,7 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { InsightsService } from "@repo/core/modules/insights/insights.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/preference/preference-changed.event";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -254,6 +255,7 @@ async function main({
     documents: app.get(DocumentService),
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),
+    insights: app.get(InsightsService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
   };

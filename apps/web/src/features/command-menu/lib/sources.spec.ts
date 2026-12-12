@@ -97,7 +97,7 @@ function listed(tasks: readonly Task[]): MenuContext {
     recent: [],
     rowContext: ROW_CONTEXT,
     shownDocument: null,
-    spaces: { organisations: [], current: null },
+    spaces: { organisations: [], current: null, insightsOf: null },
   };
 }
 

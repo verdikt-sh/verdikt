@@ -18,6 +18,8 @@ import { QuitConfirmContainer } from "~/features/session-status/quit-confirm.con
 import { SessionStatusContainer } from "~/features/session-status/session-status.container";
 import { OpenFileContainer } from "~/features/shortcuts/open-file.container";
 import { ShortcutsContainer } from "~/features/shortcuts/shortcuts.container";
+import { StorageBannerContainer } from "~/features/storage-alert/storage-banner.container";
+import { StorageStatusContainer } from "~/features/storage-alert/storage-status.container";
 import { SyncStatusContainer } from "~/features/sync/sync-status.container";
 import { StepStartContainer } from "~/features/terminal/step-start.container";
 import { TerminalAttachContainer } from "~/features/terminal/terminal-attach.container";
@@ -63,9 +65,11 @@ function RootLayout() {
         <CommandMenuContainer />
         <ServerCompatibilityContainer />
         <SyncStatusContainer />
+        <StorageStatusContainer />
         <NotificationBannersContainer />
         <TerminalAttachContainer />
         {open && <OpenAppFeeds />}
+        {open && <StorageBannerContainer />}
         <Outlet />
       </BannerSlotProvider>
     </TooltipProvider>

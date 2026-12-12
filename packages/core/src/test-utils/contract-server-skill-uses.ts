@@ -13,8 +13,15 @@ export function skillUsesRouterOf(
   const os = implement(skillUsesContract).$context<StubContext>();
   return {
     append: os.append.handler(async ({ context, input }) => ({
-      stored: valueOf(await api.appendSkillUses(keyOf(context), input.uses))
-        .stored,
+      stored: valueOf(
+        await api.appendSkillUses(
+          keyOf(context),
+          input.uses.map((use) => ({
+            ...use,
+            flowSteps: use.flowSteps ?? null,
+          })),
+        ),
+      ).stored,
     })),
   };
 }

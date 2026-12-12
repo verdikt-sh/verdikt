@@ -15,6 +15,7 @@ export interface ReceivedSkillUse {
   flowLevel: string | null;
   flowRun: string | null;
   flowStep: number | null;
+  flowSteps: number | null;
   repo: string | null;
   task: string;
   session: string;
@@ -58,6 +59,7 @@ export class SkillUseRepository {
           flow_level: use.flowLevel,
           flow_run: use.flowRun,
           flow_step: use.flowStep,
+          flow_steps: use.flowSteps,
           repo: use.repo,
           task_id: use.task,
           session_id: use.session,

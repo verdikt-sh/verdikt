@@ -31,6 +31,7 @@ export class SkillUseSharingDomainService {
       flowLevel: inFlow ? flowLevel : null,
       flowRun: inFlow ? use.flowRun : null,
       flowStep: inFlow ? use.flowStep : null,
+      flowSteps: inFlow ? use.flowSteps : null,
       repo: use.repo,
       task: use.task,
       session: use.session,

@@ -86,6 +86,10 @@ export class AccountsService {
     });
   }
 
+  public async findOrganizationId(): Promise<string | null> {
+    return this.#organizationId ?? (await this.organization.findId());
+  }
+
   public organizationId(): string {
     if (this.#organizationId === null) {
       throw new Error("the organization id is read before startup minted it");
@@ -227,6 +231,10 @@ export class AccountsService {
       serverUrl: this.config.getPublicUrl(),
       deviceId: viewer.sessionId,
     };
+  }
+
+  public directory(): Promise<MemberEntity[]> {
+    return this.members.directory();
   }
 
   public async signedInDevices(deviceIds: string[]): Promise<Set<string>> {

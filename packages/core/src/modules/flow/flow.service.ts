@@ -66,6 +66,7 @@ export interface FlowStepOf {
   level: FlowLevel;
   run: string;
   step: number;
+  steps: number;
   skill: string;
 }
 
@@ -212,6 +213,7 @@ export class FlowService implements OnApplicationBootstrap {
           level: run.ref.level,
           run: run.sessionId,
           step: stepIndex,
+          steps: run.snapshot.steps.length,
           skill: step.skill,
         };
   }

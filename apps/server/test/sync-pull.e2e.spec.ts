@@ -30,7 +30,9 @@ import {
   documentSave,
   commentThreadResolve,
   numbered,
+  setKeep,
   taskSave,
+  uploadDocument,
 } from "./sync-fixtures";
 
 async function startServer(): Promise<{
@@ -115,6 +117,7 @@ describe("the changes an app pulls after a number", () => {
       reached: 0,
       more: false,
       directory: 0,
+      storage: null,
     });
   });
 
@@ -162,6 +165,7 @@ describe("the changes an app pulls after a number", () => {
       reached: before + 4,
       more: false,
       directory: 0,
+      storage: null,
     });
     await expect(owner.sync.pull({ after: pulled.cursor })).resolves.toEqual({
       changes: [],
@@ -169,6 +173,7 @@ describe("the changes an app pulls after a number", () => {
       reached: before + 4,
       more: false,
       directory: 0,
+      storage: null,
     });
   });
 
@@ -324,6 +329,7 @@ describe("the changes an app pulls after a number", () => {
       reached: before + 3,
       more: false,
       directory: 0,
+      storage: null,
     });
   });
 
@@ -375,6 +381,7 @@ describe("the changes an app pulls after a number", () => {
       reached: before + 2,
       more: false,
       directory: 0,
+      storage: null,
     });
     await expect(
       alex.client.sync.pull({ after: before }),
@@ -429,6 +436,7 @@ describe("the changes an app pulls after a number", () => {
         reached: before + 3,
         more: false,
         directory: 0,
+        storage: null,
       },
     );
   });
@@ -442,6 +450,7 @@ describe("the changes an app pulls after a number", () => {
       reached,
       more: false,
       directory: 0,
+      storage: null,
     });
   });
 
@@ -489,6 +498,7 @@ describe("the changes an app pulls after a number", () => {
         reached: before,
         more: false,
         directory: 0,
+        storage: null,
       });
       await expect(owner.sync.pull({ after: pulled.cursor })).resolves.toEqual({
         changes: [
@@ -502,9 +512,46 @@ describe("the changes an app pulls after a number", () => {
         reached: before + 1,
         more: false,
         directory: 0,
+        storage: null,
       });
     } finally {
       await tasks.release();
+    }
+  });
+
+  it("gives a device every row a policy deleted, page after page, to the author and to the other member", async () => {
+    const taskId = randomUUIDv7();
+    const content = `# Plan ${randomUUIDv7()}\n`;
+    await uploadDocument(owner, content);
+    const ids = Array.from({ length: 5 }, () => randomUUIDv7());
+    await push(owner, [
+      taskSave(taskId),
+      ...ids.map((id) => documentSave({ id, taskId, content })),
+    ]);
+    const before = await sync.reached();
+
+    await setKeep(owner, { kind: "documents", keep: false });
+    await vi.waitFor(async () => {
+      await expect(sync.livingOf("document")).resolves.toEqual([]);
+    });
+    await setKeep(owner, { kind: "documents", keep: true });
+
+    for (const client of [owner.sync, alex.client.sync]) {
+      const gone: string[] = [];
+      let page: Pulled = await client.pull({ after: before, limit: 2 });
+      for (;;) {
+        for (const { table, row } of page.changes) {
+          expect(table).toBe("document");
+          expect(row).toMatchObject({ deletedAt: expect.any(String) });
+          gone.push(String(row.id));
+        }
+        if (!page.more) {
+          break;
+        }
+        page = await client.pull({ after: page.cursor, limit: 2 });
+      }
+      expect(gone).toEqual(expect.arrayContaining(ids));
+      expect(new Set(gone).size).toBe(gone.length);
     }
   });
 

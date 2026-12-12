@@ -81,6 +81,7 @@ export class SkillUseService implements IEventHandler<SessionSkillCalledEvent> {
       flowLevel: step?.level ?? null,
       flowRun: step?.run ?? null,
       flowStep: step?.step ?? null,
+      flowSteps: step?.steps ?? null,
       repo: repo?.name ?? null,
       task: called.taskId,
       session: called.sessionId,

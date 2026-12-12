@@ -33,6 +33,7 @@ describe("validateCoreEnvironment", () => {
       VERDIKT_ORGANIZATION_PLUGIN_ORIGIN: "https://github.com",
       VERDIKT_BLOB_DIR: "/var/lib/verdikt/blobs",
       VERDIKT_CONVERSATIONS_MAX_GB: 20,
+      VERDIKT_DISK_ALERT: "on",
     });
   });
 

@@ -12,6 +12,7 @@ export interface SkillUseTable {
   flow_level: string | null;
   flow_run: string | null;
   flow_step: number | null;
+  flow_steps: number | null;
   repo: string | null;
   task_id: string;
   session_id: string;
@@ -33,6 +34,7 @@ export const SKILL_USE_COLUMNS = {
   flow_level: { kind: "text", nullable: true, optional: true },
   flow_run: { kind: "text", nullable: true, optional: true },
   flow_step: { kind: "number", nullable: true, optional: true },
+  flow_steps: { kind: "number", nullable: true, optional: true },
   repo: { kind: "text", nullable: true, optional: true },
   task_id: { kind: "text", nullable: false, optional: false },
   session_id: { kind: "text", nullable: false, optional: false },

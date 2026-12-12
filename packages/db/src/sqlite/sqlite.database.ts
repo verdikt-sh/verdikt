@@ -89,6 +89,10 @@ import {
   type NotifiedCommentCursorTable,
 } from "@repo/db/sqlite/tables/notified-comment-cursor.table";
 import {
+  NOTIFIED_STORAGE_ALERT_COLUMNS,
+  type NotifiedStorageAlertTable,
+} from "@repo/db/sqlite/tables/notified-storage-alert.table";
+import {
   PICKED_UP_TASK_COLUMNS,
   type PickedUpTaskTable,
 } from "@repo/db/sqlite/tables/picked-up-task.table";
@@ -198,6 +202,7 @@ export interface HostTables {
   load_upload: LoadUploadTable;
   skill_use_upload: SkillUseUploadTable;
   friction_upload: FrictionUploadTable;
+  notified_storage_alert: NotifiedStorageAlertTable;
 }
 
 export type SqliteDatabase = SyncedDatabase & HostTables;
@@ -243,4 +248,5 @@ export const SQLITE_COLUMNS = {
   load_upload: LOAD_UPLOAD_COLUMNS,
   skill_use_upload: SKILL_USE_UPLOAD_COLUMNS,
   friction_upload: FRICTION_UPLOAD_COLUMNS,
+  notified_storage_alert: NOTIFIED_STORAGE_ALERT_COLUMNS,
 } as const satisfies DatabaseColumns<SqliteDatabase>;

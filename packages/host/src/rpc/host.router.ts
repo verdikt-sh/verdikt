@@ -3,6 +3,7 @@ import { implement } from "@orpc/server";
 import type { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import type { DocumentService } from "@repo/core/modules/document/document.service";
 import type { FlowService } from "@repo/core/modules/flow/flow.service";
+import type { InsightsService } from "@repo/core/modules/insights/insights.service";
 import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
@@ -10,6 +11,7 @@ import type { TeamService } from "@repo/core/modules/team/team.service";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
 import { flowRouter } from "@repo/host/rpc/flow.router";
+import { insightsRouter } from "@repo/host/rpc/insights.router";
 import {
   toClaudeCode,
   toClaudeModels,
@@ -146,6 +148,7 @@ export type HostContext = {
   documents: DocumentService;
   archives: ArchiveService;
   sync: SyncService;
+  insights: InsightsService;
   team: TeamService;
   flows: FlowService;
 };
@@ -462,6 +465,7 @@ export const hostRouter = os.router({
     ),
   },
   export: exportRouter,
+  insights: insightsRouter,
   flow: flowRouter,
   organisationPlugin: organisationPluginRouter,
   team: teamRouter,

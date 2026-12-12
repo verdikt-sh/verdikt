@@ -1,0 +1,194 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { type RawBuilder, sql } from "kysely";
+
+import {
+  CONVERSATIONS_DB,
+  type ConversationsDb,
+} from "~/conversations/database/conversations.tables";
+import {
+  leaving,
+  type RowPrune,
+  type StoredSize,
+} from "~/storage/storage.service";
+
+export interface ConversationPrune extends RowPrune {
+  organizationId: string;
+  newestCopyId: string | null;
+}
+
+export interface CopyTrim {
+  copyId: string;
+  prune: ConversationPrune;
+  budget: number | null;
+}
+
+export interface TrimmedChunk {
+  seq: number;
+  hash: string;
+  size: number;
+}
+
+interface LeavingChunk {
+  copy_id: string;
+  seq: number;
+  hash: string;
+  size: number | string;
+}
+
+function leavingChunks(
+  { organizationId, newestCopyId, ...prune }: ConversationPrune,
+  copyId: string | null,
+): RawBuilder<LeavingChunk> {
+  const scope = copyId === null ? sql`true` : sql`chunk.copy_id = ${copyId}`;
+  return sql`
+    select copy_id, seq, hash, size from (
+      select
+        chunk.copy_id,
+        chunk.seq,
+        chunk.hash,
+        chunk.stored_size as size,
+        copy.updated_at as dated,
+        copy.newer_copies + sum(chunk.stored_size) over (
+          partition by chunk.copy_id order by chunk.seq desc
+          rows unbounded preceding
+        ) as newer_bytes
+      from conversation_chunk chunk
+      join (
+        select
+          id,
+          updated_at,
+          sum(stored_bytes) over (
+            order by
+              id is not distinct from ${newestCopyId}::text desc,
+              updated_at desc,
+              id desc
+            rows unbounded preceding
+          ) - stored_bytes as newer_copies
+        from conversation_copy
+        where org_id = ${organizationId}
+      ) copy on copy.id = chunk.copy_id
+      where ${scope}
+    ) sized
+    where ${leaving({ ...prune, date: sql`dated`, newerBytes: sql`newer_bytes` })}`;
+}
+
+function withinBudget(
+  chunks: readonly TrimmedChunk[],
+  budget: number | null,
+): TrimmedChunk[] {
+  let freed = 0;
+  return chunks.filter(({ size }) => {
+    const isNeeded = budget === null || freed < budget;
+    freed += isNeeded ? size : 0;
+    return isNeeded;
+  });
+}
+
+export function sizeOf(chunks: readonly TrimmedChunk[]): number {
+  return chunks.reduce((total, { size }) => total + size, 0);
+}
+
+@Injectable()
+export class ConversationPruningRepository {
+  public constructor(
+    @Inject(CONVERSATIONS_DB) private readonly db: ConversationsDb,
+  ) {}
+
+  public async countBytes(organizationId: string): Promise<number> {
+    const { total } = await this.db
+      .selectFrom("conversation_copy")
+      .select(sql<string>`coalesce(sum(stored_bytes), 0)`.as("total"))
+      .where("org_id", "=", organizationId)
+      .executeTakeFirstOrThrow();
+    return Number(total);
+  }
+
+  public async listOldest({
+    organizationId,
+    newestCopyId,
+  }: ConversationPrune): Promise<string[]> {
+    const copies = await this.db
+      .selectFrom("conversation_copy")
+      .select("id")
+      .where("org_id", "=", organizationId)
+      .where("stored_bytes", ">", 0)
+      .orderBy("updated_at")
+      .orderBy("id")
+      .execute();
+    const ids = copies.map(({ id }) => id);
+    return [
+      ...ids.filter((id) => id !== newestCopyId),
+      ...ids.filter((id) => id === newestCopyId),
+    ];
+  }
+
+  public async findLeaving(prune: ConversationPrune): Promise<StoredSize> {
+    const { rows } = await sql<{ bytes: string | null; count: string }>`
+      select sum(size) as bytes, count(distinct copy_id) as count
+      from (${leavingChunks(prune, null)}) leaving`.execute(this.db);
+    return { bytes: Number(rows[0]?.bytes), count: Number(rows[0]?.count) };
+  }
+
+  public trim({ copyId, prune, budget }: CopyTrim): Promise<TrimmedChunk[]> {
+    return this.db.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("conversation_copy")
+        .select("id")
+        .where("id", "=", copyId)
+        .forUpdate()
+        .execute();
+      const { rows } = await sql<LeavingChunk>`
+        ${leavingChunks(prune, copyId)} order by seq`.execute(trx);
+      const trimmed = withinBudget(
+        rows.map(({ seq, hash, size }) => ({ seq, hash, size: Number(size) })),
+        budget,
+      );
+      const last = trimmed.at(-1);
+      if (last === undefined) {
+        return [];
+      }
+      await trx
+        .deleteFrom("conversation_chunk")
+        .where("copy_id", "=", copyId)
+        .where("seq", "<=", last.seq)
+        .execute();
+      await trx
+        .updateTable("conversation_copy")
+        .set((eb) => ({
+          pruned_chunks: sql<number>`greatest(pruned_chunks, ${last.seq + 1}::integer)`,
+          stored_bytes: eb("stored_bytes", "-", sizeOf(trimmed)),
+        }))
+        .where("id", "=", copyId)
+        .execute();
+      return trimmed;
+    });
+  }
+
+  public async listEmptied(organizationId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom("conversation_copy")
+      .select("id")
+      .where("org_id", "=", organizationId)
+      .where("pruned_chunks", ">", 0)
+      .where("stored_bytes", "=", 0)
+      .execute();
+    return rows.map(({ id }) => id);
+  }
+
+  public async whileEmpty(
+    copyId: string,
+    work: () => Promise<void>,
+  ): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      const copy = await trx
+        .selectFrom("conversation_copy")
+        .select("stored_bytes")
+        .where("id", "=", copyId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (copy?.stored_bytes === 0) {
+        await work();
+      }
+    });
+  }
+}

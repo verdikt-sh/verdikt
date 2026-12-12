@@ -21,6 +21,7 @@ function contractUseOf(use: SharedSkillUse): ContractSkillUse {
     flowLevel: use.flowLevel,
     flowRun: use.flowRun,
     flowStep: use.flowStep,
+    flowSteps: use.flowSteps,
     repo: use.repo,
     task: use.task,
     session: use.session,

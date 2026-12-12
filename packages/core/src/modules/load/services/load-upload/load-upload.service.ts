@@ -40,9 +40,9 @@ import {
   LOAD_TIMINGS,
   type LoadTimings,
 } from "@repo/core/modules/load/load.config";
+import { LoadSharerService } from "@repo/core/modules/load/services/load-sharer/load-sharer.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
@@ -68,12 +68,6 @@ const LIMITS: LoadUploadLimits = {
 };
 
 type UploadEvent = ServerStateChangedEvent | ServerCheckedEvent;
-
-interface Sharer {
-  organisationId: string;
-  memberId: string;
-  since: Date;
-}
 
 function chunksOf<Item>(items: readonly Item[], size: number): Item[][] {
   const chunks: Item[][] = [];
@@ -105,7 +99,7 @@ export class LoadUploadService
     private readonly sent: LoadUploadRepositoryPort,
     private readonly rows: LoadUploadDomainService,
     private readonly server: ServerService,
-    private readonly preferences: PreferenceService,
+    private readonly sharers: LoadSharerService,
     private readonly repos: RepoService,
     private readonly tasks: TaskService,
     private readonly system: SystemService,
@@ -155,7 +149,7 @@ export class LoadUploadService
   }
 
   private async drain(): Promise<void> {
-    const sharer = await this.sharer();
+    const sharer = await this.sharers.sharer();
     if (sharer === null) {
       return;
     }
@@ -176,9 +170,9 @@ export class LoadUploadService
       const rows = await this.rowsOf(hours);
       const chunks = chunksOf(rows, LOAD_HOURS_LARGEST_BATCH);
       for (const [index, chunk] of chunks.entries()) {
-        await this.server.putLoadHours({
+        await this.server.callLoad({
           orgId: sharer.organisationId,
-          rows: chunk,
+          send: (load, session) => load.putHours(session, chunk),
         });
         const end = hours[(index + 1) * LOAD_HOURS_LARGEST_BATCH - 1];
         upload.sentThrough(
@@ -273,19 +267,6 @@ export class LoadUploadService
         }),
       ),
     };
-  }
-
-  private async sharer(): Promise<Sharer | null> {
-    const sharing = await this.preferences.get("loadSharing");
-    if (sharing === null || this.closed) {
-      return null;
-    }
-    const membership = await this.server.membership(sharing.organisationId);
-    return membership !== null &&
-      sharing.memberId === membership.memberId &&
-      (await this.mayUpload(membership.organisationId))
-      ? { ...membership, since: new Date(sharing.since) }
-      : null;
   }
 
   private async mayUpload(orgId: string): Promise<boolean> {

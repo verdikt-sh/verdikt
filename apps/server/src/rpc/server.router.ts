@@ -6,6 +6,7 @@ import { conversationsRouter } from "~/rpc/conversations.router";
 import { documentsRouter } from "~/rpc/documents.router";
 import { exceptionMiddleware } from "~/rpc/exception.middleware";
 import { frictionsRouter } from "~/rpc/frictions.router";
+import { insightsRouter } from "~/rpc/insights.router";
 import { loadRouter } from "~/rpc/load.router";
 import {
   toAccount,
@@ -53,6 +54,7 @@ import {
 import { rateLimitMiddleware } from "~/rpc/rate-limit.middleware";
 import type { ServerContext } from "~/rpc/server.context";
 import { skillUsesRouter } from "~/rpc/skill-uses.router";
+import { storageRouter } from "~/rpc/storage.router";
 
 const os = implement(serverContract)
   .$context<ServerContext>()
@@ -194,4 +196,6 @@ export const serverRouter = os.router({
   load: loadRouter,
   skillUses: skillUsesRouter,
   frictions: frictionsRouter,
+  insights: insightsRouter,
+  storage: storageRouter,
 });
