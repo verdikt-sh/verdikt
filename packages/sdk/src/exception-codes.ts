@@ -1,3 +1,5 @@
+import { ORPCError } from "@orpc/client";
+
 export const EXCEPTION_CODES = [
   "GENERIC.ARGUMENT_INVALID",
   "GENERIC.ARGUMENT_NOT_PROVIDED",
@@ -70,4 +72,34 @@ const exceptionCodes: ReadonlySet<unknown> = new Set(EXCEPTION_CODES);
 
 export function isExceptionCode(code: unknown): code is ExceptionCode {
   return exceptionCodes.has(code);
+}
+
+export function exceptionCodeOf(error: unknown): ExceptionCode | null {
+  if (!(error instanceof ORPCError)) {
+    return null;
+  }
+  const code: unknown = error.code;
+  return isExceptionCode(code) ? code : null;
+}
+
+export class HostUnavailableError extends Error {
+  public constructor() {
+    super("the Verdikt host is not running");
+    this.name = "HostUnavailableError";
+  }
+}
+
+export function isHostUnavailable(error: unknown): boolean {
+  return error instanceof HostUnavailableError;
+}
+
+export class HostConnectionLostError extends Error {
+  public constructor(options?: ErrorOptions) {
+    super("the Verdikt host stopped before it answered", options);
+    this.name = "HostConnectionLostError";
+  }
+}
+
+export function isHostConnectionLost(error: unknown): boolean {
+  return error instanceof HostConnectionLostError;
 }

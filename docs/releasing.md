@@ -32,8 +32,24 @@ When a build of the beta fails, fix it on `main` and cut the next beta. To fill 
 
 The stable release is cut from `main` as it is when you merge: what was merged after the last beta ships too. Cut one more beta first when that matters.
 
+## Signing and updates
+
+The **Release** workflow reads the `release` GitHub environment (ADR-0188). With its five secrets set, it signs the macOS app with the Developer ID, notarizes it, and uploads each channel's update feed, `latest-mac.yml` and `beta-mac.yml`, once every download is up: the macOS apps of that channel then download the release and offer to restart. With none set, the app is signed ad hoc and the release has no feed. Some of them only stops the release. Every job that reads the environment waits on its protection rules, so give it no required reviewer, and let only `main` and the `v*` tags deploy to it.
+
+| Secret             | Holds                                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------------------------- |
+| `CSC_LINK`         | The Developer ID Application certificate and its private key, exported as a `.p12` and encoded in base64 |
+| `CSC_KEY_PASSWORD` | The `.p12`'s password                                                                                    |
+| `APPLE_API_KEY_P8` | The content of the App Store Connect API key's `.p8` file                                                |
+| `APPLE_API_KEY_ID` | That key's ID                                                                                            |
+| `APPLE_API_ISSUER` | The issuer ID of the team's App Store Connect API keys                                                   |
+
+Keep the `.p12`: an app signed with another certificate cannot update the installed ones. A user of a release signed ad hoc installs the first notarized one by hand.
+
 ## When something goes wrong
 
 - **The workflow says no release pull request is open.** Nothing releasable was merged since the last release: there is nothing to beta.
 - **A beta was cut from the wrong commit.** Delete its pre-release and tag (`gh release delete vX.Y.Z-beta.N --cleanup-tag`), then cut the next one. Its number is not reused unless it was the highest.
 - **A release lacks downloads.** Start the **Release** workflow by hand with its tag: it uploads them again over the old ones.
+- **The release stops on the signing secrets.** The `release` environment holds some of them only: set the missing ones, or remove them all, then fill the release again by hand.
+- **Notarization fails.** The job's log shows notarytool's answer; `xcrun notarytool log <submission id>` with the same key tells why Apple refused it.

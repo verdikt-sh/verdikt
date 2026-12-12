@@ -20,6 +20,9 @@ export const QUIT_REQUEST_MESSAGE = "verdikt:quit-request";
 export const QUIT_ANSWER_MESSAGE = "verdikt:quit-answer";
 export const FULL_SCREEN_MESSAGE = "verdikt:full-screen";
 export const NOTIFICATION_MESSAGE = "verdikt:notification";
+export const UPDATE_REQUEST = "verdikt:update-request";
+export const UPDATE_READY_MESSAGE = "verdikt:update-ready";
+export const UPDATE_INSTALL_REQUEST = "verdikt:update-install-request";
 export const DESKTOP_GLOBAL = "verdiktDesktop";
 export const DOCUMENT_FRAME_SCHEME = "verdikt-document";
 export const DOCUMENT_FRAME_URL = `${DOCUMENT_FRAME_SCHEME}://frame/`;
@@ -125,6 +128,12 @@ export function isAppLink(value: unknown): value is AppLink {
     isDocAppLink(value) ||
     isNotificationAppLink(value)
   );
+}
+
+const RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-beta\.\d+)?$/;
+
+export function isReleaseVersion(value: unknown): value is string {
+  return typeof value === "string" && RELEASE_VERSION.test(value);
 }
 
 export const QUIT_ANSWERS = ["quit", "keep", "asking"] as const;

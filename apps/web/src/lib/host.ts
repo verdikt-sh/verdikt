@@ -85,6 +85,22 @@ export function onFullScreenChange(listener: () => void): () => void {
   return connection.onFullScreenChange(listener);
 }
 
+export function requestUpdate(version: string): void {
+  connection.requestUpdate(version);
+}
+
+export function updateReady(): string | null {
+  return connection.updateReady();
+}
+
+export function onUpdateReady(listener: () => void): () => void {
+  return connection.onUpdateReady(listener);
+}
+
+export function installUpdate(): void {
+  connection.installUpdate();
+}
+
 export function openHostTerminal(
   options: OpenTerminalOptions,
 ): Promise<TerminalHandle> {
