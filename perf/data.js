@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797097648576,
+  "lastUpdate": 1797098530852,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -45088,6 +45088,480 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 789.6450630000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "99f7297b9383969ccc58bbcd5d3842692569f924",
+          "message": "feat(task): a task is on or off, and one left on turns off when Verdikt starts (#306)\n\nCloses #201\n\n## Summary\n\n**Before**: after a relaunch, a task left on read \"Paused\", a third\nstate with its own \"Resume\", which resumed no session and only ran\n`launch`.\n**After**: a task is On or Off. When Verdikt starts, every task left on\nturns Off as if the user had clicked Turn off: its `teardown` runs\nbehind the start, so the app opens as fast as before.\n\n## Screenshots\n\n| State | Before | After |\n| --- | --- | --- |\n| Task left on, after a relaunch | ![Task left on, after a relaunch,\nbefore,\nlight](https://github.com/verdikt-sh/verdikt/blob/d024dfcba31ca360b8fbb7d222df847e9af2145c/task-tooltip-before-light.png?raw=true)\n| ![Task left on, after a relaunch, after,\nlight](https://github.com/verdikt-sh/verdikt/blob/d024dfcba31ca360b8fbb7d222df847e9af2145c/task-tooltip-after-light.png?raw=true)\n|\n| Its menu in the sidebar | ![Its menu in the sidebar, before,\nlight](https://github.com/verdikt-sh/verdikt/blob/d024dfcba31ca360b8fbb7d222df847e9af2145c/task-menu-before-light.png?raw=true)\n| ![Its menu in the sidebar, after,\nlight](https://github.com/verdikt-sh/verdikt/blob/d024dfcba31ca360b8fbb7d222df847e9af2145c/task-menu-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| --- | --- | --- |\n| Task left on, after a relaunch | ![Task left on, after a relaunch,\nbefore,\ndark](https://github.com/verdikt-sh/verdikt/blob/d024dfcba31ca360b8fbb7d222df847e9af2145c/task-tooltip-before-dark.png?raw=true)\n| ![Task left on, after a relaunch, after,\ndark](https://github.com/verdikt-sh/verdikt/blob/d024dfcba31ca360b8fbb7d222df847e9af2145c/task-tooltip-after-dark.png?raw=true)\n|\n| Its menu in the sidebar | ![Its menu in the sidebar, before,\ndark](https://github.com/verdikt-sh/verdikt/blob/d024dfcba31ca360b8fbb7d222df847e9af2145c/task-menu-before-dark.png?raw=true)\n| ![Its menu in the sidebar, after,\ndark](https://github.com/verdikt-sh/verdikt/blob/d024dfcba31ca360b8fbb7d222df847e9af2145c/task-menu-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 12 files, ~308 lines, top to bottom.** The tests and the\nplumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`script/services/startup-turn-off/startup-turn-off.service.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-a246f13e97c638207b20990b4c09271d18cd0aab04c4b2a65620d9ac752ca5bf)**\n| +89 −0 | the rule: at start, every task left on turns off, its\nteardown followed and logged |\n| 🟢 |\n**[`script/services/teardown-wait/teardown-wait.service.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-f6512aed0f6f75c41dbaa39cd28f3f254689fff20c195d0e2d57b807b7367203)**\n| +41 −0 | waits for a teardown within its bound, moved here from the\narchive |\n| 🟡 |\n**[`script/services/script-runner/script-runner.service.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-ff97468ffdf2cd6a80fb1a8086e1b2a750cb9367a27615796fe49e8c4d37ebe7)**\n| +3 −7 | interrupted runs fail in `onModuleInit`, before the startup\nturn off begins new ones |\n| 🟡 |\n**[`script/script.service.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-47295c1228acc6d65fece36e87c3f3186d72c1420735904c29737284186b8957)**\n| +10 −2 | `teardownEnded` replaces `settled` |\n| 🟡 |\n**[`src/main/host-supervisor.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-50a31ed07a3febc297934c26151c4330058440df51b0376472c910d0fbfbf675)**\n| +3 −0 | tells a host it restarts under an open app, so it turns\nnothing off |\n| 🟡 |\n**[`archive/services/archive-run/archive-run.service.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-485ca0d2168a03770122a51eba059cad2d67309841207162d867c9f028885e80)**\n| +1 −17 | uses `teardownEnded` instead of its own wait |\n| 🟡 |\n**[`features/task-view/components/task-state-switch.tsx`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-3eb5f87a46b32b17c8bde32f52ea50e7eb05e3e29a71a76d9b48f675529d91f1)**\n| +6 −19 | Paused and Resume go; the hint is \"Run launch\" |\n| 🟡 |\n**[`lib/row-actions.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-3b8d58579c995046811d7ab700c0b3af50a82923188421756e0e4fcbfe816c02)**\n| +4 −37 | one turn entry, from the task's state alone |\n| 🟡 |\n**[`hooks/use-row-actions.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-24c16e0e1fd4aab95eda51b8f65b08bfc704cd92003c03b91b31bcd6825df86d)**\n| +1 −7 | the turn follows the state; the second entry goes |\n| 🟡 |\n**[`lib/row-action-icons.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-fb2b84c3385af77bd790ef22434892d6527cfb4617d5a0508293002cbd7b54de)**\n| +7 −2 | Play for \"Turn on\" |\n| 🟡 |\n**[`features/sidebar/lib/tree-rows.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-1380fb4d0a549a2d1857dcc95d3881f6453a181a12ad775921c49c60f5448526)**\n| +5 −28 | a row is off or not, no more paused |\n| 🟢 |\n**[`docs/adr/0193-a-task-is-on-or-off-and-one-left-on-turns-off-at-start.md`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-b79c53ebddf425f9086d0f1b5b0c793857d9596621d72201b5e19452108f06e2)**\n| +19 −0 | the decision; supersedes ADR-0123 |\n\n<sub>Paths under `packages/core/src/modules/`, `packages/core/src/`,\n`apps/web/src/`, `apps/desktop/`, or the root · 🟢 added · 🟡 modified · 🔴\ndeleted</sub>\n\n<details><summary>Tests: 30 files, +464 −437</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`src/main/host-supervisor.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-edf8bedb28cfa7c3a3e9c3d50cbd7512025a662460e9d11b1fdaafcb7ee07794)\n| +19 −0 | a restart is told apart from a start with the app |\n| 🟡 |\n[`config/config.config.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-6425ceecc38fca5b4d10153fc8539232822143beebaba96f9b183bad0d318c18)\n| +11 −0 | the new setting |\n| 🟡 |\n[`e2e/session.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-e5d0c43a4b923bc7ac8df8f7ec32a5d1c8de7e34ac383e9cb16aec72121ff9c7)\n| +1 −6 | a relaunch opens on a task that is off |\n| 🟡 |\n[`e2e/panels.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-031c40ff2f42eb25b3742c9c840ac833c7b1f4d97bc2066d2ce939706e3ca2d5)\n| +1 −1 | same |\n| 🟡 |\n[`e2e/sync-synced-means-pulled.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-9d83cf38e3881ff71d5508346435f0b08ae3694f775e081311f548d9a5ca91b7)\n| +9 −0 | the task is off before the quit, so the start writes nothing |\n| 🟢 |\n[`script/services/startup-turn-off/startup-turn-off.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-6d01103c34dfbf7d10e66058b213466cb65958bbc5400e33fab6d8156f55ff96)\n| +252 −0 | every case of the startup turn off: own, picked-up, off and\narchived tasks, failing and endless teardowns |\n| 🟡 |\n[`e2e/turn-off-on.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-e8ceb497ef0e5b72953ea785361a4f2c9179408734d60e43872384cbcb804287)\n| +40 −61 | a task left on is off after a relaunch, its teardown runs\nbehind the start, Turn on runs launch again |\n| 🟡 |\n[`e2e/sidebar-menu.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-b4d8d654a4c0df2152e3a20fcfcf3bd053b4e28df38b752e23112167dee1532d)\n| +19 −22 | the menu offers one turn |\n| 🟡 |\n[`e2e/sidebar.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-88bd6b6c17bb70d3bb79d9fbb97a3530dfc97dd3c625c970235302fb2d52802e)\n| +16 −20 | seeded tasks read off |\n| 🟡 |\n[`e2e/sidebar-screen.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-a8bc440733f54b567774a46d67b4c2debe118409d16e5a53757e18bbc724c35e)\n| +1 −4 | row names without \"paused\" |\n| 🟡 |\n[`e2e/seed-tasks.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-abc38527b0e61d32a4a5a846a82e4f6b1fb58e0c622af3659c027a1195fa7f67)\n| +1 −1 | seeded tasks default to off |\n| 🟡 |\n[`archive/archive.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-8b7b890fcdbf3e1da7cfd357f70e04823016dc37455f404fa9b0397b29018839)\n| +5 −5 | the archive still stops a teardown at the bound |\n| 🟡 |\n[`archive/services/restore-run/restore.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-c33e12ac589aed8dd97f54ba2a3adecd7979caf42efc22b7ecf0dcc9718a66ae)\n| +12 −11 | a missing worktree comes back once the teardown ended |\n| 🟡 |\n[`test-utils/script-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-ea24fc98094f31b9a1550fef7dbcd1b2a34588b6056b33a2a9d90e7dd01d26c6)\n| +34 −0 | helpers of the startup spec |\n| 🟡 |\n[`test-utils/archive-run-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-2e8f257f7b4761964a34d8684908f9244047f68d133710ec3da5fd4e36604205)\n| +6 −22 | shares those helpers |\n| 🟡 |\n[`features/task-view/components/task-state-switch.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-2870a22b5a92726a176d8eceb00ef874e14f5f611fa2b4d85ee4a17a7bf17651)\n| +5 −32 | two states, one button, the hint |\n| 🟡 |\n[`features/task-view/components/task-view.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-84bdd2fbfd2cf556043e0fd52a505c0ca33df035ce043fbc1d1b1e4b80400174)\n| +3 −3 | a stopped task that is on reads On |\n| 🟡 |\n[`features/sidebar/lib/tree-rows.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-64b84c92586c0aff757ec84121f05520c764876b8ba6b2e9c044b45049eeccf7)\n| +8 −68 | rows without paused |\n| 🟡 |\n[`features/sidebar/components/task-row.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-a94faaa0f1f713c88094ea9c2352a0af1616b8700fa69d2bf871e497faa7884c)\n| +2 −27 | the off pill only |\n| 🟡 |\n[`lib/row-actions.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-a44f9e5708dc27721c7dc673c576605955906cd8d1937a512d8fef3d529f1305)\n| +2 −72 | one turn entry per state |\n| 🟢 |\n[`lib/row-action-icons.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-395ae9bc8ed58025501ea99ff72f199ce41c625dda3bf54a58432f3dc62cd221)\n| +14 −0 | the Play and Power icons |\n| 🟡 |\n[`features/command-menu/components/command-menu.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-fe7a521dd7b2e04f29286e6a75bdfaa87324fd8b935eab9595dc164ed692d3ce)\n| +0 −1 | follows the removal of paused |\n| 🟡 |\n[`features/command-menu/lib/commands.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-b89495dda2240459dc26fdcf398c8ee00bce28fad76d9d852b4e29704364dc87)\n| +0 −1 | follows the removal of paused |\n| 🟡 |\n[`features/command-menu/lib/sources.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-e07351eb3939f719eb01a5af071e373c572670b1067317de01cc56257a970903)\n| +0 −1 | follows the removal of paused |\n| 🟡 |\n[`features/command-menu/lib/switch-source.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-04803190b5134c36c63bc91b34bf76e9dc9f220e71e8452c42b907c46352a8f1)\n| +0 −1 | follows the removal of paused |\n| 🟡 |\n[`features/sidebar/components/row-menu.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-80d867dbe201ed1cf44d09f9f51ebb54af44ea77fd5024e6d12084a8ce68cb9c)\n| +0 −1 | follows the removal of paused |\n| 🟡 |\n[`hooks/use-row-actions.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-a71be45f5476f436bd2807945f19e50b353c896f19370576d9ad8ac5ad123e49)\n| +0 −34 | follows the removal of paused |\n| 🟡 |\n[`hooks/use-task-running.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-67b3c084a15ecf69291ed2a256332ce8acc427cfaef9d36e6f216534f766d28c)\n| +2 −1 | follows the removal of paused |\n| 🟡 |\n[`lib/messages.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-ab72e022dd7dad312836873a33d763bd63a2e397625b3fae49c7d6a7c7f81aa2)\n| +1 −1 | follows the removal of paused |\n| 🟡 |\n[`lib/missing-worktree.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-4f017a890ca8f0816769912e7f2e948b15090b4e53faf2a9622ecdaf483947af)\n| +0 −41 | follows the removal of paused |\n\n</details>\n\n<details><summary>Plumbing: 22 files, +46 −68</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +2 −2 | glossary |\n| 🟡 |\n[`features/sidebar/components/task-row.tsx`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-c0cc453b60f306b5bd822a995b8f587f0d14517d48effb4877b852c1405d5be5)\n| +1 −4 | the paused mark goes |\n| 🟡 |\n[`features/sidebar/sidebar.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-b4e1f8d843ae1b12161351d8adea097a01702726e92ff2ee6496b94c86da9e3d)\n| +0 −3 | passes no more readings |\n| 🟡 |\n[`hooks/use-task-running.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-b954c824f05c2d6220085cd14ec73edf31ccfa17ae38222e805087859b00fc0b)\n| +0 −8 | readers no one calls go |\n| 🟡 |\n[`lib/missing-worktree.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-0baada4725e7da0ea5478985380ef59f921a836c9d50051c1abd83d74c5cbdbe)\n| +0 −20 | `readsOff` and `readsPaused` go |\n| 🟡 |\n[`lib/page-messages.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-1597f559adb75e507ef7f912d73bd840ce3afd14c68dcb434f1f3356efb459ba)\n| +0 −2 | the paused message goes |\n| 🟡 |\n[`docs/adr/0114-a-task-reads-what-it-runs-not-its-flag.md`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-93b669cd9a3f8c3eec34f3aa115c12d32f45746cec60dc9fccde95e1a11d926b)\n| +1 −1 | points to ADR-0193 |\n| 🟡 |\n[`docs/adr/0121-a-task-reads-on-while-its-worktree-is-created-and-turns-off-when-left-on.md`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-ee4e7b6e97c9ab91ee5d103a9b96f2c83d397b7484ebcbda90011ed82b61cf9b)\n| +1 −1 | points to ADR-0193 |\n| 🟡 |\n[`docs/adr/0123-a-task-on-across-a-relaunch-reads-paused-with-resume.md`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-526631fec02e00565348c963818b68163d1edcb0618bea3227c678e425c6c4ee)\n| +3 −1 | points to ADR-0193 |\n| 🟡 |\n[`docs/adr/0184-a-picked-up-task-turns-on-and-off-with-a-state-kept-on-this-device.md`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-1daed2d4f00e12df3bdbb924e07bb9df20bb6476a4cf46dfcf3e243a423d63ab)\n| +2 −0 | points to ADR-0193 |\n| 🟡 |\n[`docs/agents/testing.md`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-d00af24f807aed3edd173c6e7d4bcf4a694b2ccf26b17a19105e534d94f43164)\n| +1 −1 | test doc |\n| 🟡 |\n[`archive/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-05589235ff288734425e40df7902fdb048f803e795f8613483263baafa82cdb9)\n| +1 −5 | glossary |\n| 🟡 |\n[`archive/archive.module.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-46d91c1a2b51259d04b8e40fdc26b364c88d3d7924af40cee405c10fa3c01f4e)\n| +0 −5 | the moved timings |\n| 🔴 |\n[`archive/services/archive-run/archive-run.config.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-b497d337b7231fab7a5d966f9ed03d1b9780816321cce42867234efa3abff7c0)\n| +0 −9 | moved to the script module |\n| 🟡 |\n[`config/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-e262d09a06942c0918209b838d9d33124f56d40285e460c5225bd683746cdfc5)\n| +4 −0 | glossary |\n| 🟡 |\n[`config/config.config.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-f7659e6e98ef067b66378478b585fa5d2b011f68ae2c038f4a5381036a5d40b4)\n| +1 −0 | the `VERDIKT_HOST_START` setting |\n| 🟡 |\n[`config/config.service.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-b5df6e8de8e269404b4e009c582b7803c0e04eb47bbbcf20a765af7a5dcb864e)\n| +4 −0 | reads it |\n| 🟡 |\n[`script/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-99ace7f2e34fa249d0af8eacf45761fcb45c95e3333008da3604ab54cea73823)\n| +5 −1 | glossary |\n| 🟡 |\n[`script/script.module.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-2e8745e553db1ab553c100ab3c876360130ba957eaa88580a59eb3c484713c20)\n| +9 −0 | provides the new services |\n| 🟢 |\n[`script/services/teardown-wait/teardown-wait.config.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-b48c8102fdf6d40b4d4af54174e4745bfd6e2c34647b3317af70da23bedcbac6)\n| +9 −0 | the two-minute bound, moved from the archive |\n| 🟡 |\n[`task/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-bad063bc0b6bd461359b03eed5b49a45eb5a5eb9c813abc57dea2316290eec06)\n| +1 −5 | glossary |\n| 🟡 |\n[`packages/host/src/host-protocol.ts`](https://github.com/verdikt-sh/verdikt/pull/306/files#diff-e4da5cfaae50a99b61f3e65d54629c59f80e3f955b16af4059a7be04bcb84adb)\n| +1 −0 | names it |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| State (`task/GLOSSARY.md`) | on, off, and Paused: on across a\nrelaunch, running nothing | on or off, and off each time Verdikt starts\n|\n| Host start (`config/GLOSSARY.md`) | — | with the app, or a restart\nunder an open app |\n| Paused (`task/GLOSSARY.md`) | a task on that runs nothing | — |\n| Teardown bound (`script/GLOSSARY.md`) | how long an archive waits for\na `teardown` | also bounds the one of a task left on at start |\n\n## Glossary\n\n- **Teardown bound** (`script/GLOSSARY.md`): how long Verdikt waits for\na `teardown` to end before it stops it, in an archive, the restore of a\nmissing worktree or the turn off of a task left on at start | already in\n`archive/GLOSSARY.md` for an archive alone; moved because the script\nmodule now applies it.\n\n- **Host start** (`config/GLOSSARY.md`): whether the host starts with\nthe app, or is a restart of one that died while the app stayed open |\nnew, because the turn off skips a restart.\n\n## Technical decisions\n\n- **The turn off written at start wins over a change another device of\nthe same member made to that task while Verdikt was closed here, its\ntitle included**: that is how any write waiting in the outbox behaves,\nand the issue asks for a turn off synced like any other. A task runs on\none device today, so this should not happen outside a test. *Set aside*:\na per-device flag, which the issue rules out of scope.\n- **A host that dies and restarts under an open app turns nothing off**:\nVerdikt did not start, and \"Run again\" and the shell button come back as\nbefore. The supervisor passes `VERDIKT_HOST_START`, `restart` once a\nhost was ready since the app started. *Set aside*: resetting there too,\nwhich would turn every task off under the user, with nothing in the\nissue asking for it.\n- **No check of what a task runs before turning it off**: no process of\na task outlives the host. *Set aside*: reading the processes first,\nwhich can only answer \"nothing\".\n- **The states change before the page reads them, the teardowns run\nbehind**. *Set aside*: waiting for the teardowns, which makes the start\nas slow as the slowest script.\n- **A `teardown` started this way has the archive's two-minute bound;\none that fails or is stopped is logged and the task stays Off**. The\nbound has one implementation, in the script module, used by the archive\nand the restore of a missing worktree. *Set aside*: a second bound of\nits own.\n- **An untrusted `teardown` waits for the user's approval**, as in any\nTurn off. *Set aside*: skipping it, which leaves containers running.\n- **A `teardown` cut by quitting is not run again at the next start**,\nsince the task is already Off. *Set aside*: replaying it, which needs a\nstored state.\n- **Picked-up tasks are covered, other members' tasks and archived or\nput-down ones are not**: the list is the one of tasks this device runs.\nA task whose worktree creation a quit interrupted turns Off too.\n- **A task that is On whose `launch` failed, stopped or was declined\nreads On, with Turn off**; `launch` runs again from the task view. *Set\naside*: showing it Off, which contradicts its flag.\n- **The Ready label stays**: it names a task that is On whose `launch`\npassed and left nothing running. *Set aside*: removing it, which the\nissue does not ask.\n- **`TaskRelaunchAskedEvent` stays**: resuming a session of a stopped\ntask still needs it.\n- **Interrupted script runs are failed in `onModuleInit`**, one step\nearlier. *Set aside*: the same hook as the startup turn off, where a run\njust begun could be taken for an interrupted one.\n- **A failed `teardown` is told by the run's status and date**. *Set\naside*: changing what the wait answers for the archive too.\n- **Tasks seeded in the e2e are off by default**, since one seeded on\nwould be turned off at start anyway.\n- **A session's \"Resume\" keeps its Power icon**: the issue is about\ntasks.\n- **Existing parts of ADR-0114, 0121 and 0184 point to ADR-0193, which\nsupersedes ADR-0123**.\n\n## Left for later\n\n- Nothing caps how many teardowns run at once at start:\n`startup-turn-off.service.ts`. *Why not now*: no limit exists for turns\nanywhere, and a fair number is a choice of its own.\n- `TeardownWaitService.ended` does not say whether the script passed, so\nthe caller reads the run again by date: `teardown-wait.service.ts`. *Why\nnot now*: it changes what the watch gives every caller.\n- The icon of \"Turn on\" is picked by its label, and the on/off rule is\nwritten in both the menu and its action: `row-action-icons.ts`,\n`use-row-actions.ts`. *Why not now*: the label lookup was already there;\n`RowAction` could carry the turn.\n- `ended`, `settled` and `teardownSettled` name close things:\n`teardown-wait.service.ts`, `archive-run.service.ts`. *Why not now*: a\nrename of its own.\n- No spec covers a turn off that throws after its event is published:\n`startup-turn-off.service.ts`. *Why not now*: it takes a fault no caller\nproduces today.\n- A task that is On whose worktree is missing has a row that reads off\nand a menu that offers Turn off: `row-actions.ts`. *Why not now*: the\nmissing worktree has its own design.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] Every hard finding of the code review is fixed, and a review of\nthe fixes found none left. The `VERDIKT_HOST_START` part came after that\nreview and was not reviewed.\n- [x] The full e2e suite ran once; the specs it showed broken by this\nchange (`scripts`, `terminal-view`, `session`, `panels`,\n`sync-synced-means-pulled`) were fixed and rerun green. The other\nfailures are the ones already known on `main`.\n- [x] The docs this change makes wrong are updated: glossary, ADR,\n`docs/`.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-12T18:41:31+01:00",
+          "tree_id": "9eb7e1390ff1a399ab54a5cc0cf7db7a202fbfc6",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/99f7297b9383969ccc58bbcd5d3842692569f924"
+        },
+        "date": 1797098530045,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20929,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 305865,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 11.099999999976717,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 622.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 416.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 88,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 790.9000000000233,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 11.374957999999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 4052.8420830000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 410.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 269.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 289.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 51.0967499999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 7.699,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.21525000000002592,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.6174589999999966,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.721416000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.6567500000000166,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 11.108333999999957,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.41041699999999537,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.8024159999999938,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.2819170000000213,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 1.0432500000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 5.934875000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.5950830000000167,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.5793750000000273,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 4.373333000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.3456250000000125,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 4.578374999999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.48237499999999045,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3002079999999978,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 55.303042000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 152.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 5,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 157,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 5,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 137,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 475.6000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 183.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 37.10000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 51.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 40.39999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 63,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 215.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.1739700000000113,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 284.548828125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 10.600000000093132,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 4.100000000093132,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 45.4000000001397,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 340,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 504,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 454.0256209999998,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
