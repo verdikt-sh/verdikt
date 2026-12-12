@@ -383,7 +383,7 @@ test("switching tabs parses nothing again, and nothing runs at rest with a docum
   );
 });
 
-test("an .html behind another tab keeps no frame alive, and nothing runs at rest with it hidden or shown", async () => {
+test("an .html behind another tab keeps its frame alive, and nothing of the app runs at rest with it hidden or shown", async () => {
   test.setTimeout(120_000);
   await withApp(
     test.info().outputPath("user-data"),
@@ -410,10 +410,15 @@ test("an .html behind another tab keeps no frame alive, and nothing runs at rest
         page,
         `.verdikt/tasks/${basename(taskFolder)}/notes.md`,
       );
+      await expect(
+        htmlFrame(page, "report.html").getByRole("heading", {
+          name: "Rate limits",
+        }),
+      ).toBeVisible();
       await tab(page, "notes.md").click();
       await expect(reader(page, "notes.md")).toBeVisible();
-      await expect(taskPanel(page).locator("iframe")).toHaveCount(0);
-      await expect.poll(() => page.frames().length).toBe(1);
+      await expect(taskPanel(page).locator("iframe")).toHaveCount(1);
+      expect(page.frames()).toHaveLength(2);
       await page.mouse.move(0, 0);
       await sleep(1000);
       expect(await rest(page)).toEqual({

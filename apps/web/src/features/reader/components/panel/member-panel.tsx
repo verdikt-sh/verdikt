@@ -6,7 +6,10 @@ import { useAnyConnection } from "~/api/server.queries";
 import { useTaskList } from "~/api/task.queries";
 import { PanelPortal } from "~/components/app-shell/panel-slot";
 import { SharingPaused } from "~/components/sharing-paused";
-import { useRereadMemberDocuments } from "~/features/reader/api/file.queries";
+import {
+  useKeepMemberDocuments,
+  useRereadMemberDocuments,
+} from "~/features/reader/api/file.queries";
 import { BranchLine } from "~/features/reader/components/files/branch-line";
 import {
   TabStack,
@@ -93,6 +96,7 @@ function MemberTaskPanel({
   const focusOnShow = useTabPanel(shown, actions);
   const unreadComments = useUnreadCommentsByPath(taskId);
   const branch = useShownBranch(view?.task.branch ?? null);
+  useKeepMemberDocuments({ taskId, paths: shown.tabs });
   useRereadMemberDocuments({ taskId, documents: view?.documents ?? null });
 
   if (view === null) {

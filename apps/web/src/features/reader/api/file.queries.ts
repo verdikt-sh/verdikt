@@ -111,6 +111,15 @@ export function usePrefetchTabs({
   });
 }
 
+export function useKeepMemberDocuments({ taskId, paths }: TaskFiles): void {
+  useQueries({
+    queries: paths.map((path) => ({
+      ...memberDocumentQuery({ taskId, path }),
+      enabled: false,
+    })),
+  });
+}
+
 function writtenAtOf(
   queryClient: QueryClient,
   queryKeyOf: KeyOf,
