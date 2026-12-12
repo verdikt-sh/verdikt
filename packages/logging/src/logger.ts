@@ -5,6 +5,15 @@ export type LogLevel = "trace" | "debug" | "info" | "warn" | "error" | "fatal";
 
 export type LogFields = Readonly<Record<string, unknown>>;
 
+const CLOUD_LOGGING_SEVERITY: Readonly<Record<string, string>> = {
+  trace: "DEBUG",
+  debug: "DEBUG",
+  info: "INFO",
+  warn: "WARNING",
+  error: "ERROR",
+  fatal: "CRITICAL",
+};
+
 export interface Logger {
   trace(message: string, fields?: LogFields): void;
   debug(message: string, fields?: LogFields): void;
@@ -35,7 +44,10 @@ export function createPinoLogger(options: PinoLoggerOptions): Logger {
         base: { ...options.bindings },
         timestamp: pino.stdTimeFunctions.isoTime,
         formatters: {
-          level: (label) => ({ level: label }),
+          level: (label) => ({
+            level: label,
+            severity: CLOUD_LOGGING_SEVERITY[label] ?? "DEFAULT",
+          }),
           bindings: redactFields,
           log: redactFields,
         },

@@ -72,10 +72,10 @@ docker compose exec postgres psql -U verdikt verdikt -c \
 
 ## The first admin link
 
-The server writes its logs as JSON lines, one object per line, with the text in `msg`. After its first start, it writes one line that carries the first admin link:
+The server writes its logs as JSON lines, one object per line, with the text in `msg`, its level in `level` and the same level in `severity`, the field Google Cloud Logging reads. After its first start, it writes one line that carries the first admin link:
 
 ```text
-{"level":"info","time":"<time>","service":"server","msg":"Open this link to create the first admin account. It works once, until <date>: https://verdikt.example.com/invite/<token>"}
+{"level":"info","severity":"INFO","time":"<time>","service":"server","msg":"Open this link to create the first admin account. It works once, until <date>: https://verdikt.example.com/invite/<token>"}
 ```
 
 Find it with:
