@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.8.0](https://github.com/verdikt-sh/verdikt/compare/v0.7.0...v0.8.0) (2026-12-12)
+
+
+### Features
+
+* **document:** every task folder file is a document, kept by the server as its settings allow ([#290](https://github.com/verdikt-sh/verdikt/issues/290)) ([d910012](https://github.com/verdikt-sh/verdikt/commit/d9100120d6d6b1194c1c0692a7aaf34f10ba7bd0))
+* **document:** sort the initial prompt by its age like the other documents ([#295](https://github.com/verdikt-sh/verdikt/issues/295)) ([e17adb0](https://github.com/verdikt-sh/verdikt/commit/e17adb03d9980f9c608a68f5dfa39aa966aa01b0))
+* **flow:** read project flows and skills from the base ref ([#281](https://github.com/verdikt-sh/verdikt/issues/281)) ([2a07977](https://github.com/verdikt-sh/verdikt/commit/2a079776765d8b89721410878f28b272a21d623c))
+* **friction:** let agents report frictions to the organisation's server ([#152](https://github.com/verdikt-sh/verdikt/issues/152)) ([35d230f](https://github.com/verdikt-sh/verdikt/commit/35d230fe0f80714a8b67c8aae5e9ada611a484a6))
+* **load:** record the load of each task, repo and Verdikt itself, and send it to the server ([#250](https://github.com/verdikt-sh/verdikt/issues/250)) ([4abf340](https://github.com/verdikt-sh/verdikt/commit/4abf340c6c1d7499dbf8171c6d06a51fe640a3df))
+* **organisation:** be connected to several organisations at once ([#153](https://github.com/verdikt-sh/verdikt/issues/153)) ([438213a](https://github.com/verdikt-sh/verdikt/commit/438213abd4346b2006662bd16d4dbfdb6bb4ead4))
+* **reader:** open the table of contents only while the pointer is at the reader's left edge ([#141](https://github.com/verdikt-sh/verdikt/issues/141)) ([52a5fd2](https://github.com/verdikt-sh/verdikt/commit/52a5fd224995d7a9e759372be1c208e1e3d48b7c))
+* **release:** publish betas that Verdikt Beta hears of ([#251](https://github.com/verdikt-sh/verdikt/issues/251)) ([fc0e21c](https://github.com/verdikt-sh/verdikt/commit/fc0e21c694d13513f4cf3ad37ace53dffc180b6a))
+* **roadmap:** publish a public radar roadmap read from roadmap.json ([#276](https://github.com/verdikt-sh/verdikt/issues/276)) ([c6d089a](https://github.com/verdikt-sh/verdikt/commit/c6d089a965af0d6418cdfddd9ab36b41939da7ef))
+* **server:** a failed sign-in says what went wrong without telling who has an account ([#252](https://github.com/verdikt-sh/verdikt/issues/252)) ([8049496](https://github.com/verdikt-sh/verdikt/commit/8049496284e696c134df9058bf2e61a50f998888))
+* **settings:** set up a new organization from the app with the first admin link ([#244](https://github.com/verdikt-sh/verdikt/issues/244)) ([16e09da](https://github.com/verdikt-sh/verdikt/commit/16e09dacd314b954c2fcfb5cedb196ccb7f41169))
+* **skill-use:** record each skill use on the device and send shared ones to the org server ([#154](https://github.com/verdikt-sh/verdikt/issues/154)) ([e78a2c1](https://github.com/verdikt-sh/verdikt/commit/e78a2c1ecbf107ddfa692183ae530582f559fc41))
+* **task:** a task is on or off, and one left on turns off when Verdikt starts ([#306](https://github.com/verdikt-sh/verdikt/issues/306)) ([99f7297](https://github.com/verdikt-sh/verdikt/commit/99f7297b9383969ccc58bbcd5d3842692569f924))
+* **task:** turn a picked-up task on and off with a state kept on this device ([#155](https://github.com/verdikt-sh/verdikt/issues/155)) ([eeaa21d](https://github.com/verdikt-sh/verdikt/commit/eeaa21d0e3753a06ecbe3271a5bd5aab9a11a55d))
+* **web:** bars that meet across a split share one header-row height ([#280](https://github.com/verdikt-sh/verdikt/issues/280)) ([c4185bd](https://github.com/verdikt-sh/verdikt/commit/c4185bdd53d2a370d5397c14ca557637c99e23ad))
+* **web:** colour the added and removed lines of a file tree ([#294](https://github.com/verdikt-sh/verdikt/issues/294)) ([006e80b](https://github.com/verdikt-sh/verdikt/commit/006e80b70aa400373ca7d33ed60a71174d24c04d))
+* **web:** drag the right panel as wide as the session allows, and past it to full page ([#297](https://github.com/verdikt-sh/verdikt/issues/297)) ([011434e](https://github.com/verdikt-sh/verdikt/commit/011434e264dd50a053c4ec5347afc37a9b644de9))
+* **web:** open, reopen and go to a tab from the keyboard ([#296](https://github.com/verdikt-sh/verdikt/issues/296)) ([38decfe](https://github.com/verdikt-sh/verdikt/commit/38decfe323e38c1f324ab19cfe331e77506f606d))
+
+
+### Bug Fixes
+
+* **desktop:** let the click that activates the window reach the page ([#307](https://github.com/verdikt-sh/verdikt/issues/307)) ([d812c3d](https://github.com/verdikt-sh/verdikt/commit/d812c3d3276b5e11c1a2b76ec95ea26f9245d2e6))
+* **load:** resume an upload inside an hour, and keep the load history behind repositories ([#277](https://github.com/verdikt-sh/verdikt/issues/277)) ([fbf21f8](https://github.com/verdikt-sh/verdikt/commit/fbf21f8fcef6b8d77d6abbb0225465c871b8c783))
+* **load:** the flow fixtures of the load annotation spec carry the args and prompt of a step ([#272](https://github.com/verdikt-sh/verdikt/issues/272)) ([50a9c29](https://github.com/verdikt-sh/verdikt/commit/50a9c297e69cc4e16d5513f46ce9ad1fbbc171e3))
+* **reader:** keep an HTML page alive behind another tab ([#292](https://github.com/verdikt-sh/verdikt/issues/292)) ([f36687a](https://github.com/verdikt-sh/verdikt/commit/f36687a062b8f3a170a7eab78685d37857147522))
+* **session:** the short title ignores the language set for Claude Code ([#309](https://github.com/verdikt-sh/verdikt/issues/309)) ([1947b69](https://github.com/verdikt-sh/verdikt/commit/1947b69c3a4711a66c925d9e6440db7c57199986))
+* **session:** title the session of each flow step by its skill ([#278](https://github.com/verdikt-sh/verdikt/issues/278)) ([8140322](https://github.com/verdikt-sh/verdikt/commit/81403228a0fea7e72900b17c5d257e161b92ee7f))
+* **terminal:** keep a click that opens a link from the program ([#293](https://github.com/verdikt-sh/verdikt/issues/293)) ([7fcc738](https://github.com/verdikt-sh/verdikt/commit/7fcc738f7f3926bd681787d41e2988e7aee3f46f))
+* **terminal:** keep every session running after a reload on any screen ([#305](https://github.com/verdikt-sh/verdikt/issues/305)) ([c147447](https://github.com/verdikt-sh/verdikt/commit/c1474474a260a218727a2185840a554201adf019))
+* **test:** run the friction repository spec with the integration tests ([#291](https://github.com/verdikt-sh/verdikt/issues/291)) ([9f29979](https://github.com/verdikt-sh/verdikt/commit/9f29979bef296b26929e798606ff35ec6bfd9f0a))
+
 ## [0.7.0](https://github.com/verdikt-sh/verdikt/compare/v0.6.0...v0.7.0) (2026-12-08)
 
 
