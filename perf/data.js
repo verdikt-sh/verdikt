@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797089901155,
+  "lastUpdate": 1797090927097,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -42718,6 +42718,462 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 577.6720260000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "011434e264dd50a053c4ec5347afc37a9b644de9",
+          "message": "feat(web): drag the right panel as wide as the session allows, and past it to full page (#297)\n\nCloses #286\n\n## Summary\n\n**Before**: with a file open, the right panel stops at 900 px however\nwide the window is, and dragging it further does nothing.\n**After**: it follows the pointer until the session reaches its minimum\nwidth. Drag 70 px further and the file goes full page, as with the\nbutton or ⇧⌘↵; leave it and the panel is back at the last width it was\ndragged to.\n\n## Screenshots\n\n| | Before | After |\n| --- | --- | --- |\n| Dragged past the session's minimum (1440 px window) |\n![past-the-limit-before-light](https://github.com/verdikt-sh/verdikt/blob/d44aab7a71adfaadbf793644c900ce9bad039923/past-the-limit-before-light.png?raw=true)\n|\n![past-the-limit-after-light](https://github.com/verdikt-sh/verdikt/blob/d44aab7a71adfaadbf793644c900ce9bad039923/past-the-limit-after-light.png?raw=true)\n|\n| Dragged until the session is at its minimum (1920 px window) |\n![wide-before-light](https://github.com/verdikt-sh/verdikt/blob/d44aab7a71adfaadbf793644c900ce9bad039923/wide-before-light.png?raw=true)\n|\n![wide-after-light](https://github.com/verdikt-sh/verdikt/blob/d44aab7a71adfaadbf793644c900ce9bad039923/wide-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| | Before | After |\n| --- | --- | --- |\n| Dragged past the session's minimum (1440 px window) |\n![past-the-limit-before-dark](https://github.com/verdikt-sh/verdikt/blob/d44aab7a71adfaadbf793644c900ce9bad039923/past-the-limit-before-dark.png?raw=true)\n|\n![past-the-limit-after-dark](https://github.com/verdikt-sh/verdikt/blob/d44aab7a71adfaadbf793644c900ce9bad039923/past-the-limit-after-dark.png?raw=true)\n|\n| Dragged until the session is at its minimum (1920 px window) |\n![wide-before-dark](https://github.com/verdikt-sh/verdikt/blob/d44aab7a71adfaadbf793644c900ce9bad039923/wide-before-dark.png?raw=true)\n|\n![wide-after-dark](https://github.com/verdikt-sh/verdikt/blob/d44aab7a71adfaadbf793644c900ce9bad039923/wide-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 5 files, ~140 lines, top to bottom.** The tests and a moved\nfunction are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`features/shell/lib/panel-layout.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-25ba0c55d9fc84833ba0cd6bf8800207fb1c003e8feb4ce91bdb663afdb423ce)**\n| +15 −1 | The rule: the width the file can take, and when a drag asks\nfor the full page |\n| 🟢 |\n**[`features/shell/hooks/use-full-page-drag.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-d885a06c4f2fa681d0bbb825bbd43c353e36a368094181cb2990db24655d561c)**\n| +68 −0 | Reads the drag of the right handle and turns the full page on\nand off |\n| 🟡 |\n**[`features/shell/hooks/use-panel-layout.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-8a9bd2e7f237d91e10b26ac6d4d79498d4127fe90f002bce13a969b91bcada9b)**\n| +29 −2 | A drag released in full page records no width and puts the\npanels back |\n| 🟡 |\n**[`features/shell/shell.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-e038a59672f012b9cb415d52609602348b273c5ba33f793d1bbe5fb7da6abe51)**\n| +17 −6 | Wires the handle, holds the sidebar during the drag |\n| 🟡 |\n**[`lib/panel-search.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-62c49b2c6a3866842bc488912ca27da611fedafafe37cf7441a7cedbca36575b)**\n| +10 −3 | No more maximum for the reading width; `withFullPage` lands\nhere |\n\n<sub>Paths under `apps/web/src/` unless they start with `apps/` · 🟢\nadded · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 7 files, +161 −23</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`apps/desktop/e2e/reader-full-page.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-960de8ff7b15bcffe5685816f1ab83ff2dd38bff6620192347e9f0e0ac9cb332)\n| +98 −0 | Past the minimum: full page, back, Esc during the drag; past\n900 px in a wide window |\n| 🟡 |\n[`apps/desktop/e2e/reader-panel.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-22cd57bb1db9c38e2cd4d47f3434bfea108a6502fe92153f1b4398b43f02e915)\n| +1 −1 | A shorter drag, so the test stays before the full page |\n| 🟡 |\n[`features/shell/lib/panel-layout.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-7e8e69ea74ce111150bf19461657ff6f734560caf1e5f26d83ac290d07275de7)\n| +35 −1 | The room of the file, the threshold of the full page |\n| 🟡 |\n[`lib/panel-search.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-38636da0269f218363ffa480422227a3e4f0192eb2286cb98f7f47421a9b655a)\n| +19 −3 | Widths over 900 px kept; the `withFullPage` tests, moved |\n| 🟡 |\n[`features/shell/stores/panels.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-98cf68cff8c1f1eba5ea149071bad9d53c0f77af68bc286f78dacab75c19dde1)\n| +7 −2 | A reading width over 900 px is kept |\n| 🟡 |\n[`features/shell/lib/panels-storage.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-eaf1d382af6727a43d61527c0a86c2bd8a6a1375a170777a283a59b5decea479)\n| +1 −1 | The same, after a restart |\n| 🟡 |\n[`features/reader/lib/tab-moves.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-65652f30ca5edddf47daa17a2225b2424f945383a60d7923b1866def77b37f1b)\n| +0 −15 | The `withFullPage` tests, moved |\n\n</details>\n\n<details><summary>Plumbing: 2 files, +1 −9</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`features/reader/lib/tab-moves.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-1cce7e0b2a5138cb2bf9ad6dc50139d7e9c50d53d83434c196839425ea24414e)\n| +0 −7 | `withFullPage` moved out |\n| 🟡 |\n[`features/reader/hooks/use-panel-actions.ts`](https://github.com/verdikt-sh/verdikt/pull/297/files#diff-8565b9ffaa955f25153778aaf9e8dbf070acd565ededf40ce83c6bb77fee6cf7)\n| +1 −2 | Import |\n\n</details>\n\n## Technical decisions\n\n- **The full page shows 70 px past the limit, during the drag, and\ndragging back before the release undoes it.** It is the distance that\nalready folds a panel. *Set aside*: full page at the exact limit, where\na slip of the pointer would trigger it; or only on release, with nothing\nto see before.\n- **Leaving the full page goes back to the width of the last drag\nreleased beside the session**, as unfolding a panel does. *Set aside*:\nthe widest width the pointer went through on its way to the full page.\n- **The sidebar keeps its width while the file is dragged**, unless the\nwindow is too narrow for both, where it folds as today. *Set aside*:\nletting the drag push the sidebar, which moves the limit under the\npointer.\n- **The session narrows to its minimum during the drag and gets its\nwidth back under the full page**, so the full page stays a layer over\nthe session (ADR-0076). *Set aside*: a new ADR; this is one more way in\nand out, and easy to reverse.\n- **The pointer decides while the button is held**: Esc or ⇧⌘↵ in the\nmiddle of a drag holds until the next move. *Set aside*: ending the drag\non Esc, which the panels library does not offer.\n- **The arrow keys on the handle never go full page**: ⇧⌘↵ is there for\nthe keyboard.\n- **No maximum at all for the reading width.** The session's minimum is\nthe limit, so a saved width over 900 px needs no migration. *Set aside*:\na higher fixed maximum.\n- **`withFullPage` moves to `lib/panel-search.ts`**, as the shell and\nthe reader both use it. *Set aside*: an import from one feature into the\nother.\n\n## Left for later\n\n- The text of a rendered Markdown file stays 680 px wide, so past that a\nwider panel adds margins: the reader's Markdown view. *Why not now*: the\nissue asks for the panel's width only.\n- The shell has three close copies of the same `navigate` call:\n`features/shell/`. *Why not now*: two were there before, and a shared\none deserves its own change.\n- Esc then a release without moving keeps the widest width shown:\n`features/shell/hooks/use-panel-layout.ts`. *Why not now*: a rare case,\nundone by one drag.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] Every hard finding of the code review is fixed, and a review of\nthe fixes found none left.\n- [x] No doc describes this behaviour.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-12T16:35:01+01:00",
+          "tree_id": "2d258420efc47711cd8e2b5e4bad33f38c24c4bd",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/011434e264dd50a053c4ec5347afc37a9b644de9"
+        },
+        "date": 1797090925976,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 20948,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 304505,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 15.79999999993015,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 768.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 291.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 88,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 60,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 666.5999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 8.995542,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1936.6342920000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 515,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 337.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 355.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 70.78195899999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 4.616,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.24270799999999326,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 1.1076669999999922,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.3172079999999937,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.4107500000000073,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.392540999999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2980829999999912,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7069170000000042,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.2706670000000031,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.876749999999987,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 9.477333999999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 5.153542000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.5475419999999929,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.4228750000000048,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.973750000000024,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.8082500000000152,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.47966699999997786,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3375829999999951,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 54.85274999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 123.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 54,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 65,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 300.0999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 230.59999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 42,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 57.89999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 73.4000000001397,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 7,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 102,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 225,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 0.9714699999999955,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 285.783203125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 4.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 2.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 3.3999999999068677,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 45.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 256,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 468,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 465.53591300000016,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
