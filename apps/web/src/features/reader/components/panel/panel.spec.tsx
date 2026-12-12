@@ -358,7 +358,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   resetStores();
-  DOCUMENTS = [document("task.md", ago(125)), document("plan.md", ago(31))];
+  DOCUMENTS = [document("plan.md", ago(31)), document("task.md", ago(125))];
   host.documents.mockReset();
   host.documents.mockResolvedValue({ documents: DOCUMENTS });
   host.delete.mockReset();
@@ -381,14 +381,14 @@ afterEach(() => {
 });
 
 describe("the list", () => {
-  it("lists the task's documents, the initial prompt first, with their age, under the branch it is on", async () => {
+  it("lists the task's documents, the most recently written first, with their age, under the branch it is on", async () => {
     openPanel();
 
     const list = await screen.findByRole("list", { name: "Artifacts" });
     const items = await within(list).findAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
-      "task.md2h",
       "plan.md31m",
+      "task.md2h",
     ]);
     expect(screen.getByText("Artifacts")).toBeInTheDocument();
     expect(screen.getByText("2", { exact: true })).toBeInTheDocument();
@@ -516,7 +516,7 @@ describe("the tabs", () => {
     FILES[PLAN_PATH] = "# The new plan\n";
 
     queryClient.setQueryData(documentListQuery(TASK_ID).queryKey, {
-      documents: [DOCUMENTS[0], document("plan.md", ago(0))].flatMap((listed) =>
+      documents: [document("plan.md", ago(0)), DOCUMENTS[1]].flatMap((listed) =>
         listed === undefined ? [] : [listed],
       ),
     });
@@ -1049,7 +1049,7 @@ describe("deleting a document", () => {
     expect(
       await screen.findByText("plan.md can't be deleted"),
     ).toBeInTheDocument();
-    expect(listedPaths(queryClient)).toEqual([`${FOLDER}/task.md`, PLAN_PATH]);
+    expect(listedPaths(queryClient)).toEqual([PLAN_PATH, `${FOLDER}/task.md`]);
   });
 
   it("keeps the tab open on the document when its folder is read-only, and names the file and the reason", async () => {
@@ -1068,7 +1068,7 @@ describe("deleting a document", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("The folder is read-only")).toBeInTheDocument();
     expect(locationSearch()).toEqual({ tabs: [PLAN_PATH], doc: PLAN_PATH });
-    expect(listedPaths(queryClient)).toEqual([`${FOLDER}/task.md`, PLAN_PATH]);
+    expect(listedPaths(queryClient)).toEqual([PLAN_PATH, `${FOLDER}/task.md`]);
   });
 
   it("keeps the tab open when the failure is unexpected", async () => {
@@ -1085,7 +1085,7 @@ describe("deleting a document", () => {
   });
 
   it("closes the tab of each document deleted, when a second deletion starts before the first ends", async () => {
-    DOCUMENTS = [...DOCUMENTS, document("notes.md", ago(5))];
+    DOCUMENTS = [document("notes.md", ago(5)), ...DOCUMENTS];
     host.documents.mockResolvedValue({ documents: DOCUMENTS });
     const deletions = [
       Promise.withResolvers<null>(),

@@ -72,7 +72,7 @@ function folderOf(taskFolder: string): string {
   return `.verdikt/tasks/${basename(taskFolder)}`;
 }
 
-test("a .md the agent writes shows up in the panel after task.md, opens in a tab at the reading width, and closing it brings the list back", async () => {
+test("a .md the agent writes shows up in the panel above task.md, opens in a tab at the reading width, and closing it brings the list back", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -89,10 +89,10 @@ test("a .md the agent writes shows up in the panel after task.md, opens in a tab
       await expect(taskDocumentList(page).getByRole("listitem")).toHaveCount(2);
       await expect(
         taskDocumentList(page).getByRole("listitem").first(),
-      ).toContainText("task.md");
+      ).toContainText("plan.md");
       await expect(
         taskDocumentList(page).getByRole("listitem").nth(1),
-      ).toContainText("plan.md");
+      ).toContainText("task.md");
 
       await recordPanelWidths(page);
       await taskDocumentRow(page, "plan.md").getByRole("link").click();

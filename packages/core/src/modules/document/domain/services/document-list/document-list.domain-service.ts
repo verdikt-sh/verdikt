@@ -106,9 +106,6 @@ export class DocumentListDomainService {
   }
 
   private compare(one: Document, other: Document): number {
-    if (one.initialPrompt !== other.initialPrompt) {
-      return one.initialPrompt ? -1 : 1;
-    }
     const age = other.modifiedAt.getTime() - one.modifiedAt.getTime();
     if (age !== 0) {
       return age;

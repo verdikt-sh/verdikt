@@ -235,7 +235,7 @@ test("Copy branch name puts the branch on the clipboard and says so", async () =
   });
 });
 
-test("the view lists task.md first under the task's title, keeps the list layout in the URL after a reload, and both layouts meet WCAG 2.2 AA", async () => {
+test("the view lists task.md under the task's title, keeps the list layout in the URL after a reload, and both layouts meet WCAG 2.2 AA", async () => {
   await withCreatedTask(async (_app, page) => {
     const section = page.getByRole("region", { name: "Documents" });
     const items = page

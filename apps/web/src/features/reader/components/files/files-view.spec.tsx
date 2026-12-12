@@ -78,9 +78,9 @@ function document(name: string, minutesAgo: number): Document {
 }
 
 const DOCUMENTS = [
-  document("task.md", 125),
   document("notes.md", 5),
   document("plan.md", 31),
+  document("task.md", 125),
 ];
 
 function show(
@@ -158,7 +158,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("lists the artifacts, the initial prompt first then the newest, counts them all, and says how many files of the worktree it searches", async () => {
+it("lists the documents, the most recently written first, counts them all, and says how many files of the worktree it searches", async () => {
   show();
 
   const list = await screen.findByRole("list", { name: "Artifacts" });
@@ -166,7 +166,7 @@ it("lists the artifacts, the initial prompt first then the newest, counts them a
     within(list)
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["task.md2h", "notes.md5m", "plan.md31m"]);
+  ).toEqual(["notes.md5m", "plan.md31m", "task.md2h"]);
   expect(screen.getByText("3", { exact: true })).toBeInTheDocument();
   expect(
     await screen.findByText(
@@ -289,7 +289,7 @@ it("moves the selection with the arrows, round the ends, and opens it with Enter
   expect(onOpened).toHaveBeenCalledTimes(1);
 });
 
-it("opens the first artifact, the initial prompt, on Enter with no query", async () => {
+it("opens the first document, the most recently written, on Enter with no query", async () => {
   show();
   await screen.findByRole("list", { name: "Artifacts" });
 
@@ -297,7 +297,7 @@ it("opens the first artifact, the initial prompt, on Enter with no query", async
 
   await vi.waitFor(() => {
     expect(router.state.location.search).toMatchObject({
-      doc: `${FOLDER}/task.md`,
+      doc: `${FOLDER}/notes.md`,
     });
   });
 });

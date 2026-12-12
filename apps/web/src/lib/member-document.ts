@@ -29,10 +29,7 @@ function toDocument(document: MemberDocument): Document {
   };
 }
 
-function initialPromptFirstThenRecent(left: Document, right: Document) {
-  if (left.initialPrompt !== right.initialPrompt) {
-    return left.initialPrompt ? -1 : 1;
-  }
+function mostRecentFirst(left: Document, right: Document) {
   return (
     Date.parse(right.modifiedAt) - Date.parse(left.modifiedAt) ||
     left.path.localeCompare(right.path)
@@ -40,7 +37,7 @@ function initialPromptFirstThenRecent(left: Document, right: Document) {
 }
 
 export function toDocuments(documents: readonly MemberDocument[]): Document[] {
-  return documents.map(toDocument).toSorted(initialPromptFirstThenRecent);
+  return documents.map(toDocument).toSorted(mostRecentFirst);
 }
 
 export function openCommentsOf(

@@ -286,9 +286,9 @@ it("shows a member's task read only: owner, title, repository, branch, documents
       .getAllByRole("listitem")
       .map((item) => within(item).getByRole("link").textContent),
   ).toEqual([
-    expect.stringContaining("task.md"),
     expect.stringContaining("plan.md"),
     expect.stringContaining("research.md"),
+    expect.stringContaining("task.md"),
   ]);
   expect(
     within(main).getByRole("img", { name: "6 open comments" }),

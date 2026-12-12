@@ -51,8 +51,8 @@ describe("DeleteDocumentCommandHandler", () => {
       false,
     );
     await expect(listedPaths()).resolves.toEqual([
-      `${FOLDER}/task.md`,
       `${FOLDER}/page.html`,
+      `${FOLDER}/task.md`,
     ]);
   });
 

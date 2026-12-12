@@ -58,20 +58,20 @@ describe("toDocuments", () => {
     ).toEqual(["html"]);
   });
 
-  it("puts task.md first as the initial prompt, then the most recent", () => {
+  it("puts the most recent first, the initial prompt like any other", () => {
     const documents = toDocuments([
       memberDocument("old.md", { updatedAt: "2026-11-20T10:00:00.000Z" }),
       memberDocument("new.md", { updatedAt: "2026-11-24T10:00:00.000Z" }),
-      memberDocument("task.md", { updatedAt: "2026-11-01T10:00:00.000Z" }),
+      memberDocument("task.md", { updatedAt: "2026-11-21T10:00:00.000Z" }),
       memberDocument("mid.md", { updatedAt: "2026-11-22T10:00:00.000Z" }),
     ]);
 
     expect(
       documents.map(({ path, initialPrompt }) => [path, initialPrompt]),
     ).toEqual([
-      ["task.md", true],
       ["new.md", false],
       ["mid.md", false],
+      ["task.md", true],
       ["old.md", false],
     ]);
   });
@@ -83,8 +83,8 @@ describe("toDocuments", () => {
         memberDocument(".verdikt/tasks/sso/task.md"),
       ]).map(({ path, initialPrompt }) => [path, initialPrompt]),
     ).toEqual([
-      [".verdikt/tasks/sso/task.md", true],
       [".verdikt/tasks/sso/plan.md", false],
+      [".verdikt/tasks/sso/task.md", true],
     ]);
   });
 

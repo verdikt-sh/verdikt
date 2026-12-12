@@ -25,7 +25,7 @@ The short form of a task's title that names its branch and its folders.
 _Avoid_: handle, key, short name
 
 **Task folder**:
-The folder of a worktree that holds the task's documents, starting with its prompt, and that git does not see.
+The folder of a worktree that holds the task's documents, its initial prompt among them, and that git does not see.
 _Avoid_: docs folder, notes folder
 
 **Task folder watch**:

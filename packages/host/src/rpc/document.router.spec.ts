@@ -231,7 +231,7 @@ describe("the stream of a task's documents over the host router", () => {
     const second = await take(changes);
 
     expect(namesOf(first)).toEqual(["task.md"]);
-    expect(namesOf(second)).toEqual(["task.md", "plan.md"]);
+    expect(namesOf(second)).toEqual(["plan.md", "task.md"]);
     expect(second.next).toBeGreaterThan(first.next);
     controller.abort();
   });
@@ -255,7 +255,7 @@ describe("the stream of a task's documents over the host router", () => {
 
     await expect(waiting).resolves.toMatchObject({
       done: false,
-      value: { documents: [{ name: "task.md" }, { name: "plan.md" }] },
+      value: { documents: [{ name: "plan.md" }, { name: "task.md" }] },
     });
     controller.abort();
     opened.abort();

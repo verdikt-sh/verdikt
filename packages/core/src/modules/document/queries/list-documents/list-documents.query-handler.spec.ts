@@ -40,7 +40,7 @@ describe("ListDocumentsQueryHandler", () => {
     await bed.module.close();
   });
 
-  it("lists the documents of the task folder, the initial prompt first, with ISO dates", async () => {
+  it("lists the documents of the task folder, the most recently written first, with ISO dates", async () => {
     bed.disk.writeFile({
       path: `${FOLDER}/plan.md`,
       content: "# Plan\n\nA bucket per key.",
@@ -57,15 +57,6 @@ describe("ListDocumentsQueryHandler", () => {
 
     expect(documents).toEqual([
       {
-        name: "task.md",
-        path: ".verdikt/tasks/rate-limit-the-public-api/task.md",
-        kind: "markdown",
-        title: "Rate limit the public API",
-        excerpt: "Use a token bucket.",
-        modifiedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
-        initialPrompt: true,
-      },
-      {
         name: "plan.md",
         path: ".verdikt/tasks/rate-limit-the-public-api/plan.md",
         kind: "markdown",
@@ -73,6 +64,15 @@ describe("ListDocumentsQueryHandler", () => {
         excerpt: "A bucket per key.",
         modifiedAt: "2099-01-01T00:00:00.000Z",
         initialPrompt: false,
+      },
+      {
+        name: "task.md",
+        path: ".verdikt/tasks/rate-limit-the-public-api/task.md",
+        kind: "markdown",
+        title: "Rate limit the public API",
+        excerpt: "Use a token bucket.",
+        modifiedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
+        initialPrompt: true,
       },
     ]);
   });
