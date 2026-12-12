@@ -473,6 +473,7 @@ describe.each(ADAPTERS)(
       return claudeCode.printed(folder("bin/claude"), {
         model: "haiku",
         system: "Write a title.",
+        answerLanguage: "the language of the prompt",
         prompt: "Fix the login page",
         timeoutMs: 5000,
       });
@@ -514,6 +515,7 @@ describe.each(ADAPTERS)(
         claudeCode.printed(folder("bin/claude"), {
           model: "haiku",
           system: "Write a title.",
+          answerLanguage: "the language of the prompt",
           prompt: "Fix the login page",
           timeoutMs: 5000,
         }),

@@ -206,6 +206,7 @@ describe("NodeClaudeCodeAdapter's probe, on real processes", () => {
 const REQUEST = {
   model: "haiku",
   system: "Write a title of at most six words.",
+  answerLanguage: "the language of the prompt",
   prompt: "Fix the login page\nIt crashes on Safari",
   timeoutMs: 10_000,
 };
@@ -269,7 +270,7 @@ describe("NodeClaudeCodeAdapter's print, on real processes", () => {
     );
   }
 
-  it("asks claude once, from /, with the exact flags, the prompt on its input, its entrypoint set and the user's memory files left out, and answers what it printed", async () => {
+  it("asks claude once, from /, with the exact flags, the prompt on its input, its entrypoint set, the user's memory files left out and the request's answer language in place of theirs, and answers what it printed", async () => {
     const path = await claude(
       `/bin/cat > '${join(root, "stdin")}'`,
       "printf 'Login crash on Safari\\n'",
@@ -290,7 +291,7 @@ describe("NodeClaudeCodeAdapter's print, on real processes", () => {
         "--no-session-persistence",
         "--strict-mcp-config",
         "--settings",
-        '{"disableAllHooks":true}',
+        '{"disableAllHooks":true,"language":"the language of the prompt"}',
         "--tools",
         "",
         "--max-turns",
@@ -320,10 +321,8 @@ describe("NodeClaudeCodeAdapter's print, on real processes", () => {
     });
 
     expect(await starts()).toEqual([
-      printArgs(REQUEST.model, REQUEST.system),
-      printArgs(REQUEST.model, REQUEST.system).filter(
-        (arg) => arg !== "--strict-mcp-config",
-      ),
+      printArgs(REQUEST),
+      printArgs(REQUEST).filter((arg) => arg !== "--strict-mcp-config"),
     ]);
   });
 

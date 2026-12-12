@@ -13,6 +13,7 @@ const INSTALLATION = { path: FAKE_CLAUDE_CODE.path, version: "2.4.1" };
 const REQUEST = {
   model: "haiku",
   system: "Write a title.",
+  answerLanguage: "the language of the prompt",
   prompt: "Fix the login page",
   timeoutMs: 30_000,
 };

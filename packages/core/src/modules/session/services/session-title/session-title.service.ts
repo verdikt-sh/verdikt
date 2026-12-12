@@ -49,6 +49,8 @@ const TITLE_INSTRUCTION = [
 const TITLE_REQUEST =
   "Title of the message above, in its language, without answering it:";
 
+const TITLE_LANGUAGE = "the language of the <message> you are given";
+
 const TAG = /<(?=\/?message)/giu;
 
 function titleRequestOf(prompt: string): string {
@@ -82,6 +84,7 @@ export class SessionTitleService {
     const printed = await this.claudeCode.print({
       model: CLAUDE_HAIKU,
       system: TITLE_INSTRUCTION,
+      answerLanguage: TITLE_LANGUAGE,
       prompt: titleRequestOf(session.prompt),
       timeoutMs: TITLE_TIMEOUT_MS,
     });
