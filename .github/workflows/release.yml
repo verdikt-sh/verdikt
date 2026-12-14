@@ -162,13 +162,20 @@ jobs:
           chmod 600 "$key"
           echo "APPLE_API_KEY=$key" >> "$GITHUB_ENV"
       # electron-builder signs with the Developer ID it is given and notarizes
-      # with the key; given none, it signs ad hoc (ADR-0200).
-      - run: pnpm --filter desktop package:release
+      # with the key; given none, it signs ad hoc (ADR-0200). The unsigned
+      # build gets no CSC_LINK at all: electron-builder reads an empty one as
+      # a path and fails on the working folder.
+      - name: Package the app, signed
+        if: ${{ env.SIGNED == 'true' }}
+        run: pnpm --filter desktop package:release
         env:
-          CSC_LINK: ${{ env.SIGNED == 'true' && secrets.CSC_LINK || '' }}
-          CSC_KEY_PASSWORD: ${{ env.SIGNED == 'true' && secrets.CSC_KEY_PASSWORD || '' }}
-          APPLE_API_KEY_ID: ${{ env.SIGNED == 'true' && secrets.APPLE_API_KEY_ID || '' }}
-          APPLE_API_ISSUER: ${{ env.SIGNED == 'true' && secrets.APPLE_API_ISSUER || '' }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      - name: Package the app
+        if: ${{ env.SIGNED != 'true' }}
+        run: pnpm --filter desktop package:release
       - name: Check that Gatekeeper accepts the app
         if: ${{ env.SIGNED == 'true' }}
         working-directory: ${{ env.RELEASE_DIR }}
