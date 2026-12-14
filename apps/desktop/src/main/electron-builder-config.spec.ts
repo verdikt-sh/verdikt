@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const require = createRequire(import.meta.url);
 const CONFIG = "../../electron-builder.config.cjs";
@@ -20,6 +20,31 @@ function configOf(channel: string): unknown {
   return loadConfig();
 }
 
+function macOf(config: unknown): unknown {
+  return Reflect.get(Object(config), "mac");
+}
+
+function stubDeveloperId(): void {
+  vi.stubEnv("CSC_LINK", "base64-of-a-p12");
+  vi.stubEnv("CSC_KEY_PASSWORD", "p12-password");
+}
+
+function stubApiKey(): void {
+  vi.stubEnv("APPLE_API_KEY", "/tmp/AuthKey.p8");
+  vi.stubEnv("APPLE_API_KEY_ID", "KEY1234567");
+  vi.stubEnv("APPLE_API_ISSUER", "00000000-0000-0000-0000-000000000000");
+}
+
+function feed(channel: string): unknown {
+  return [
+    {
+      provider: "generic",
+      url: "https://github.com/verdikt-sh/verdikt/releases/latest/download",
+      channel,
+    },
+  ];
+}
+
 function configAtVersion(version: string): unknown {
   const manifest: unknown = require("../../package.json");
   const real: unknown = Reflect.get(Object(manifest), "version");
@@ -31,7 +56,24 @@ function configAtVersion(version: string): unknown {
   }
 }
 
+const SIGNING_ENV = [
+  "CSC_LINK",
+  "CSC_KEY_PASSWORD",
+  "APPLE_API_KEY",
+  "APPLE_API_KEY_ID",
+  "APPLE_API_ISSUER",
+  "APPLE_ID",
+  "APPLE_APP_SPECIFIC_PASSWORD",
+  "APPLE_TEAM_ID",
+];
+
 describe("the packaged app's build config", () => {
+  beforeEach(() => {
+    for (const name of SIGNING_ENV) {
+      vi.stubEnv(name, "");
+    }
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
   });
@@ -146,15 +188,80 @@ describe("the packaged app's build config", () => {
     ]);
   });
 
-  it("signs ad hoc, so an Apple Silicon Mac opens a build no Developer ID signed", () => {
+  it("signs ad hoc when no Developer ID is given, so an Apple Silicon Mac opens it all the same", () => {
     for (const testBuild of ["", "1"]) {
       vi.stubEnv("VERDIKT_TEST_BUILD", testBuild);
       const config = loadConfig();
-      const mac: unknown = Reflect.get(Object(config), "mac");
 
-      expect(Reflect.get(Object(mac), "identity")).toBe("-");
+      expect(macOf(config)).toMatchObject({ identity: "-", notarize: false });
       expect(Reflect.has(Object(config), "afterSign")).toBe(false);
     }
+  });
+
+  it("signs with the Developer ID CSC_LINK gives, and notarizes with an App Store Connect key", () => {
+    stubDeveloperId();
+    stubApiKey();
+
+    const mac = macOf(loadConfig());
+
+    expect(Reflect.has(Object(mac), "identity")).toBe(false);
+    expect(mac).toMatchObject({ notarize: true });
+  });
+
+  it("notarizes with an Apple ID and its team too", () => {
+    stubDeveloperId();
+    vi.stubEnv("APPLE_ID", "release@example.com");
+    vi.stubEnv("APPLE_APP_SPECIFIC_PASSWORD", "app-password");
+    vi.stubEnv("APPLE_TEAM_ID", "TEAM123456");
+
+    expect(macOf(loadConfig())).toMatchObject({ notarize: true });
+  });
+
+  it("does not notarize a build signed without a whole set of notarization credentials", () => {
+    stubDeveloperId();
+    vi.stubEnv("APPLE_API_KEY", "/tmp/AuthKey.p8");
+
+    expect(macOf(loadConfig())).toMatchObject({ notarize: false });
+  });
+
+  it("never notarizes a build signed ad hoc, whatever credentials are set", () => {
+    stubApiKey();
+
+    expect(macOf(loadConfig())).toMatchObject({
+      identity: "-",
+      notarize: false,
+    });
+  });
+
+  it("keeps a test build ad hoc even when a Developer ID is given", () => {
+    vi.stubEnv("VERDIKT_TEST_BUILD", "1");
+    stubDeveloperId();
+    stubApiKey();
+
+    const config = loadConfig();
+
+    expect(macOf(config)).toMatchObject({ identity: "-", notarize: false });
+    expect(Reflect.get(Object(macOf(config)), "publish")).toBeNull();
+  });
+
+  it("gives a build signed with the Developer ID the update feed of its channel, on macOS only", () => {
+    stubDeveloperId();
+
+    const stable = configOf("stable");
+    expect(Reflect.get(Object(macOf(stable)), "publish")).toEqual(
+      feed("latest"),
+    );
+    expect(Reflect.get(Object(stable), "publish")).toBeNull();
+    expect(Reflect.get(Object(macOf(configOf("beta"))), "publish")).toEqual(
+      feed("beta"),
+    );
+  });
+
+  it("gives a build signed ad hoc no update feed, so it never turns its updater on", () => {
+    const config = loadConfig();
+
+    expect(Reflect.get(Object(macOf(config)), "publish")).toBeNull();
+    expect(Reflect.get(Object(config), "publish")).toBeNull();
   });
 
   it("builds the arch the native modules were staged for, and names it in each download", () => {

@@ -23,6 +23,9 @@ export const NOTIFICATION_MESSAGE = "verdikt:notification";
 export const PROBLEM_REPORT_REQUEST = "verdikt:problem-report-request";
 export const PROBLEM_REPORT_MESSAGE = "verdikt:problem-report";
 export const ACTIVITY_PREFIX = "verdikt:activity ";
+export const UPDATE_REQUEST = "verdikt:update-request";
+export const UPDATE_READY_MESSAGE = "verdikt:update-ready";
+export const UPDATE_INSTALL_REQUEST = "verdikt:update-install-request";
 export const DESKTOP_GLOBAL = "verdiktDesktop";
 export const DOCUMENT_FRAME_SCHEME = "verdikt-document";
 export const DOCUMENT_FRAME_URL = `${DOCUMENT_FRAME_SCHEME}://frame/`;
@@ -140,6 +143,12 @@ export type ProblemReportAsk = (typeof PROBLEM_REPORT_ASKS)[number];
 
 export function isProblemReportAsk(value: unknown): value is ProblemReportAsk {
   return PROBLEM_REPORT_ASKS.some((ask) => ask === value);
+}
+
+const RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-beta\.\d+)?$/;
+
+export function isReleaseVersion(value: unknown): value is string {
+  return typeof value === "string" && RELEASE_VERSION.test(value);
 }
 
 export const QUIT_ANSWERS = ["quit", "keep", "asking"] as const;
