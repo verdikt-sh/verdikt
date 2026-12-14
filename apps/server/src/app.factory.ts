@@ -10,6 +10,7 @@ import { AccessService } from "~/access/access.service";
 import { AppModule, STDERR, STDOUT } from "~/app.module";
 import { SignInMiddleware } from "~/auth/sign-in.middleware";
 import { HttpLoggerMiddleware } from "~/http-logging/http-logger.middleware";
+import { UntrustedProxyMiddleware } from "~/http-logging/untrusted-proxy.middleware";
 import { RpcMiddleware } from "~/rpc/rpc.middleware";
 import { PokeUpgradeMiddleware } from "~/sync/poke/poke-upgrade.middleware";
 import { SyncService } from "~/sync/sync.service";
@@ -36,10 +37,12 @@ export async function createApp(
   app.get(AccessService).assertDeclared(serverContract);
 
   const httpLogger = app.get(HttpLoggerMiddleware);
+  const untrustedProxy = app.get(UntrustedProxyMiddleware);
   const signIn = app.get(SignInMiddleware);
   const rpc = app.get(RpcMiddleware);
   const pokeUpgrade = app.get(PokeUpgradeMiddleware);
   app.use(httpLogger.use.bind(httpLogger));
+  app.use(untrustedProxy.use.bind(untrustedProxy));
   app.use(pokeUpgrade.use.bind(pokeUpgrade));
   app.use(signIn.use.bind(signIn));
   app.use(rpc.use.bind(rpc));
