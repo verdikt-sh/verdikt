@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isAppLink } from "./electron-bridge.js";
+import { isAppLink, isReleaseVersion } from "./electron-bridge.js";
 
 const DOC = {
   kind: "doc",
@@ -60,5 +60,20 @@ describe("isAppLink for the target of a notification", () => {
     ["a target it does not know", { kind: "later" }],
   ])("refuses %s", (_case, target) => {
     expect(isAppLink({ kind: "notification", target })).toBe(false);
+  });
+});
+
+describe("isReleaseVersion", () => {
+  it.each(["0.8.0", "0.8.0-beta.2", "12.0.31"])("accepts %s", (version) => {
+    expect(isReleaseVersion(version)).toBe(true);
+  });
+
+  it.each([
+    ["a tag", "v0.8.0"],
+    ["a path", "0.8.0/../../evil"],
+    ["another pre-release", "0.8.0-rc.1"],
+    ["a number", 8],
+  ])("refuses %s, which no release feed is under", (_label, version) => {
+    expect(isReleaseVersion(version)).toBe(false);
   });
 });

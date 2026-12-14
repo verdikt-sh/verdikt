@@ -17,6 +17,9 @@ import {
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
   TYPING_READY_MESSAGE,
+  UPDATE_INSTALL_REQUEST,
+  UPDATE_READY_MESSAGE,
+  UPDATE_REQUEST,
 } from "@repo/sdk/electron-bridge";
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 
@@ -55,6 +58,10 @@ window.addEventListener("message", (event: MessageEvent) => {
     ipcRenderer.send(QUIT_ANSWER_MESSAGE, Reflect.get(data, "answer"));
   } else if (type === TYPING_READY_MESSAGE) {
     ipcRenderer.send(TYPING_READY_MESSAGE);
+  } else if (type === UPDATE_REQUEST) {
+    ipcRenderer.send(UPDATE_REQUEST, Reflect.get(data, "version"));
+  } else if (type === UPDATE_INSTALL_REQUEST) {
+    ipcRenderer.send(UPDATE_INSTALL_REQUEST);
   }
 });
 
@@ -92,4 +99,8 @@ ipcRenderer.on(QUIT_REQUEST_MESSAGE, (_event, subject: unknown) => {
 
 ipcRenderer.on(FULL_SCREEN_MESSAGE, (_event, fullScreen: unknown) => {
   window.postMessage({ type: FULL_SCREEN_MESSAGE, fullScreen }, "*");
+});
+
+ipcRenderer.on(UPDATE_READY_MESSAGE, (_event, version: unknown) => {
+  window.postMessage({ type: UPDATE_READY_MESSAGE, version }, "*");
 });

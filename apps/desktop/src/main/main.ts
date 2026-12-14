@@ -23,7 +23,7 @@ import {
   serveAppProtocol,
   serveDocumentFrame,
 } from "./app-protocol.js";
-import { startAutoUpdates } from "./auto-updater.js";
+import { appUpdates } from "./app-updates.js";
 import { readBuildInfo } from "./build-info.js";
 import { resolveChannel } from "./channel.js";
 import { DeepLinkBroker } from "./deep-link-broker.js";
@@ -271,6 +271,11 @@ function start(): void {
       }
     },
   });
+  const updates = appUpdates({
+    logger,
+    isTrustedOrigin: isRendererOrigin,
+    channel: channel.name,
+  });
   const openMainWindow = (): void => {
     const window = createMainWindow({
       preload: paths.preload,
@@ -288,6 +293,7 @@ function start(): void {
     deepLinks.attach(window.webContents);
     problemReports.attach(window.webContents);
     quits.attach(window.webContents);
+    updates.attach(window.webContents);
     relayFullScreen(window);
     askBeforeClose(window, {
       ask: () => quits.ask("window"),
@@ -430,6 +436,9 @@ function start(): void {
       ? Promise.resolve("quit")
       : quits.ask("app");
     void decision.then((answer) => {
+      if (answer === "keep") {
+        updates.kept();
+      }
       if (answer === "keep" || stopping) {
         return;
       }
@@ -442,7 +451,7 @@ function start(): void {
         logger,
       ).finally(() => {
         shutdownComplete = true;
-        app.quit();
+        updates.exit(() => app.quit());
       });
     });
   });
@@ -466,6 +475,7 @@ function start(): void {
     problemReports.listen();
     shortcuts.listen();
     quits.listen();
+    updates.listen();
     supervisor.start();
     powerMonitor.on("resume", () => {
       supervisor.wake();
@@ -485,6 +495,5 @@ function start(): void {
       kind: rendererSource.kind,
       url: rendererSource.url,
     });
-    void startAutoUpdates(logger);
   });
 }

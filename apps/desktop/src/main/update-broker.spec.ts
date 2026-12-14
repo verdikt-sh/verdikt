@@ -1,0 +1,286 @@
+import { EventEmitter } from "node:events";
+
+import {
+  UPDATE_INSTALL_REQUEST,
+  UPDATE_READY_MESSAGE,
+  UPDATE_REQUEST,
+} from "@repo/sdk/electron-bridge";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  type MockInstance,
+  vi,
+} from "vitest";
+
+import { FakeUpdateDownloader } from "./fake-update-downloader.js";
+import { UpdateBroker, UpdateFeeds } from "./update-broker.js";
+
+const listen = vi.hoisted(() =>
+  vi.fn<
+    (
+      channel: string,
+      handler: (event: unknown, value?: unknown) => void,
+    ) => void
+  >(),
+);
+
+vi.mock("electron", () => ({
+  ipcMain: { on: listen },
+}));
+
+const ORIGIN = "verdikt-app://app";
+
+type FakeContents = EventEmitter & {
+  mainFrame: { origin: string };
+  send: Mock<(channel: string, version: string) => void>;
+};
+
+function fakeContents(): FakeContents {
+  return Object.assign(new EventEmitter(), {
+    mainFrame: { origin: ORIGIN },
+    send: vi.fn<(channel: string, version: string) => void>(),
+  });
+}
+
+function send(
+  channel: string,
+  contents: FakeContents,
+  value?: unknown,
+  frame: { origin: string } = contents.mainFrame,
+): void {
+  for (const [listened, handler] of listen.mock.calls) {
+    if (listened === channel) {
+      handler({ sender: contents, senderFrame: frame }, value);
+    }
+  }
+}
+
+describe("UpdateFeeds", () => {
+  const SIGNED = {
+    platform: "darwin",
+    packaged: true,
+    disabled: false,
+    hasUpdateConfig: true,
+  } as const;
+
+  it.each([
+    ["stable", "latest"],
+    ["beta", "beta"],
+  ] as const)(
+    "reads the %s build's feed of its own channel",
+    (channel, feed) => {
+      expect(new UpdateFeeds().of({ ...SIGNED, channel })).toEqual({
+        feed,
+        reason: null,
+      });
+    },
+  );
+
+  it.each([
+    [
+      { channel: "stable", platform: "linux" },
+      "the Linux package only tells of a newer release",
+    ],
+    [
+      { channel: "stable", platform: "win32" },
+      "Verdikt is not built for win32",
+    ],
+    [{ channel: "test" }, "a test build never updates itself"],
+    [{ channel: "dev", packaged: false }, "the app is not packaged"],
+    [{ channel: "stable", disabled: true }, "VERDIKT_DISABLE_UPDATES is set"],
+    [
+      { channel: "stable", hasUpdateConfig: false },
+      "the build is not signed with the Developer ID",
+    ],
+  ] as const)("reads no feed for %o: %s", (input, reason) => {
+    expect(new UpdateFeeds().of({ ...SIGNED, ...input })).toEqual({
+      feed: null,
+      reason,
+    });
+  });
+});
+
+describe("UpdateBroker", () => {
+  let downloader: FakeUpdateDownloader;
+  let download: MockInstance<FakeUpdateDownloader["download"]>;
+  let contents: FakeContents;
+  let quit: Mock<() => void>;
+  let warn: Mock<(message: string) => void>;
+  let error: Mock<(message: string) => void>;
+
+  function broker(): UpdateBroker {
+    const created = new UpdateBroker({
+      logger: { info: vi.fn(), warn, error },
+      isTrustedOrigin: (origin) => origin === ORIGIN,
+      downloader,
+      quit,
+    });
+    created.listen();
+    created.attach(contents);
+    return created;
+  }
+
+  async function downloaded(version = "0.8.0"): Promise<void> {
+    send(UPDATE_REQUEST, contents, version);
+    await vi.waitFor(() => {
+      expect(contents.send).toHaveBeenCalledWith(UPDATE_READY_MESSAGE, version);
+    });
+  }
+
+  beforeEach(() => {
+    listen.mockReset();
+    downloader = new FakeUpdateDownloader();
+    download = vi.spyOn(downloader, "download");
+    contents = fakeContents();
+    quit = vi.fn();
+    warn = vi.fn();
+    error = vi.fn();
+  });
+
+  it("downloads the release the page names, then tells the page", async () => {
+    broker();
+
+    await downloaded("0.8.0-beta.2");
+
+    expect(download).toHaveBeenCalledWith("0.8.0-beta.2");
+  });
+
+  it("tells the page nothing when there is nothing to download", async () => {
+    download.mockResolvedValueOnce(null);
+    broker();
+
+    send(UPDATE_REQUEST, contents, "0.8.0");
+    await vi.waitFor(() => {
+      expect(download).toHaveBeenCalledOnce();
+    });
+    await Promise.resolve();
+
+    expect(contents.send).not.toHaveBeenCalled();
+  });
+
+  it("refuses a version no release is tagged with, so the feed URL stays under the releases", () => {
+    broker();
+
+    send(UPDATE_REQUEST, contents, "0.8.0/../../evil");
+
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("refuses a request from another origin", () => {
+    broker();
+
+    send(UPDATE_REQUEST, contents, "0.8.0", { origin: "https://evil.test" });
+
+    expect(download).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("downloads a release once, and tells a page that asks again that it is ready", async () => {
+    broker();
+    await downloaded();
+    contents.send.mockClear();
+
+    send(UPDATE_REQUEST, contents, "0.8.0");
+
+    expect(contents.send).toHaveBeenCalledWith(UPDATE_READY_MESSAGE, "0.8.0");
+    expect(download).toHaveBeenCalledOnce();
+  });
+
+  it("does not start a second download of the same release while one runs", async () => {
+    const { promise, resolve } = Promise.withResolvers<string | null>();
+    download.mockReturnValueOnce(promise);
+    broker();
+
+    send(UPDATE_REQUEST, contents, "0.8.0");
+    send(UPDATE_REQUEST, contents, "0.8.0");
+    resolve("0.8.0");
+
+    await vi.waitFor(() => {
+      expect(contents.send).toHaveBeenCalledWith(UPDATE_READY_MESSAGE, "0.8.0");
+    });
+    expect(download).toHaveBeenCalledOnce();
+  });
+
+  it("downloads a newer release named during a download once that download ends", async () => {
+    const { promise, resolve } = Promise.withResolvers<string | null>();
+    download.mockReturnValueOnce(promise);
+    broker();
+
+    send(UPDATE_REQUEST, contents, "0.8.0");
+    send(UPDATE_REQUEST, contents, "0.9.0");
+    resolve("0.8.0");
+    await vi.waitFor(() => {
+      expect(download).toHaveBeenCalledWith("0.9.0");
+    });
+    await downloaded("0.9.0");
+
+    expect(download).toHaveBeenCalledTimes(2);
+  });
+
+  it("logs a failed download, says nothing to the page, and tries again when asked again", async () => {
+    download.mockRejectedValueOnce(new Error("404"));
+    broker();
+
+    send(UPDATE_REQUEST, contents, "0.8.0");
+    await vi.waitFor(() => {
+      expect(error).toHaveBeenCalledWith("update download failed", {
+        version: "0.8.0",
+        err: new Error("404"),
+      });
+    });
+    expect(contents.send).not.toHaveBeenCalled();
+
+    await downloaded();
+  });
+
+  it("quits to install once the page asks, and installs as the quit ends", async () => {
+    const updates = broker();
+    await downloaded();
+
+    send(UPDATE_INSTALL_REQUEST, contents);
+    expect(quit).toHaveBeenCalledOnce();
+
+    updates.exit(quit);
+
+    expect(downloader.installed).toBe("0.8.0");
+    expect(quit).toHaveBeenCalledOnce();
+  });
+
+  it("only quits when the user kept the app open the time it asked", async () => {
+    const updates = broker();
+    await downloaded();
+    send(UPDATE_INSTALL_REQUEST, contents);
+
+    updates.kept();
+    updates.exit(quit);
+
+    expect(downloader.installed).toBeNull();
+    expect(quit).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores an install request before a release is downloaded", () => {
+    const updates = broker();
+
+    send(UPDATE_INSTALL_REQUEST, contents);
+    updates.exit(quit);
+
+    expect(downloader.installed).toBeNull();
+    expect(quit).toHaveBeenCalledOnce();
+  });
+
+  it("ignores an install request while a newer release downloads", async () => {
+    const updates = broker();
+    await downloaded();
+    download.mockReturnValueOnce(new Promise(() => undefined));
+    send(UPDATE_REQUEST, contents, "0.9.0");
+
+    send(UPDATE_INSTALL_REQUEST, contents);
+    updates.exit(quit);
+
+    expect(downloader.installed).toBeNull();
+    expect(quit).toHaveBeenCalledOnce();
+  });
+});

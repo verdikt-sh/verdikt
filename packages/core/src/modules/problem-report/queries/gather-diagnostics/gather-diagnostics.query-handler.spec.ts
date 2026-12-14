@@ -340,7 +340,7 @@ describe("GatherDiagnosticsQueryHandler", () => {
           }),
           line(1, { level: "warn", msg: "process input failed" }),
           line(2, { level: "error", msg: "process scan failed" }),
-          line(3, { msg: "update check failed" }),
+          line(3, { msg: "update download failed" }),
         ],
       }),
     });
@@ -361,7 +361,7 @@ describe("GatherDiagnosticsQueryHandler", () => {
       "rpc call failed",
       "process scan failed",
       "process input failed",
-      "update check failed",
+      "update download failed",
     ].map((message) => text.indexOf(message));
     expect(order).toEqual(order.toSorted((one, other) => one - other));
     expect(order).not.toContain(-1);
