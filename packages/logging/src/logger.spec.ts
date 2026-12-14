@@ -27,11 +27,37 @@ describe("createPinoLogger", () => {
     expect(destination.records).toEqual([
       {
         level: "info",
+        severity: "INFO",
         time: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
         service: "server",
         statusCode: 200,
         msg: "request completed",
       },
+    ]);
+  });
+
+  it("names each level's severity as Google Cloud Logging reads it", () => {
+    const destination = new RecordingDestination();
+    const logger = createPinoLogger({
+      level: "trace",
+      bindings: {},
+      destination,
+    });
+
+    logger.trace("t");
+    logger.debug("d");
+    logger.info("i");
+    logger.warn("w");
+    logger.error("e");
+    logger.fatal("f");
+
+    expect(destination.records.map((record) => record.severity)).toEqual([
+      "DEBUG",
+      "DEBUG",
+      "INFO",
+      "WARNING",
+      "ERROR",
+      "CRITICAL",
     ]);
   });
 

@@ -44,6 +44,7 @@ describe("startLogging", () => {
     expect(records("main")).toEqual([
       {
         level: "info",
+        severity: "INFO",
         time: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
         run: logging.run,
         service: "main",
@@ -52,6 +53,7 @@ describe("startLogging", () => {
       },
       {
         level: "warn",
+        severity: "WARNING",
         time: expect.any(String),
         run: logging.run,
         service: "renderer",
