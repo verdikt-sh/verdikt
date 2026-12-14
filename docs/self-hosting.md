@@ -4,7 +4,7 @@ An organization shares one Verdikt server: it holds the accounts of its members,
 
 ## Install
 
-You need a machine with Docker and the compose plugin, and a copy of this repository.
+You need a machine with Docker and the compose plugin, and a copy of this repository. To run the server on Google Cloud instead, follow [Self-hosting on Google Cloud](self-hosting-gcp.md).
 
 1. Write a `.env` file next to `docker-compose.yml`:
 
