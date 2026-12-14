@@ -18,4 +18,5 @@ export interface BlobStorePort {
   has(key: string): Promise<boolean>;
   ensureWritable(): Promise<void>;
   capacity(): Promise<BlobStoreCapacity | null>;
+  list(): AsyncIterable<string>;
 }

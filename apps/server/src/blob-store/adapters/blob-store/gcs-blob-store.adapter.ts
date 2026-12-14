@@ -38,6 +38,10 @@ const MAX_ERROR_LENGTH = 500;
 
 const DELETES_AT_ONCE = 10;
 
+const LIST_PAGE_SIZE = 1000;
+
+const PROBE_PREFIX = ".probe-";
+
 const googleErrorSchema = z.object({
   error: z.object({ message: z.string() }),
 });
@@ -53,6 +57,7 @@ export interface GcsBlobStoreOptions {
   accessToken?: () => Promise<string>;
   deadlineMs?: number;
   retryDelayMs?: number;
+  listPageSize?: number;
 }
 
 interface GcsRequest {
@@ -188,6 +193,8 @@ export class GcsBlobStoreAdapter implements BlobStorePort {
 
   readonly #retryDelayMs: number;
 
+  readonly #listPageSize: number;
+
   public constructor(options: GcsBlobStoreOptions) {
     this.#bucket = options.bucket;
     this.#endpoint = options.endpoint ?? GOOGLE_ENDPOINT;
@@ -195,6 +202,7 @@ export class GcsBlobStoreAdapter implements BlobStorePort {
     this.#accessToken =
       options.accessToken ?? googleAccessToken(this.#deadlineMs / 2);
     this.#retryDelayMs = options.retryDelayMs ?? RETRY_DELAY_MS;
+    this.#listPageSize = options.listPageSize ?? LIST_PAGE_SIZE;
   }
 
   public async put({ key, bytes }: BlobInput): Promise<void> {
@@ -245,13 +253,26 @@ export class GcsBlobStoreAdapter implements BlobStorePort {
   }
 
   public async ensureWritable(): Promise<void> {
-    const probe = `.probe-${randomUUID()}`;
+    const probe = `${PROBE_PREFIX}${randomUUID()}`;
     await this.put({ key: probe, bytes: new Uint8Array() });
     await this.delete(probe);
   }
 
   public capacity(): Promise<BlobStoreCapacity | null> {
     return Promise.resolve(null);
+  }
+
+  public async *list(): AsyncIterable<string> {
+    let pageToken: string | undefined;
+    do {
+      const page = await this.listUnder("", pageToken);
+      for (const { name } of page.items) {
+        if (!name.startsWith(PROBE_PREFIX)) {
+          yield name;
+        }
+      }
+      pageToken = page.nextPageToken;
+    } while (pageToken !== undefined);
   }
 
   private async listUnder(
@@ -261,6 +282,7 @@ export class GcsBlobStoreAdapter implements BlobStorePort {
     const query = new URLSearchParams({
       prefix,
       fields: "items(name),nextPageToken",
+      maxResults: String(this.#listPageSize),
     });
     if (pageToken !== undefined) {
       query.set("pageToken", pageToken);

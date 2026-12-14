@@ -55,7 +55,7 @@ The database holds the list of documents and of conversations. Their content goe
 
 **A bucket has no disk to fill.** With `gcs`, the server knows of no free space: `VERDIKT_DISK_ALERT` has nothing to watch, so no alert about a full disk ever opens, and only the limits an admin sets in the app bound what is kept. Watch the quotas and the bill of the bucket in Google Cloud.
 
-**Changing the blob store moves nothing.** The server looks for every blob in the one that is set, so the documents and conversations kept in the other one can no longer be read until you set it back.
+**Changing the blob store moves nothing.** The server looks for every blob in the one that is set, so the documents and conversations kept in the other one can no longer be read until you set it back, or [copy them over](#move-the-blobs-to-another-blob-store) first.
 
 The server writes to its blob store each time it starts, to check that it can. When it cannot, it never becomes ready: it logs the reason and stops with exit code 1.
 
@@ -146,6 +146,33 @@ Read the cause in the logs:
 | `404 The specified bucket does not exist.`                    | Check the bucket's name.                                                                                                                       |
 | `403`, then Google's own explanation                          | Give the account `roles/storage.objectUser` on the bucket. On a Compute Engine machine, give it the `cloud-platform` access scope too.         |
 | `no answer from the bucket within 8000 ms`                    | The server cannot reach Google: check its network and its firewall. When Google did answer first, `before that` gives its error.               |
+
+#### Move the blobs to another blob store
+
+`copy-blobs` copies every blob of one blob store into another, then says how many it copied, skipped and could not copy. It needs no database, and leaves the first blob store as it was, for you to remove once the server runs on the second one.
+
+```bash
+node dist/cli.js copy-blobs --from disk:/var/lib/verdikt/blobs --to gcs:<bucket>
+```
+
+Each blob store is written `disk:<folder>` or `gcs:<bucket>`; a bucket is reached with the account of the machine or the key file named by `GOOGLE_APPLICATION_CREDENTIALS`, as for the server, and needs `roles/storage.objectUser`. A folder or a bucket that does not exist stops the command before it copies anything.
+
+- **It checks each copy.** It reads every blob back from the second blob store and compares its SHA-256 with the first one's. A blob that fails is named on stderr with the reason, and the command ends with exit code 1.
+- **It picks up where it stopped.** A blob the second blob store already holds is skipped, so run it again after a failure, or to copy what members wrote since the last run.
+- **It deletes nothing.** A blob the server deleted from the first blob store after an earlier run, as its storage settings ask, stays in the second one.
+- **Run it one last time with the server stopped**, just before you start it on the second blob store: a blob written while the copy runs goes to the first one.
+
+To copy the `blob-data` volume of the compose file, run the command from the server's image, with the volume read-only:
+
+```bash
+docker run --rm --volume verdikt-server_blob-data:/var/lib/verdikt/blobs:ro \
+  --volume "$HOME/.config/gcloud/application_default_credentials.json:/run/secrets/google.json:ro" \
+  --env GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/google.json \
+  ghcr.io/verdikt-sh/verdikt-server:<version> \
+  node dist/cli.js copy-blobs --from disk:/var/lib/verdikt/blobs --to gcs:<bucket>
+```
+
+`gcloud auth application-default login` writes that credentials file for your own Google account, which then needs `roles/storage.objectUser` on the bucket. The volume's name starts with the compose project's, `docker volume ls` lists it. In the container the command runs as user `1000`, who must be able to read the credentials file.
 
 #### Back up and restore
 

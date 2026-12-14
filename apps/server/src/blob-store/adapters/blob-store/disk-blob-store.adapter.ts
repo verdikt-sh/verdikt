@@ -3,12 +3,13 @@ import {
   access,
   mkdir,
   readFile,
+  readdir,
   rename,
   rm,
   statfs,
   writeFile,
 } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 
 import type {
   BlobInput,
@@ -101,6 +102,24 @@ export class DiskBlobStoreAdapter implements BlobStorePort {
   public async capacity(): Promise<BlobStoreCapacity> {
     const { blocks, bavail, bsize } = await statfs(this.options.root);
     return { total: blocks * bsize, free: bavail * bsize };
+  }
+
+  public async *list(): AsyncIterable<string> {
+    const { root } = this.options;
+    let entries;
+    try {
+      entries = await readdir(root, { recursive: true, withFileTypes: true });
+    } catch (error) {
+      throw new Error(`the blob store cannot read ${root}`, { cause: error });
+    }
+    for (const entry of entries) {
+      const key = relative(root, join(entry.parentPath, entry.name))
+        .split(sep)
+        .join("/");
+      if (entry.isFile() && SAFE_KEY.test(key)) {
+        yield key;
+      }
+    }
   }
 
   private pathOf(key: string): string {

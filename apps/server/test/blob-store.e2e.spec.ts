@@ -1,11 +1,7 @@
 import { createHash, randomUUIDv7 } from "node:crypto";
-import { once } from "node:events";
 import { readdirSync } from "node:fs";
-import { createServer, type Server } from "node:http";
 import { gzipSync } from "node:zlib";
 
-import type { NestExpressApplication } from "@nestjs/platform-express";
-import type { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import {
@@ -25,6 +21,12 @@ import {
 
 import { AccountsFixtures, type Joined, join } from "./accounts-fixtures";
 import {
+  type FakeGoogleMetadata,
+  sendGoogleTo,
+  startFakeGoogleMetadata,
+} from "./google-cloud-fakes";
+import { openServer, type Running, startServer } from "./in-process-server";
+import {
   type ServerClient,
   serverClient,
   testBlobDir,
@@ -37,8 +39,6 @@ import {
   taskSave,
 } from "./sync-fixtures";
 
-const GOOGLE = "https://storage.googleapis.com";
-
 const BUCKET = "northwind-blobs";
 
 const MISSING_BUCKET = "never-made-blobs";
@@ -46,93 +46,6 @@ const MISSING_BUCKET = "never-made-blobs";
 const TOKEN = "a-token-of-the-service-account";
 
 const PLAN = "# The plan\n\nShip the login fix, then the docs.\n";
-
-interface Running {
-  app: NestExpressApplication;
-  baseUrl: string;
-}
-
-interface Opened extends Running {
-  startUp: () => Promise<void>;
-  logger: LoggingService;
-}
-
-async function openServer(): Promise<Opened> {
-  vi.resetModules();
-  const { createApp } = await import("~/app.factory");
-  const { StartupService } = await import("~/startup/startup.service");
-  const { LoggingService: Logging } =
-    await import("@repo/core/modules/logging/logging.service");
-  const app = await createApp();
-  await app.listen(0, "127.0.0.1");
-  return {
-    app,
-    baseUrl: await app.getUrl(),
-    startUp: () => app.get(StartupService).run(),
-    logger: app.get(Logging),
-  };
-}
-
-async function startServer(): Promise<Running> {
-  const { app, baseUrl, startUp } = await openServer();
-  await startUp();
-  return { app, baseUrl };
-}
-
-const TOKEN_PATH =
-  "/computeMetadata/v1/instance/service-accounts/default/token";
-
-class FakeGoogleMetadata {
-  public constructor(private readonly server: Server) {}
-
-  public host(): string {
-    const address = this.server.address();
-    if (address === null || typeof address === "string") {
-      throw new Error("the fake metadata server listens on no port");
-    }
-    return `127.0.0.1:${String(address.port)}`;
-  }
-
-  public async stop(): Promise<void> {
-    this.server.closeAllConnections();
-    this.server.close();
-    await once(this.server, "close");
-  }
-}
-
-async function startFakeGoogleMetadata(
-  token: Record<string, unknown>,
-): Promise<FakeGoogleMetadata> {
-  const server = createServer((request, response) => {
-    response.setHeader("metadata-flavor", "Google");
-    if (request.url?.startsWith(TOKEN_PATH) === true) {
-      response.setHeader("content-type", "application/json");
-      response.end(JSON.stringify(token));
-      return;
-    }
-    response.end("a-project");
-  });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  return new FakeGoogleMetadata(server);
-}
-
-function sendGoogleTo(gcs: FakeGcs): Set<string | null> {
-  const authorizations = new Set<string | null>();
-  const guarded = globalThis.fetch;
-  vi.stubGlobal(
-    "fetch",
-    (input: string | URL | Request, init?: RequestInit) => {
-      const url = input instanceof Request ? input.url : input.toString();
-      if (!url.startsWith(`${GOOGLE}/`)) {
-        return guarded(input, init);
-      }
-      authorizations.add(new Headers(init?.headers).get("authorization"));
-      return guarded(url.replace(GOOGLE, gcs.endpoint()), init);
-    },
-  );
-  return authorizations;
-}
 
 describe("a server that keeps its blobs in a Google Cloud Storage bucket", () => {
   let container: StartedPostgreSqlContainer;

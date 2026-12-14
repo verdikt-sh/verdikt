@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, expect } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { describeBlobStore } from "~/blob-store/test-utils/blob-store-contract";
 
@@ -46,4 +46,16 @@ describeBlobStore({
         return Promise.resolve(store);
       },
     }),
+});
+
+describe("DiskBlobStoreAdapter", () => {
+  it("refuses to list a folder that does not exist, rather than list nothing", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "verdikt-blob-store-"));
+    directories.push(directory);
+    const store = new DiskBlobStoreAdapter({ root: join(directory, "typo") });
+
+    await expect(store.list()[Symbol.asyncIterator]().next()).rejects.toThrow(
+      /the blob store cannot read .*typo/,
+    );
+  });
 });
