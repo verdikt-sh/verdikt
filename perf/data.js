@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797238171221,
+  "lastUpdate": 1797240122793,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -50356,6 +50356,648 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 435.6087870000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ea9e99981f23a6b8efe246600545ee9c3bee7045",
+          "message": "feat(desktop): the macOS app is notarized and updates itself per release channel (#316)\n\nCloses #312\n\n## Summary\n\n**Before**: the macOS app is signed ad hoc: every user clears Gatekeeper\nby hand, and installs each new release by hand from the release page the\nsidebar notice links to.\n**After**: once the owner adds the Developer ID and the App Store\nConnect key to the `release` environment, each release's macOS app is\nsigned, notarized and checked by Gatekeeper in CI, and the app downloads\nthe release the notice names (stable for Verdikt, beta for Verdikt Beta)\nand offers **Restart to update**. Until then, releases build exactly as\ntoday, signed ad hoc. Linux keeps the notice only.\n\n## File map\n\n> [!IMPORTANT]\n> **Review 9 files, ~679 lines, top to bottom.** The tests and the\nplumbing (preload relay, sdk constants, docs, the feed-merge script) are\nfolded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`.github/workflows/release.yml`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-87db21a973eed4fef5f32b267aa60fcee5cbdf03c67fafdc2a9b553bb0b15f34)**\n| +123 −8 | Reads the `release` environment: all five secrets sign and\nnotarize, none signs ad hoc, some stops the run; Gatekeeper check,\nblockmaps, per-arch feeds, a new `update-feed` job, notes picked by\nsignature |\n| 🟡 |\n**[`apps/desktop/electron-builder.config.cjs`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-6cdf984691b10bfee4651b3424daa057532570004e58c538a3573750aeb8d2da)**\n| +25 −8 | Developer ID when `CSC_LINK` is given (never in a test\nbuild), notarization with a full credential set, the generic feed\n`latest`/`beta` only for a signed build |\n| 🟢 |\n**[`apps/desktop/src/main/update-broker.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-913e54b5c2dde227f4eed43a5140089169e4510ddcd698116fd8f79ab91958e6)**\n| +193 −0 | `UpdateFeeds`: the table of channels and platforms that\ndecides whether a build updates itself; `UpdateBroker`: downloads the\nversion the page names, tells the page, installs on the user's restart |\n| 🟢 |\n**[`apps/desktop/src/main/electron-update-downloader.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-fbe465650b29a6b03dcae947491371e6e7d363c6b0e58fbaafeef551080ca933)**\n| +77 −0 | The `UpdateDownloader` adapter over `electron-updater`,\nloaded lazily, pointed at the named release's own download folder |\n| 🟢 |\n**[`apps/desktop/src/main/app-updates.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-ba7396ea895628acfd8247cd60a7399be7264623024553b1fe9c434c03b0ced3)**\n| +64 −0 | Wires the broker to IPC and the window; what `main.ts` calls\n|\n| 🟡 |\n**[`apps/desktop/src/main/main.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-13b086bc49c5e85a1c25675c341c550f07b6235072cbeefd6f27957c37730292)**\n| +17 −3 | Attaches the updates; quitting installs a downloaded update;\n\"keep\" cancels the install |\n| 🟡 |\n**[`packages/sdk/src/electron-client.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-f4ff5cbbae3355d5559cbdb283d709cd115eed1639ac469153f19c85b5b9bc29)**\n| +60 −60 | `requestUpdate`, `installUpdate`, `onUpdateReady` on the\nhost bridge; two helpers (`notify`, `post`) and the error helpers moved\nto `exception-codes.ts` to stay under 500 lines |\n| 🟡 |\n**[`apps/web/src/features/sidebar/components/newer-release-notice.tsx`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-4dbe9e90be094fb3bb392e7465abead2b6b92431bf96b881a9212f8dab2e74e9)**\n| +16 −4 | Asks for the release it shows; once downloaded, \"Restart to\nupdate\" replaces the link |\n| 🟢 |\n**[`docs/adr/0188-the-macos-app-is-notarized-and-updates-itself-per-release-channel.md`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-e5fe04acf83375396ff0351f37501440f5f86769b79f2a13b7adce45f7472658)**\n| +21 −0 | The decision, and what it replaces in ADR-0117 and ADR-0150 |\n\n<sub>🟢 added · 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 8 files, +826 −50</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`apps/desktop/src/main/update-broker.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-6706dbb3d3dce46444ef226f67297c5530e7c61ea1548dfc2dbfb794963035f3)\n| +286 −0 | Which builds update (channel, platform, packaged, opt-out,\nunsigned); trusted origins only; one download at a time, a newer one\nqueued; install only after a download; quitting installs, \"keep\" cancels\n|\n| 🟢 |\n[`apps/desktop/src/main/electron-update-downloader.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-cc1b42ac04701fd437f86a30863a2192b49e741c157eb3a37382b40a60635565)\n| +179 −0 | Feed URL and channel per release; no feed loads nothing; a\nfailed load retries; the shared contract with the fake |\n| 🟡 |\n[`apps/desktop/src/main/electron-builder-config.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-22cf441b017043ba92413b26e75633ee5b3ef9d36e75ebd123494baf28d9cf6e)\n| +111 −4 | Ad hoc without `CSC_LINK`, Developer ID and feed with it,\nnever for a test build, notarization only with a full credential set |\n| 🟢 |\n[`apps/desktop/scripts/lib/update-feed.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-951f20845eac567adf872c5d40bae3c49eb666194c9bc8307942ebba24620124)\n| +80 −0 | One feed lists each arch's zip; refuses feeds of different\nversions, a download listed twice, an empty feed |\n| 🟡 |\n[`packages/sdk/src/electron-client.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-3ceb128d99e3005aa3c2a5c1707ad5ca10638d43fa7c44a4015b008eaaef2d4b)\n| +53 −0 | The bridge posts the requests and hands on only a release\nversion |\n| 🟡 |\n[`packages/sdk/src/electron-bridge.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-14a799d196f054e5fe11b818cb33fa4a9c705c9047dc1e397133552424743842)\n| +16 −1 | `isReleaseVersion` |\n| 🟡 |\n[`apps/web/src/features/sidebar/components/newer-release-notice.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-58da512476106d9736292d8c218240894896e817327d5e5ab3b8fe2c2b19cdb4)\n| +74 −4 | The notice asks the host for its release, offers to restart\nonce that version is downloaded, keeps the page link for another version\n|\n| 🟡 |\n[`apps/web/src/features/sidebar/components/sidebar.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-d79bbaacd4623f62f51730272643cc1b17ae44fb42dd5084371b0bc0f77afd02)\n| +27 −41 | Moved onto `fakeHost` (it broke on the new host functions,\nas `docs/agents/testing.md` asks) |\n\n</details>\n\n<details><summary>Plumbing: 17 files, +223 −68</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`apps/desktop/scripts/lib/update-feed.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-e795dc8eb68f7b79da5106e31e838343999d6cc7c56b27de3d8eadc2c3e154f4)\n| +49 −0 | Merges `latest-mac.yml`/`beta-mac.yml` of both arches |\n| 🟢 |\n[`apps/desktop/scripts/merge-update-feed.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-ffef1e315c4cc3d4f90e05e2f14c1d61536b9c8c51f29dafa02529aa78444ae5)\n| +13 −0 | The CLI the `update-feed` job runs |\n| 🟢 |\n[`apps/desktop/src/main/fake-update-downloader.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-d4b1ef59fc04cb8c15e08974ffbf13a18bf4f7963d7e32873f343ba8a0b15a44)\n| +20 −0 | The fake adapter, passing the same contract |\n| 🔴 |\n[`apps/desktop/src/main/auto-updater.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-9c79ecbb7b35276aa7e628458b7f35ed50772021811fd755fe7d5ca98e4eece4)\n| +0 −55 | The unused updater behind `VERDIKT_UPDATE_URL` |\n| 🟡 |\n[`apps/desktop/src/preload/preload.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-9712f08b92255903f81067cb84a42e359eb3bee1cd4bad38de14476aa165c9bb)\n| +11 −0 | Relays the three update messages |\n| 🟡 |\n[`packages/sdk/src/electron-bridge.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-a123329e34d35de2a13069034fb25c6dfc781dd77ab970ca04ccd36a43c791a0)\n| +9 −0 | `UPDATE_*` message names, `isReleaseVersion` |\n| 🟡 |\n[`packages/sdk/src/exception-codes.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-3e0eef520c8bb6881edda34eb56886447dc4f96c6beb7027368701e0de1f873b)\n| +32 −0 | Receives the host error helpers from `electron-client.ts`\n(re-exported, no caller changes) |\n| 🟡 |\n[`apps/web/src/lib/host.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-67e7b6acd510709be71a2e98ae47f75516f9073de91548172674812c3434b833)\n| +16 −0 | `requestUpdate`, `updateReady`, `onUpdateReady`,\n`installUpdate` |\n| 🟢 |\n[`apps/web/src/hooks/use-update-ready.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-dca4302176eb6e5595a7500355a362446163b1dae580dd5d4eb966345d0dbb2a)\n| +7 −0 | The downloaded version, from the host |\n| 🟡 |\n[`apps/web/src/lib/page-messages.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-1597f559adb75e507ef7f912d73bd840ce3afd14c68dcb434f1f3356efb459ba)\n| +5 −0 | `RELEASE.DOWNLOADED` |\n| 🟡 |\n[`apps/web/src/__tests__/fake-host.ts`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-992668b53dcd52b14e90272ee40b8d968448646886daab99173244d57455ab5a)\n| +4 −0 | The new host functions |\n| 🟢 |\n[`.github/release-install-ad-hoc.md`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-d581462515e1a7468da2076ba26b2a35866ca4207a1f2a694bae4cac658137e4)\n| +26 −0 | The old install steps (Gatekeeper workaround), for a release\nsigned ad hoc |\n| 🟡 |\n[`.github/release-install.md`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-2b9660ab0cf93aaf71460b8b9557a6d4f9795d98291c340c80a9364ba26bb4a7)\n| +5 −8 | Install steps of a notarized release |\n| 🟡 |\n[`docs/releasing.md`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-c5175610592ce29ea8498f5df5c11c82d2f2ba273d60d5c13820b25731d72e49)\n| +16 −0 | The secrets, the environment, what to do when signing fails |\n| 🟡 |\n[`README.md`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-b335630551682c19a781afebcf4d07bf978fb1f8ac04c6bf87428ed5106870f5)\n| +3 −3 | Install and update wording |\n| 🟡 |\n[`apps/desktop/package.json`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-f260cda9a89e97068b04d6627600f3e650fcff63642da2f62c7b9412a2da2646)\n| +4 −2 | `yaml` for the feed merge, `merge-update-feed` script |\n| 🟡 |\n[`pnpm-lock.yaml`](https://github.com/verdikt-sh/verdikt/pull/316/files#diff-32824c984905bb02bc7ffcef96a77addd1f1602cff71a11fbbfdd7f53ee026bb)\n| +3 −0 | `yaml` for the desktop app |\n\n</details>\n\n## Technical decisions\n\n- **The secrets decide the signature, all or none.** Five secrets set:\nDeveloper ID, notarization, Gatekeeper check, update feed. None: ad hoc\nas today, with a notice in the run. Some only: the `plan` job fails\nbefore any build. *Set aside*: a repository variable to switch signing\non, which could disagree with the secrets it needs.\n- **The secrets live in a `release` environment, not in repository\nsecrets.** Only the release jobs can read them, and the environment can\nbe limited to `main` and the `v*` tags. *Set aside*: repository secrets,\nreadable by every workflow of the repo.\n- **Notarization with an App Store Connect API key.** *Set aside*: an\nApple ID with an app-specific password, tied to one person's account.\nThe config still accepts it, so a maintainer can sign on their own Mac.\n- **The release module still decides which release is newer;\n`electron-updater` only downloads the version the page names**, from the\nfeed of that release's own download folder\n(`releases/download/v<version>`). *Set aside*:\n`checkForUpdatesAndNotify` on its own schedule, which would race the\nonce-a-day check (ADR-0117/0179) and read GitHub's \"latest\" release,\nwhich a beta build cannot use.\n- **One merged feed per channel, uploaded last by its own job.** Each\narch writes its own `latest-mac.yml`/`beta-mac.yml`; `update-feed`\nmerges both and uploads after every zip and blockmap is up. *Set aside*:\neach leg uploading its feed, so an app could read a feed that lacks its\narch or names a zip not yet there.\n- **A downloaded update installs on the user's click, or when they\nquit.** \"Restart to update\" goes through the usual quit, so it still\nasks first when a session runs; answering \"keep\" cancels the install.\n*Set aside*: installing silently on the next launch only, or restarting\nwithout asking.\n- **Linux is a row in the platform table, not a fallback.**\n`UpdateFeeds` refuses `linux` with its reason and an unknown platform\nwith its own. *Set aside*: an AppImage that updates in place, rejected\nwith ADR-0150.\n- **The first signed release contains the updater.** The feed and the\nupdater ship in the same change as signing, so the first notarized build\nalready updates itself. Users of the ad hoc builds install it by hand\nonce: Squirrel.Mac cannot cross from an ad hoc signature to the\nDeveloper ID.\n- **`electron-client.ts` was reshuffled to stay under the 500-line\ncap.** The listener loops now go through `notify`, the `postMessage`\ncalls through `post`, and the host error helpers moved to\n`exception-codes.ts`, re-exported from the same entry. No caller\nchanges.\n- **Local signing only when `CSC_LINK` is given.** Without it, a local\n`package:release` stays ad hoc, even if a Developer ID sits in the\nkeychain, so a build never picks a certificate by accident.\n\n## Left for later\n\n- `answer()` casts each spy to `Promise<never>`; typing the hoisted\nspies on the contract's outputs would bring back the shape check\n`fakeHost` gives:\n`apps/web/src/features/sidebar/components/sidebar.container.spec.tsx`.\n*Why not now*: a test-only cast, and `fakeHost` still checks the shape.\n- The page asks for an update on Linux too; the main process refuses it\n(no feed), but the page could skip the request when `hostPlatform` is\nnot `darwin`:\n`apps/web/src/features/sidebar/components/newer-release-notice.tsx`.\n*Why not now*: the platform table in the main process is the one place\nthat decides.\n- The checksums job's `## Install` marker is shared by the signed and ad\nhoc notes, so refilling an old ad hoc release by hand once secrets exist\nkeeps its ad hoc steps: `.github/workflows/release.yml`. *Why not now*:\nthat release really is ad hoc, so its steps stay right.\n- `environment: release` covers the Linux legs of the desktop matrix\ntoo; only the macOS legs need the signing secrets:\n`.github/workflows/release.yml`. *Why not now*: a matrix cannot set the\nenvironment per leg without a second job.\n- The channel → feed mapping (`latest`/`beta`) is written in both\n`apps/desktop/electron-builder.config.cjs` and\n`apps/desktop/src/main/update-broker.ts`; `channels.json` could carry it\nonce. *Why not now*: the spec of each pins the same mapping.\n- \"update\" is an _Avoid_ word for a newer release in\n`packages/core/src/modules/release/GLOSSARY.md`; a downloaded release\nwaiting to install may deserve its own term if it ever reaches the core.\n*Why not now*: it lives only in the desktop shell.\n- \"Restart to update\" does nothing while a newer release downloads; the\npage shows no feedback: `apps/desktop/src/main/update-broker.ts`. *Why\nnot now*: the button only appears once a download is ready; the gap is a\nsecond, newer release arriving meanwhile.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] Every hard finding of the code review is fixed, and a review of\nthe fixes found none left.\n- [x] The docs this change makes wrong are updated: ADR-0188 (replacing\nparts of ADR-0117 and ADR-0150), `docs/releasing.md`, `README.md`, the\nrelease notes' install steps.\n- [ ] Not run: a signed and notarized build, and an update in place.\nBoth need the owner's certificate and a newer signed release; no\nscreenshot either, since the \"Restart to update\" state only shows in a\npackaged signed app.\n\n## Ce que le owner doit faire\n\nTant que rien n'est fait, les releases sortent comme aujourd'hui,\nsignées ad hoc, sans flux de mise à jour.\n\n1. **Apple Developer Program** : y inscrire le compte (ou\nl'organisation) qui signera Verdikt, et noter le *Team ID*\n(developer.apple.com → Membership).\n2. **Certificat Developer ID Application** : sur un Mac, Trousseau\nd'accès → Assistant de certification → *Demander un certificat à une\nautorité* (CSR enregistré sur le disque). Sur developer.apple.com →\nCertificates → **+** → *Developer ID Application* (profil *G2 Sub-CA*),\ntéléverser le CSR, télécharger le `.cer` et l'ouvrir pour l'ajouter au\ntrousseau. Exporter le certificat **avec sa clé privée** en `.p12`,\nprotégé par un mot de passe.\n   - `CSC_LINK` = `base64 -i DeveloperID.p12 | pbcopy`\n   - `CSC_KEY_PASSWORD` = le mot de passe du `.p12`\n- Garder le `.p12` en lieu sûr : une app signée avec un autre certificat\nne peut pas mettre à jour celles déjà installées.\n3. **Clé API App Store Connect** (pour la notarisation) :\nappstoreconnect.apple.com → Utilisateurs et accès → Intégrations → *App\nStore Connect API* → clés d'équipe → **+**, rôle *Developer*. Le `.p8`\nne se télécharge qu'une fois.\n- `APPLE_API_KEY_P8` = le contenu du `.p8`, avec les lignes\n`BEGIN`/`END`\n   - `APPLE_API_KEY_ID` = l'ID de la clé\n   - `APPLE_API_ISSUER` = l'*Issuer ID* affiché en haut de cette page\n4. **Environnement GitHub `release`** : Settings → Environments → *New\nenvironment* `release`. Aucun *required reviewer* (sinon chaque job de\nrelease attend une approbation). *Deployment branches and tags* :\n*Selected*, avec `main` et le motif de tag `v*`. Y ajouter les **cinq**\nsecrets ci-dessus, tous à la fois : avec seulement une partie, la\nrelease s'arrête au job `plan`.\n5. **Valider** après le merge : `gh workflow run beta.yml -R\nverdikt-sh/verdikt --ref main`. Le job `desktop` macOS doit passer\n*Check that Gatekeeper accepts the app*, et la release doit porter\n`beta-mac.yml`, les zips et leurs `.blockmap`. Installer cette beta à la\nmain une fois ; à la beta suivante, la notice propose **Restart to\nupdate**.\n6. **Prévenir les utilisateurs** : la première release notarisée\ns'installe à la main une fois (Squirrel.Mac ne passe pas d'une signature\nad hoc au Developer ID) ; les suivantes se mettent à jour seules.\n\n---\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-14T09:56:53+01:00",
+          "tree_id": "c08c65efb5ba027f9d784be1fc9a8e68ad0df299",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/ea9e99981f23a6b8efe246600545ee9c3bee7045"
+        },
+        "date": 1797240121639,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 22744,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 314763,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 25.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 900.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 598.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 52,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 158,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 10,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 142,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 1183.8000000000466,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 22.372250000000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 4355.526958,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 560,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 368.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 391.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 104.50795800000014,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 8.577,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.240916000000027,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 2.4745829999999955,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 14.761124999999993,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.5870419999999967,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 18.67558299999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.8653329999999642,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.710583999999983,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.40483299999999645,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.9750420000000304,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 10.014749999999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 4.469833000000051,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 2.9558750000000487,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.997957999999983,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 11.58687500000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 8.596707999999978,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.6657500000000027,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3692909999999756,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 123.64408300000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 8.513332999999875,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 5.369874999999865,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 13.249708999999939,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 2.036875000000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 4.395624999999882,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 10.99566700000014,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 1.7810830000000806,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 2.952250000000049,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 14.11999999999989,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 2.664250000000038,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 27.285666999999876,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 7.241125000000011,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 12.917459000000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 2.4045830000000024,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 17.942833000000064,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 9.431708000000071,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 13.169959000000063,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 6.693166999999903,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 8.221125000000029,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 7.4601249999998345,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 94.47262499999988,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 102.08545800000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 174.39325000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 80.22804199999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 123.19804199999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 80.3325420000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 148.59850000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 105.79529200000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 199.88133400000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 136.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 8,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 74,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 15,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 186,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 605.9000000000233,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 333.9000000000233,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 89.70000000018626,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 54.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 134.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 10,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 186,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 268.30000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 2.879550000000005,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 301.783203125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 6.399999999906868,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 22.5999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 55.299999999813735,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 63,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 444,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 756,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 476.89178000000015,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
