@@ -191,6 +191,41 @@ describe("redactFields", () => {
   });
 });
 
+describe("redactText on a value that is not text at runtime", () => {
+  it("reads an Error as its name and message, still redacted", () => {
+    expect(
+      redactText(new Error("Cannot update: token=FAKEVALUE1 refused")),
+    ).toBe(`Error: Cannot update: token=${REDACTED} refused`);
+  });
+
+  it.each([
+    [42, "42"],
+    [undefined, "undefined"],
+    [null, "null"],
+    [{ toString: () => "described" }, "described"],
+  ])("reads %o as text", (value, text) => {
+    expect(redactText(value)).toBe(text);
+  });
+
+  it("never throws on a value that cannot become text", () => {
+    expect(redactText(Object.create(null))).toBe("[UNREADABLE]");
+  });
+
+  it("lets a logger handed an Error write it instead of throwing", () => {
+    const written: string[] = [];
+    const logger = createPinoLogger({
+      level: "info",
+      bindings: {},
+      destination: { write: (line) => written.push(line) },
+    });
+
+    expect(() => {
+      logger.warn(new Error("boom") as unknown as string);
+    }).not.toThrow();
+    expect(written.join("")).toContain('"msg":"Error: boom"');
+  });
+});
+
 const HOSTILE_LENGTH = 64 * 1024;
 
 describe("redactText on hostile input", () => {

@@ -32,6 +32,7 @@ const PASSES_A_MESSAGE_ON = [
   NEST_LOGGER,
   "packages/logging/src/logger.ts",
   "apps/desktop/src/main/renderer-log.ts",
+  "apps/desktop/src/main/updater-logger.ts",
 ];
 
 const MESSAGE_IN_A_VARIABLE = [
