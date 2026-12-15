@@ -200,3 +200,44 @@ export function requestIdHeaders(options: {
     ? { [REQUEST_ID_HEADER]: requestId }
     : {};
 }
+
+export type PortLife = { ended: AbortController };
+
+function endingWithPort(
+  life: PortLife,
+  signal: AbortSignal | undefined,
+): AbortSignal {
+  return signal === undefined
+    ? life.ended.signal
+    : AbortSignal.any([signal, life.ended.signal]);
+}
+
+function rethrowingAsLost(
+  life: PortLife,
+  signal: AbortSignal | undefined,
+): (error: unknown) => never {
+  return (error) => {
+    if (life.ended.signal.aborted && signal?.aborted !== true) {
+      throw new HostConnectionLostError({ cause: error });
+    }
+    throw error;
+  };
+}
+
+export function failingAsLost(
+  life: PortLife,
+  link: ClientLink<object>,
+): ClientLink<object> {
+  return {
+    call: async (path, input, options) => {
+      const rethrow = rethrowingAsLost(life, options.signal);
+      const output = await link
+        .call(path, input, {
+          ...options,
+          signal: endingWithPort(life, options.signal),
+        })
+        .catch(rethrow);
+      return isStream(output) ? streamRethrowing(output, rethrow) : output;
+    },
+  };
+}

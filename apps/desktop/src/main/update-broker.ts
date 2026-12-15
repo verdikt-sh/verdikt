@@ -1,10 +1,13 @@
 import type { ReleaseChannel } from "@repo/host/host-protocol";
 import type { Logger } from "@repo/logging/logger";
 import {
+  APP_MOVE_REQUEST,
   isReleaseVersion,
+  UPDATE_BLOCKED_MESSAGE,
   UPDATE_INSTALL_REQUEST,
   UPDATE_READY_MESSAGE,
   UPDATE_REQUEST,
+  type UpdateBlock,
 } from "@repo/sdk/electron-bridge";
 import { ipcMain, type IpcMainEvent } from "electron";
 
@@ -36,11 +39,13 @@ export type UpdateFeedInput = {
   packaged: boolean;
   disabled: boolean;
   hasUpdateConfig: boolean;
+  translocated: boolean;
+  inApplicationsFolder: boolean;
 };
 
 export type UpdateFeedChoice =
-  | { feed: UpdateFeed; reason: null }
-  | { feed: null; reason: string };
+  | { feed: UpdateFeed; reason: null; block: null }
+  | { feed: null; reason: string; block: UpdateBlock | null };
 
 export class UpdateFeeds {
   public of(input: UpdateFeedInput): UpdateFeedChoice {
@@ -64,11 +69,26 @@ export class UpdateFeeds {
     if (!input.hasUpdateConfig) {
       return this.off("the build is not signed with the Developer ID");
     }
-    return { feed, reason: null };
+    if (input.translocated) {
+      return this.off(
+        "the app runs translocated, outside the Applications folder",
+        "outside-applications",
+      );
+    }
+    if (!input.inApplicationsFolder) {
+      return this.off(
+        "the app runs outside the Applications folder",
+        "outside-applications",
+      );
+    }
+    return { feed, reason: null, block: null };
   }
 
-  private off(reason: string): UpdateFeedChoice {
-    return { feed: null, reason };
+  private off(
+    reason: string,
+    block: UpdateBlock | null = null,
+  ): UpdateFeedChoice {
+    return { feed: null, reason, block };
   }
 }
 
@@ -79,14 +99,19 @@ export type UpdateDownloader = {
 
 export type UpdateContents = {
   on(event: "destroyed", listener: () => void): unknown;
-  send(channel: typeof UPDATE_READY_MESSAGE, version: string): void;
+  send(
+    channel: typeof UPDATE_READY_MESSAGE | typeof UPDATE_BLOCKED_MESSAGE,
+    value: string,
+  ): void;
 };
 
 export type UpdateBrokerOptions = {
   logger: Pick<Logger, "info" | "warn" | "error">;
   isTrustedOrigin(origin: string): boolean;
   downloader: UpdateDownloader;
+  block: Promise<UpdateBlock | null>;
   quit(): void;
+  moveToApplications(): void;
 };
 
 export class UpdateBroker {
@@ -95,10 +120,22 @@ export class UpdateBroker {
   private next: string | null = null;
   private downloaded: string | null = null;
   private installing = false;
+  private blocked: UpdateBlock | null = null;
 
   public constructor(private readonly options: UpdateBrokerOptions) {}
 
   public listen(): void {
+    void this.options.block.then((block) => {
+      this.blocked = block;
+      if (block !== null) {
+        this.contents?.send(UPDATE_BLOCKED_MESSAGE, block);
+      }
+    });
+    ipcMain.on(APP_MOVE_REQUEST, (event) => {
+      if (this.trusted(event, "app move request") && this.blocked !== null) {
+        this.options.moveToApplications();
+      }
+    });
     ipcMain.on(UPDATE_REQUEST, (event, version: unknown) => {
       this.onRequest(event, version);
     });
@@ -138,6 +175,10 @@ export class UpdateBroker {
 
   private onRequest(event: IpcMainEvent, version: unknown): void {
     if (!this.trusted(event, "update request") || !isReleaseVersion(version)) {
+      return;
+    }
+    if (this.blocked !== null) {
+      this.contents?.send(UPDATE_BLOCKED_MESSAGE, this.blocked);
       return;
     }
     if (this.downloaded === version) {

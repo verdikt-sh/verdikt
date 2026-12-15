@@ -1,9 +1,12 @@
 import { EventEmitter } from "node:events";
 
 import {
+  APP_MOVE_REQUEST,
+  UPDATE_BLOCKED_MESSAGE,
   UPDATE_INSTALL_REQUEST,
   UPDATE_READY_MESSAGE,
   UPDATE_REQUEST,
+  type UpdateBlock,
 } from "@repo/sdk/electron-bridge";
 import {
   beforeEach,
@@ -64,6 +67,8 @@ describe("UpdateFeeds", () => {
     packaged: true,
     disabled: false,
     hasUpdateConfig: true,
+    translocated: false,
+    inApplicationsFolder: true,
   } as const;
 
   it.each([
@@ -75,6 +80,7 @@ describe("UpdateFeeds", () => {
       expect(new UpdateFeeds().of({ ...SIGNED, channel })).toEqual({
         feed,
         reason: null,
+        block: null,
       });
     },
   );
@@ -99,7 +105,38 @@ describe("UpdateFeeds", () => {
     expect(new UpdateFeeds().of({ ...SIGNED, ...input })).toEqual({
       feed: null,
       reason,
+      block: null,
     });
+  });
+
+  it.each([
+    [
+      { translocated: true, inApplicationsFolder: false },
+      "the app runs translocated, outside the Applications folder",
+    ],
+    [
+      { translocated: false, inApplicationsFolder: false },
+      "the app runs outside the Applications folder",
+    ],
+  ] as const)(
+    "reads no feed, and says the app should move, for %o: %s",
+    (input, reason) => {
+      expect(
+        new UpdateFeeds().of({ ...SIGNED, channel: "beta", ...input }),
+      ).toEqual({ feed: null, reason, block: "outside-applications" });
+    },
+  );
+
+  it("asks no move of a build that would not update in place anyway", () => {
+    expect(
+      new UpdateFeeds().of({
+        ...SIGNED,
+        channel: "stable",
+        hasUpdateConfig: false,
+        translocated: true,
+        inApplicationsFolder: false,
+      }),
+    ).toMatchObject({ feed: null, block: null });
   });
 });
 
@@ -110,13 +147,16 @@ describe("UpdateBroker", () => {
   let quit: Mock<() => void>;
   let warn: Mock<(message: string) => void>;
   let error: Mock<(message: string) => void>;
+  let moveToApplications: Mock<() => void>;
 
-  function broker(): UpdateBroker {
+  function broker(block: UpdateBlock | null = null): UpdateBroker {
     const created = new UpdateBroker({
       logger: { info: vi.fn(), warn, error },
       isTrustedOrigin: (origin) => origin === ORIGIN,
       downloader,
+      block: Promise.resolve(block),
       quit,
+      moveToApplications,
     });
     created.listen();
     created.attach(contents);
@@ -138,6 +178,60 @@ describe("UpdateBroker", () => {
     quit = vi.fn();
     warn = vi.fn();
     error = vi.fn();
+    moveToApplications = vi.fn();
+  });
+
+  it("tells the page why updates in place are blocked, and downloads nothing", async () => {
+    broker("outside-applications");
+    await vi.waitFor(() => {
+      expect(contents.send).toHaveBeenCalledWith(
+        UPDATE_BLOCKED_MESSAGE,
+        "outside-applications",
+      );
+    });
+    contents.send.mockClear();
+
+    send(UPDATE_REQUEST, contents, "0.8.0");
+
+    expect(contents.send).toHaveBeenCalledWith(
+      UPDATE_BLOCKED_MESSAGE,
+      "outside-applications",
+    );
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("moves the app to the Applications folder when the page asks while updates are blocked", async () => {
+    broker("outside-applications");
+    await vi.waitFor(() => {
+      expect(contents.send).toHaveBeenCalled();
+    });
+
+    send(APP_MOVE_REQUEST, contents);
+
+    expect(moveToApplications).toHaveBeenCalledOnce();
+  });
+
+  it("moves nothing when updates in place are not blocked", async () => {
+    broker();
+    await Promise.resolve();
+
+    send(APP_MOVE_REQUEST, contents);
+
+    expect(moveToApplications).not.toHaveBeenCalled();
+  });
+
+  it("refuses a move request from another origin", async () => {
+    broker("outside-applications");
+    await vi.waitFor(() => {
+      expect(contents.send).toHaveBeenCalled();
+    });
+
+    send(APP_MOVE_REQUEST, contents, undefined, {
+      origin: "https://evil.test",
+    });
+
+    expect(moveToApplications).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalled();
   });
 
   it("downloads the release the page names, then tells the page", async () => {

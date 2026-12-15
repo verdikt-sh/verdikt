@@ -6,6 +6,7 @@ import type { ContractRouterClient } from "@orpc/contract";
 import {
   APP_LINK_MESSAGE,
   APP_LINK_REQUEST,
+  APP_MOVE_REQUEST,
   DESKTOP_GLOBAL,
   FULL_SCREEN_MESSAGE,
   HOST_LOST_MESSAGE,
@@ -23,6 +24,7 @@ import {
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
   TYPING_READY_MESSAGE,
+  UPDATE_BLOCKED_MESSAGE,
   UPDATE_INSTALL_REQUEST,
   UPDATE_READY_MESSAGE,
   UPDATE_REQUEST,
@@ -34,18 +36,19 @@ import type {
   QuitAnswer,
   QuitSubject,
   ShortcutFired,
+  UpdateBlock,
 } from "./electron-bridge.js";
 import {
-  HostConnectionLostError,
+  failingAsLost,
   HostUnavailableError,
-  isStream,
   requestIdHeaders,
-  streamRethrowing,
   tracingRequests,
 } from "./exception-codes.js";
+import type { PortLife } from "./exception-codes.js";
 import type { HostContract } from "./index.js";
 import { notificationSchema } from "./notification.contract.js";
 import type { Notification } from "./notification.contract.js";
+import { updateBlockSchema } from "./release.contract.js";
 
 export {
   exceptionCodeOf,
@@ -85,12 +88,13 @@ export type ElectronHostConnection = {
   updateReady(): string | null;
   onUpdateReady(listener: () => void): () => void;
   installUpdate(): void;
+  updateBlocked(): UpdateBlock | null;
+  onUpdateBlocked(listener: () => void): () => void;
+  moveToApplications(): void;
   dispose(): void;
 };
 
 type HostLink = ClientLink<object>;
-
-type PortLife = { ended: AbortController };
 
 type Connection = { port: MessagePort; link: HostLink; life: PortLife };
 
@@ -116,6 +120,7 @@ type ConnectionState = {
   problemReportAsks: Inbox<ProblemReportAsk>;
   updateReady: string | null;
   updateListeners: Set<() => void>;
+  updateBlocked: UpdateBlock | null;
 };
 
 type Inbox<Message> = {
@@ -236,6 +241,16 @@ function readyUpdate(state: ConnectionState, event: MessageEvent): void {
   }
 }
 
+function blockUpdate(state: ConnectionState, event: MessageEvent): void {
+  const read = updateBlockSchema.safeParse(
+    Reflect.get(Object(event.data), "block"),
+  );
+  if (read.success) {
+    state.updateBlocked = read.data;
+    notify(state.updateListeners);
+  }
+}
+
 function unavailable(state: ConnectionState): boolean {
   return state.disposed || state.status === "lost";
 }
@@ -281,44 +296,8 @@ function failWaiting(state: ConnectionState): void {
   }
 }
 
-function endingWithPort(
-  life: PortLife,
-  signal: AbortSignal | undefined,
-): AbortSignal {
-  return signal === undefined
-    ? life.ended.signal
-    : AbortSignal.any([signal, life.ended.signal]);
-}
-
 function endPort(life: PortLife): void {
   life.ended.abort();
-}
-
-function rethrowingAsLost(
-  life: PortLife,
-  signal: AbortSignal | undefined,
-): (error: unknown) => never {
-  return (error) => {
-    if (life.ended.signal.aborted && signal?.aborted !== true) {
-      throw new HostConnectionLostError({ cause: error });
-    }
-    throw error;
-  };
-}
-
-function failingAsLost(life: PortLife, link: HostLink): HostLink {
-  return {
-    call: async (path, input, options) => {
-      const rethrow = rethrowingAsLost(life, options.signal);
-      const output = await link
-        .call(path, input, {
-          ...options,
-          signal: endingWithPort(life, options.signal),
-        })
-        .catch(rethrow);
-      return isStream(output) ? streamRethrowing(output, rethrow) : output;
-    },
-  };
 }
 
 function close(connection: Connection | null): void {
@@ -426,6 +405,7 @@ export function connectElectronHost(
     problemReportAsks: newInbox(PROBLEM_REPORT_REQUEST),
     updateReady: null,
     updateListeners: new Set(),
+    updateBlocked: null,
   };
 
   const onMessage = (event: MessageEvent): void => {
@@ -456,6 +436,8 @@ export function connectElectronHost(
       notify(state.fullScreenListeners);
     } else if (type === UPDATE_READY_MESSAGE) {
       readyUpdate(state, event);
+    } else if (type === UPDATE_BLOCKED_MESSAGE) {
+      blockUpdate(state, event);
     }
   };
 
@@ -490,6 +472,9 @@ export function connectElectronHost(
     updateReady: () => state.updateReady,
     onUpdateReady: (listener) => addListener(state.updateListeners, listener),
     installUpdate: () => post({ type: UPDATE_INSTALL_REQUEST }),
+    updateBlocked: () => state.updateBlocked,
+    onUpdateBlocked: (listener) => addListener(state.updateListeners, listener),
+    moveToApplications: () => post({ type: APP_MOVE_REQUEST }),
     dispose() {
       target.removeEventListener("message", onMessage);
       state.disposed = true;

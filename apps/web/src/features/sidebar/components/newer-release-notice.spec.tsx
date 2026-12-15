@@ -6,9 +6,11 @@ import { NewerReleaseNotice } from "~/features/sidebar/components/newer-release-
 
 const host = vi.hoisted(() => ({
   ready: null as string | null,
+  blocked: null as "outside-applications" | null,
   listeners: new Set<() => void>(),
   requestUpdate: vi.fn<(version: string) => void>(),
   installUpdate: vi.fn<() => void>(),
+  moveToApplications: vi.fn<() => void>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -18,8 +20,16 @@ vi.mock("~/lib/host", async () => {
     {
       requestUpdate: host.requestUpdate,
       installUpdate: host.installUpdate,
+      moveToApplications: host.moveToApplications,
       updateReady: () => host.ready,
+      updateBlocked: () => host.blocked,
       onUpdateReady: (listener) => {
+        host.listeners.add(listener);
+        return () => {
+          host.listeners.delete(listener);
+        };
+      },
+      onUpdateBlocked: (listener) => {
         host.listeners.add(listener);
         return () => {
           host.listeners.delete(listener);
@@ -43,7 +53,17 @@ function becomeReady(version: string): void {
   });
 }
 
+function becomeBlocked(): void {
+  act(() => {
+    host.blocked = "outside-applications";
+    for (const listener of host.listeners) {
+      listener();
+    }
+  });
+}
+
 beforeEach(() => {
+  host.blocked = null;
   host.ready = null;
   host.listeners.clear();
 });
@@ -52,6 +72,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   host.requestUpdate.mockReset();
   host.installUpdate.mockReset();
+  host.moveToApplications.mockReset();
 });
 
 it("names the newer version", () => {
@@ -95,4 +116,30 @@ it("keeps the release's page while another version is downloaded", () => {
   expect(
     screen.getByRole("button", { name: "View release" }),
   ).toBeInTheDocument();
+});
+
+it("says the app must move to Applications to update, and moves it", async () => {
+  render(<NewerReleaseNotice release={RELEASE} />);
+
+  becomeBlocked();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Move to Applications" }),
+  );
+
+  expect(screen.getByText("Verdikt 0.3.0 is out")).toBeInTheDocument();
+  expect(
+    screen.getByText("Move Verdikt to Applications to update automatically."),
+  ).toBeInTheDocument();
+  expect(host.moveToApplications).toHaveBeenCalledOnce();
+});
+
+it("keeps the release's page as a fallback while the app cannot update in place", async () => {
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  render(<NewerReleaseNotice release={RELEASE} />);
+
+  becomeBlocked();
+  await userEvent.click(screen.getByRole("button", { name: "View release" }));
+
+  expect(open).toHaveBeenCalledWith(RELEASE.url, "_blank", "noopener");
+  expect(host.moveToApplications).not.toHaveBeenCalled();
 });

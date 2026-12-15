@@ -1,6 +1,7 @@
 import {
   APP_LINK_MESSAGE,
   APP_LINK_REQUEST,
+  APP_MOVE_REQUEST,
   FULL_SCREEN_MESSAGE,
   DESKTOP_GLOBAL,
   type DesktopBridge,
@@ -17,6 +18,7 @@ import {
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
   TYPING_READY_MESSAGE,
+  UPDATE_BLOCKED_MESSAGE,
   UPDATE_INSTALL_REQUEST,
   UPDATE_READY_MESSAGE,
   UPDATE_REQUEST,
@@ -62,6 +64,8 @@ window.addEventListener("message", (event: MessageEvent) => {
     ipcRenderer.send(UPDATE_REQUEST, Reflect.get(data, "version"));
   } else if (type === UPDATE_INSTALL_REQUEST) {
     ipcRenderer.send(UPDATE_INSTALL_REQUEST);
+  } else if (type === APP_MOVE_REQUEST) {
+    ipcRenderer.send(APP_MOVE_REQUEST);
   }
 });
 
@@ -103,4 +107,8 @@ ipcRenderer.on(FULL_SCREEN_MESSAGE, (_event, fullScreen: unknown) => {
 
 ipcRenderer.on(UPDATE_READY_MESSAGE, (_event, version: unknown) => {
   window.postMessage({ type: UPDATE_READY_MESSAGE, version }, "*");
+});
+
+ipcRenderer.on(UPDATE_BLOCKED_MESSAGE, (_event, block: unknown) => {
+  window.postMessage({ type: UPDATE_BLOCKED_MESSAGE, block }, "*");
 });

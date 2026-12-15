@@ -6,6 +6,7 @@ import type {
   QuitAnswer,
   QuitSubject,
   ShortcutFired,
+  UpdateBlock,
 } from "@repo/sdk/electron-bridge";
 import {
   connectElectronHost,
@@ -112,6 +113,18 @@ export function onUpdateReady(listener: () => void): () => void {
 
 export function installUpdate(): void {
   connection.installUpdate();
+}
+
+export function updateBlocked(): UpdateBlock | null {
+  return connection.updateBlocked();
+}
+
+export function onUpdateBlocked(listener: () => void): () => void {
+  return connection.onUpdateBlocked(listener);
+}
+
+export function moveToApplications(): void {
+  connection.moveToApplications();
 }
 
 export function openHostTerminal(

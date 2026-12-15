@@ -271,10 +271,10 @@ function start(): void {
       }
     },
   });
-  const updates = appUpdates({
+  const { broker: updates, offerMove } = appUpdates({
     logger,
     isTrustedOrigin: isRendererOrigin,
-    channel: channel.name,
+    channel,
   });
   const openMainWindow = (): void => {
     const window = createMainWindow({
@@ -484,6 +484,7 @@ function start(): void {
     serveDocumentFrame();
     hardenSession(session.defaultSession, () => rendererSource);
     await themeRestored;
+    await offerMove();
     openMainWindow();
     Menu.setApplicationMenu(
       buildAppMenu(logger, (ask) => {
