@@ -247,14 +247,18 @@ jobs:
         with:
           pattern: update-feed-*
           path: ${{ runner.temp }}/feeds
+      # pnpm finds the desktop package only from inside the checkout, so the
+      # step runs there and names the feeds by their full path.
       - name: Merge each channel's feeds and upload them to the release
-        working-directory: ${{ runner.temp }}
+        env:
+          FEEDS: ${{ runner.temp }}/feeds
+          FEED: ${{ runner.temp }}/feed
         run: |
-          mkdir feed
-          for name in $(cd feeds && ls -1 */*-mac.yml | xargs -n1 basename | sort -u); do
-            pnpm --filter desktop merge-update-feed "$PWD/feed/$name" "$PWD"/feeds/*/"$name"
+          mkdir "$FEED"
+          for name in $(cd "$FEEDS" && ls -1 */*-mac.yml | xargs -n1 basename | sort -u); do
+            pnpm --filter desktop merge-update-feed "$FEED/$name" "$FEEDS"/*/"$name"
           done
-          gh release upload "$TAG" feed/*-mac.yml --clobber
+          gh release upload "$TAG" "$FEED"/*-mac.yml --clobber
 
   checksums:
     name: checksums and notes
