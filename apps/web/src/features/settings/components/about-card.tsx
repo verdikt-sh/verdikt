@@ -6,6 +6,8 @@ import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { VerdiktLogo } from "~/components/verdikt-logo";
 import { SettingsRow } from "~/features/settings/components/settings-row";
+import { UpdatesRow } from "~/features/settings/components/updates-row";
+import type { UpdateState } from "~/features/settings/hooks/use-update-state";
 import { MESSAGES } from "~/lib/messages";
 
 type AboutCardProps = {
@@ -13,6 +15,10 @@ type AboutCardProps = {
   channel: ReleaseChannel;
   claudeCode: ClaudeCodeLookup;
   onCheckAgain: () => void;
+  update: UpdateState;
+  onCheckNow: () => void;
+  onInstall: () => void;
+  onMove: () => void;
 };
 
 function ClaudeCodeRow({
@@ -79,6 +85,10 @@ export function AboutCard({
   channel,
   claudeCode,
   onCheckAgain,
+  update,
+  onCheckNow,
+  onInstall,
+  onMove,
 }: AboutCardProps) {
   return (
     <>
@@ -93,9 +103,11 @@ export function AboutCard({
       </div>
       <Card size="list">
         <ClaudeCodeRow claudeCode={claudeCode} onCheckAgain={onCheckAgain} />
-        <SettingsRow
-          title="Updates"
-          description="Download new versions from GitHub. Automatic updates arrive with signing."
+        <UpdatesRow
+          update={update}
+          onCheckNow={onCheckNow}
+          onInstall={onInstall}
+          onMove={onMove}
         />
         <SettingsRow
           title="Licence"

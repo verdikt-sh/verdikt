@@ -19,6 +19,7 @@ import {
   SHORTCUT_MESSAGE,
   TYPING_READY_MESSAGE,
   UPDATE_BLOCKED_MESSAGE,
+  UPDATE_CHECK_MESSAGE,
   UPDATE_INSTALL_REQUEST,
   UPDATE_READY_MESSAGE,
   UPDATE_REQUEST,
@@ -103,6 +104,10 @@ ipcRenderer.on(QUIT_REQUEST_MESSAGE, (_event, subject: unknown) => {
 
 ipcRenderer.on(FULL_SCREEN_MESSAGE, (_event, fullScreen: unknown) => {
   window.postMessage({ type: FULL_SCREEN_MESSAGE, fullScreen }, "*");
+});
+
+ipcRenderer.on(UPDATE_CHECK_MESSAGE, () => {
+  window.postMessage({ type: UPDATE_CHECK_MESSAGE }, "*");
 });
 
 ipcRenderer.on(UPDATE_READY_MESSAGE, (_event, version: unknown) => {

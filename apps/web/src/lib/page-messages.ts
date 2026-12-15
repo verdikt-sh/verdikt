@@ -57,6 +57,12 @@ export type PageCode =
   | "RELEASE.NEWER"
   | "RELEASE.DOWNLOADED"
   | "RELEASE.OUTSIDE_APPLICATIONS"
+  | "RELEASE.DOWNLOADING"
+  | "RELEASE.CHECKING"
+  | "RELEASE.CURRENT"
+  | "RELEASE.UNREAD"
+  | "RELEASE.UNCHECKED"
+  | "RELEASE.DAILY"
   | "INSTALL_COMMAND.COPIED"
   | "CUSTOM_COMMAND.REMOVED"
   | "ACCESS_LINK.INVITATION_USED"
@@ -295,6 +301,14 @@ export const PAGE_MESSAGES = {
     detail: "Move Verdikt to Applications to update automatically.",
     action: "Move to Applications",
   },
+  "RELEASE.DOWNLOADING": { text: "Downloading Verdikt {version}…" },
+  "RELEASE.CHECKING": { text: "Looking for a newer release…" },
+  "RELEASE.CURRENT": { text: "Verdikt is up to date." },
+  "RELEASE.UNREAD": {
+    text: "The releases on GitHub could not be read. Check again later.",
+  },
+  "RELEASE.UNCHECKED": { text: "This build does not look for updates." },
+  "RELEASE.DAILY": { text: "Verdikt looks for a newer release once a day." },
   "INSTALL_COMMAND.COPIED": { text: "Install command copied" },
   "CUSTOM_COMMAND.REMOVED": { text: "Custom command removed", action: "Undo" },
   "ACCESS_LINK.INVITATION_USED": {

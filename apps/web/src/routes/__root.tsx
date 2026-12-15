@@ -25,6 +25,7 @@ import { SyncStatusContainer } from "~/features/sync/sync-status.container";
 import { StepStartContainer } from "~/features/terminal/step-start.container";
 import { TerminalAttachContainer } from "~/features/terminal/terminal-attach.container";
 import { useAppLink } from "~/hooks/use-app-link";
+import { useUpdateCheckMenu } from "~/hooks/use-update-check-menu";
 import {
   claudeCodeQuery,
   serverQuery,
@@ -51,6 +52,7 @@ function OpenAppFeeds() {
 
 function RootLayout() {
   useAppLink();
+  useUpdateCheckMenu();
   const open = useMatches({
     select: (matches) =>
       matches.some((match) => OPEN_APP_ROUTES.has(match.routeId)),

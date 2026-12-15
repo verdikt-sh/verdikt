@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import {
   APP_MOVE_REQUEST,
   UPDATE_BLOCKED_MESSAGE,
+  UPDATE_CHECK_MESSAGE,
   UPDATE_INSTALL_REQUEST,
   UPDATE_READY_MESSAGE,
   UPDATE_REQUEST,
@@ -105,7 +106,7 @@ describe("UpdateFeeds", () => {
     expect(new UpdateFeeds().of({ ...SIGNED, ...input })).toEqual({
       feed: null,
       reason,
-      block: null,
+      block: "notice-only",
     });
   });
 
@@ -136,7 +137,7 @@ describe("UpdateFeeds", () => {
         translocated: true,
         inApplicationsFolder: false,
       }),
-    ).toMatchObject({ feed: null, block: null });
+    ).toMatchObject({ feed: null, block: "notice-only" });
   });
 });
 
@@ -218,6 +219,23 @@ describe("UpdateBroker", () => {
     send(APP_MOVE_REQUEST, contents);
 
     expect(moveToApplications).not.toHaveBeenCalled();
+  });
+
+  it("moves nothing when the build only tells of a newer release", async () => {
+    broker("notice-only");
+    await vi.waitFor(() => {
+      expect(contents.send).toHaveBeenCalled();
+    });
+
+    send(APP_MOVE_REQUEST, contents);
+
+    expect(moveToApplications).not.toHaveBeenCalled();
+  });
+
+  it("asks the page to check for updates now", () => {
+    broker().checkNow();
+
+    expect(contents.send).toHaveBeenCalledWith(UPDATE_CHECK_MESSAGE);
   });
 
   it("refuses a move request from another origin", async () => {

@@ -128,6 +128,7 @@ export function fakeHost(
     updateBlocked: () => null,
     onUpdateBlocked: () => unsubscribe,
     moveToApplications: () => undefined,
+    onUpdateCheck: () => unsubscribe,
     openHostTerminal: () => pending(),
     attachHostTerminal: () => pending(),
     ...exports,

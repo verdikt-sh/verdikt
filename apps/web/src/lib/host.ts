@@ -127,6 +127,10 @@ export function moveToApplications(): void {
   connection.moveToApplications();
 }
 
+export function onUpdateCheck(listener: () => void): () => void {
+  return connection.onUpdateCheck(listener);
+}
+
 export function openHostTerminal(
   options: OpenTerminalOptions,
 ): Promise<TerminalHandle> {

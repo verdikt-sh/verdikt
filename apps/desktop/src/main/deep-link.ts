@@ -47,3 +47,11 @@ export function parseDeepLink(
     ? null
     : { route: link.kind, server: link.server, token: link.token };
 }
+
+export function deepLinkOf(data: unknown): string | null {
+  const deepLink: unknown =
+    typeof data === "object" && data !== null
+      ? Reflect.get(data, "deepLink")
+      : null;
+  return typeof deepLink === "string" ? deepLink : null;
+}

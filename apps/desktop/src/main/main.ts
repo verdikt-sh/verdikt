@@ -27,7 +27,7 @@ import { appUpdates } from "./app-updates.js";
 import { readBuildInfo } from "./build-info.js";
 import { resolveChannel } from "./channel.js";
 import { DeepLinkBroker } from "./deep-link-broker.js";
-import { parseDeepLink } from "./deep-link.js";
+import { deepLinkOf, parseDeepLink } from "./deep-link.js";
 import { FolderPicker } from "./folder-picker.js";
 import { relayFullScreen } from "./full-screen-relay.js";
 import { hostFatalNotice } from "./host-fatal-notice.js";
@@ -137,14 +137,6 @@ const QUIT_ANSWER_WITHIN_MS = 500;
 
 function isRendererOrigin(origin: string): boolean {
   return origin === rendererSource.origin;
-}
-
-function deepLinkOf(data: unknown): string | null {
-  const deepLink: unknown =
-    typeof data === "object" && data !== null
-      ? Reflect.get(data, "deepLink")
-      : null;
-  return typeof deepLink === "string" ? deepLink : null;
 }
 
 function timing(label: string): void {
@@ -489,7 +481,11 @@ function start(): void {
     Menu.setApplicationMenu(
       buildAppMenu(logger, (ask) => {
         revealMainWindow();
-        problemReports.offer(ask);
+        if (ask === "check-for-updates") {
+          updates.checkNow();
+        } else {
+          problemReports.offer(ask);
+        }
       }),
     );
     logger.info("renderer source", {

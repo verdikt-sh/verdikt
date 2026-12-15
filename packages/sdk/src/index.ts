@@ -53,9 +53,11 @@ export type HostContract = typeof hostContract;
 export {
   newerReleaseSchema,
   publishedReleaseSchema,
+  releaseCheckSchema,
   releaseContract,
   type NewerRelease,
   type PublishedRelease,
+  type ReleaseCheck,
 } from "./release.contract.js";
 
 export {

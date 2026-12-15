@@ -108,7 +108,7 @@ export function appUpdates(options: AppUpdatesOptions): AppUpdates {
   return {
     broker,
     offerMove: async () => {
-      if ((await choice).block !== null) {
+      if ((await choice).block === "outside-applications") {
         await mover.offer();
       }
     },

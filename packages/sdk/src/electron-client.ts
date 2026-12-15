@@ -25,6 +25,7 @@ import {
   SHORTCUT_MESSAGE,
   TYPING_READY_MESSAGE,
   UPDATE_BLOCKED_MESSAGE,
+  UPDATE_CHECK_MESSAGE,
   UPDATE_INSTALL_REQUEST,
   UPDATE_READY_MESSAGE,
   UPDATE_REQUEST,
@@ -91,6 +92,7 @@ export type ElectronHostConnection = {
   updateBlocked(): UpdateBlock | null;
   onUpdateBlocked(listener: () => void): () => void;
   moveToApplications(): void;
+  onUpdateCheck(listener: () => void): () => void;
   dispose(): void;
 };
 
@@ -121,6 +123,7 @@ type ConnectionState = {
   updateReady: string | null;
   updateListeners: Set<() => void>;
   updateBlocked: UpdateBlock | null;
+  updateCheckListeners: Set<() => void>;
 };
 
 type Inbox<Message> = {
@@ -406,6 +409,7 @@ export function connectElectronHost(
     updateReady: null,
     updateListeners: new Set(),
     updateBlocked: null,
+    updateCheckListeners: new Set(),
   };
 
   const onMessage = (event: MessageEvent): void => {
@@ -438,6 +442,8 @@ export function connectElectronHost(
       readyUpdate(state, event);
     } else if (type === UPDATE_BLOCKED_MESSAGE) {
       blockUpdate(state, event);
+    } else if (type === UPDATE_CHECK_MESSAGE) {
+      notify(state.updateCheckListeners);
     }
   };
 
@@ -475,6 +481,8 @@ export function connectElectronHost(
     updateBlocked: () => state.updateBlocked,
     onUpdateBlocked: (listener) => addListener(state.updateListeners, listener),
     moveToApplications: () => post({ type: APP_MOVE_REQUEST }),
+    onUpdateCheck: (listener) =>
+      addListener(state.updateCheckListeners, listener),
     dispose() {
       target.removeEventListener("message", onMessage);
       state.disposed = true;

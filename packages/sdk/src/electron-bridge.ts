@@ -29,6 +29,7 @@ export const UPDATE_READY_MESSAGE = "verdikt:update-ready";
 export const UPDATE_INSTALL_REQUEST = "verdikt:update-install-request";
 export const UPDATE_BLOCKED_MESSAGE = "verdikt:update-blocked";
 export const APP_MOVE_REQUEST = "verdikt:app-move-request";
+export const UPDATE_CHECK_MESSAGE = "verdikt:update-check";
 export const DESKTOP_GLOBAL = "verdiktDesktop";
 export const DOCUMENT_FRAME_SCHEME = "verdikt-document";
 export const DOCUMENT_FRAME_URL = `${DOCUMENT_FRAME_SCHEME}://frame/`;
