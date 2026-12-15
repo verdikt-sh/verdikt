@@ -22,6 +22,9 @@ on:
       tag:
         description: Tag of the published release to fill, such as v0.1.0
         required: true
+  # A caller hands it its secrets with `secrets: inherit`: without them, even
+  # the `release` environment's secrets read empty here, and the app is signed
+  # ad hoc.
   workflow_call:
     inputs:
       tag:
