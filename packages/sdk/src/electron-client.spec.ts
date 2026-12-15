@@ -21,6 +21,7 @@ import {
   SHORTCUT_MESSAGE,
   TYPING_READY_MESSAGE,
   UPDATE_BLOCKED_MESSAGE,
+  UPDATE_CHECK_MESSAGE,
   UPDATE_INSTALL_REQUEST,
   UPDATE_READY_MESSAGE,
   UPDATE_REQUEST,
@@ -922,6 +923,32 @@ describe("ElectronHostConnection blocked updates", () => {
       { type: HOST_PORT_REQUEST },
       { type: APP_MOVE_REQUEST },
     ]);
+  });
+});
+
+describe("ElectronHostConnection update checks", () => {
+  it("passes a request to check for updates to its listeners until they unsubscribe, from the window alone", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    const listener = vi.fn();
+    const unsubscribe = connection.onUpdateCheck(listener);
+    const post = (source: Window): void => {
+      const event = toMessageEvent({
+        source,
+        data: { type: UPDATE_CHECK_MESSAGE },
+        ports: [],
+      });
+      for (const each of fake.listeners) {
+        each(event);
+      }
+    };
+
+    post(createFakeWindow().window);
+    post(fake.window);
+    unsubscribe();
+    post(fake.window);
+
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });
 

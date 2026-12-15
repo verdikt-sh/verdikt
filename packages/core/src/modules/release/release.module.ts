@@ -7,6 +7,7 @@ import {
   RELEASE_PORT,
   type ReleasePort,
 } from "@repo/core/modules/release/adapters/release/release.port";
+import { CheckReleasesNowQueryHandler } from "@repo/core/modules/release/queries/check-releases-now/check-releases-now.query-handler";
 import { FindNewerReleaseQueryHandler } from "@repo/core/modules/release/queries/find-newer-release/find-newer-release.query-handler";
 import {
   TEST_URL_CHANNEL,
@@ -64,6 +65,7 @@ export class CoreReleaseModule {
         },
         ReleaseService,
         FindNewerReleaseQueryHandler,
+        CheckReleasesNowQueryHandler,
       ],
     };
   }

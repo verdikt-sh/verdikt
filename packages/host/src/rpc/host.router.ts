@@ -52,8 +52,10 @@ import {
   toSaveOpenInCommand,
 } from "@repo/host/rpc/mappers/open-in.mapper";
 import {
+  toCheckReleasesNowQuery,
   toFindNewerReleaseQuery,
   toNewerRelease,
+  toReleaseCheck,
 } from "@repo/host/rpc/mappers/release.mapper";
 import {
   toAddedRepo,
@@ -167,6 +169,9 @@ export const hostRouter = os.router({
   release: {
     newer: os.release.newer.handler(async ({ context }) =>
       toNewerRelease(await context.queryBus.execute(toFindNewerReleaseQuery())),
+    ),
+    checkNow: os.release.checkNow.handler(async ({ context }) =>
+      toReleaseCheck(await context.queryBus.execute(toCheckReleasesNowQuery())),
     ),
   },
   terminal: {

@@ -1,13 +1,13 @@
 import type { Logger } from "@repo/logging/logger";
-import {
-  type ProblemReportAsk,
-  type Shortcut,
-  SHORTCUTS,
-} from "@repo/sdk/electron-bridge";
+import { type Shortcut, SHORTCUTS } from "@repo/sdk/electron-bridge";
 import type { MenuItemConstructorOptions } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buildAppMenu, closeWindowAccelerator } from "./app-menu.js";
+import {
+  buildAppMenu,
+  closeWindowAccelerator,
+  type MenuAsk,
+} from "./app-menu.js";
 
 vi.mock("electron", () => ({
   app: { isPackaged: true, getPath: () => "/tmp/logs" },
@@ -19,7 +19,7 @@ vi.mock("electron", () => ({
 
 const logger = { warn: vi.fn() } as unknown as Logger;
 
-const onProblemReport = vi.fn<(ask: ProblemReportAsk) => void>();
+const onProblemReport = vi.fn<(ask: MenuAsk) => void>();
 
 const CLOSE_TAB = SHORTCUTS.find((entry) => entry.id === "close-tab");
 
@@ -72,6 +72,20 @@ describe("closeWindowAccelerator", () => {
 });
 
 describe("buildAppMenu", () => {
+  it("asks for an update check from the app menu on macOS", () => {
+    onPlatform("darwin");
+    const [appMenu] = menuItems();
+    const entries = (appMenu?.submenu ?? []) as MenuItemConstructorOptions[];
+    const check = entries.find((item) => item.label === "Check for Updates…");
+
+    const click = check?.click as (() => void) | undefined;
+    click?.();
+
+    expect(onProblemReport).toHaveBeenCalledExactlyOnceWith(
+      "check-for-updates",
+    );
+  });
+
   it.each([
     ["Report a problem…", "report"],
     ["Copy diagnostics", "copy-diagnostics"],

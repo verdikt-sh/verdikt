@@ -45,13 +45,38 @@ function windowMenu(isMac: boolean): MenuItemConstructorOptions {
   };
 }
 
+export type MenuAsk = ProblemReportAsk | "check-for-updates";
+
+function macAppMenu(onAsk: (ask: MenuAsk) => void): MenuItemConstructorOptions {
+  return {
+    role: "appMenu",
+    submenu: [
+      { role: "about" },
+      {
+        label: "Check for Updates…",
+        click: () => {
+          onAsk("check-for-updates");
+        },
+      },
+      { type: "separator" },
+      { role: "services" },
+      { type: "separator" },
+      { role: "hide" },
+      { role: "hideOthers" },
+      { role: "unhide" },
+      { type: "separator" },
+      { role: "quit" },
+    ],
+  };
+}
+
 export function buildAppMenu(
   logger: Logger,
-  onProblemReport: (ask: ProblemReportAsk) => void,
+  onAsk: (ask: MenuAsk) => void,
 ): Menu {
   const isMac = process.platform === "darwin";
   const template: MenuItemConstructorOptions[] = [
-    ...(isMac ? [{ role: "appMenu" as const }] : []),
+    ...(isMac ? [macAppMenu(onAsk)] : []),
     fileMenu(isMac),
     { role: "editMenu" },
     {
@@ -88,13 +113,13 @@ export function buildAppMenu(
         {
           label: "Report a problem…",
           click: () => {
-            onProblemReport("report");
+            onAsk("report");
           },
         },
         {
           label: "Copy diagnostics",
           click: () => {
-            onProblemReport("copy-diagnostics");
+            onAsk("copy-diagnostics");
           },
         },
       ],

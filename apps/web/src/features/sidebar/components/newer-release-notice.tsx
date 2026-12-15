@@ -28,7 +28,7 @@ function useNoticeState(version: string): NoticeState {
   if (downloaded) {
     return "downloaded";
   }
-  return blocked ?? "newer";
+  return blocked === "outside-applications" ? blocked : "newer";
 }
 
 export function NewerReleaseNotice({ release }: { release: PublishedRelease }) {

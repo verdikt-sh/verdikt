@@ -1,3 +1,4 @@
+import type { UpdateBlock } from "@repo/sdk/electron-bridge";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -6,7 +7,7 @@ import { NewerReleaseNotice } from "~/features/sidebar/components/newer-release-
 
 const host = vi.hoisted(() => ({
   ready: null as string | null,
-  blocked: null as "outside-applications" | null,
+  blocked: null as UpdateBlock | null,
   listeners: new Set<() => void>(),
   requestUpdate: vi.fn<(version: string) => void>(),
   installUpdate: vi.fn<() => void>(),
@@ -53,9 +54,9 @@ function becomeReady(version: string): void {
   });
 }
 
-function becomeBlocked(): void {
+function becomeBlocked(block: UpdateBlock = "outside-applications"): void {
   act(() => {
-    host.blocked = "outside-applications";
+    host.blocked = block;
     for (const listener of host.listeners) {
       listener();
     }
@@ -142,4 +143,17 @@ it("keeps the release's page as a fallback while the app cannot update in place"
 
   expect(open).toHaveBeenCalledWith(RELEASE.url, "_blank", "noopener");
   expect(host.moveToApplications).not.toHaveBeenCalled();
+});
+
+it("only tells of the release when the build does not update itself", () => {
+  render(<NewerReleaseNotice release={RELEASE} />);
+
+  becomeBlocked("notice-only");
+
+  expect(
+    screen.getByRole("button", { name: "View release" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Move to Applications" }),
+  ).not.toBeInTheDocument();
 });

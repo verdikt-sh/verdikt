@@ -219,7 +219,9 @@ describe("ElectronUpdateDownloader, when Squirrel.Mac fails", () => {
         releasesUrl: RELEASES,
         load: () => Promise.resolve<Updater>(updater),
       }),
+      block: Promise.resolve(null),
       quit: vi.fn(),
+      moveToApplications: vi.fn(),
     }).listen();
     request("0.8.0");
     await vi.waitFor(() => {

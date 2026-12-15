@@ -4,6 +4,7 @@ import {
   APP_MOVE_REQUEST,
   isReleaseVersion,
   UPDATE_BLOCKED_MESSAGE,
+  UPDATE_CHECK_MESSAGE,
   UPDATE_INSTALL_REQUEST,
   UPDATE_READY_MESSAGE,
   UPDATE_REQUEST,
@@ -45,7 +46,7 @@ export type UpdateFeedInput = {
 
 export type UpdateFeedChoice =
   | { feed: UpdateFeed; reason: null; block: null }
-  | { feed: null; reason: string; block: UpdateBlock | null };
+  | { feed: null; reason: string; block: UpdateBlock };
 
 export class UpdateFeeds {
   public of(input: UpdateFeedInput): UpdateFeedChoice {
@@ -86,7 +87,7 @@ export class UpdateFeeds {
 
   private off(
     reason: string,
-    block: UpdateBlock | null = null,
+    block: UpdateBlock = "notice-only",
   ): UpdateFeedChoice {
     return { feed: null, reason, block };
   }
@@ -100,8 +101,11 @@ export type UpdateDownloader = {
 export type UpdateContents = {
   on(event: "destroyed", listener: () => void): unknown;
   send(
-    channel: typeof UPDATE_READY_MESSAGE | typeof UPDATE_BLOCKED_MESSAGE,
-    value: string,
+    channel:
+      | typeof UPDATE_READY_MESSAGE
+      | typeof UPDATE_BLOCKED_MESSAGE
+      | typeof UPDATE_CHECK_MESSAGE,
+    value?: string,
   ): void;
 };
 
@@ -132,7 +136,10 @@ export class UpdateBroker {
       }
     });
     ipcMain.on(APP_MOVE_REQUEST, (event) => {
-      if (this.trusted(event, "app move request") && this.blocked !== null) {
+      if (
+        this.trusted(event, "app move request") &&
+        this.blocked === "outside-applications"
+      ) {
         this.options.moveToApplications();
       }
     });
@@ -151,6 +158,10 @@ export class UpdateBroker {
         this.contents = null;
       }
     });
+  }
+
+  public checkNow(): void {
+    this.contents?.send(UPDATE_CHECK_MESSAGE);
   }
 
   public kept(): void {
