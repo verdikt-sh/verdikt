@@ -1,3 +1,7 @@
+import { EventEmitter } from "node:events";
+
+import { createPinoLogger } from "@repo/logging/logger";
+import { UPDATE_REQUEST } from "@repo/sdk/electron-bridge";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import {
@@ -5,7 +9,24 @@ import {
   type Updater,
 } from "./electron-update-downloader.js";
 import { FakeUpdateDownloader } from "./fake-update-downloader.js";
-import type { UpdateDownloader, UpdateFeed } from "./update-broker.js";
+import {
+  UpdateBroker,
+  type UpdateDownloader,
+  type UpdateFeed,
+} from "./update-broker.js";
+
+const listen = vi.hoisted(() =>
+  vi.fn<
+    (
+      channel: string,
+      handler: (event: unknown, value?: unknown) => void,
+    ) => void
+  >(),
+);
+
+vi.mock("electron", () => ({
+  ipcMain: { on: listen },
+}));
 
 const RELEASES = "https://github.com/verdikt-sh/verdikt/releases/download";
 
@@ -44,7 +65,7 @@ describe("ElectronUpdateDownloader", () => {
     feed: UpdateFeed | null = "latest",
   ): ElectronUpdateDownloader {
     return new ElectronUpdateDownloader({
-      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
       feed: Promise.resolve(feed),
       releasesUrl: RELEASES,
       load,
@@ -112,6 +133,119 @@ describe("ElectronUpdateDownloader", () => {
   });
 });
 
+const SQUIRREL_ERROR = "Cannot update while running on a read-only volume";
+
+type SquirrelUpdater = FakeUpdater & { squirrelFails(error: Error): void };
+
+function squirrelUpdater(): SquirrelUpdater {
+  const native = new EventEmitter();
+  const updater: SquirrelUpdater = {
+    ...fakeUpdater(),
+    downloadUpdate: vi.fn(
+      () =>
+        new Promise((_resolve, reject) => {
+          native.once("error", (error: Error) => {
+            updater.logger?.warn(error);
+            reject(error);
+          });
+        }),
+    ),
+    squirrelFails: (error) => {
+      native.emit("error", error);
+    },
+  };
+  return updater;
+}
+
+type LogRecord = { level: string; msg: string; version?: string };
+
+function memoryLogger(): {
+  logger: ReturnType<typeof createPinoLogger>;
+  records(): LogRecord[];
+} {
+  const lines: string[] = [];
+  return {
+    logger: createPinoLogger({
+      level: "info",
+      bindings: {},
+      destination: { write: (line) => lines.push(line) },
+    }),
+    records: () => lines.map((line) => JSON.parse(line) as LogRecord),
+  };
+}
+
+function request(version: string): void {
+  const contents = { mainFrame: { origin: "verdikt-app://app" } };
+  for (const [channel, handler] of listen.mock.calls) {
+    if (channel === UPDATE_REQUEST) {
+      handler({ sender: contents, senderFrame: contents.mainFrame }, version);
+    }
+  }
+}
+
+describe("ElectronUpdateDownloader, when Squirrel.Mac fails", () => {
+  it("logs the error electron-updater hands its logger as a readable warning", async () => {
+    const updater = squirrelUpdater();
+    const log = memoryLogger();
+    const download = new ElectronUpdateDownloader({
+      logger: log.logger,
+      feed: Promise.resolve("latest"),
+      releasesUrl: RELEASES,
+      load: () => Promise.resolve<Updater>(updater),
+    }).download("0.8.0");
+    await vi.waitFor(() => {
+      expect(updater.logger).not.toBeNull();
+    });
+
+    expect(() => {
+      updater.squirrelFails(new Error(SQUIRREL_ERROR));
+    }).not.toThrow();
+
+    await expect(download).rejects.toThrow(SQUIRREL_ERROR);
+    expect(log.records()).toContainEqual(
+      expect.objectContaining({ level: "warn", msg: SQUIRREL_ERROR }),
+    );
+  });
+
+  it("lets the broker log the failed download and take a later version", async () => {
+    const updater = squirrelUpdater();
+    const log = memoryLogger();
+    new UpdateBroker({
+      logger: log.logger,
+      isTrustedOrigin: () => true,
+      downloader: new ElectronUpdateDownloader({
+        logger: log.logger,
+        feed: Promise.resolve("latest"),
+        releasesUrl: RELEASES,
+        load: () => Promise.resolve<Updater>(updater),
+      }),
+      quit: vi.fn(),
+    }).listen();
+    request("0.8.0");
+    await vi.waitFor(() => {
+      expect(updater.logger).not.toBeNull();
+    });
+
+    updater.squirrelFails(new Error(SQUIRREL_ERROR));
+
+    await vi.waitFor(() => {
+      expect(log.records()).toContainEqual(
+        expect.objectContaining({
+          level: "error",
+          msg: "update download failed",
+          version: "0.8.0",
+        }),
+      );
+    });
+    request("0.8.1");
+    await vi.waitFor(() => {
+      expect(updater.setFeedURL).toHaveBeenLastCalledWith(
+        expect.objectContaining({ url: `${RELEASES}/v0.8.1` }),
+      );
+    });
+  });
+});
+
 type ContractCase = {
   make(offers: boolean): UpdateDownloader;
   installed(): boolean;
@@ -126,7 +260,12 @@ function electronCase(): ContractCase {
         updateInfo: { version: "0.8.0" },
       });
       return new ElectronUpdateDownloader({
-        logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+        logger: {
+          debug: vi.fn(),
+          info: vi.fn(),
+          warn: vi.fn(),
+          error: vi.fn(),
+        },
         feed: Promise.resolve("latest"),
         releasesUrl: RELEASES,
         load: () => Promise.resolve<Updater>(updater),

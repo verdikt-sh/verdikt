@@ -13,7 +13,7 @@ const RELEASES_DOWNLOAD_URL =
 const UPDATE_CONFIG_FILE = "app-update.yml";
 
 export type AppUpdatesOptions = {
-  logger: Pick<Logger, "info" | "warn" | "error">;
+  logger: Pick<Logger, "debug" | "info" | "warn" | "error">;
   isTrustedOrigin(origin: string): boolean;
   channel: ReleaseChannel;
 };

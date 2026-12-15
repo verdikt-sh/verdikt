@@ -1,11 +1,12 @@
-import type { Logger } from "@repo/logging/logger";
+import type { Logger as UpdaterLogger } from "electron-updater";
 
 import type { UpdateDownloader, UpdateFeed } from "./update-broker.js";
+import { type DownloaderLogger, updaterLogger } from "./updater-logger.js";
 
 export type Updater = {
   autoDownload: boolean;
   autoInstallOnAppQuit: boolean;
-  logger: Pick<Logger, "info" | "warn" | "error"> | null;
+  logger: UpdaterLogger | null;
   setFeedURL(options: {
     provider: "generic";
     url: string;
@@ -20,7 +21,7 @@ export type Updater = {
 };
 
 export type ElectronUpdateDownloaderOptions = {
-  logger: Pick<Logger, "info" | "warn" | "error">;
+  logger: DownloaderLogger;
   feed: Promise<UpdateFeed | null>;
   releasesUrl: string;
   load(): Promise<Updater>;
@@ -64,7 +65,7 @@ export class ElectronUpdateDownloader implements UpdateDownloader {
       (updater) => {
         updater.autoDownload = false;
         updater.autoInstallOnAppQuit = true;
-        updater.logger = this.options.logger;
+        updater.logger = updaterLogger(this.options.logger);
         return updater;
       },
       (error: unknown) => {

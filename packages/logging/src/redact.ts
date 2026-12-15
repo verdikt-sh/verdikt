@@ -89,7 +89,8 @@ export function keptLength(text: string, limit: number): number {
   return end;
 }
 
-export function redactText(text: string): string {
+export function redactText(value: unknown): string {
+  const text = textOf(value);
   const kept = keptLength(text, MAX_TEXT_LENGTH);
   const bounded =
     kept === text.length
@@ -101,6 +102,17 @@ export function redactText(text: string): string {
     .replaceAll(SECRET_ASSIGNMENT, maskAssignment)
     .replaceAll(SECRET_FLAG, maskFlag)
     .replaceAll(KNOWN_SECRET, REDACTED);
+}
+
+function textOf(value: unknown): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  try {
+    return String(value);
+  } catch {
+    return UNREADABLE;
+  }
 }
 
 function maskUserinfo(_match: string, userinfo: string): string {
