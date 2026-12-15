@@ -8,6 +8,8 @@ export const publishedReleaseSchema = z.strictObject({
 
 export const newerReleaseSchema = publishedReleaseSchema.nullable();
 
+export const updateBlockSchema = z.enum(["outside-applications"]);
+
 export const releaseContract = {
   newer: oc.output(newerReleaseSchema),
 };
@@ -15,3 +17,5 @@ export const releaseContract = {
 export type PublishedRelease = z.infer<typeof publishedReleaseSchema>;
 
 export type NewerRelease = z.infer<typeof newerReleaseSchema>;
+
+export type UpdateBlock = z.infer<typeof updateBlockSchema>;

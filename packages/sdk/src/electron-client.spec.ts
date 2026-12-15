@@ -6,6 +6,7 @@ import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   APP_LINK_MESSAGE,
   APP_LINK_REQUEST,
+  APP_MOVE_REQUEST,
   DESKTOP_GLOBAL,
   FULL_SCREEN_MESSAGE,
   HOST_LOST_MESSAGE,
@@ -19,6 +20,7 @@ import {
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
   TYPING_READY_MESSAGE,
+  UPDATE_BLOCKED_MESSAGE,
   UPDATE_INSTALL_REQUEST,
   UPDATE_READY_MESSAGE,
   UPDATE_REQUEST,
@@ -873,6 +875,53 @@ describe("ElectronHostConnection updates", () => {
 
     expect(connection.updateReady()).toBe("0.8.1");
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+function postUpdateBlocked(
+  fake: FakeWindow,
+  source: Window,
+  block: unknown,
+): void {
+  const event = toMessageEvent({
+    source,
+    data: { type: UPDATE_BLOCKED_MESSAGE, block },
+    ports: [],
+  });
+  for (const listener of fake.listeners) {
+    listener(event);
+  }
+}
+
+describe("ElectronHostConnection blocked updates", () => {
+  it("says why updates in place are blocked, from the window alone, and tells its listeners until they unsubscribe", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    const listener = vi.fn();
+    const unsubscribe = connection.onUpdateBlocked(listener);
+
+    expect(connection.updateBlocked()).toBeNull();
+    postUpdateBlocked(fake, createFakeWindow().window, "outside-applications");
+    postUpdateBlocked(fake, fake.window, "elsewhere");
+    expect(connection.updateBlocked()).toBeNull();
+    postUpdateBlocked(fake, fake.window, "outside-applications");
+    expect(connection.updateBlocked()).toBe("outside-applications");
+    unsubscribe();
+    postUpdateBlocked(fake, fake.window, "outside-applications");
+
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks the desktop app to move itself to the Applications folder", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+
+    connection.moveToApplications();
+
+    expect(fake.posted).toEqual([
+      { type: HOST_PORT_REQUEST },
+      { type: APP_MOVE_REQUEST },
+    ]);
   });
 });
 

@@ -56,6 +56,7 @@ export type PageCode =
   | "CLAUDE_CODE.NOT_ON_THIS_MAC"
   | "RELEASE.NEWER"
   | "RELEASE.DOWNLOADED"
+  | "RELEASE.OUTSIDE_APPLICATIONS"
   | "INSTALL_COMMAND.COPIED"
   | "CUSTOM_COMMAND.REMOVED"
   | "ACCESS_LINK.INVITATION_USED"
@@ -288,6 +289,11 @@ export const PAGE_MESSAGES = {
   "RELEASE.DOWNLOADED": {
     text: "Verdikt {version} is ready",
     action: "Restart to update",
+  },
+  "RELEASE.OUTSIDE_APPLICATIONS": {
+    text: "Verdikt {version} is out",
+    detail: "Move Verdikt to Applications to update automatically.",
+    action: "Move to Applications",
   },
   "INSTALL_COMMAND.COPIED": { text: "Install command copied" },
   "CUSTOM_COMMAND.REMOVED": { text: "Custom command removed", action: "Undo" },

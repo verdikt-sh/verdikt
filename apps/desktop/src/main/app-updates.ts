@@ -1,12 +1,21 @@
 import { access } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { ReleaseChannel } from "@repo/host/host-protocol";
 import type { Logger } from "@repo/logging/logger";
-import { app } from "electron";
+import { app, dialog } from "electron";
 
+import {
+  ApplicationsFolderMove,
+  isTranslocated,
+  readText,
+} from "./applications-folder.js";
+import type { Channel } from "./channel.js";
 import { ElectronUpdateDownloader } from "./electron-update-downloader.js";
-import { UpdateBroker, UpdateFeeds, type UpdateFeed } from "./update-broker.js";
+import {
+  UpdateBroker,
+  UpdateFeeds,
+  type UpdateFeedChoice,
+} from "./update-broker.js";
 
 const RELEASES_DOWNLOAD_URL =
   "https://github.com/verdikt-sh/verdikt/releases/download";
@@ -15,7 +24,12 @@ const UPDATE_CONFIG_FILE = "app-update.yml";
 export type AppUpdatesOptions = {
   logger: Pick<Logger, "info" | "warn" | "error">;
   isTrustedOrigin(origin: string): boolean;
-  channel: ReleaseChannel;
+  channel: Channel;
+};
+
+export type AppUpdates = {
+  broker: UpdateBroker;
+  offerMove: () => Promise<void>;
 };
 
 async function hasUpdateConfig(): Promise<boolean> {
@@ -30,34 +44,73 @@ async function hasUpdateConfig(): Promise<boolean> {
   }
 }
 
-async function appUpdateFeed(
+function inApplicationsFolder(): boolean {
+  return process.platform !== "darwin" || app.isInApplicationsFolder();
+}
+
+async function appUpdateChoice(
   options: AppUpdatesOptions,
-): Promise<UpdateFeed | null> {
+): Promise<UpdateFeedChoice> {
   const choice = new UpdateFeeds().of({
     platform: process.platform,
-    channel: options.channel,
+    channel: options.channel.name,
     packaged: app.isPackaged,
     disabled: process.env.VERDIKT_DISABLE_UPDATES === "1",
     hasUpdateConfig: await hasUpdateConfig(),
+    translocated: isTranslocated(process.execPath),
+    inApplicationsFolder: inApplicationsFolder(),
   });
   if (choice.reason !== null) {
     options.logger.info("updates in place are off", { reason: choice.reason });
   }
-  return choice.feed;
+  return choice;
 }
 
-export function appUpdates(options: AppUpdatesOptions): UpdateBroker {
-  return new UpdateBroker({
+async function askToMove(productName: string): Promise<boolean> {
+  const { response } = await dialog.showMessageBox({
+    type: "question",
+    message: `Move ${productName} to the Applications folder?`,
+    detail: `${productName} runs from a copy macOS keeps read-only, so it cannot update itself. Moved to the Applications folder, it updates on its own.`,
+    buttons: ["Move to Applications", "Not now"],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  return response === 0;
+}
+
+export function appUpdates(options: AppUpdatesOptions): AppUpdates {
+  const choice = appUpdateChoice(options);
+  const mover = new ApplicationsFolderMove({
+    logger: options.logger,
+    appId: options.channel.appId,
+    execPath: process.execPath,
+    app,
+    ask: () => askToMove(options.channel.productName),
+    readFile: readText,
+  });
+  const broker = new UpdateBroker({
     logger: options.logger,
     isTrustedOrigin: (origin) => options.isTrustedOrigin(origin),
     downloader: new ElectronUpdateDownloader({
       logger: options.logger,
-      feed: appUpdateFeed(options),
+      feed: choice.then(({ feed }) => feed),
       releasesUrl: RELEASES_DOWNLOAD_URL,
       load: async () => (await import("electron-updater")).autoUpdater,
     }),
+    block: choice.then(({ block }) => block),
     quit: () => {
       app.quit();
     },
+    moveToApplications: () => {
+      void mover.move();
+    },
   });
+  return {
+    broker,
+    offerMove: async () => {
+      if ((await choice).block !== null) {
+        await mover.offer();
+      }
+    },
+  };
 }

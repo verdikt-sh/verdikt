@@ -5,6 +5,7 @@ export type {
   NotificationPermission,
   NotificationTarget,
 } from "./notification.contract.js";
+export type { UpdateBlock } from "./release.contract.js";
 
 export const HOST_PORT_REQUEST = "verdikt:host-port-request";
 export const HOST_PORT_MESSAGE = "verdikt:host-port";
@@ -26,6 +27,8 @@ export const ACTIVITY_PREFIX = "verdikt:activity ";
 export const UPDATE_REQUEST = "verdikt:update-request";
 export const UPDATE_READY_MESSAGE = "verdikt:update-ready";
 export const UPDATE_INSTALL_REQUEST = "verdikt:update-install-request";
+export const UPDATE_BLOCKED_MESSAGE = "verdikt:update-blocked";
+export const APP_MOVE_REQUEST = "verdikt:app-move-request";
 export const DESKTOP_GLOBAL = "verdiktDesktop";
 export const DOCUMENT_FRAME_SCHEME = "verdikt-document";
 export const DOCUMENT_FRAME_URL = `${DOCUMENT_FRAME_SCHEME}://frame/`;
