@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797378124560,
+  "lastUpdate": 1797379599823,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -53554,6 +53554,654 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 611.9128990000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1909ac10ff64840fb5cd597c8ba1366224458a07",
+          "message": "feat(desktop): check for updates from the app menu and Settings › About (#333)\n\nCloses #325\n\n## Summary\n\n**Before**: Verdikt looks for a newer release once a day and nowhere\nsays where updates stand; Settings › About still says \"Automatic updates\narrive with signing.\"\n**After**: the macOS app menu has **Check for Updates…** under About\nVerdikt, and Settings › About has an **Updates** row. The row says where\nupdates stand: up to date, a newer release out, downloading, ready (with\n**Restart to update**), or blocked outside the Applications folder (with\n**Move to Applications**). It has a **Check now** button and a **Release\nnotes** link. Check now asks GitHub right away; the automatic check\nkeeps its daily cache (`CHECK_EVERY_MS`). The menu item opens Settings ›\nAbout and runs the same check.\n\n## Files to read\n\n| File | What changed |\n| --- | --- |\n| `packages/core/src/modules/release/release.service.ts` | `checkNow()`:\nasks right away, says whether the releases could be read, and keeps the\nanswer for the daily check |\n| `packages/core/src/modules/release/queries/check-releases-now/` |\n`CheckReleasesNowQuery` and its handler |\n| `packages/sdk/src/release.contract.ts`,\n`packages/host/src/rpc/host.router.ts`,\n`packages/host/src/rpc/mappers/release.mapper.ts` | `release.checkNow`,\nreturning `{ status: \"newer\" \\| \"current\" \\| \"unread\" \\| \"unchecked\",\nrelease }` |\n| `apps/desktop/src/main/app-menu.ts` | The app submenu, with **Check\nfor Updates…** |\n| `apps/desktop/src/main/update-broker.ts` | `checkNow()` tells the page\n`UPDATE_CHECK_MESSAGE`; builds that only tell of a release get the block\n`notice-only` |\n| `apps/web/src/features/settings/hooks/use-update-state.ts` | Where\nupdates stand, from the newer release, the host's ready and blocked\nstates and the last check |\n| `apps/web/src/features/settings/components/updates-row.tsx` | The\nUpdates row |\n| `apps/web/src/api/release.queries.ts` | `useCheckReleasesNow()`,\n`useReleaseCheckState()` |\n| `apps/web/src/hooks/use-update-check-menu.ts` | The menu item: opens\nAbout and checks |\n\n<details><summary>Plumbing</summary>\n\n- `packages/sdk/src/electron-bridge.ts`, `electron-client.ts`\n(`onUpdateCheck`), `index.ts`; `apps/desktop/src/preload/preload.ts`:\nthe `UPDATE_CHECK_MESSAGE` relay.\n- `apps/desktop/src/main/deep-link.ts`: receives `deepLinkOf` from\n`main.ts`, which was at the 500-line limit.\n- `apps/desktop/src/main/main.ts`: routes the menu's ask to the broker\nor to the problem report.\n- `apps/web/src/features/settings/components/about-card.tsx`,\n`about.container.tsx`: the row replaces the old text.\n- `apps/web/src/lib/page-messages.ts`: the `RELEASE.*` texts.\n`apps/web/src/lib/host.ts`, `__tests__/fake-host.ts`,\n`routes/__root.tsx`.\n- `packages/core/src/modules/release/GLOSSARY.md`: the release\ncapability answers `CheckReleasesNowQuery`.\n- `apps/desktop/src/main/electron-update-downloader.spec.ts`: the broker\nbuilt there gets the `block` and `moveToApplications` options #332\nadded; #331 and #332 merged on `main` without it, and `main` no longer\ntypechecked.\n\n</details>\n\n## Tests\n\n- `check-releases-now.query-handler.spec.ts`: asks GitHub right away\neven after the daily check; says `current` when nothing newer is out,\n`unread` when GitHub cannot be read, `unchecked` for a build that never\nchecks; keeps its answer for the daily check.\n- `release.mapper.spec.ts`: the query and the answer mapped to the\ncontract.\n- `app-menu.spec.ts`: **Check for Updates…** in the macOS app menu hands\n`check-for-updates` to `main.ts`.\n- `update-broker.spec.ts`: the broker asks the page to check; a\n`notice-only` build never moves.\n- `electron-client.spec.ts`: the check request reaches listeners from\nthe window alone, until they unsubscribe.\n- `about-card.spec.tsx`: each state's text, Check now, Check now\ndisabled while checking, Restart to update, Move to Applications,\nRelease notes opening the release or the releases page.\n- `use-update-state.spec.tsx`: downloading while nothing blocks the\nupdate (and it asks the host for it), `notice-only` reads as a newer\nrelease, `outside-applications` as blocked, ready once downloaded, the\ndaily wording before any check.\n- `use-update-check-menu.spec.tsx`: the menu item opens About, checks,\nand stores the newer release it found.\n- `newer-release-notice.spec.tsx`: a `notice-only` build keeps View\nrelease.\n\nRan: `pnpm lint:touched`, `pnpm lint:docs`, `knip`, `pnpm exec turbo run\ntypecheck test --filter=desktop --filter=web --filter=@repo/sdk\n--filter=@repo/core --filter=@repo/host`.\n\n## To check on a real beta\n\n- **Check for Updates…** sits under About in the app menu, brings the\nwindow forward and opens Settings › About with the row checking, then\nits answer.\n- On a beta one release behind: the row goes from \"Downloading Verdikt\nX…\" to \"Verdikt X is ready\" with **Restart to update**, which installs\nit.\n- With the network off, Check now says the releases could not be read.\n\n## Design decisions and open questions\n\n- **A new procedure, `release.checkNow`**, rather than a flag on\n`release.newer`: it says whether GitHub could be read (`unread`) and\nwhether this build checks at all (`unchecked`), which the row needs to\nsay \"up to date\" truthfully. A manual check refreshes the daily cache,\nso the next automatic check counts from it.\n- **\"Downloading\" is inferred in the page**: a newer release is known,\nthe page runs in the desktop shell, and the host reports no block nor a\nready download. To tell \"downloading\" from \"this build only tells of\nreleases\" (Linux, unsigned, dev), the broker now reports every other\nreason a build does not update itself as block `notice-only`, which the\nnotice and the row read as a plain newer release. A failed download\nleaves \"Downloading…\" until the next check; the host has no failed state\nto report yet. *Open question:* should the broker report download\nprogress and failure?\n- **\"When it last looked\" is left out**: the issue mentions it, but the\nhost keeps no time of the last check across the page's life. *Open\nquestion:* worth adding?\n- **Check now sits in the row, Release notes opens the newer release**\nwhen one is known, otherwise the releases page.\n- **Only macOS gets the menu item**: Linux has no app menu and updates\nthere only through its package; the row's Check now covers it.\n- **The row shows the short text alone** (\"Verdikt X is out\" next to\n**Move to Applications**): a settings row cuts its description to one\nline, and the longer sentence of the notice was cut in half.\n- #324 is not part of this PR.\n\n\n## Screenshots\n\nCaptured at 1440×900 in an unpackaged build served a release one major\nahead. The outside-applications and ready states are the page's answers\nto the messages the desktop shell sends (injected here, since only a\npackaged build outside the Applications folder sends them).\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| Settings › About, a newer release is out, light | ![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/485a2736fa4a50e24c5db859dc2dd9f5d5464f99/about-newer-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/485a2736fa4a50e24c5db859dc2dd9f5d5464f99/about-newer-after-light.png?raw=true)\n|\n| Settings › About, a newer release is out, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/485a2736fa4a50e24c5db859dc2dd9f5d5464f99/about-newer-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/485a2736fa4a50e24c5db859dc2dd9f5d5464f99/about-newer-after-dark.png?raw=true)\n|\n| Settings › About, app outside the Applications folder, light |\n![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/485a2736fa4a50e24c5db859dc2dd9f5d5464f99/about-newer-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/485a2736fa4a50e24c5db859dc2dd9f5d5464f99/about-outside-applications-after-light.png?raw=true)\n|\n| Settings › About, app outside the Applications folder, dark |\n![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/485a2736fa4a50e24c5db859dc2dd9f5d5464f99/about-newer-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/485a2736fa4a50e24c5db859dc2dd9f5d5464f99/about-outside-applications-after-dark.png?raw=true)\n|\n| Settings › About, update downloaded, light | ![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/485a2736fa4a50e24c5db859dc2dd9f5d5464f99/about-newer-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/485a2736fa4a50e24c5db859dc2dd9f5d5464f99/about-ready-after-light.png?raw=true)\n|\n| Settings › About, update downloaded, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/485a2736fa4a50e24c5db859dc2dd9f5d5464f99/about-newer-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/485a2736fa4a50e24c5db859dc2dd9f5d5464f99/about-ready-after-dark.png?raw=true)\n|\n\nThe sidebar notice is the one of #332: its screenshots are there.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-16T00:46:42+01:00",
+          "tree_id": "cebf8b83f6647f78c965b8fc311f63b5191689c7",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/1909ac10ff64840fb5cd597c8ba1366224458a07"
+        },
+        "date": 1797379598371,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 22744,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 322369,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 16.20000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 354.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 488.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 94,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 79,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 462.3999999999651,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 63,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 16.829125000000033,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3091.87525,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 459.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 307.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 347.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 71.74883299999965,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 5.474,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.9905830000000151,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.9828749999999786,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.3199579999999855,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 1.651708000000042,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 14.062417000000039,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2877920000000245,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 2.302500000000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.3438330000000178,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8927919999999858,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 20.927458,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 2.1894169999999917,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 3.015041999999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 7.047167000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 6.8748749999999745,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 8.167957999999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.5142079999999964,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.338957999999991,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 111.26912499999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 3.703375000000051,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 2.0808750000001055,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 7.438000000000102,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 2.1398750000000746,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 5.4400419999999485,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 4.365542000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 1.8545830000000478,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 2.5942499999998745,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 7.278291000000081,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 2.116375000000062,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 16.10225000000014,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 7.253040999999939,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 13.026916000000028,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 2.265542000000096,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 6.934582999999975,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 4.616625000000113,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 9.725584000000026,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 4.88733400000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 5.894416999999976,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 5.908666999999923,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 67.10866699999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 83.58087499999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 169.25879199999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 79.248875,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 66.49291700000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 93.50091599999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 79.23137499999984,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 59.734709000000066,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 138.97112500000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 154.10000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 52,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 55,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 327.3999999999651,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 152.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 37.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 37.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 46.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 65,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 252.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.6827700000000008,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 304.705078125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 10.20000000006985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 0.6000000000931323,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 1.8000000000465661,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 42,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 484,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 700,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 465.3938059999996,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
