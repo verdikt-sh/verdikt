@@ -1,15 +1,8 @@
 import * as React from "react";
 
 import { DropHint } from "~/components/ui/drop-hint";
-import {
-  INPUT_GROUP_PROMPT_TEXT_BOX,
-  InputGroupTextarea,
-} from "~/components/ui/input-group";
-import { TEXTAREA_TEXT_ROLES } from "~/components/ui/textarea";
+import { InputGroupMirroredTextarea } from "~/components/ui/input-group";
 import { cn } from "~/lib/cn";
-import { withTextRole } from "~/lib/text-role";
-
-const LAST_LINE_KEEPER = "\u200B";
 
 function PromptFieldRoot({ className, ...props }: React.ComponentProps<"div">) {
   return (
@@ -54,53 +47,15 @@ function PromptFieldToken({
 }
 
 function PromptFieldTextarea({
-  mirror,
   className,
-  onScroll,
   ...props
-}: Omit<React.ComponentProps<typeof InputGroupTextarea>, "size"> & {
-  mirror: React.ReactNode;
-}) {
-  const mirrorRef = React.useRef<HTMLDivElement>(null);
-
-  React.useLayoutEffect(() => {
-    const shown = mirrorRef.current;
-    const field = shown?.nextElementSibling;
-    if (shown && field instanceof HTMLTextAreaElement) {
-      shown.scrollTop = field.scrollTop;
-    }
-  });
-
+}: Omit<React.ComponentProps<typeof InputGroupMirroredTextarea>, "size">) {
   return (
-    <>
-      <div
-        ref={mirrorRef}
-        aria-hidden="true"
-        data-slot="prompt-field-mirror"
-        className={withTextRole(
-          TEXTAREA_TEXT_ROLES.prompt,
-          "pointer-events-none absolute inset-0 overflow-hidden",
-          INPUT_GROUP_PROMPT_TEXT_BOX,
-        )}
-      >
-        {mirror}
-        {LAST_LINE_KEEPER}
-      </div>
-      <InputGroupTextarea
-        size="prompt"
-        className={cn(
-          "relative max-h-[40vh] overflow-y-auto text-transparent caret-foreground",
-          className,
-        )}
-        onScroll={(event) => {
-          if (mirrorRef.current !== null) {
-            mirrorRef.current.scrollTop = event.currentTarget.scrollTop;
-          }
-          onScroll?.(event);
-        }}
-        {...props}
-      />
-    </>
+    <InputGroupMirroredTextarea
+      size="prompt"
+      className={cn("max-h-[40vh] overflow-y-auto", className)}
+      {...props}
+    />
   );
 }
 
