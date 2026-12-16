@@ -10,6 +10,7 @@ import {
   type GitBranchInput,
   type GitBranchPlace,
   type GitFailure,
+  type GitFetchBranchInput,
   type GitPort,
   type GitLockInput,
   type GitRemoval,
@@ -37,6 +38,7 @@ export type {
   UncommittedFile,
 };
 export type GitCommitFilesInput = Omit<GitTreeFilesInput, "git">;
+export type GitBranchToFetch = Omit<GitFetchBranchInput, "git">;
 
 export type GitWorktreeInput = Omit<AddWorktreeInput, "git">;
 export type GitWorktreeLockInput = Omit<GitLockInput, "git">;
@@ -107,6 +109,21 @@ export class GitService {
 
   public async fetch(root: string): Promise<boolean> {
     return this.port.fetch({ git: await this.probe(), root });
+  }
+
+  public async fetchBranch(input: GitBranchToFetch): Promise<boolean> {
+    return this.port.fetchBranch({ ...input, git: await this.probe() });
+  }
+
+  public async commitOf(
+    root: string,
+    revision: string,
+  ): Promise<string | null> {
+    return this.port.commitOf({ git: await this.probe(), root, revision });
+  }
+
+  public async lastFetchedAt(root: string): Promise<Date | null> {
+    return this.port.lastFetchedAt({ git: await this.probe(), root });
   }
 
   public async defaultBase(root: string): Promise<string | null> {

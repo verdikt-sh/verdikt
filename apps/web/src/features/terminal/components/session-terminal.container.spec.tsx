@@ -159,7 +159,7 @@ function listWith(state: Session["state"]): TaskList {
         ],
         repoName: "platform",
         branch: null,
-        worktree: { status: "ready", path: "/w", failure: null },
+        worktree: { status: "ready", path: "/w", failure: null, base: null },
         state: "on",
       },
     ],

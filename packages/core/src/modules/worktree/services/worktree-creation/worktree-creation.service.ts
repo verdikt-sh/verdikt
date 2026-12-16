@@ -27,12 +27,15 @@ import { WorktreeRemovalDomainService } from "@repo/core/modules/worktree/domain
 import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
 import {
   WorktreeAggregate,
+  type WorktreeBase,
   type WorktreeFailure,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 import {
   type LockedCopiesProvider,
   WorktreeLockedCopiesService,
 } from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
+
+export type WorktreeBaseProvider = () => Promise<WorktreeBase | null>;
 
 export interface CreateWorktreeInput {
   taskId: string;
@@ -43,6 +46,7 @@ export interface CreateWorktreeInput {
   prompt: string;
   lockedCopies?: LockedCopiesProvider;
   lockedFolder?: string | null;
+  base?: WorktreeBaseProvider;
 }
 
 interface RepositoryFacts {
@@ -64,6 +68,11 @@ const NO_FACTS: RepositoryFacts = {
   entries: [],
 };
 
+interface WorktreeBuildSetup {
+  folder: string;
+  base: WorktreeBase | null;
+}
+
 @Injectable()
 export class WorktreeCreationService {
   private readonly logger: LoggerPort;
@@ -84,9 +93,25 @@ export class WorktreeCreationService {
     this.logger = logging.child({ context: "worktree" });
   }
 
+  public async baseOf(
+    input: CreateWorktreeInput,
+  ): Promise<WorktreeBase | null> {
+    if (input.base === undefined) {
+      return null;
+    }
+    try {
+      return await input.base();
+    } catch (error) {
+      this.logger.warn("the base of a new worktree could not be read", {
+        err: error,
+      });
+      return null;
+    }
+  }
+
   public async build(
     input: CreateWorktreeInput,
-    folder: string,
+    { folder, base }: WorktreeBuildSetup,
   ): Promise<WorktreeAggregate> {
     const shared =
       input.lockedCopies === undefined
@@ -110,12 +135,18 @@ export class WorktreeCreationService {
       repoId: input.repoId,
       path,
       branch,
+      base,
       at: this.clock.now(),
     });
     await this.worktrees.save(worktree);
     const failure =
       unread ??
-      (await this.add({ input, branch, path, base: facts.base })) ??
+      (await this.add({
+        input,
+        branch,
+        path,
+        base: base?.ref ?? facts.base,
+      })) ??
       (await this.writeTaskFile({ path, slug, prompt: input.prompt }));
     if (failure === null && shared !== null) {
       await this.lockedCopies.writeAtCreation({
@@ -125,6 +156,7 @@ export class WorktreeCreationService {
       });
     }
     if (failure === null) {
+      await this.branched(worktree, input.repoRoot);
       worktree.ready(this.clock.now());
     } else {
       worktree.fail(failure, this.clock.now());
@@ -136,6 +168,28 @@ export class WorktreeCreationService {
       );
     }
     return worktree;
+  }
+
+  private async branched(
+    worktree: WorktreeAggregate,
+    root: string,
+  ): Promise<void> {
+    if (worktree.base === null) {
+      return;
+    }
+    try {
+      const commit = await this.git.commitOf(root, worktree.branch);
+      if (commit !== null) {
+        worktree.branchedFrom(commit);
+      }
+    } catch (error) {
+      this.logger.warn(
+        "the commit a new worktree started from could not be read",
+        {
+          err: error,
+        },
+      );
+    }
   }
 
   private async readRepository(root: string): Promise<RepositoryRead> {

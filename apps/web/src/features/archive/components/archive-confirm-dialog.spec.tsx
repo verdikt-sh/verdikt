@@ -23,7 +23,12 @@ const TASK: Task = {
   sessions: [],
   repoName: "platform",
   branch: "verdikt/rate-limiting",
-  worktree: { status: "ready", path: "/repo/.verdikt/t1", failure: null },
+  worktree: {
+    status: "ready",
+    path: "/repo/.verdikt/t1",
+    failure: null,
+    base: null,
+  },
   state: "on",
 };
 

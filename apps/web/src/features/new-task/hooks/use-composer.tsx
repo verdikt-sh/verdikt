@@ -125,7 +125,7 @@ export function useComposer({
       <NewTaskNote
         notOffered={choice?.offered === false}
         tooLong={tooLong}
-        firstName={repo?.firstName ?? null}
+        repo={repo}
         localDraftName={localDraftOf(prompt, flows.flows)}
       />
     ),

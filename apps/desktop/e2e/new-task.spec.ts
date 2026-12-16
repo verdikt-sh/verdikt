@@ -70,7 +70,11 @@ test("⌘N, a prompt and ⌘↵ create the task at the top of Tasks with its fir
       await expect(
         page.getByRole("button", { name: "Repository: platform" }),
       ).toBeVisible();
-      await expect(page.getByText("verdikt/…")).toBeVisible();
+      await expect(
+        page.getByText(
+          "This repo has no remote default branch: the worktree starts from main, the branch checked out in the clone.",
+        ),
+      ).toBeVisible();
       const taskId = await launch(page, PROMPT);
 
       await expect(tree(page).getByRole("treeitem").first()).toHaveAttribute(

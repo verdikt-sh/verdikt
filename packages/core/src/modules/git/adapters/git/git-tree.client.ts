@@ -41,7 +41,8 @@ interface FoundFile {
   object: string;
 }
 
-const BASE_HEAD = "refs/remotes/origin/HEAD";
+const BASE_REMOTE = "origin";
+const BASE_HEAD = `refs/remotes/${BASE_REMOTE}/HEAD`;
 const REMOTES_PREFIX = "refs/remotes/";
 const MAX_LINKS = 4;
 const LINK_MAX_BYTES = 4096;
@@ -68,7 +69,8 @@ export class GitTreeClient {
       cwd: root,
     });
     const ref = succeeded(pointed) ? text(pointed.output) : "";
-    if (!ref.startsWith(REMOTES_PREFIX)) {
+    const remoteRefs = `${REMOTES_PREFIX}${BASE_REMOTE}/`;
+    if (!ref.startsWith(remoteRefs)) {
       return null;
     }
     const ran = await this.reads.read({
@@ -87,6 +89,8 @@ export class GitTreeClient {
     }
     return {
       name: ref.slice(REMOTES_PREFIX.length),
+      remote: BASE_REMOTE,
+      branch: ref.slice(remoteRefs.length),
       commit,
       refFile: join(commonDir, ref),
     };

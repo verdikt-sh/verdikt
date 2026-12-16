@@ -134,6 +134,7 @@ const READY: Task["worktree"] = {
   status: "ready",
   path: "/Users/me/Verdikt/worktrees/platform/fix-the-login",
   failure: null,
+  base: null,
 };
 
 const clipboard = { writeText: vi.fn<(text: string) => Promise<void>>() };
@@ -352,9 +353,75 @@ it("heads the view with the repo and the title, and shows the repo and the branc
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
+it("shows the base the task started from, and no notice when it was fetched", async () => {
+  openView({
+    tasks: [
+      task({
+        ...READY,
+        base: {
+          ref: "origin/main",
+          commit: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+          fetchFailed: null,
+        },
+      }),
+    ],
+  });
+
+  await titleHeading();
+  const view = screen.getByRole("main", { name: "Task" });
+  expect(view).toHaveTextContent("Base from origin/main·a1b2c3d");
+  expect(screen.queryByRole("note")).not.toBeInTheDocument();
+});
+
+it("says origin could not be fetched, and how old the copy the task started from is", async () => {
+  const lastFetchedAt = new Date(Date.now() - 2 * 3_600_000 - 60_000);
+  openView({
+    tasks: [
+      task({
+        ...READY,
+        base: {
+          ref: "origin/main",
+          commit: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+          fetchFailed: {
+            remote: "origin",
+            lastFetchedAt: lastFetchedAt.toISOString(),
+          },
+        },
+      }),
+    ],
+  });
+
+  await titleHeading();
+  expect(screen.getByRole("note")).toHaveTextContent(
+    "Could not fetch origin: this task started from origin/main as last fetched, 2h ago.",
+  );
+});
+
+it("says origin could not be fetched, nor ever was, for a clone never fetched", async () => {
+  openView({
+    tasks: [
+      task({
+        ...READY,
+        base: {
+          ref: "origin/main",
+          commit: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+          fetchFailed: { remote: "origin", lastFetchedAt: null },
+        },
+      }),
+    ],
+  });
+
+  await titleHeading();
+  expect(screen.getByRole("note")).toHaveTextContent(
+    "Could not fetch origin: this task started from origin/main as the clone had it.",
+  );
+});
+
 it("says the worktree is being created, with no branch yet", async () => {
   openView({
-    tasks: [task({ status: "creating", path: null, failure: null })],
+    tasks: [
+      task({ status: "creating", path: null, failure: null, base: null }),
+    ],
   });
 
   const view = await screen.findByRole("main", { name: "Task" });
@@ -365,7 +432,14 @@ it("says the worktree is being created, with no branch yet", async () => {
 
 it("says why the worktree could not be created", async () => {
   openView({
-    tasks: [task({ status: "failed", path: null, failure: "base-missing" })],
+    tasks: [
+      task({
+        status: "failed",
+        path: null,
+        failure: "base-missing",
+        base: null,
+      }),
+    ],
   });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -654,7 +728,9 @@ it("shows the section loading, without a count, while the documents are being re
 
 it("asks for no document while the worktree is not ready", async () => {
   openView({
-    tasks: [task({ status: "creating", path: null, failure: null })],
+    tasks: [
+      task({ status: "creating", path: null, failure: null, base: null }),
+    ],
   });
 
   await screen.findByText("Creating the worktree…");
@@ -853,8 +929,14 @@ it("says a ready task is on, and offers to turn it off", async () => {
 });
 
 it.each([
-  ["is being created", { status: "creating", path: null, failure: null }],
-  ["failed", { status: "failed", path: null, failure: "base-missing" }],
+  [
+    "is being created",
+    { status: "creating", path: null, failure: null, base: null },
+  ],
+  [
+    "failed",
+    { status: "failed", path: null, failure: "base-missing", base: null },
+  ],
 ] as const)(
   "offers nothing to turn while the worktree %s",
   async (_case, worktree) => {

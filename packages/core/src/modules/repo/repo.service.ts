@@ -16,6 +16,7 @@ import {
 import { RepoBaseMovedEvent } from "@repo/core/modules/repo/domain/repo/repo-base-moved.event";
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services/repo-remote/repo-remote.domain-service";
+import type { WorktreeBase } from "@repo/core/modules/worktree/worktree.service";
 
 export interface RepoView {
   id: string;
@@ -40,8 +41,15 @@ export interface GitHubFileInRepository {
 
 export interface RepoBase {
   ref: string;
+  remote: string;
+  branch: string;
   commit: string;
   refFile: string;
+}
+
+export interface StartingRef {
+  ref: string;
+  isBaseRef: boolean;
 }
 
 export interface RepoBaseFilesInput {
@@ -55,6 +63,11 @@ export interface RepoBaseFilesInput {
 export interface RepoBaseFile {
   path: string;
   text: string;
+}
+
+interface BaseFetch {
+  after: RepoBase;
+  fetched: boolean;
 }
 
 export const BASE_FETCH_INTERVAL_MS = 5 * 60 * 1000;
@@ -84,7 +97,13 @@ export class RepoService implements OnApplicationBootstrap {
     );
     return found === null
       ? null
-      : { ref: found.name, commit: found.commit, refFile: found.refFile };
+      : {
+          ref: found.name,
+          remote: found.remote,
+          branch: found.branch,
+          commit: found.commit,
+          refFile: found.refFile,
+        };
   }
 
   public baseFiles(input: RepoBaseFilesInput): Promise<RepoBaseFile[] | null> {
@@ -118,6 +137,51 @@ export class RepoService implements OnApplicationBootstrap {
         err: error,
       });
     });
+  }
+
+  public async freshBase(repo: RepoView): Promise<WorktreeBase | null> {
+    this.fetchedAt.set(repo.id, this.clock.now().getTime());
+    let lastFetchedAt: Date | null = null;
+    const fetch = await this.fetchedBase(repo, async (known) => {
+      lastFetchedAt = await this.unlessGitFails(
+        "when a repo was last fetched could not be read",
+        () => this.git.lastFetchedAt(repo.root),
+      );
+      return this.unlessGitFails(
+        "the base ref of a task could not be fetched",
+        () =>
+          this.git.fetchBranch({
+            root: repo.root,
+            remote: known.remote,
+            branch: known.branch,
+          }),
+      );
+    });
+    if (fetch === null) {
+      return this.localBase(repo);
+    }
+    const { after, fetched } = fetch;
+    return {
+      ref: after.ref,
+      commit: after.commit,
+      remote: after.remote,
+      fetch: fetched ? "fetched" : "failed",
+      fetchedAt: fetched ? this.clock.now() : lastFetchedAt,
+    };
+  }
+
+  public async startingRef({
+    root,
+  }: Pick<RepoView, "root">): Promise<StartingRef | null> {
+    const known = await this.base({ root });
+    if (known !== null) {
+      return { ref: known.ref, isBaseRef: true };
+    }
+    const ref = await this.unlessGitFails(
+      "the branch checked out in a repo could not be read",
+      () => this.git.defaultBase(root),
+    );
+    return ref === null ? null : { ref, isBaseRef: false };
   }
 
   public async remoteOf({
@@ -188,6 +252,26 @@ export class RepoService implements OnApplicationBootstrap {
     }));
   }
 
+  private async localBase({ root }: RepoView): Promise<WorktreeBase | null> {
+    const starting = await this.startingRef({ root });
+    const commit =
+      starting === null
+        ? null
+        : await this.unlessGitFails(
+            "the commit a new task starts from could not be read",
+            () => this.git.commitOf(root, starting.ref),
+          );
+    return starting === null || commit === null
+      ? null
+      : {
+          ref: starting.ref,
+          commit,
+          remote: null,
+          fetch: null,
+          fetchedAt: null,
+        };
+  }
+
   private async unlessGitFails<T>(
     message: string,
     read: () => Promise<T | null>,
@@ -203,17 +287,23 @@ export class RepoService implements OnApplicationBootstrap {
   }
 
   private async fetched(repo: RepoView): Promise<void> {
+    await this.fetchedBase(repo, () => this.git.fetch(repo.root));
+  }
+
+  private async fetchedBase(
+    repo: RepoView,
+    fetch: (known: RepoBase) => Promise<boolean | null>,
+  ): Promise<BaseFetch | null> {
     const before = await this.base(repo);
     if (before === null) {
       this.fetchedAt.delete(repo.id);
-      return;
+      return null;
     }
-    if (!(await this.git.fetch(repo.root))) {
-      return;
-    }
-    const after = await this.base(repo);
+    const fetched = (await fetch(before)) === true;
+    const after = fetched ? await this.base(repo) : before;
     if (after?.commit !== before.commit) {
       this.events.publish(new RepoBaseMovedEvent(repo.id));
     }
+    return { after: after ?? before, fetched };
   }
 }

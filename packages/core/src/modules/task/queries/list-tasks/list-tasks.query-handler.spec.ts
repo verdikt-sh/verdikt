@@ -8,6 +8,7 @@ import {
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
 import {
   bootTaskCreation,
+  FAKE_HEAD,
   firstSessionIdOf,
   firstSessionOf,
   type TaskCreationBed,
@@ -76,6 +77,7 @@ describe("ListTasksQueryHandler", () => {
             status: "ready",
             path: "/fake/home/Verdikt/worktrees/platform/second-task",
             failure: null,
+            base: { ref: "main", commit: FAKE_HEAD, fetchFailed: null },
           },
           state: "on",
         },

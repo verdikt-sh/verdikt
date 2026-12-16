@@ -37,6 +37,7 @@ describe("AddRepoCommandHandler", () => {
       id: expect.stringMatching(/^[0-9a-f-]{36}$/u),
       name: "platform",
       firstName: "ada",
+      startingRef: { ref: "main", isBaseRef: false },
     });
     await expect(bed.queries.execute(new ListReposQuery())).resolves.toEqual({
       repos: [added],

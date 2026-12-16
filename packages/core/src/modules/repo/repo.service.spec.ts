@@ -53,6 +53,81 @@ describe("RepoService", () => {
     ]);
   });
 
+  describe("the base a new task starts from", () => {
+    const ROOT = "/code/platform";
+    const PUSHED = "c".repeat(40);
+
+    async function added(originHead: string | null): Promise<string> {
+      bed.git.addRepository({ root: ROOT, originHead });
+      bed.picker.answer(ROOT);
+      return (await bed.commands.execute(new AddRepoCommand()))?.id ?? "";
+    }
+
+    it("fetches the base ref first, even right after another fetch, and counts it as the repo's fetch", async () => {
+      const repos = bed.module.get(RepoService);
+      const repo = await repos.get(await added("origin/main"));
+      await repos.freshBase(repo);
+      bed.git.pushToOrigin({ root: ROOT, commit: PUSHED, tree: {} });
+
+      const base = await repos.freshBase(repo);
+      repos.fetchBase(repo);
+
+      expect(base).toEqual({
+        ref: "origin/main",
+        commit: PUSHED,
+        remote: "origin",
+        fetch: "fetched",
+        fetchedAt: bed.clock.now(),
+      });
+      expect(bed.git.fetchesOf(ROOT)).toBe(2);
+    });
+
+    it("starts from the copy last fetched when the fetch fails, and says when that was", async () => {
+      const repos = bed.module.get(RepoService);
+      const repo = await repos.get(await added("origin/main"));
+      const lastFetched = new Date("2026-11-14T08:00:00.000Z");
+      bed.git.lastFetches.set(ROOT, lastFetched);
+      bed.git.offline = true;
+
+      await expect(repos.freshBase(repo)).resolves.toEqual({
+        ref: "origin/main",
+        commit: bed.git.headOf(ROOT),
+        remote: "origin",
+        fetch: "failed",
+        fetchedAt: lastFetched,
+      });
+    });
+
+    it("starts a repo with no base ref from the branch checked out in the clone, fetching nothing", async () => {
+      const repos = bed.module.get(RepoService);
+      const repo = await repos.get(await added(null));
+
+      await expect(repos.freshBase(repo)).resolves.toEqual({
+        ref: "main",
+        commit: bed.git.headOf(ROOT),
+        remote: null,
+        fetch: null,
+        fetchedAt: null,
+      });
+      expect(bed.git.fetchesOf(ROOT)).toBe(0);
+    });
+
+    it("names the ref a new task would start from without fetching it", async () => {
+      const repos = bed.module.get(RepoService);
+      const remote = await repos.get(await added("origin/main"));
+
+      await expect(repos.startingRef(remote)).resolves.toEqual({
+        ref: "origin/main",
+        isBaseRef: true,
+      });
+      bed.git.addRepository({ root: "/code/local", originHead: null });
+      await expect(
+        repos.startingRef({ ...remote, root: "/code/local" }),
+      ).resolves.toEqual({ ref: "main", isBaseRef: false });
+      expect(bed.git.fetchesOf(ROOT)).toBe(0);
+    });
+  });
+
   describe("the address of a file on GitHub", () => {
     const FILE = ".verdikt/flows/ship.yaml";
 

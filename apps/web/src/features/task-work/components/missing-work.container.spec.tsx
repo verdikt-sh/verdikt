@@ -80,7 +80,7 @@ const TASK: Task = {
   sessions: [],
   repoName: "platform",
   branch: "verdikt/fix-the-login",
-  worktree: { status: "ready", path: PATH, failure: null },
+  worktree: { status: "ready", path: PATH, failure: null, base: null },
   state: "off",
 };
 
@@ -247,7 +247,7 @@ it("says a worktree is being created, or failed, without asking whether it is th
     tasks: [
       {
         ...TASK,
-        worktree: { status: "creating", path: null, failure: null },
+        worktree: { status: "creating", path: null, failure: null, base: null },
       },
     ],
   });

@@ -21,3 +21,20 @@ it("leaves out what the task does not have yet", () => {
   expect(container).toHaveTextContent(/^Repository platform$/);
   expect(screen.queryByText(/Branch/)).not.toBeInTheDocument();
 });
+
+it("says the base the task started from, with the commit shortened", () => {
+  const { container } = render(
+    <TaskMeta
+      repoName="platform"
+      branch="ada/fix-the-login"
+      base={{
+        ref: "origin/main",
+        commit: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      }}
+    />,
+  );
+
+  expect(container).toHaveTextContent(
+    /^Repository platformBranch ada\/fix-the-loginBase from origin\/main·a1b2c3d$/,
+  );
+});

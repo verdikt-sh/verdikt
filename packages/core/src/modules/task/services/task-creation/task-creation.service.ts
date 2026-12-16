@@ -94,10 +94,10 @@ export class TaskCreationService {
         title: task.title,
         prompt,
         ...options,
+        base: () => this.repos.freshBase(repo),
       },
       () => this.tasks.save(task),
     );
-    this.repos.fetchBase(repo);
     const kept =
       worktree.branch === null
         ? task

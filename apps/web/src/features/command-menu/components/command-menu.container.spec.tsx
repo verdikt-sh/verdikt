@@ -57,7 +57,12 @@ const TASK: Task = {
   })),
   repoName: "platform",
   branch: null,
-  worktree: { status: "ready", path: "/repos/platform", failure: null },
+  worktree: {
+    status: "ready",
+    path: "/repos/platform",
+    failure: null,
+    base: null,
+  },
   state: "on",
 };
 
@@ -403,7 +408,7 @@ const WORKTREE = "/Users/ada/Verdikt Worktrees/rate-limiting";
 
 const IN_WORKTREE: Task = {
   ...TASK,
-  worktree: { status: "ready", path: WORKTREE, failure: null },
+  worktree: { status: "ready", path: WORKTREE, failure: null, base: null },
 };
 
 const CONNECTION = {

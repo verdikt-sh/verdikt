@@ -109,6 +109,7 @@ const READY = {
   status: "ready" as const,
   path: "/Users/me/Verdikt/worktrees/platform/fix-the-login",
   failure: null,
+  base: null,
 };
 
 const SHIP_AT_FIRST_STEP = {
@@ -387,7 +388,9 @@ it("shows the session's terminal once launch passed", async () => {
 it("says the worktree is being created, and shows no terminal", async () => {
   openSession({
     tasks: [
-      task({ worktree: { status: "creating", path: null, failure: null } }),
+      task({
+        worktree: { status: "creating", path: null, failure: null, base: null },
+      }),
     ],
   });
 

@@ -23,6 +23,7 @@ import {
   bootTaskCreation,
   FAKE_CLAUDE,
   FAKE_GIT,
+  FAKE_HEAD,
   firstSessionIdOf,
   firstSessionOf,
   type TaskCreationBed,
@@ -106,6 +107,7 @@ describe("CreateTaskCommandHandler", () => {
         status: "ready",
         path: `${WORKTREES}/rate-limit-the-public-api`,
         failure: null,
+        base: { ref: "origin/main", commit: FAKE_HEAD, fetchFailed: null },
       },
       state: "on",
     });
@@ -222,11 +224,71 @@ describe("CreateTaskCommandHandler", () => {
     );
   });
 
-  it("fetches origin of its repo once the worktree is made, so the next task and the flows start from what was pushed", async () => {
-    await create();
+  describe("the base it starts from", () => {
+    const PUSHED = "fedcba9876543210fedcba9876543210fedcba98";
 
-    await vi.waitFor(() => {
+    it("fetches the base ref right before making the worktree, and records the commit it started from", async () => {
+      bed.git.pushToOrigin({ root: ROOT, commit: PUSHED, tree: {} });
+
+      const task = await create();
+
+      expect(task.worktree?.base).toEqual({
+        ref: "origin/main",
+        commit: PUSHED,
+        fetchFailed: null,
+      });
       expect(bed.git.fetchesOf(ROOT)).toBe(1);
+    });
+
+    it("fetches again for the next task, even right after the first", async () => {
+      await create();
+      bed.git.pushToOrigin({ root: ROOT, commit: PUSHED, tree: {} });
+
+      const next = await create(OTHER_ID, "Second task");
+
+      expect(bed.git.fetchesOf(ROOT)).toBe(2);
+      expect(next.worktree?.base?.commit).toBe(PUSHED);
+    });
+
+    it("still makes the worktree, from origin as last fetched, when origin cannot be fetched", async () => {
+      const lastFetched = new Date("2026-12-15T22:00:00Z");
+      bed.git.offline = true;
+      bed.git.lastFetches.set(ROOT, lastFetched);
+
+      const task = await create();
+
+      expect(task.worktree).toMatchObject({
+        status: "ready",
+        base: {
+          ref: "origin/main",
+          commit: FAKE_HEAD,
+          fetchFailed: { remote: "origin", lastFetchedAt: lastFetched },
+        },
+      });
+    });
+
+    it("starts from the branch checked out in the clone, without fetching, when the repo has no base ref", async () => {
+      const local = await bed.addRepo({
+        root: "/code/local",
+        branches: ["main"],
+      });
+
+      const task = await bed.commands.execute(
+        new CreateTaskCommand({
+          orgId: null,
+          id: OTHER_ID,
+          prompt: PROMPT,
+          repoId: local.id,
+          session: firstSessionOf(OTHER_ID),
+        }),
+      );
+
+      expect(task.worktree?.base).toEqual({
+        ref: "main",
+        commit: FAKE_HEAD,
+        fetchFailed: null,
+      });
+      expect(bed.git.fetchesOf("/code/local")).toBe(0);
     });
   });
 
@@ -332,6 +394,7 @@ describe("CreateTaskCommandHandler", () => {
         status: "creating",
         path: null,
         failure: null,
+        base: null,
       });
     });
     listed.resolve([]);
@@ -440,6 +503,7 @@ describe("CreateTaskCommandHandler", () => {
         status: "failed",
         path: null,
         failure: "repo-missing",
+        base: null,
       });
     });
 
@@ -527,6 +591,7 @@ describe("CreateTaskCommandHandler", () => {
         status: "failed",
         path: null,
         failure: "unknown",
+        base: null,
       });
     });
 
@@ -543,6 +608,7 @@ describe("CreateTaskCommandHandler", () => {
         status: "failed",
         path: null,
         failure: "unknown",
+        base: null,
       });
     });
 

@@ -94,6 +94,7 @@ const TASK: Task = {
     status: "ready",
     path: "/Users/someone/worktrees/fix-the-login",
     failure: null,
+    base: null,
   },
   state: "on",
 };

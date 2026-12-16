@@ -50,7 +50,7 @@ export function creatingTask({
     ],
     repoName,
     branch: null,
-    worktree: { status: "creating", path: null, failure: null },
+    worktree: { status: "creating", path: null, failure: null, base: null },
     state: "on",
   };
 }
@@ -71,7 +71,7 @@ export function pickingUpTask({
     sessions: [],
     repoName,
     branch: null,
-    worktree: { status: "creating", path: null, failure: null },
+    worktree: { status: "creating", path: null, failure: null, base: null },
     state: "on",
   };
 }

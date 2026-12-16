@@ -68,6 +68,7 @@ const READY = {
   status: "ready" as const,
   path: "/Users/me/Verdikt/worktrees/platform/fix-the-login",
   failure: null,
+  base: null,
 };
 
 function task(worktree: Task["worktree"], branch: string | null = null): Task {
@@ -186,7 +187,9 @@ it("heads the route with the task's title, which opens the task", async () => {
 
 it("says the worktree is being created", async () => {
   await openWork({
-    tasks: [task({ status: "creating", path: null, failure: null })],
+    tasks: [
+      task({ status: "creating", path: null, failure: null, base: null }),
+    ],
   });
 
   expect(screen.getByText("Creating the worktree…")).toBeInTheDocument();
@@ -437,7 +440,14 @@ it("says when the scripts could not be read", async () => {
 
 it("says why the worktree failed", async () => {
   await openWork({
-    tasks: [task({ status: "failed", path: null, failure: "base-missing" })],
+    tasks: [
+      task({
+        status: "failed",
+        path: null,
+        failure: "base-missing",
+        base: null,
+      }),
+    ],
   });
 
   expect(screen.getByRole("alert")).toHaveTextContent(

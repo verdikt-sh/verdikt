@@ -38,6 +38,7 @@ function worktree(index: number): WorktreeAggregate {
     repoId: REPO_ID,
     path: `/home/me/Verdikt/worktrees/platform/fix-${String(index)}`,
     branch: `ada/fix-${String(index)}`,
+    base: null,
     at: STARTED,
   });
 }
@@ -95,6 +96,59 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(found?.updatedAt).toEqual(DONE);
     });
 
+    it("gives back the base a worktree started from, and writes a new one over it on a restart", async () => {
+      const fetchedAt = new Date("2026-11-14T08:00:00.000Z");
+      const saved = WorktreeAggregate.start({
+        taskId: worktree(1).taskId,
+        repoId: REPO_ID,
+        path: worktree(1).path,
+        branch: worktree(1).branch,
+        base: {
+          ref: "origin/main",
+          commit: "a".repeat(40),
+          remote: "origin",
+          fetch: "failed",
+          fetchedAt,
+        },
+        at: STARTED,
+      });
+      saved.ready(DONE);
+      await worktrees.save(saved);
+
+      await expect(worktrees.getById(saved.taskId)).resolves.toHaveProperty(
+        "base",
+        {
+          ref: "origin/main",
+          commit: "a".repeat(40),
+          remote: "origin",
+          fetch: "failed",
+          fetchedAt,
+        },
+      );
+
+      saved.recreatedFrom({ ref: "origin/main", commit: "b".repeat(40) }, DONE);
+      await worktrees.save(saved);
+
+      await expect(worktrees.getById(saved.taskId)).resolves.toHaveProperty(
+        "base",
+        {
+          ref: "origin/main",
+          commit: "b".repeat(40),
+          remote: "origin",
+          fetch: null,
+          fetchedAt: null,
+        },
+      );
+    });
+
+    it("gives back no base for a worktree made before bases were recorded", async () => {
+      await worktrees.save(worktree(1));
+
+      await expect(
+        worktrees.getById(worktree(1).taskId),
+      ).resolves.toHaveProperty("base", null);
+    });
+
     it("lists every worktree, and those still being made", async () => {
       const ready = worktree(1);
       ready.ready(DONE);
@@ -128,6 +182,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         repoId: REPO_ID,
         path: worktree(1).path,
         branch: "ada/other",
+        base: null,
         at: STARTED,
       });
       const elsewhere = WorktreeAggregate.start({
@@ -135,6 +190,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         repoId: "0190a3c2-7b1e-7c00-8000-0000000000bb",
         path: "/elsewhere",
         branch: "ada/elsewhere",
+        base: null,
         at: STARTED,
       });
 

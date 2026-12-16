@@ -5,6 +5,7 @@ import type {
 import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import type {
   WorktreeFailure,
+  WorktreeFetchFailure,
   WorktreeStatus,
 } from "@repo/core/modules/worktree/worktree.service";
 
@@ -18,10 +19,17 @@ export interface TaskSessionResponseDto {
   conversationMissing: boolean;
 }
 
+export interface TaskWorktreeBaseResponseDto {
+  ref: string;
+  commit: string;
+  fetchFailed: WorktreeFetchFailure | null;
+}
+
 export interface TaskWorktreeResponseDto {
   status: WorktreeStatus;
   path: string | null;
   failure: WorktreeFailure | null;
+  base: TaskWorktreeBaseResponseDto | null;
 }
 
 export interface TaskPickedUpResponseDto {

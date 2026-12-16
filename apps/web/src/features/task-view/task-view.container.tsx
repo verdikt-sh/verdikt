@@ -21,6 +21,7 @@ import { NotFound } from "~/components/app-shell/not-found";
 import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { BaseNotFetched } from "~/features/task-view/components/base-not-fetched";
 import { DocumentList } from "~/features/task-view/components/document-list";
 import { MemberDocumentList } from "~/features/task-view/components/member-document-list";
 import { MemberOwner } from "~/features/task-view/components/member-owner";
@@ -173,7 +174,11 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
             renaming={renaming}
             onRenamingChange={setRenaming}
           />
-          <TaskMeta repoName={task.repoName} branch={task.branch}>
+          <TaskMeta
+            repoName={task.repoName}
+            branch={task.branch}
+            base={task.worktree.base}
+          >
             {task.worktree.status === "ready" &&
               (pickedUp ? (
                 <PickedUpState
@@ -190,6 +195,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                 />
               ))}
           </TaskMeta>
+          <BaseNotFetched base={task.worktree.base} />
           {task.worktree.status === "ready" ? (
             <TaskViewColumns
               main={
