@@ -241,7 +241,10 @@ describe("CommentService", () => {
       );
 
       await expect(waiting()).resolves.toEqual([]);
-      const [entry] = await outbox("commentThread.resolve").outboxPage(ORG, 10);
+      const [entry] = await outbox("commentThread.resolve").outboxPage(
+        { orgId: ORG, owner: ME },
+        10,
+      );
       expect(entry).toMatchObject({
         args: { id: id(10), resolvedAt: null },
         revision: 2,
@@ -254,27 +257,43 @@ describe("CommentService", () => {
         new ResolveCommentThreadCommand({ threadId: id(10) }),
       );
 
-      await outbox("commentThread.resolve").acknowledge(ORG, []);
-      await outbox("commentThread.resolve").acknowledge(ORG, [
-        { id: id(10), revision: 2 },
-      ]);
+      await outbox("commentThread.resolve").acknowledge(
+        { orgId: ORG, owner: ME },
+        [],
+      );
+      await outbox("commentThread.resolve").acknowledge(
+        { orgId: ORG, owner: ME },
+        [{ id: id(10), revision: 2 }],
+      );
       await expect(
-        outbox("commentThread.resolve").outboxPage(ORG, 10),
+        outbox("commentThread.resolve").outboxPage(
+          { orgId: ORG, owner: ME },
+          10,
+        ),
       ).resolves.toHaveLength(1);
-      await outbox("commentThread.resolve").drop(ORG, []);
-      await outbox("commentThread.resolve").acknowledge(ORG, [
-        { id: id(10), revision: 1 },
-      ]);
+      await outbox("commentThread.resolve").drop({ orgId: ORG, owner: ME }, []);
+      await outbox("commentThread.resolve").acknowledge(
+        { orgId: ORG, owner: ME },
+        [{ id: id(10), revision: 1 }],
+      );
       await expect(
-        outbox("commentThread.resolve").outboxPage(ORG, 10),
+        outbox("commentThread.resolve").outboxPage(
+          { orgId: ORG, owner: ME },
+          10,
+        ),
       ).resolves.toEqual([]);
 
       await bed.commands.execute(
         new ReopenCommentThreadCommand({ threadId: id(10) }),
       );
-      await outbox("commentThread.resolve").drop(ORG, [id(10)]);
+      await outbox("commentThread.resolve").drop({ orgId: ORG, owner: ME }, [
+        id(10),
+      ]);
       await expect(
-        outbox("commentThread.resolve").outboxPage(ORG, 10),
+        outbox("commentThread.resolve").outboxPage(
+          { orgId: ORG, owner: ME },
+          10,
+        ),
       ).resolves.toEqual([]);
     });
 
@@ -300,7 +319,10 @@ describe("CommentService", () => {
         { kind: "comment", row_id: id(21) },
       ]);
       await expect(
-        outbox("commentThread.resolve").outboxPage(ORG, 10),
+        outbox("commentThread.resolve").outboxPage(
+          { orgId: ORG, owner: ME },
+          10,
+        ),
       ).resolves.toEqual([]);
     });
 

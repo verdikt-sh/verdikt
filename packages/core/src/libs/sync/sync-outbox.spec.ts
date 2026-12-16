@@ -1,3 +1,4 @@
+import type { SyncWriter } from "@repo/core/libs/sync/sync-outbox";
 import {
   SYNC_OUTBOX_IMPLEMENTATIONS,
   type SyncOutboxBed,
@@ -8,7 +9,14 @@ const ORGANISATION = {
   orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
   owner: "0193f5a0-7c1e-7a00-8000-000000000002",
 };
-const OTHER_ORG_ID = "0193f5a0-7c1e-7a00-8000-0000000000ff";
+const OTHER_ORGANISATION = {
+  orgId: "0193f5a0-7c1e-7a00-8000-0000000000ff",
+  owner: ORGANISATION.owner,
+};
+const OTHER_MEMBER = {
+  orgId: ORGANISATION.orgId,
+  owner: "0193f5a0-7c1e-7a00-8000-000000000003",
+};
 
 function idsOf(rows: readonly { id: string }[]): string[] {
   return rows.map(({ id }) => id);
@@ -16,7 +24,7 @@ function idsOf(rows: readonly { id: string }[]): string[] {
 
 describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
   "SyncOutbox, on $name",
-  ({ queues, writableWhenClosed, uploads, boot }) => {
+  ({ queues, writableWhenClosed, uploads, byMember, boot }) => {
     let bed: SyncOutboxBed;
 
     beforeEach(async () => {
@@ -28,10 +36,10 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
     });
 
     async function queued(
-      orgId: string,
+      writer: SyncWriter,
       limit = 10,
     ): Promise<{ id: string; revision: number }[]> {
-      const entries = await bed.outbox.outboxPage(orgId, limit);
+      const entries = await bed.outbox.outboxPage(writer, limit);
       return entries.map(({ args, revision }) => ({ id: args.id, revision }));
     }
 
@@ -49,13 +57,10 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
 
         await bed.outbox.close(ORGANISATION.orgId);
 
-        await expect(bed.outbox.waiting(ORGANISATION.orgId)).resolves.toBe(2);
-        await expect(bed.outbox.waiting(OTHER_ORG_ID)).resolves.toBe(0);
-        expect(idsOf(await queued(ORGANISATION.orgId))).toEqual([
-          first,
-          second,
-        ]);
-        await expect(queued(OTHER_ORG_ID)).resolves.toEqual([]);
+        await expect(bed.outbox.waiting(ORGANISATION)).resolves.toBe(2);
+        await expect(bed.outbox.waiting(OTHER_ORGANISATION)).resolves.toBe(0);
+        expect(idsOf(await queued(ORGANISATION))).toEqual([first, second]);
+        await expect(queued(OTHER_ORGANISATION)).resolves.toEqual([]);
       },
     );
 
@@ -68,7 +73,7 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
         await bed.outbox.close(ORGANISATION.orgId);
         await bed.write(2);
 
-        expect(idsOf(await queued(ORGANISATION.orgId))).toEqual([first]);
+        expect(idsOf(await queued(ORGANISATION))).toEqual([first]);
       },
     );
 
@@ -80,10 +85,7 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
         const second = await bed.write(2);
         await bed.write(3);
 
-        expect(idsOf(await queued(ORGANISATION.orgId, 2))).toEqual([
-          first,
-          second,
-        ]);
+        expect(idsOf(await queued(ORGANISATION, 2))).toEqual([first, second]);
       },
     );
 
@@ -92,20 +94,20 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
       async () => {
         await opened();
         await bed.write(1);
-        const [entry] = await queued(ORGANISATION.orgId);
+        const [entry] = await queued(ORGANISATION);
         if (entry === undefined) {
           throw new Error("nothing was queued");
         }
 
-        await bed.outbox.acknowledge(ORGANISATION.orgId, []);
-        await bed.outbox.acknowledge(ORGANISATION.orgId, [
+        await bed.outbox.acknowledge(ORGANISATION, []);
+        await bed.outbox.acknowledge(ORGANISATION, [
           { id: entry.id, revision: entry.revision + 1 },
         ]);
-        await expect(queued(ORGANISATION.orgId)).resolves.toEqual([entry]);
+        await expect(queued(ORGANISATION)).resolves.toEqual([entry]);
 
-        await bed.outbox.acknowledge(ORGANISATION.orgId, [entry]);
-        await expect(queued(ORGANISATION.orgId)).resolves.toEqual([]);
-        await expect(bed.outbox.waiting(ORGANISATION.orgId)).resolves.toBe(0);
+        await bed.outbox.acknowledge(ORGANISATION, [entry]);
+        await expect(queued(ORGANISATION)).resolves.toEqual([]);
+        await expect(bed.outbox.waiting(ORGANISATION)).resolves.toBe(0);
       },
     );
 
@@ -116,11 +118,72 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
         const first = await bed.write(1);
         const second = await bed.write(2);
 
-        await bed.outbox.drop(ORGANISATION.orgId, []);
-        await bed.outbox.drop(OTHER_ORG_ID, [first]);
-        await bed.outbox.drop(ORGANISATION.orgId, [first]);
+        await bed.outbox.drop(ORGANISATION, []);
+        await bed.outbox.drop(OTHER_ORGANISATION, [first]);
+        await bed.outbox.drop(ORGANISATION, [first]);
 
-        expect(idsOf(await queued(ORGANISATION.orgId))).toEqual([second]);
+        expect(idsOf(await queued(ORGANISATION))).toEqual([second]);
+      },
+    );
+
+    async function writtenByTwoMembers(): Promise<{
+      mine: string;
+      theirs: string;
+    }> {
+      await opened();
+      await bed.attach(OTHER_MEMBER);
+      const theirs = await bed.write(1);
+      await bed.attach(ORGANISATION);
+      const mine = await bed.write(2);
+      return { mine, theirs };
+    }
+
+    it.runIf(queues && byMember)(
+      "hands out, counts, acknowledges and drops only the entries of the member it is asked for, and leaves another member's in place",
+      async () => {
+        const { mine, theirs } = await writtenByTwoMembers();
+        const [their] = await queued(OTHER_MEMBER);
+        if (their === undefined) {
+          throw new Error("nothing was queued for the other member");
+        }
+
+        await expect(bed.outbox.waiting(ORGANISATION)).resolves.toBe(1);
+        expect(idsOf(await queued(ORGANISATION))).toEqual([mine]);
+        await bed.outbox.acknowledge(ORGANISATION, [their]);
+        await bed.outbox.drop(ORGANISATION, [theirs]);
+
+        await expect(queued(OTHER_MEMBER)).resolves.toEqual([their]);
+        await expect(bed.outbox.waiting(OTHER_MEMBER)).resolves.toBe(1);
+      },
+    );
+
+    it.runIf(queues && !byMember)(
+      "hands out and counts the entries of every member, since it records no member",
+      async () => {
+        const { mine, theirs } = await writtenByTwoMembers();
+
+        await expect(bed.outbox.waiting(ORGANISATION)).resolves.toBe(2);
+        await expect(bed.outbox.waiting(OTHER_MEMBER)).resolves.toBe(2);
+        expect(idsOf(await queued(ORGANISATION)).toSorted()).toEqual(
+          [mine, theirs].toSorted(),
+        );
+      },
+    );
+
+    it.runIf(uploads && byMember)(
+      "uploads only the rows of the member it is asked for",
+      async () => {
+        const { mine } = await writtenByTwoMembers();
+        const scope = { ...ORGANISATION, since: null };
+
+        const page = await bed.outbox.uploadPage({
+          ...scope,
+          after: null,
+          limit: 10,
+        });
+
+        expect(idsOf(page)).toEqual([mine]);
+        await expect(bed.outbox.uploadCount(scope)).resolves.toBe(1);
       },
     );
 
@@ -128,8 +191,8 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
       await opened();
       await bed.write(1);
 
-      await expect(bed.outbox.waiting(ORGANISATION.orgId)).resolves.toBe(0);
-      await expect(queued(ORGANISATION.orgId)).resolves.toEqual([]);
+      await expect(bed.outbox.waiting(ORGANISATION)).resolves.toBe(0);
+      await expect(queued(ORGANISATION)).resolves.toEqual([]);
     });
 
     it.runIf(uploads)(
@@ -139,7 +202,7 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
         const first = await bed.write(1);
         const second = await bed.write(2);
         const third = await bed.write(3);
-        const scope = { orgId: ORGANISATION.orgId, since: null };
+        const scope = { ...ORGANISATION, since: null };
 
         const page = await bed.outbox.uploadPage({
           ...scope,
@@ -161,7 +224,7 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
         await expect(bed.outbox.uploadCount(scope)).resolves.toBe(3);
         await expect(
           bed.outbox.uploadPage({
-            orgId: OTHER_ORG_ID,
+            ...OTHER_ORGANISATION,
             since: null,
             after: null,
             limit: 10,
@@ -173,7 +236,7 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
     it.runIf(!uploads)("has nothing to upload", async () => {
       await bed.attach(ORGANISATION);
       await bed.write(1);
-      const scope = { orgId: ORGANISATION.orgId, since: null };
+      const scope = { ...ORGANISATION, since: null };
 
       await expect(
         bed.outbox.uploadPage({ ...scope, after: null, limit: 10 }),

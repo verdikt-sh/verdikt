@@ -4,6 +4,7 @@ import type {
   SyncSent,
   SyncUploadPageInput,
   SyncUploadScope,
+  SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import {
   COMMENT_DB,
@@ -60,8 +61,12 @@ export class CommentOutboxService implements SyncOutbox<CommentSaveArgs> {
     return this.queue.close(orgId);
   }
 
-  public waiting(orgId: string): Promise<number> {
-    return this.queue.waiting({ orgId, kind: "comment" });
+  public waiting(writer: SyncWriter): Promise<number> {
+    return this.queue.waiting({
+      orgId: writer.orgId,
+      owner: writer.owner,
+      kind: "comment",
+    });
   }
 
   public async uploadPage({
@@ -98,7 +103,7 @@ export class CommentOutboxService implements SyncOutbox<CommentSaveArgs> {
   }
 
   public async outboxPage(
-    orgId: string,
+    { orgId, owner }: SyncWriter,
     limit: number,
   ): Promise<CommentOutboxEntry<"comment">[]> {
     const rows = await this.db
@@ -107,6 +112,7 @@ export class CommentOutboxService implements SyncOutbox<CommentSaveArgs> {
       .select([...COMMENT_FIELDS, "comment_outbox.revision"])
       .where("comment_outbox.org_id", "=", orgId)
       .where("comment_outbox.kind", "=", "comment")
+      .where("comment.owner", "=", owner)
       .orderBy("comment.updated_at")
       .orderBy("comment.id")
       .limit(limit)
@@ -117,19 +123,29 @@ export class CommentOutboxService implements SyncOutbox<CommentSaveArgs> {
     }));
   }
 
-  public acknowledge(orgId: string, sent: readonly SyncSent[]): Promise<void> {
-    return this.queue.acknowledge({ orgId, kind: "comment" }, sent);
+  public acknowledge(
+    writer: SyncWriter,
+    sent: readonly SyncSent[],
+  ): Promise<void> {
+    return this.queue.acknowledge(
+      { orgId: writer.orgId, owner: writer.owner, kind: "comment" },
+      sent,
+    );
   }
 
-  public drop(orgId: string, ids: readonly string[]): Promise<void> {
-    return this.queue.drop({ orgId, kind: "comment" }, ids);
+  public drop(writer: SyncWriter, ids: readonly string[]): Promise<void> {
+    return this.queue.drop(
+      { orgId: writer.orgId, owner: writer.owner, kind: "comment" },
+      ids,
+    );
   }
 
-  private inScope({ orgId, since }: SyncUploadScope) {
+  private inScope({ orgId, owner, since }: SyncUploadScope) {
     return this.db
       .selectFrom("comment")
       .innerJoin("comment_thread", "comment_thread.id", "comment.thread_id")
       .where("comment.org_id", "=", orgId)
+      .where("comment.owner", "=", owner)
       .$if(since === null, (query) =>
         query
           .where("comment.deleted_at", "is", null)

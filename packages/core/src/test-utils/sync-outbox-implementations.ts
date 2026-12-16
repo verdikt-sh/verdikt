@@ -36,6 +36,7 @@ export interface SyncOutboxImplementation {
   queues: boolean;
   writableWhenClosed: boolean;
   uploads: boolean;
+  byMember: boolean;
   boot: () => Promise<SyncOutboxBed>;
 }
 
@@ -198,7 +199,7 @@ function documentWriter(extra: string | null, watched: boolean): Writer {
     }
     const scanned = { taskId, name: extra ?? "task.md" };
     await bed.shareable.scan(taskId);
-    await bed.shareable.inventory({ orgId: writer.orgId, since: null });
+    await bed.shareable.inventory({ ...writer, since: null });
     const id = await scannedDocument(bed, scanned);
     if (id === null) {
       throw new Error(`no document was scanned for ${taskId}`);
@@ -221,6 +222,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
+    byMember: true,
     boot: () => bootWith(named("task.save"), writeTask),
   },
   {
@@ -228,6 +230,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
+    byMember: true,
     boot: () => bootWith(named("commentThread.save"), writeThread),
   },
   {
@@ -235,6 +238,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
+    byMember: true,
     boot: () => bootWith(named("comment.save"), writeComment),
   },
   {
@@ -242,6 +246,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: false,
     uploads: false,
+    byMember: false,
     boot: () => bootWith(named("commentThread.resolve"), resolveTheirs),
   },
   {
@@ -249,6 +254,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
+    byMember: true,
     boot: () => bootWith(documentAt(0), documentWriter(null, true)),
   },
   {
@@ -256,6 +262,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: false,
     writableWhenClosed: true,
     uploads: true,
+    byMember: true,
     boot: () => bootWith(documentAt(1), documentWriter(null, false)),
   },
   {
@@ -263,6 +270,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: false,
     writableWhenClosed: true,
     uploads: true,
+    byMember: true,
     boot: () => bootWith(documentAt(2), documentWriter("page.html", false)),
   },
 ];
