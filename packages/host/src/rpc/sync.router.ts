@@ -22,6 +22,9 @@ export const syncRouter = {
   watchStatus: os.sync.watchStatus.handler(({ context, input, signal }) =>
     context.sync.watchStatus(input, { signal }),
   ),
+  watchRefusalNotices: os.sync.watchRefusalNotices.handler(
+    ({ context, signal }) => context.sync.watchRefusalNotices({ signal }),
+  ),
   announcement: os.sync.announcement.handler(async ({ context }) =>
     toSyncAnnouncement(
       await context.queryBus.execute(toGetSyncAnnouncementQuery()),

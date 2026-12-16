@@ -9,6 +9,7 @@ import {
   notifyDismissible,
   notifyFailure,
   notifyFixedFailure,
+  notifyReportable,
   notifyRetryable,
   notifySaveRefused,
   notifyUndoable,
@@ -375,6 +376,39 @@ describe("the Report of a failure", () => {
     });
     await vi.waitFor(() => {
       expect(screen.queryByText(text)).not.toBeInTheDocument();
+    });
+  });
+
+  it("says a refusal in a warning whose Report a problem asks for a report of its code", async () => {
+    render(<Toaster />);
+    notifyReportable("SYNC.REFUSED_ONE", {
+      organisation: "Northwind",
+      title: "Fix login redirect",
+      server: "verdikt.northwind.dev",
+    });
+    const text = "Northwind refused “Fix login redirect”";
+    await screen.findByText(text);
+    expect(
+      screen.getByText(
+        "It belongs to another member on verdikt.northwind.dev, so it stays on this device only.",
+      ),
+    ).toBeInTheDocument();
+    vi.spyOn(toastSaying(text), "getBoundingClientRect").mockReturnValue(
+      new DOMRect(10, 20, 30, 40),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Report a problem" }));
+
+    expect(asked).toHaveBeenCalledExactlyOnceWith("report", {
+      failure: {
+        code: "SYNC.REFUSED_ONE",
+        requestId: null,
+        procedure: null,
+        at: expect.any(String),
+      },
+      anchor: new DOMRect(10, 20, 30, 40),
+      sessionId: null,
+      opener: null,
     });
   });
 

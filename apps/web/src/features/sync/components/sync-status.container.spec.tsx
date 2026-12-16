@@ -23,6 +23,10 @@ const CONNECTION = {
   incompatibility: null,
 };
 
+type ServerCopy = "read" | "unread" | "stale";
+
+const ANOTHER_ORG_ID = "0190a3c2-7b1e-7c00-8000-00000000a0a0";
+
 const UPLOADING = {
   state: "uploading",
   tasks: { sent: 25, total: 65 },
@@ -31,61 +35,70 @@ const UPLOADING = {
 } as const;
 
 const host = vi.hoisted(() => ({
+  async *streamOf(items: unknown[], signal?: AbortSignal) {
+    for (const item of items) {
+      yield await Promise.resolve(item);
+    }
+    await new Promise((resolve) => {
+      signal?.addEventListener("abort", resolve);
+    });
+  },
   connection: null as unknown,
   changes: [] as unknown[],
+  notices: [] as unknown[],
   notify: vi.fn(),
+  notifyReportable: vi.fn(),
   wake: vi.fn(() => Promise.resolve(null)),
 }));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const client = {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({
     server: {
       get: () =>
         Promise.resolve({
           connections: host.connection === null ? [] : [host.connection],
           shown: host.connection === null ? null : NORTHWIND_ID,
-        }),
+        } as never),
     },
     preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
     sync: {
-      status: () => Promise.resolve({ status: { state: "solo" }, next: 0 }),
-      watchStatus: async (
+      status: () =>
+        Promise.resolve({ status: { state: "solo" }, next: 0, pulled: 0 }),
+      watchStatus: ((_input: unknown, options: { signal?: AbortSignal }) =>
+        Promise.resolve(host.streamOf(host.changes, options.signal))) as never,
+      watchRefusalNotices: ((
         _input: unknown,
         options: { signal?: AbortSignal },
-      ) => {
-        async function* changes() {
-          for (const change of host.changes) {
-            yield await Promise.resolve(change);
-          }
-          await new Promise((resolve) => {
-            options.signal?.addEventListener("abort", resolve);
-          });
-        }
-        return Promise.resolve(changes());
-      },
+      ) =>
+        Promise.resolve(host.streamOf(host.notices, options.signal))) as never,
       wake: () => host.wake(),
     },
-  };
-  return {
-    orpc: createTanstackQueryUtils(client as never),
-    hostConnectionStatus: () => "connected",
-    onHostConnectionChange: () => () => undefined,
-  };
+  });
 });
 
 vi.mock("~/lib/notify", async () => {
   const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
-  return { notify: host.notify, notifyFailure: failureNoticeOn(host.notify) };
+  return {
+    notify: host.notify,
+    notifyFailure: failureNoticeOn(host.notify),
+    notifyReportable: host.notifyReportable,
+  };
 });
 
 function snapshot(status: unknown, next: number): SyncStatusSnapshot {
   return { status, next, pulled: 0 } as SyncStatusSnapshot;
 }
 
-function mount() {
+function mount({ server = "read" }: { server?: ServerCopy } = {}) {
   const queryClient = new QueryClient();
-  if (host.connection !== null) {
+  if (server === "stale") {
+    queryClient.setQueryData(serverQuery().queryKey, {
+      connections: [],
+      shown: null,
+    });
+  }
+  if (host.connection !== null && server === "read") {
     queryClient.setQueryData(serverQuery().queryKey, {
       connections: [host.connection],
       shown: NORTHWIND_ID,
@@ -103,7 +116,9 @@ function mount() {
 beforeEach(() => {
   host.connection = CONNECTION;
   host.changes = [];
+  host.notices = [];
   host.notify.mockReset();
+  host.notifyReportable.mockReset();
   host.wake.mockClear();
 });
 
@@ -176,4 +191,85 @@ it("asks the host to wake its sync once per return of the network, and stops whe
   window.dispatchEvent(new Event("online"));
 
   expect(host.wake).toHaveBeenCalledOnce();
+});
+
+it("names the one task the server refused as another member's", async () => {
+  host.notices = [
+    { orgId: NORTHWIND_ID, title: "Fix login redirect", refusals: 2 },
+  ];
+
+  mount();
+
+  await waitFor(() => {
+    expect(host.notifyReportable).toHaveBeenCalledExactlyOnceWith(
+      "SYNC.REFUSED_ONE",
+      {
+        organisation: "Northwind",
+        server: "verdikt.northwind.dev",
+        title: "Fix login redirect",
+      },
+    );
+  });
+});
+
+it("counts the changes the server refused when they span several tasks", async () => {
+  host.notices = [{ orgId: NORTHWIND_ID, title: null, refusals: 3 }];
+
+  mount();
+
+  await waitFor(() => {
+    expect(host.notifyReportable).toHaveBeenCalledExactlyOnceWith(
+      "SYNC.REFUSED_MANY",
+      {
+        organisation: "Northwind",
+        server: "verdikt.northwind.dev",
+        changes: "3 changes",
+      },
+    );
+  });
+});
+
+it.each([
+  ["before the page read the server", "unread"],
+  [
+    "when the page's copy of the server does not list its organisation yet",
+    "stale",
+  ],
+] as const)("names a refused task %s", async (_when, server) => {
+  host.notices = [
+    { orgId: NORTHWIND_ID, title: "Fix login redirect", refusals: 1 },
+  ];
+
+  mount({ server });
+
+  await waitFor(() => {
+    expect(host.notifyReportable).toHaveBeenCalledExactlyOnceWith(
+      "SYNC.REFUSED_ONE",
+      {
+        organisation: "Northwind",
+        server: "verdikt.northwind.dev",
+        title: "Fix login redirect",
+      },
+    );
+  });
+});
+
+it("says nothing of a refusal notice from an organisation the server does not list", async () => {
+  host.notices = [
+    { orgId: ANOTHER_ORG_ID, title: "Ship the export", refusals: 1 },
+    { orgId: NORTHWIND_ID, title: "Fix login redirect", refusals: 1 },
+  ];
+
+  mount();
+
+  await waitFor(() => {
+    expect(host.notifyReportable).toHaveBeenCalledExactlyOnceWith(
+      "SYNC.REFUSED_ONE",
+      {
+        organisation: "Northwind",
+        server: "verdikt.northwind.dev",
+        title: "Fix login redirect",
+      },
+    );
+  });
 });

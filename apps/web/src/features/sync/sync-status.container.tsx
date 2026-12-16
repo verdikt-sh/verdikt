@@ -1,10 +1,14 @@
 import { useEffect } from "react";
 
 import { useWakeSync } from "~/api/sync.mutations";
-import { type SyncUploaded, useSyncStatusFeed } from "~/api/sync.queries";
+import {
+  type SyncUploaded,
+  useRefusalNotices,
+  useSyncStatusFeed,
+} from "~/api/sync.queries";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
-import { notify } from "~/lib/notify";
-import { formatDocuments, formatTasks } from "~/lib/sync-counts";
+import { notify, notifyReportable } from "~/lib/notify";
+import { formatChanges, formatDocuments, formatTasks } from "~/lib/sync-counts";
 
 export function SyncStatusContainer() {
   const organisation =
@@ -30,6 +34,21 @@ export function SyncStatusContainer() {
       documents: formatDocuments(documents),
       organisation,
     });
+  });
+
+  useRefusalNotices(({ title, refusals }, refusedBy) => {
+    const values = {
+      organisation: refusedBy.organisation.name,
+      server: refusedBy.server.host,
+    };
+    if (title === null) {
+      notifyReportable("SYNC.REFUSED_MANY", {
+        ...values,
+        changes: formatChanges(refusals),
+      });
+      return;
+    }
+    notifyReportable("SYNC.REFUSED_ONE", { ...values, title });
   });
 
   return null;
