@@ -367,6 +367,14 @@ describe("ChannelPtyRuntimeAdapter", () => {
   describe("watching the pty process's beats", () => {
     const SILENCE_MS = 6000;
     const BEAT = { data: { type: "beat" } };
+    const MACHINE_SLEEP_MS = 15 * 60_000;
+
+    async function machineSleepsDuringTheWatch(): Promise<void> {
+      vi.advanceTimersByTime(2000);
+      vi.setSystemTime(Date.now() + MACHINE_SLEEP_MS);
+      vi.advanceTimersByTime(SILENCE_MS - 2000);
+      await queuedMessagesRead();
+    }
 
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
@@ -445,6 +453,90 @@ describe("ChannelPtyRuntimeAdapter", () => {
       vi.advanceTimersByTime(SILENCE_MS);
       await queuedMessagesRead();
       expect(unresponsive(logger)).toHaveLength(2);
+    });
+
+    it("does not count the time the machine slept as silence", async () => {
+      const logger = new FakeLoggerAdapter();
+      const runtime = new ChannelPtyRuntimeAdapter(logger, {
+        silenceMs: SILENCE_MS,
+      });
+      const channel = answeringChannel();
+      runtime.connect(channel);
+
+      await machineSleepsDuringTheWatch();
+      vi.advanceTimersByTime(1000);
+      channel.emit("message", BEAT);
+
+      expect(logger.messages("warn")).toEqual([]);
+      expect(logger.messages("info")).not.toContain(
+        "pty process responsive again",
+      );
+    });
+
+    it("warns when the pty process stays silent once the machine woke, with the silence since the wake", async () => {
+      const logger = new FakeLoggerAdapter();
+      const runtime = new ChannelPtyRuntimeAdapter(logger, {
+        silenceMs: SILENCE_MS,
+      });
+      runtime.connect(answeringChannel());
+
+      await machineSleepsDuringTheWatch();
+      vi.advanceTimersByTime(SILENCE_MS - 1);
+      await queuedMessagesRead();
+      expect(unresponsive(logger)).toEqual([]);
+      vi.advanceTimersByTime(1);
+      await queuedMessagesRead();
+
+      expect(unresponsive(logger)).toEqual([
+        {
+          level: "warn",
+          message: "pty process unresponsive",
+          fields: { silentMs: SILENCE_MS, running: 0 },
+        },
+      ]);
+    });
+
+    it("warns when the wall clock reads the watch a moment before it is due", async () => {
+      const logger = new FakeLoggerAdapter();
+      const runtime = new ChannelPtyRuntimeAdapter(logger, {
+        silenceMs: SILENCE_MS,
+      });
+      runtime.connect(answeringChannel());
+
+      vi.setSystemTime(Date.now() - 1);
+      vi.advanceTimersByTime(SILENCE_MS);
+      await queuedMessagesRead();
+
+      expect(unresponsive(logger)).toEqual([
+        {
+          level: "warn",
+          message: "pty process unresponsive",
+          fields: { silentMs: SILENCE_MS - 1, running: 0 },
+        },
+      ]);
+    });
+
+    it("keeps watching when the clock is set back", async () => {
+      const logger = new FakeLoggerAdapter();
+      const runtime = new ChannelPtyRuntimeAdapter(logger, {
+        silenceMs: SILENCE_MS,
+      });
+      runtime.connect(answeringChannel());
+
+      vi.setSystemTime(Date.now() - 60_000);
+      vi.advanceTimersByTime(SILENCE_MS);
+      await queuedMessagesRead();
+      expect(unresponsive(logger)).toEqual([]);
+      vi.advanceTimersByTime(SILENCE_MS);
+      await queuedMessagesRead();
+
+      expect(unresponsive(logger)).toEqual([
+        {
+          level: "warn",
+          message: "pty process unresponsive",
+          fields: { silentMs: SILENCE_MS, running: 0 },
+        },
+      ]);
     });
 
     it("stops watching once the channel closes, even if a late beat arrives", () => {
