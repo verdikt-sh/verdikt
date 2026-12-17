@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-12",
-  "version": "0.7.0",
+  "updated": "2026-12-17",
+  "version": "0.8.0",
   "tracks": [
     {
       "id": "core",
@@ -55,7 +55,7 @@
           "h": "later",
           "title": "Servers on cloud providers",
           "why": "Deploy the organization's server to a cloud provider through a plugin: Google Cloud first, AWS, Azure and others later.",
-          "issues": [[149, "Deploy to Google Cloud"]],
+          "issues": [[352, "Deploy through a cloud plugin"]],
           "needs": ["S3", "O3"]
         },
         {
@@ -359,10 +359,17 @@
         },
         {
           "id": "U4",
-          "h": "now",
+          "h": "done",
           "title": "Auto-updates",
           "why": "A signed, notarized macOS app that installs new versions in place.",
-          "issues": [[151, "Sign, notarize, update"]],
+          "shipped": "0.7 → 0.8",
+          "issues": [
+            [151, "Sign, notarize, update"],
+            [312, "Notarized, updates per channel"],
+            [325, "Check for Updates in the menu"],
+            [329, "Squirrel error no longer crashes"],
+            [330, "Move to Applications to update"]
+          ],
           "needs": ["U2"]
         },
         {
