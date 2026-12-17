@@ -1,0 +1,441 @@
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  readlink,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { InMemoryAccountFolderAdapter } from "@repo/core/modules/claude-account/adapters/account-folder/in-memory-account-folder.adapter";
+import { NodeAccountFolderAdapter } from "@repo/core/modules/claude-account/adapters/account-folder/node-account-folder.adapter";
+import { AccountFolderService } from "@repo/core/modules/claude-account/services/account-folder/account-folder.service";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { shellEnvironmentAt } from "@repo/core/test-utils/claude-account-testing";
+import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
+import { afterEach, describe, expect, it } from "vitest";
+
+const ACCOUNT = "0193f5a0-7c1e-7a00-8000-0000000000a1";
+
+const OWN_SETTINGS = JSON.stringify({
+  numStartups: 4,
+  oauthAccount: { emailAddress: "test@verdikt.invalid" },
+  theme: "dark",
+});
+
+interface Disk {
+  folders: AccountFolderService;
+  logger: FakeLoggerAdapter;
+  root: string;
+  home: string;
+  ownFolder: string;
+  refuseLinks(): Promise<void>;
+  putOwnFile(name: string, text: string): Promise<void>;
+  putOwnFolder(name: string): Promise<void>;
+  putOwnSettings(text: string): Promise<void>;
+  putAccountFile(name: string, text: string): Promise<void>;
+  linkAccountFolderTo(target: string): Promise<void>;
+  linkOf(path: string): Promise<string | null>;
+  textOf(path: string): Promise<string | null>;
+  isFolder(path: string): Promise<boolean>;
+  ownSnapshot(): Promise<string>;
+  close(): Promise<void>;
+}
+
+function servicesOn(
+  port: NodeAccountFolderAdapter | InMemoryAccountFolderAdapter,
+  home: string,
+): { folders: AccountFolderService; logger: FakeLoggerAdapter } {
+  const logger = new FakeLoggerAdapter();
+  const logging = new LoggingService(logger);
+  return {
+    folders: new AccountFolderService(
+      port,
+      shellEnvironmentAt({ home, logging }),
+      logging,
+    ),
+    logger,
+  };
+}
+
+async function snapshot(folder: string): Promise<string[]> {
+  const names = await readdir(folder, { recursive: true });
+  const lines = await Promise.all(
+    names.map(async (name) => {
+      const found = await lstat(join(folder, name));
+      return `${name}:${found.mtimeMs}:${found.size}`;
+    }),
+  );
+  return lines.toSorted();
+}
+
+async function onDisk(): Promise<Disk> {
+  const base = await mkdtemp(join(tmpdir(), "verdikt accounts "));
+  const root = join(base, "app data", "claude-accounts");
+  const home = join(base, "home");
+  const ownFolder = join(home, ".claude");
+  await mkdir(ownFolder, { recursive: true });
+  return {
+    ...servicesOn(new NodeAccountFolderAdapter({ root }), home),
+    root,
+    home,
+    ownFolder,
+    refuseLinks: async () => {
+      await mkdir(join(root, ACCOUNT), { recursive: true });
+      await chmod(join(root, ACCOUNT), 0o500);
+    },
+    putOwnFile: (name, text) => writeFile(join(ownFolder, name), text),
+    putOwnFolder: async (name) => {
+      await mkdir(join(ownFolder, name), { recursive: true });
+      await writeFile(join(ownFolder, name, "inside.md"), "inside");
+    },
+    putOwnSettings: (text) => writeFile(join(home, ".claude.json"), text),
+    putAccountFile: async (name, text) => {
+      await mkdir(dirname(join(root, ACCOUNT, name)), { recursive: true });
+      await writeFile(join(root, ACCOUNT, name), text);
+    },
+    linkAccountFolderTo: async (target) => {
+      await mkdir(root, { recursive: true });
+      await symlink(target, join(root, ACCOUNT));
+    },
+    linkOf: (path) => readlink(path).catch(() => null),
+    textOf: async (path) => {
+      try {
+        return (await stat(path)).isFile()
+          ? await readFile(path, "utf8")
+          : null;
+      } catch {
+        return null;
+      }
+    },
+    isFolder: async (path) =>
+      (await lstat(path).catch(() => null))?.isDirectory() ?? false,
+    ownSnapshot: async () =>
+      JSON.stringify([
+        ...(await snapshot(ownFolder)),
+        await readFile(join(home, ".claude.json"), "utf8").catch(() => ""),
+      ]),
+    close: () => rm(base, { recursive: true, force: true }),
+  };
+}
+
+function inMemory(): Promise<Disk> {
+  const root = "/app data/claude-accounts";
+  const home = "/home/test";
+  const ownFolder = join(home, ".claude");
+  const port = new InMemoryAccountFolderAdapter({ root });
+  port.putFolder(ownFolder);
+  return Promise.resolve({
+    ...servicesOn(port, home),
+    root,
+    home,
+    ownFolder,
+    refuseLinks: () => {
+      port.putFolder(join(root, ACCOUNT));
+      port.refuseLinksIn(join(root, ACCOUNT));
+      return Promise.resolve();
+    },
+    putOwnFile: (name, text) => {
+      port.putFile(join(ownFolder, name), text);
+      return Promise.resolve();
+    },
+    putOwnFolder: (name) => {
+      port.putFolder(join(ownFolder, name));
+      port.putFile(join(ownFolder, name, "inside.md"), "inside");
+      return Promise.resolve();
+    },
+    putOwnSettings: (text) => {
+      port.putFile(join(home, ".claude.json"), text);
+      return Promise.resolve();
+    },
+    putAccountFile: (name, text) => {
+      port.putFolder(join(root, ACCOUNT));
+      port.putFile(join(root, ACCOUNT, name), text);
+      return Promise.resolve();
+    },
+    linkAccountFolderTo: (target) => {
+      port.putLink(join(root, ACCOUNT), target);
+      return Promise.resolve();
+    },
+    linkOf: (path) => Promise.resolve(port.linkOf(path)),
+    textOf: (path) => Promise.resolve(port.textOf(path)),
+    isFolder: (path) => Promise.resolve(port.isFolder(path)),
+    ownSnapshot: () =>
+      Promise.resolve(
+        JSON.stringify(
+          port.pathsUnder(home).map((path) => [path, port.textOf(path)]),
+        ),
+      ),
+    close: () => Promise.resolve(),
+  });
+}
+
+const ADAPTERS = [
+  { name: "on disk", create: onDisk },
+  { name: "in memory", create: inMemory },
+];
+
+describe.each(ADAPTERS)("AccountFolderService $name", ({ create }) => {
+  const opened: Disk[] = [];
+
+  async function open(): Promise<Disk> {
+    const disk = await create();
+    opened.push(disk);
+    return disk;
+  }
+
+  afterEach(async () => {
+    await Promise.all(opened.splice(0).map((disk) => disk.close()));
+  });
+
+  it("makes the account folder from the id under the root, spelled as given", async () => {
+    const disk = await open();
+
+    const folder = await disk.folders.prepare(ACCOUNT);
+
+    expect(folder).toBe(join(disk.root, ACCOUNT));
+    await expect(disk.folders.placeOf(ACCOUNT)).resolves.toStrictEqual({
+      kind: "usable",
+      folder,
+    });
+  });
+
+  it("links each shared item Claude Code's own folder holds, and none it lacks but projects", async () => {
+    const disk = await open();
+    await disk.putOwnFile("settings.json", "{}");
+    await disk.putOwnFolder("skills");
+    await disk.putOwnFile("notes.txt", "not shared");
+
+    const folder = await disk.folders.prepare(ACCOUNT);
+
+    expect({
+      settings: await disk.linkOf(join(folder, "settings.json")),
+      skills: await disk.linkOf(join(folder, "skills")),
+      projects: await disk.linkOf(join(folder, "projects")),
+      agents: await disk.linkOf(join(folder, "agents")),
+      notes: await disk.linkOf(join(folder, "notes.txt")),
+    }).toStrictEqual({
+      settings: join(disk.ownFolder, "settings.json"),
+      skills: join(disk.ownFolder, "skills"),
+      projects: join(disk.ownFolder, "projects"),
+      agents: null,
+      notes: null,
+    });
+  });
+
+  it("makes an empty projects folder in Claude Code's own folder when it has none, so conversations are always shared", async () => {
+    const disk = await open();
+
+    await disk.folders.prepare(ACCOUNT);
+
+    expect(await disk.isFolder(join(disk.ownFolder, "projects"))).toBe(true);
+  });
+
+  it("seeds the account's .claude.json from Claude Code's own, without its sign-in", async () => {
+    const disk = await open();
+    await disk.putOwnSettings(OWN_SETTINGS);
+
+    const folder = await disk.folders.prepare(ACCOUNT);
+
+    const seeded = await disk.textOf(join(folder, ".claude.json"));
+    expect(JSON.parse(seeded ?? "null")).toStrictEqual({
+      numStartups: 4,
+      theme: "dark",
+    });
+  });
+
+  it("seeds no .claude.json when Claude Code's own is not a JSON object", async () => {
+    for (const own of ["not json", "[1]", "null"]) {
+      const disk = await open();
+      await disk.putOwnSettings(own);
+
+      const folder = await disk.folders.prepare(ACCOUNT);
+
+      expect(await disk.textOf(join(folder, ".claude.json"))).toBeNull();
+    }
+  });
+
+  it("writes nothing under Claude Code's own folder once it has its projects", async () => {
+    const disk = await open();
+    await disk.putOwnFile("settings.json", "{}");
+    await disk.putOwnFolder("skills");
+    await disk.putOwnFolder("projects");
+    await disk.putOwnSettings(OWN_SETTINGS);
+    const before = await disk.ownSnapshot();
+
+    await disk.folders.prepare(ACCOUNT);
+    await disk.folders.linked(ACCOUNT);
+
+    expect(await disk.ownSnapshot()).toBe(before);
+  });
+
+  it("leaves alone a shared item the account folder already holds for real, and warns", async () => {
+    const disk = await open();
+    await disk.putOwnFile("settings.json", "{}");
+    await disk.putOwnFile("CLAUDE.md", "own");
+    await disk.putAccountFile("CLAUDE.md", "the account's own");
+
+    const folder = await disk.folders.prepare(ACCOUNT);
+
+    expect(await disk.textOf(join(folder, "CLAUDE.md"))).toBe(
+      "the account's own",
+    );
+    expect(await disk.linkOf(join(folder, "settings.json"))).toBe(
+      join(disk.ownFolder, "settings.json"),
+    );
+    expect(
+      disk.logger.entries.filter((entry) => entry.level === "warn"),
+    ).toStrictEqual([
+      {
+        level: "warn",
+        message:
+          "a shared item of a Claude account folder is held for real, so it is not linked",
+        fields: { accountId: ACCOUNT, item: "CLAUDE.md" },
+      },
+    ]);
+  });
+
+  it("links a shared item that appeared in Claude Code's own folder since", async () => {
+    const disk = await open();
+    await disk.folders.prepare(ACCOUNT);
+    await disk.putOwnFolder("plans");
+
+    const folder = await disk.folders.linked(ACCOUNT);
+
+    expect(folder).toBe(join(disk.root, ACCOUNT));
+    expect(await disk.linkOf(join(disk.root, ACCOUNT, "plans"))).toBe(
+      join(disk.ownFolder, "plans"),
+    );
+  });
+
+  it("warns of each shared item it could not link, without failing", async () => {
+    const disk = await open();
+    await disk.putOwnFile("settings.json", "{}");
+    await disk.putOwnFolder("skills");
+    await disk.refuseLinks();
+
+    const folder = await disk.folders.prepare(ACCOUNT);
+
+    expect(await disk.linkOf(join(folder, "settings.json"))).toBeNull();
+    expect(
+      disk.logger.entries
+        .filter((entry) => entry.level === "warn")
+        .map(({ message, fields }) => [message, fields.item]),
+    ).toStrictEqual(
+      ["settings.json", "skills", "projects"].map((item) => [
+        "a shared item of a Claude account folder could not be linked",
+        item,
+      ]),
+    );
+  });
+
+  it("tells an account folder that was never made, and links nothing into it", async () => {
+    const disk = await open();
+
+    await expect(disk.folders.placeOf(ACCOUNT)).resolves.toStrictEqual({
+      kind: "missing",
+      folder: join(disk.root, ACCOUNT),
+    });
+    await expect(disk.folders.linked(ACCOUNT)).resolves.toBeNull();
+  });
+
+  it("refuses an account folder that is itself a link, and links nothing through it", async () => {
+    const disk = await open();
+    await disk.putOwnFolder("skills");
+    await disk.linkAccountFolderTo(disk.ownFolder);
+    const before = await disk.ownSnapshot();
+
+    await expect(disk.folders.placeOf(ACCOUNT)).resolves.toStrictEqual({
+      kind: "refused",
+    });
+    await expect(disk.folders.linked(ACCOUNT)).resolves.toBeNull();
+    await expect(disk.folders.prepare(ACCOUNT)).rejects.toThrow(
+      "not a Claude account folder",
+    );
+    expect(await disk.ownSnapshot()).toBe(before);
+  });
+
+  async function withEveryKindOfItem(disk: Disk): Promise<void> {
+    await disk.putOwnFile("settings.json", "{}");
+    await disk.putOwnFile("CLAUDE.md", "own");
+    await disk.putOwnFolder("skills");
+    await disk.putOwnFolder("projects");
+    await disk.putOwnFolder("plugins");
+    await disk.putOwnSettings(OWN_SETTINGS);
+    await disk.folders.prepare(ACCOUNT);
+    await disk.putAccountFile("backups/.claude.json.backup", "{}");
+    await disk.putAccountFile("statsig/nested/cache.json", "{}");
+  }
+
+  it("removes the account folder, deleting its links without following them", async () => {
+    const disk = await open();
+    await withEveryKindOfItem(disk);
+    const before = await disk.ownSnapshot();
+
+    await disk.folders.remove(ACCOUNT);
+
+    await expect(disk.folders.placeOf(ACCOUNT)).resolves.toStrictEqual({
+      kind: "missing",
+      folder: join(disk.root, ACCOUNT),
+    });
+    expect(await disk.ownSnapshot()).toBe(before);
+    expect({
+      settings: await disk.textOf(join(disk.ownFolder, "settings.json")),
+      claudeMd: await disk.textOf(join(disk.ownFolder, "CLAUDE.md")),
+      skill: await disk.textOf(join(disk.ownFolder, "skills", "inside.md")),
+      project: await disk.textOf(join(disk.ownFolder, "projects", "inside.md")),
+    }).toStrictEqual({
+      settings: "{}",
+      claudeMd: "own",
+      skill: "inside",
+      project: "inside",
+    });
+  });
+
+  it.each(["..", "../../home", "nested/id", "", "."])(
+    "refuses a folder that is not an account folder of the root (%j), deleting nothing",
+    async (accountId) => {
+      const disk = await open();
+      await withEveryKindOfItem(disk);
+      const before = await disk.ownSnapshot();
+
+      await expect(disk.folders.placeOf(accountId)).resolves.toStrictEqual({
+        kind: "refused",
+      });
+      await expect(disk.folders.remove(accountId)).rejects.toThrow(
+        "not a Claude account folder",
+      );
+
+      expect((await disk.folders.placeOf(ACCOUNT)).kind).toBe("usable");
+      expect(await disk.ownSnapshot()).toBe(before);
+    },
+  );
+
+  it("refuses to remove an account folder that is itself a link, deleting nothing", async () => {
+    const disk = await open();
+    await disk.putOwnFile("settings.json", "{}");
+    await disk.putOwnFolder("skills");
+    await disk.linkAccountFolderTo(disk.ownFolder);
+    const before = await disk.ownSnapshot();
+
+    await expect(disk.folders.remove(ACCOUNT)).rejects.toThrow(
+      "not a Claude account folder",
+    );
+
+    expect(await disk.linkOf(join(disk.root, ACCOUNT))).toBe(disk.ownFolder);
+    expect(await disk.ownSnapshot()).toBe(before);
+  });
+
+  it("removes nothing, and does not fail, when the account folder is missing", async () => {
+    const disk = await open();
+
+    await expect(disk.folders.remove(ACCOUNT)).resolves.toBeUndefined();
+  });
+});

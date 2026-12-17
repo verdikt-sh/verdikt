@@ -198,10 +198,6 @@ export class SkillService {
   }
 
   private configFolder(): string {
-    const configured =
-      this.shellEnvironment.agentEnvironment({}).CLAUDE_CONFIG_DIR ?? null;
-    return configured === null || configured === ""
-      ? join(this.disk.home(), CLAUDE_FOLDER)
-      : configured;
+    return this.shellEnvironment.claudeCodeFolder(this.disk.home()).folder;
   }
 }

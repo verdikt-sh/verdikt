@@ -1,6 +1,7 @@
 import type { CommandBus, QueryBus } from "@nestjs/cqrs";
 import { implement } from "@orpc/server";
 import type { ArchiveService } from "@repo/core/modules/archive/archive.service";
+import type { ClaudeAccountService } from "@repo/core/modules/claude-account/claude-account.service";
 import type { DocumentService } from "@repo/core/modules/document/document.service";
 import type { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -9,6 +10,7 @@ import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
+import { claudeAccountRouter } from "@repo/host/rpc/claude-account.router";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
 import { flowRouter } from "@repo/host/rpc/flow.router";
@@ -156,6 +158,7 @@ export type HostContext = {
   team: TeamService;
   flows: FlowService;
   problemReports: ProblemReportService;
+  claudeAccounts: ClaudeAccountService;
 };
 
 const os = implement(hostContract).$context<HostContext>();
@@ -279,6 +282,7 @@ export const hostRouter = os.router({
       ),
     ),
   },
+  claudeAccount: claudeAccountRouter,
   claudeCode: {
     find: os.claudeCode.find.handler(async ({ context }) =>
       toClaudeCode(await context.queryBus.execute(toFindClaudeCodeQuery())),

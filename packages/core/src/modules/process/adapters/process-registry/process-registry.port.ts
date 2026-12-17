@@ -17,7 +17,8 @@ export interface ProcessOwner {
     | "worktree-files"
     | "account-name"
     | "problem-report"
-    | "load";
+    | "load"
+    | "claude-account";
   id: string;
 }
 

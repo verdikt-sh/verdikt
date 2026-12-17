@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { type DynamicModule, Module } from "@nestjs/common";
 import { CqrsModule } from "@nestjs/cqrs";
 import { CoreArchiveModule } from "@repo/core/modules/archive/archive.module";
+import { CoreClaudeAccountModule } from "@repo/core/modules/claude-account/claude-account.module";
 import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
 import { CoreClockModule } from "@repo/core/modules/clock/clock.module";
 import { CoreCommentModule } from "@repo/core/modules/comment/comment.module";
@@ -150,6 +151,7 @@ export class HostModule {
         CorePreferenceModule,
         CoreOpenInModule,
         CoreClaudeCodeModule,
+        CoreClaudeAccountModule,
         CorePortModule,
         CoreTrustModule,
         CoreScriptModule,

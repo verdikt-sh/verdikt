@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
 import type {
   HookFacts,
@@ -10,6 +11,7 @@ import type {
   SettledStatusReport,
   StatusChange,
 } from "@repo/core/modules/session/domain/session/session.types";
+import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import {
   type QueuedSession,
   SessionWriteService,
@@ -52,6 +54,8 @@ export class SessionStatusService {
   public constructor(
     private readonly rule: SessionStatusDomainService,
     private readonly writer: SessionWriteService,
+    private readonly log: SessionEventLogService,
+    private readonly clock: ClockService,
   ) {}
 
   public markedStatusOf(sessionId: string, stored: MarkedStatus): MarkedStatus {
@@ -86,11 +90,20 @@ export class SessionStatusService {
     return this.apply(queued, { kind: "started" });
   }
 
-  public exited(
+  public async exited(
     queued: QueuedSession,
     end: { exit: SessionExit | null; asked: boolean },
   ): Promise<SessionStatus> {
-    return this.apply(queued, { kind: "exited", ...end });
+    const status = await this.apply(queued, { kind: "exited", ...end });
+    const { sessionId } = queued;
+    this.log.recordExit({
+      sessionId,
+      conversationId: (await this.writer.found(sessionId)).conversationId,
+      exit: end.exit,
+      status,
+      at: this.clock.now(),
+    });
+    return status;
   }
 
   public settled(

@@ -4,6 +4,7 @@ import type { EnableCompileCacheResult } from "node:module";
 import { NestFactory } from "@nestjs/core";
 import { CommandBus, EventBus, ofType, QueryBus } from "@nestjs/cqrs";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
+import { ClaudeAccountService } from "@repo/core/modules/claude-account/claude-account.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -260,6 +261,7 @@ async function main({
     team: app.get(TeamService),
     flows: app.get(FlowService),
     problemReports: app.get(ProblemReportService),
+    claudeAccounts: app.get(ClaudeAccountService),
   };
   const rpc = new HostRpcServer(hostRouter, ({ error, procedure, requestId }) =>
     logger.error("rpc call failed", { procedure, requestId, err: error }),

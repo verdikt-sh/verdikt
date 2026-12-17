@@ -6,6 +6,7 @@ import {
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import type { ResolvedAccount } from "@repo/core/modules/claude-account/claude-account.service";
 import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -41,6 +42,7 @@ import type {
   StatusReportState,
   StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
+import { SessionAccountService } from "@repo/core/modules/session/services/session-account/session-account.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
@@ -141,12 +143,14 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly views: SessionViewService,
     private readonly plugins: SessionPluginsService,
     private readonly environments: SessionEnvironmentService,
+    private readonly accounts: SessionAccountService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session" });
   }
 
   public async onApplicationBootstrap(): Promise<void> {
+    this.accounts.turnOffWith((sessionId) => this.turnOff(sessionId));
     try {
       await this.sessions.turnEveryOff(this.clock.now());
     } catch (error) {
@@ -228,6 +232,10 @@ export class SessionService implements OnApplicationBootstrap {
 
   public environmentNamesOf(sessionId: string): string[] {
     return this.environments.namesOf(sessionId);
+  }
+
+  public accountOf(sessionId: string): ResolvedAccount | null {
+    return this.accounts.accountOf(sessionId);
   }
 
   public archived(): Promise<ArchivedSessionView[]> {
@@ -322,8 +330,10 @@ export class SessionService implements OnApplicationBootstrap {
       const started = await spawn(start).catch((error: unknown) => {
         this.hooks.close(sessionId);
         this.environments.forget(sessionId);
+        this.accounts.forgotten(sessionId);
         throw error;
       });
+      this.accounts.kept(sessionId);
       this.endedByTurn.delete(sessionId);
       await this.keepStarted(queued);
       return started;
@@ -354,6 +364,7 @@ export class SessionService implements OnApplicationBootstrap {
       effort: session.effort,
       fastMode: session.fastMode,
     });
+    const account = await this.accounts.starting(session);
     const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
     const [hooks, plugins] = await Promise.all([
       this.hooks.open(sessionId, {
@@ -365,6 +376,7 @@ export class SessionService implements OnApplicationBootstrap {
       }),
       this.plugins.plugins(),
     ]);
+    const env = { ...plugins.env, ...hooks?.env };
     return {
       taskId: session.taskId,
       command: accepted.command,
@@ -377,7 +389,7 @@ export class SessionService implements OnApplicationBootstrap {
         lockedFolder,
         pluginDirs: plugins.folders,
       }),
-      env: this.environments.give(sessionId, { ...plugins.env, ...hooks?.env }),
+      env: this.environments.give(sessionId, { ...env, ...account }),
     };
   }
 
@@ -391,14 +403,14 @@ export class SessionService implements OnApplicationBootstrap {
       }
       this.hooks.close(sessionId);
       this.environments.forget(sessionId);
+      this.accounts.forgotten(sessionId);
       this.reports.forget(sessionId);
       this.conversations.stopped(sessionId);
       const turnedOff = this.endedByTurn.delete(sessionId);
-      const status = await this.status.exited(queued, {
+      await this.status.exited(queued, {
         exit,
         asked: turnedOff || exit === null,
       });
-      await this.recordExit(queued, { exit, status });
       if (turnedOff) {
         this.logger.info("the claude of a session turned off ended", {
           sessionId,
@@ -466,20 +478,6 @@ export class SessionService implements OnApplicationBootstrap {
     });
     await this.processes.reapOwner({ kind: "session", id: sessionId });
     return session;
-  }
-
-  private async recordExit(
-    queued: QueuedSession,
-    { exit, status }: { exit: SessionExit | null; status: SessionStatus },
-  ): Promise<void> {
-    const session = await this.writer.found(queued.sessionId);
-    this.log.recordExit({
-      sessionId: queued.sessionId,
-      conversationId: session.conversationId,
-      exit,
-      status,
-      at: this.clock.now(),
-    });
   }
 
   private async keepStarted(queued: QueuedSession): Promise<void> {

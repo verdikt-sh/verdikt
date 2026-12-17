@@ -32,6 +32,12 @@ it("cannot open a second shell while one is opening", () => {
   expect(screen.getByRole("button", { name: "Open a shell" })).toBeDisabled();
 });
 
+it("says the Claude account of a refused session is signed out or removed", () => {
+  expect(
+    endingText({ kind: "refused", code: "CLAUDE_ACCOUNT.UNAVAILABLE" }),
+  ).toBe("The Claude account of this session is signed out or removed.");
+});
+
 it("says what to do when the host refused a session whose model Claude Code no longer offers", () => {
   expect(
     endingText({ kind: "refused", code: "CLAUDE_CODE.MODEL_NOT_LISTED" }),

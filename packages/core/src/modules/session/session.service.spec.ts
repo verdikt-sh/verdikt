@@ -1,5 +1,8 @@
+import { join } from "node:path";
+
 import { ofType } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { ClaudeAccountService } from "@repo/core/modules/claude-account/claude-account.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { AGENT_PLUGIN_PORT } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.port";
 import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
@@ -25,6 +28,13 @@ import {
   SessionService,
 } from "@repo/core/modules/session/session.service";
 import { archiveSession } from "@repo/core/test-utils/archive-testing";
+import {
+  choiceSource,
+  CLAUDE_ACCOUNT_ROOT,
+  claudeAccountFakes,
+  type ClaudeAccountFakes,
+  type FakeChoiceSource,
+} from "@repo/core/test-utils/claude-account-testing";
 import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
@@ -1103,6 +1113,152 @@ describe("SessionService", () => {
         },
       });
       await stream.return(undefined);
+    });
+  });
+
+  describe("the Claude account of a session", () => {
+    let task: FakeChoiceSource;
+    let auth: ClaudeAccountFakes["auth"];
+    let receiver: FakeHookReceiverAdapter;
+
+    beforeEach(async () => {
+      task = choiceSource("task");
+      const fakes = claudeAccountFakes([task]);
+      auth = fakes.auth;
+      await boot(fakes.overrides);
+      const found = bed.module.get<symbol, unknown>(HOOK_RECEIVER_PORT, {
+        strict: false,
+      });
+      if (!(found instanceof FakeHookReceiverAdapter)) {
+        throw new TypeError("the bed does not run the fake hook receiver");
+      }
+      receiver = found;
+      await sessions.create(newSession());
+    });
+
+    async function chosenAccount(loggedIn: boolean): Promise<string> {
+      const accounts = bed.module.get(ClaudeAccountService);
+      const { id } = await accounts.add({ name: "Work" });
+      await accounts.cancelSignIn({ accountId: id });
+      auth.answer(join(CLAUDE_ACCOUNT_ROOT, id), {
+        kind: "read",
+        loggedIn,
+        email: null,
+        plan: null,
+      });
+      task.answer({ kind: "added", accountId: id });
+      auth.asked.length = 0;
+      return id;
+    }
+
+    it("starts on Claude Code's own sign-in, with no CLAUDE_CONFIG_DIR and nothing read, when no level chooses", async () => {
+      const start = await sessions.startOf(FIRST);
+
+      expect(Object.keys(start.env).toSorted()).toEqual([
+        "VERDIKT_HOOK_TOKEN",
+        "VERDIKT_HOOK_URL",
+      ]);
+      expect(task.asked).toEqual([{ sessionId: FIRST, taskId: TASK }]);
+      expect(auth.asked).toEqual([]);
+    });
+
+    it("gives the folder of the account a level chooses as CLAUDE_CONFIG_DIR", async () => {
+      const accountId = await chosenAccount(true);
+
+      const start = await sessions.startOf(FIRST);
+
+      expect(start.env.CLAUDE_CONFIG_DIR).toBe(
+        join(CLAUDE_ACCOUNT_ROOT, accountId),
+      );
+      expect(sessions.environmentNamesOf(FIRST)).toContain("CLAUDE_CONFIG_DIR");
+    });
+
+    it("refuses to start on a signed-out account, spawning nothing and leaving no hook token", async () => {
+      const accountId = await chosenAccount(false);
+      const spawn = vi.fn(() => Promise.resolve(null));
+
+      await expect(
+        sessions.start({ sessionId: FIRST }, spawn),
+      ).rejects.toMatchObject({
+        code: "CLAUDE_ACCOUNT.UNAVAILABLE",
+        metadata: { accountId, reason: "signed-out", level: "task" },
+      });
+
+      expect(spawn).not.toHaveBeenCalled();
+      expect(receiver.admitted()).toEqual([]);
+      expect(sessions.accountOf(FIRST)).toBeNull();
+    });
+
+    it("knows the account a session runs on once its claude started, until it ends", async () => {
+      const accountId = await chosenAccount(true);
+
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+
+      expect(sessions.accountOf(FIRST)).toEqual({
+        choice: { kind: "added", accountId },
+        level: "task",
+      });
+      await sessions.ended(FIRST, CLEAN);
+      expect(sessions.accountOf(FIRST)).toBeNull();
+    });
+
+    it("forgets the account of a start whose spawn failed", async () => {
+      await chosenAccount(true);
+
+      await expect(
+        sessions.start({ sessionId: FIRST }, () =>
+          Promise.reject(new Error("no pty")),
+        ),
+      ).rejects.toThrow("no pty");
+
+      expect(sessions.accountOf(FIRST)).toBeNull();
+    });
+
+    it("turns off, once the Claude account is removed, only the sessions running on it", async () => {
+      const accountId = await chosenAccount(true);
+      await sessions.create(newSession({ id: SECOND }));
+      await sessions.create(newSession({ id: THIRD }));
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+      await sessions.start({ sessionId: SECOND }, () => Promise.resolve(null));
+      task.answer(null);
+      await sessions.start({ sessionId: THIRD }, () => Promise.resolve(null));
+      const reap = vi.spyOn(bed.module.get(ProcessService), "reapOwner");
+
+      await bed.module.get(ClaudeAccountService).remove({ accountId });
+
+      const found = (await sessions.forTasks([TASK])).get(TASK) ?? [];
+      expect(
+        Object.fromEntries(found.map((session) => [session.id, session.state])),
+      ).toEqual({ [FIRST]: "off", [SECOND]: "off", [THIRD]: "on" });
+      expect(reap.mock.calls.map(([owner]) => owner.id).toSorted()).toEqual(
+        [FIRST, SECOND].toSorted(),
+      );
+      expect(sessions.accountOf(THIRD)).toMatchObject({ level: "default" });
+    });
+
+    it("resolves the account of the next step of a flow the same way", async () => {
+      const accountId = await chosenAccount(true);
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          index: 1,
+          prompt: "/implement add a button",
+          model: "sonnet",
+          effort: "max",
+          instruction: "End with the marker.",
+        },
+      });
+      let given: string | null = null;
+      await sessions.start({ sessionId: SECOND }, (start) => {
+        given = start.env.CLAUDE_CONFIG_DIR ?? null;
+        return Promise.resolve(null);
+      });
+
+      expect(given).toBe(join(CLAUDE_ACCOUNT_ROOT, accountId));
+      expect(task.asked).toContainEqual({ sessionId: SECOND, taskId: TASK });
+      expect(sessions.accountOf(SECOND)).toMatchObject({ level: "task" });
     });
   });
 

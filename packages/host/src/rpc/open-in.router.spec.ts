@@ -7,6 +7,7 @@ import { createORPCClient, ORPCError, safe } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
+import { ClaudeAccountService } from "@repo/core/modules/claude-account/claude-account.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -72,6 +73,7 @@ beforeEach(async () => {
     team: app.get(TeamService),
     flows: app.get(FlowService),
     problemReports: app.get(ProblemReportService),
+    claudeAccounts: app.get(ClaudeAccountService),
   });
   const link = new RPCLink({ port: channel.port1 });
   channel.port1.start();

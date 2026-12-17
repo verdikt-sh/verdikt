@@ -199,6 +199,20 @@ const EXCEPTION_MESSAGES = {
     text: "Claude Code no longer offers this session's model.",
     detail: "Start a new session with another model.",
   },
+  "CLAUDE_ACCOUNT.NOT_FOUND": {
+    text: "This Claude account is no longer on this device.",
+  },
+  "CLAUDE_ACCOUNT.SIGN_IN_NOT_RUNNING": {
+    text: "This sign-in has ended.",
+    detail: "Sign in again to get a new code.",
+  },
+  "CLAUDE_ACCOUNT.SIGN_OUT_FAILED": {
+    text: "Claude Code could not sign this account out.",
+    detail: "Nothing was removed. Try again in a moment.",
+  },
+  "CLAUDE_ACCOUNT.UNAVAILABLE": {
+    text: "The Claude account of this session is signed out or removed.",
+  },
   "SCRIPT.WORKTREE_NOT_READY": {
     text: "The worktree of this task is not ready yet.",
   },

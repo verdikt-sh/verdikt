@@ -29,7 +29,6 @@ import {
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 const COPY_EVERY_MS = 5 * 60 * 1000;
-const CLAUDE_FOLDER = ".claude";
 const PROJECTS_FOLDER = "projects";
 
 interface Followed {
@@ -279,21 +278,29 @@ export class SessionConversationService {
     }
   }
 
-  private async isAccepted(place: ConversationPlace): Promise<boolean> {
+  private async isAccepted({
+    file,
+    conversationId,
+  }: ConversationPlace): Promise<boolean> {
     const projects = join(this.configFolder(), PROJECTS_FOLDER);
-    const real = await this.store.realPath(projects);
-    return this.files.accepts(place.file, {
-      conversationId: place.conversationId,
+    const [real, realFile] = await Promise.all([
+      this.store.realPath(projects),
+      this.store.realPath(file),
+    ]);
+    const among = {
+      conversationId,
       projectsFolders:
         real === null || real === projects ? [projects] : [projects, real],
-    });
+    };
+    return (
+      this.files.accepts(file, among) ||
+      (realFile !== null && this.files.accepts(realFile, among))
+    );
   }
 
   private configFolder(): string {
-    const env = this.shellEnvironment.agentEnvironment({});
-    const configured = env.CLAUDE_CONFIG_DIR ?? "";
-    return configured === ""
-      ? join(env.HOME ?? homedir(), CLAUDE_FOLDER)
-      : configured;
+    return this.shellEnvironment.claudeCodeFolder(
+      this.shellEnvironment.agentEnvironment({}).HOME ?? homedir(),
+    ).folder;
   }
 }
