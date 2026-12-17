@@ -4,6 +4,7 @@ import { gzipSync } from "node:zlib";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import type { ReportedFriction } from "@repo/server-contract/frictions.contract";
+import type { SharedFlowStepStart } from "@repo/server-contract/shared-flow-step-start";
 import type { SharedSkillUse } from "@repo/server-contract/shared-skill-use";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -105,6 +106,22 @@ function step(
     conversation: null,
     model: null,
     effort: null,
+    ...run,
+  };
+}
+
+function stepStart(
+  started: number,
+  run: { run: string; task: string },
+): SharedFlowStepStart {
+  return {
+    id: randomUUIDv7(),
+    at: new Date(Date.now() - 30_000 + started * 1_000).toISOString(),
+    flow: "deploy",
+    flowLevel: "project",
+    step: started,
+    steps: 2,
+    repo: "verdikt",
     ...run,
   };
 }
@@ -410,5 +427,29 @@ describe("the insights of the organisation", () => {
       owner.insights.frictions({ period: "30d" }),
     ).resolves.not.toMatchObject({ total: 0 });
     await expect(alex.client.insights.filters()).rejects.toMatchObject(refusal);
+  });
+
+  it("counts a run finished once the app said its last flow step started, though no skill ran in it", async () => {
+    const finished = { run: randomUUIDv7(), task: randomUUIDv7() };
+    const stopped = { run: randomUUIDv7(), task: randomUUIDv7() };
+
+    await expect(
+      alex.client.flowStepStarts.append({
+        starts: [
+          stepStart(0, finished),
+          stepStart(1, finished),
+          stepStart(0, stopped),
+        ],
+      }),
+    ).resolves.toEqual({ stored: 3 });
+
+    const { flows } = await owner.insights.skills({ period: "30d" });
+    expect(flows).toContainEqual({
+      flow: "deploy",
+      steps: 2,
+      starts: 2,
+      members: 1,
+      reachedLast: 1,
+    });
   });
 });

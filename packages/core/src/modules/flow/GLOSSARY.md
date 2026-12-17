@@ -1,6 +1,6 @@
 # Flow
 
-A flow runs skills of Claude Code, one per step, each in its own session of the task. It is a YAML file, `.yaml` or `.yml`, under `.verdikt/flows/` of a repo or of the user's home (ADR-0164, ADR-0165), or under `flows/` of the organisation plugin (ADR-0162), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, and it writes the flow run with it (ADR-0160), each step with its step args or the text the flow was launched with (ADR-0178). Each next step is a step start, which creates a new session of the task with a fresh conversation and turns the previous one off (ADR-0175): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0161), and `NextStepCommand` when the user asks for it. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0163). A project flow is read at the base ref of its repo, which `RepoService.baseFiles` gives, and a working-tree file missing from it or different is a local draft; the catalog reads again when the base moves, on `RepoBaseMovedEvent` or a change of the ref's file (ADR-0190). Every flow is read-only in Verdikt (ADR-0164): the detail of a flow whose file GitHub serves links to it there, and `OpenFlowCommand` opens any other flow's file in the user's default editor.
+A flow runs skills of Claude Code, one per step, each in its own session of the task. It is a YAML file, `.yaml` or `.yml`, under `.verdikt/flows/` of a repo or of the user's home (ADR-0164, ADR-0165), or under `flows/` of the organisation plugin (ADR-0162), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, and it records the flow run with it (ADR-0160), then each step run and the flow events of the run in one transaction (ADR-0202), each step with its step args or the text the flow was launched with (ADR-0178). Each next step runs in a new session of the task, with a fresh conversation, and the previous session turns off (ADR-0175): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0161), and `NextStepCommand` when the user asks for it; at start-up, `FlowRunRecoveryService` sets right the flow runs the app left unfinished. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0163). A project flow is read at the base ref of its repo, which `RepoService.baseFiles` gives, and a working-tree file missing from it or different is a local draft; the catalog reads again when the base moves, on `RepoBaseMovedEvent` or a change of the ref's file (ADR-0190). Every flow is read-only in Verdikt (ADR-0164): the detail of a flow whose file GitHub serves links to it there, and `OpenFlowCommand` opens any other flow's file in the user's default editor.
 
 ## Language
 
@@ -45,15 +45,39 @@ The fixed line Claude Code ends its reply with to say its step is done.
 _Avoid_: done tag, completion signal, sentinel
 
 **Flow run**:
-One step of a flow as one session plays it, from the flow as it was launched, until it hands over to the next step's session.
+One launch of a flow in a task, played from its flow snapshot and recorded with each of its step runs and flow events (ADR-0202).
 _Avoid_: execution, flow instance, flow state
 
+**Run status**:
+Where a flow run, or one of its step runs, stands in its life: at work, waiting for the user, over, or cut off (ADR-0202).
+_Avoid_: run state, run phase, progress
+
+**Interrupted**:
+The run status of a flow run whose current step was cut off when its claude went away; such a run is not over.
+_Avoid_: crashed, stale, orphaned
+
 **Hand-over**:
-The moment a flow run gives way to the session of the next step; a run handed over moves no further, and its session links to the next one.
+The passage of a flow run from one step run to the next, each in its own session of the task.
 _Avoid_: handoff, transfer, next link
 
+**Step run**:
+One step of a flow run as one session plays it, with its place in the run, its step id, its round and its status.
+_Avoid_: step execution, run step, chain link
+
+**Step id**:
+The name that sets a step apart from the other steps of its flow, written with `id:` or given from its skill, and fixed in the flow snapshot.
+_Avoid_: step key, step name, step slug
+
+**Round**:
+How many times a step run was played again within its flow run; it stays 0 while a flow cannot loop.
+_Avoid_: iteration, attempt, retry
+
+**Flow event**:
+One dated fact a flow run records, such as a step that starts, a step's result or the run's finish, kept in the order it happened.
+_Avoid_: run log, run history, audit entry
+
 **Flow snapshot**:
-The flow as it was when its run began, with each step's args as written and its model and effort resolved.
+The flow as it was when its run began, with each step's step id, its args as written and its model and effort resolved; a later edit of the file changes no run.
 _Avoid_: flow copy, frozen flow
 
 **Organisation flow**:
@@ -73,7 +97,7 @@ A project flow whose file in the repo's working tree is missing from the base re
 _Avoid_: draft flow, unmerged flow
 
 **Flow source**:
-Where a project flow was read: the base ref and its commit, or the working tree when the repo has no base ref (ADR-0190).
+Where a project flow was read, the base ref and its commit or the working tree when the repo has no base ref, which its flow run keeps (ADR-0190, ADR-0202).
 _Avoid_: origin, flow location
 
 **Launchable**:

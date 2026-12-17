@@ -152,6 +152,8 @@ describe("the flow routes", () => {
       value: { sessionId: SESSION, stepStartWaiting: false },
     });
     await expect(client.flow.run({ sessionId: SESSION })).resolves.toEqual({
+      runId: expect.any(String),
+      status: "running",
       flowName: "ship",
       steps: [
         {
@@ -174,6 +176,7 @@ describe("the flow routes", () => {
     const ended = await client.flow.next({ sessionId: SESSION, fromStep: 0 });
     expect(ended).toEqual(
       expect.objectContaining({
+        status: "running",
         stepIndex: 0,
         nextSessionId: expect.any(String),
       }),
@@ -189,6 +192,7 @@ describe("the flow routes", () => {
     });
     await expect(client.flow.run({ sessionId: nextId })).resolves.toEqual(
       expect.objectContaining({
+        runId: ended.runId,
         stepIndex: 1,
         done: true,
         nextSessionId: null,

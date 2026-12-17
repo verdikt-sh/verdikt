@@ -8,14 +8,15 @@ import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapte
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import type { Unidentified } from "@repo/core/modules/server/adapters/server-api/fake-server-api.constants";
 import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
+import type { Granted } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
+import { FakeSkillUseShelf } from "@repo/core/modules/server/adapters/server-api/fake-skill-use-shelf.fixture";
 import {
   SERVER_API_PORT,
-  type AppendedSkillUses,
-  type AppendSkillUsesRefusal,
-  type ServerAnswer,
   type SessionKey,
   type SharedSkillUse,
+  type SkillUsesAnswer,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { skillUsesByFit } from "@repo/core/modules/server/adapters/server-api/server-skill-use.mapper";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
@@ -38,6 +39,7 @@ import {
   withoutComputerName,
 } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
+import type { SharedFlowStepStart } from "@repo/server-contract/shared-flow-step-start";
 
 const SCRIPT: FakeServerScriptInput = {
   answers: "ok",
@@ -63,32 +65,71 @@ export async function writeSkillUseScript(
   );
 }
 
-export class SkillUseServer extends RecordingServer {
-  public readonly batches: SharedSkillUse[][] = [];
-  public failing = false;
-  public refusing = false;
-  public broken: Error | null = null;
+interface SkillUseSwitches {
+  readonly batches: SharedSkillUse[][];
+  readonly startBatches: SharedFlowStepStart[][];
+  failing: boolean;
+  refusing: boolean;
+  refusingStarts: boolean;
+  broken: Error | null;
+}
 
-  public override appendSkillUses(
+const REFUSED: SkillUsesAnswer = {
+  ok: false,
+  failure: "refused",
+  reason: "invalid",
+};
+
+class RecordingSkillUseShelf extends FakeSkillUseShelf {
+  public constructor(
+    member: (session: SessionKey) => Promise<Granted | Unidentified>,
+    private readonly switches: SkillUseSwitches,
+  ) {
+    super(member);
+  }
+
+  public override append(
     session: SessionKey,
     uses: readonly SharedSkillUse[],
-  ): Promise<ServerAnswer<AppendedSkillUses, AppendSkillUsesRefusal>> {
+  ): Promise<SkillUsesAnswer> {
     const { unfit } = skillUsesByFit(uses);
-    this.batches.push(uses.filter(({ id }) => !unfit.includes(id)));
-    if (this.broken !== null) {
-      return Promise.reject(this.broken);
+    this.switches.batches.push(uses.filter(({ id }) => !unfit.includes(id)));
+    if (this.switches.broken !== null) {
+      return Promise.reject(this.switches.broken);
     }
-    if (this.refusing) {
-      return Promise.resolve({
-        ok: false,
-        failure: "refused",
-        reason: "invalid",
-      });
+    if (this.switches.refusing) {
+      return Promise.resolve(REFUSED);
     }
-    return this.failing
+    return this.switches.failing
       ? Promise.resolve({ ok: false, failure: "unreachable" })
-      : super.appendSkillUses(session, uses);
+      : super.append(session, uses);
   }
+
+  public override appendFlowStepStarts(
+    session: SessionKey,
+    starts: readonly SharedFlowStepStart[],
+  ): Promise<SkillUsesAnswer> {
+    this.switches.startBatches.push([...starts]);
+    return this.switches.refusingStarts
+      ? Promise.resolve(REFUSED)
+      : super.appendFlowStepStarts(session, starts);
+  }
+}
+
+export class SkillUseServer
+  extends RecordingServer
+  implements SkillUseSwitches
+{
+  public readonly batches: SharedSkillUse[][] = [];
+  public readonly startBatches: SharedFlowStepStart[][] = [];
+  public failing = false;
+  public refusing = false;
+  public refusingStarts = false;
+  public broken: Error | null = null;
+  public override readonly skillUses = new RecordingSkillUseShelf(
+    (session) => this.member(session),
+    this,
+  );
 }
 
 export class KnownTasks {

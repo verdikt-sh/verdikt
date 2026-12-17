@@ -5,6 +5,7 @@ import { accessMiddleware, signedInMiddleware } from "~/rpc/access.middleware";
 import { conversationsRouter } from "~/rpc/conversations.router";
 import { documentsRouter } from "~/rpc/documents.router";
 import { exceptionMiddleware } from "~/rpc/exception.middleware";
+import { flowStepStartsRouter } from "~/rpc/flow-step-starts.router";
 import { frictionsRouter } from "~/rpc/frictions.router";
 import { insightsRouter } from "~/rpc/insights.router";
 import { loadRouter } from "~/rpc/load.router";
@@ -195,6 +196,7 @@ export const serverRouter = os.router({
   conversations: conversationsRouter,
   load: loadRouter,
   skillUses: skillUsesRouter,
+  flowStepStarts: flowStepStartsRouter,
   frictions: frictionsRouter,
   insights: insightsRouter,
   storage: storageRouter,

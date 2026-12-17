@@ -183,6 +183,13 @@ export const skillUsesErrors = {
   },
 } as const;
 
+export const flowStepStartsErrors = {
+  [SERVER_ERROR_CODES.SKILL_USES_PERSONAL]: {
+    status: 400,
+    message: "The flow step start of a personal flow never leaves its device.",
+  },
+} as const;
+
 export const storagePolicyErrors = {
   [SERVER_ERROR_CODES.STORAGE_CONFIRMATION_NEEDED]: {
     status: 409,

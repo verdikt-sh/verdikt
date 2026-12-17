@@ -15,6 +15,7 @@ import { FLOW_RUN_REPOSITORY } from "@repo/core/modules/flow/database/flow-run/f
 import { FLOW_DB } from "@repo/core/modules/flow/database/flow.tables";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query-handler";
 import { GetFlowQueryHandler } from "@repo/core/modules/flow/queries/get-flow/get-flow.query-handler";
@@ -23,7 +24,9 @@ import { ListFlowsQueryHandler } from "@repo/core/modules/flow/queries/list-flow
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import { FlowFolderWatchService } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
+import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { StepAdvanceService } from "@repo/core/modules/flow/services/step-advance/step-advance.service";
+import { StepWorkService } from "@repo/core/modules/flow/services/step-work/step-work.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
@@ -52,13 +55,16 @@ import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
           : new FsFlowDiskAdapter(logging.child({ context: "flow" })),
       inject: [CoreConfigService, LoggingService],
     },
+    StepIdDomainService,
     FlowResolutionDomainService,
     FlowExpansionDomainService,
     FlowService,
+    FlowRunRecoveryService,
     FlowFolderWatchService,
     FlowFolderReadService,
     FlowCatalogService,
     StepAdvanceService,
+    StepWorkService,
     ListFlowsQueryHandler,
     GetFlowRunQueryHandler,
     NextStepCommandHandler,

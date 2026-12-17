@@ -26,6 +26,7 @@ import {
 import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
+import { SessionPromptSubmittedEvent } from "@repo/core/modules/session/domain/session/session-prompt-submitted.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import {
@@ -299,6 +300,15 @@ export class SessionHooksService implements BeforeApplicationShutdown {
           start.taskId,
           queued.sessionId,
           facts.writtenFile,
+        ),
+      );
+    }
+    if (report.event === "UserPromptSubmit") {
+      this.events.publish(
+        new SessionPromptSubmittedEvent(
+          start.taskId,
+          queued.sessionId,
+          start.stepIndex,
         ),
       );
     }

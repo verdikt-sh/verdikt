@@ -26,6 +26,7 @@ export {
   leaving,
   type RowPrune,
   sizeOfLeavingRows,
+  sizeOfStoredRows,
 } from "~/storage/database/leaving-rows.repository";
 export type {
   StorageLimits,

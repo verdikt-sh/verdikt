@@ -5,6 +5,7 @@ import type {
   FlowDefinition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { describe, expect, it } from "vitest";
 
 const TOOLBAR: FlowChoices = {
@@ -21,6 +22,7 @@ const SHIP: FlowDefinition = {
   steps: [
     {
       kind: "skill",
+      id: null,
       skill: "research",
       args: null,
       transition: "goes-on",
@@ -29,6 +31,7 @@ const SHIP: FlowDefinition = {
     },
     {
       kind: "skill",
+      id: "build",
       skill: "implement",
       args: null,
       transition: "waits",
@@ -57,7 +60,7 @@ function flow(
   };
 }
 
-const expansion = new FlowExpansionDomainService();
+const expansion = new FlowExpansionDomainService(new StepIdDomainService());
 
 function promptOf(args: string | null, argument: string): string {
   return expansion.stepStart(
@@ -66,6 +69,8 @@ function promptOf(args: string | null, argument: string): string {
       argument,
       steps: [
         {
+          kind: "skill",
+          id: "rpi",
           skill: "rpi",
           args,
           transition: "goes-on",
@@ -79,7 +84,7 @@ function promptOf(args: string | null, argument: string): string {
 }
 
 describe("FlowExpansionDomainService", () => {
-  it("turns a flow token and its argument into the first step, titled by the argument", () => {
+  it("turns a flow token and its argument into the first step, titled by the argument, each step frozen with its id", () => {
     const launch = expansion.expanded({
       prompt: "/ship add a button\nto the toolbar",
       flows: [flow("ship", { definition: SHIP })],
@@ -96,6 +101,8 @@ describe("FlowExpansionDomainService", () => {
         argument: "add a button\nto the toolbar",
         steps: [
           {
+            kind: "skill",
+            id: "research",
             skill: "research",
             args: null,
             transition: "goes-on",
@@ -103,6 +110,8 @@ describe("FlowExpansionDomainService", () => {
             effort: "high",
           },
           {
+            kind: "skill",
+            id: "build",
             skill: "implement",
             args: null,
             transition: "waits",
@@ -158,6 +167,8 @@ describe("FlowExpansionDomainService", () => {
           argument: "x",
           steps: [
             {
+              kind: "skill",
+              id: "implement",
               skill: "implement",
               args: null,
               transition: "waits",

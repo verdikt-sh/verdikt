@@ -17,6 +17,7 @@ import {
 import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
+import { SessionPromptSubmittedEvent } from "@repo/core/modules/session/domain/session/session-prompt-submitted.event";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
@@ -505,6 +506,71 @@ describe("SessionHooksService, with the real receiver", () => {
 
       await expect(storedStatus()).resolves.toBe("needs-input");
       expect(needed).toHaveLength(1);
+    });
+  });
+
+  describe("the prompts a session is given", () => {
+    let submitted: SessionPromptSubmittedEvent[];
+
+    beforeEach(async () => {
+      await boot(new NodeHttpHookReceiverAdapter());
+      await sessions.startStep(SESSION, {
+        sessionId: STEP_SESSION,
+        step: {
+          index: 1,
+          prompt: "/review",
+          model: "sonnet",
+          effort: "low",
+          instruction: null,
+        },
+      });
+      submitted = [];
+      bed.events
+        .pipe(ofType(SessionPromptSubmittedEvent))
+        .subscribe((event) => {
+          submitted.push(event);
+        });
+      await sessions.start({ sessionId: STEP_SESSION }, (given) => {
+        start = given;
+        return Promise.resolve(null);
+      });
+    });
+
+    it("says a prompt was submitted in a step's session, with the step", async () => {
+      await post("UserPromptSubmit", { prompt: "/review" });
+
+      await vi.waitFor(() => {
+        expect(submitted).toEqual([
+          new SessionPromptSubmittedEvent(TASK, STEP_SESSION, 1),
+        ]);
+      });
+    });
+
+    it("says nothing for a prompt reported after a later hook", async () => {
+      const slow = request(urlOf("UserPromptSubmit"), {
+        method: "POST",
+        headers: headers(),
+      });
+      const answered = new Promise<void>((resolve) => {
+        slow.on("response", (response) => {
+          response.resume();
+          response.on("end", resolve);
+        });
+      });
+      slow.write('{"prompt":');
+      await sleep(ARRIVAL_SETTLES_MS);
+      await post("Stop");
+      await bed.module
+        .get(SessionWriteService)
+        .run(STEP_SESSION, () => Promise.resolve());
+
+      slow.end('"/review"}');
+      await answered;
+      await bed.module
+        .get(SessionWriteService)
+        .run(STEP_SESSION, () => Promise.resolve());
+
+      expect(submitted).toEqual([]);
     });
   });
 

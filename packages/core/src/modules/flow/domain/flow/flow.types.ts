@@ -25,8 +25,38 @@ export const FLOW_PERMISSIONS = [
 
 export type FlowPermission = (typeof FLOW_PERMISSIONS)[number];
 
+export const RUN_STATUSES = [
+  "running",
+  "suspended",
+  "waiting",
+  "failed",
+  "success",
+  "canceled",
+  "interrupted",
+] as const;
+
+export type RunStatus = (typeof RUN_STATUSES)[number];
+
+export const OVER_RUN_STATUSES = [
+  "success",
+  "failed",
+  "canceled",
+] as const satisfies readonly RunStatus[];
+
+export const FLOW_EVENT_TYPES = [
+  "step-start",
+  "step-output",
+  "step-result",
+  "suspended",
+  "resumed",
+  "finish",
+] as const;
+
+export type FlowEventType = (typeof FLOW_EVENT_TYPES)[number];
+
 export interface SkillStep {
   kind: "skill";
+  id: string | null;
   skill: string;
   args: string | null;
   transition: Transition;
@@ -105,6 +135,8 @@ export interface FlowChoices {
 }
 
 export interface SnapshotStep {
+  kind: "skill";
+  id: string;
   skill: string;
   args: string | null;
   transition: Transition;
@@ -126,9 +158,22 @@ export interface StepStart {
   instruction: string | null;
 }
 
+export interface FlowAtBase {
+  kind: "base";
+  ref: string;
+  commit: string;
+}
+
+export interface FlowInWorkingTree {
+  kind: "working-tree";
+}
+
+export type FlowSource = FlowAtBase | FlowInWorkingTree;
+
 export interface FlowLaunch {
   flow: FlowSnapshot;
   ref: FlowRef;
+  source: FlowSource | null;
   argument: string;
   title: string;
   permissionMode: SessionPermissionMode;

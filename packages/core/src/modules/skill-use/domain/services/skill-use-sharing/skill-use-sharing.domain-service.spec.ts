@@ -1,5 +1,8 @@
 import { SkillUseSharingDomainService } from "@repo/core/modules/skill-use/domain/services/skill-use-sharing/skill-use-sharing.domain-service";
-import type { SkillUse } from "@repo/core/modules/skill-use/domain/skill-use/skill-use.types";
+import type {
+  SkillUse,
+  FlowStepStart,
+} from "@repo/core/modules/skill-use/domain/skill-use/skill-use.types";
 import { describe, expect, it } from "vitest";
 
 const ORG = "0193f5a0-7c1e-7a00-8000-000000000001";
@@ -120,5 +123,61 @@ describe("SkillUseSharingDomainService", () => {
         { orgId: ORG, taskOrgId: null },
       ),
     ).toBeNull();
+  });
+
+  describe("a flow step start", () => {
+    const START: FlowStepStart = {
+      id: "0193f5a0-7c1e-7a00-a000-000000000002",
+      at: new Date("2026-12-06T09:40:00.000Z"),
+      member: "0193f5a0-7c1e-7a00-b000-000000000001",
+      org: ORG,
+      flow: "ship",
+      flowLevel: "project",
+      run: "0193f5a0-7c1e-7a00-9000-000000000001",
+      task: "0193f5a0-7c1e-7a00-c000-000000000001",
+      step: 2,
+      steps: 3,
+      repo: "verdikt",
+    };
+
+    it("shares the flow step start of an organisation or project flow of the organisation's task, without the member or the organisation", () => {
+      expect(
+        sharing.sharedFlowStepStart(START, { orgId: ORG, taskOrgId: ORG }),
+      ).toEqual({
+        id: "0193f5a0-7c1e-7a00-a000-000000000002",
+        at: "2026-12-06T09:40:00.000Z",
+        flow: "ship",
+        flowLevel: "project",
+        run: "0193f5a0-7c1e-7a00-9000-000000000001",
+        task: "0193f5a0-7c1e-7a00-c000-000000000001",
+        step: 2,
+        steps: 3,
+        repo: "verdikt",
+      });
+    });
+
+    it("never shares the flow step start of a personal flow", () => {
+      expect(
+        sharing.sharedFlowStepStart(
+          { ...START, flowLevel: "personal" },
+          { orgId: ORG, taskOrgId: ORG },
+        ),
+      ).toBeNull();
+    });
+
+    it("keeps back the flow step start of a task another organisation owns, and falls back on the line's organisation when the task is gone", () => {
+      expect(
+        sharing.sharedFlowStepStart(START, {
+          orgId: ORG,
+          taskOrgId: OTHER_ORG,
+        }),
+      ).toBeNull();
+      expect(
+        sharing.sharedFlowStepStart(
+          { ...START, org: OTHER_ORG },
+          { orgId: ORG, taskOrgId: null },
+        ),
+      ).toBeNull();
+    });
   });
 });

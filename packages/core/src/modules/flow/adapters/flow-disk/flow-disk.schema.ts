@@ -29,7 +29,20 @@ import { z } from "zod";
 
 const MAX_KEY_DISTANCE = 2;
 
+const RESERVED_ID_PREFIX = "__";
+
+const stepIdSchema = z
+  .string()
+  .trim()
+  .min(1, "a step id is not empty")
+  .regex(/^\S+$/u, "a step id has no space")
+  .refine(
+    (id) => !id.startsWith(RESERVED_ID_PREFIX),
+    `a step id does not start with ${RESERVED_ID_PREFIX}`,
+  );
+
 const skillStepSchema = z.strictObject({
+  id: stepIdSchema.nullable().default(null),
   skill: z.string().trim().min(1),
   args: z.string().trim().min(1).nullable().default(null),
   transition: z.enum(TRANSITIONS).default("waits"),

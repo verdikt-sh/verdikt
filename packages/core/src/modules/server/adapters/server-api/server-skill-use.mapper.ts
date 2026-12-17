@@ -1,5 +1,10 @@
 import type { SharedSkillUse } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
+  isPersonalFlowStepStart,
+  type SharedFlowStepStart,
+  sharedFlowStepStartSchema,
+} from "@repo/server-contract/shared-flow-step-start";
+import {
   type SharedSkillUse as ContractSkillUse,
   isPersonalSkillUse,
   sharedSkillUseSchema,
@@ -44,6 +49,30 @@ export function skillUsesByFit(
       sorted.fit.push(one);
     } else {
       sorted.unfit.push(use.id);
+    }
+  }
+  return sorted;
+}
+
+export interface FlowStepStartsByFit {
+  fit: SharedFlowStepStart[];
+  unfit: string[];
+}
+
+export function flowStepStartsByFit(
+  starts: readonly SharedFlowStepStart[],
+): FlowStepStartsByFit {
+  const sorted: FlowStepStartsByFit = { fit: [], unfit: [] };
+  for (const start of starts) {
+    const read = sharedFlowStepStartSchema.safeParse(start);
+    if (
+      read.success &&
+      read.data.step < read.data.steps &&
+      !isPersonalFlowStepStart(read.data)
+    ) {
+      sorted.fit.push(read.data);
+    } else {
+      sorted.unfit.push(start.id);
     }
   }
   return sorted;

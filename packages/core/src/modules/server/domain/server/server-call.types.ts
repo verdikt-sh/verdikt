@@ -29,6 +29,14 @@ export interface OrganisationCall<Value, Refusal extends string> {
   refusals: Refusals<Value, Refusal>;
 }
 
+export interface PortCall<Port, Value, Refusal extends string = never> {
+  orgId: string;
+  send: (
+    port: Port,
+    session: SessionKey,
+  ) => Promise<ServerAnswer<Value, Refusal>>;
+}
+
 export function keyOf({ origin, token }: ServerSession): SessionKey {
   return { origin, token };
 }

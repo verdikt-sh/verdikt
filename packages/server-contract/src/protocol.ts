@@ -27,6 +27,7 @@ export const LOAD_FEATURE = "load";
 export const SKILL_USES_FEATURE = "skill-uses";
 export const FRICTIONS_FEATURE = "frictions";
 export const INSIGHTS_FEATURE = "insights";
+export const FLOW_STEP_STARTS_FEATURE = "flow-step-starts";
 
 export const FEATURES: readonly string[] = [
   "sync",
@@ -35,6 +36,7 @@ export const FEATURES: readonly string[] = [
   SKILL_USES_FEATURE,
   FRICTIONS_FEATURE,
   INSIGHTS_FEATURE,
+  FLOW_STEP_STARTS_FEATURE,
 ];
 
 export const CONVERSATIONS_FEATURE = "conversations";

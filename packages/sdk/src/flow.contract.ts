@@ -48,7 +48,19 @@ export const flowRunStepSchema = z.strictObject({
   transition: transitionSchema,
 });
 
+export const runStatusSchema = z.enum([
+  "running",
+  "suspended",
+  "waiting",
+  "failed",
+  "success",
+  "canceled",
+  "interrupted",
+]);
+
 export const flowRunSchema = z.strictObject({
+  runId: z.string(),
+  status: runStatusSchema,
   flowName: z.string(),
   steps: z.array(flowRunStepSchema),
   stepIndex: z.number().int().nonnegative(),
@@ -167,6 +179,7 @@ export type FlowSummary = z.infer<typeof flowSummarySchema>;
 export type FlowList = z.infer<typeof flowListSchema>;
 export type FlowRunInput = z.infer<typeof flowRunInputSchema>;
 export type NextStepInput = z.infer<typeof nextStepInputSchema>;
+export type RunStatus = z.infer<typeof runStatusSchema>;
 export type FlowRun = z.infer<typeof flowRunSchema>;
 export type FlowRunStep = z.infer<typeof flowRunStepSchema>;
 export type FlowRunRead = z.infer<typeof flowRunReadSchema>;

@@ -4,6 +4,7 @@ import type {
   FlowProblem,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { describe, expect, it } from "vitest";
 
 const REPO = "/code/platform";
@@ -16,6 +17,7 @@ function definition(...skills: string[]): FlowDefinition {
     permissions: null,
     steps: skills.map((skill) => ({
       kind: "skill",
+      id: null,
       skill,
       args: null,
       transition: "waits",
@@ -37,7 +39,7 @@ function stepReason(text: string, step: number): FlowProblem {
   return { reason: text, cause: null, place: null, step, files: null };
 }
 
-const resolution = new FlowResolutionDomainService();
+const resolution = new FlowResolutionDomainService(new StepIdDomainService());
 
 function project(files: FlowFile[], skills: string[]) {
   return resolution.inFolder({
@@ -155,6 +157,22 @@ describe("FlowResolutionDomainService", () => {
     expect(flow?.ref.name).toBe("ship");
     expect(flow?.problem).toEqual(
       stepReason('Step 2 has an unknown type, "bash".', 1),
+    );
+  });
+
+  it("makes a flow where two steps have the same id not launchable, naming the later step", () => {
+    const steps = definition("research", "implement", "review").steps.map(
+      (step, index) =>
+        step.kind === "skill" && index !== 1 ? { ...step, id: "check" } : step,
+    );
+
+    const [flow] = project(
+      [file("ship", { ...definition(), steps })],
+      ["research", "implement", "review"],
+    );
+
+    expect(flow?.problem).toEqual(
+      stepReason('Step 3 has the id "check" of step 1.', 2),
     );
   });
 

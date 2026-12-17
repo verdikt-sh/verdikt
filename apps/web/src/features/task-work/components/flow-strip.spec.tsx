@@ -42,6 +42,8 @@ function runAt({
   nextSessionId = null,
 }: RunAt): FlowRun {
   return {
+    runId: "run-1",
+    status: "running",
     flowName: "ship",
     steps: [
       { skill: "research", args: null, prompt: "/research", transition },
@@ -217,6 +219,8 @@ it("says the next step could not start when the host refuses it", async () => {
 
 function argsRun(nextSessionId: string | null = null): FlowRun {
   return {
+    runId: "run-1",
+    status: "running",
     flowName: "rpi-flow",
     steps: [
       {

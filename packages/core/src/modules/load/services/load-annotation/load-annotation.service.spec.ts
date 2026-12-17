@@ -114,6 +114,8 @@ describe("LoadAnnotationService", () => {
     onTask("ada/login");
     bed.sources.heads.set("/work/a", SHA);
     bed.sources.flows.set("session-a", {
+      runId: "run-1",
+      status: "running",
       flowName: "rpi",
       steps: [
         {
@@ -134,6 +136,8 @@ describe("LoadAnnotationService", () => {
       nextSessionId: null,
     });
     bed.sources.flows.set("session-b", {
+      runId: "run-1",
+      status: "running",
       flowName: "review",
       steps: [
         {
@@ -161,6 +165,8 @@ describe("LoadAnnotationService", () => {
   it("strips the list separator from a skill or flow name, so one name never reads as two", async () => {
     onTask(null);
     bed.sources.flows.set("session-a", {
+      runId: "run-1",
+      status: "running",
       flowName: "fix, then ship",
       steps: [
         {
@@ -186,6 +192,8 @@ describe("LoadAnnotationService", () => {
   it("leaves out a flow run handed over to the session of its next step", async () => {
     onTask(null);
     bed.sources.flows.set("session-a", {
+      runId: "run-1",
+      status: "running",
       flowName: "rpi",
       steps: [
         {
@@ -206,6 +214,8 @@ describe("LoadAnnotationService", () => {
       nextSessionId: "session-b",
     });
     bed.sources.flows.set("session-b", {
+      runId: "run-1",
+      status: "running",
       flowName: "rpi",
       steps: [
         {
@@ -249,6 +259,8 @@ describe("LoadAnnotationService", () => {
   it("records the end of a task's skills and flows once its sessions run none", async () => {
     onTask(null);
     bed.sources.flows.set("session-a", {
+      runId: "run-1",
+      status: "running",
       flowName: "rpi",
       steps: [
         {

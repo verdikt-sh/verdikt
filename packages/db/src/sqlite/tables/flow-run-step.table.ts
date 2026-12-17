@@ -1,0 +1,30 @@
+import type { FlowRunStatus } from "@repo/db/sqlite/tables/flow-run.table";
+import type { TableColumns } from "@repo/db/table-columns/table-columns";
+
+export interface FlowRunStepTable {
+  run_id: string;
+  seq: number;
+  step_id: string;
+  round: number;
+  parent_seq: number | null;
+  session_id: string | null;
+  input_json: string | null;
+  output_json: string | null;
+  status: FlowRunStatus;
+  started_at: Date;
+  ended_at: Date | null;
+}
+
+export const FLOW_RUN_STEP_COLUMNS = {
+  run_id: { kind: "text", nullable: false, optional: false },
+  seq: { kind: "number", nullable: false, optional: false },
+  step_id: { kind: "text", nullable: false, optional: false },
+  round: { kind: "number", nullable: false, optional: false },
+  parent_seq: { kind: "number", nullable: true, optional: true },
+  session_id: { kind: "text", nullable: true, optional: true },
+  input_json: { kind: "text", nullable: true, optional: true },
+  output_json: { kind: "text", nullable: true, optional: true },
+  status: { kind: "text", nullable: false, optional: false },
+  started_at: { kind: "timestamp", nullable: false, optional: false },
+  ended_at: { kind: "timestamp", nullable: true, optional: true },
+} as const satisfies TableColumns<FlowRunStepTable>;

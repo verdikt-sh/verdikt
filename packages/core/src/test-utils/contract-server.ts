@@ -29,7 +29,7 @@ import {
 import { frictionsRouterOf } from "@repo/core/test-utils/contract-server-frictions";
 import { insightsRoutersOf } from "@repo/core/test-utils/contract-server-insights";
 import { loadRouterOf } from "@repo/core/test-utils/contract-server-load";
-import { skillUsesRouterOf } from "@repo/core/test-utils/contract-server-skill-uses";
+import { skillUsesRoutersOf } from "@repo/core/test-utils/contract-server-skill-uses";
 import { SERVER_API_PREFIX, serverContract } from "@repo/server-contract/index";
 import {
   APP_VERSION_HEADER,
@@ -301,7 +301,7 @@ function routerOf(api: ServerApiPort) {
     documents: documentsRouterOf(api),
     conversations: conversationsRouterOf(api),
     load: loadRouterOf(api),
-    skillUses: skillUsesRouterOf(api),
+    ...skillUsesRoutersOf(api),
     frictions: frictionsRouterOf(api),
     ...insightsRoutersOf(api),
   });

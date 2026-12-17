@@ -606,6 +606,19 @@ describe("SessionService", () => {
       expect(listed?.state).toBe("off");
     });
 
+    it("says a session is live while its claude runs, and not once it is turned off", async () => {
+      await sessions.create(newSession());
+      await sessions.create(newSession({ id: SECOND }));
+      await runClaude(FIRST);
+
+      expect(sessions.isLive(FIRST)).toBe(true);
+      expect(sessions.isLive(SECOND)).toBe(false);
+
+      await sessions.turn(FIRST, "off");
+
+      expect(sessions.isLive(FIRST)).toBe(false);
+    });
+
     it("turns a session back on without touching any process", async () => {
       await sessions.create(newSession());
       await sessions.turn(FIRST, "off");

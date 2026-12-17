@@ -1,16 +1,34 @@
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
-import { versionedJson } from "@repo/core/libs/json/versioned-json";
+import {
+  type VersionedJson,
+  versionedJson,
+} from "@repo/core/libs/json/versioned-json";
+import type {
+  FlowEventPayload,
+  FlowEventVO,
+} from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import {
   FLOW_LEVELS,
   type FlowRef,
   type FlowSnapshot,
+  type FlowSource,
+  RUN_STATUSES,
   TRANSITIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { SESSION_EFFORTS } from "@repo/core/modules/session/session.service";
+import type { FlowEventTable } from "@repo/db/sqlite/tables/flow-event.table";
+import type { FlowRunStepTable } from "@repo/db/sqlite/tables/flow-run-step.table";
 import type { FlowRunTable } from "@repo/db/sqlite/tables/flow-run.table";
 import type { Insertable, Selectable } from "kysely";
 import { z } from "zod";
+
+export interface StoredFlowRun {
+  run: Selectable<FlowRunTable>;
+  steps: readonly Selectable<FlowRunStepTable>[];
+}
 
 const FLOW_REF_JSON = versionedJson<FlowRef>(
   z.object({
@@ -20,6 +38,28 @@ const FLOW_REF_JSON = versionedJson<FlowRef>(
   }),
 );
 
+const FLOW_SOURCE_JSON = versionedJson<FlowSource>(
+  z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("base"),
+      ref: z.string(),
+      commit: z.string(),
+    }),
+    z.object({ kind: z.literal("working-tree") }),
+  ]),
+);
+
+const FLOW_EVENT_PAYLOAD_JSON = versionedJson<FlowEventPayload>(
+  z.union([
+    z.object({
+      stepId: z.string(),
+      round: z.number().int(),
+      sessionId: z.string().nullable(),
+    }),
+    z.object({ status: z.enum(RUN_STATUSES) }),
+  ]),
+);
+
 const snapshotStepV1Schema = z.object({
   skill: z.string(),
   transition: z.enum(TRANSITIONS),
@@ -27,53 +67,156 @@ const snapshotStepV1Schema = z.object({
   effort: z.enum(SESSION_EFFORTS),
 });
 
-const FLOW_SNAPSHOT_JSON = versionedJson(
-  z.object({
-    name: z.string(),
-    argument: z.string(),
-    steps: z.array(snapshotStepV1Schema),
-  }),
-).nextVersion<FlowSnapshot>(
-  z.object({
-    name: z.string(),
-    argument: z.string(),
-    steps: z.array(
-      snapshotStepV1Schema.extend({ args: z.string().nullable() }),
-    ),
-  }),
-  (snapshot) => ({
-    ...snapshot,
-    steps: snapshot.steps.map((step) => ({ ...step, args: null })),
-  }),
-);
+const snapshotStepV2Schema = snapshotStepV1Schema.extend({
+  args: z.string().nullable(),
+});
 
 export class FlowRunMapper implements PersistenceMapper<
   FlowRunAggregate,
-  FlowRunTable
+  StoredFlowRun
 > {
-  public toDomain(row: Selectable<FlowRunTable>): FlowRunAggregate {
+  readonly #snapshotJson: VersionedJson<FlowSnapshot>;
+
+  public constructor(private readonly stepIds: StepIdDomainService) {
+    this.#snapshotJson = this.snapshotJsonOf();
+  }
+
+  public toDomain(stored: StoredFlowRun): FlowRunAggregate {
+    const { run, steps } = stored;
     return new FlowRunAggregate({
-      id: row.session_id,
+      id: run.id,
       props: {
-        ref: FLOW_REF_JSON.parse(row.flow_ref),
-        snapshot: FLOW_SNAPSHOT_JSON.parse(row.flow_snapshot),
-        stepIndex: row.step_index,
-        nextSessionId: row.next_session_id,
+        taskId: run.task_id,
+        ref: FLOW_REF_JSON.parse(run.flow_ref),
+        source:
+          run.flow_source === null
+            ? null
+            : FLOW_SOURCE_JSON.parse(run.flow_source),
+        snapshot: this.#snapshotJson.parse(run.flow_snapshot),
+        status: run.status,
+        steps: steps
+          .toSorted((a, b) => a.seq - b.seq)
+          .map((step) => this.stepOf(step)),
+        startedAt: run.started_at,
+        endedAt: run.ended_at,
       },
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
+      createdAt: run.created_at,
+      updatedAt: run.updated_at,
     });
   }
 
-  public toPersistence(run: FlowRunAggregate): Insertable<FlowRunTable> {
+  public toPersistence(run: FlowRunAggregate): StoredFlowRun {
     return {
-      session_id: run.sessionId,
-      flow_ref: FLOW_REF_JSON.stringify(run.ref),
-      flow_snapshot: FLOW_SNAPSHOT_JSON.stringify(run.snapshot),
-      step_index: run.stepIndex,
-      next_session_id: run.nextSessionId,
-      created_at: run.createdAt,
-      updated_at: run.updatedAt,
+      run: {
+        id: run.id,
+        task_id: run.taskId,
+        flow_name: run.snapshot.name,
+        flow_ref: FLOW_REF_JSON.stringify(run.ref),
+        flow_source:
+          run.source === null ? null : FLOW_SOURCE_JSON.stringify(run.source),
+        flow_snapshot: this.#snapshotJson.stringify(run.snapshot),
+        status: run.status,
+        started_at: run.startedAt,
+        ended_at: run.endedAt,
+        created_at: run.createdAt,
+        updated_at: run.updatedAt,
+      },
+      steps: run.steps.map((step) => ({
+        run_id: run.id,
+        seq: step.seq,
+        step_id: step.stepId,
+        round: step.round,
+        parent_seq: step.parentSeq,
+        session_id: step.sessionId,
+        input_json: null,
+        output_json: null,
+        status: step.status,
+        started_at: step.startedAt,
+        ended_at: step.endedAt,
+      })),
     };
+  }
+
+  public eventRowsOf(run: FlowRunAggregate): Insertable<FlowEventTable>[] {
+    return run.pendingEvents.map((event) => this.eventRowOf(run.id, event));
+  }
+
+  private snapshotJsonOf(): VersionedJson<FlowSnapshot> {
+    return versionedJson(
+      z.object({
+        name: z.string(),
+        argument: z.string(),
+        steps: z.array(snapshotStepV1Schema),
+      }),
+    )
+      .nextVersion(
+        z.object({
+          name: z.string(),
+          argument: z.string(),
+          steps: z.array(snapshotStepV2Schema),
+        }),
+        (snapshot) => ({
+          ...snapshot,
+          steps: snapshot.steps.map((step) => ({ ...step, args: null })),
+        }),
+      )
+      .nextVersion<FlowSnapshot>(
+        z.object({
+          name: z.string(),
+          argument: z.string(),
+          steps: z.array(
+            snapshotStepV2Schema.extend({
+              kind: z.literal("skill"),
+              id: z.string(),
+            }),
+          ),
+        }),
+        (snapshot) => {
+          const ids = this.stepIds.idsOf(
+            snapshot.steps.map(({ skill }) => ({ id: null, skill })),
+          );
+          return {
+            ...snapshot,
+            steps: snapshot.steps.map((step, index) => ({
+              ...step,
+              kind: "skill" as const,
+              id: ids[index] ?? step.skill,
+            })),
+          };
+        },
+      );
+  }
+
+  private eventRowOf(
+    runId: string,
+    event: FlowEventVO,
+  ): Insertable<FlowEventTable> {
+    const { type, payload } = event.content;
+    return {
+      id: event.id,
+      run_id: runId,
+      seq: event.seq,
+      type,
+      payload_json: FLOW_EVENT_PAYLOAD_JSON.stringify(payload),
+      created_at: event.at,
+    };
+  }
+
+  private stepOf(row: Selectable<FlowRunStepTable>): StepRunEntity {
+    return new StepRunEntity({
+      id: StepRunEntity.idOf(row.run_id, row.seq),
+      props: {
+        seq: row.seq,
+        stepId: row.step_id,
+        round: row.round,
+        parentSeq: row.parent_seq,
+        sessionId: row.session_id,
+        status: row.status,
+        startedAt: row.started_at,
+        endedAt: row.ended_at,
+      },
+      createdAt: row.started_at,
+      updatedAt: row.ended_at ?? row.started_at,
+    });
   }
 }

@@ -9,6 +9,7 @@ import {
   type PostgresDatabase,
 } from "@repo/db/postgres/postgres.database";
 import { postgresMigrations } from "@repo/db/postgres/postgres.migrations";
+import type { FlowStepStartTable } from "@repo/db/postgres/tables/flow-step-start.table";
 import type { SkillUseTable } from "@repo/db/postgres/tables/skill-use.table";
 import { ColumnConversionPlugin } from "@repo/db/table-columns/table-columns";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
@@ -51,6 +52,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await db.deleteFrom("skill_use").execute();
+  await db.deleteFrom("flow_step_start").execute();
 });
 
 afterAll(async () => {
@@ -83,6 +85,31 @@ async function addUses(...uses: Partial<SkillUseTable>[]): Promise<void> {
         effort: null,
         created_at: NOW,
         ...use,
+      })),
+    )
+    .execute();
+}
+
+async function addStepStarts(
+  ...starts: Partial<FlowStepStartTable>[]
+): Promise<void> {
+  await db
+    .insertInto("flow_step_start")
+    .values(
+      starts.map((start) => ({
+        org_id: ORGANIZATION,
+        id: randomUUIDv7(),
+        member_id: ALEX,
+        at: NOW,
+        flow: "ship",
+        flow_level: "project",
+        run: "run-1",
+        task_id: "task-1",
+        step: 0,
+        steps: 3,
+        repo: null,
+        created_at: NOW,
+        ...start,
       })),
     )
     .execute();
@@ -273,5 +300,24 @@ describe("GetSkillInsightsQueryHandler", () => {
     await addUses(step(0, { flow_step: null }), step(0, { flow_run: null }));
 
     expect((await read()).flows).toEqual([]);
+  });
+
+  it("counts a run from the steps its app said it started, finished once its last flow step started, even with no skill used", async () => {
+    await addStepStarts(
+      { at: new Date("2026-12-09T09:00:00.000Z") },
+      { at: new Date("2026-12-09T10:00:00.000Z"), step: 1, repo: "shop" },
+      { at: new Date("2026-12-09T11:00:00.000Z"), step: 2, repo: "shop" },
+      { run: "run-2", member_id: SAM, task_id: "task-2", repo: "shop" },
+      { run: "run-3", task_id: "task-3", repo: "billing" },
+      { run: "run-4", flow_level: "organisation", repo: "shop" },
+    );
+    await addUses(step(1, { flow_run: "run-2", task_id: "task-2" }));
+
+    expect((await read({ repo: "shop", level: "project" })).flows).toEqual([
+      { flow: "ship", steps: 3, starts: 2, members: 2, reachedLast: 1 },
+    ]);
+    expect((await read({ level: "organisation" })).flows).toEqual([
+      { flow: "ship", steps: 3, starts: 1, members: 1, reachedLast: 0 },
+    ]);
   });
 });

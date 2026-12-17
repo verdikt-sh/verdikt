@@ -23,6 +23,10 @@ import {
   type ConversationCopyTable,
 } from "@repo/db/postgres/tables/conversation-copy.table";
 import {
+  FLOW_STEP_START_COLUMNS,
+  type FlowStepStartTable,
+} from "@repo/db/postgres/tables/flow-step-start.table";
+import {
   FRICTION_COLUMNS,
   type FrictionTable,
 } from "@repo/db/postgres/tables/friction.table";
@@ -111,6 +115,7 @@ export interface ServerTables {
   member_load_hour: MemberLoadHourTable;
   load_sharing: LoadSharingTable;
   skill_use: SkillUseTable;
+  flow_step_start: FlowStepStartTable;
   friction: FrictionTable;
   storage_alert: StorageAlertTable;
   storage_policy: StoragePolicyTable;
@@ -137,6 +142,7 @@ export const POSTGRES_COLUMNS = {
   member_load_hour: MEMBER_LOAD_HOUR_COLUMNS,
   load_sharing: LOAD_SHARING_COLUMNS,
   skill_use: SKILL_USE_COLUMNS,
+  flow_step_start: FLOW_STEP_START_COLUMNS,
   friction: FRICTION_COLUMNS,
   storage_alert: STORAGE_ALERT_COLUMNS,
   storage_policy: STORAGE_POLICY_COLUMNS,

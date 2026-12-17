@@ -1,22 +1,56 @@
+import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import {
+  FLOW_EVENT_TYPES,
+  RUN_STATUSES,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
+import { flowRunCopiedFromChain } from "@repo/core/test-utils/flow-run-migration-testing";
+import { FLOW_EVENT_TYPES as STORED_EVENT_TYPES } from "@repo/db/sqlite/tables/flow-event.table";
+import { FLOW_RUN_STATUSES as STORED_RUN_STATUSES } from "@repo/db/sqlite/tables/flow-run.table";
 import { describe, expect, it } from "vitest";
 
 const AT = new Date("2026-12-03T10:00:00.123Z");
+const LATER = new Date("2026-12-03T10:05:00.000Z");
+const RUN_ID = "0190a3c2-7b1e-7c00-9000-000000000001";
+const REF = { level: "project", repoPath: "/code/platform", name: "ship" };
 
-function rowWith(flowSnapshot: string) {
+function storedWith(flowSnapshot: string) {
   return {
-    session_id: "0190a3c2-7b1e-7c00-9000-000000000001",
-    flow_ref: JSON.stringify({
-      v: 1,
-      value: { level: "project", repoPath: "/code/platform", name: "ship" },
-    }),
-    flow_snapshot: flowSnapshot,
-    step_index: 0,
-    next_session_id: null,
-    created_at: AT,
-    updated_at: AT,
+    run: {
+      id: RUN_ID,
+      task_id: "task-1",
+      flow_name: "ship",
+      flow_ref: JSON.stringify({ v: 1, value: REF }),
+      flow_source: null,
+      flow_snapshot: flowSnapshot,
+      status: "running" as const,
+      started_at: AT,
+      ended_at: null,
+      created_at: AT,
+      updated_at: AT,
+    },
+    steps: [
+      {
+        run_id: RUN_ID,
+        seq: 0,
+        step_id: "implement",
+        round: 0,
+        parent_seq: null,
+        session_id: "session-0",
+        input_json: null,
+        output_json: null,
+        status: "running" as const,
+        started_at: AT,
+        ended_at: null,
+      },
+    ],
   };
+}
+
+function stepV1(skill: string) {
+  return { skill, transition: "waits", model: "opus", effort: "max" };
 }
 
 const SAVED_BEFORE_ARGS = JSON.stringify({
@@ -25,59 +59,151 @@ const SAVED_BEFORE_ARGS = JSON.stringify({
     name: "ship",
     argument: "add a button",
     steps: [
-      {
-        skill: "research",
-        transition: "goes-on",
-        model: "haiku",
-        effort: "high",
-      },
-      { skill: "implement", transition: "waits", model: "opus", effort: "max" },
+      { ...stepV1("research"), transition: "goes-on", model: "haiku" },
+      stepV1("implement"),
+    ],
+  },
+});
+
+const SAVED_BEFORE_IDS = JSON.stringify({
+  v: 2,
+  value: {
+    name: "ship",
+    argument: "add a button",
+    steps: [
+      { ...stepV1("implement"), args: "scope $ARGUMENTS" },
+      { ...stepV1("implement-2"), args: null },
+      { ...stepV1("implement"), args: null },
     ],
   },
 });
 
 describe("FlowRunMapper", () => {
-  const mapper = new FlowRunMapper();
+  const mapper = new FlowRunMapper(new StepIdDomainService());
+
+  it("names the same run statuses and event types as the columns the database checks", () => {
+    expect(RUN_STATUSES).toEqual(STORED_RUN_STATUSES);
+    expect(FLOW_EVENT_TYPES).toEqual(STORED_EVENT_TYPES);
+  });
 
   it("reads a run saved before steps had args as steps with no args, which still receive the flow's text", () => {
-    const run = mapper.toDomain(rowWith(SAVED_BEFORE_ARGS));
+    const run = mapper.toDomain(storedWith(SAVED_BEFORE_ARGS));
 
     expect(run.snapshot.steps.map(({ skill, args }) => [skill, args])).toEqual([
       ["research", null],
       ["implement", null],
     ]);
     expect(
-      new FlowExpansionDomainService().stepStart(run.snapshot, 1).prompt,
+      new FlowExpansionDomainService(new StepIdDomainService()).stepStart(
+        run.snapshot,
+        1,
+      ).prompt,
     ).toBe("/implement add a button");
   });
 
-  it("keeps each step's args through a save and a read", () => {
-    const run = mapper.toDomain(rowWith(SAVED_BEFORE_ARGS));
-    const withArgs = mapper.toDomain(
-      rowWith(
-        JSON.stringify({
-          v: 2,
-          value: {
-            ...run.snapshot,
-            steps: run.snapshot.steps.map((step, index) => ({
-              ...step,
-              args: index === 0 ? "scope $ARGUMENTS" : null,
-            })),
-          },
-        }),
-      ),
-    );
+  it("gives the steps of a run saved before steps had ids the ids the migration gave them", () => {
+    const fromV1 = mapper.toDomain(storedWith(SAVED_BEFORE_ARGS));
+    const fromV2 = mapper.toDomain(storedWith(SAVED_BEFORE_IDS));
 
-    const again = mapper.toDomain({
-      ...rowWith(""),
-      ...mapper.toPersistence(withArgs),
-      created_at: AT,
-      updated_at: AT,
+    expect(fromV1.snapshot.steps.map(({ id }) => id)).toEqual([
+      "research",
+      "implement",
+    ]);
+    expect(fromV2.snapshot.steps.map(({ kind, id }) => [kind, id])).toEqual([
+      ["skill", "implement"],
+      ["skill", "implement-2"],
+      ["skill", "implement-3"],
+    ]);
+  });
+
+  it("keeps the snapshot, the source and the steps through a save and a read", () => {
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "base", ref: "origin/main", commit: "abc123" },
+      snapshot: mapper.toDomain(storedWith(SAVED_BEFORE_IDS)).snapshot,
+      at: AT,
+    });
+    run.advance({ fromSeq: 0, nextSessionId: "session-1", at: LATER });
+
+    const rows = mapper.toPersistence(run);
+    const again = mapper.toDomain(rows);
+
+    expect(again.snapshot).toEqual(run.snapshot);
+    expect(again.source).toEqual(run.source);
+    expect(again.status).toBe("running");
+    expect(
+      again.steps.map((step) => [
+        step.seq,
+        step.stepId,
+        step.sessionId,
+        step.status,
+      ]),
+    ).toEqual([
+      [0, "implement", "session-0", "success"],
+      [1, "implement-2", "session-1", "running"],
+    ]);
+    expect(
+      rows.steps.map((step) => [step.input_json, step.output_json]),
+    ).toEqual([
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  it("writes one event row per pending event, with its payload", () => {
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: null,
+      snapshot: mapper.toDomain(storedWith(SAVED_BEFORE_IDS)).snapshot,
+      at: AT,
     });
 
-    expect(again.snapshot.steps.map(({ args }) => args)).toEqual([
-      "scope $ARGUMENTS",
-      null,
+    const [event] = mapper.eventRowsOf(run);
+
+    expect(mapper.eventRowsOf(run)).toHaveLength(1);
+    expect(event).toMatchObject({
+      run_id: RUN_ID,
+      seq: 0,
+      type: "step-start",
+      created_at: AT,
+    });
+    expect(JSON.parse(event?.payload_json ?? "null")).toEqual({
+      v: 1,
+      value: { stepId: "implement", round: 0, sessionId: "session-0" },
+    });
+  });
+});
+
+describe("FlowRunMapper, on a run the migration copied from a chain of steps", () => {
+  it("gives each copied step the id its snapshot's upgrade gives that step, each repeated skill suffixed with the first number free, even past a skill named like a suffixed id", async () => {
+    const stored = await flowRunCopiedFromChain([
+      "implement",
+      "review",
+      "implement",
+      "implement-2",
+      "implement",
     ]);
+    const run = new FlowRunMapper(new StepIdDomainService()).toDomain(stored);
+
+    expect(
+      stored.steps
+        .toSorted((a, b) => a.seq - b.seq)
+        .map(({ seq, step_id }) => [seq, step_id]),
+    ).toEqual([
+      [0, "implement"],
+      [1, "review"],
+      [2, "implement-2"],
+      [3, "implement-2-2"],
+      [4, "implement-3"],
+    ]);
+    expect(run.steps.map(({ seq, stepId }) => [seq, stepId])).toEqual(
+      run.snapshot.steps.map(({ id }, seq) => [seq, id]),
+    );
   });
 });
