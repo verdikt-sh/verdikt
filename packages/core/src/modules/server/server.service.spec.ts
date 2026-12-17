@@ -472,6 +472,35 @@ describe("ServerService", () => {
       expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
     });
 
+    it("logs no change of the link when the first check after a relaunch finds the server", async () => {
+      const { service, logger } = await connectedThenRelaunched();
+
+      await service.check(ORG);
+
+      expect(logger.messages("info")).not.toContain(
+        "the link to the server changed",
+      );
+    });
+
+    it("logs once each time the link changes, and not while it stays the same", async () => {
+      const { service, logger } = await connectedThenRelaunched();
+      await script({ answers: "unreachable" });
+      await service.check(ORG);
+      await service.check(ORG);
+
+      await script();
+      await service.check(ORG);
+
+      expect(
+        logger.entries
+          .filter(({ message }) => message === "the link to the server changed")
+          .map(({ level, fields }) => ({ level, fields })),
+      ).toEqual([
+        { level: "info", fields: { orgId: ORG, link: "unreachable" } },
+        { level: "info", fields: { orgId: ORG, link: "reachable" } },
+      ]);
+    });
+
     it("runs one check for checks asked at the same time", async () => {
       const { service, server } = await connectedThenRelaunched();
 

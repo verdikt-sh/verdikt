@@ -282,7 +282,14 @@ export class ServerCallsService {
       this.registry.isCurrent(turn) &&
       state.link !== link
     ) {
+      const firstAnswer = state.link === "unchecked" && link === "reachable";
       state.link = link;
+      if (!firstAnswer) {
+        this.logger.info("the link to the server changed", {
+          orgId: turn.orgId,
+          link,
+        });
+      }
       this.announceChange(turn.orgId);
     }
   }

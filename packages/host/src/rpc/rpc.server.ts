@@ -27,10 +27,13 @@ export type TerminalPortListener = (
   port: ServerPort,
 ) => void;
 
+export type RpcFailureLevel = "warn" | "error";
+
 export interface RpcFailure {
   readonly error: unknown;
   readonly procedure: string | null;
   readonly requestId: string | null;
+  readonly level: RpcFailureLevel;
 }
 
 const SAFE_REQUEST_ID = /^[\w-]{1,64}$/u;
@@ -116,8 +119,16 @@ function originalOf(error: unknown): unknown {
     : told;
 }
 
+function isRefusal(error: unknown): error is ExceptionBase {
+  return error instanceof ExceptionBase && isExceptionCode(error.code);
+}
+
+function levelOf(error: unknown): RpcFailureLevel {
+  return isRefusal(error) ? "warn" : "error";
+}
+
 function rethrowWithCode(error: unknown): never {
-  if (error instanceof ExceptionBase && isExceptionCode(error.code)) {
+  if (isRefusal(error)) {
     throw new ORPCError(error.code, { cause: error });
   }
   throw error;
@@ -143,10 +154,12 @@ export class HostRpcServer {
         async (call) => {
           const { request } = call;
           const report = (error: unknown): never => {
+            const original = originalOf(error);
             onFailure({
-              error: originalOf(error),
+              error: original,
               procedure: procedureOf(request.url),
               requestId: requestIdOf(request.headers[REQUEST_ID_HEADER]),
+              level: levelOf(original),
             });
             throw error;
           };
@@ -203,7 +216,12 @@ export class HostRpcServer {
   }
 
   private reportFrame(error: unknown): void {
-    this.onFailure({ error, procedure: null, requestId: null });
+    this.onFailure({
+      error,
+      procedure: null,
+      requestId: null,
+      level: levelOf(error),
+    });
   }
 
   private receiveTerminalPort(

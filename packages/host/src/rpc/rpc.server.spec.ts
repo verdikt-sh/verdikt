@@ -9,6 +9,7 @@ import {
 import { type ContractRouterClient, oc } from "@orpc/contract";
 import { implement } from "@orpc/server";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { SessionAlreadyRunningException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
   HostRpcServer,
@@ -18,7 +19,7 @@ import {
 import { TERMINAL_PORT_FRAME } from "@repo/sdk/terminal-channel";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const contract = { ping: oc, hang: oc, fail: oc, watch: oc };
+const contract = { ping: oc, hang: oc, fail: oc, refuse: oc, watch: oc };
 
 const unusedContext = {} as HostContext;
 
@@ -68,6 +69,11 @@ describe("HostRpcServer", () => {
       ping: os.ping.handler(() => "pong"),
       fail: os.fail.handler(() => {
         throw new Error("boom");
+      }),
+      refuse: os.refuse.handler(() => {
+        throw new SessionAlreadyRunningException(
+          "a claude of this session is still running",
+        );
       }),
       watch: os.watch.handler(async function* () {
         yield 1;
@@ -120,10 +126,34 @@ describe("HostRpcServer", () => {
       await expect(client.fail()).rejects.toThrow("Internal server error");
 
       expect(failures).toEqual([
-        { error: expect.any(Error), procedure: "fail", requestId },
+        {
+          error: expect.any(Error),
+          procedure: "fail",
+          requestId,
+          level: "error",
+        },
       ]);
     },
   );
+
+  it("reports a refusal the page reads by its code as a warning, with its procedure and request id", async () => {
+    server.connect(channel.port2, unusedContext);
+    const client = clientOver(channel.port1, { "x-request-id": "r-2" });
+    channel.port1.start();
+
+    await expect(client.refuse()).rejects.toMatchObject({
+      code: "SESSION.ALREADY_RUNNING",
+    });
+
+    expect(failures).toEqual([
+      {
+        error: expect.any(SessionAlreadyRunningException),
+        procedure: "refuse",
+        requestId: "r-2",
+        level: "warn",
+      },
+    ]);
+  });
 
   it("reports a stream that breaks after it started, and tells the page its code", async () => {
     server.connect(channel.port2, unusedContext);
@@ -141,6 +171,7 @@ describe("HostRpcServer", () => {
         error: expect.any(ArgumentInvalidException),
         procedure: "watch",
         requestId: "r-1",
+        level: "warn",
       },
     ]);
   });
@@ -208,6 +239,7 @@ describe("HostRpcServer", () => {
           error: new TypeError("an rpc frame is not text or bytes"),
           procedure: null,
           requestId: null,
+          level: "error",
         },
       ]);
     });
