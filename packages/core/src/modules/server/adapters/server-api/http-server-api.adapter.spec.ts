@@ -283,7 +283,7 @@ describe("HttpServerApiAdapter on the wire", () => {
 
   it("says unreachable, with a warning, on a status the contract does not declare", async () => {
     answer = (_request, response) => {
-      response.writeHead(404, { "content-type": "text/html" });
+      response.writeHead(418, { "content-type": "text/html" });
       response.end("<p>no</p>");
     };
 
@@ -292,6 +292,57 @@ describe("HttpServerApiAdapter on the wire", () => {
       failure: "unreachable",
     });
     expect(warnings.lines).toHaveLength(1);
+  });
+
+  it("says unreachable, without a warning, on a not found whose body is not the server's", async () => {
+    answer = (_request, response) => {
+      response.writeHead(404, { "content-type": "text/html" });
+      response.end("<p>Tunnel not found</p>");
+    };
+
+    await expect(api.listDevices({ origin, token: TOKEN })).resolves.toEqual({
+      ok: false,
+      failure: "unreachable",
+    });
+    expect(warnings.lines).toEqual([]);
+  });
+
+  it("says unreachable, without a warning, on a not found a tunnel's edge marks as its own", async () => {
+    answer = (_request, response) => {
+      response.writeHead(404, {
+        "content-type": "application/json",
+        "ngrok-error-code": "ERR_NGROK_3200",
+      });
+      response.end(
+        JSON.stringify({
+          defined: false,
+          code: "NOT_FOUND",
+          status: 404,
+          message: "offline",
+        }),
+      );
+    };
+
+    await expect(api.listDevices({ origin, token: TOKEN })).resolves.toEqual({
+      ok: false,
+      failure: "unreachable",
+    });
+    expect(warnings.lines).toEqual([]);
+  });
+
+  it("says unreachable, without a warning, on a not found of the compatibility route, which a server always answers", async () => {
+    answer = json(404, {
+      defined: false,
+      code: "NOT_FOUND",
+      status: 404,
+      message: "Not found",
+    });
+
+    await expect(api.compatibility(origin)).resolves.toEqual({
+      ok: false,
+      failure: "unreachable",
+    });
+    expect(warnings.lines).toEqual([]);
   });
 
   it("says unauthorized when the server no longer knows the session", async () => {
@@ -371,6 +422,23 @@ describe("HttpServerApiAdapter on the wire", () => {
         appVersion: "0.1.0",
       }),
     ).resolves.toMatchObject({ ok: false, failure: "refused", reason });
+  });
+
+  it("says unreachable, without a warning, on a not found of the sign-in, which a server always answers", async () => {
+    answer = (_request, response) => {
+      response.writeHead(404, { "content-type": "text/html" });
+      response.end("<p>Tunnel not found</p>");
+    };
+
+    await expect(
+      api.signIn(origin, {
+        email: "alex@northwind.dev",
+        password: "correct-horse-battery",
+        deviceName: "Mac",
+        appVersion: "0.1.0",
+      }),
+    ).resolves.toEqual({ ok: false, failure: "unreachable" });
+    expect(warnings.lines).toEqual([]);
   });
 
   it("logs a sign-in refusal it does not expect, with its status and code", async () => {
