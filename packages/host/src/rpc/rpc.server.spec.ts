@@ -18,7 +18,18 @@ import {
 import { TERMINAL_PORT_FRAME } from "@repo/sdk/terminal-channel";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const contract = { ping: oc, hang: oc, fail: oc, watch: oc };
+const contract = {
+  ping: oc,
+  hang: oc,
+  fail: oc,
+  watch: oc,
+  refusePublicly: oc,
+  refusePrivately: oc,
+};
+
+class PublicRefusalException extends ArgumentInvalidException {
+  public override readonly isMetadataPublic = true;
+}
 
 const unusedContext = {} as HostContext;
 
@@ -72,6 +83,16 @@ describe("HostRpcServer", () => {
       watch: os.watch.handler(async function* () {
         yield 1;
         await Promise.reject(new ArgumentInvalidException("no such argument"));
+      }),
+      refusePublicly: os.refusePublicly.handler(() => {
+        throw new PublicRefusalException("refused", {
+          metadata: { accountId: "a-1", reason: "removed" },
+        });
+      }),
+      refusePrivately: os.refusePrivately.handler(() => {
+        throw new ArgumentInvalidException("refused", {
+          metadata: { path: "/private" },
+        });
       }),
       hang: os.hang.handler(
         ({ signal }) =>
@@ -143,6 +164,30 @@ describe("HostRpcServer", () => {
         requestId: "r-1",
       },
     ]);
+  });
+
+  it("hands the page the code and the public data of a refusal", async () => {
+    server.connect(channel.port2, unusedContext);
+    const client = clientOver(channel.port1);
+    channel.port1.start();
+
+    await expect(client.refusePublicly()).rejects.toMatchObject({
+      code: "GENERIC.ARGUMENT_INVALID",
+      data: { accountId: "a-1", reason: "removed" },
+    });
+  });
+
+  it("hands the page only the code of a refusal whose data is private", async () => {
+    server.connect(channel.port2, unusedContext);
+    const client = clientOver(channel.port1);
+    channel.port1.start();
+
+    const refused: unknown = await client
+      .refusePrivately()
+      .catch((error: unknown) => error);
+
+    expect(refused).toMatchObject({ code: "GENERIC.ARGUMENT_INVALID" });
+    expect(refused).toHaveProperty("data", undefined);
   });
 
   it("answers a request that comes as an ArrayBuffer", async () => {

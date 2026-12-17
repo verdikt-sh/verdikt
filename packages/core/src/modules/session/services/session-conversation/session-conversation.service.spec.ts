@@ -69,6 +69,25 @@ class GatedStore implements ConversationStorePort {
   }
 }
 
+class LinkedStore extends InMemoryConversationStoreAdapter {
+  public constructor(
+    private readonly realOf: { from: string; to: string | null },
+  ) {
+    super();
+  }
+
+  public override realPath(path: string): Promise<string | null> {
+    const { from, to } = this.realOf;
+    return Promise.resolve(
+      !path.startsWith(`${from}/`)
+        ? path
+        : to === null
+          ? null
+          : `${to}${path.slice(from.length)}`,
+    );
+  }
+}
+
 describe("SessionConversationService", () => {
   let bed: TaskCreationBed;
   let store: InMemoryConversationStoreAdapter;
@@ -177,6 +196,38 @@ describe("SessionConversationService", () => {
 
       expect((await stored()).conversationFile).toBe(file);
     });
+  });
+
+  describe("where the conversation of a Claude account is", () => {
+    const ACCOUNT_PROJECTS = "/verdikt/claude-accounts/work/projects";
+    const ACCOUNT_FILE = `${ACCOUNT_PROJECTS}/-work-repo/${CONVERSATION}.jsonl`;
+
+    it("keeps a file under an account folder whose real path is in Claude Code's own projects", async () => {
+      await boot({
+        port: new LinkedStore({
+          from: ACCOUNT_PROJECTS,
+          to: "/home/fake/.claude/projects",
+        }),
+      });
+
+      await locate({ conversationId: CONVERSATION, file: ACCOUNT_FILE });
+
+      expect((await stored()).conversationFile).toBe(ACCOUNT_FILE);
+    });
+
+    it.each([
+      ["elsewhere", "/elsewhere"],
+      ["unknown", null],
+    ])(
+      "ignores a file under an account folder whose real path is %s",
+      async (_case, to) => {
+        await boot({ port: new LinkedStore({ from: ACCOUNT_PROJECTS, to }) });
+
+        await locate({ conversationId: CONVERSATION, file: ACCOUNT_FILE });
+
+        expect((await stored()).conversationFile).toBeNull();
+      },
+    );
   });
 
   describe("when the conversation is copied", () => {

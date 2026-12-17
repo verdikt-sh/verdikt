@@ -1,3 +1,4 @@
+import { claudeAccountContract } from "./claude-account.contract.js";
 import { claudeCodeContract } from "./claude-code.contract.js";
 import { commentContract } from "./comment.contract.js";
 import { documentContract } from "./document.contract.js";
@@ -33,6 +34,7 @@ export const hostContract = {
   preference: preferenceContract,
   openIn: openInContract,
   claudeCode: claudeCodeContract,
+  claudeAccount: claudeAccountContract,
   server: serverContract,
   script: scriptContract,
   document: documentContract,

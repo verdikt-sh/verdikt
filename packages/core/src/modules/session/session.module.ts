@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 
 import { Module } from "@nestjs/common";
+import { CoreClaudeAccountModule } from "@repo/core/modules/claude-account/claude-account.module";
 import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
@@ -46,6 +47,7 @@ import { SessionStatusDomainService } from "@repo/core/modules/session/domain/se
 import { SkillCallDomainService } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
 import { GetAgentInstructionQueryHandler } from "@repo/core/modules/session/queries/get-agent-instruction/get-agent-instruction.query-handler";
 import { GetSessionScreenQueryHandler } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.query-handler";
+import { SessionAccountService } from "@repo/core/modules/session/services/session-account/session-account.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
@@ -74,7 +76,11 @@ import { SessionWriteService } from "@repo/core/modules/session/services/session
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 @Module({
-  imports: [CoreClaudeCodeModule, CoreOrganisationPluginModule],
+  imports: [
+    CoreClaudeAccountModule,
+    CoreClaudeCodeModule,
+    CoreOrganisationPluginModule,
+  ],
   providers: [
     CoreDatabaseModule.provideTables(SESSION_DB),
     { provide: SESSION_REPOSITORY, useClass: SessionRepository },
@@ -135,6 +141,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     FrictionSentenceDomainService,
     SessionPluginsService,
     SessionEnvironmentService,
+    SessionAccountService,
     SessionWriteService,
     SessionEventLogService,
     SessionStatusService,

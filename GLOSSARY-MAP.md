@@ -14,6 +14,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - [Repo](./packages/core/src/modules/repo/GLOSSARY.md): business; the git repositories of this device the user added, known by their root.
 - [Worktree](./packages/core/src/modules/worktree/GLOSSARY.md): business; the folder each task works in on a repo, its branch and its task folder.
 - [Preference](./packages/core/src/modules/preference/GLOSSARY.md): business; the choices the user makes for the whole app on this device, such as the theme, and their defaults.
+- [Claude account](./packages/core/src/modules/claude-account/GLOSSARY.md): business; the Claude accounts held on this device, their folders, sign-in and the account a session starts on.
 - [Task panel](./packages/core/src/modules/task-panel/GLOSSARY.md): business; what each task showed when the user left it, its right panel's tabs and tab in front, its view position and its last session, kept so that coming back to the task brings it back.
 - [Load](./packages/core/src/modules/load/GLOSSARY.md): business; how much CPU and memory each task, each repo and Verdikt itself took on this device, kept by the minute for a week and by the hour for ninety days.
 - [Document](./packages/core/src/modules/document/GLOSSARY.md): business; the Markdown and HTML files of a task's folder, its initial prompt among them, as the task view lists them, the content of any file of the task's worktree the reader opens, and the worktree file list the file search matches.
@@ -75,6 +76,11 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Shell environment → Open in**: a custom command runs in the `SHELL` of the agent environment, the shell a task's terminal opens (ADR-0062); on Linux an app is detected, then started, by its program on that environment's `PATH` (ADR-0149).
 - **Process → Claude Code**: `claude --version` is a short command, and the probe and a print are dialogues, all started, recorded and reaped through `ProcessService`.
 - **Shell environment → Claude Code**: the installation is looked for in the PATH of the agent environment, and the search waits, within its 2 s, for a shell read still under way.
+- **Claude Code → Claude account**: the account finds the `claude` it runs `claude auth` with.
+- **Process → Claude account**: status, sign-in and sign-out run as owned processes.
+- **Shell environment → Claude account**: Claude Code's own folder, which `claudeCodeFolder` names from the agent environment, is the one every account folder links to and is seeded from.
+- **Database → Claude account**: accounts are rows of its host table.
+- **Claude account → Session**: a start asks `ClaudeAccountService.startingAccount` for its account and environment, and the session keeps the account it runs on.
 - **Secret store → Server**: the session is kept as a secret, encrypted by the keychain, and read back through `SecretStoreService` the first time the page asks for the server.
 - **Process → Server**: on macOS the device name comes from a short `scutil` command, and the full name of the account, which Join suggests as the member's name, from a short `id -F` command, both started, recorded and reaped through `ProcessService`, which reads what they wrote; elsewhere they are the host name and the user name, read without starting anything (ADR-0134).
 - **Database → Server**: the **Member directory** of each organisation is rows of the `member_directory` table only the host's database has, which the server module claims (ADR-0025, ADR-0105).
@@ -119,7 +125,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Database → Repo**: repos are rows of a table only the host's database has, which the repo module claims (ADR-0025).
 - **Database → Worktree**: worktrees are rows of a table only the host's database has, which the worktree module claims (ADR-0025).
 - **Database → Task**: tasks are rows of the synced `task` table, which the task module claims, with its outbox tables `task_outbox` and `task_outbox_target`, and the **Picked-up tasks** rows of the `picked_up_task` table, never synced, all only the host's database has (ADR-0096, ADR-0133).
-- **Shell environment → Session**: the conversation file a hook report names is accepted only under the projects of the `CLAUDE_CONFIG_DIR` of the agent environment, or of `.claude` under its `HOME` (ADR-0057).
+- **Shell environment → Session**: the conversation file a hook report names is accepted only under the projects of Claude Code's own folder, which `claudeCodeFolder` names for the `HOME` of the agent environment (ADR-0057).
 - **Database → Session**: sessions, their session events and their last screens are rows of tables only the host's database has, which the session module claims (ADR-0025).
 - **Claude Code → Session**: each start of a session asks `ClaudeCodeService.accepted()` for the path of the installation and the effort, fast mode and theme it takes, and each new session asks `ClaudeCodeService.print()` once for its short title.
 - **Process → Session**: turning a session off reaps the processes its owner holds, and a session whose `claude` is still running is not started again.
@@ -164,7 +170,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Session → Document**: a session announces with `SessionReplyEndedEvent` the end of each reply, which carries the task and on which the document module rescans it; the session module imports nothing of the document module.
 - **Task → Document**: the task folder of a task is watched and read, and its worktree file list scanned, only while the task is on, as `TaskService` and `TaskStateChangedEvent` tell.
 - **Repo → Skill**: the project skills are read at the base ref of the repo `RepoService` gives, through `RepoService.baseFiles`, or under its root when it has none (ADR-0190).
-- **Shell environment → Skill**: the personal skills are read from the `CLAUDE_CONFIG_DIR` of the agent environment, once a shell read under way is done, and from `~/.claude` without it.
+- **Shell environment → Skill**: the personal skills are read from Claude Code's own folder, which `claudeCodeFolder` names for the user's home once a shell read under way is done.
 - **Process → Organisation plugin**: the plugin clone is cloned and updated by git, started, recorded and reaped through `ProcessService.run()` under an owner of its own.
 - **Shell environment → Organisation plugin**: git is looked for in the PATH of the agent environment and runs in it, without the `GIT_*` variables it holds.
 - **Server → Organisation plugin**: one plugin clone is kept per organisation, under a folder named after its organisation id; the repository to clone is the one `ServerService.connections()` names for each organisation connected, the session start uses the clone of the organisation `ServerService.shownOrganisation()` answers, and `ServerStateChangedEvent` asks for a fetch of them at once (ADR-0162, ADR-0183).

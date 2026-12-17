@@ -76,6 +76,67 @@ describe("ShellEnvironmentService", () => {
     expect(service({ mode: "skip" }).loginShell()).toBe("/usr/bin/fish");
   });
 
+  describe("Claude Code's own folder", () => {
+    it("is the CLAUDE_CONFIG_DIR of the agent environment, its .claude.json inside", () => {
+      port.launchEnv = {
+        PATH: "/usr/bin",
+        HOME: "/home/someone",
+        CLAUDE_CONFIG_DIR: "/config/claude",
+      };
+
+      expect(service({ mode: "skip" }).claudeCodeFolder()).toStrictEqual({
+        folder: "/config/claude",
+        settingsFile: "/config/claude/.claude.json",
+      });
+    });
+
+    it("is .claude in the agent environment's HOME, its .claude.json beside it, when CLAUDE_CONFIG_DIR is unset or blank", () => {
+      for (const configured of [{}, { CLAUDE_CONFIG_DIR: "" }]) {
+        port.launchEnv = {
+          PATH: "/usr/bin",
+          HOME: "/home/someone",
+          ...configured,
+        };
+
+        expect(service({ mode: "skip" }).claudeCodeFolder()).toStrictEqual({
+          folder: "/home/someone/.claude",
+          settingsFile: "/home/someone/.claude.json",
+        });
+      }
+    });
+
+    it("is .claude in the home its reader gives, when CLAUDE_CONFIG_DIR is unset", () => {
+      port.launchEnv = { PATH: "/usr/bin", HOME: "/home/someone" };
+
+      expect(
+        service({ mode: "skip" }).claudeCodeFolder("/home/reader"),
+      ).toStrictEqual({
+        folder: "/home/reader/.claude",
+        settingsFile: "/home/reader/.claude.json",
+      });
+    });
+
+    it("stays the CLAUDE_CONFIG_DIR whatever home its reader gives", () => {
+      port.launchEnv = {
+        PATH: "/usr/bin",
+        CLAUDE_CONFIG_DIR: "/config/claude",
+      };
+
+      expect(
+        service({ mode: "skip" }).claudeCodeFolder("/home/reader").folder,
+      ).toBe("/config/claude");
+    });
+
+    it("falls back to the home of the launch when the agent environment has no HOME", () => {
+      port.launchEnv = { PATH: "/usr/bin" };
+
+      expect(service({ mode: "skip" }).claudeCodeFolder()).toStrictEqual({
+        folder: "/home/fake/.claude",
+        settingsFile: "/home/fake/.claude.json",
+      });
+    });
+  });
+
   it.each([
     ["darwin", "/bin/zsh"],
     ["linux", "/bin/sh"],

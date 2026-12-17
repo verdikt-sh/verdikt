@@ -28,6 +28,7 @@ const ownerSchema = z.object({
     "account-name",
     "problem-report",
     "load",
+    "claude-account",
   ]),
   id: z.string(),
 });

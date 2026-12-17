@@ -3,6 +3,10 @@ import {
   type ArchiveRunTable,
 } from "@repo/db/sqlite/tables/archive-run.table";
 import {
+  CLAUDE_ACCOUNT_COLUMNS,
+  type ClaudeAccountTable,
+} from "@repo/db/sqlite/tables/claude-account.table";
+import {
   COMMENT_OUTBOX_TARGET_COLUMNS,
   type CommentOutboxTargetTable,
 } from "@repo/db/sqlite/tables/comment-outbox-target.table";
@@ -203,6 +207,7 @@ export interface HostTables {
   skill_use_upload: SkillUseUploadTable;
   friction_upload: FrictionUploadTable;
   notified_storage_alert: NotifiedStorageAlertTable;
+  claude_account: ClaudeAccountTable;
 }
 
 export type SqliteDatabase = SyncedDatabase & HostTables;
@@ -249,4 +254,5 @@ export const SQLITE_COLUMNS = {
   skill_use_upload: SKILL_USE_UPLOAD_COLUMNS,
   friction_upload: FRICTION_UPLOAD_COLUMNS,
   notified_storage_alert: NOTIFIED_STORAGE_ALERT_COLUMNS,
+  claude_account: CLAUDE_ACCOUNT_COLUMNS,
 } as const satisfies DatabaseColumns<SqliteDatabase>;

@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import {
   Inject,
   Injectable,
@@ -31,10 +33,18 @@ export interface ShellEnvironmentState {
   attempts: ShellReadAttempt[];
 }
 
+export interface ClaudeCodeFolder {
+  folder: string;
+  settingsFile: string;
+}
+
 export const LAST_RESORT_SHELLS: Record<HostPlatform, string> = {
   darwin: "/bin/zsh",
   linux: "/bin/sh",
 };
+
+const CLAUDE_CODE_FOLDER = ".claude";
+const CLAUDE_CODE_SETTINGS_FILE = ".claude.json";
 
 const READ_MODES: ShellReadMode[] = ["interactive", "login"];
 const READ_TIMEOUT_MS = 30_000;
@@ -102,6 +112,22 @@ export class ShellEnvironmentService implements OnApplicationBootstrap {
       ...withoutAgentSession({ ...launchEnv, ...shell }),
       PATH: mergePaths(shell.PATH, launchEnv.PATH, knownPaths(home)),
       ...extra,
+    };
+  }
+
+  public claudeCodeFolder(
+    home: string = this.agentEnvironment({}).HOME ?? this.port.context().home,
+  ): ClaudeCodeFolder {
+    const configured = this.agentEnvironment({}).CLAUDE_CONFIG_DIR ?? "";
+    if (configured !== "") {
+      return {
+        folder: configured,
+        settingsFile: join(configured, CLAUDE_CODE_SETTINGS_FILE),
+      };
+    }
+    return {
+      folder: join(home, CLAUDE_CODE_FOLDER),
+      settingsFile: join(home, CLAUDE_CODE_SETTINGS_FILE),
     };
   }
 

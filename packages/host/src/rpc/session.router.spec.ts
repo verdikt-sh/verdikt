@@ -7,6 +7,7 @@ import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
+import { ClaudeAccountService } from "@repo/core/modules/claude-account/claude-account.service";
 import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -63,6 +64,7 @@ describe("the status of sessions over the host router", () => {
       team: app.get(TeamService),
       flows: app.get(FlowService),
       problemReports: app.get(ProblemReportService),
+      claudeAccounts: app.get(ClaudeAccountService),
     });
     channel.port1.start();
     client = createORPCClient(new RPCLink({ port: channel.port1 }));

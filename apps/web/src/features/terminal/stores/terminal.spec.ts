@@ -354,6 +354,18 @@ describe("by place", () => {
       "CLAUDE_CODE.MODEL_NOT_LISTED",
       new ORPCError("CLAUDE_CODE.MODEL_NOT_LISTED"),
     ],
+    [
+      "CLAUDE_ACCOUNT.UNAVAILABLE",
+      new ORPCError("CLAUDE_ACCOUNT.UNAVAILABLE", {
+        defined: true,
+        data: {
+          accountId: "work",
+          accountName: "Work",
+          level: "task",
+          reason: "signed-out",
+        },
+      }),
+    ],
     ["unexpected", new Error("boom")],
   ])(
     "opens a place's terminal again after the host refused it (%s), and keeps the refusal until then",

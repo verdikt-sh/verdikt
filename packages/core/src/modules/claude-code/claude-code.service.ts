@@ -139,11 +139,16 @@ export class ClaudeCodeService {
     );
   }
 
-  public async accepted(choice: ClaudeChoice): Promise<AcceptedOptions> {
+  public async required(): Promise<ClaudeCodeInstallation> {
     const installation = await this.find();
     if (installation === null) {
       throw new ClaudeCodeMissingException("no claude on the PATH");
     }
+    return installation;
+  }
+
+  public async accepted(choice: ClaudeChoice): Promise<AcceptedOptions> {
+    const installation = await this.required();
     const last = await this.reading.last();
     const merged = this.modelList.merged(last);
     if (!this.modelList.isOffered(choice.model, merged)) {

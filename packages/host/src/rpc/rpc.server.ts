@@ -116,9 +116,20 @@ function originalOf(error: unknown): unknown {
     : told;
 }
 
+function publicDataOf(
+  error: ExceptionBase,
+): { defined: true; data: Record<string, unknown> } | null {
+  return error.isMetadataPublic && error.metadata !== null
+    ? { defined: true, data: error.metadata }
+    : null;
+}
+
 function rethrowWithCode(error: unknown): never {
   if (error instanceof ExceptionBase && isExceptionCode(error.code)) {
-    throw new ORPCError(error.code, { cause: error });
+    throw new ORPCError<string, unknown>(error.code, {
+      ...publicDataOf(error),
+      cause: error,
+    });
   }
   throw error;
 }
