@@ -87,6 +87,7 @@ describe("server", () => {
         "skill-uses",
         "frictions",
         "insights",
+        "flow-step-starts",
         "conversations",
       ],
     });
@@ -168,6 +169,7 @@ describe("server", () => {
           "skill-uses",
           "frictions",
           "insights",
+          "flow-step-starts",
           "conversations",
         ],
       });

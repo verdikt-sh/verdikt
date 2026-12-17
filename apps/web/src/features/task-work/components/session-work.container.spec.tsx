@@ -112,6 +112,8 @@ const READY = {
 };
 
 const SHIP_AT_FIRST_STEP = {
+  runId: "run-1",
+  status: "running",
   flowName: "ship",
   steps: [
     { skill: "research", args: null, prompt: "/research", transition: "waits" },

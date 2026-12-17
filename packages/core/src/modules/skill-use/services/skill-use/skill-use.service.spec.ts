@@ -1,3 +1,4 @@
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import type { SkillCaller } from "@repo/core/modules/session/session.service";
@@ -105,18 +106,20 @@ describe("SkillUseService", () => {
     );
   }
 
-  async function written(count: number): Promise<unknown[]> {
+  async function written(
+    count: number,
+    kind: "skill use" | "flow step start" = "skill use",
+  ): Promise<unknown[]> {
     let lines: unknown[] = [];
     await vi.waitFor(async () => {
-      const read = await file.readFrom(0, 100);
+      const read = (await file.readFrom(0, 100))
+        .map(
+          (line) =>
+            JSON.parse(line.text) as { v: number; value: { kind: string } },
+        )
+        .filter(({ value }) => value.kind === kind);
       expect(read).toHaveLength(count);
-      lines = read.map((line): unknown => {
-        const { v, value } = JSON.parse(line.text) as {
-          v: number;
-          value: object;
-        };
-        return { v, ...value };
-      });
+      lines = read.map(({ v, value }): unknown => ({ v, ...value }));
     });
     return lines;
   }
@@ -143,7 +146,8 @@ describe("SkillUseService", () => {
 
     await expect(written(1)).resolves.toEqual([
       {
-        v: 1,
+        v: 2,
+        kind: "skill use",
         id: expect.stringMatching(UUID_V7),
         at: "2026-12-06T10:00:00.000Z",
         ...(await member()),
@@ -165,7 +169,9 @@ describe("SkillUseService", () => {
     await createTask("/ship the login");
 
     called({ skill: "research", caller: "flow", stepIndex: 0 });
+    const step = await bed.module.get(FlowService).stepOf(SESSION_ID, 0);
 
+    expect(step?.run).not.toBe(SESSION_ID);
     await expect(written(1)).resolves.toMatchObject([
       {
         skill: "research",
@@ -173,10 +179,40 @@ describe("SkillUseService", () => {
         caller: "flow",
         flow: "ship",
         flowLevel: "project",
-        flowRun: SESSION_ID,
+        flowRun: step?.run,
         flowStep: 0,
         flowSteps: 2,
       },
+    ]);
+  });
+
+  it("writes one flow step start line for each step a flow starts, with its flow, level, run and task, and its repo once the worktree is ready", async () => {
+    await createTask("/ship the login");
+    const flows = bed.module.get(FlowService);
+    const step = await flows.stepOf(SESSION_ID, 0);
+    await flows.next({ sessionId: SESSION_ID, fromStep: 0 });
+
+    await expect(written(2, "flow step start")).resolves.toEqual([
+      {
+        v: 2,
+        kind: "flow step start",
+        id: expect.stringMatching(UUID_V7),
+        at: bed.clock.now().toISOString(),
+        ...(await member()),
+        flow: "ship",
+        flowLevel: "project",
+        run: step?.run,
+        task: TASK_ID,
+        step: 0,
+        steps: 2,
+        repo: null,
+      },
+      expect.objectContaining({
+        v: 2,
+        kind: "flow step start",
+        step: 1,
+        repo: "platform",
+      }),
     ]);
   });
 

@@ -274,10 +274,11 @@ export class SessionService implements OnApplicationBootstrap {
 
   public async waitsForStepStart(sessionId: string): Promise<boolean> {
     const session = await this.sessions.getById(sessionId);
-    return (
-      session?.waitsForStepStart() === true &&
-      !this.processes.isOwnerLive({ kind: "session", id: sessionId })
-    );
+    return session?.waitsForStepStart() === true && !this.isLive(sessionId);
+  }
+
+  public isLive(sessionId: string): boolean {
+    return this.processes.isOwnerLive({ kind: "session", id: sessionId });
   }
 
   public async rename(sessionId: string, title: string): Promise<void> {
@@ -342,7 +343,7 @@ export class SessionService implements OnApplicationBootstrap {
         metadata: { sessionId },
       });
     }
-    if (this.processes.isOwnerLive({ kind: "session", id: sessionId })) {
+    if (this.isLive(sessionId)) {
       throw new SessionAlreadyRunningException(
         "a claude of this session is still running",
         { metadata: { sessionId } },
@@ -447,9 +448,7 @@ export class SessionService implements OnApplicationBootstrap {
       return await this.startOf(queued.sessionId, folders);
     } catch (error) {
       if (error instanceof SessionConversationNotFoundException) {
-        await this.writer.write(queued, (session, at) =>
-          session.turn("off", at),
-        );
+        await this.writer.write(queued, (found, at) => found.turn("off", at));
       }
       throw error;
     }

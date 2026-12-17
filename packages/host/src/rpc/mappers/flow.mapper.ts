@@ -70,6 +70,8 @@ function toFlowRunStep({
 
 export function toFlowRun(run: FlowRunResponseDto): FlowRun {
   return {
+    runId: run.runId,
+    status: run.status,
     flowName: run.flowName,
     steps: run.steps.map(toFlowRunStep),
     stepIndex: run.stepIndex,
@@ -83,6 +85,8 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
     return null;
   }
   return {
+    runId: run.runId,
+    status: run.status,
     flowName: run.flowName,
     steps: run.steps.map(toFlowRunStep),
     stepIndex: run.stepIndex,

@@ -50,6 +50,7 @@ export type {
   SessionKey,
 } from "@repo/core/modules/server/domain/server/server.types";
 import type { loadMachineSchema } from "@repo/server-contract/load.contract";
+import type { SharedFlowStepStart } from "@repo/server-contract/shared-flow-step-start";
 import type { z } from "zod";
 
 export const SERVER_API_PORT = Symbol("SERVER_API_PORT");
@@ -292,6 +293,22 @@ export interface ServerLoadPort {
   share(session: SessionKey, shares: boolean): Promise<ServerAnswer<null>>;
 }
 
+export type SkillUsesAnswer = ServerAnswer<
+  AppendedSkillUses,
+  AppendSkillUsesRefusal
+>;
+
+export interface ServerSkillUsesPort {
+  append(
+    session: SessionKey,
+    uses: readonly SharedSkillUse[],
+  ): Promise<SkillUsesAnswer>;
+  appendFlowStepStarts(
+    session: SessionKey,
+    starts: readonly SharedFlowStepStart[],
+  ): Promise<SkillUsesAnswer>;
+}
+
 export interface ServerInsightsPort {
   filters(
     session: SessionKey,
@@ -338,6 +355,7 @@ export interface ServerInsightsPort {
 export interface ServerApiPort {
   readonly insights: ServerInsightsPort;
   readonly load: ServerLoadPort;
+  readonly skillUses: ServerSkillUsesPort;
   compatibility(origin: string): Promise<ServerAnswer<ServerCompatibility>>;
   signIn(
     origin: string,
@@ -409,11 +427,6 @@ export interface ServerApiPort {
     session: SessionKey,
     chunk: ConversationChunkUpload,
   ): Promise<ServerAnswer<null, PutConversationChunkRefusal>>;
-  appendSkillUses(
-    session: SessionKey,
-    uses: readonly SharedSkillUse[],
-  ): Promise<ServerAnswer<AppendedSkillUses, AppendSkillUsesRefusal>>;
-
   putFrictions(
     session: SessionKey,
     frictions: readonly FrictionUpload[],

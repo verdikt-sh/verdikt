@@ -14,6 +14,7 @@ import type {
   FlowProblem,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 
 const SPACES = /\s+/gu;
 
@@ -58,6 +59,8 @@ export interface StepCheck {
 
 @Injectable()
 export class FlowResolutionDomainService {
+  public constructor(private readonly ids: StepIdDomainService) {}
+
   public offered(byPlace: readonly (readonly Flow[])[]): Flow[] {
     const byName = new Map<string, Flow>();
     for (const flow of byPlace.flat()) {
@@ -182,6 +185,15 @@ export class FlowResolutionDomainService {
         return FlowProblemVO.ofStep(problem, index);
       }
     }
-    return null;
+    const clash = this.ids.clash(
+      definition.steps.map((step) =>
+        step.kind === "skill"
+          ? { id: step.id, skill: step.skill }
+          : { id: null, skill: step.type },
+      ),
+    );
+    return clash === null
+      ? null
+      : FlowProblemVO.ofStep(this.ids.clashReason(clash), clash.step);
   }
 }

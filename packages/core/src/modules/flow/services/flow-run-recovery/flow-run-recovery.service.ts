@@ -1,0 +1,99 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
+
+@Injectable()
+export class FlowRunRecoveryService {
+  private readonly logger: LoggerPort;
+
+  public constructor(
+    @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
+    private readonly sessions: SessionService,
+    private readonly clock: ClockService,
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "flow" });
+  }
+
+  public async unfinished(): Promise<string[]> {
+    try {
+      return (await this.runs.unfinished()).map(({ id }) => id);
+    } catch (error) {
+      this.logger.error("the unfinished runs stay as the app left them", {
+        err: error,
+      });
+      return [];
+    }
+  }
+
+  public async recovered(runId: string): Promise<string | null> {
+    const run = await this.stored(runId);
+    if (run === null) {
+      return null;
+    }
+    try {
+      await this.repaired(run);
+    } catch (error) {
+      this.logger.error(
+        "the steps handed over to no session stay handed over",
+        { runId: run.id, err: error },
+      );
+    }
+    try {
+      return await this.interrupted(run);
+    } catch (error) {
+      this.logger.error("the runs whose claude is gone stay running", {
+        runId: run.id,
+        err: error,
+      });
+      return null;
+    }
+  }
+
+  private async stored(runId: string): Promise<FlowRunAggregate | null> {
+    try {
+      return await this.runs.getById(runId);
+    } catch (error) {
+      this.logger.error("an unfinished run stays as the app left it", {
+        runId,
+        err: error,
+      });
+      return null;
+    }
+  }
+
+  private async repaired(run: FlowRunAggregate): Promise<void> {
+    const current = run.currentStep();
+    if (
+      current !== null &&
+      current.seq > 0 &&
+      (current.sessionId === null ||
+        (await this.sessions.titleOf(current.sessionId)) === null)
+    ) {
+      if (run.takeBack(current.seq, this.clock.now())) {
+        await this.runs.save(run);
+      }
+    }
+  }
+
+  private async interrupted(run: FlowRunAggregate): Promise<string | null> {
+    const sessionId = run.currentStep()?.sessionId ?? null;
+    if (
+      sessionId === null ||
+      run.status !== "running" ||
+      this.sessions.isLive(sessionId) ||
+      !run.interrupt(this.clock.now())
+    ) {
+      return null;
+    }
+    await this.runs.save(run);
+    return sessionId;
+  }
+}

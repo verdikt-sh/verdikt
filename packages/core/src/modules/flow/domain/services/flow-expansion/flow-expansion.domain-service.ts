@@ -10,6 +10,7 @@ import type {
   SnapshotStep,
   StepStart,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import type { SessionPermissionMode } from "@repo/core/modules/session/domain/session/session.types";
 
 const FLOW_TOKEN = /^\/(?<name>\S+)(?:\s+(?<argument>[\s\S]*))?$/u;
@@ -25,11 +26,13 @@ export interface FlowExpansionInput {
 
 @Injectable()
 export class FlowExpansionDomainService {
+  public constructor(private readonly ids: StepIdDomainService) {}
+
   public expanded({
     prompt,
     flows,
     choices,
-  }: FlowExpansionInput): FlowLaunch | null {
+  }: FlowExpansionInput): Omit<FlowLaunch, "source"> | null {
     const groups = FLOW_TOKEN.exec(prompt.trim())?.groups ?? null;
     const name = groups?.name ?? null;
     const flow = flows.find((candidate) => candidate.ref.name === name) ?? null;
@@ -88,19 +91,19 @@ export class FlowExpansionDomainService {
     definition: FlowDefinition,
     choices: FlowChoices,
   ): SnapshotStep[] {
-    return definition.steps.flatMap((step) =>
-      step.kind === "skill"
-        ? [
-            {
-              skill: step.skill,
-              args: step.args,
-              transition: step.transition,
-              model: step.model ?? definition.model ?? choices.model,
-              effort: step.effort ?? definition.effort ?? choices.effort,
-            },
-          ]
-        : [],
+    const skills = definition.steps.flatMap((step) =>
+      step.kind === "skill" ? [step] : [],
     );
+    const ids = this.ids.idsOf(skills);
+    return skills.map((step, index) => ({
+      kind: "skill",
+      id: ids[index] ?? step.skill,
+      skill: step.skill,
+      args: step.args,
+      transition: step.transition,
+      model: step.model ?? definition.model ?? choices.model,
+      effort: step.effort ?? definition.effort ?? choices.effort,
+    }));
   }
 
   private permissionOf(

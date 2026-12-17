@@ -30,6 +30,7 @@ steps:
     model: opus # a step's own model or effort wins over the flow's
 
   - skill: implement
+    id: build # names the step; without it, the step is named after its skill
     then: goes-on # goes on by itself once the step is done
     effort: high # low, medium, high, xhigh or max
 
@@ -47,6 +48,10 @@ A step starts with `/<skill>` followed by its text:
 - with `args`, that text instead. Each `$ARGUMENTS` in it is replaced by the text of the flow, so `args: focus on $ARGUMENTS` started with `/ship add rate limiting` gives `/code-review focus on add rate limiting`. When the flow was started with no text, each `$ARGUMENTS` is dropped with the spaces around it.
 
 `args` holds at least one character besides spaces; a flow whose `args` is empty or not text stays listed with its problem. The flow strip shows the next step's skill and the start of its `args`, and the whole prompt on hover; the flow's page in the Flows tab shows each step's `args` under its skill.
+
+## Step ids
+
+Each step has an id, which names it within its flow and in the record of each run. Write it with `id:`, for instance `id: build`; an id holds at least one character, no space, and does not start with `__`. A step without `id:` takes its skill as its id, or, when another step already has that id, the skill followed by `-2`, `-3` and on until the id is free, the ids written in the file being taken first: two `implement` steps without `id:` are `implement` and `implement-2`. Two steps with the same `id:` keep the flow listed with the problem `Step 3 has the id "build" of step 1.`, and it cannot start. The ids are fixed when the flow starts, with the rest of its settings.
 
 A file that is not valid YAML, or holds a key the format does not have (a misspelt `stpes`, say), stays listed with its problem and cannot start. Its page in the Flows tab shows the file, the line and the lines around it, with the faulty part underlined; fix the file and the flow comes back on its own.
 

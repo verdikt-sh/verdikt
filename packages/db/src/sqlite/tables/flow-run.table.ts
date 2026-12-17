@@ -1,21 +1,41 @@
 import type { TableColumns } from "@repo/db/table-columns/table-columns";
 
+export const FLOW_RUN_STATUSES = [
+  "running",
+  "suspended",
+  "waiting",
+  "failed",
+  "success",
+  "canceled",
+  "interrupted",
+] as const;
+
+export type FlowRunStatus = (typeof FLOW_RUN_STATUSES)[number];
+
 export interface FlowRunTable {
-  session_id: string;
+  id: string;
+  task_id: string;
+  flow_name: string;
   flow_ref: string;
+  flow_source: string | null;
   flow_snapshot: string;
-  step_index: number;
-  next_session_id: string | null;
+  status: FlowRunStatus;
+  started_at: Date;
+  ended_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
 
 export const FLOW_RUN_COLUMNS = {
-  session_id: { kind: "text", nullable: false, optional: false },
+  id: { kind: "text", nullable: false, optional: false },
+  task_id: { kind: "text", nullable: false, optional: false },
+  flow_name: { kind: "text", nullable: false, optional: false },
   flow_ref: { kind: "text", nullable: false, optional: false },
+  flow_source: { kind: "text", nullable: true, optional: true },
   flow_snapshot: { kind: "text", nullable: false, optional: false },
-  step_index: { kind: "number", nullable: false, optional: false },
-  next_session_id: { kind: "text", nullable: true, optional: true },
+  status: { kind: "text", nullable: false, optional: false },
+  started_at: { kind: "timestamp", nullable: false, optional: false },
+  ended_at: { kind: "timestamp", nullable: true, optional: true },
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
 } as const satisfies TableColumns<FlowRunTable>;

@@ -1,7 +1,7 @@
 import { DatabaseMigrator } from "@repo/db/migrator/database-migrator";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import Database from "better-sqlite3";
-import { Kysely, SqliteDialect } from "kysely";
+import { Kysely, SqliteDialect, sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
@@ -151,5 +151,276 @@ describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
         .where("name", "=", "currentOrganisation")
         .executeTakeFirst(),
     ).resolves.toBeUndefined();
+  });
+});
+
+const TASK = "0193f5a0-7c1e-7a00-8000-0000000000a1";
+const LATER = "2026-11-14T11:00:00.000Z";
+const LATEST = "2026-11-14T12:00:00.000Z";
+
+function session(id: string) {
+  return {
+    id,
+    task_id: TASK,
+    conversation_id: `conversation-${id}`,
+    title: id,
+    prompt: id,
+    state: "off",
+    status: "idle",
+    marked_unread: 0,
+    started: 1,
+    model: "opus",
+    effort: "high",
+    permission_mode: "own",
+    fast_mode: 0,
+    last_active_at: AT,
+    created_at: AT,
+    updated_at: AT,
+  };
+}
+
+function snapshotOf(skills: readonly string[]): string {
+  return JSON.stringify({
+    v: 2,
+    value: {
+      name: "ship",
+      argument: "add a button",
+      steps: skills.map((skill) => ({
+        skill,
+        args: null,
+        transition: "goes-on",
+        model: "opus",
+        effort: "high",
+      })),
+    },
+  });
+}
+
+interface ChainLink {
+  sessionId: string;
+  stepIndex: number;
+  nextSessionId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+describe("the SQLite migrations of flow runs (ADR-0202)", () => {
+  let db: Kysely<any>;
+
+  beforeEach(() => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  async function chainOf(
+    skills: readonly string[],
+    links: readonly ChainLink[],
+  ): Promise<void> {
+    await new DatabaseMigrator(db, migrationsBefore("0061")).migrateToLatest();
+    await db
+      .insertInto("flow_run")
+      .values(
+        links.map((link) => ({
+          session_id: link.sessionId,
+          flow_ref: JSON.stringify({
+            v: 1,
+            value: {
+              level: "project",
+              repoPath: "/code/platform",
+              name: "ship",
+            },
+          }),
+          flow_snapshot: snapshotOf(skills),
+          step_index: link.stepIndex,
+          next_session_id: link.nextSessionId,
+          created_at: link.createdAt,
+          updated_at: link.updatedAt,
+        })),
+      )
+      .execute();
+  }
+
+  async function runs() {
+    return db.selectFrom("flow_run").selectAll().execute();
+  }
+
+  async function steps() {
+    return db
+      .selectFrom("flow_run_step")
+      .selectAll()
+      .orderBy("run_id")
+      .orderBy("seq")
+      .execute();
+  }
+
+  it("copies a chain still in progress into one waiting run, its id the session of its first step, with a step per session and the repeated skill's id suffixed", async () => {
+    await chainOf(
+      ["research", "implement", "implement", "review"],
+      [
+        {
+          sessionId: "s0",
+          stepIndex: 0,
+          nextSessionId: "s1",
+          createdAt: AT,
+          updatedAt: LATER,
+        },
+        {
+          sessionId: "s1",
+          stepIndex: 1,
+          nextSessionId: "s2",
+          createdAt: LATER,
+          updatedAt: LATEST,
+        },
+        {
+          sessionId: "s2",
+          stepIndex: 2,
+          nextSessionId: null,
+          createdAt: LATEST,
+          updatedAt: LATEST,
+        },
+      ],
+    );
+    await db
+      .insertInto("session")
+      .values([session("s0"), session("s1"), session("s2")])
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(runs()).resolves.toEqual([
+      {
+        id: "s0",
+        task_id: TASK,
+        flow_name: "ship",
+        flow_ref: expect.stringContaining('"name":"ship"'),
+        flow_source: null,
+        flow_snapshot: snapshotOf([
+          "research",
+          "implement",
+          "implement",
+          "review",
+        ]),
+        status: "waiting",
+        started_at: AT,
+        ended_at: null,
+        created_at: AT,
+        updated_at: LATEST,
+      },
+    ]);
+    await expect(steps()).resolves.toEqual([
+      {
+        run_id: "s0",
+        seq: 0,
+        step_id: "research",
+        round: 0,
+        parent_seq: null,
+        session_id: "s0",
+        input_json: null,
+        output_json: null,
+        status: "success",
+        started_at: AT,
+        ended_at: LATER,
+      },
+      {
+        run_id: "s0",
+        seq: 1,
+        step_id: "implement",
+        round: 0,
+        parent_seq: null,
+        session_id: "s1",
+        input_json: null,
+        output_json: null,
+        status: "success",
+        started_at: LATER,
+        ended_at: LATEST,
+      },
+      {
+        run_id: "s0",
+        seq: 2,
+        step_id: "implement-2",
+        round: 0,
+        parent_seq: null,
+        session_id: "s2",
+        input_json: null,
+        output_json: null,
+        status: "waiting",
+        started_at: LATEST,
+        ended_at: null,
+      },
+    ]);
+  });
+
+  it("copies a chain on its last step into a run that succeeded, and gives a step the next free id when its suffixed id is another step's skill", async () => {
+    await chainOf(
+      ["implement", "implement-2", "implement"],
+      [
+        {
+          sessionId: "s0",
+          stepIndex: 0,
+          nextSessionId: "s1",
+          createdAt: AT,
+          updatedAt: AT,
+        },
+        {
+          sessionId: "s1",
+          stepIndex: 1,
+          nextSessionId: "s2",
+          createdAt: AT,
+          updatedAt: LATER,
+        },
+        {
+          sessionId: "s2",
+          stepIndex: 2,
+          nextSessionId: null,
+          createdAt: LATER,
+          updatedAt: LATEST,
+        },
+      ],
+    );
+    await db
+      .insertInto("session")
+      .values([session("s2")])
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(runs()).resolves.toMatchObject([
+      { id: "s0", task_id: TASK, status: "success", ended_at: LATEST },
+    ]);
+    await expect(steps()).resolves.toMatchObject([
+      { seq: 0, step_id: "implement", status: "success" },
+      { seq: 1, step_id: "implement-2", status: "success" },
+      { seq: 2, step_id: "implement-3", status: "success", ended_at: LATEST },
+    ]);
+  });
+
+  it("leaves out a chain no session holds any more, and drops the old table", async () => {
+    await chainOf(
+      ["research", "review"],
+      [
+        {
+          sessionId: "gone",
+          stepIndex: 0,
+          nextSessionId: null,
+          createdAt: AT,
+          updatedAt: AT,
+        },
+      ],
+    );
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(runs()).resolves.toEqual([]);
+    await expect(steps()).resolves.toEqual([]);
+    await expect(
+      sql`select name from sqlite_master where name = 'flow_run_chain'`.execute(
+        db,
+      ),
+    ).resolves.toMatchObject({ rows: [] });
   });
 });

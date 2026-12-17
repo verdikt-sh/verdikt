@@ -1,0 +1,51 @@
+import { Injectable } from "@nestjs/common";
+
+export interface StepIdSource {
+  id: string | null;
+  skill: string;
+}
+
+export interface StepIdClash {
+  step: number;
+  of: number;
+  id: string;
+}
+
+const FIRST_SUFFIX = 2;
+
+@Injectable()
+export class StepIdDomainService {
+  public idsOf(steps: readonly StepIdSource[]): string[] {
+    const taken = new Set(steps.flatMap(({ id }) => (id === null ? [] : [id])));
+    return steps.map(({ id, skill }) => {
+      if (id !== null) {
+        return id;
+      }
+      let free = skill;
+      for (let suffix = FIRST_SUFFIX; taken.has(free); suffix += 1) {
+        free = `${skill}-${String(suffix)}`;
+      }
+      taken.add(free);
+      return free;
+    });
+  }
+
+  public clash(steps: readonly StepIdSource[]): StepIdClash | null {
+    const firstOf = new Map<string, number>();
+    for (const [step, { id }] of steps.entries()) {
+      if (id === null) {
+        continue;
+      }
+      const of = firstOf.get(id);
+      if (of !== undefined) {
+        return { step, of, id };
+      }
+      firstOf.set(id, step);
+    }
+    return null;
+  }
+
+  public clashReason({ step, of, id }: StepIdClash): string {
+    return `Step ${String(step + 1)} has the id "${id}" of step ${String(of + 1)}.`;
+  }
+}

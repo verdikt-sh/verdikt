@@ -20,12 +20,12 @@ import type {
   Flow,
   FlowLevel,
   FlowRef,
+  FlowSource,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import type {
   FlowDetailResponseDto,
   FlowProblemDetailResponseDto,
-  FlowSourceResponseDto,
   FlowStepResponseDto,
 } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type {
@@ -81,17 +81,18 @@ interface FoundRead extends Found {
   base: RepoBase | null;
 }
 
-function sourceOf({
-  place,
-  flow,
-  base,
-}: FoundRead): FlowSourceResponseDto | null {
+function sourceOf({ place, flow, base }: FoundRead): FlowSource | null {
   if (place.level !== "project") {
     return null;
   }
   return base === null || flow.draft
     ? { kind: "working-tree" }
     : { kind: "base", ref: base.ref, commit: base.commit };
+}
+
+export interface LaunchableFlows {
+  flows: Flow[];
+  sources: ReadonlyMap<string, FlowSource | null>;
 }
 
 export interface WatchCatalogOptions {
@@ -220,12 +221,25 @@ export class FlowCatalogService implements IEventHandler<
   }
 
   public async offered(repoId: string): Promise<Flow[]> {
+    return (await this.launchable(repoId)).flows;
+  }
+
+  public async launchable(repoId: string): Promise<LaunchableFlows> {
     const places = await this.placesOf([await this.repos.get(repoId)]);
-    return this.resolution.offered(
-      await Promise.all(
-        places.map(async (place) => (await this.read(place)).flows),
-      ),
+    const read = await Promise.all(
+      places.map(async (place) => ({ place, ...(await this.read(place)) })),
     );
+    return {
+      flows: this.resolution.offered(read.map(({ flows }) => flows)),
+      sources: new Map(
+        read.flatMap(({ place, flows, base }) =>
+          flows.map((flow) => [
+            flowIdOf(flow.ref),
+            sourceOf({ place, flow, base }),
+          ]),
+        ),
+      ),
+    };
   }
 
   public async get(id: string): Promise<FlowDetailResponseDto | null> {

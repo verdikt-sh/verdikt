@@ -8,7 +8,10 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 import type { InMemorySkillUseFileAdapter } from "@repo/core/modules/skill-use/adapters/skill-use-file/in-memory-skill-use-file.adapter";
 import { SkillUseLineDomainService } from "@repo/core/modules/skill-use/domain/services/skill-use-line/skill-use-line.domain-service";
 import { SkillUseRecordedEvent } from "@repo/core/modules/skill-use/domain/skill-use/skill-use-recorded.event";
-import type { SkillUse } from "@repo/core/modules/skill-use/domain/skill-use/skill-use.types";
+import type {
+  SkillUse,
+  FlowStepStart,
+} from "@repo/core/modules/skill-use/domain/skill-use/skill-use.types";
 import { SkillUseUploadService } from "@repo/core/modules/skill-use/services/skill-use-upload/skill-use-upload.service";
 import { SyncOrganisationAttachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation-attached.event";
 import {
@@ -78,6 +81,32 @@ describe("SkillUseUploadService", () => {
     };
     file.write(`${new SkillUseLineDomainService().lineOf(use)}\n`);
     return use;
+  }
+
+  function recordStart(changes: Partial<FlowStepStart> = {}): FlowStepStart {
+    count += 1;
+    const start: FlowStepStart = {
+      id: `0193f5a0-7c1e-7a00-8000-${count.toString().padStart(12, "0")}`,
+      at: new Date(Date.UTC(2026, 11, 6, 9, 0, count)),
+      member: "alex",
+      org: orgId,
+      flow: "ship",
+      flowLevel: "organisation",
+      run: "0193f5a0-7c1e-7a00-8000-0000000000e1",
+      task: TASK,
+      step: 1,
+      steps: 2,
+      repo: "verdikt",
+      ...changes,
+    };
+    file.write(
+      `${new SkillUseLineDomainService().flowStepStartLineOf(start)}\n`,
+    );
+    return start;
+  }
+
+  function startsSent(): string[] {
+    return api.startBatches.flat().map((start) => start.id);
   }
 
   function sent(): string[] {
@@ -270,7 +299,7 @@ describe("SkillUseUploadService", () => {
       ...before,
       id: "0193f5a0-7c1e-7a00-8000-999999999999",
     });
-    file.write(`${newer.replace('"v":1', '"v":2')}\n`);
+    file.write(`${newer.replace('"v":2', '"v":3')}\n`);
     record();
 
     await recorded();
@@ -403,5 +432,56 @@ describe("SkillUseUploadService", () => {
     await recorded();
 
     expect(api.batches).toEqual([]);
+  });
+
+  it("sends the flow step starts beside the skill uses once the server takes them", async () => {
+    await script({ features: ["skill-uses", "flow-step-starts"] });
+    await connect();
+    const start = recordStart({ step: 0 });
+    const use = record();
+    const last = recordStart({ step: 1 });
+
+    await recorded();
+
+    expect(sent()).toEqual([use.id]);
+    expect(startsSent()).toEqual([start.id, last.id]);
+    expect(await offset()).toBe(file.text().length);
+  });
+
+  it("leaves behind, saying how many, the flow step starts of a server that does not take them, and moves past them", async () => {
+    await connect();
+    recordStart();
+    recordStart({ step: 0 });
+    const use = record();
+
+    await recorded();
+
+    expect(sent()).toEqual([use.id]);
+    expect(api.startBatches).toEqual([]);
+    expect(await offset()).toBe(file.text().length);
+    expect(bed.logger.entries).toContainEqual({
+      level: "info",
+      message:
+        "flow step starts are left behind, the server does not take them",
+      fields: expect.objectContaining({ starts: 2 }),
+    });
+  });
+
+  it("keeps the offset on flow step starts the server refuses, and sends them once the server takes them", async () => {
+    await script({ features: ["skill-uses", "flow-step-starts"] });
+    await connect();
+    const start = recordStart();
+    api.refusingStarts = true;
+
+    await recorded();
+    expect(await offset()).toBeNull();
+
+    api.refusingStarts = false;
+    const use = record();
+    await recorded();
+
+    expect(sent()).toEqual([use.id]);
+    expect(api.startBatches.at(-1)?.map(({ id }) => id)).toEqual([start.id]);
+    expect(await offset()).toBe(file.text().length);
   });
 });

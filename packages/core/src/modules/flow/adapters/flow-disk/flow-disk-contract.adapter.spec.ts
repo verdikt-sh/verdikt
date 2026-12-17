@@ -125,6 +125,7 @@ describe.each([
           steps: [
             {
               kind: "skill",
+              id: null,
               skill: "research",
               args: null,
               transition: "goes-on",
@@ -133,6 +134,7 @@ describe.each([
             },
             {
               kind: "skill",
+              id: null,
               skill: "implement",
               args: null,
               transition: "waits",
@@ -375,6 +377,66 @@ describe.each([
       expect.arrayContaining([
         ["blank", null, true, 3],
         ["listed", null, true, 3],
+      ]),
+    );
+  });
+
+  it("reads the id a step is given, trimmed", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "named",
+        text: 'steps:\n  - skill: rpi\n    id: " plan "\n  - skill: rpi\n',
+      },
+    ]);
+
+    const [file] = await disk.port.files(flows);
+
+    expect(file?.problem).toBeNull();
+    expect(
+      file?.definition?.steps.map((step) =>
+        step.kind === "skill" ? step.id : null,
+      ),
+    ).toEqual(["plan", null]);
+  });
+
+  it("reports an id that is empty, holds a space or starts with __ as a problem of its step, with its line", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      { name: "empty", text: 'steps:\n  - skill: rpi\n    id: ""\n' },
+      { name: "spaced", text: "steps:\n  - skill: rpi\n    id: the plan\n" },
+      { name: "reserved", text: "steps:\n  - skill: rpi\n    id: __plan\n" },
+    ]);
+
+    const files = await disk.port.files(flows);
+
+    expect(
+      files.map(({ name, definition, problem }) => [
+        name,
+        definition,
+        problem?.reason,
+        problem?.place?.line,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "empty",
+          null,
+          "The flow is not valid at steps.0.id: a step id is not empty.",
+          3,
+        ],
+        [
+          "spaced",
+          null,
+          "The flow is not valid at steps.0.id: a step id has no space.",
+          3,
+        ],
+        [
+          "reserved",
+          null,
+          "The flow is not valid at steps.0.id: a step id does not start with __.",
+          3,
+        ],
       ]),
     );
   });

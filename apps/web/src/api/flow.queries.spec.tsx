@@ -20,6 +20,8 @@ vi.mock("~/lib/host", async () => {
 });
 
 const RUN: FlowRun = {
+  runId: "run-1",
+  status: "running",
   flowName: "ship",
   steps: [
     { skill: "research", args: null, prompt: "/research", transition: "waits" },

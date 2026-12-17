@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus, EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
+import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -20,14 +21,18 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 type Called = SessionSkillCalledEvent["props"];
 
+type Started = FlowStepStartedEvent["props"];
+
 interface RepoOf {
   id: string;
   name: string;
 }
 
-@EventsHandler(SessionSkillCalledEvent)
+type Heard = SessionSkillCalledEvent | FlowStepStartedEvent;
+
+@EventsHandler(SessionSkillCalledEvent, FlowStepStartedEvent)
 @Injectable()
-export class SkillUseService implements IEventHandler<SessionSkillCalledEvent> {
+export class SkillUseService implements IEventHandler<Heard> {
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -45,7 +50,17 @@ export class SkillUseService implements IEventHandler<SessionSkillCalledEvent> {
     this.logger = logging.child({ context: "skill-use" });
   }
 
-  public handle(event: SessionSkillCalledEvent): void {
+  public handle(event: Heard): void {
+    if (event instanceof FlowStepStartedEvent) {
+      this.recordFlowStepStart(event.props).catch((error: unknown) => {
+        this.logger.error("a flow step start could not be written", {
+          runId: event.props.runId,
+          step: event.props.step,
+          err: error,
+        });
+      });
+      return;
+    }
     this.record(event.props).catch((error: unknown) => {
       this.logger.error("a skill use could not be written", {
         sessionId: event.props.sessionId,
@@ -90,6 +105,31 @@ export class SkillUseService implements IEventHandler<SessionSkillCalledEvent> {
       effort: called.effort,
     };
     await this.file.append(this.lines.lineOf(use));
+    this.events.publish(new SkillUseRecordedEvent());
+  }
+
+  private async recordFlowStepStart(started: Started): Promise<void> {
+    const [ownership, repo] = await Promise.all([
+      this.tasks.ownershipOf(started.taskId),
+      this.repoOf(started.taskId),
+    ]);
+    const identity =
+      ownership ?? (await this.preferences.writeIdentity(started.at, null));
+    await this.file.append(
+      this.lines.flowStepStartLineOf({
+        id: uuidV7(started.at),
+        at: started.at,
+        member: identity.owner,
+        org: identity.orgId,
+        flow: started.flow,
+        flowLevel: started.level,
+        run: started.runId,
+        task: started.taskId,
+        step: started.step,
+        steps: started.steps,
+        repo: repo?.name ?? null,
+      }),
+    );
     this.events.publish(new SkillUseRecordedEvent());
   }
 

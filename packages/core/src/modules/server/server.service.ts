@@ -15,7 +15,8 @@ import {
   type DirectoryMember,
   type DocumentContent,
   type DocumentUpload,
-  type SharedSkillUse,
+  type AppendedSkillUses,
+  type AppendSkillUsesRefusal,
   type FrictionUpload,
   type SentFrictions,
   type PokeListener,
@@ -25,11 +26,11 @@ import {
   type PushAnswer,
   type PushBatch,
   SERVER_API_PORT,
-  type ServerAnswer,
   type ServerApiPort,
   type SentConversationChunk,
   type ServerDocument,
   type ServerLoadPort,
+  type ServerSkillUsesPort,
   type SessionKey,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerOriginVO } from "@repo/core/modules/server/domain/server-origin/server-origin.vo";
@@ -38,6 +39,7 @@ import {
   keyOf,
   type OrganisationCall,
   type OriginCall,
+  type PortCall,
 } from "@repo/core/modules/server/domain/server/server-call.types";
 import {
   ServerKeychainUnavailableException,
@@ -82,14 +84,6 @@ export type {
   ServerLink,
   ServerSession,
 };
-
-interface LoadCall<Value> {
-  orgId: string;
-  send: (
-    load: ServerLoadPort,
-    session: SessionKey,
-  ) => Promise<ServerAnswer<Value>>;
-}
 
 function connectionOf(state: ConnectionState): ServerConnection {
   const { orgId, session, link, incompatibility } = state;
@@ -303,7 +297,10 @@ export class ServerService {
     });
   }
 
-  public callLoad<Value>({ orgId, send }: LoadCall<Value>): Promise<Value> {
+  public callLoad<Value>({
+    orgId,
+    send,
+  }: PortCall<ServerLoadPort, Value>): Promise<Value> {
     return this.call({
       orgId,
       send: (session) => send(this.api.load, session),
@@ -311,16 +308,17 @@ export class ServerService {
     });
   }
 
-  public appendSkillUses({
+  public callSkillUses({
     orgId,
-    uses,
-  }: {
-    orgId: string;
-    uses: readonly SharedSkillUse[];
-  }): Promise<{ stored: number; unfit: readonly string[] }> {
+    send,
+  }: PortCall<
+    ServerSkillUsesPort,
+    AppendedSkillUses,
+    AppendSkillUsesRefusal
+  >): Promise<AppendedSkillUses> {
     return this.call({
       orgId,
-      send: (session) => this.api.appendSkillUses(session, uses),
+      send: (session) => send(this.api.skillUses, session),
       refusals: APPEND_SKILL_USES_REFUSALS,
     });
   }

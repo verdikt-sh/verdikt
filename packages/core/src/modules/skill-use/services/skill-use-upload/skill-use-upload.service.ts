@@ -31,12 +31,17 @@ import { SkillUseUploadAggregate } from "@repo/core/modules/skill-use/domain/ski
 import { SkillUseRecordedEvent } from "@repo/core/modules/skill-use/domain/skill-use/skill-use-recorded.event";
 import type {
   SharedSkillUse,
-  SkillUse,
+  SharedFlowStepStart,
+  SharingScope,
+  SkillUseEntry,
 } from "@repo/core/modules/skill-use/domain/skill-use/skill-use.types";
 import { SyncOrganisationAttachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation-attached.event";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
-import { SKILL_USES_FEATURE } from "@repo/server-contract/protocol";
+import {
+  FLOW_STEP_STARTS_FEATURE,
+  SKILL_USES_FEATURE,
+} from "@repo/server-contract/protocol";
 import { SKILL_USES_LARGEST_BATCH } from "@repo/server-contract/shared-skill-use";
 
 const SERVER_WIDE = [
@@ -49,9 +54,19 @@ const SERVER_WIDE = [
 
 interface Batch {
   uses: SharedSkillUse[];
+  starts: SharedFlowStepStart[];
   end: number;
   newer: boolean;
 }
+
+type Shipment =
+  | { kind: "skill uses"; uses: readonly SharedSkillUse[] }
+  | { kind: "flow step starts"; starts: readonly SharedFlowStepStart[] };
+
+const ONE_OF: Record<Shipment["kind"], string> = {
+  "skill uses": "skill use",
+  "flow step starts": "flow step start",
+};
 
 type UploadEvent =
   | SkillUseRecordedEvent
@@ -121,7 +136,7 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
     );
     while (lines.length > 0 && this.mayUpload(orgId)) {
       const batch = await this.batchOf(lines, orgId);
-      if (batch.uses.length > 0 && !(await this.sent(orgId, batch.uses))) {
+      if (!(await this.shipped(orgId, batch))) {
         return;
       }
       upload.advance(Math.max(upload.offset, batch.end), this.clock.now());
@@ -142,33 +157,51 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
     orgId: string,
   ): Promise<Batch> {
     const taskOrgs = new Map<string, string | null>();
-    const batch: Batch = { uses: [], end: 0, newer: false };
+    const batch: Batch = { uses: [], starts: [], end: 0, newer: false };
     for (const line of lines) {
-      const use = this.readable(line);
-      if (use === "newer") {
+      const entry = this.readable(line);
+      if (entry === "newer") {
         batch.newer = true;
         return batch;
       }
       batch.end = line.end;
-      if (use === null) {
+      if (entry === null) {
         continue;
       }
-      if (!taskOrgs.has(use.task)) {
-        const ownership = await this.tasks.ownershipOf(use.task);
-        taskOrgs.set(use.task, ownership?.orgId ?? null);
+      const task =
+        entry.kind === "skill use" ? entry.use.task : entry.start.task;
+      if (!taskOrgs.has(task)) {
+        const ownership = await this.tasks.ownershipOf(task);
+        taskOrgs.set(task, ownership?.orgId ?? null);
       }
-      const taskOrgId = taskOrgs.get(use.task) ?? null;
-      const one = this.sharing.shared(use, { orgId, taskOrgId });
-      if (one !== null) {
-        batch.uses.push(one);
-      }
+      this.add(batch, {
+        entry,
+        scope: { orgId, taskOrgId: taskOrgs.get(task) ?? null },
+      });
     }
     return batch;
   }
 
-  private readable(line: SkillUseFileLine): SkillUse | null | "newer" {
+  private add(
+    batch: Batch,
+    { entry, scope }: { entry: SkillUseEntry; scope: SharingScope },
+  ): void {
+    if (entry.kind === "flow step start") {
+      const start = this.sharing.sharedFlowStepStart(entry.start, scope);
+      if (start !== null) {
+        batch.starts.push(start);
+      }
+      return;
+    }
+    const use = this.sharing.shared(entry.use, scope);
+    if (use !== null) {
+      batch.uses.push(use);
+    }
+  }
+
+  private readable(line: SkillUseFileLine): SkillUseEntry | null | "newer" {
     try {
-      return this.lines.useOf(line.text);
+      return this.lines.entryOf(line.text);
     } catch (error) {
       if (!(error instanceof VersionedJsonFromNewerVersionException)) {
         throw error;
@@ -181,30 +214,60 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
     }
   }
 
-  private async sent(
-    orgId: string,
-    uses: readonly SharedSkillUse[],
-  ): Promise<boolean> {
+  private async shipped(orgId: string, batch: Batch): Promise<boolean> {
+    const { uses, starts } = batch;
+    if (
+      uses.length > 0 &&
+      !(await this.sent(orgId, { kind: "skill uses", uses }))
+    ) {
+      return false;
+    }
+    if (starts.length === 0) {
+      return true;
+    }
+    if (!this.server.offers(orgId, FLOW_STEP_STARTS_FEATURE)) {
+      this.logger.info(
+        "flow step starts are left behind, the server does not take them",
+        { starts: starts.length },
+      );
+      return true;
+    }
+    return this.sent(orgId, { kind: "flow step starts", starts });
+  }
+
+  private async sent(orgId: string, shipment: Shipment): Promise<boolean> {
+    const { kind } = shipment;
     try {
-      const { unfit } = await this.server.appendSkillUses({ orgId, uses });
+      const { unfit } = await this.server.callSkillUses({
+        orgId,
+        send: (skillUses, session) =>
+          shipment.kind === "skill uses"
+            ? skillUses.append(session, shipment.uses)
+            : skillUses.appendFlowStepStarts(session, shipment.starts),
+      });
       for (const id of unfit) {
-        this.logger.warn("a skill use the server would refuse stays here", {
-          id,
-        });
+        this.logger.warn(
+          `a ${ONE_OF[kind]} the server would refuse stays here`,
+          {
+            id,
+          },
+        );
       }
       return true;
     } catch (error) {
       if (error instanceof ServerSkillUsesRefusedException) {
         this.logger.warn(
-          "the server refused a batch of skill uses, which waits for a server that takes it",
-          { err: error, uses: uses.length },
+          `the server refused a batch of ${kind}, which waits for a server that takes it`,
+          shipment.kind === "skill uses"
+            ? { err: error, uses: shipment.uses.length }
+            : { err: error, starts: shipment.starts.length },
         );
         return false;
       }
       if (!SERVER_WIDE.some((exception) => error instanceof exception)) {
         throw error;
       }
-      this.logger.info("skill uses wait for the server", { err: error });
+      this.logger.info(`${kind} wait for the server`, { err: error });
       return false;
     }
   }

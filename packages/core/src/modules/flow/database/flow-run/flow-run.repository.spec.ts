@@ -6,8 +6,13 @@ import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
-import { FLOW_DB } from "@repo/core/modules/flow/database/flow.tables";
+import {
+  FLOW_DB,
+  type FlowDb,
+} from "@repo/core/modules/flow/database/flow.tables";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import {
   startDatabaseUnderTest,
@@ -19,6 +24,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 @Module({
   providers: [
     CoreDatabaseModule.provideTables(FLOW_DB),
+    StepIdDomainService,
     { provide: FLOW_RUN_REPOSITORY, useClass: FlowRunRepository },
   ],
 })
@@ -27,35 +33,36 @@ class FlowRunFixtureModule {}
 const AT = new Date("2026-12-03T10:00:00.123Z");
 const LATER = new Date("2026-12-03T10:05:00.456Z");
 
+function idOf(index: number): string {
+  return `0190a3c2-7b1e-7c00-9000-${String(index).padStart(12, "0")}`;
+}
+
+function step(id: string, skill: string) {
+  return {
+    kind: "skill" as const,
+    id,
+    skill,
+    args: null,
+    transition: "waits" as const,
+    model: "opus",
+    effort: "max" as const,
+  };
+}
+
 function run(index: number, at = AT): FlowRunAggregate {
   return FlowRunAggregate.start({
-    sessionId: `0190a3c2-7b1e-7c00-9000-${String(index).padStart(12, "0")}`,
+    id: idOf(index),
+    taskId: "task-1",
+    sessionId: idOf(100 + index),
     ref: { level: "project", repoPath: "/code/a:b platform", name: "ship" },
+    source: { kind: "base", ref: "origin/main", commit: "abc123" },
     snapshot: {
       name: "ship",
       argument: "add a button",
       steps: [
-        {
-          skill: "research",
-          args: null,
-          transition: "goes-on",
-          model: "haiku",
-          effort: "high",
-        },
-        {
-          skill: "implement",
-          args: null,
-          transition: "waits",
-          model: "opus",
-          effort: "max",
-        },
-        {
-          skill: "review",
-          args: null,
-          transition: "waits",
-          model: "opus",
-          effort: "max",
-        },
+        step("research", "research"),
+        step("build", "implement"),
+        step("review", "review"),
       ],
     },
     at,
@@ -63,10 +70,11 @@ function run(index: number, at = AT): FlowRunAggregate {
 }
 
 describe.runIf(testDatabaseKind() === "sqlite")(
-  "FlowRunRepository, on SQLite only: the flow_run table exists in the host's database alone",
+  "FlowRunRepository, on SQLite only: the flow run tables exist in the host's database alone",
   () => {
     let module: TestingModule;
     let runs: FlowRunRepositoryPort;
+    let db: FlowDb;
 
     beforeEach(async () => {
       const database = await startDatabaseUnderTest("sqlite");
@@ -76,62 +84,113 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         imports: [FlowRunFixtureModule],
       }));
       runs = module.get<symbol, FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+      db = module.get<symbol, FlowDb>(FLOW_DB);
     });
 
     afterEach(async () => {
       await module.close();
     });
 
-    it("gives back a saved flow run with its flow, its snapshot and its dates", async () => {
+    async function eventsOf(runId: string) {
+      return db
+        .selectFrom("flow_event")
+        .select(["seq", "type"])
+        .where("run_id", "=", runId)
+        .orderBy("id")
+        .execute();
+    }
+
+    it("gives back a saved flow run with its source, its snapshot, its steps and its dates", async () => {
       await runs.save(run(1));
 
-      await expect(runs.getById(run(1).sessionId)).resolves.toEqual(run(1));
+      await expect(runs.getById(idOf(1))).resolves.toEqual(run(1));
     });
 
-    it("writes the session a run handed over to, with the run of that session, and gives it back", async () => {
+    it("writes the run, its steps and its events together, and finds the run by the session of any step", async () => {
       const saved = run(1);
       await runs.save(saved);
-      const nextId = run(2).sessionId;
-
-      const next = saved.signalDone(0, { sessionId: nextId, at: LATER });
-      await runs.save(next === null ? [saved] : [saved, next]);
-
-      const found = await runs.getById(saved.sessionId);
-      expect(found?.stepIndex).toBe(0);
-      expect(found?.nextSessionId).toBe(nextId);
-      expect(found?.updatedAt).toEqual(LATER);
-      const handedTo = await runs.getById(nextId);
-      expect(handedTo?.stepIndex).toBe(1);
-      expect(handedTo?.nextSessionId).toBeNull();
-      expect(handedTo).toEqual(next);
-    });
-
-    it("takes a handed-over run back", async () => {
-      const saved = run(1);
-      const next = saved.signalDone(0, {
-        sessionId: run(2).sessionId,
-        at: LATER,
-      });
-      await runs.save(next === null ? [saved] : [saved, next]);
-
-      saved.takeBack(run(2).sessionId, LATER);
+      saved.advance({ fromSeq: 0, nextSessionId: idOf(201), at: LATER });
       await runs.save(saved);
 
-      await expect(runs.getById(saved.sessionId)).resolves.toMatchObject({
-        nextSessionId: null,
+      const found = await runs.bySessionId(idOf(201));
+      expect(found?.id).toBe(idOf(1));
+      expect(found?.steps.map((each) => [each.stepId, each.status])).toEqual([
+        ["research", "success"],
+        ["build", "running"],
+      ]);
+      await expect(runs.bySessionId(idOf(101))).resolves.toMatchObject({
+        id: idOf(1),
       });
+      await expect(runs.bySessionId("no-such-session")).resolves.toBeNull();
+      await expect(eventsOf(idOf(1))).resolves.toEqual([
+        { seq: 0, type: "step-start" },
+        { seq: 0, type: "step-result" },
+        { seq: 1, type: "step-start" },
+      ]);
+      expect(saved.pendingEvents).toEqual([]);
     });
 
-    it("lists every run, the oldest first, and deletes one", async () => {
+    it("deletes a taken-back step with its start and the result of the step before", async () => {
+      const saved = run(1);
+      saved.advance({ fromSeq: 0, nextSessionId: idOf(201), at: LATER });
+      await runs.save(saved);
+
+      saved.takeBack(1, LATER);
+      await runs.save(saved);
+
+      const found = await runs.getById(idOf(1));
+      expect(found?.status).toBe("waiting");
+      expect(found?.steps.map((each) => [each.seq, each.status])).toEqual([
+        [0, "waiting"],
+      ]);
+      await expect(runs.bySessionId(idOf(201))).resolves.toBeNull();
+      await expect(eventsOf(idOf(1))).resolves.toEqual([
+        { seq: 0, type: "step-start" },
+      ]);
+    });
+
+    it("lists every run, the oldest first, and deletes one with its steps and events", async () => {
       await runs.save([run(2, LATER), run(1)]);
 
-      expect((await runs.findAll()).map((found) => found.sessionId)).toEqual([
-        run(1).sessionId,
-        run(2).sessionId,
+      expect((await runs.findAll()).map((found) => found.id)).toEqual([
+        idOf(1),
+        idOf(2),
       ]);
       await expect(runs.delete(run(1))).resolves.toBe(true);
       await expect(runs.delete(run(1))).resolves.toBe(false);
-      await expect(runs.getById(run(1).sessionId)).resolves.toBeNull();
+      await expect(runs.getById(idOf(1))).resolves.toBeNull();
+      await expect(eventsOf(idOf(1))).resolves.toEqual([]);
+    });
+
+    it("lists only the runs not over, the oldest first", async () => {
+      const over = run(3);
+      over.replyEnded({ seq: 0, marker: false, at: LATER });
+      over.advance({ fromSeq: 0, nextSessionId: idOf(301), at: LATER });
+      over.advance({ fromSeq: 1, nextSessionId: idOf(302), at: LATER });
+      over.replyEnded({ seq: 2, marker: false, at: LATER });
+      const waiting = run(2, LATER);
+      waiting.replyEnded({ seq: 0, marker: false, at: LATER });
+      await runs.save([over, waiting, run(1)]);
+
+      expect(over.status).toBe("success");
+      expect((await runs.unfinished()).map((found) => found.id)).toEqual([
+        idOf(1),
+        idOf(2),
+      ]);
+    });
+
+    it("reads back the rows the mapper writes", async () => {
+      const saved = run(3);
+      await runs.save(saved);
+
+      const found = await runs.getById(idOf(3));
+      expect(
+        found === null
+          ? null
+          : new FlowRunMapper(new StepIdDomainService()).toPersistence(found),
+      ).toEqual(
+        new FlowRunMapper(new StepIdDomainService()).toPersistence(saved),
+      );
     });
   },
 );

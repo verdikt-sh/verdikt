@@ -47,6 +47,7 @@ import {
   type RecordingServer,
   StubCipher,
 } from "@repo/core/test-utils/server-testing";
+import type { SharedFlowStepStart } from "@repo/server-contract/shared-flow-step-start";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = FAKE_ORGANISATION_ID;
@@ -97,6 +98,21 @@ function use(id: string): SharedSkillUse {
 }
 const FIRST = use("0193a0c2-7b1e-7c3a-9f00-000000000001");
 const SECOND = use("0193a0c2-7b1e-7c3a-9f00-000000000002");
+
+function appended(service: ServerService, uses: SharedSkillUse[]) {
+  return service.callSkillUses({
+    orgId: ORG,
+    send: (skillUses, session) => skillUses.append(session, uses),
+  });
+}
+
+function startsAppended(service: ServerService, starts: SharedFlowStepStart[]) {
+  return service.callSkillUses({
+    orgId: ORG,
+    send: (skillUses, session) =>
+      skillUses.appendFlowStepStarts(session, starts),
+  });
+}
 
 describe("ServerService", () => {
   let directory: string;
@@ -1324,24 +1340,20 @@ describe("ServerService", () => {
     it("says the session ended while this device holds no connection to the organisation", async () => {
       const { service } = await boot();
 
-      await expect(
-        service.appendSkillUses({ orgId: ORG, uses: [FIRST] }),
-      ).rejects.toThrow(ServerSessionEndedException);
+      await expect(appended(service, [FIRST])).rejects.toThrow(
+        ServerSessionEndedException,
+      );
     });
 
     it("says how many uses the server kept, and keeps a replayed one once", async () => {
       const { service } = await boot();
       await service.connect(CONNECT_INPUT);
 
-      await expect(
-        service.appendSkillUses({ orgId: ORG, uses: [FIRST, SECOND] }),
-      ).resolves.toEqual({
+      await expect(appended(service, [FIRST, SECOND])).resolves.toEqual({
         stored: 2,
         unfit: [],
       });
-      await expect(
-        service.appendSkillUses({ orgId: ORG, uses: [SECOND] }),
-      ).resolves.toEqual({
+      await expect(appended(service, [SECOND])).resolves.toEqual({
         stored: 0,
         unfit: [],
       });
@@ -1353,14 +1365,9 @@ describe("ServerService", () => {
       await service.connect(CONNECT_INPUT);
 
       await expect(
-        service.appendSkillUses({
-          orgId: ORG,
-          uses: [{ ...FIRST, effort: "x".repeat(33) }, SECOND],
-        }),
+        appended(service, [{ ...FIRST, effort: "x".repeat(33) }, SECOND]),
       ).resolves.toEqual({ stored: 1, unfit: [FIRST.id] });
-      await expect(
-        service.appendSkillUses({ orgId: ORG, uses: [FIRST] }),
-      ).resolves.toEqual({
+      await expect(appended(service, [FIRST])).resolves.toEqual({
         stored: 1,
         unfit: [],
       });
@@ -1369,15 +1376,15 @@ describe("ServerService", () => {
     it("says the server refused a batch it does not take, and stays reachable", async () => {
       const { service, server } = await boot();
       await service.connect(CONNECT_INPUT);
-      vi.spyOn(server, "appendSkillUses").mockResolvedValue({
+      vi.spyOn(server.skillUses, "append").mockResolvedValue({
         ok: false,
         failure: "refused",
         reason: "invalid",
       });
 
-      await expect(
-        service.appendSkillUses({ orgId: ORG, uses: [FIRST] }),
-      ).rejects.toThrow(ServerSkillUsesRefusedException);
+      await expect(appended(service, [FIRST])).rejects.toThrow(
+        ServerSkillUsesRefusedException,
+      );
       expect(await service.connection(ORG).then(linkOf)).toBe("reachable");
     });
 
@@ -1386,10 +1393,39 @@ describe("ServerService", () => {
       await service.connect(CONNECT_INPUT);
       await script({ answers: "unreachable" });
 
-      await expect(
-        service.appendSkillUses({ orgId: ORG, uses: [FIRST] }),
-      ).rejects.toThrow(ServerUnreachableException);
+      await expect(appended(service, [FIRST])).rejects.toThrow(
+        ServerUnreachableException,
+      );
       expect(await service.connection(ORG).then(linkOf)).toBe("unreachable");
+    });
+
+    it("says how many flow step starts the server kept, and refuses a batch the server does not take", async () => {
+      const { service, server } = await boot();
+      await service.connect(CONNECT_INPUT);
+      const start = {
+        id: "0193a0c2-7b1e-7c3a-9f00-000000000021",
+        at: "2026-12-06T09:40:00.000Z",
+        flow: "ship",
+        flowLevel: "project",
+        run: "0193a0c2-7b1e-7c3a-9f00-0000000000f1",
+        task: "task-1",
+        step: 1,
+        steps: 2,
+        repo: null,
+      };
+
+      await expect(startsAppended(service, [start])).resolves.toEqual({
+        stored: 1,
+        unfit: [],
+      });
+      vi.spyOn(server.skillUses, "appendFlowStepStarts").mockResolvedValue({
+        ok: false,
+        failure: "refused",
+        reason: "invalid",
+      });
+      await expect(startsAppended(service, [start])).rejects.toThrow(
+        ServerSkillUsesRefusedException,
+      );
     });
   });
 });

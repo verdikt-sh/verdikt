@@ -17,8 +17,11 @@ import {
   deleteLeavingRows,
   type RowPrune,
   sizeOfLeavingRows,
+  sizeOfStoredRows,
   type StoredSize,
 } from "~/storage/storage.service";
+
+const STORED_TABLES = ["skill_use", "flow_step_start"] as const;
 
 const COUNTED_LEVELS = ["organisation", "project"] as const;
 
@@ -150,7 +153,44 @@ export class SkillUseFiguresRepository {
     return rows.map((row) => ({ day: row.day, uses: Number(row.uses) }));
   }
 
-  public async flowUses({
+  public async flowUses(filters: FlowUseFilters): Promise<FlowUse[]> {
+    const [uses, starts] = await Promise.all([
+      this.skillUsesOfFlows(filters),
+      this.stepStarts(filters),
+    ]);
+    return [...uses, ...starts];
+  }
+
+  private async stepStarts({
+    organizationId,
+    since,
+    level,
+  }: FlowUseFilters): Promise<FlowUse[]> {
+    const rows = await this.db
+      .selectFrom("flow_step_start")
+      .selectAll()
+      .where("org_id", "=", organizationId)
+      .where("flow_level", "in", levelsOf(level))
+      .where("at", ">=", since)
+      .orderBy("at")
+      .orderBy("id")
+      .execute();
+    return rows.map((row) => ({
+      flow: row.flow,
+      level: row.flow_level,
+      run: row.run,
+      task: row.task_id,
+      memberId: row.member_id,
+      repo: row.repo,
+      step: row.step,
+      steps: row.steps,
+      highestStep: row.step,
+      at: row.at,
+      kind: "flow step start",
+    }));
+  }
+
+  private async skillUsesOfFlows({
     organizationId,
     since,
     level,
@@ -223,33 +263,34 @@ export class SkillUseFiguresRepository {
             steps: row.flow_steps,
             highestStep: row.highest_step ?? row.flow_step,
             at: row.at,
+            kind: "skill use" as const,
           },
     );
   }
 
-  public async stored(organizationId: string): Promise<StoredSize> {
-    const { bytes, count } = await this.db
-      .selectFrom("skill_use")
-      .select((eb) => [
-        sql<string | null>`sum(pg_column_size(skill_use.*))`.as("bytes"),
-        eb.fn.countAll<string>().as("count"),
-      ])
-      .where("org_id", "=", organizationId)
-      .executeTakeFirstOrThrow();
-    return { bytes: Number(bytes), count: Number(count) };
+  public stored(organizationId: string): Promise<StoredSize> {
+    return sizeOfStoredRows(this.db, this.storedRows(organizationId));
   }
 
   public leaving(organizationId: string, prune: RowPrune): Promise<StoredSize> {
     return sizeOfLeavingRows(this.db, {
-      rows: { table: "skill_use", date: "at", organizationId },
+      rows: this.storedRows(organizationId),
       ...prune,
     });
   }
 
   public deleteLeaving(organizationId: string, prune: RowPrune): Promise<void> {
     return deleteLeavingRows(this.db, {
-      rows: { table: "skill_use", date: "at", organizationId },
+      rows: this.storedRows(organizationId),
       ...prune,
     });
+  }
+
+  private storedRows(organizationId: string): {
+    table: typeof STORED_TABLES;
+    date: "at";
+    organizationId: string;
+  } {
+    return { table: STORED_TABLES, date: "at", organizationId };
   }
 }

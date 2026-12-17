@@ -59,6 +59,9 @@ import * as addLoadUploadSentGroup from "@repo/db/sqlite/migrations/0057-add-loa
 import * as createFrictionUpload from "@repo/db/sqlite/migrations/0058-create-friction-upload";
 import * as pullEveryDocumentKind from "@repo/db/sqlite/migrations/0059-pull-every-document-kind";
 import * as createNotifiedStorageAlert from "@repo/db/sqlite/migrations/0060-create-notified-storage-alert";
+import * as createFlowRunRecords from "@repo/db/sqlite/migrations/0061-create-flow-run-records";
+import * as copyFlowRunChains from "@repo/db/sqlite/migrations/0062-copy-flow-run-chains";
+import * as dropFlowRunChain from "@repo/db/sqlite/migrations/0063-drop-flow-run-chain";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -122,4 +125,7 @@ export const sqliteMigrations: Migrations = {
   "0058-create-friction-upload": createFrictionUpload,
   "0059-pull-every-document-kind": pullEveryDocumentKind,
   "0060-create-notified-storage-alert": createNotifiedStorageAlert,
+  "0061-create-flow-run-records": createFlowRunRecords,
+  "0062-copy-flow-run-chains": copyFlowRunChains,
+  "0063-drop-flow-run-chain": dropFlowRunChain,
 };

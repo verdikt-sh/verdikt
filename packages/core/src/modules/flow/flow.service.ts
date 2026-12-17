@@ -8,29 +8,31 @@ import {
 import { EventBus } from "@nestjs/cqrs";
 import { leftOf } from "@repo/core/libs/async/versioned-stream";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-changed.event";
-import {
-  FlowRunAggregate,
-  type HandOverInput,
-} from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
 import type {
   Flow,
   FlowChoices,
   FlowLaunch,
   FlowLevel,
+  RunStatus,
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
 import {
   FlowCatalogService,
+  flowIdOf,
   type WatchCatalogOptions,
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -44,6 +46,7 @@ export type {
   FlowChoices,
   FlowLaunch,
   FlowLevel,
+  RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 
 export interface FlowRunStepView {
@@ -54,6 +57,8 @@ export interface FlowRunStepView {
 }
 
 export interface FlowRunView {
+  runId: string;
+  status: RunStatus;
   flowName: string;
   steps: FlowRunStepView[];
   stepIndex: number;
@@ -87,6 +92,18 @@ export interface ReplyEndedInput {
   stepIndex: number | null;
 }
 
+interface HandOverInput {
+  run: FlowRunAggregate;
+  from: string;
+  seq: number;
+}
+
+interface ReplyEndedNowInput {
+  sessionId: string;
+  emittedFor: number;
+  marker: boolean;
+}
+
 export interface FlowRunChange {
   sessionId: string;
   stepStartWaiting: boolean;
@@ -111,23 +128,20 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly clock: ClockService,
     private readonly events: EventBus,
     private readonly catalog: FlowCatalogService,
+    private readonly recovery: FlowRunRecoveryService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
   }
 
   public async onApplicationBootstrap(): Promise<void> {
-    try {
-      for (const run of await this.runs.findAll()) {
-        await this.repaired(run);
-      }
-    } catch (error) {
-      this.logger.error(
-        "the steps handed over to no session stay handed over",
-        {
-          err: error,
-        },
+    for (const runId of await this.recovery.unfinished()) {
+      const changed = await this.queued(runId, () =>
+        this.recovery.recovered(runId),
       );
+      if (changed !== null) {
+        this.changed(changed);
+      }
     }
   }
 
@@ -149,27 +163,34 @@ export class FlowService implements OnApplicationBootstrap {
     if (!prompt.trimStart().startsWith("/")) {
       return null;
     }
-    return this.expansion.expanded({
-      prompt,
-      flows: await this.list(repoId),
-      choices,
-    });
+    const { flows, sources } = await this.catalog.launchable(repoId);
+    const launch = this.expansion.expanded({ prompt, flows, choices });
+    return launch === null
+      ? null
+      : { ...launch, source: sources.get(flowIdOf(launch.ref)) ?? null };
   }
 
   public async createSession(
     session: NewSession,
     launch: FlowLaunch,
   ): Promise<SessionView> {
-    if ((await this.runs.getById(session.id)) !== null) {
-      throw new ArgumentInvalidException("a flow run already has this id", {
-        metadata: { sessionId: session.id },
-      });
+    if ((await this.runs.bySessionId(session.id)) !== null) {
+      throw new ArgumentInvalidException(
+        "a flow run already has this session",
+        {
+          metadata: { sessionId: session.id },
+        },
+      );
     }
+    const at = this.clock.now();
     const run = FlowRunAggregate.start({
+      id: uuidV7(at),
+      taskId: session.taskId,
       sessionId: session.id,
       ref: launch.ref,
+      source: launch.source,
       snapshot: launch.flow,
-      at: this.clock.now(),
+      at,
     });
     await this.runs.save(run);
     let created: SessionView;
@@ -192,34 +213,44 @@ export class FlowService implements OnApplicationBootstrap {
       throw error;
     }
     this.changed(session.id);
+    this.stepStarted(run, { step: 0, at });
     return created;
   }
 
   public async run(sessionId: string): Promise<FlowRunView | null> {
-    const run = await this.runs.getById(sessionId);
-    return run === null ? null : this.viewOf(run);
+    const run = await this.runs.bySessionId(sessionId);
+    return run === null ? null : this.viewOf(run, sessionId);
   }
 
   public async stepOf(
     sessionId: string,
     stepIndex: number,
   ): Promise<FlowStepOf | null> {
-    const run = await this.runs.getById(sessionId);
-    const step = run?.snapshot.steps[stepIndex] ?? null;
+    const run = await this.runs.bySessionId(sessionId);
+    const step = run?.snapshotStep(stepIndex) ?? null;
     return run === null || step === null
       ? null
       : {
           flow: run.snapshot.name,
           level: run.ref.level,
-          run: run.sessionId,
+          run: run.id,
           step: stepIndex,
           steps: run.snapshot.steps.length,
           skill: step.skill,
         };
   }
 
-  public next({ sessionId, fromStep }: NextStepInput): Promise<FlowRunView> {
-    return this.queued(sessionId, () => this.nextNow({ sessionId, fromStep }));
+  public async next({
+    sessionId,
+    fromStep,
+  }: NextStepInput): Promise<FlowRunView> {
+    const found = await this.runs.bySessionId(sessionId);
+    if (found === null) {
+      throw new ArgumentInvalidException("this session runs no flow", {
+        metadata: { sessionId },
+      });
+    }
+    return this.queued(found.id, () => this.nextNow({ sessionId, fromStep }));
   }
 
   public async replyEnded({
@@ -227,45 +258,80 @@ export class FlowService implements OnApplicationBootstrap {
     lastAssistantMessage,
     stepIndex,
   }: ReplyEndedInput): Promise<boolean> {
-    if (
-      stepIndex === null ||
-      !new StepDoneMarkerVO({ message: lastAssistantMessage }).isSignalled()
-    ) {
+    const found =
+      stepIndex === null ? null : await this.runs.bySessionId(sessionId);
+    if (found === null || stepIndex === null) {
       return false;
     }
-    return this.queued(sessionId, () =>
-      this.signalledNow(sessionId, stepIndex),
+    const marker = new StepDoneMarkerVO({
+      message: lastAssistantMessage,
+    }).isSignalled();
+    return this.queued(found.id, () =>
+      this.replyEndedNow({ sessionId, emittedFor: stepIndex, marker }),
     );
+  }
+
+  public async workStarted(
+    sessionId: string,
+    stepIndex: number | null,
+  ): Promise<boolean> {
+    const found =
+      stepIndex === null ? null : await this.runs.bySessionId(sessionId);
+    if (found === null || stepIndex === null) {
+      return false;
+    }
+    return this.queued(found.id, async () => {
+      const run = await this.runs.bySessionId(sessionId);
+      if (
+        run?.stepOf(sessionId)?.seq !== stepIndex ||
+        !run.workStarted({ seq: stepIndex, at: this.clock.now() })
+      ) {
+        return false;
+      }
+      await this.runs.save(run);
+      this.changed(sessionId);
+      return true;
+    });
   }
 
   private async nextNow({
     sessionId,
     fromStep,
   }: NextStepInput): Promise<FlowRunView> {
-    const run = await this.runs.getById(sessionId);
+    const run = await this.runs.bySessionId(sessionId);
     if (run === null) {
       throw new ArgumentInvalidException("this session runs no flow", {
         metadata: { sessionId },
       });
     }
-    const next = run.advance(fromStep, this.handOver());
-    if (next !== null) {
-      await this.started(run, next);
+    if (run.stepOf(sessionId)?.seq === fromStep) {
+      await this.handedOver({ run, from: sessionId, seq: fromStep });
     }
-    return this.viewOf(run);
+    return this.viewOf(run, sessionId);
   }
 
-  private async signalledNow(
-    sessionId: string,
-    emittedFor: number,
-  ): Promise<boolean> {
-    const run = await this.runs.getById(sessionId);
-    const next = run?.signalDone(emittedFor, this.handOver()) ?? null;
-    if (run === null || next === null) {
+  private async replyEndedNow({
+    sessionId,
+    emittedFor,
+    marker,
+  }: ReplyEndedNowInput): Promise<boolean> {
+    const run = await this.runs.bySessionId(sessionId);
+    if (run?.stepOf(sessionId)?.seq !== emittedFor) {
       return false;
     }
-    await this.started(run, next);
-    return true;
+    const goesOn = run.snapshotStep(emittedFor)?.transition === "goes-on";
+    if (
+      marker &&
+      goesOn &&
+      (await this.handedOver({ run, from: sessionId, seq: emittedFor }))
+    ) {
+      return true;
+    }
+    if (run.replyEnded({ seq: emittedFor, marker, at: this.clock.now() })) {
+      await this.runs.save(run);
+      this.changed(sessionId);
+    }
+    return false;
   }
 
   public async *watchRuns({
@@ -292,67 +358,52 @@ export class FlowService implements OnApplicationBootstrap {
     }
   }
 
-  private queued<T>(sessionId: string, work: () => Promise<T>): Promise<T> {
-    const done = (this.queues.get(sessionId) ?? Promise.resolve()).then(
-      work,
-      work,
-    );
+  private queued<T>(runId: string, work: () => Promise<T>): Promise<T> {
+    const done = (this.queues.get(runId) ?? Promise.resolve()).then(work, work);
     const settled = done.catch(() => null);
-    this.queues.set(sessionId, settled);
+    this.queues.set(runId, settled);
     void settled.then(() => {
-      if (this.queues.get(sessionId) === settled) {
-        this.queues.delete(sessionId);
+      if (this.queues.get(runId) === settled) {
+        this.queues.delete(runId);
       }
     });
     return done;
   }
 
-  private handOver(): HandOverInput {
-    return { sessionId: randomUUID(), at: this.clock.now() };
-  }
-
-  private async started(
-    run: FlowRunAggregate,
-    next: FlowRunAggregate,
-  ): Promise<void> {
-    await this.runs.save([run, next]);
+  private async handedOver({
+    run,
+    from,
+    seq,
+  }: HandOverInput): Promise<boolean> {
+    const sessionId = randomUUID();
+    const at = this.clock.now();
+    const next = run.advance({ fromSeq: seq, nextSessionId: sessionId, at });
+    if (next === null) {
+      return false;
+    }
+    await this.runs.save(run);
     try {
-      await this.sessions.startStep(run.sessionId, {
-        sessionId: next.sessionId,
-        step: this.expansion.stepStart(next.snapshot, next.stepIndex),
+      await this.sessions.startStep(from, {
+        sessionId,
+        step: this.expansion.stepStart(run.snapshot, next.seq),
       });
     } catch (error) {
-      await this.takenBack(run, next.sessionId).catch((removal: unknown) => {
-        this.logger.error(
-          "the run of a step session not created stays recorded",
-          {
-            sessionId: next.sessionId,
-            err: removal,
-          },
-        );
+      await this.takenBack(run, next.seq).catch((removal: unknown) => {
+        this.logger.error("the step of a session not created stays recorded", {
+          sessionId,
+          err: removal,
+        });
       });
       throw error;
     }
-    this.changed(run.sessionId);
-    this.changed(next.sessionId);
+    this.changed(from);
+    this.changed(sessionId);
+    this.stepStarted(run, { step: next.seq, at });
+    return true;
   }
 
-  private async repaired(run: FlowRunAggregate): Promise<void> {
-    const nextId = run.nextSessionId;
-    if (nextId !== null && (await this.sessions.titleOf(nextId)) === null) {
-      await this.takenBack(run, nextId);
-    }
-  }
-
-  private async takenBack(
-    run: FlowRunAggregate,
-    nextSessionId: string,
-  ): Promise<void> {
-    const next = await this.runs.getById(nextSessionId);
-    if (next !== null) {
-      await this.runs.delete(next);
-    }
-    if (run.takeBack(nextSessionId, this.clock.now())) {
+  private async takenBack(run: FlowRunAggregate, seq: number): Promise<void> {
+    if (run.takeBack(seq, this.clock.now())) {
       await this.runs.save(run);
     }
   }
@@ -366,8 +417,28 @@ export class FlowService implements OnApplicationBootstrap {
     woken.resolve();
   }
 
-  private viewOf(run: FlowRunAggregate): FlowRunView {
+  private stepStarted(
+    run: FlowRunAggregate,
+    { step, at }: { step: number; at: Date },
+  ): void {
+    this.events.publish(
+      new FlowStepStartedEvent({
+        runId: run.id,
+        taskId: run.taskId,
+        flow: run.snapshot.name,
+        level: run.ref.level,
+        step,
+        steps: run.snapshot.steps.length,
+        at,
+      }),
+    );
+  }
+
+  private viewOf(run: FlowRunAggregate, sessionId: string): FlowRunView {
+    const seq = run.stepOf(sessionId)?.seq ?? 0;
     return {
+      runId: run.id,
+      status: run.status,
       flowName: run.snapshot.name,
       steps: run.snapshot.steps.map(({ skill, args, transition }, index) => ({
         skill,
@@ -375,9 +446,9 @@ export class FlowService implements OnApplicationBootstrap {
         prompt: this.expansion.stepStart(run.snapshot, index).prompt,
         transition,
       })),
-      stepIndex: run.stepIndex,
-      done: run.isDone(),
-      nextSessionId: run.nextSessionId,
+      stepIndex: seq,
+      done: run.isOnLastStep(seq),
+      nextSessionId: run.stepAt(seq + 1)?.sessionId ?? null,
     };
   }
 }

@@ -1,12 +1,18 @@
+import type { Unidentified } from "@repo/core/modules/server/adapters/server-api/fake-server-api.constants";
 import { memberIdOf } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type { Granted } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
 import type {
-  AppendedSkillUses,
   AppendSkillUsesRefusal,
-  ServerAnswer,
+  ServerSkillUsesPort,
+  SessionKey,
   SharedSkillUse,
+  SkillUsesAnswer,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
-import { skillUsesByFit } from "@repo/core/modules/server/adapters/server-api/server-skill-use.mapper";
+import {
+  flowStepStartsByFit,
+  skillUsesByFit,
+} from "@repo/core/modules/server/adapters/server-api/server-skill-use.mapper";
+import type { SharedFlowStepStart } from "@repo/server-contract/shared-flow-step-start";
 import {
   isPersonalSkillUse,
   type SharedSkillUse as ContractSkillUse,
@@ -24,15 +30,27 @@ function takes(use: ContractSkillUse): boolean {
   );
 }
 
-export class FakeSkillUseShelf {
+export class FakeSkillUseShelf implements ServerSkillUsesPort {
   private readonly kept = new Map<string, ShelvedSkillUse>();
+  private readonly stepStarts = new Set<string>();
 
-  public answer(
-    { script, account }: Granted,
+  public constructor(
+    private readonly member: (
+      session: SessionKey,
+    ) => Promise<Granted | Unidentified>,
+  ) {}
+
+  public async append(
+    session: SessionKey,
     uses: readonly SharedSkillUse[],
-  ): ServerAnswer<AppendedSkillUses, AppendSkillUsesRefusal> {
+  ): Promise<SkillUsesAnswer> {
+    const granted = await this.member(session);
+    if ("failure" in granted) {
+      return granted;
+    }
+    const { script, account } = granted;
     const { fit, unfit } = skillUsesByFit(uses);
-    const stored = this.append(
+    const stored = this.keep(
       { orgId: script.organisationId, memberId: memberIdOf(account.email) },
       fit,
     );
@@ -41,7 +59,28 @@ export class FakeSkillUseShelf {
       : { ok: true, value: { stored, unfit } };
   }
 
-  private append(
+  public async appendFlowStepStarts(
+    session: SessionKey,
+    starts: readonly SharedFlowStepStart[],
+  ): Promise<SkillUsesAnswer> {
+    const granted = await this.member(session);
+    if ("failure" in granted) {
+      return granted;
+    }
+    const { script } = granted;
+    const { fit, unfit } = flowStepStartsByFit(starts);
+    let stored = 0;
+    for (const start of fit) {
+      const key = `${script.organisationId ?? ""}/${start.id}`;
+      if (!this.stepStarts.has(key)) {
+        this.stepStarts.add(key);
+        stored += 1;
+      }
+    }
+    return { ok: true, value: { stored, unfit } };
+  }
+
+  private keep(
     { orgId, memberId }: { orgId: string | null; memberId: string },
     uses: readonly ContractSkillUse[],
   ): number | AppendSkillUsesRefusal {

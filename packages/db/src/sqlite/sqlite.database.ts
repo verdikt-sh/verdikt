@@ -33,6 +33,14 @@ import {
   type DocumentOutboxTargetTable,
 } from "@repo/db/sqlite/tables/document-outbox.table";
 import {
+  FLOW_EVENT_COLUMNS,
+  type FlowEventTable,
+} from "@repo/db/sqlite/tables/flow-event.table";
+import {
+  FLOW_RUN_STEP_COLUMNS,
+  type FlowRunStepTable,
+} from "@repo/db/sqlite/tables/flow-run-step.table";
+import {
   FLOW_RUN_COLUMNS,
   type FlowRunTable,
 } from "@repo/db/sqlite/tables/flow-run.table";
@@ -196,6 +204,8 @@ export interface HostTables {
   notified_comment_cursor: NotifiedCommentCursorTable;
   task_panel: TaskPanelTable;
   flow_run: FlowRunTable;
+  flow_run_step: FlowRunStepTable;
+  flow_event: FlowEventTable;
   load_minute: LoadMinuteTable;
   load_hour: LoadHourTable;
   load_annotation: LoadAnnotationTable;
@@ -242,6 +252,8 @@ export const SQLITE_COLUMNS = {
   notified_comment_cursor: NOTIFIED_COMMENT_CURSOR_COLUMNS,
   task_panel: TASK_PANEL_COLUMNS,
   flow_run: FLOW_RUN_COLUMNS,
+  flow_run_step: FLOW_RUN_STEP_COLUMNS,
+  flow_event: FLOW_EVENT_COLUMNS,
   load_minute: LOAD_MINUTE_COLUMNS,
   load_hour: LOAD_HOUR_COLUMNS,
   load_annotation: LOAD_ANNOTATION_COLUMNS,
