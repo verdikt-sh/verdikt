@@ -3,9 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { TestingModule } from "@nestjs/testing";
-import { FAKE_ORGANISATION_ID } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
+import {
+  FAKE_ORGANISATION_ID,
+  memberIdOf,
+} from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/member-directory/member-directory-changed.event";
+import { MemberDirectoryService } from "@repo/core/modules/server/services/member-directory/member-directory.service";
 import { MemberService } from "@repo/core/modules/server/services/member/member.service";
 import {
   type BootedServer,
@@ -96,6 +100,36 @@ describe("MemberDirectoryService, through ServerService", () => {
     asked.mockClear();
     return booted;
   }
+
+  it("keeps the email of the member who signed in, and finds it again without a session", async () => {
+    const alex = memberIdOf(CONNECT_INPUT.email);
+    await script({
+      members: [
+        ...ADA,
+        {
+          id: alex,
+          name: "Alex Martin",
+          email: CONNECT_INPUT.email,
+          role: "member",
+          deviceCount: 1,
+        },
+      ],
+    });
+    const { module, service } = await connected();
+    await service.disconnect(ORG);
+
+    const directories = module.get(MemberDirectoryService);
+
+    await expect(directories.memberOf(ORG, alex)).resolves.toEqual({
+      name: "Alex Martin",
+      email: CONNECT_INPUT.email,
+    });
+    await expect(directories.memberOf(ORG, "ada")).resolves.toEqual({
+      name: "Ada",
+      email: null,
+    });
+    await expect(directories.memberOf(ORG, "nobody")).resolves.toBeNull();
+  });
 
   it("knows no member in solo, and asks the server nothing", async () => {
     const { service, server } = await boot();

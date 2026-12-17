@@ -38,6 +38,7 @@ import { MemberDirectoryRepository } from "@repo/core/modules/server/database/me
 import { MEMBER_DIRECTORY_REPOSITORY } from "@repo/core/modules/server/database/member-directory/member-directory.repository.port";
 import { SERVER_DB } from "@repo/core/modules/server/database/server.tables";
 import { CompatibilityDomainService } from "@repo/core/modules/server/domain/services/compatibility/compatibility.domain-service";
+import { HolderDomainService } from "@repo/core/modules/server/domain/services/holder/holder.domain-service";
 import { ServerAnswerDomainService } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
 import { GetAccessLinkQueryHandler } from "@repo/core/modules/server/queries/get-access-link/get-access-link.query-handler";
 import { GetServerQueryHandler } from "@repo/core/modules/server/queries/get-server/get-server.query-handler";
@@ -50,6 +51,7 @@ import { MemberService } from "@repo/core/modules/server/services/member/member.
 import { ServerCallsService } from "@repo/core/modules/server/services/server-calls/server-calls.service";
 import { ServerConnectionsService } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
+import { SessionAdoptionService } from "@repo/core/modules/server/services/session-adoption/session-adoption.service";
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
 
 export interface ServerModuleOptions {
@@ -116,12 +118,14 @@ export class CoreServerModule {
         },
         MemberDirectoryService,
         CompatibilityDomainService,
+        HolderDomainService,
         ServerAnswerDomainService,
         ServerService,
         ServerFeaturesService,
         ServerConnectionsService,
         ServerCallsService,
         SessionSecretService,
+        SessionAdoptionService,
         GetServerQueryHandler,
         ListDevicesQueryHandler,
         ConnectServerCommandHandler,

@@ -30,6 +30,7 @@ const buttonVariants = cva(
           "bg-destructive/10 text-destructive-ink hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
         "inline-link": "text-foreground underline-offset-2 hover:underline",
+        "sentence-link": "text-foreground underline underline-offset-2",
         "brand-link": "text-brand underline-offset-2 hover:underline",
         "info-link": "text-info underline-offset-2 hover:underline",
         "banner-dismiss":

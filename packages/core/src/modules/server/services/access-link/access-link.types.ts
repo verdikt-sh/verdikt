@@ -9,6 +9,7 @@ export interface AccessLink {
   state: AccessLinkState;
   organisation: string | null;
   host: string;
+  origin: string | null;
   invitedBy: string | null;
   email: string | null;
 }

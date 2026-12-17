@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
@@ -12,7 +12,7 @@ export type ConnectValues = { server: string; email: string; password: string };
 
 export type ConnectError = {
   field: "server" | "email" | "password" | "credentials" | "form";
-  text: string;
+  text: ReactNode;
   offline: boolean;
 };
 

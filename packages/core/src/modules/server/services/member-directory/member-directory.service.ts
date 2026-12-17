@@ -13,7 +13,11 @@ import {
 } from "@repo/core/modules/server/database/member-directory/member-directory.repository.port";
 import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/member-directory/member-directory-changed.event";
 import { MemberDirectoryAggregate } from "@repo/core/modules/server/domain/member-directory/member-directory.aggregate";
-import type { NamedMember } from "@repo/core/modules/server/domain/member-directory/member-directory.types";
+import type {
+  KnownMember,
+  NamedMember,
+  SessionMember,
+} from "@repo/core/modules/server/domain/member-directory/member-directory.types";
 import type {
   ServerMembership,
   ServerSession,
@@ -22,6 +26,7 @@ import type {
 export interface DirectoryAccess {
   orgId: string;
   key: SessionKey;
+  self: SessionMember | null;
 }
 
 type Refresh = "failed" | "same" | "changed";
@@ -56,6 +61,13 @@ export class MemberDirectoryService {
     return membership === null
       ? []
       : (await this.load(membership.organisationId)).members;
+  }
+
+  public async memberOf(
+    orgId: string,
+    memberId: string,
+  ): Promise<KnownMember | null> {
+    return (await this.load(orgId)).memberOf(memberId);
   }
 
   public async refreshFor(
@@ -101,8 +113,12 @@ export class MemberDirectoryService {
     if (session === null || orgId === null || !compatible) {
       return null;
     }
-    const { origin, token } = session;
-    return { orgId, key: { origin, token } };
+    const { origin, token, memberId, email } = session;
+    return {
+      orgId,
+      key: { origin, token },
+      self: memberId === null ? null : { id: memberId, email },
+    };
   }
 
   public async learn(
@@ -145,6 +161,7 @@ export class MemberDirectoryService {
   private async fetchAndSave({
     orgId,
     key,
+    self,
   }: DirectoryAccess): Promise<Refresh> {
     try {
       const answer = await this.api.listMemberDirectory(key);
@@ -156,6 +173,9 @@ export class MemberDirectoryService {
       }
       const directory = await this.load(orgId);
       const changed = directory.refreshed(answer.value, this.clock.now());
+      if (self !== null) {
+        directory.rememberEmail(self);
+      }
       await this.directories.save(directory);
       this.#refreshed.add(orgId);
       if (changed) {

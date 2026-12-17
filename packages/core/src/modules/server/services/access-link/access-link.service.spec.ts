@@ -22,6 +22,7 @@ import {
   ServerEmailRequiredException,
   ServerEmailTakenException,
   ServerKeychainUnavailableException,
+  ServerOtherMemberException,
   ServerSignInFailedException,
   ServerTooManyAttemptsException,
   ServerUnreachableException,
@@ -202,6 +203,7 @@ describe("AccessLinkService", () => {
       state: "valid",
       organisation: "Northwind",
       host: "verdikt.northwind.dev",
+      origin: SERVER,
       invitedBy: "Léa Moreau",
       email: null,
     };
@@ -252,6 +254,7 @@ describe("AccessLinkService", () => {
       state: "unknown",
       organisation: null,
       host: "ftp://elsewhere",
+      origin: null,
       invitedBy: null,
       email: null,
     });
@@ -552,7 +555,7 @@ describe("AccessLinkService", () => {
     ).rejects.toThrow(ServerSignInFailedException);
   });
 
-  it("replaces the session of this device when a link is accepted while connected", async () => {
+  it("refuses a link that signs another member in while this device is connected, and keeps the session", async () => {
     await server.connect({
       server: SERVER,
       email: "alex@northwind.dev",
@@ -560,14 +563,31 @@ describe("AccessLinkService", () => {
     });
     open("invitation");
 
-    await links.accept({
-      email: "sam@northwind.dev",
-      password: PASSWORD,
-      name: null,
-    });
+    await expect(
+      links.accept({
+        email: "sam@northwind.dev",
+        password: PASSWORD,
+        name: null,
+      }),
+    ).rejects.toThrow(ServerOtherMemberException);
 
     await expect(sessionNow(server)).resolves.toMatchObject({
-      email: "sam@northwind.dev",
+      email: "alex@northwind.dev",
+    });
+  });
+
+  it("signs the same member in again through a reset link while connected", async () => {
+    await server.connect({
+      server: SERVER,
+      email: "alex@northwind.dev",
+      password: "correct-horse",
+    });
+    open("reset", "reset");
+
+    await links.accept({ email: null, password: PASSWORD, name: null });
+
+    await expect(sessionNow(server)).resolves.toMatchObject({
+      email: "alex@northwind.dev",
     });
   });
 

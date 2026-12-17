@@ -145,7 +145,7 @@ export class AccessLinkService {
     const inspected: AccessLink =
       found === null
         ? this.settled(pending, "unknown")
-        : { ...found, host: pending.host };
+        : { ...found, host: pending.host, origin };
     pending.inspected = inspected;
     return inspected;
   }
@@ -220,6 +220,7 @@ export class AccessLinkService {
       state,
       organisation: pending.inspected?.organisation ?? null,
       host: pending.host,
+      origin: pending.origin,
       invitedBy: null,
       email: null,
     };

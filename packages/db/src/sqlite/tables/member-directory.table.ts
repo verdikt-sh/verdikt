@@ -6,6 +6,7 @@ export interface MemberDirectoryTable {
   name: string;
   listed: boolean;
   refreshed_at: Date;
+  email: string | null;
 }
 
 export const MEMBER_DIRECTORY_COLUMNS = {
@@ -14,4 +15,5 @@ export const MEMBER_DIRECTORY_COLUMNS = {
   name: { kind: "text", nullable: false, optional: false },
   listed: { kind: "boolean", nullable: false, optional: false },
   refreshed_at: { kind: "timestamp", nullable: false, optional: false },
+  email: { kind: "text", nullable: true, optional: true },
 } as const satisfies TableColumns<MemberDirectoryTable>;

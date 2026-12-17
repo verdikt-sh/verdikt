@@ -404,15 +404,23 @@ test("Not now leaves the link and goes back to the app", async () => {
   });
 });
 
-test("a link that arrives while connected opens its screen, and Not now keeps the session", async () => {
+test("an invitation that arrives while connected says this Mac is already in Northwind, and Back to Verdikt keeps the session", async () => {
   await withNorthwind(async (app) => {
     const page = await connectedApp(app, "light");
     await open(app, page, LINKS.open.token);
     await expect(
-      page.getByRole("heading", { name: "Join Northwind" }),
+      page.getByRole("heading", { name: "You're already in Northwind" }),
     ).toBeVisible();
+    await expect(joinScreen(page)).toContainText(EMAIL);
+    await expect(
+      page.getByRole("form", { name: "Create your password" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /Back to Verdikt/u }),
+    ).toBeFocused();
+    await expectNoAccessibilityViolations(page, { electron: true });
 
-    await page.getByRole("link", { name: "Not now" }).click();
+    await page.getByRole("button", { name: /Back to Verdikt/u }).click();
 
     await expect(newTaskHeading(page)).toBeVisible();
     await openOrganization(app, page);
