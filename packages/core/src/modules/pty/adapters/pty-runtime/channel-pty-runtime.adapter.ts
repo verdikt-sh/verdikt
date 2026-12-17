@@ -27,6 +27,8 @@ export const PTY_PROCESS_WAIT_MS = 10_000;
 
 export const PTY_PROCESS_SILENCE_MS = 6000;
 
+const PTY_WATCH_CLOCK_TOLERANCE_MS = 1000;
+
 export const PTY_PROCESS_GONE = "the pty process is gone";
 
 export interface ChannelPtyRuntimeOptions {
@@ -54,8 +56,8 @@ interface PtyProcessLink {
   pending: Map<string, PendingAnswer>;
   running: Map<string, RunningPty>;
   closed: boolean;
-  lastBeat: number;
-  silent: boolean;
+  silentSince: number;
+  warned: boolean;
   watch: NodeJS.Timeout | null;
 }
 
@@ -87,8 +89,8 @@ export class ChannelPtyRuntimeAdapter
       pending: new Map(),
       running: new Map(),
       closed: false,
-      lastBeat: Date.now(),
-      silent: false,
+      silentSince: Date.now(),
+      warned: false,
       watch: null,
     };
     onPortMessage(channel, (data) => {
@@ -237,24 +239,30 @@ export class ChannelPtyRuntimeAdapter
   }
 
   private watchBeats(link: PtyProcessLink): void {
+    const due = Date.now() + this.silenceMs;
     const watch = setTimeout(() => {
       link.watch = null;
       setImmediate(() => {
-        this.warnIfSilent(link);
+        this.warnIfSilent(link, due);
       });
     }, this.silenceMs);
     watch.unref();
     link.watch = watch;
   }
 
-  private warnIfSilent(link: PtyProcessLink): void {
-    const silentMs = Date.now() - link.lastBeat;
-    if (link.closed || silentMs < this.silenceMs) {
+  private warnIfSilent(link: PtyProcessLink, due: number): void {
+    if (link.closed || link.watch !== null) {
       return;
     }
-    link.silent = true;
+    const now = Date.now();
+    if (Math.abs(now - due) > PTY_WATCH_CLOCK_TOLERANCE_MS) {
+      link.silentSince = now;
+      this.watchBeats(link);
+      return;
+    }
+    link.warned = true;
     this.logger.warn("pty process unresponsive", {
-      silentMs,
+      silentMs: now - link.silentSince,
       running: link.running.size,
     });
   }
@@ -264,13 +272,13 @@ export class ChannelPtyRuntimeAdapter
       return;
     }
     const now = Date.now();
-    if (link.silent) {
-      link.silent = false;
+    if (link.warned) {
+      link.warned = false;
       this.logger.info("pty process responsive again", {
-        silentMs: now - link.lastBeat,
+        silentMs: now - link.silentSince,
       });
     }
-    link.lastBeat = now;
+    link.silentSince = now;
     if (link.watch !== null) {
       clearTimeout(link.watch);
     }
