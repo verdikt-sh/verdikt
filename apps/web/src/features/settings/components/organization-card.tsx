@@ -8,9 +8,9 @@ import { Card } from "~/components/ui/card";
 import { UploadingSpinner } from "~/components/uploading-spinner";
 import { SettingsRow } from "~/features/settings/components/settings-row";
 import type { OrganizationSync } from "~/features/settings/lib/organization-sync";
-import { ROLE_LABELS } from "~/features/settings/lib/role-labels";
 import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
+import { ROLE_LABELS } from "~/lib/role-labels";
 import { formatChangesWaiting } from "~/lib/sync-counts";
 import { SYNC_STATUS_LABELS } from "~/lib/sync-status-labels";
 

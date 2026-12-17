@@ -118,12 +118,13 @@ it("says no access link waits", () => {
   });
 });
 
-it("passes an access link through, with its organisation and its server's host", () => {
+it("passes an access link through, with its organisation and its server's host and origin", () => {
   const link: GetAccessLinkResponseDto["link"] = {
     kind: "invitation",
     state: "valid",
     organisation: "Northwind",
     host: "verdikt.northwind.dev",
+    origin: "https://verdikt.northwind.dev",
     invitedBy: "Léa Moreau",
     email: null,
   };
@@ -134,7 +135,10 @@ it("passes an access link through, with its organisation and its server's host",
       kind: "invitation",
       state: "valid",
       organisation: { name: "Northwind" },
-      server: { host: "verdikt.northwind.dev" },
+      server: {
+        host: "verdikt.northwind.dev",
+        origin: "https://verdikt.northwind.dev",
+      },
       invitedBy: "Léa Moreau",
       email: null,
     },
@@ -155,6 +159,7 @@ it("passes an access link the app knows no organisation of through", () => {
         state: "unknown",
         organisation: null,
         host: "elsewhere",
+        origin: null,
         invitedBy: null,
         email: null,
       },

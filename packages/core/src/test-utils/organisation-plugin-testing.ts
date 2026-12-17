@@ -34,6 +34,8 @@ export class PluginServerStub {
     );
   }
 
+  public answerHoldersWith(): void {}
+
   public shownOrganisation(): Promise<string | null> {
     return Promise.resolve(this.signedIn ? PLUGIN_ORGANISATION_ID : null);
   }

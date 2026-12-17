@@ -1,7 +1,9 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import type {
   DirectoryEntry,
+  KnownMember,
   NamedMember,
+  SessionMember,
 } from "@repo/core/modules/server/domain/member-directory/member-directory.types";
 
 export interface MemberDirectoryProps {
@@ -39,17 +41,34 @@ export class MemberDirectoryAggregate extends Entity<MemberDirectoryProps> {
   public refreshed(members: readonly NamedMember[], at: Date): boolean {
     const before = JSON.stringify(this.props.entries);
     const listed = new Map(members.map((member) => [member.id, member.name]));
+    const emails = new Map(
+      this.props.entries.map((entry) => [entry.id, entry.email]),
+    );
     const gone = this.props.entries
       .filter((entry) => !listed.has(entry.id))
-      .map((entry) => ({ id: entry.id, name: entry.name, listed: false }));
+      .map((entry) => ({ ...entry, listed: false }));
     const present = [...listed].map(([id, name]) => ({
       id,
       name,
       listed: true,
+      email: emails.get(id) ?? null,
     }));
     this.props.entries = [...present, ...gone];
     this.touch(at);
     return JSON.stringify(this.props.entries) !== before;
+  }
+
+  public rememberEmail({ id, email }: SessionMember): void {
+    this.props.entries = this.props.entries.map((entry) =>
+      entry.id === id ? { ...entry, email } : entry,
+    );
+  }
+
+  public memberOf(memberId: string): KnownMember | null {
+    const entry = this.props.entries.find(({ id }) => id === memberId);
+    return entry === undefined
+      ? null
+      : { name: entry.name, email: entry.email };
   }
 
   public knows(memberId: string): boolean {

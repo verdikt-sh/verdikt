@@ -1,7 +1,14 @@
+import { ORPCError } from "@orpc/client";
 import { EXCEPTION_CODES } from "@repo/sdk/exception-codes";
 import { expect, expectTypeOf, it } from "vitest";
 
-import { MESSAGES, type MessageCode, messageOf } from "~/lib/messages";
+import {
+  failureCodeOf,
+  MESSAGES,
+  type MessageCode,
+  messageOf,
+  otherMemberValues,
+} from "~/lib/messages";
 
 const codes = Object.keys(MESSAGES) as MessageCode[];
 
@@ -233,3 +240,89 @@ it("says an export failed, or is no longer in Downloads, the way the mockup does
     action: "Show in folder",
   });
 });
+
+const NORTHWIND_HELD = {
+  orgId: "org-northwind",
+  organisation: "Northwind",
+  name: "Alex Martin",
+  email: "alex@northwind.dev",
+};
+
+it("says who holds the organisation when another member signs in, the way the mockup does", () => {
+  expect(
+    messageOf("SERVER.OTHER_MEMBER", otherMemberValues(NORTHWIND_HELD)),
+  ).toEqual({
+    text: "This Mac holds Alex Martin's work in Northwind. Sign in as alex@northwind.dev, or {action} first.",
+    action: "remove Northwind from this Mac",
+  });
+});
+
+it("says the organisation is still connected as its member, and how to disconnect it", () => {
+  expect(
+    messageOf("OTHER_MEMBER.CONNECTED", otherMemberValues(NORTHWIND_HELD)),
+  ).toEqual({
+    text: "Northwind is connected as Alex Martin. {action}",
+    action: "Disconnect it first.",
+  });
+});
+
+it.each([
+  [
+    { name: null, email: "alex@northwind.dev" },
+    "alex@northwind.dev",
+    "alex@northwind.dev",
+  ],
+  [{ name: "Alex Martin", email: null }, "Alex Martin", "Alex Martin"],
+  [{ name: null, email: null }, "another member", "another member"],
+])("names the holder %o by what it knows of them", (known, name, email) => {
+  expect(otherMemberValues({ ...NORTHWIND_HELD, ...known })).toEqual({
+    organisation: "Northwind",
+    name,
+    email,
+  });
+});
+
+it.each([
+  [
+    "OTHER_MEMBER.JOINED",
+    "Your account is ready, but this Mac still holds Alex Martin's work in Northwind. {action}, then connect as sam@northwind.dev in Settings › Organization.",
+  ],
+  [
+    "OTHER_MEMBER.PASSWORD_SET",
+    "Your new password is set, but this Mac still holds Alex Martin's work in Northwind. {action}, then connect as sam@northwind.dev in Settings › Organization.",
+  ],
+] as const)(
+  "says with %s that the link worked but the Mac holds another member's work, the way the mockup does",
+  (code, text) => {
+    expect(
+      messageOf(code, {
+        ...otherMemberValues(NORTHWIND_HELD),
+        joining: "sam@northwind.dev",
+      }),
+    ).toEqual({ text, action: "Remove Northwind from this Mac" });
+  },
+);
+
+it.each([
+  [
+    "an unreachable server",
+    new ORPCError("SERVER.UNREACHABLE"),
+    "CONNECT.UNREACHABLE",
+  ],
+  [
+    "another member's refusal",
+    new ORPCError("SERVER.OTHER_MEMBER"),
+    "UNEXPECTED",
+  ],
+  ["an error with no code", new Error("down"), "UNEXPECTED"],
+  [
+    "a code of the host",
+    new ORPCError("SERVER.EMAIL_TAKEN"),
+    "SERVER.EMAIL_TAKEN",
+  ],
+] as const)(
+  "says a failed sign-in after %s by its own message",
+  (_, error, code) => {
+    expect(failureCodeOf(error)).toBe(code);
+  },
+);

@@ -40,6 +40,13 @@ export interface ServerMembership {
   memberId: string;
 }
 
+export interface OrganisationHolder {
+  orgId: string;
+  organisation: string;
+  name: string | null;
+  email: string | null;
+}
+
 export interface ServerSession extends ServerIdentity {
   origin: string;
   host: string;

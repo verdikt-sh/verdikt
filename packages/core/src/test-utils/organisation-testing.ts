@@ -60,24 +60,23 @@ export interface OrganisationBed extends DocumentBed {
   pushed: PushedBatch[];
   connect: () => Promise<WriteIdentity>;
   personal: () => Promise<WriteIdentity>;
+  goOffline: () => Promise<void>;
   close: () => Promise<void>;
 }
 
 export async function bootOrganisations(): Promise<OrganisationBed> {
   const directory = await mkdtemp(join(tmpdir(), "verdikt-organisations-"));
   const scriptFile = join(directory, "test-server.json");
-  await writeFile(
-    scriptFile,
-    JSON.stringify({
-      answers: "ok",
-      organisation: "Northwind",
-      organisationId: NORTHWIND_ID,
-      release: "0.1.0",
-      protocol: 1,
-      appFloor: { protocol: 1, release: "0.1.0" },
-      accounts: [{ email: EMAIL, password: "pw", role: "member" }],
-    }),
-  );
+  const script = {
+    answers: "ok",
+    organisation: "Northwind",
+    organisationId: NORTHWIND_ID,
+    release: "0.1.0",
+    protocol: 1,
+    appFloor: { protocol: 1, release: "0.1.0" },
+    accounts: [{ email: EMAIL, password: "pw", role: "member" }],
+  };
+  await writeFile(scriptFile, JSON.stringify(script));
   const bed = await bootDocuments({
     env: { VERDIKT_APP_VERSION: "0.1.0" },
     imports: [
@@ -114,6 +113,11 @@ export async function bootOrganisations(): Promise<OrganisationBed> {
       return preferences.writeIdentity(bed.clock.now(), NORTHWIND_ID);
     },
     personal: () => preferences.localIdentity(bed.clock.now()),
+    goOffline: () =>
+      writeFile(
+        scriptFile,
+        JSON.stringify({ ...script, answers: "unreachable" }),
+      ),
     close: async () => {
       await bed.module.close();
       await rm(directory, { recursive: true, force: true });

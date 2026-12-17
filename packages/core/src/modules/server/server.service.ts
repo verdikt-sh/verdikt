@@ -39,13 +39,6 @@ import {
   type OrganisationCall,
   type OriginCall,
 } from "@repo/core/modules/server/domain/server/server-call.types";
-import {
-  ServerKeychainUnavailableException,
-  ServerOriginTakenException,
-  ServerSessionEndedException,
-  ServerTooOldException,
-  ServerUnreachableException,
-} from "@repo/core/modules/server/domain/server/server.exceptions";
 import type {
   ServerConnection,
   ServerIncompatibility,
@@ -73,10 +66,15 @@ import {
   ServerConnectionsService,
 } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
+import {
+  type HolderSource,
+  SessionAdoptionService,
+} from "@repo/core/modules/server/services/session-adoption/session-adoption.service";
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
 
 export type {
   Device,
+  HolderSource,
   ServerConnection,
   ServerIncompatibility,
   ServerLink,
@@ -103,6 +101,7 @@ export class ServerService {
     @Inject(DEVICE_NAME_PORT) private readonly deviceNames: DeviceNamePort,
     @Inject(ACCOUNT_NAME_PORT) private readonly accountNames: AccountNamePort,
     private readonly kept: SessionSecretService,
+    private readonly adoption: SessionAdoptionService,
     private readonly registry: ServerConnectionsService,
     private readonly calls: ServerCallsService,
     private readonly answers: ServerAnswerDomainService,
@@ -402,59 +401,12 @@ export class ServerService {
     return this.answers.answered(await send(origin), refusals);
   }
 
-  public async adopt(key: SessionKey): Promise<{ orgId: string }> {
-    const mark = this.registry.mark();
-    const session = await this.signedIn(key);
-    const orgId = session.organisationId;
-    if (orgId === null) {
-      await this.api.signOut(key);
-      throw new ServerTooOldException(
-        "The server did not name its organisation",
-      );
-    }
-    const states = await this.registry.all();
-    if (
-      states.some((s) => s.orgId !== orgId && s.session.origin === key.origin)
-    ) {
-      await this.api.signOut(key);
-      throw new ServerOriginTakenException(
-        "The server now answers for another organisation",
-      );
-    }
-    const previous = this.registry.peek(orgId);
-    const written = await this.kept.write({
-      orgId,
-      kept: { session, incompatibility: null },
-      current: () => !this.registry.touchedSince(orgId, mark),
-      onKept: () => {
-        const state = this.registry.put({
-          orgId,
-          session,
-          incompatibility: null,
-        });
-        state.link = "reachable";
-        state.checkedInThisLaunch = Promise.resolve();
-        this.features.follow(orgId, session.origin);
-        this.calls.announceChange(orgId);
-      },
-    });
-    if (written === "dropped") {
-      this.calls.signOutLater(session, "the session dropped while it opened");
-      throw new ServerSessionEndedException(
-        "The session was dropped while it opened",
-      );
-    }
-    if (written === "unkept") {
-      await this.api.signOut(key);
-      throw new ServerKeychainUnavailableException(
-        "The keychain did not keep the session",
-      );
-    }
-    if (previous !== null && previous.session.token !== key.token) {
-      this.calls.signOutLater(previous.session, "the replaced session");
-    }
-    await this.preferences.set("currentOrganisation", orgId);
-    return { orgId };
+  public adopt(key: SessionKey): Promise<{ orgId: string }> {
+    return this.adoption.adopt(key);
+  }
+
+  public answerHoldersWith(source: HolderSource): void {
+    this.adoption.answerHoldersWith(source);
   }
 
   public async disconnect(orgId: string): Promise<void> {
@@ -475,23 +427,5 @@ export class ServerService {
     call: OrganisationCall<Value, Refusal>,
   ): Promise<Value> {
     return this.calls.call(call);
-  }
-
-  private async signedIn(key: SessionKey): Promise<ServerSession> {
-    const me = await this.api.me(key);
-    if (!me.ok) {
-      await this.api.signOut(key);
-      throw me.failure === "refused"
-        ? this.answers.tooManyAttempts()
-        : new ServerUnreachableException(
-            "The server did not say who signed in",
-          );
-    }
-    return {
-      ...me.value,
-      origin: key.origin,
-      host: ServerOriginVO.parse(key.origin).host,
-      token: key.token,
-    };
   }
 }

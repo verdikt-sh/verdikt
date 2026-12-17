@@ -40,7 +40,11 @@ import {
   type TaskList,
   terminalProgramSchema,
 } from "@repo/sdk";
-import { EXCEPTION_CODES, isExceptionCode } from "@repo/sdk/exception-codes";
+import {
+  EXCEPTION_CODES,
+  exceptionDataOf,
+  isExceptionCode,
+} from "@repo/sdk/exception-codes";
 import {
   isAcknowledgement as isPageAcknowledgement,
   MAX_INPUT_CHARS,
@@ -66,6 +70,12 @@ const TASK_IDS = [
   "0190a3c2-7b1e-7c00-8000-000000000003",
   "0190a3c2-7b1e-7c00-8000-000000000004",
 ] as const;
+
+class HeldByAnotherMemberException extends ExceptionBase {
+  public readonly code = CORE_EXCEPTION_CODES.SERVER_OTHER_MEMBER;
+
+  public override readonly isMetadataPublic = true;
+}
 
 class OffCatalogueException extends ExceptionBase {
   public readonly code = "OFF.CATALOGUE";
@@ -634,6 +644,34 @@ describe("host router over a message port", () => {
       expect(error.message).toBe(CORE_EXCEPTION_CODES.ARGUMENT_INVALID);
       expect(error.data).toBeUndefined();
       expect(frames.join("")).not.toContain("SECRET");
+    });
+
+    it("sends the metadata of an exception that says it is public, for the page to read", async () => {
+      const holder = {
+        orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
+        organisation: "Northwind",
+        name: "Alex Martin",
+        email: "alex@northwind.dev",
+      };
+      const thrown = new HeldByAnotherMemberException(SECRET, {
+        cause: new Error(SECRET),
+        metadata: holder,
+      });
+
+      const error = await failWith(thrown);
+
+      expect(error.code).toBe("SERVER.OTHER_MEMBER");
+      expect(error.data).toEqual(holder);
+      expect(exceptionDataOf(error, "SERVER.OTHER_MEMBER")).toEqual(holder);
+      expect(frames.join("")).not.toContain("SECRET");
+    });
+
+    it("reads no metadata from an exception that keeps it private", async () => {
+      const error = await failWith(
+        new ArgumentInvalidException(SECRET, { metadata: { token: SECRET } }),
+      );
+
+      expect(exceptionDataOf(error, "SERVER.OTHER_MEMBER")).toBeNull();
     });
 
     it("hands the logger the exception itself, once", async () => {

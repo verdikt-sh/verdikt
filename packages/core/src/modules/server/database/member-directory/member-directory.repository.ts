@@ -61,6 +61,7 @@ export class MemberDirectoryRepository implements MemberDirectoryRepositoryPort 
           conflict.columns(["org_id", "member_id"]).doUpdateSet((update) => ({
             name: update.ref("excluded.name"),
             listed: update.ref("excluded.listed"),
+            email: update.ref("excluded.email"),
             refreshed_at: update.ref("excluded.refreshed_at"),
           })),
         )

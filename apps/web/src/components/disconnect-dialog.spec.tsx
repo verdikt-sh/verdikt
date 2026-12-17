@@ -2,8 +2,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 
+import { DisconnectDialog } from "~/components/disconnect-dialog";
 import { Button } from "~/components/ui/button";
-import { DisconnectDialog } from "~/features/settings/components/disconnect-dialog";
 
 vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
 

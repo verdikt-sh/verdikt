@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { ROLE_LABELS } from "~/features/settings/lib/role-labels";
+import { ROLE_LABELS } from "~/lib/role-labels";
 
 type MemberRowProps = {
   member: Member;

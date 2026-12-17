@@ -1,4 +1,5 @@
-import type { ExceptionCode } from "@repo/sdk/exception-codes";
+import { exceptionCodeOf } from "@repo/sdk/electron-client";
+import type { ExceptionCode, OtherMemberData } from "@repo/sdk/exception-codes";
 
 import {
   type Message,
@@ -90,8 +91,29 @@ const DIAGNOSTICS_MESSAGES = {
   },
 } as const;
 
+type OtherMemberCode =
+  | "OTHER_MEMBER.CONNECTED"
+  | "OTHER_MEMBER.JOINED"
+  | "OTHER_MEMBER.PASSWORD_SET";
+
+const OTHER_MEMBER_MESSAGES = {
+  "OTHER_MEMBER.CONNECTED": {
+    text: "{organisation} is connected as {name}. {action}",
+    action: "Disconnect it first.",
+  },
+  "OTHER_MEMBER.JOINED": {
+    text: "Your account is ready, but this Mac still holds {name}'s work in {organisation}. {action}, then connect as {joining} in Settings › Organization.",
+    action: "Remove {organisation} from this Mac",
+  },
+  "OTHER_MEMBER.PASSWORD_SET": {
+    text: "Your new password is set, but this Mac still holds {name}'s work in {organisation}. {action}, then connect as {joining} in Settings › Organization.",
+    action: "Remove {organisation} from this Mac",
+  },
+} as const;
+
 export type MessageCode =
   | ExceptionCode
+  | OtherMemberCode
   | PageCode
   | PickedUpCode
   | FlowCode
@@ -161,6 +183,10 @@ const EXCEPTION_MESSAGES = {
   "SERVER.EMAIL_INVALID": { text: "This is not a valid email address." },
   "SERVER.SIGN_IN_FAILED": {
     text: "Something went wrong while signing in to {server}. Try again, or ask an admin to check the server.",
+  },
+  "SERVER.OTHER_MEMBER": {
+    text: "This Mac holds {name}'s work in {organisation}. Sign in as {email}, or {action} first.",
+    action: "remove {organisation} from this Mac",
   },
   "SERVER.ORIGIN_TAKEN": {
     text: "{server} now answers for another organization. Disconnect it in Settings › Organization first.",
@@ -317,6 +343,7 @@ export const MESSAGES = {
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,
   ...DIAGNOSTICS_MESSAGES,
+  ...OTHER_MEMBER_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;
 
@@ -346,4 +373,24 @@ export function messageOf(
       ? {}
       : { action: fill(message.action, values) }),
   };
+}
+
+export function otherMemberValues({
+  organisation,
+  name,
+  email,
+}: OtherMemberData): MessageValues {
+  return {
+    organisation,
+    name: name ?? email ?? "another member",
+    email: email ?? name ?? "another member",
+  };
+}
+
+export function failureCodeOf(error: unknown): MessageCode {
+  const code = exceptionCodeOf(error);
+  if (code === "SERVER.UNREACHABLE") {
+    return "CONNECT.UNREACHABLE";
+  }
+  return code === null || code === "SERVER.OTHER_MEMBER" ? "UNEXPECTED" : code;
 }

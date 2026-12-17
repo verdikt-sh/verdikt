@@ -1,4 +1,4 @@
-import type { AccessLink, OpenedAccessLink } from "@repo/sdk";
+import type { AccessLink, OpenedAccessLink, ServerConnection } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { Navigate, useLocation, useNavigate } from "@tanstack/react-router";
 
@@ -6,8 +6,9 @@ import {
   useAcceptAccessLink,
   useDismissAccessLink,
 } from "~/api/server.mutations";
-import { useAccessLink, useServer } from "~/api/server.queries";
+import { useAccessLink, useKnownConnections } from "~/api/server.queries";
 import { BlockingScreen } from "~/components/app-shell/blocking-screen";
+import { AlreadyConnected } from "~/features/server/components/already-connected";
 import {
   type JoinError,
   JoinForm,
@@ -18,12 +19,21 @@ import {
   type LinkProblemProps,
 } from "~/features/server/components/link-problem";
 import { LinkTiles } from "~/features/server/components/link-tiles";
-import { type MessageCode, messageOf } from "~/lib/messages";
+import { useOpenOrganisation } from "~/hooks/use-current-organisation";
+import { useOtherMemberRefusal } from "~/hooks/use-other-member-refusal";
+import { failureCodeOf, type MessageCode, messageOf } from "~/lib/messages";
 
 type Problem = Pick<
   LinkProblemProps,
   "state" | "kind" | "organisation" | "server" | "reason"
 >;
+
+type ValidLinkProps = {
+  link: AccessLink;
+  connections: readonly ServerConnection[] | null;
+  suggestedName: string | null;
+  onForget: () => void;
+};
 
 const EMAIL_CODES: ReadonlySet<MessageCode> = new Set([
   "SERVER.EMAIL_TAKEN",
@@ -48,14 +58,10 @@ function joinErrorOf({
   if (error === null) {
     return null;
   }
-  const found = exceptionCodeOf(error);
-  if (found === "SERVER.ACCESS_LINK_SPENT") {
+  if (exceptionCodeOf(error) === "SERVER.ACCESS_LINK_SPENT") {
     return null;
   }
-  const code: MessageCode =
-    found === "SERVER.UNREACHABLE"
-      ? "CONNECT.UNREACHABLE"
-      : (found ?? "UNEXPECTED");
+  const code = failureCodeOf(error);
   return {
     field: EMAIL_CODES.has(code) ? "email" : "form",
     text: messageOf(code, {
@@ -64,6 +70,27 @@ function joinErrorOf({
     }).text,
     offline: code === "CONNECT.UNREACHABLE",
   };
+}
+
+function heldByOf(
+  link: AccessLink,
+  connections: readonly ServerConnection[] | null,
+): ServerConnection | null {
+  const origin = link.server.origin;
+  const same =
+    origin === null || connections === null
+      ? undefined
+      : connections.find((connection) => connection.server.origin === origin);
+  if (same === undefined) {
+    return null;
+  }
+  if (link.kind !== "reset") {
+    return same;
+  }
+  return link.email !== null &&
+    link.email.toLowerCase() !== same.account.email.toLowerCase()
+    ? same
+    : null;
 }
 
 function spentOf(link: AccessLink | null): Problem | null {
@@ -104,16 +131,90 @@ function labelOf(
     : "Join an organization";
 }
 
-export function JoinContainer() {
+function ValidLink({
+  link,
+  connections,
+  suggestedName,
+  onForget,
+}: ValidLinkProps) {
   const navigate = useNavigate();
-  const accessLink = useAccessLink();
-  const server = useServer();
   const accept = useAcceptAccessLink();
+  const openOrganisation = useOpenOrganisation();
+  const heldBy = heldByOf(link, connections);
+  const refusal = useOtherMemberRefusal({
+    error: accept.error,
+    connections,
+    wording:
+      link.kind === "reset"
+        ? "OTHER_MEMBER.PASSWORD_SET"
+        : "OTHER_MEMBER.JOINED",
+    joining: accept.variables?.email ?? link.email ?? "",
+    onLeaving: onForget,
+    onRemoved: () => {
+      onForget();
+      void navigate({ to: "/settings/organization" });
+    },
+  });
+  const header = {
+    kind: link.kind,
+    organisation: organisationOf(link),
+    host: link.server.host,
+    invitedBy: link.invitedBy,
+    email: link.email,
+  };
+
+  if (heldBy !== null) {
+    return (
+      <AlreadyConnected
+        {...header}
+        member={heldBy.account}
+        onBack={() => {
+          onForget();
+          void navigate({ to: "/" });
+        }}
+        onOpenSettings={() => {
+          onForget();
+          openOrganisation(heldBy.orgId);
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      {refusal.dialog}
+      <JoinForm
+        {...header}
+        suggestedName={suggestedName}
+        pending={accept.isPending}
+        error={
+          refusal.line ??
+          joinErrorOf({
+            error: accept.error,
+            values: accept.variables,
+            link,
+          })
+        }
+        refused={refusal.holderKnown}
+        onSubmit={(values) => {
+          accept.mutate(values, {
+            onSuccess: () => {
+              void navigate({ to: "/" });
+            },
+          });
+        }}
+        onNotNow={onForget}
+      />
+    </>
+  );
+}
+
+export function JoinContainer() {
+  const accessLink = useAccessLink();
   const dismiss = useDismissAccessLink();
   const opened = useLocation({
     select: (location) => location.state.accessLink ?? null,
   });
-  const connected = (server.data?.connections.length ?? 0) > 0;
+  const { connections, pending } = useKnownConnections();
   const link = accessLink.data?.link ?? null;
   const valid = link?.state === "valid" ? link : null;
   const problem =
@@ -137,34 +238,18 @@ export function JoinContainer() {
       {problem !== null && (
         <LinkProblem
           {...problem}
-          connected={connected}
+          connected={connections !== null && connections.length > 0}
           retrying={accessLink.isFetching}
           onDismiss={forget}
           onRetry={retry}
         />
       )}
-      {valid !== null && (
-        <JoinForm
-          kind={valid.kind}
-          organisation={organisationOf(valid)}
-          host={valid.server.host}
-          invitedBy={valid.invitedBy}
-          email={valid.email}
+      {valid !== null && !pending && (
+        <ValidLink
+          link={valid}
+          connections={connections}
           suggestedName={accessLink.data?.suggestedName ?? null}
-          pending={accept.isPending}
-          error={joinErrorOf({
-            error: accept.error,
-            values: accept.variables,
-            link: valid,
-          })}
-          onSubmit={(values) => {
-            accept.mutate(values, {
-              onSuccess: () => {
-                void navigate({ to: "/" });
-              },
-            });
-          }}
-          onNotNow={forget}
+          onForget={forget}
         />
       )}
     </BlockingScreen>

@@ -69,12 +69,6 @@ function isConnected(connections: readonly ServerConnection[]): boolean {
   return connections.length > 0;
 }
 
-const SAM = {
-  email: "sam@northwind.dev",
-  password: "staple-battery",
-  role: "member",
-} as const;
-
 function use(id: string): SharedSkillUse {
   return {
     id,
@@ -251,26 +245,19 @@ describe("ServerService", () => {
     ["signs the session it replaces out of the server", false],
     ["keeps the new session when the old one cannot be signed out", true],
   ])("%s", async (_name, signOutFails) => {
-    await script({ accounts: [...SERVER_SCRIPT.accounts, SAM] });
     const { service, server } = await boot();
     await service.connect(CONNECT_INPUT);
     const replaced = (await service.connection(ORG).then(sessionOf))?.token;
     server.signOutFails = signOutFails;
 
-    await service.connect({
-      ...CONNECT_INPUT,
-      email: SAM.email,
-      password: SAM.password,
-    });
+    await service.connect(CONNECT_INPUT);
 
     await vi.waitFor(() => {
       expect(server.calls.at(-1)).toBe(`signOut ${String(replaced)}`);
     });
-    await expect(
-      service.connection(ORG).then(sessionOf),
-    ).resolves.toMatchObject({
-      email: SAM.email,
-    });
+    const kept = await service.connection(ORG).then(sessionOf);
+    expect(kept?.token).not.toBe(replaced);
+    expect(kept?.email).toBe(CONNECT_INPUT.email);
   });
 
   it.each<BusyMethod>(["compatibility", "signIn", "me"])(

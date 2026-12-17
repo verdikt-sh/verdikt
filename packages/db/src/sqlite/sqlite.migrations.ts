@@ -59,6 +59,7 @@ import * as addLoadUploadSentGroup from "@repo/db/sqlite/migrations/0057-add-loa
 import * as createFrictionUpload from "@repo/db/sqlite/migrations/0058-create-friction-upload";
 import * as pullEveryDocumentKind from "@repo/db/sqlite/migrations/0059-pull-every-document-kind";
 import * as createNotifiedStorageAlert from "@repo/db/sqlite/migrations/0060-create-notified-storage-alert";
+import * as addMemberDirectoryEmail from "@repo/db/sqlite/migrations/0061-add-member-directory-email";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -122,4 +123,5 @@ export const sqliteMigrations: Migrations = {
   "0058-create-friction-upload": createFrictionUpload,
   "0059-pull-every-document-kind": pullEveryDocumentKind,
   "0060-create-notified-storage-alert": createNotifiedStorageAlert,
+  "0061-add-member-directory-email": addMemberDirectoryEmail,
 };

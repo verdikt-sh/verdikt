@@ -10,12 +10,12 @@ import {
 import { useDevices, useMembers, useServer } from "~/api/server.queries";
 import { useDisconnect, useLeaving } from "~/api/sync.mutations";
 import { Page, PageHeader } from "~/components/app-shell/page";
+import { DisconnectDialog } from "~/components/disconnect-dialog";
 import { ExportButton } from "~/components/export-button";
 import { SharingPaused } from "~/components/sharing-paused";
 import { AccountNameField } from "~/features/settings/components/account-name-field";
 import { DevicesSection } from "~/features/settings/components/devices-section";
 import { DisconnectCard } from "~/features/settings/components/disconnect-card";
-import { DisconnectDialog } from "~/features/settings/components/disconnect-dialog";
 import { InviteDialog } from "~/features/settings/components/invite-dialog";
 import { MembersSection } from "~/features/settings/components/members-section";
 import { OnlyCopyNotice } from "~/features/settings/components/only-copy-notice";
