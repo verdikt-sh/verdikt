@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797496910953,
+  "lastUpdate": 1797535723305,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -55498,6 +55498,636 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 450.0293960000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "648bfaf30f5b57605b327498881e1974c35b3f8d",
+          "message": "build(deps-dev): bump vite from 8.3.5 to 8.3.7 (#361)\n\nBumps [vite](https://github.com/vitejs/vite/tree/HEAD/packages/vite)\nfrom 8.3.5 to 8.3.7.\n<details>\n<summary>Release notes</summary>\n<p><em>Sourced from <a\nhref=\"https://github.com/vitejs/vite/releases\">vite's\nreleases</a>.</em></p>\n<blockquote>\n<h2>v8.3.7</h2>\n<h3>Bug Fixes</h3>\n<ul>\n<li><strong>deps:</strong> update Rolldown to v1.2.18 (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/24038\">#24038</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/517affb174632db347a6a2426f12eab020277946\">517affb</a>)</li>\n</ul>\n<h3>Miscellaneous Chores</h3>\n<ul>\n<li>enable more lint rules (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/24035\">#24035</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/72f86e57dab05e87641599bff041d68821c837f3\">72f86e5</a>)</li>\n</ul>\n<h3>Tests</h3>\n<ul>\n<li>use <code>onTestFinished</code> for tear downs (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/24003\">#24003</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/a579e352a66fbdce6a51d4e1f67006ccf4f91343\">a579e35</a>)</li>\n</ul>\n<h3>Build System</h3>\n<ul>\n<li>generate sourcemaps in shim-deps plugin (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/24023\">#24023</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/c02138c51193fd892025f0c28524dcb9e128446f\">c02138c</a>)</li>\n</ul>\n<h2>v8.3.6</h2>\n<h3>Bug Fixes</h3>\n<ul>\n<li>await overlapping plugin container close calls (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23935\">#23935</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/175bbeb231fe8bbf260b0b3866b30080690c4f5e\">175bbeb</a>)</li>\n<li><strong>build:</strong> resolve dynamic imports with queries\nappended when collecting CSS dependencies (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23909\">#23909</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/df365589738866363fff7335ed58948a5c440580\">df36558</a>)</li>\n<li><strong>build:</strong> use stable module ids in chunk import map\nhash signatures (fix <a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23975\">#23975</a>)\n(<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23976\">#23976</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/8069835ac32ae7682b34de55fdba6c5d2484bae0\">8069835</a>)</li>\n<li><strong>bundled-dev:</strong> allow named imports from Node\nbuilt-ins (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23858\">#23858</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/4260c756944a430e897f689efcfa4f8648953488\">4260c75</a>)</li>\n<li><strong>bundled-dev:</strong> reload when hmr cannot run an entry\nagain (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23849\">#23849</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/a236886026c3a5de0680ea616de7de830d7a90e7\">a236886</a>)</li>\n<li><strong>deps:</strong> update <code>@rollup/plugin-alias</code> to\nv6.0.1 (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23862\">#23862</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/67c965b1df64249bceb747037e87d22f75b3e471\">67c965b</a>)</li>\n<li><strong>deps:</strong> update all non-major dependencies (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23896\">#23896</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/46b91c5bf9c2901b8511c893bc3fc38b8bba6e4f\">46b91c5</a>)</li>\n<li><strong>deps:</strong> update all non-major dependencies (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23966\">#23966</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/b3cb0575aff63004a71301a1ec798aeea2aa05d7\">b3cb057</a>)</li>\n<li><strong>deps:</strong> update rolldown-related dependencies (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23868\">#23868</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/a63eb8722e7d47d1efb710b6410c8d5e5a04a18f\">a63eb87</a>)</li>\n<li><strong>deps:</strong> update rolldown-related dependencies (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23967\">#23967</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/0105733e610dd5b770bb5397e8d9fbc54a9f6312\">0105733</a>)</li>\n<li><strong>dev:</strong> escape ANSI escape sequence for\n<code>server.forwardConsole</code> (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23933\">#23933</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/4f340fdb1b619089bbf8ae5dc56c2c0866224306\">4f340fd</a>)</li>\n<li><strong>html:</strong> remove adjacent module tags on the first line\n(<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23823\">#23823</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/eab1dc2752fcccf7f06427afc9915794e256e3bc\">eab1dc2</a>)</li>\n<li>ignore pnpm's .modules.yaml as a Vite Task input (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23634\">#23634</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/95c2daf1352b3509ec93e6e08a0eaabe23a61b28\">95c2daf</a>)</li>\n<li><strong>optimizer:</strong> detect cache dir precisely (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23912\">#23912</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/cc9bc2131d471bb4d60364614b326ada3ca7d10d\">cc9bc21</a>)</li>\n<li><strong>optimizer:</strong> resolve subpath imports (#) with Vite's\nresolver (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23959\">#23959</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/0fdd81e9460dd44806b2b6290603ee2c8366a54e\">0fdd81e</a>)</li>\n<li>respect <code>build.sourcemap</code> from environment (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23879\">#23879</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/82e7aa0374a15e1c67594557ab5893c91578f897\">82e7aa0</a>)</li>\n<li><strong>server:</strong> escape HTML attributes (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23995\">#23995</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/a27039101e3726498063c9662da9c0c097016bd1\">a270391</a>)</li>\n<li><strong>server:</strong> preserve <code>$</code> patterns in static\nalias replacements (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23703\">#23703</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/1b6ed05397c0670e6114e3e1380188f0313ae590\">1b6ed05</a>)</li>\n<li><strong>ssr:</strong> convert external require against built-in\nmodules to import for <code>ssr.target=webworker</code> (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23759\">#23759</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/a711f1c6328ca7f59857ed99e32853cf49b19a15\">a711f1c</a>)</li>\n<li>use top-level <code>input</code> for SSR build when <code>build.ssr:\ntrue</code> (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23898\">#23898</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/90bc034a97e7eccd0f3cbc69904fffa625a4c34d\">90bc034</a>)</li>\n<li><strong>wasm:</strong> reject <code>.wasm</code> outside\n<code>server.fs</code> (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23914\">#23914</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/64e24670e49900c33a3d3e3c701a5ec4d76573f2\">64e2467</a>)</li>\n<li>watch files that have a query or hash referenced with <code>new\nURL(..., import.meta.url)</code> (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23780\">#23780</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/e954a9cda0b5254be495a937333a0be1b8503d8f\">e954a9c</a>)</li>\n<li><strong>worker:</strong> keep chunks conflicted with unused workers\nthat are still used by a live worker (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23956\">#23956</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/7139ef35cf6c9c0979385a467e8499fc19dfd099\">7139ef3</a>)</li>\n</ul>\n<h3>Performance Improvements</h3>\n<ul>\n<li><strong>build:</strong> remove preload link listeners on settle (fix\n<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23920\">#23920</a>)\n(<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23922\">#23922</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/8109efd30319704224db3b7e3b7090348999effb\">8109efd</a>)</li>\n<li><strong>css:</strong> index rendered modules once per output for\n<code>cssScopeTo</code> (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23889\">#23889</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/1b905e562aed9b47c3ab5959149bb1566eb7a9a5\">1b905e5</a>)</li>\n</ul>\n<h3>Miscellaneous Chores</h3>\n<!-- raw HTML omitted -->\n</blockquote>\n<p>... (truncated)</p>\n</details>\n<details>\n<summary>Changelog</summary>\n<p><em>Sourced from <a\nhref=\"https://github.com/vitejs/vite/blob/main/packages/vite/CHANGELOG.md\">vite's\nchangelog</a>.</em></p>\n<blockquote>\n<h2><!-- raw HTML omitted --><a\nhref=\"https://github.com/vitejs/vite/compare/v8.3.6...v8.3.7\">8.3.7</a>\n(2026-11-09)<!-- raw HTML omitted --></h2>\n<h3>Bug Fixes</h3>\n<ul>\n<li><strong>deps:</strong> update Rolldown to v1.2.18 (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/24038\">#24038</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/517affb174632db347a6a2426f12eab020277946\">517affb</a>)</li>\n</ul>\n<h3>Miscellaneous Chores</h3>\n<ul>\n<li>enable more lint rules (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/24035\">#24035</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/72f86e57dab05e87641599bff041d68821c837f3\">72f86e5</a>)</li>\n</ul>\n<h3>Tests</h3>\n<ul>\n<li>use <code>onTestFinished</code> for tear downs (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/24003\">#24003</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/a579e352a66fbdce6a51d4e1f67006ccf4f91343\">a579e35</a>)</li>\n</ul>\n<h3>Build System</h3>\n<ul>\n<li>generate sourcemaps in shim-deps plugin (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/24023\">#24023</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/c02138c51193fd892025f0c28524dcb9e128446f\">c02138c</a>)</li>\n</ul>\n<h2><!-- raw HTML omitted --><a\nhref=\"https://github.com/vitejs/vite/compare/v8.3.5...v8.3.6\">8.3.6</a>\n(2026-11-05)<!-- raw HTML omitted --></h2>\n<h3>Bug Fixes</h3>\n<ul>\n<li>await overlapping plugin container close calls (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23935\">#23935</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/175bbeb231fe8bbf260b0b3866b30080690c4f5e\">175bbeb</a>)</li>\n<li><strong>build:</strong> resolve dynamic imports with queries\nappended when collecting CSS dependencies (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23909\">#23909</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/df365589738866363fff7335ed58948a5c440580\">df36558</a>)</li>\n<li><strong>build:</strong> use stable module ids in chunk import map\nhash signatures (fix <a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23975\">#23975</a>)\n(<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23976\">#23976</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/8069835ac32ae7682b34de55fdba6c5d2484bae0\">8069835</a>)</li>\n<li><strong>bundled-dev:</strong> allow named imports from Node\nbuilt-ins (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23858\">#23858</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/4260c756944a430e897f689efcfa4f8648953488\">4260c75</a>)</li>\n<li><strong>bundled-dev:</strong> reload when hmr cannot run an entry\nagain (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23849\">#23849</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/a236886026c3a5de0680ea616de7de830d7a90e7\">a236886</a>)</li>\n<li><strong>deps:</strong> update <code>@rollup/plugin-alias</code> to\nv6.0.1 (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23862\">#23862</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/67c965b1df64249bceb747037e87d22f75b3e471\">67c965b</a>)</li>\n<li><strong>deps:</strong> update all non-major dependencies (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23896\">#23896</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/46b91c5bf9c2901b8511c893bc3fc38b8bba6e4f\">46b91c5</a>)</li>\n<li><strong>deps:</strong> update all non-major dependencies (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23966\">#23966</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/b3cb0575aff63004a71301a1ec798aeea2aa05d7\">b3cb057</a>)</li>\n<li><strong>deps:</strong> update rolldown-related dependencies (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23868\">#23868</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/a63eb8722e7d47d1efb710b6410c8d5e5a04a18f\">a63eb87</a>)</li>\n<li><strong>deps:</strong> update rolldown-related dependencies (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23967\">#23967</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/0105733e610dd5b770bb5397e8d9fbc54a9f6312\">0105733</a>)</li>\n<li><strong>dev:</strong> escape ANSI escape sequence for\n<code>server.forwardConsole</code> (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23933\">#23933</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/4f340fdb1b619089bbf8ae5dc56c2c0866224306\">4f340fd</a>)</li>\n<li><strong>html:</strong> remove adjacent module tags on the first line\n(<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23823\">#23823</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/eab1dc2752fcccf7f06427afc9915794e256e3bc\">eab1dc2</a>)</li>\n<li>ignore pnpm's .modules.yaml as a Vite Task input (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23634\">#23634</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/95c2daf1352b3509ec93e6e08a0eaabe23a61b28\">95c2daf</a>)</li>\n<li><strong>optimizer:</strong> detect cache dir precisely (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23912\">#23912</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/cc9bc2131d471bb4d60364614b326ada3ca7d10d\">cc9bc21</a>)</li>\n<li><strong>optimizer:</strong> resolve subpath imports (#) with Vite's\nresolver (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23959\">#23959</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/0fdd81e9460dd44806b2b6290603ee2c8366a54e\">0fdd81e</a>)</li>\n<li>respect <code>build.sourcemap</code> from environment (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23879\">#23879</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/82e7aa0374a15e1c67594557ab5893c91578f897\">82e7aa0</a>)</li>\n<li><strong>server:</strong> escape HTML attributes (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23995\">#23995</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/a27039101e3726498063c9662da9c0c097016bd1\">a270391</a>)</li>\n<li><strong>server:</strong> preserve <code>$</code> patterns in static\nalias replacements (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23703\">#23703</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/1b6ed05397c0670e6114e3e1380188f0313ae590\">1b6ed05</a>)</li>\n<li><strong>ssr:</strong> convert external require against built-in\nmodules to import for <code>ssr.target=webworker</code> (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23759\">#23759</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/a711f1c6328ca7f59857ed99e32853cf49b19a15\">a711f1c</a>)</li>\n<li>use top-level <code>input</code> for SSR build when <code>build.ssr:\ntrue</code> (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23898\">#23898</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/90bc034a97e7eccd0f3cbc69904fffa625a4c34d\">90bc034</a>)</li>\n<li><strong>wasm:</strong> reject <code>.wasm</code> outside\n<code>server.fs</code> (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23914\">#23914</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/64e24670e49900c33a3d3e3c701a5ec4d76573f2\">64e2467</a>)</li>\n<li>watch files that have a query or hash referenced with <code>new\nURL(..., import.meta.url)</code> (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23780\">#23780</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/e954a9cda0b5254be495a937333a0be1b8503d8f\">e954a9c</a>)</li>\n<li><strong>worker:</strong> keep chunks conflicted with unused workers\nthat are still used by a live worker (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23956\">#23956</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/7139ef35cf6c9c0979385a467e8499fc19dfd099\">7139ef3</a>)</li>\n</ul>\n<h3>Performance Improvements</h3>\n<ul>\n<li><strong>build:</strong> remove preload link listeners on settle (fix\n<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23920\">#23920</a>)\n(<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23922\">#23922</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/8109efd30319704224db3b7e3b7090348999effb\">8109efd</a>)</li>\n<li><strong>css:</strong> index rendered modules once per output for\n<code>cssScopeTo</code> (<a\nhref=\"https://redirect.github.com/vitejs/vite/issues/23889\">#23889</a>)\n(<a\nhref=\"https://github.com/vitejs/vite/commit/1b905e562aed9b47c3ab5959149bb1566eb7a9a5\">1b905e5</a>)</li>\n</ul>\n<h3>Miscellaneous Chores</h3>\n<!-- raw HTML omitted -->\n</blockquote>\n<p>... (truncated)</p>\n</details>\n<details>\n<summary>Commits</summary>\n<ul>\n<li><a\nhref=\"https://github.com/vitejs/vite/commit/5def936009d2637a48d056e197aebc6242ac27c6\"><code>5def936</code></a>\nrelease: v8.3.7 (<a\nhref=\"https://github.com/vitejs/vite/tree/HEAD/packages/vite/issues/24040\">#24040</a>)</li>\n<li><a\nhref=\"https://github.com/vitejs/vite/commit/517affb174632db347a6a2426f12eab020277946\"><code>517affb</code></a>\nfix(deps): update Rolldown to v1.2.18 (<a\nhref=\"https://github.com/vitejs/vite/tree/HEAD/packages/vite/issues/24038\">#24038</a>)</li>\n<li><a\nhref=\"https://github.com/vitejs/vite/commit/72f86e57dab05e87641599bff041d68821c837f3\"><code>72f86e5</code></a>\nchore: enable more lint rules (<a\nhref=\"https://github.com/vitejs/vite/tree/HEAD/packages/vite/issues/24035\">#24035</a>)</li>\n<li><a\nhref=\"https://github.com/vitejs/vite/commit/c02138c51193fd892025f0c28524dcb9e128446f\"><code>c02138c</code></a>\nbuild: generate sourcemaps in shim-deps plugin (<a\nhref=\"https://github.com/vitejs/vite/tree/HEAD/packages/vite/issues/24023\">#24023</a>)</li>\n<li><a\nhref=\"https://github.com/vitejs/vite/commit/a579e352a66fbdce6a51d4e1f67006ccf4f91343\"><code>a579e35</code></a>\ntest: use <code>onTestFinished</code> for tear downs (<a\nhref=\"https://github.com/vitejs/vite/tree/HEAD/packages/vite/issues/24003\">#24003</a>)</li>\n<li><a\nhref=\"https://github.com/vitejs/vite/commit/0fd9a29f57d49d496f39c952f44c1b5fc3e90769\"><code>0fd9a29</code></a>\nrelease: v8.3.6 (<a\nhref=\"https://github.com/vitejs/vite/tree/HEAD/packages/vite/issues/23996\">#23996</a>)</li>\n<li><a\nhref=\"https://github.com/vitejs/vite/commit/eab1dc2752fcccf7f06427afc9915794e256e3bc\"><code>eab1dc2</code></a>\nfix(html): remove adjacent module tags on the first line (<a\nhref=\"https://github.com/vitejs/vite/tree/HEAD/packages/vite/issues/23823\">#23823</a>)</li>\n<li><a\nhref=\"https://github.com/vitejs/vite/commit/a27039101e3726498063c9662da9c0c097016bd1\"><code>a270391</code></a>\nfix(server): escape HTML attributes (<a\nhref=\"https://github.com/vitejs/vite/tree/HEAD/packages/vite/issues/23995\">#23995</a>)</li>\n<li><a\nhref=\"https://github.com/vitejs/vite/commit/7139ef35cf6c9c0979385a467e8499fc19dfd099\"><code>7139ef3</code></a>\nfix(worker): keep chunks conflicted with unused workers that are still\nused b...</li>\n<li><a\nhref=\"https://github.com/vitejs/vite/commit/0fdd81e9460dd44806b2b6290603ee2c8366a54e\"><code>0fdd81e</code></a>\nfix(optimizer): resolve subpath imports (#) with Vite's resolver (<a\nhref=\"https://github.com/vitejs/vite/tree/HEAD/packages/vite/issues/23959\">#23959</a>)</li>\n<li>Additional commits viewable in <a\nhref=\"https://github.com/vitejs/vite/commits/v8.3.7/packages/vite\">compare\nview</a></li>\n</ul>\n</details>\n<br />\n\n\n[![Dependabot compatibility\nscore](https://dependabot-badges.githubapp.com/badges/compatibility_score?dependency-name=vite&package-manager=npm_and_yarn&previous-version=8.3.5&new-version=8.3.7)](https://docs.github.com/en/github/managing-security-vulnerabilities/about-dependabot-security-updates#about-compatibility-scores)\n\nDependabot will resolve any conflicts with this PR as long as you don't\nalter it yourself. You can also trigger a rebase manually by commenting\n`@dependabot rebase`.\n\n[//]: # (dependabot-automerge-start)\n[//]: # (dependabot-automerge-end)\n\n---\n\n<details>\n<summary>Dependabot commands and options</summary>\n<br />\n\nYou can trigger Dependabot actions by commenting on this PR:\n- `@dependabot rebase` will rebase this PR\n- `@dependabot recreate` will recreate this PR, overwriting any edits\nthat have been made to it\n- `@dependabot show <dependency name> ignore conditions` will show all\nof the ignore conditions of the specified dependency\n- `@dependabot ignore this major version` will close this PR and stop\nDependabot creating any more for this major version (unless you reopen\nthe PR or upgrade to it yourself)\n- `@dependabot ignore this minor version` will close this PR and stop\nDependabot creating any more for this minor version (unless you reopen\nthe PR or upgrade to it yourself)\n- `@dependabot ignore this dependency` will close this PR and stop\nDependabot creating any more for this dependency (unless you reopen the\nPR or upgrade to it yourself)\nYou can disable automated security fix PRs for this repo from the\n[Security Alerts\npage](https://github.com/verdikt-sh/verdikt/network/alerts).\n\n</details>\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-17T20:06:07+01:00",
+          "tree_id": "60a552eb56757f222b0514df3e029432cb912c2e",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/648bfaf30f5b57605b327498881e1974c35b3f8d"
+        },
+        "date": 1797535721923,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 22744,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 322425,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 653.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 847.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 26,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 246,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 69,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 55,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 851.2999999999884,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.209000000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3117.24975,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 410.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 304.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 314.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 50.2212499999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 5.03,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.22812499999997726,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 1.1121249999999918,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.3387500000000045,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.388417000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 13.908875000000023,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2896250000000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.6999589999999785,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.31450000000000955,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 1.8544170000000122,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 4.934665999999993,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.1739999999999782,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 2.601000000000056,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 3.9063750000000255,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.975791000000015,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.6836660000000165,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.5047089999999912,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3014999999999759,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 84.05204200000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 3.7218330000000606,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 2.7752080000000205,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 7.390957999999955,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 1.9166669999999613,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 4.495750000000044,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 5.081541999999899,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 1.7859169999999267,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 2.480166000000054,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 3.7530409999999392,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 2.1543340000000626,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 15.962792000000036,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 12.329416999999921,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 11.942625000000135,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 2.176666999999952,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 7.063249999999925,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 7.413749999999936,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 8.971250000000055,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 6.6151669999999285,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 6.017875000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 5.595208000000184,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 65.76595899999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 103.35250000000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 143.774584,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 73.75579100000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 70.104334,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 66.03762500000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 51.668750000000045,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 63.599000000000046,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 94.08941700000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 127,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 55,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 14,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 215,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 462.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 192.69999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 45.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 49.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 61.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 61,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 189.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.6269699999999963,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 302.533203125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 5.900000000139698,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 3.8999999999068677,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 48.0999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 400,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 620,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 416.6428500000002,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
