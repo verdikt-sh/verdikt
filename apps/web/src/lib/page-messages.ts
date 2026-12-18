@@ -7,6 +7,7 @@ import {
   type ProblemReportCode,
 } from "~/lib/problem-report-messages";
 import { READER_MESSAGES, type ReaderCode } from "~/lib/reader-messages";
+import { SYNC_MESSAGES, type SyncCode } from "~/lib/sync-messages";
 
 export type Message = { text: string; detail?: string; action?: string };
 
@@ -14,6 +15,7 @@ export type PageCode =
   | ArchiveCode
   | ReaderCode
   | ProblemReportCode
+  | SyncCode
   | "HOST.STARTING_SLOWLY"
   | "HOST.RECONNECTING"
   | "HOST.RESTARTING"
@@ -485,4 +487,5 @@ export const PAGE_MESSAGES = {
   ...ARCHIVE_MESSAGES,
   ...READER_MESSAGES,
   ...PROBLEM_REPORT_MESSAGES,
+  ...SYNC_MESSAGES,
 } as const satisfies Record<PageCode, Message>;

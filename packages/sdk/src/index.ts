@@ -214,6 +214,8 @@ export {
   syncContract,
   type SyncDone,
   syncDoneSchema,
+  type RefusalNotice,
+  refusalNoticeSchema,
   syncSentSchema,
   syncStatusSchema,
   syncStatusSnapshotSchema,
