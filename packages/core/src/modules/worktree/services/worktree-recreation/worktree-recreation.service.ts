@@ -5,6 +5,7 @@ import {
   GitMissingException,
   GitTooOldException,
 } from "@repo/core/libs/exceptions/exception";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   type GitBranchPlace,
   type GitFailure,
@@ -22,6 +23,7 @@ import {
   type WorktreeRepositoryPort,
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { WorktreeRemovalDomainService } from "@repo/core/modules/worktree/domain/services/worktree-removal/worktree-removal.domain-service";
+import type { WorktreeBase } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
 
 export interface RecreateWorktreeInput {
@@ -64,6 +66,7 @@ export type WorktreeRecreation =
 interface RecreationInLine extends RecreateWorktreeInput {
   path: string;
   name: string;
+  recorded: WorktreeBase | null;
 }
 
 interface Candidate extends RecreationInLine {
@@ -93,6 +96,7 @@ export class WorktreeRecreationService {
     private readonly git: GitService,
     private readonly guard: WorktreeRemovalDomainService,
     private readonly line: WorktreeLineService,
+    private readonly clock: ClockService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -110,8 +114,8 @@ export class WorktreeRecreationService {
       if (worktree === null || !worktree.isReady()) {
         return NO_WORKTREE;
       }
-      const { path, branch: name } = worktree;
-      return this.recreateInLine({ ...input, path, name }).catch(
+      const { path, branch: name, base: recorded } = worktree;
+      return this.recreateInLine({ ...input, path, name, recorded }).catch(
         (error: unknown) => this.failed(error),
       );
     });
@@ -128,7 +132,7 @@ export class WorktreeRecreationService {
     try {
       const [place, base] = await Promise.all([
         this.git.branchPlace({ root: repoRoot, branch: worktree.branch }),
-        this.baseOf(repoRoot),
+        this.baseRefOf(repoRoot, worktree.base),
       ]);
       return { name: worktree.branch, place, base };
     } catch (error) {
@@ -203,13 +207,14 @@ export class WorktreeRecreationService {
       return UNKNOWN;
     }
     const kept = addition.branch === "kept";
+    const ref = kept ? name : await this.baseRefOf(repoRoot, addition.recorded);
     let failure: GitFailure | null = "unknown";
     try {
       failure = await this.git.addWorktree({
         root: repoRoot,
         path,
         branch: name,
-        base: kept ? name : await this.baseOf(repoRoot),
+        base: ref,
         lockReason: reason,
         create: !kept,
         force: stale !== null,
@@ -223,7 +228,42 @@ export class WorktreeRecreationService {
       return recreationOf(failure);
     }
     await this.locked({ repoRoot, path, reason });
+    if (!kept) {
+      await this.recordRecreatedBase({ taskId, repoRoot, name, ref });
+    }
     return { kind: "recreated", from: place ?? "base" };
+  }
+
+  private async recordRecreatedBase({
+    taskId,
+    repoRoot,
+    name,
+    ref,
+  }: {
+    taskId: string;
+    repoRoot: string;
+    name: string;
+    ref: string;
+  }): Promise<void> {
+    try {
+      const [worktree, commit] = await Promise.all([
+        this.worktrees.getById(taskId),
+        this.git.commitOf(repoRoot, name),
+      ]);
+      if (worktree === null || commit === null) {
+        return;
+      }
+      worktree.recreatedFrom({ ref, commit }, this.clock.now());
+      await this.worktrees.save(worktree);
+    } catch (error) {
+      this.logger.warn(
+        "the base a recreated worktree started from could not be recorded",
+        {
+          taskId,
+          err: error,
+        },
+      );
+    }
   }
 
   private async relocked(entry: {
@@ -262,7 +302,16 @@ export class WorktreeRecreationService {
     }
   }
 
-  private async baseOf(repoRoot: string): Promise<string> {
+  private async baseRefOf(
+    repoRoot: string,
+    recorded: WorktreeBase | null,
+  ): Promise<string> {
+    if (
+      recorded !== null &&
+      (await this.git.commitOf(repoRoot, recorded.ref)) !== null
+    ) {
+      return recorded.ref;
+    }
     return (await this.git.defaultBase(repoRoot)) ?? "HEAD";
   }
 

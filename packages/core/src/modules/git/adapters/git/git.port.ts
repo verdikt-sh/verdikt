@@ -85,8 +85,19 @@ export interface GitRemoveInput extends GitWorktreePathInput {
 
 export interface GitBaseRef {
   name: string;
+  remote: string;
+  branch: string;
   commit: string;
   refFile: string;
+}
+
+export interface GitRevisionInput extends GitRepositoryInput {
+  revision: string;
+}
+
+export interface GitFetchBranchInput extends GitRepositoryInput {
+  remote: string;
+  branch: string;
 }
 
 export interface GitTreeFilesInput extends GitRepositoryInput {
@@ -122,4 +133,7 @@ export interface GitPort {
   baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null>;
   treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null>;
   fetch(input: GitRepositoryInput): Promise<boolean>;
+  fetchBranch(input: GitFetchBranchInput): Promise<boolean>;
+  commitOf(input: GitRevisionInput): Promise<string | null>;
+  lastFetchedAt(input: GitRepositoryInput): Promise<Date | null>;
 }

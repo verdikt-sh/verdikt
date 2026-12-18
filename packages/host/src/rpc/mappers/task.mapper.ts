@@ -84,6 +84,22 @@ function toWorktree(worktree: CoreWorktree): Worktree {
     status: worktree.status,
     path: worktree.path,
     failure: worktree.failure,
+    base:
+      worktree.base === null
+        ? null
+        : {
+            ref: worktree.base.ref,
+            commit: worktree.base.commit,
+            fetchFailed:
+              worktree.base.fetchFailed === null
+                ? null
+                : {
+                    remote: worktree.base.fetchFailed.remote,
+                    lastFetchedAt:
+                      worktree.base.fetchFailed.lastFetchedAt?.toISOString() ??
+                      null,
+                  },
+          },
   };
 }
 

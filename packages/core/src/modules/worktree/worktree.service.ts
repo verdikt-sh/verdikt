@@ -37,6 +37,7 @@ import {
 import type {
   WorktreeAggregate,
   WorktreeFailure,
+  WorktreeFetchFailure,
   WorktreeStatus,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 import {
@@ -90,7 +91,10 @@ export type {
   SkippedReason,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 
-export type { CreateWorktreeInput } from "@repo/core/modules/worktree/services/worktree-creation/worktree-creation.service";
+export type {
+  CreateWorktreeInput,
+  WorktreeBaseProvider,
+} from "@repo/core/modules/worktree/services/worktree-creation/worktree-creation.service";
 
 export type {
   KeepTaskDocumentsInput,
@@ -127,7 +131,10 @@ export type {
 
 export {
   WORKTREE_FAILURES,
+  type WorktreeBase,
+  type WorktreeBaseFetch,
   type WorktreeFailure,
+  type WorktreeFetchFailure,
   type WorktreeStatus,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 
@@ -155,6 +162,13 @@ export interface WorktreeView {
   path: string | null;
   branch: string | null;
   failure: WorktreeFailure | null;
+  base: WorktreeBaseView | null;
+}
+
+export interface WorktreeBaseView {
+  ref: string;
+  commit: string;
+  fetchFailed: WorktreeFetchFailure | null;
 }
 
 export interface WorktreePlace {
@@ -168,18 +182,21 @@ const BEING_MADE: WorktreeView = {
   path: null,
   branch: null,
   failure: null,
+  base: null,
 };
 const NEVER_STARTED: WorktreeView = {
   status: "failed",
   path: null,
   branch: null,
   failure: "interrupted",
+  base: null,
 };
 const NOT_WRITTEN_DOWN: WorktreeView = {
   status: "failed",
   path: null,
   branch: null,
   failure: "unknown",
+  base: null,
 };
 
 @Injectable()
@@ -243,8 +260,9 @@ export class WorktreeService implements OnApplicationBootstrap {
       throw error;
     }
     const folder = join(this.disk.worktreesFolder(), input.repoName);
+    const base = await this.creation.baseOf(input);
     return this.line
-      .run(folder, () => this.creation.build(input, folder))
+      .run(folder, () => this.creation.build(input, { folder, base }))
       .then((worktree) => this.view(worktree))
       .catch((error: unknown) => {
         this.logger.error("a worktree could not be written down", {
@@ -355,6 +373,14 @@ export class WorktreeService implements OnApplicationBootstrap {
       path: ready ? worktree.path : null,
       branch: ready ? worktree.branch : null,
       failure: worktree.failure,
+      base:
+        ready && worktree.base !== null
+          ? {
+              ref: worktree.base.ref,
+              commit: worktree.base.commit,
+              fetchFailed: worktree.fetchFailure,
+            }
+          : null,
     };
   }
 

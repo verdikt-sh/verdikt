@@ -19,6 +19,7 @@ import { FILE_WATCHER_PORT } from "@repo/core/modules/file-watcher/adapters/file
 import { CliGitAdapter } from "@repo/core/modules/git/adapters/git/cli-git.adapter";
 import {
   FAKE_GIT,
+  FAKE_HEAD,
   FakeGitAdapter,
   type FakeGitRepositoryInput,
 } from "@repo/core/modules/git/adapters/git/fake-git.adapter";
@@ -74,7 +75,7 @@ import {
 import { soloServerModules } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 
-export { FAKE_GIT };
+export { FAKE_GIT, FAKE_HEAD };
 
 export const FAKE_CLAUDE: FakeClaudeCodeFile = {
   path: "/fake/bin/claude",

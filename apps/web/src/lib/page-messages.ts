@@ -45,6 +45,8 @@ export type PageCode =
   | "WORKTREE.TIMED_OUT"
   | "WORKTREE.INTERRUPTED"
   | "WORKTREE.NOT_CREATED"
+  | "WORKTREE.BASE_NOT_FETCHED"
+  | "WORKTREE.BASE_NEVER_FETCHED"
   | "TERMINAL.NOT_OPENED"
   | "TERMINAL.LOST"
   | "TERMINAL.NOT_RESIZED"
@@ -262,6 +264,12 @@ export const PAGE_MESSAGES = {
     text: "Verdikt stopped while it created the worktree.",
   },
   "WORKTREE.NOT_CREATED": { text: "The worktree could not be created." },
+  "WORKTREE.BASE_NOT_FETCHED": {
+    text: "Could not fetch {remote}: this task started from {ref} as last fetched, {age}.",
+  },
+  "WORKTREE.BASE_NEVER_FETCHED": {
+    text: "Could not fetch {remote}: this task started from {ref} as the clone had it.",
+  },
   "TERMINAL.NOT_OPENED": { text: "The terminal could not open." },
   "TERMINAL.LOST": { text: "The terminal was lost." },
   "TERMINAL.NOT_RESIZED": {

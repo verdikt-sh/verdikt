@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 import { GitAddFailureClient } from "@repo/core/modules/git/adapters/git/git-add-failure.client";
@@ -34,6 +35,7 @@ import type {
   GitBranchInput,
   GitBaseRef,
   GitBranchPlace,
+  GitFetchBranchInput,
   GitFailure,
   GitLockInput,
   GitPort,
@@ -41,6 +43,7 @@ import type {
   GitRemoveInput,
   GitRepository,
   GitRepositoryInput,
+  GitRevisionInput,
   GitTreeFile,
   GitTreeFilesInput,
   GitUncommitted,
@@ -355,12 +358,67 @@ export class CliGitAdapter implements GitPort {
     return this.trees.files(input);
   }
 
-  public async fetch({ git, root }: GitRepositoryInput): Promise<boolean> {
+  public fetch({ git, root }: GitRepositoryInput): Promise<boolean> {
+    return this.fetched({ git, root }, ["origin"]);
+  }
+
+  public fetchBranch({
+    git,
+    root,
+    remote,
+    branch,
+  }: GitFetchBranchInput): Promise<boolean> {
+    return this.fetched({ git, root }, [remote, branch]);
+  }
+
+  public async commitOf({
+    git,
+    root,
+    revision,
+  }: GitRevisionInput): Promise<string | null> {
+    const ran = await this.executable.internal({
+      git,
+      args: [
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        "--end-of-options",
+        `${revision}^{commit}`,
+      ],
+      cwd: root,
+    });
+    return succeeded(ran) ? text(ran.output) : null;
+  }
+
+  public async lastFetchedAt({
+    git,
+    root,
+  }: GitRepositoryInput): Promise<Date | null> {
+    const ran = await this.executable.internal({
+      git,
+      args: ["rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD"],
+      cwd: root,
+    });
+    if (!succeeded(ran)) {
+      return null;
+    }
+    try {
+      const file = await stat(text(ran.output));
+      return file.size === 0 ? null : file.mtime;
+    } catch {
+      return null;
+    }
+  }
+
+  private async fetched(
+    { git, root }: GitRepositoryInput,
+    what: string[],
+  ): Promise<boolean> {
     const ran = await this.executable.launched(
       this.executable.user({
         invocation: {
           git,
-          args: ["fetch", "--quiet", "--no-tags", "origin"],
+          args: ["fetch", "--quiet", "--no-tags", ...what],
           cwd: root,
         },
         timeoutMs: FETCH_TIMEOUT_MS,

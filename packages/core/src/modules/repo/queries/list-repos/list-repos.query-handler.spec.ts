@@ -39,4 +39,23 @@ describe("ListReposQueryHandler", () => {
       { name: "widget", firstName: "grace" },
     ]);
   });
+
+  it("tells the ref a new task of each repo starts from, without fetching it", async () => {
+    bed.git.addRepository({ root: "/code/widget", originHead: "origin/main" });
+    bed.git.addRepository({ root: "/code/docs", current: "trunk" });
+    for (const root of ["/code/widget", "/code/docs"]) {
+      bed.picker.answer(root);
+      await bed.commands.execute(new AddRepoCommand());
+    }
+
+    const { repos } = await bed.queries.execute(new ListReposQuery());
+
+    expect(
+      repos.map(({ name, startingRef }) => ({ name, startingRef })),
+    ).toEqual([
+      { name: "docs", startingRef: { ref: "trunk", isBaseRef: false } },
+      { name: "widget", startingRef: { ref: "origin/main", isBaseRef: true } },
+    ]);
+    expect(bed.git.fetchesOf("/code/widget")).toBe(0);
+  });
 });

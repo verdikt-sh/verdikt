@@ -574,7 +574,12 @@ describe.each([
 
     const base = await world.port.baseRef({ git: world.git, root });
 
-    expect(base).toMatchObject({ name: "origin/trunk", commit });
+    expect(base).toMatchObject({
+      name: "origin/trunk",
+      remote: "origin",
+      branch: "trunk",
+      commit,
+    });
     expect(base?.refFile).toMatch(/\/\.git\/refs\/remotes\/origin\/trunk$/u);
     await expect(
       world.port.baseRef({ git: world.git, root: local }),
@@ -637,6 +642,58 @@ describe.each([
         maxBytes: 1024,
       }),
     ).resolves.toEqual([{ path: "ship.yaml", text: "steps: []\n" }]);
+  });
+
+  it("fetches one branch of a remote, which moves its remote-tracking ref and records when it was fetched", async () => {
+    world = await create();
+    const clone = await world.cloned();
+    const pushed = clone.push({ ".verdikt/flows/ship.yaml": "steps: []\n" });
+    const read = { git: world.git, root: clone.root };
+
+    await expect(
+      world.port.fetchBranch({ ...read, remote: "origin", branch: "trunk" }),
+    ).resolves.toBe(true);
+
+    await expect(
+      world.port.commitOf({ ...read, revision: "origin/trunk" }),
+    ).resolves.toBe(pushed);
+    await expect(world.port.lastFetchedAt(read)).resolves.toBeInstanceOf(Date);
+  });
+
+  it("answers false for a branch the remote does not have, and null for a repository never fetched or whose last fetch failed", async () => {
+    world = await create();
+    const clone = await world.cloned();
+    const local = await world.repository({ userName: null, origin: false });
+
+    await expect(
+      world.port.fetchBranch({
+        git: world.git,
+        root: clone.root,
+        remote: "origin",
+        branch: "gone",
+      }),
+    ).resolves.toBe(false);
+    await expect(
+      world.port.lastFetchedAt({ git: world.git, root: clone.root }),
+    ).resolves.toBeNull();
+    await expect(
+      world.port.lastFetchedAt({ git: world.git, root: local }),
+    ).resolves.toBeNull();
+  });
+
+  it("reads the commit a revision points at, and null for one that does not exist", async () => {
+    const root = await repository({ origin: true });
+    const commit = await world.commitBase(root, BASE_TREE);
+
+    await expect(
+      world.port.commitOf({ git: world.git, root, revision: "origin/trunk" }),
+    ).resolves.toBe(commit);
+    await expect(
+      world.port.commitOf({ git: world.git, root, revision: "main" }),
+    ).resolves.toBe(world.commitOf(root));
+    await expect(
+      world.port.commitOf({ git: world.git, root, revision: "origin/gone" }),
+    ).resolves.toBeNull();
   });
 
   it("lists the local branches", async () => {

@@ -5,6 +5,12 @@ export const repoSchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
   firstName: z.string(),
+  startingRef: z
+    .strictObject({
+      ref: z.string(),
+      isBaseRef: z.boolean(),
+    })
+    .nullable(),
 });
 
 export const repoListSchema = z.strictObject({

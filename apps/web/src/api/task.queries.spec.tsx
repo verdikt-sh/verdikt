@@ -31,9 +31,24 @@ vi.mock("~/lib/host", async () => {
   };
 });
 
-const CREATING = { status: "creating", path: null, failure: null } as const;
-const READY = { status: "ready", path: "/w", failure: null } as const;
-const FAILED = { status: "failed", path: null, failure: "unknown" } as const;
+const CREATING = {
+  status: "creating",
+  path: null,
+  failure: null,
+  base: null,
+} as const;
+const READY = {
+  status: "ready",
+  path: "/w",
+  failure: null,
+  base: null,
+} as const;
+const FAILED = {
+  status: "failed",
+  path: null,
+  failure: "unknown",
+  base: null,
+} as const;
 
 function task(id: string, worktree: Task["worktree"]): Task {
   return {

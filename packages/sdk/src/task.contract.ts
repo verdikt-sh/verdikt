@@ -25,6 +25,18 @@ export const worktreeSchema = z.strictObject({
   status: worktreeStatusSchema,
   path: z.string().nullable(),
   failure: worktreeFailureSchema.nullable(),
+  base: z
+    .strictObject({
+      ref: z.string(),
+      commit: z.string(),
+      fetchFailed: z
+        .strictObject({
+          remote: z.string(),
+          lastFetchedAt: z.iso.datetime().nullable(),
+        })
+        .nullable(),
+    })
+    .nullable(),
 });
 
 export const taskStateSchema = z.enum(["on", "off"]);

@@ -15,6 +15,11 @@ import {
   GitMissingException,
   GitTooOldException,
 } from "@repo/core/libs/exceptions/exception";
+import {
+  WORKTREE_REPOSITORY,
+  type WorktreeRepositoryPort,
+} from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
+import type { WorktreeBase } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   bootRealProcessService,
@@ -22,6 +27,7 @@ import {
 } from "@repo/core/test-utils/process-testing";
 import {
   bootTaskCreation,
+  FAKE_HEAD,
   realGitAndDisk,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
@@ -46,6 +52,8 @@ interface Made {
   remotes?: Remotes;
   index?: number;
   title?: string;
+  base?: WorktreeBase | null;
+  branches?: string[];
 }
 
 function kept(): Promise<void> {
@@ -65,6 +73,8 @@ describe("WorktreeService.recreate", () => {
     remotes = {},
     index = 1,
     title = "Fix the login",
+    base = null,
+    branches,
   }: Made = {}): Promise<string> {
     if (index === 1) {
       bed = await bootTaskCreation();
@@ -72,6 +82,7 @@ describe("WorktreeService.recreate", () => {
         root: ROOT,
         userName: "Ada Lovelace",
         remotes,
+        ...(branches === undefined ? {} : { branches }),
       }));
     }
     const view = await bed.module.get(WorktreeService).create(
@@ -82,6 +93,7 @@ describe("WorktreeService.recreate", () => {
         repoName: "platform",
         title,
         prompt: title,
+        base: () => Promise.resolve(base),
       },
       kept,
     );
@@ -234,6 +246,80 @@ describe("WorktreeService.recreate", () => {
     expect(bed.git.worktreesOf(ROOT)).toEqual([
       { path: PATH, branch: BRANCH, lockReason: lockOf(1) },
     ]);
+  });
+
+  async function recreatedFrom(
+    base: WorktreeBase,
+    gone: string[] = [],
+  ): Promise<unknown> {
+    const path = await made({ base, branches: ["main", "release"] });
+    await bed.module.get(WorktreeService).remove({
+      taskId: taskIdOf(1),
+      repoRoot: ROOT,
+      discardUncommitted: false,
+    });
+    bed.disk.dropFolder(path);
+    for (const branch of [BRANCH, ...gone]) {
+      bed.git.dropBranch(ROOT, branch);
+    }
+    const add = vi.spyOn(bed.git, "addWorktree");
+    await expect(recreate("new-from-base")).resolves.toEqual({
+      kind: "recreated",
+      from: "base",
+    });
+    return add;
+  }
+
+  async function recordedBase(): Promise<WorktreeBase | null | undefined> {
+    const repository = bed.module.get<symbol, WorktreeRepositoryPort>(
+      WORKTREE_REPOSITORY,
+    );
+    return (await repository.getById(taskIdOf(1)))?.base;
+  }
+
+  describe("from the base the task recorded", () => {
+    const RECORDED: WorktreeBase = {
+      ref: "release",
+      commit: "fedcba9876543210fedcba9876543210fedcba98",
+      remote: null,
+      fetch: null,
+      fetchedAt: null,
+    };
+
+    it("starts the branch again from the recorded base, and records the commit it started from", async () => {
+      const add = await recreatedFrom(RECORDED);
+
+      expect(add).toHaveBeenLastCalledWith(
+        expect.objectContaining({ branch: BRANCH, base: "release" }),
+      );
+      await expect(recordedBase()).resolves.toEqual({
+        ...RECORDED,
+        commit: FAKE_HEAD,
+      });
+    });
+
+    it("starts from the base ref, and records it, when the recorded ref no longer exists, forgetting how it was fetched", async () => {
+      const add = await recreatedFrom(
+        {
+          ...RECORDED,
+          remote: "origin",
+          fetch: "failed",
+          fetchedAt: new Date("2026-12-15T22:00:00Z"),
+        },
+        ["release"],
+      );
+
+      expect(add).toHaveBeenLastCalledWith(
+        expect.objectContaining({ branch: BRANCH, base: "main" }),
+      );
+      await expect(recordedBase()).resolves.toEqual({
+        ref: "main",
+        commit: FAKE_HEAD,
+        remote: null,
+        fetch: null,
+        fetchedAt: null,
+      });
+    });
   });
 
   it("starts the branch again from the base over its own stale entry whose ref was deleted", async () => {

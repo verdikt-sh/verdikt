@@ -86,7 +86,7 @@ const TASK: Task = {
   sessions: [],
   repoName: "platform",
   branch: "fix-the-login",
-  worktree: { status: "ready", path: PATH, failure: null },
+  worktree: { status: "ready", path: PATH, failure: null, base: null },
   state: "on",
 };
 

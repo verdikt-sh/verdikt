@@ -16,6 +16,7 @@ import {
 import { RepoAddedEvent } from "@repo/core/modules/repo/domain/repo/repo-added.event";
 import { RepoAggregate } from "@repo/core/modules/repo/domain/repo/repo.aggregate";
 import { RepoNotARepositoryException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
+import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 @CommandHandler(AddRepoCommand)
@@ -28,6 +29,7 @@ export class AddRepoCommandHandler implements ICommandHandler<AddRepoCommand> {
     private readonly worktrees: WorktreeService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
+    private readonly service: RepoService,
   ) {}
 
   public async execute(
@@ -55,6 +57,7 @@ export class AddRepoCommandHandler implements ICommandHandler<AddRepoCommand> {
       id: repo.id,
       name: repo.name,
       firstName: await this.worktrees.firstName(repo.root),
+      startingRef: await this.service.startingRef(repo),
     };
   }
 }

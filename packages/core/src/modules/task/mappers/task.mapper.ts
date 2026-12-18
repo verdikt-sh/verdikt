@@ -160,6 +160,7 @@ export class TaskMapper implements PersistenceMapper<TaskAggregate, TaskTable> {
       status: worktree.status,
       path: worktree.path,
       failure: worktree.failure,
+      base: worktree.base,
     };
   }
 }

@@ -21,6 +21,7 @@ import {
   IN_MEMORY_HOME as SKILL_HOME,
 } from "@repo/core/test-utils/skill-testing";
 import {
+  FAKE_HEAD,
   type FakeTaskCreation,
   fakeTaskCreationOf,
 } from "@repo/core/test-utils/task-creation-testing";
@@ -119,6 +120,7 @@ describe("the repos and the real tasks over the host router", () => {
       id: expect.any(String),
       name: "platform",
       firstName: "ada",
+      startingRef: { ref: "main", isBaseRef: false },
     });
     await expect(client.repo.list()).resolves.toEqual({ repos: [added] });
   });
@@ -172,6 +174,7 @@ describe("the repos and the real tasks over the host router", () => {
         status: "ready",
         path: "/fake/home/Verdikt/worktrees/platform/fix-the-login",
         failure: null,
+        base: { ref: "main", commit: FAKE_HEAD, fetchFailed: null },
       },
       state: "on",
     });
@@ -273,6 +276,7 @@ describe("the repos and the real tasks over the host router", () => {
       status: "failed",
       path: null,
       failure: "repo-missing",
+      base: null,
     });
   });
 

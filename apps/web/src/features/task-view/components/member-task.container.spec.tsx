@@ -110,7 +110,12 @@ const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 
 const ADDED_REPO_ID = "0190a4c0-0000-7000-8000-0000000000bb";
 
-const PLATFORM = { id: REPO_ID, name: "platform", firstName: "platform" };
+const PLATFORM = {
+  id: REPO_ID,
+  name: "platform",
+  firstName: "platform",
+  startingRef: null,
+};
 
 let router: ReturnType<typeof createRouter>;
 
@@ -407,6 +412,7 @@ it("picks the task up on its own once I add a repository that matches it", async
     id: ADDED_REPO_ID,
     name: "platform",
     firstName: "platform",
+    startingRef: null,
   });
   host.pickUp.mockResolvedValue({});
   openTask();
@@ -441,6 +447,7 @@ it("still picks the task up when the card names the added repository before the 
       id: ADDED_REPO_ID,
       name: "platform",
       firstName: "platform",
+      startingRef: null,
     });
   });
   host.pickUp.mockResolvedValue({});
@@ -467,7 +474,14 @@ it("keeps asking when the repository I add does not match the task, and lists it
   host.repos = [];
   host.pickUpRepo.mockResolvedValue({ repo: null });
   host.addRepo.mockImplementation(() => {
-    host.repos = [{ id: ADDED_REPO_ID, name: "other", firstName: "other" }];
+    host.repos = [
+      {
+        id: ADDED_REPO_ID,
+        name: "other",
+        firstName: "other",
+        startingRef: null,
+      },
+    ];
     return Promise.resolve(host.repos[0]);
   });
   openTask();

@@ -73,11 +73,13 @@ const PLATFORM = {
   id: "0190a4c0-0000-7000-8000-0000000000aa",
   name: "platform",
   firstName: "ada",
+  startingRef: { ref: "origin/main", isBaseRef: true },
 };
 const WIDGET = {
   id: "0190a4c0-0000-7000-8000-0000000000bb",
   name: "widget",
   firstName: "ada",
+  startingRef: { ref: "origin/main", isBaseRef: true },
 };
 const PREFERENCES: Preferences = {
   theme: "system",
@@ -302,6 +304,26 @@ it("asks what we are working on, with the prompt focused and the first repo chos
   expect(screen.getByText("ada/…")).toBeInTheDocument();
 });
 
+it("says the new worktree starts from the base ref, fetched first", async () => {
+  await openNewTask();
+
+  expect(screen.getByRole("note")).toHaveTextContent(
+    "A new worktree on ada/… from origin/main, fetched first, then .verdikt/launch.sh, then Claude.",
+  );
+});
+
+it("says, before launch, that a repo without a base ref starts from the branch checked out in the clone", async () => {
+  await openNewTask({
+    repos: {
+      repos: [{ ...PLATFORM, startingRef: { ref: "main", isBaseRef: false } }],
+    },
+  });
+
+  expect(screen.getByRole("note")).toHaveTextContent(
+    "This repo has no remote default branch: the worktree starts from main, the branch checked out in the clone.",
+  );
+});
+
 it("leaves the fetch of the organisation plugin to the host as it opens", async () => {
   const { prompt } = await openNewTask();
 
@@ -434,7 +456,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
       ],
       repoName: "platform",
       branch: null,
-      worktree: { status: "creating", path: null, failure: null },
+      worktree: { status: "creating", path: null, failure: null, base: null },
       state: "on",
     },
   ]);
@@ -570,6 +592,7 @@ it("adds a repository from the end of the menu, chooses it, and keeps it as the 
     id: "0190a4c0-0000-7000-8000-0000000000cc",
     name: "docs",
     firstName: "grace",
+    startingRef: { ref: "origin/main", isBaseRef: true },
   };
   host.add.mockResolvedValue(docs);
   host.listRepos.mockResolvedValue({ repos: [docs, PLATFORM, WIDGET] });

@@ -43,6 +43,7 @@ const REPO = {
   id: "0190a4c0-0000-7000-8000-0000000000aa",
   name: "platform",
   firstName: "ada",
+  startingRef: { ref: "origin/main", isBaseRef: true },
 };
 const PREFERENCES: Preferences = {
   theme: "system",

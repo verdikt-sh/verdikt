@@ -103,6 +103,8 @@ export type MessageValues = Readonly<Record<string, string>>;
 
 type Filled<M> = { -readonly [K in keyof M]: string };
 
+export type MessagePart = { text: string } | { name: string; value: string };
+
 const EXCEPTION_MESSAGES = {
   "GENERIC.ARGUMENT_INVALID": { text: "Verdikt could not use that value." },
   "GENERIC.ARGUMENT_NOT_PROVIDED": {
@@ -325,6 +327,23 @@ function fill(text: string, values: MessageValues): string {
     /\{(\w+)\}/gu,
     (placeholder, name: string) => values[name] ?? placeholder,
   );
+}
+
+export function messagePartsOf(
+  code: MessageCode,
+  values: MessageValues,
+): MessagePart[] {
+  const text: string = MESSAGES[code].text;
+  return text
+    .split(/(\{\w+\})/u)
+    .filter((piece) => piece !== "")
+    .map((piece) => {
+      const name = /^\{(\w+)\}$/u.exec(piece)?.[1];
+      const value = name === undefined ? undefined : values[name];
+      return name === undefined || value === undefined
+        ? { text: piece }
+        : { name, value };
+    });
 }
 
 export function messageOf<C extends MessageCode>(

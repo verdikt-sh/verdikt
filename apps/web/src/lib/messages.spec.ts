@@ -1,7 +1,12 @@
 import { EXCEPTION_CODES } from "@repo/sdk/exception-codes";
 import { expect, expectTypeOf, it } from "vitest";
 
-import { MESSAGES, type MessageCode, messageOf } from "~/lib/messages";
+import {
+  MESSAGES,
+  type MessageCode,
+  messageOf,
+  messagePartsOf,
+} from "~/lib/messages";
 
 const codes = Object.keys(MESSAGES) as MessageCode[];
 
@@ -232,4 +237,34 @@ it("says an export failed, or is no longer in Downloads, the way the mockup does
     detail: "~/Downloads/verdikt-export-2026-11-13.zip",
     action: "Show in folder",
   });
+});
+
+it("cuts a text at its placeholders, naming each value it puts in and keeping one it has no value for", () => {
+  expect(
+    messagePartsOf("WORKTREE.BASE_NOT_FETCHED", {
+      remote: "origin",
+      ref: "origin/main",
+    }),
+  ).toEqual(
+    expect.arrayContaining([
+      { name: "remote", value: "origin" },
+      { name: "ref", value: "origin/main" },
+      expect.objectContaining({ text: expect.stringContaining("{age}") }),
+    ]),
+  );
+  expect(
+    messagePartsOf("WORKTREE.BASE_NOT_FETCHED", {
+      remote: "origin",
+      ref: "origin/main",
+      age: "2h ago",
+    })
+      .map((part) => ("text" in part ? part.text : part.value))
+      .join(""),
+  ).toBe(
+    messageOf("WORKTREE.BASE_NOT_FETCHED", {
+      remote: "origin",
+      ref: "origin/main",
+      age: "2h ago",
+    }).text,
+  );
 });

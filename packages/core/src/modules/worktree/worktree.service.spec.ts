@@ -116,10 +116,29 @@ describe("WorktreeService", () => {
         path: `${WORKTREES}/fix-the-login`,
         branch: "ada/fix-the-login",
         failure: null,
+        base: null,
       },
-      { status: "creating", path: null, branch: null, failure: null },
-      { status: "creating", path: null, branch: null, failure: null },
-      { status: "failed", path: null, branch: null, failure: "interrupted" },
+      {
+        status: "creating",
+        path: null,
+        branch: null,
+        failure: null,
+        base: null,
+      },
+      {
+        status: "creating",
+        path: null,
+        branch: null,
+        failure: null,
+        base: null,
+      },
+      {
+        status: "failed",
+        path: null,
+        branch: null,
+        failure: "interrupted",
+        base: null,
+      },
     ]);
     listed.resolve([]);
     await making;
@@ -220,6 +239,7 @@ describe("WorktreeService", () => {
       path: `${WORKTREES}/left`,
       branch: "ada/left",
       at: bed.clock.now(),
+      base: null,
     });
     await repository.save(left);
 
@@ -228,6 +248,7 @@ describe("WorktreeService", () => {
     await expect(repository.getById(left.taskId)).resolves.toMatchObject({
       status: "failed",
       failure: "interrupted",
+      base: null,
     });
   });
 
