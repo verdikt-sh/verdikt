@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/verdikt-sh/verdikt/compare/v0.8.0...v0.8.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** bump transitive semver to patched versions ([#353](https://github.com/verdikt-sh/verdikt/issues/353)) ([4ad1dee](https://github.com/verdikt-sh/verdikt/commit/4ad1dee9e4e43bac613d7cf6a228bd29b05731ef))
+
 ## [0.8.0](https://github.com/verdikt-sh/verdikt/compare/v0.7.0...v0.8.0) (2026-12-15)
 
 
