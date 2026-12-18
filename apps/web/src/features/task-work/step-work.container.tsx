@@ -1,0 +1,163 @@
+import type { FlowRunStep, StepScriptRun } from "@repo/sdk";
+import { useParams } from "@tanstack/react-router";
+
+import { useFlowRunStep } from "~/api/flow.queries";
+import { useTaskList } from "~/api/task.queries";
+import { HeaderPortal } from "~/components/app-shell/header-slot";
+import { NotFound } from "~/components/app-shell/not-found";
+import { HeaderTitle } from "~/components/app-shell/page";
+import { TaskOpenIn } from "~/components/app-shell/task-open-in";
+import { LoadingIndicator } from "~/components/loading-indicator";
+import { StatusGlyph } from "~/components/status-glyph";
+import { WorkTitle } from "~/components/work-title";
+import { useStepScriptRun } from "~/features/task-work/api/script.queries";
+import { FlowStrip } from "~/features/task-work/components/flow-strip";
+import { ScriptLog } from "~/features/task-work/components/script-log";
+import { StepLogBar } from "~/features/task-work/components/step-log-bar";
+import { StepScriptDiff } from "~/features/task-work/components/step-script-diff";
+import { WorkLine } from "~/features/task-work/components/work-switch";
+import { stepScriptEnding } from "~/features/task-work/lib/script-end";
+import { formatCount } from "~/lib/format";
+import { MESSAGES } from "~/lib/messages";
+
+type ScriptStep = Extract<FlowRunStep, { kind: "script" }>;
+
+function headOf(step: StepScriptRun): string | null {
+  if (step.worktree === null) {
+    return null;
+  }
+  const port = step.port === null ? "" : ` · VERDIKT_PORT=${String(step.port)}`;
+  return `${step.worktree}${port}`;
+}
+
+function runOf(script: StepScriptRun): string {
+  return ` · run ${formatCount(script.round + 1)}`;
+}
+
+function glyphOf(step: StepScriptRun | null): "working" | "failed" | "idle" {
+  if (step?.status === "running") {
+    return "working";
+  }
+  return step?.status === "failed" ? "failed" : "idle";
+}
+
+export function StepWorkContainer() {
+  const params = useParams({
+    from: "/_app/tasks/$taskId/runs/$runId/steps/$seq",
+  });
+  const seq = Number(params.seq);
+  const taskList = useTaskList();
+  const read = useFlowRunStep({ runId: params.runId, seq });
+  if (read.failed) {
+    return <WorkLine>{MESSAGES["FLOW_STEP.NOT_LOADED"].text}</WorkLine>;
+  }
+  if (taskList.data === undefined || read.loading) {
+    return taskList.isError ? (
+      <WorkLine>{MESSAGES["TASKS.NOT_LOADED"].text}</WorkLine>
+    ) : (
+      <LoadingIndicator />
+    );
+  }
+  const task = taskList.data.tasks.find(
+    (candidate) => candidate.id === params.taskId,
+  );
+  const step = read.step?.run.steps[seq];
+  if (task === undefined || step?.kind !== "script") {
+    return <NotFound />;
+  }
+  return (
+    <StepWork
+      taskId={task.id}
+      taskTitle={task.title}
+      runId={params.runId}
+      seq={seq}
+      step={step}
+    />
+  );
+}
+
+function StepWork({
+  taskId,
+  taskTitle,
+  runId,
+  seq,
+  step,
+}: {
+  taskId: string;
+  taskTitle: string;
+  runId: string;
+  seq: number;
+  step: ScriptStep;
+}) {
+  const { script, failed } = useStepScriptRun(runId, seq);
+  return (
+    <>
+      <HeaderPortal slot="title">
+        <span className="flex min-w-0 items-center gap-2">
+          <WorkTitle taskId={taskId} title={taskTitle} />
+          <span
+            aria-hidden="true"
+            className="shrink-0 text-intro-muted text-muted-foreground/50"
+          >
+            /
+          </span>
+          <HeaderTitle>
+            {step.id}
+            {script === null ? null : runOf(script)}
+          </HeaderTitle>
+          <StatusGlyph status={glyphOf(script)} />
+        </span>
+      </HeaderPortal>
+      <HeaderPortal slot="actions">
+        <TaskOpenIn taskId={taskId} />
+      </HeaderPortal>
+      <FlowStrip
+        taskId={taskId}
+        target={{ kind: "step", runId, seq }}
+        offersNextStep={false}
+      />
+      <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
+        <StepScriptBody script={script} failed={failed} />
+      </section>
+    </>
+  );
+}
+
+function StepScriptBody({
+  script,
+  failed,
+}: {
+  script: StepScriptRun | null;
+  failed: boolean;
+}) {
+  if (script !== null) {
+    return <StepScriptArea script={script} />;
+  }
+  return failed ? (
+    <WorkLine>{MESSAGES["FLOW_STEP.NOT_LOADED"].text}</WorkLine>
+  ) : (
+    <LoadingIndicator />
+  );
+}
+
+function StepScriptArea({ script }: { script: StepScriptRun }) {
+  return (
+    <>
+      {script.ending === "changed" && script.diff !== null ? (
+        <StepScriptDiff path={script.script} diff={script.diff} />
+      ) : (
+        <ScriptLog
+          source={{
+            name: `./${script.script}`,
+            command: `./${script.script}`,
+            log: script.log,
+            head: headOf(script),
+            ending: stepScriptEnding(script),
+            running: script.status === "running",
+          }}
+        />
+      )}
+      <StepLogBar step={script} />
+    </>
+  );
+}

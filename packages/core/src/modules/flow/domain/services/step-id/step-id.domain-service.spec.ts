@@ -7,6 +7,16 @@ function skills(...names: string[]) {
   return names.map((skill) => ({ id: null, skill }));
 }
 
+function script(path: string) {
+  return {
+    kind: "script" as const,
+    id: null,
+    path,
+    timeoutMs: 1000,
+    place: null,
+  };
+}
+
 describe("StepIdDomainService", () => {
   it("names a step by its skill, and a repeated skill -2, -3 in the order of the flow", () => {
     expect(
@@ -53,5 +63,22 @@ describe("StepIdDomainService", () => {
     expect(clash === null ? null : ids.clashReason(clash)).toBe(
       'Step 3 has the id "build" of step 1.',
     );
+  });
+
+  it("names a script step by its file name without its extension, and a repeated one -2", () => {
+    expect(
+      ids.idsOf(
+        [
+          script("scripts/check.sh"),
+          script("tools/check.py"),
+          script("scripts/deploy"),
+          script("scripts/.env.sh"),
+        ].map((step) => ids.sourceOf(step)),
+      ),
+    ).toEqual(["check", "check-2", "deploy", ".env"]);
+    expect(ids.sourceOf({ kind: "unknown", type: "bash" })).toEqual({
+      id: null,
+      skill: "bash",
+    });
   });
 });

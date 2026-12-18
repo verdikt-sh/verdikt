@@ -1,6 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { stepTargetSchema } from "./flow.contract.js";
 import {
   sessionChoicesSchema,
   sessionPromptSchema,
@@ -85,6 +86,10 @@ export const archivedListSchema = z.strictObject({
 export const moveTaskInputSchema = z.object({
   taskId: z.uuid(),
   beforeTaskId: z.uuid().nullable(),
+});
+
+export const createdTaskSchema = taskSchema.extend({
+  flowStep: stepTargetSchema.nullable(),
 });
 
 export const createTaskInputSchema = z.object({
@@ -241,7 +246,7 @@ export const taskContract = {
   list: oc.output(taskListSchema),
   archived: oc.output(archivedListSchema),
   move: oc.input(moveTaskInputSchema).output(taskDoneSchema),
-  create: oc.input(createTaskInputSchema).output(taskSchema),
+  create: oc.input(createTaskInputSchema).output(createdTaskSchema),
   rename: oc.input(renameTaskInputSchema).output(taskDoneSchema),
   turn: oc.input(turnTaskInputSchema).output(taskDoneSchema),
   pin: oc.input(pinTaskInputSchema).output(taskDoneSchema),
@@ -277,6 +282,7 @@ export type WorktreeFailure = z.infer<typeof worktreeFailureSchema>;
 export type Worktree = z.infer<typeof worktreeSchema>;
 export type MoveTaskInput = z.infer<typeof moveTaskInputSchema>;
 export type CreateTaskInput = z.infer<typeof createTaskInputSchema>;
+export type CreatedTask = z.infer<typeof createdTaskSchema>;
 export type TaskDone = z.infer<typeof taskDoneSchema>;
 export type RenameTaskInput = z.infer<typeof renameTaskInputSchema>;
 export type TaskState = z.infer<typeof taskStateSchema>;

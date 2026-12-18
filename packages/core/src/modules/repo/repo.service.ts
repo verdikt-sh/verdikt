@@ -6,7 +6,11 @@ import {
 import { EventBus } from "@nestjs/cqrs";
 import { GitMissingException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { GitService } from "@repo/core/modules/git/git.service";
+import {
+  type GitCommitFileInput,
+  GitService,
+  type GitTreeBlob,
+} from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -91,6 +95,13 @@ export class RepoService implements OnApplicationBootstrap {
     return this.unlessGitFails(
       "the files of a repo's base ref could not be read",
       () => this.git.treeFiles(input),
+    );
+  }
+
+  public baseFile(input: GitCommitFileInput): Promise<GitTreeBlob | null> {
+    return this.unlessGitFails(
+      "a file of a repo's base ref could not be read",
+      () => this.git.treeFile(input),
     );
   }
 

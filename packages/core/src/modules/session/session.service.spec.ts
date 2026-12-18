@@ -11,6 +11,7 @@ import {
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import type { LockedFolders } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
+import type { StepOutput } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import {
   SessionAlreadyRunningException,
@@ -840,6 +841,164 @@ describe("SessionService", () => {
     const { args } = await sessions.startOf(FIRST);
 
     expect(args).not.toContain("--plugin-dir");
+  });
+
+  describe("a command channel", () => {
+    let receiver: FakeHookReceiverAdapter;
+    let outputs: StepOutput[];
+
+    beforeEach(async () => {
+      receiver = new FakeHookReceiverAdapter();
+      outputs = [];
+      bed = await bootTaskCreation({
+        env: {
+          VERDIKT_AGENT_COMMAND_EXECUTABLE:
+            "/Applications/Verdikt.app/Contents/MacOS/Verdikt",
+        },
+        overrides: [{ provide: HOOK_RECEIVER_PORT, useValue: receiver }],
+      });
+      sessions = bed.module.get(SessionService);
+    });
+
+    it("gives a script the command, the receiver and a token of its own, which records its outputs", async () => {
+      const channel = await sessions.commandChannel({
+        onOutput: (output) => {
+          outputs.push(output);
+        },
+      });
+      const token = channel.env.VERDIKT_HOOK_TOKEN ?? "";
+
+      expect(channel.env).toEqual({
+        VERDIKT_COMMAND: expect.stringMatching(/agent-plugin\/.+/u),
+        VERDIKT_HOOK_URL: "http://127.0.0.1:1",
+        VERDIKT_HOOK_TOKEN: expect.stringMatching(/^[\w-]{43}$/u),
+      });
+      expect(receiver.deliverOutput({ token, text: "pr_url=x" })).toEqual({
+        accepted: true,
+        refusal: null,
+      });
+      expect(outputs).toEqual([{ key: "pr_url", value: "x" }]);
+    });
+
+    async function opened(): Promise<(text: string) => unknown> {
+      const channel = await sessions.commandChannel({
+        onOutput: (output) => {
+          outputs.push(output);
+        },
+      });
+      const token = channel.env.VERDIKT_HOOK_TOKEN ?? "";
+      return (text) => receiver.deliverOutput({ token, text });
+    }
+
+    it("keeps each value whole, an empty one included", async () => {
+      const posted = await opened();
+
+      posted("pr_url=https://example.test/pr/1?a=b");
+      posted("pr_url=");
+
+      expect(outputs).toEqual([
+        { key: "pr_url", value: "https://example.test/pr/1?a=b" },
+        { key: "pr_url", value: "" },
+      ]);
+    });
+
+    it("refuses a line that is not key=value or whose key is not a name", async () => {
+      const posted = await opened();
+
+      for (const text of [
+        "no equals",
+        "=value",
+        "1st=a",
+        "a-b=c",
+        `${"k".repeat(65)}=v`,
+      ]) {
+        expect(posted(text)).toEqual({
+          accepted: false,
+          refusal:
+            "Write an output as key=value, its key made of letters, digits and _, not starting with a digit, 64 characters at most.",
+          reason: "invalid",
+        });
+      }
+      expect(posted(`${"k".repeat(64)}=v`)).toEqual({
+        accepted: true,
+        refusal: null,
+      });
+      expect(outputs).toHaveLength(1);
+    });
+
+    it("takes a value of 16 KiB and refuses a larger one", async () => {
+      const posted = await opened();
+
+      expect(posted(`big=${"é".repeat(8192)}`)).toEqual({
+        accepted: true,
+        refusal: null,
+      });
+      expect(posted(`big=${"é".repeat(8192)}x`)).toEqual({
+        accepted: false,
+        refusal: "An output value holds 16 KiB at most.",
+        reason: "too-large",
+      });
+      expect(outputs).toHaveLength(1);
+    });
+
+    it("takes 100 keys, rewrites any of them, the last write winning, and refuses a 101st", async () => {
+      const posted = await opened();
+
+      for (let index = 0; index < 100; index += 1) {
+        posted(`key_${String(index)}=v`);
+      }
+
+      expect(posted("key_101=v")).toEqual({
+        accepted: false,
+        refusal: "A step records 100 outputs at most.",
+        reason: "too-many",
+      });
+      expect(posted("key_0=last")).toEqual({ accepted: true, refusal: null });
+      expect(outputs).toHaveLength(101);
+      expect(outputs.at(-1)).toEqual({ key: "key_0", value: "last" });
+    });
+
+    it("counts the keys of each channel on its own", async () => {
+      const first = await opened();
+      const second = await opened();
+
+      for (let index = 0; index < 100; index += 1) {
+        first(`key_${String(index)}=v`);
+      }
+
+      expect(second("key_101=v")).toEqual({ accepted: true, refusal: null });
+    });
+
+    it("revokes its token once closed", async () => {
+      const channel = await sessions.commandChannel({
+        onOutput: (output) => {
+          outputs.push(output);
+        },
+      });
+      const token = channel.env.VERDIKT_HOOK_TOKEN ?? "";
+
+      channel.close();
+
+      expect(receiver.admitted()).not.toContain(token);
+      expect(receiver.deliverOutput({ token, text: "a=b" })).toBe(
+        "unknown token",
+      );
+      expect(outputs).toEqual([]);
+    });
+
+    it("gives the command alone, and logs it, when the receiver cannot listen", async () => {
+      receiver.listen = () => Promise.reject(new Error("no port left"));
+
+      const channel = await sessions.commandChannel({
+        onOutput: () => undefined,
+      });
+
+      expect(Object.keys(channel.env)).toEqual(["VERDIKT_COMMAND"]);
+      expect(bed.logger.messages("warn")).toContain(
+        "the hook receiver could not listen",
+      );
+      channel.close();
+    });
   });
 
   describe("the status of a session", () => {

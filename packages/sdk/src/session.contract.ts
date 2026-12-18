@@ -1,6 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { stepTargetSchema } from "./flow.contract.js";
 import {
   effortSchema,
   modelSchema,
@@ -45,6 +46,11 @@ export const createSessionInputSchema = sessionChoicesSchema.extend({
   id: z.uuidv7(),
   taskId: z.uuid(),
   prompt: sessionPromptSchema,
+});
+
+export const sessionCreatedSchema = z.strictObject({
+  session: sessionSchema.nullable(),
+  flowStep: stepTargetSchema.nullable(),
 });
 
 export const turnSessionInputSchema = z.object({
@@ -103,7 +109,7 @@ export const sessionScreenSchema = z
   .nullable();
 
 export const sessionContract = {
-  create: oc.input(createSessionInputSchema).output(sessionSchema),
+  create: oc.input(createSessionInputSchema).output(sessionCreatedSchema),
   turn: oc.input(turnSessionInputSchema).output(sessionDoneSchema),
   rename: oc.input(renameSessionInputSchema).output(sessionDoneSchema),
   view: oc.input(viewSessionInputSchema).output(sessionDoneSchema),
@@ -121,6 +127,7 @@ export type SessionState = z.infer<typeof sessionStateSchema>;
 export type Session = z.infer<typeof sessionSchema>;
 export type SessionChoices = z.infer<typeof sessionChoicesSchema>;
 export type CreateSessionInput = z.infer<typeof createSessionInputSchema>;
+export type SessionCreated = z.infer<typeof sessionCreatedSchema>;
 export type TurnSessionInput = z.infer<typeof turnSessionInputSchema>;
 export type RenameSessionInput = z.infer<typeof renameSessionInputSchema>;
 export type SessionDone = z.infer<typeof sessionDoneSchema>;

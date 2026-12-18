@@ -17,6 +17,7 @@ import {
   type ScriptRunAggregate,
   scriptRunIdOf,
 } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
+import { CommandNotFoundDomainService } from "@repo/core/modules/script/domain/services/command-not-found/command-not-found.domain-service";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
 import { SCRIPT_NAMES } from "@repo/core/modules/script/script.config";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
@@ -38,8 +39,6 @@ interface ScriptEnd extends ScriptExit {
   path: string | null;
 }
 
-const COMMAND_NOT_FOUND = 127;
-
 const NOT_STARTED: ScriptEnd = {
   code: null,
   signal: null,
@@ -58,6 +57,7 @@ export class ScriptRunnerService implements OnModuleInit {
   public constructor(
     private readonly processes: ProcessService,
     private readonly interpreters: ScriptInterpreterDomainService,
+    private readonly notFound: CommandNotFoundDomainService,
     private readonly watch: ScriptWatchService,
     @Inject(SCRIPT_RUN_REPOSITORY)
     private readonly runs: ScriptRunRepositoryPort,
@@ -176,7 +176,10 @@ export class ScriptRunnerService implements OnModuleInit {
         failure: stopped ? "stopped" : this.failureOf(exit),
         exitCode: exit.code,
         signal: exit.signal,
-        pathSeen: exit.code === COMMAND_NOT_FOUND ? exit.path : null,
+        pathSeen: this.notFound.pathToShow({
+          exitCode: exit.code,
+          path: exit.path,
+        }),
         log,
         at,
       });

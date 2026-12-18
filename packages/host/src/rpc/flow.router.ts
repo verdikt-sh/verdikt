@@ -7,12 +7,18 @@ import {
   toFlowOpened,
   toFlowRun,
   toFlowRunRead,
+  toFlowRunStepRead,
+  toFlowTrusted,
   toGetFlowQuery,
   toGetFlowRunQuery,
+  toGetFlowRunStepQuery,
   toListFlowGroupsQuery,
   toListFlowsQuery,
   toNextStepCommand,
   toOpenFlowCommand,
+  toPrepareFlowQuery,
+  toStartCheck,
+  toTrustFlowScriptsCommand,
 } from "@repo/host/rpc/mappers/flow.mapper";
 import { hostContract } from "@repo/sdk";
 
@@ -28,6 +34,11 @@ export const flowRouter = {
   next: os.flow.next.handler(async ({ context, input }) =>
     toFlowRun(await context.commandBus.execute(toNextStepCommand(input))),
   ),
+  runStep: os.flow.runStep.handler(async ({ context, input }) =>
+    toFlowRunStepRead(
+      await context.queryBus.execute(toGetFlowRunStepQuery(input)),
+    ),
+  ),
   watchRuns: os.flow.watchRuns.handler(({ context, signal }) =>
     context.flows.watchRuns({ signal }),
   ),
@@ -42,5 +53,13 @@ export const flowRouter = {
   ),
   watchCatalog: os.flow.watchCatalog.handler(({ context, signal }) =>
     context.flows.watchCatalog({ signal }),
+  ),
+  prepare: os.flow.prepare.handler(async ({ context, input }) =>
+    toStartCheck(await context.queryBus.execute(toPrepareFlowQuery(input))),
+  ),
+  trust: os.flow.trust.handler(async ({ context, input }) =>
+    toFlowTrusted(
+      await context.commandBus.execute(toTrustFlowScriptsCommand(input)),
+    ),
   ),
 };

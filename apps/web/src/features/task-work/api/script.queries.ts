@@ -1,4 +1,9 @@
-import type { ScriptName, ScriptRun, ScriptRunChange } from "@repo/sdk";
+import type {
+  ScriptName,
+  ScriptRun,
+  ScriptRunChange,
+  StepScriptRun,
+} from "@repo/sdk";
 import {
   type QueryClient,
   useQuery,
@@ -7,7 +12,7 @@ import {
 import { useEffect } from "react";
 
 import { orpc } from "~/lib/host";
-import { scriptRunQuery } from "~/lib/host-queries";
+import { scriptRunQuery, stepScriptRunQuery } from "~/lib/host-queries";
 
 const KEPT_LINES = 5000;
 
@@ -82,4 +87,82 @@ export function useScriptRun(taskId: string, script: ScriptName) {
     };
   }, [live, fetchedAt, taskId, script, queryClient]);
   return query;
+}
+
+function stepApplied(
+  step: StepScriptRun | null | undefined,
+  change: StepScriptRun,
+): StepScriptRun {
+  if (step === null || step === undefined || step.id !== change.id) {
+    return change;
+  }
+  const fresh = change.log.lines.filter((line) => line.n >= step.log.next);
+  const joined = [...step.log.lines, ...fresh];
+  const lines = joined.length > KEPT_LINES ? joined.slice(-KEPT_LINES) : joined;
+  const next = Math.max(step.log.next, change.log.next);
+  return {
+    ...change,
+    log: {
+      lines,
+      dropped: Math.max(change.log.dropped, lines[0]?.n ?? next),
+      next,
+    },
+  };
+}
+
+async function followStep({
+  queryClient,
+  runId,
+  seq,
+  signal,
+}: {
+  queryClient: QueryClient;
+  runId: string;
+  seq: number;
+  signal: AbortSignal;
+}): Promise<void> {
+  const { queryKey } = stepScriptRunQuery(runId, seq);
+  const after = queryClient.getQueryData(queryKey)?.log.next ?? 0;
+  const changes = await orpc.script.watchStep.call(
+    { runId, seq, after },
+    { signal },
+  );
+  for await (const change of changes) {
+    const updatedAt =
+      queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? Date.now();
+    queryClient.setQueryData(queryKey, (step) => stepApplied(step, change), {
+      updatedAt,
+    });
+  }
+}
+
+export function useStepScriptRun(
+  runId: string,
+  seq: number,
+): { script: StepScriptRun | null; loading: boolean; failed: boolean } {
+  const queryClient = useQueryClient();
+  const query = useQuery(stepScriptRunQuery(runId, seq));
+  const live = query.data?.status === "running";
+  const fetchedAt = query.dataUpdatedAt;
+  useEffect(() => {
+    if (!live || fetchedAt === 0) {
+      return;
+    }
+    const stop = new AbortController();
+    followStep({ queryClient, runId, seq, signal: stop.signal }).catch(() => {
+      if (!stop.signal.aborted) {
+        void queryClient.invalidateQueries({
+          queryKey: stepScriptRunQuery(runId, seq).queryKey,
+        });
+      }
+    });
+    return () => {
+      stop.abort();
+    };
+  }, [live, fetchedAt, runId, seq, queryClient]);
+  return {
+    script: query.data ?? null,
+    loading: query.isPending,
+    failed: query.isError,
+  };
 }

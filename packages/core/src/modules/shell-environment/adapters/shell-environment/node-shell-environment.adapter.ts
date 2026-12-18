@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { accessSync, constants, statSync } from "node:fs";
+import { access, stat } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
 import { basename } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -56,6 +57,18 @@ export class NodeShellEnvironmentAdapter implements ShellEnvironmentPort {
       launchEnv: this.launchEnv,
       home: this.launchEnv.HOME ?? homedir(),
     };
+  }
+
+  public async runnable(path: string): Promise<boolean> {
+    try {
+      const [found] = await Promise.all([
+        stat(path),
+        access(path, constants.X_OK),
+      ]);
+      return found.isFile();
+    } catch {
+      return false;
+    }
   }
 
   public read(input: ShellReadInput): Promise<ShellReadResult> {

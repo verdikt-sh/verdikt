@@ -64,6 +64,7 @@ function run(index: number, at = AT): FlowRunAggregate {
         step("build", "implement"),
         step("review", "review"),
       ],
+      launch: null,
     },
     at,
   });
@@ -128,6 +129,51 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         { seq: 1, type: "step-start" },
       ]);
       expect(saved.pendingEvents).toEqual([]);
+    });
+
+    it("writes the outputs a script step recorded once the step is saved again", async () => {
+      const saved = FlowRunAggregate.start({
+        id: idOf(1),
+        taskId: "task-1",
+        sessionId: null,
+        ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+        source: { kind: "working-tree" },
+        snapshot: {
+          name: "ship",
+          argument: "add a button",
+          steps: [
+            {
+              kind: "script",
+              id: "check",
+              script: {
+                level: "project",
+                root: "/code/platform",
+                path: "scripts/check.sh",
+                fingerprint: "f1",
+                content: "exit 0\n",
+              },
+              timeoutMs: 600_000,
+              transition: "goes-on",
+            },
+          ],
+          launch: null,
+        },
+        at: AT,
+      });
+      await runs.save(saved);
+      saved.scriptEnded({
+        seq: 0,
+        status: "success",
+        nextSessionId: null,
+        outputs: { pr_url: "https://example.test/pr/1" },
+        at: LATER,
+      });
+      await runs.save(saved);
+
+      const found = await runs.getById(idOf(1));
+      expect(found?.stepAt(0)?.outputs).toEqual({
+        pr_url: "https://example.test/pr/1",
+      });
     });
 
     it("deletes a taken-back step with its start and the result of the step before", async () => {

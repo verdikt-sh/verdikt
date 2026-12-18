@@ -1,6 +1,12 @@
-import type {
-  FlowDiskPort,
-  FlowText,
+import { join } from "node:path";
+
+import { SCRIPT_MAX_BYTES } from "@repo/core/libs/fs/script-file";
+import {
+  type FlowDiskPort,
+  type FlowText,
+  type ScriptAtInput,
+  type ScriptBytes,
+  type ScriptFound,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { flowFileOf } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
 import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
@@ -15,8 +21,21 @@ export interface FlowTextInput {
   extension?: FlowFileExtension;
 }
 
+export type FakeScriptEntry = string | { link: string } | { folder: true };
+
 export class FakeFlowDiskAdapter implements FlowDiskPort {
   private readonly folders = new Map<string, Map<string, FlowTextInput>>();
+
+  private readonly scripts = new Map<string, FakeScriptEntry>();
+
+  public putScripts(
+    place: string,
+    entries: Readonly<Record<string, FakeScriptEntry>>,
+  ): void {
+    for (const [path, entry] of Object.entries(entries)) {
+      this.scripts.set(join(place, path), entry);
+    }
+  }
 
   public put(flowsFolder: string, files: readonly FlowTextInput[]): void {
     this.folders.set(
@@ -44,5 +63,43 @@ export class FakeFlowDiskAdapter implements FlowDiskPort {
   public parsed({ file, text }: FlowText): FlowFile | null {
     const name = new FlowFileNameVO({ file }).flowName();
     return name === null ? null : flowFileOf({ name, file }, text);
+  }
+
+  public scriptAt(input: ScriptAtInput): Promise<ScriptFound> {
+    const entry = this.entryAt(input);
+    if (entry === null) {
+      return Promise.resolve({ kind: "missing" });
+    }
+    if (typeof entry === "string") {
+      return Promise.resolve({ kind: "file" });
+    }
+    return Promise.resolve({ kind: "link" in entry ? "link" : "other" });
+  }
+
+  public readScript(input: ScriptAtInput): Promise<ScriptBytes> {
+    const entry = this.entryAt(input);
+    if (typeof entry !== "string") {
+      return this.scriptAt(input).then(({ kind }) => ({
+        kind: kind === "file" ? "other" : kind,
+      }));
+    }
+    const bytes = new TextEncoder().encode(entry);
+    return Promise.resolve(
+      bytes.length > SCRIPT_MAX_BYTES
+        ? { kind: "too-big" }
+        : { kind: "file", bytes },
+    );
+  }
+
+  private entryAt({ place, path }: ScriptAtInput): FakeScriptEntry | null {
+    const at = join(place, path);
+    const entry = this.scripts.get(at);
+    if (entry !== undefined) {
+      return entry;
+    }
+    const inside = [...this.scripts.keys()].some((key) =>
+      key.startsWith(`${at}/`),
+    );
+    return inside ? { folder: true } : null;
   }
 }

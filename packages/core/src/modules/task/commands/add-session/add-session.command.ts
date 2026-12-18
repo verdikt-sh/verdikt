@@ -2,8 +2,8 @@ import { Command } from "@nestjs/cqrs";
 import type {
   SessionEffort,
   SessionPermissionMode,
-  SessionView,
 } from "@repo/core/modules/session/session.service";
+import type { AddSessionResponseDto } from "@repo/core/modules/task/commands/add-session/add-session.response.dto";
 
 export interface AddSessionProps {
   id: string;
@@ -15,7 +15,7 @@ export interface AddSessionProps {
   fastMode: boolean;
 }
 
-export class AddSessionCommand extends Command<SessionView> {
+export class AddSessionCommand extends Command<AddSessionResponseDto> {
   public constructor(public readonly props: AddSessionProps) {
     super();
   }

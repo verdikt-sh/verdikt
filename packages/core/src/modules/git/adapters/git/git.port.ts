@@ -101,6 +101,17 @@ export interface GitTreeFile {
   text: string;
 }
 
+export interface GitTreeFileInput extends GitRepositoryInput {
+  commit: string;
+  path: string;
+  maxBytes: number;
+}
+
+export interface GitTreeBlob {
+  mode: "file" | "link" | "other";
+  bytes: Uint8Array | null;
+}
+
 export interface GitPort {
   locate(searchPath: string): Promise<string | null>;
   developerToolsInstalled(): Promise<boolean>;
@@ -121,5 +132,6 @@ export interface GitPort {
   head(input: GitRepositoryInput): Promise<string | null>;
   baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null>;
   treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null>;
+  treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null>;
   fetch(input: GitRepositoryInput): Promise<boolean>;
 }

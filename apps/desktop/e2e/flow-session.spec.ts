@@ -9,10 +9,16 @@ import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
   openNewTask,
+  prompt,
   submitSession,
 } from "./new-task-screen.js";
 import { documentHeader, taskDocumentRow } from "./reader-screen.js";
-import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
+import {
+  commitAll,
+  homeOf,
+  repoWithoutLaunch,
+  type ScriptRepo,
+} from "./script-tasks.js";
 import {
   argumentAfter,
   claudeStarts,
@@ -36,23 +42,137 @@ steps:
   - skill: review
 `;
 
+const SCRIPT_DEMO = `description: Research, then check twice
+steps:
+  - skill: research
+    then: goes-on
+  - run: ./scripts/check.sh
+  - run: ./scripts/verify.sh
+    timeout: 1m
+`;
+
+const CHECK = `#!/bin/sh
+read -r input
+case "$input" in
+  *'"arguments":"${ARGUMENT}"'*) echo "the input reached the check" ;;
+esac
+sleep 3
+exit 0
+`;
+
+const VERIFY = `#!/bin/sh
+echo "verifying $VERDIKT_INPUT_ARGUMENTS"
+echo "2 checks failed" >&2
+exit 1
+`;
+
+const CHECKED = `description: Check, then research
+steps:
+  - run: ./scripts/check.sh
+  - skill: research
+`;
+
+const FIRST_CHECK = `#!/bin/sh
+echo "the first check ran on $VERDIKT_INPUT_ARGUMENTS"
+sleep 3
+exit 0
+`;
+
+const PR_URL = "https://github.com/acme/platform/pull/7";
+
+const PIPED = `description: Open a pull request, then review it
+steps:
+  - run: ./scripts/open-pr.sh
+    id: open-pr
+  - run: ./scripts/review-pr.sh
+  - skill: research
+`;
+
+const OPEN_PR = `#!/bin/sh
+"$VERDIKT_COMMAND" output pr_url=${PR_URL}
+`;
+
+const REVIEW_PR = `#!/bin/sh
+read -r input
+case "$input" in
+  *'"open-pr":{"outputs":{"pr_url":"${PR_URL}"}}'*) echo "reviewing ${PR_URL}" ;;
+esac
+exit 1
+`;
+
+const NEEDY = `description: Check with a tool this machine lacks
+requires: [verdikt-e2e-missing-tool]
+steps:
+  - run: ./scripts/check.sh
+  - skill: research
+`;
+
 const scratch: ScriptRepo[] = [];
 
 test.afterEach(() => {
   for (const made of scratch.splice(0)) made.remove();
 });
 
-function repoWithDemoFlow(): ScriptRepo {
+function repoWithSkills(): ScriptRepo {
   const platform = repoWithoutLaunch();
   for (const skill of ["research", "implement", "review"]) {
     const folder = join(platform.root, ".claude", "skills", skill);
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, "SKILL.md"), `Do the ${skill}.\n`);
   }
+  return platform;
+}
+
+function repoWithDemoFlow(): ScriptRepo {
+  const platform = repoWithSkills();
   const flows = join(platform.root, ".verdikt", "flows");
   mkdirSync(flows, { recursive: true });
   writeFileSync(join(flows, "demo.yaml"), DEMO);
   return platform;
+}
+
+function writePersonalScriptFlow(home: string): void {
+  const verdikt = join(home, ".verdikt");
+  mkdirSync(join(verdikt, "flows"), { recursive: true });
+  mkdirSync(join(verdikt, "scripts"), { recursive: true });
+  writeFileSync(join(verdikt, "flows", "demo.yaml"), SCRIPT_DEMO);
+  writeFileSync(join(verdikt, "scripts", "check.sh"), CHECK, { mode: 0o755 });
+  writeFileSync(join(verdikt, "scripts", "verify.sh"), VERIFY, {
+    mode: 0o755,
+  });
+}
+
+function writePersonalPipedFlow(home: string): void {
+  const verdikt = join(home, ".verdikt");
+  mkdirSync(join(verdikt, "flows"), { recursive: true });
+  mkdirSync(join(verdikt, "scripts"), { recursive: true });
+  writeFileSync(join(verdikt, "flows", "piped.yaml"), PIPED);
+  writeFileSync(join(verdikt, "scripts", "open-pr.sh"), OPEN_PR, {
+    mode: 0o755,
+  });
+  writeFileSync(join(verdikt, "scripts", "review-pr.sh"), REVIEW_PR, {
+    mode: 0o755,
+  });
+}
+
+function repoWithProjectScriptFlow(name: string, flow: string): ScriptRepo {
+  const platform = repoWithSkills();
+  mkdirSync(join(platform.root, ".verdikt", "flows"), { recursive: true });
+  mkdirSync(join(platform.root, "scripts"), { recursive: true });
+  writeFileSync(join(platform.root, ".verdikt", "flows", `${name}.yaml`), flow);
+  writeFileSync(join(platform.root, "scripts", "check.sh"), FIRST_CHECK, {
+    mode: 0o755,
+  });
+  commitAll(platform.root, "add the flow and its script");
+  return platform;
+}
+
+function startQuestion(page: Page): Locator {
+  return page.getByRole("dialog");
+}
+
+function stepArea(page: Page): Locator {
+  return page.getByRole("region", { name: "Step" });
 }
 
 function flowStrip(page: Page): Locator {
@@ -180,5 +300,141 @@ test("the line under the flow strip and the line under the open document's heade
     expect(await bottomOf(documentHeader(page))).toBe(
       await bottomOf(flowStrip(page)),
     );
+  });
+});
+
+test("a flow goes from a skill step to a script step that exits 0, then to one that exits 1, whose read-only page streams its log, says how it ended and fails the flow", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalScriptFlow(await homeOf(app));
+    const { taskId } = await submitSession(page, `/demo ${ARGUMENT}`);
+    await expectTerminalText(page, "fake claude");
+    await comeBackToTheApp(page);
+    await expect(flowStrip(page)).toContainText("Step 1 of 3");
+    await expect(
+      flowStrip(page).getByRole("button", {
+        name: "Next step: ./scripts/check.sh",
+      }),
+    ).toBeVisible();
+
+    await focusTerminal(page);
+    await endStepWithMarker(page, "The research is written.");
+    await expect(page).toHaveURL(
+      new RegExp(`/tasks/${taskId}/runs/[\\w-]+/steps/1$`, "u"),
+    );
+    await expect(flowStrip(page)).toContainText("Step 2 of 3");
+    await expect(stepArea(page)).toContainText("the input reached the check");
+    await expect(page).toHaveURL(
+      new RegExp(`/tasks/${taskId}/runs/[\\w-]+/steps/2$`, "u"),
+    );
+    expect(claudeStarts()).toHaveLength(1);
+
+    await expect(flowStrip(page)).toContainText("Step 3 of 3");
+    await expect(flowStrip(page)).toContainText("Goes on by itself");
+    await expect(flowStrip(page)).not.toContainText("Done");
+    await expect(
+      flowStrip(page).getByText("Log", { exact: true }),
+    ).toBeVisible();
+    await expect(stepArea(page)).toContainText("./scripts/verify.sh");
+    await expect(stepArea(page)).toContainText(`verifying ${ARGUMENT}`);
+    await expect(stepArea(page)).toContainText("2 checks failed");
+    await expect(stepArea(page)).toContainText("Exited with code 1");
+    await expect(stepArea(page)).toContainText(
+      "Read-only log. This step runs a command; there is nothing to answer.",
+    );
+    await expect(stepArea(page)).toContainText(/exit 1 · \d+ s/u);
+    await expect(page.getByRole("banner")).toContainText("verify · run 1");
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectNoAccessibilityViolations(page, { electron: true });
+    }
+  });
+});
+
+test("a flow that starts with a project script asks one question at Start, then opens the page of its first step, where the script runs", async () => {
+  const platform = repoWithProjectScriptFlow("checked", CHECKED);
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    await prompt(page).fill(`/checked ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+
+    await expect(startQuestion(page)).toContainText(
+      "Run the script of this flow?",
+    );
+    await expect(startQuestion(page)).toContainText(
+      "Each script runs as you, with the network.",
+    );
+    await expect(startQuestion(page)).toContainText("scripts/check.sh");
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectNoAccessibilityViolations(page, { electron: true });
+    }
+    await startQuestion(page)
+      .getByRole("button", { name: "Trust and start" })
+      .click();
+
+    await expect(page).toHaveURL(/\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/0$/u);
+    await expect(startQuestion(page)).toBeHidden();
+    await expect(flowStrip(page)).toContainText("Step 1 of 2");
+    await expect(stepArea(page)).toContainText(
+      `the first check ran on ${ARGUMENT}`,
+    );
+    expect(claudeStarts()).toHaveLength(0);
+
+    await expect(page).toHaveURL(/\/tasks\/[\w-]+\/sessions\/[\w-]+$/u);
+    await expect.poll(() => claudeStarts()).toHaveLength(1);
+  });
+});
+
+test("a script step records an output with the agent command, and the script after it reads it on its stdin and prints it in its log", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalPipedFlow(await homeOf(app));
+    await prompt(page).fill(`/piped ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+
+    await expect(page).toHaveURL(/\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/1$/u);
+    await expect(flowStrip(page)).toContainText("Step 2 of 3");
+    await expect(stepArea(page)).toContainText(`reviewing ${PR_URL}`);
+    await expect(stepArea(page)).toContainText("Exited with code 1");
+    expect(claudeStarts()).toHaveLength(0);
+  });
+});
+
+test("a command a flow requires that this machine lacks blocks its Start with its message, and Cancel keeps the prompt", async () => {
+  const platform = repoWithProjectScriptFlow("needy", NEEDY);
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    await prompt(page).fill(`/needy ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+
+    await expect(startQuestion(page)).toContainText(
+      "This flow requires a command Verdikt cannot find",
+    );
+    await expect(
+      startQuestion(page).getByRole("list", { name: "Missing commands" }),
+    ).toContainText("verdikt-e2e-missing-tool");
+    await expect(
+      startQuestion(page).getByRole("button", { name: "Trust and start" }),
+    ).toHaveCount(0);
+    await startQuestion(page).getByRole("button", { name: "Cancel" }).click();
+
+    await expect(startQuestion(page)).toBeHidden();
+    await expect(prompt(page)).toHaveValue(`/needy ${ARGUMENT}`);
+    await expect(page).not.toHaveURL(/\/tasks\//u);
   });
 });

@@ -1,10 +1,11 @@
-import type { ScriptRun, ScriptRunEnd } from "@repo/sdk";
+import type { ScriptRun, ScriptRunEnd, StepScriptRun } from "@repo/sdk";
 import { expect, it } from "vitest";
 
 import {
   scriptEndLine,
   scriptMessages,
   scriptPathLines,
+  stepScriptEnding,
 } from "~/features/task-work/lib/script-end";
 
 const END: ScriptRunEnd = {
@@ -100,4 +101,60 @@ it("gives the PATH the script ran with whenever the host kept it, and nothing ot
 it("says nothing for a run that did not fail", () => {
   expect(scriptEndLine(run({ status: "passed", end: END }))).toBeNull();
   expect(scriptEndLine(run({ end: null }))).toBeNull();
+});
+
+function step(over: Partial<StepScriptRun>): StepScriptRun {
+  return {
+    id: "run-1/1/0",
+    runId: "run-1",
+    seq: 1,
+    round: 0,
+    script: "scripts/check.sh",
+    status: "failed",
+    ending: "code",
+    exitCode: 1,
+    signal: null,
+    pathSeen: null,
+    missingCommand: null,
+    log: { lines: [], dropped: 0, next: 0 },
+    diff: null,
+    startedAt: "2026-12-18T10:00:00.000Z",
+    endedAt: "2026-12-18T10:00:48.000Z",
+    worktree: null,
+    port: null,
+    ...over,
+  };
+}
+
+it("says which command a step script did not find, with the PATH it ran with", () => {
+  expect(
+    stepScriptEnding(
+      step({ exitCode: 127, missingCommand: "jq", pathSeen: "/usr/bin:/bin" }),
+    ),
+  ).toEqual({
+    text: "Exited with code 127",
+    tone: "error",
+    details: ["`jq` not found", "PATH seen by check.sh:", "/usr/bin:/bin"],
+  });
+  expect(
+    stepScriptEnding(step({ exitCode: 127, pathSeen: "/usr/bin:/bin" }))
+      ?.details,
+  ).toEqual(["PATH seen by check.sh:", "/usr/bin:/bin"]);
+  expect(stepScriptEnding(step({}))?.details).toEqual([]);
+});
+
+it("says once that a step script did not run because its worktree failed", () => {
+  expect(
+    stepScriptEnding(step({ ending: "worktree-failed", exitCode: null })),
+  ).toEqual({
+    text: "The worktree of this task could not be created; the script did not run.",
+    tone: "error",
+    details: [],
+  });
+});
+
+it("says nothing yet for a step script still running", () => {
+  expect(
+    stepScriptEnding(step({ status: "running", ending: null })),
+  ).toBeNull();
 });

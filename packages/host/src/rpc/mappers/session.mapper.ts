@@ -10,6 +10,11 @@ import type { GetAgentInstructionResponseDto } from "@repo/core/modules/session/
 import { GetSessionScreenQuery } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.query";
 import type { GetSessionScreenResponseDto } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.response.dto";
 import { AddSessionCommand } from "@repo/core/modules/task/commands/add-session/add-session.command";
+import type { AddSessionResponseDto } from "@repo/core/modules/task/commands/add-session/add-session.response.dto";
+import {
+  toSessionTarget,
+  toStepRunTarget,
+} from "@repo/host/rpc/mappers/flow.mapper";
 import type {
   ArchiveSessionInput,
   AgentInstruction,
@@ -18,6 +23,7 @@ import type {
   RenameSessionInput,
   RestoreSessionInput,
   Session,
+  SessionCreated,
   SessionDone,
   SessionScreen,
   SessionScreenInput,
@@ -48,6 +54,20 @@ export function toSession(session: CreateSessionResponseDto): Session {
     state: session.state,
     lastActiveAt: session.lastActiveAt.toISOString(),
     conversationMissing: session.conversationMissing,
+  };
+}
+
+export function toSessionCreated(
+  created: AddSessionResponseDto,
+): SessionCreated {
+  return {
+    session: created.session === null ? null : toSession(created.session),
+    flowStep:
+      created.flowStep === null
+        ? null
+        : created.flowStep.kind === "session"
+          ? toSessionTarget(created.flowStep)
+          : toStepRunTarget(created.flowStep),
   };
 }
 

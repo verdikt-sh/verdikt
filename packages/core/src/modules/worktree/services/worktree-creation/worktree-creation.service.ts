@@ -1,7 +1,6 @@
 import { join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
-import { EventBus } from "@nestjs/cqrs";
 import {
   GitMissingException,
   GitTooOldException,
@@ -24,7 +23,6 @@ import {
 import { BranchNameDomainService } from "@repo/core/modules/worktree/domain/services/branch-name/branch-name.domain-service";
 import { WorktreePathDomainService } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 import { WorktreeRemovalDomainService } from "@repo/core/modules/worktree/domain/services/worktree-removal/worktree-removal.domain-service";
-import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
 import {
   WorktreeAggregate,
   type WorktreeFailure,
@@ -76,7 +74,6 @@ export class WorktreeCreationService {
     private readonly branchName: BranchNameDomainService,
     private readonly paths: WorktreePathDomainService,
     private readonly clock: ClockService,
-    private readonly events: EventBus,
     private readonly guard: WorktreeRemovalDomainService,
     private readonly lockedCopies: WorktreeLockedCopiesService,
     logging: LoggingService,
@@ -130,11 +127,6 @@ export class WorktreeCreationService {
       worktree.fail(failure, this.clock.now());
     }
     await this.worktrees.save(worktree);
-    if (worktree.isReady()) {
-      this.events.publish(
-        new WorktreeReadyEvent(input.taskId, input.repoRoot, path),
-      );
-    }
     return worktree;
   }
 

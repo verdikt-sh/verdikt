@@ -2,8 +2,9 @@ import { join } from "node:path";
 
 import {
   type FakeCommitInput,
-  type FakeTree,
-  filesIn,
+  blobAt,
+  FAKE_HEAD,
+  filesAt,
 } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 import type {
   AddWorktreeInput,
@@ -18,7 +19,9 @@ import type {
   GitRemoveInput,
   GitRepository,
   GitRepositoryInput,
+  GitTreeBlob,
   GitTreeFile,
+  GitTreeFileInput,
   GitTreeFilesInput,
   GitUncommitted,
   GitUncommittedInput,
@@ -63,17 +66,14 @@ interface FakeRepository {
   fetched: FakeCommit | null;
 }
 
-interface FakeCommit {
-  commit: string;
-  tree: FakeTree;
-}
+type FakeCommit = Omit<FakeCommitInput, "root">;
 
 export type { FakeTree } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 
 export const FAKE_GIT = "/fake/bin/git";
 const FAKE_VERSION = "git version 2.50.0";
 const LISTED_FILES = 200;
-export const FAKE_HEAD = "0123456789abcdef0123456789abcdef01234567";
+export { FAKE_HEAD } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 const MODIFIED: UncommittedFile = {
   path: "file.txt",
   status: "modified",
@@ -346,13 +346,11 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null> {
-    const repository = this.repositories.get(input.root);
-    const base = repository?.base ?? { commit: FAKE_HEAD, tree: {} };
-    return Promise.resolve(
-      repository === undefined || base.commit !== input.commit
-        ? null
-        : filesIn(base.tree, input),
-    );
+    return Promise.resolve(filesAt(this.repositories, input));
+  }
+
+  public treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null> {
+    return Promise.resolve(blobAt(this.repositories, input));
   }
 
   public fetch({ root }: GitRepositoryInput): Promise<boolean> {

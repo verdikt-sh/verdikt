@@ -126,6 +126,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
             .onConflict((conflict) =>
               conflict.columns(["run_id", "seq"]).doUpdateSet((update) => ({
                 session_id: update.ref("excluded.session_id"),
+                output_json: update.ref("excluded.output_json"),
                 status: update.ref("excluded.status"),
                 ended_at: update.ref("excluded.ended_at"),
               })),

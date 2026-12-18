@@ -44,6 +44,8 @@ const host = vi.hoisted(() => ({
   findClaudeCode: vi.fn<() => Promise<unknown>>(),
   listModels: vi.fn<() => Promise<unknown>>(),
   refreshPlugin: vi.fn<() => Promise<unknown>>(),
+  prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
+  trust: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -65,6 +67,10 @@ vi.mock("~/lib/host", async () => {
       models: () => host.listModels(),
     },
     organisationPlugin: { refresh: () => host.refreshPlugin() },
+    flow: {
+      prepare: (input: unknown) => host.prepare(input),
+      trust: (input: unknown) => host.trust(input),
+    },
   };
   return fakeHost(client as never);
 });
@@ -149,6 +155,7 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   for (const call of Object.values(host)) call.mockReset();
   host.listTasks.mockReturnValue(new Promise(() => undefined));
+  host.prepare.mockResolvedValue({ missing: [], questions: [] });
   host.listRepos.mockReturnValue(new Promise(() => undefined));
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
@@ -227,6 +234,11 @@ async function openNewTask({
         getParentRoute: () => rootRoute,
         path: "/tasks/$taskId/sessions/$sessionId",
         component: () => <p>Session</p>,
+      }),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/tasks/$taskId/runs/$runId/steps/$seq",
+        component: () => <p>Step</p>,
       }),
       createRoute({
         getParentRoute: () => rootRoute,
@@ -335,6 +347,101 @@ it("warns that a local draft may be missing from the task's worktree, and still 
       expect.objectContaining({ prompt: "/spike the cache" }),
     );
   });
+});
+
+const CHECKED = {
+  id: "project:/code/platform:checked",
+  token: "/checked",
+  name: "checked",
+  description: null,
+  level: "project",
+  repoPath: "/code/platform",
+  stepCount: 2,
+  launchable: true,
+  problem: null,
+  draft: false,
+} as const;
+
+const CHECK_QUESTION = {
+  level: "project",
+  root: "/code/platform",
+  script: "scripts/check.sh",
+  reason: "new",
+  fingerprint: "abc",
+  content: "#!/bin/sh\nexit 0\n",
+  diff: null,
+} as const;
+
+it("asks once about the scripts of a flow, then approves them, creates the task and opens its first step", async () => {
+  host.prepare.mockResolvedValue({ missing: [], questions: [CHECK_QUESTION] });
+  host.trust.mockResolvedValue({ trusted: 1 });
+  host.create.mockImplementation((input) =>
+    Promise.resolve({
+      ...(input as object),
+      flowStep: { kind: "step", runId: "run-1", seq: 0 },
+    }),
+  );
+  const { prompt, pathname } = await openNewTask({
+    flows: { flows: [CHECKED] },
+  });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("Run the script of this flow?");
+  expect(host.create).not.toHaveBeenCalled();
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({
+      repoId: PLATFORM.id,
+      prompt: "/checked the logout",
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Trust and start/u }));
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/runs\/run-1\/steps\/0$/u);
+  });
+  expect(host.trust).toHaveBeenCalledWith(
+    expect.objectContaining({ questions: [CHECK_QUESTION] }),
+  );
+});
+
+it("opens the first step of a flow the host started though the flow list had not loaded it yet", async () => {
+  host.create.mockImplementation((input) =>
+    Promise.resolve({
+      ...(input as object),
+      flowStep: { kind: "step", runId: "run-1", seq: 0 },
+    }),
+  );
+  const { prompt, pathname } = await openNewTask({ flows: { flows: [] } });
+  fireEvent.change(prompt, { target: { value: "/piped the logout" } });
+  fireEvent.click(launchButton());
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/runs\/run-1\/steps\/0$/u);
+  });
+  expect(host.prepare).not.toHaveBeenCalled();
+});
+
+it("creates nothing and gives the prompt back when the question of a flow is cancelled", async () => {
+  host.prepare.mockResolvedValue({ missing: ["jq"], questions: [] });
+  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent(
+    "This flow requires a command Verdikt cannot find",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  await vi.waitFor(() => {
+    expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveTextContent(
+      "/checked the logout",
+    );
+  });
+  expect(host.create).not.toHaveBeenCalled();
+  expect(host.trust).not.toHaveBeenCalled();
 });
 
 it("says it needs Claude Code in place of its form when Claude Code is missing, and launches nothing", async () => {

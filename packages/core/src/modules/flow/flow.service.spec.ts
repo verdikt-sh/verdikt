@@ -139,7 +139,8 @@ describe("FlowService", () => {
   }
 
   async function nextSessionOf(sessionId = SESSION_ID): Promise<string> {
-    const nextId = (await runOf(sessionId))?.nextSessionId ?? null;
+    const target = (await runOf(sessionId))?.next ?? null;
+    const nextId = target?.kind === "session" ? target.sessionId : null;
     if (nextId === null) {
       throw new Error(`the step of ${sessionId} has no next session`);
     }
@@ -183,7 +184,7 @@ describe("FlowService", () => {
   async function handedOver(): Promise<string> {
     await vi.waitFor(async () => {
       await expect(runOf()).resolves.toMatchObject({
-        nextSessionId: expect.any(String),
+        next: { kind: "session", sessionId: expect.any(String) },
       });
     });
     return nextSessionOf();
@@ -231,18 +232,21 @@ describe("FlowService", () => {
         flowName: "ship",
         steps: [
           {
+            kind: "skill",
             skill: "research",
             args: null,
             prompt: "/research add a button",
             transition: "goes-on",
           },
           {
+            kind: "skill",
             skill: "implement",
             args: null,
             prompt: "/implement add a button",
             transition: "goes-on",
           },
           {
+            kind: "skill",
             skill: "review",
             args: null,
             prompt: "/review add a button",
@@ -251,7 +255,7 @@ describe("FlowService", () => {
         ],
         stepIndex: 0,
         done: false,
-        nextSessionId: null,
+        next: null,
       });
     });
     await expect(taskTitles(bed)).resolves.toEqual(["add a button"]);
@@ -281,7 +285,7 @@ describe("FlowService", () => {
     await expect(runOf(nextId)).resolves.toMatchObject({
       stepIndex: 1,
       done: false,
-      nextSessionId: null,
+      next: null,
     });
     await expect(runOf()).resolves.toMatchObject({ stepIndex: 0 });
     const step = await started(nextId);
@@ -300,7 +304,7 @@ describe("FlowService", () => {
     replyEnds(DONE_REPLY);
     await vi.waitFor(async () => {
       await expect(runOf(second)).resolves.toMatchObject({
-        nextSessionId: expect.any(String),
+        next: { kind: "session", sessionId: expect.any(String) },
       });
     });
     const third = await nextSessionOf(second);
@@ -326,7 +330,7 @@ describe("FlowService", () => {
     replyEnds(DONE_REPLY);
     await vi.waitFor(async () => {
       await expect(runOf(second)).resolves.toMatchObject({
-        nextSessionId: expect.any(String),
+        next: { kind: "session", sessionId: expect.any(String) },
       });
     });
     const third = await nextSessionOf(second);
@@ -449,7 +453,7 @@ describe("FlowService", () => {
     });
     await expect(runOf()).resolves.toMatchObject({
       stepIndex: 0,
-      nextSessionId: null,
+      next: null,
     });
     await expect(sessionsOfTask()).resolves.toHaveLength(1);
   });
@@ -481,13 +485,13 @@ describe("FlowService", () => {
     ).resolves.toBe(false);
     await expect(runOf()).resolves.toMatchObject({
       stepIndex: 0,
-      nextSessionId: null,
+      next: null,
     });
 
     const view = await next(0);
     expect(view).toMatchObject({
       stepIndex: 0,
-      nextSessionId: expect.any(String),
+      next: { kind: "session", sessionId: expect.any(String) },
     });
     const nextId = await nextSessionOf();
     await expect(runOf(nextId)).resolves.toMatchObject({
@@ -507,7 +511,7 @@ describe("FlowService", () => {
     await expect(next(1, last)).resolves.toMatchObject({
       stepIndex: 1,
       done: true,
-      nextSessionId: null,
+      next: null,
     });
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
@@ -518,8 +522,8 @@ describe("FlowService", () => {
 
     const [first, second] = await Promise.all([next(0), next(0)]);
 
-    expect(first.nextSessionId).not.toBeNull();
-    expect(second.nextSessionId).toBe(first.nextSessionId);
+    expect(first.next).not.toBeNull();
+    expect(second.next).toEqual(first.next);
     expect(steps).toHaveBeenCalledTimes(1);
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
@@ -532,7 +536,7 @@ describe("FlowService", () => {
 
     await expect(next(0)).resolves.toMatchObject({
       stepIndex: 0,
-      nextSessionId: nextId,
+      next: { kind: "session", sessionId: nextId },
     });
     expect(steps).not.toHaveBeenCalled();
     await expect(runOf(nextId)).resolves.toMatchObject({ stepIndex: 1 });
@@ -603,7 +607,7 @@ describe("FlowService", () => {
     await expect(next(0)).rejects.toThrow("the step could not start");
     await expect(runOf()).resolves.toMatchObject({
       stepIndex: 0,
-      nextSessionId: null,
+      next: null,
     });
     const runs = await bed.module
       .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
@@ -611,7 +615,7 @@ describe("FlowService", () => {
     expect(runs.map(({ steps }) => steps.length)).toEqual([1]);
 
     await expect(next(0)).resolves.toMatchObject({
-      nextSessionId: expect.any(String),
+      next: { kind: "session", sessionId: expect.any(String) },
     });
     const step = await started(await nextSessionOf());
     expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
@@ -635,10 +639,10 @@ describe("FlowService", () => {
 
     await bed.module.get(FlowService).onApplicationBootstrap();
 
-    await expect(runOf()).resolves.toMatchObject({ nextSessionId: null });
+    await expect(runOf()).resolves.toMatchObject({ next: null });
     await expect(runOf("lost-session")).resolves.toBeNull();
     await expect(next(0)).resolves.toMatchObject({
-      nextSessionId: expect.any(String),
+      next: { kind: "session", sessionId: expect.any(String) },
     });
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
@@ -731,7 +735,7 @@ describe("FlowService", () => {
     ).resolves.toBe(false);
     await expect(runOf(nextId)).resolves.toMatchObject({
       stepIndex: 1,
-      nextSessionId: null,
+      next: null,
     });
   });
 
@@ -743,10 +747,10 @@ describe("FlowService", () => {
 
     await expect(next(0)).rejects.toThrow("the run could not be saved");
     await expect(sessionsOfTask()).resolves.toHaveLength(1);
-    await expect(runOf()).resolves.toMatchObject({ nextSessionId: null });
+    await expect(runOf()).resolves.toMatchObject({ next: null });
 
     await expect(next(0)).resolves.toMatchObject({
-      nextSessionId: expect.any(String),
+      next: { kind: "session", sessionId: expect.any(String) },
     });
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
@@ -799,7 +803,7 @@ describe("FlowService", () => {
     ).rejects.toThrow("the step could not start");
     await expect(runOf()).resolves.toMatchObject({
       stepIndex: 0,
-      nextSessionId: null,
+      next: null,
     });
   });
 
@@ -816,7 +820,8 @@ describe("FlowService", () => {
       fastMode: false,
     });
 
-    expect(added.title).toBe("/research the logout");
+    expect(added.flowStep).toBeNull();
+    expect(added.session?.title).toBe("/research the logout");
     await vi.waitFor(async () => {
       await expect(
         bed.queries.execute(new GetFlowRunQuery({ sessionId: ADDED_ID })),

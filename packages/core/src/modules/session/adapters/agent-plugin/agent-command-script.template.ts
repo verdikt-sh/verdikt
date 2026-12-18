@@ -6,6 +6,7 @@ import {
 export const AGENT_COMMAND_USAGE = [
   'Usage: "$VERDIKT_COMMAND" friction "<one sentence on what slowed you down>"',
   '       "$VERDIKT_COMMAND" diagnostics',
+  '       "$VERDIKT_COMMAND" output <key>=<value>...',
 ].join("\n");
 
 export const OUTSIDE_SESSION_MESSAGE =
@@ -47,7 +48,11 @@ async function posted(path, body) {
     return null;
   }
   if (response.status === 403) {
-    said(process.stderr, ${JSON.stringify(ENDED_SESSION_MESSAGE)});
+    const refusal = (await response.text()).trim();
+    said(
+      process.stderr,
+      refusal === "" ? ${JSON.stringify(ENDED_SESSION_MESSAGE)} : refusal,
+    );
     return null;
   }
   return response;
@@ -88,6 +93,26 @@ async function diagnostics() {
   return 0;
 }
 
+async function output(pairs) {
+  for (const pair of pairs) {
+    const response = await posted("/output", pair);
+    if (response === null) {
+      return 1;
+    }
+    if (response.status !== 204) {
+      const message = (await response.text()).trim();
+      said(
+        process.stderr,
+        message === ""
+          ? "Verdikt refused the output (HTTP " + response.status + ")."
+          : message,
+      );
+      return 1;
+    }
+  }
+  return 0;
+}
+
 async function main(args) {
   const [command, ...words] = args;
   if (command === "friction") {
@@ -95,6 +120,9 @@ async function main(args) {
   }
   if (command === "diagnostics" && words.length === 0) {
     return diagnostics();
+  }
+  if (command === "output" && words.length > 0) {
+    return output(words);
   }
   said(process.stderr, USAGE);
   return 2;

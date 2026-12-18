@@ -1,11 +1,11 @@
 # Flow
 
-A flow runs skills of Claude Code, one per step, each in its own session of the task. It is a YAML file, `.yaml` or `.yml`, under `.verdikt/flows/` of a repo or of the user's home (ADR-0164, ADR-0165), or under `flows/` of the organisation plugin (ADR-0162), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, and it records the flow run with it (ADR-0160), then each step run and the flow events of the run in one transaction (ADR-0202), each step with its step args or the text the flow was launched with (ADR-0178). Each next step runs in a new session of the task, with a fresh conversation, and the previous session turns off (ADR-0175): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0161), and `NextStepCommand` when the user asks for it; at start-up, `FlowRunRecoveryService` sets right the flow runs the app left unfinished. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0163). A project flow is read at the base ref of its repo, which `RepoService.baseFiles` gives, and a working-tree file missing from it or different is a local draft; the catalog reads again when the base moves, on `RepoBaseMovedEvent` or a change of the ref's file (ADR-0190). Every flow is read-only in Verdikt (ADR-0164): the detail of a flow whose file GitHub serves links to it there, and `OpenFlowCommand` opens any other flow's file in the user's default editor.
+A flow runs its steps one after another in a task: a skill of Claude Code, each in its own session of the task, or a script with no session (ADR-0204). It is a YAML file, `.yaml` or `.yml`, under `.verdikt/flows/` of a repo or of the user's home (ADR-0164, ADR-0165), or under `flows/` of the organisation plugin (ADR-0162), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, or on its first step when that step is a script step, after `FlowStartCheckService` checked the start question was answered, and it records the flow run with it (ADR-0160), then each step run and the flow events of the run in one transaction (ADR-0202), each step with its step args or the text the flow was launched with (ADR-0178). Each next skill step runs in a new session of the task, with a fresh conversation, and the previous session turns off (ADR-0175): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0161), and `NextStepCommand` when the user asks for it; a script step is announced with `FlowScriptStepStartedEvent`, for the script module to run its frozen script, and `FlowService.scriptStepEnded` takes back how it ended (ADR-0204); at start-up, `FlowRunRecoveryService` sets right the flow runs the app left unfinished. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0163). A project flow is read at the base ref of its repo, which `RepoService.baseFiles` gives, and a working-tree file missing from it or different is a local draft; the catalog reads again when the base moves, on `RepoBaseMovedEvent` or a change of the ref's file (ADR-0190). Every flow is read-only in Verdikt (ADR-0164): the detail of a flow whose file GitHub serves links to it there, and `OpenFlowCommand` opens any other flow's file in the user's default editor.
 
 ## Language
 
 **Flow**:
-A named, ordered list of steps, each calling one skill in its own session of a task.
+A named, ordered list of steps a task plays one after another, each a skill or a script.
 _Avoid_: workflow, pipeline, chain, recipe
 
 **Flow token**:
@@ -21,8 +21,28 @@ The flows of one folder: the organisation's, one repo's, or the user's own.
 _Avoid_: flow section, flow category
 
 **Step**:
-One link of a flow: a skill called with its step args, or the text the flow was launched with, and its own model and effort when it overrides the flow's.
+One link of a flow: a skill it calls, with its own model and effort when they override the flow's, or a script it runs.
 _Avoid_: stage, phase
+
+**Script step**:
+A step that runs a script of the folder its flow comes from instead of calling a skill, with no session of its own (ADR-0204).
+_Avoid_: command step, shell step, script task
+
+**Step output**:
+A named value a script step hands to the steps after it in its flow run (ADR-0206).
+_Avoid_: step result, return value, artifact
+
+**Frozen script**:
+The script of a script step as it was when its flow run began, the only version that step may run (ADR-0204).
+_Avoid_: script snapshot, pinned script, cached script
+
+**Requires**:
+The commands a flow needs on the user's machine before it may start (ADR-0205).
+_Avoid_: dependencies, prerequisites, needs
+
+**Start question**:
+The single question the start of a flow asks before anything is created, about the scripts of the flow the user does not trust yet and the commands it requires that are missing (ADR-0205).
+_Avoid_: trust prompt, launch check, preflight
 
 **Step args**:
 The text a step calls its skill with instead of the text the flow was launched with; each `$ARGUMENTS` in it stands for that text.
@@ -49,7 +69,7 @@ One launch of a flow in a task, played from its flow snapshot and recorded with 
 _Avoid_: execution, flow instance, flow state
 
 **Run status**:
-Where a flow run, or one of its step runs, stands in its life: at work, waiting for the user, over, or cut off (ADR-0202).
+Where a flow run, or one of its step runs, stands in its life: at work, waiting for the user, over, failed, or cut off (ADR-0202, ADR-0204).
 _Avoid_: run state, run phase, progress
 
 **Interrupted**:
@@ -57,15 +77,15 @@ The run status of a flow run whose current step was cut off when its claude went
 _Avoid_: crashed, stale, orphaned
 
 **Hand-over**:
-The passage of a flow run from one step run to the next, each in its own session of the task.
+The passage of a flow run from one step run to the next.
 _Avoid_: handoff, transfer, next link
 
 **Step run**:
-One step of a flow run as one session plays it, with its place in the run, its step id, its round and its status.
+One step of a flow run as it is played, by a session of the task for a skill step or by its script alone for a script step.
 _Avoid_: step execution, run step, chain link
 
 **Step id**:
-The name that sets a step apart from the other steps of its flow, written with `id:` or given from its skill, and fixed in the flow snapshot.
+The name that sets a step apart from the other steps of its flow, written with `id:` or given from its skill or its script's file, and fixed in the flow snapshot.
 _Avoid_: step key, step name, step slug
 
 **Round**:
@@ -77,7 +97,7 @@ One dated fact a flow run records, such as a step that starts, a step's result o
 _Avoid_: run log, run history, audit entry
 
 **Flow snapshot**:
-The flow as it was when its run began, with each step's step id, its args as written and its model and effort resolved; a later edit of the file changes no run.
+The flow as it was when its run began, with each step's step id, its args as written, its model and effort resolved and its frozen script, and the choices its start made. A later edit of the file or of a script changes no run.
 _Avoid_: flow copy, frozen flow
 
 **Organisation flow**:
@@ -101,7 +121,7 @@ Where a project flow was read, the base ref and its commit or the working tree w
 _Avoid_: origin, flow location
 
 **Launchable**:
-Said of a flow whose file the format accepts and whose every step is a skill the repo offers, so its token starts it; a flow that is not stays listed with its flow problem.
+Said of a flow whose file the format accepts and whose every step is a skill the repo offers or a script its folder holds, so its token starts it; a flow that is not stays listed with its flow problem.
 _Avoid_: runnable, valid, enabled
 
 **Flow problem**:

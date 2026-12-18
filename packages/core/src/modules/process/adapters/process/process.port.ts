@@ -61,9 +61,10 @@ export interface OutputPiece {
 
 export interface SpawnFollowingInput extends SpawnInput {
   onOutput: (piece: OutputPiece) => void;
+  input?: string | undefined;
 }
 
-export type SpawnDialogueInput = SpawnFollowingInput;
+export type SpawnDialogueInput = Omit<SpawnFollowingInput, "input">;
 
 export interface DialogueProcess extends SpawnedProcess {
   write(text: string): void;

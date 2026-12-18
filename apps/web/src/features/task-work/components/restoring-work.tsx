@@ -4,7 +4,10 @@ import { RotateCw } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { useScriptRun } from "~/features/task-work/api/script.queries";
 import { RestoreProgress } from "~/features/task-work/components/restore-progress";
-import { ScriptLog } from "~/features/task-work/components/script-log";
+import {
+  ScriptLog,
+  scriptRunLogSource,
+} from "~/features/task-work/components/script-log";
 import { restoreStepsOf } from "~/lib/restore-steps";
 
 type RestoringWorkProps = {
@@ -42,7 +45,7 @@ function LaunchRestoring({
           variant={restore.kind}
           base={restore.worktree.base}
           steps={steps}
-          log={<ScriptLog inset run={run} />}
+          log={<ScriptLog inset source={scriptRunLogSource(run)} />}
         />
       );
     case undefined:

@@ -55,6 +55,53 @@ Each step has an id, which names it within its flow and in the record of each ru
 
 A file that is not valid YAML, or holds a key the format does not have (a misspelt `stpes`, say), stays listed with its problem and cannot start. Its page in the Flows tab shows the file, the line and the lines around it, with the faulty part underlined; fix the file and the flow comes back on its own.
 
+## A script step
+
+A step can run a script of the repo instead of a skill, with no session:
+
+```yaml
+requires: [jq, gh] # commands the flow's scripts call, looked for before the flow starts
+
+steps:
+  - skill: implement
+    then: goes-on
+
+  - run: ./scripts/check.sh # relative to the folder the flow comes from
+    id: check # without it, the step is named after the file: check
+    timeout: 5m # 90s, 10m or 2h, from 1s to 24h; 10m when unset
+```
+
+`requires:` is one list, at the top level of the flow, of the commands its scripts call: the start checks the flow as a whole, so a step has no `requires:` of its own, and a flow that gives one to a step stays listed with its problem.
+
+The path starts with `./`, is relative and holds no `..`: it is read from the repo's root for a project flow, from the plugin repo for an organisation flow, and from `~/.verdikt` for a personal one. It names a regular file that exists; a missing file, a symbolic link or a folder keeps the flow listed with its problem, such as `Step 2 runs ./scripts/check.sh, which does not exist.` A script step has no `then:`: it always goes on by itself. A flow may start with a script step: the task and its worktree are created with no session, the step waits for the worktree's `launch` to end, and the page opens the step's log.
+
+The script is frozen when the flow starts: Verdikt keeps its bytes, read at the base commit for a project flow. When the run reaches the step, it reads the file again in the task's worktree; if it changed or is gone, the step does not run and shows the diff. A project or organisation script runs only once you trusted that version, as `launch` does: the question at Start asks for it, and a version still untrusted when the step comes fails the step without asking. A personal script is yours and runs at once. The script runs as you, with the network, in the task's worktree, through the interpreter its shebang names. It receives:
+
+- on stdin, one JSON object: `{"inputs": {"arguments": "<text of the flow>"}, "steps": {"<step id>": {"outputs": {…}}}, "task": {"id", "branch", "worktree", "repo"}}`, where `steps` holds every step of the run before it;
+- in its environment, `VERDIKT_INPUT_ARGUMENTS` (the text of the flow), `VERDIKT_FLOW_DIR` (the folder its path is read from), `VERDIKT_PORT` (the base port of the task) and `VERDIKT_STEP_RUN_ID`.
+
+A script step can hand values to the script steps after it. It records each one with `"$VERDIKT_COMMAND" output key=value`, and the later scripts read it on stdin in `steps.<id>.outputs`:
+
+```sh
+# scripts/open-pr.sh, the step with id: open-pr
+url=$(gh pr create --fill)
+"$VERDIKT_COMMAND" output pr_url="$url"
+```
+
+```sh
+# a later script step
+pr_url=$(jq -r '.steps["open-pr"].outputs.pr_url')
+echo "Review $pr_url"
+```
+
+A key is made of letters, digits and `_`, does not start with a digit and holds 64 characters at most; a value holds 16 KiB at most; a step records 100 keys at most, and writing a key again keeps its last value. The command prints why it refused a value and exits 1. Only a script step can record outputs yet: from a session, the command answers `Only a script step can record outputs yet.`
+
+Exit code 0 starts the next step. Any other ending fails the step and the flow: an exit code, a signal, its time limit, a script changed or not trusted, a task whose worktree could not be created, Verdikt quitting while it ran, or the task turning off. The flow strip opens the step's page while it runs: a read-only log, streamed line by line, and how the step ended; a script that exits 127 also shows the command it could not find, when its shell named it, and the `PATH` it ran with.
+
+### The question at Start
+
+Before a flow starts, Verdikt asks once, in one dialog, about everything it would refuse later: each project or organisation script you have not trusted yet, with its content, or with its diff when a version you trusted changed, and each command of the flow's `requires:` it cannot find on the `PATH` of your login shell. **Trust and start** trusts the listed versions and starts the flow; **Cancel** keeps your prompt and starts nothing. While a command is missing, the dialog offers only Cancel: install it, then start the flow again. A personal script is never asked about.
+
 ## How a step ends
 
 - `then: waits`, the default: the session stops after the step's reply, and the next step starts when you click **Next step**.

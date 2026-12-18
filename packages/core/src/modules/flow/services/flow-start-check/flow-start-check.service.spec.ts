@@ -1,0 +1,360 @@
+import { EventBus, ofType } from "@nestjs/cqrs";
+import {
+  FLOW_DB,
+  type FlowDb,
+} from "@repo/core/modules/flow/database/flow.tables";
+import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import {
+  FlowCommandsMissingException,
+  FlowScriptsNotTrustedException,
+} from "@repo/core/modules/flow/domain/flow/flow.exceptions";
+import {
+  type FlowChoices,
+  FlowService,
+  type FlowStart,
+} from "@repo/core/modules/flow/flow.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
+import { TrustService } from "@repo/core/modules/trust/trust.service";
+import {
+  FakeShellEnvironmentAdapter,
+  SHELL_ENVIRONMENT_PORT,
+} from "@repo/core/test-utils/fake-adapters";
+import {
+  addFlowSession,
+  bootFlows,
+  createFlowTask,
+  FAKE_HOME,
+  FLOW_BED_ROOT,
+  type FlowBed,
+  taskTitles,
+} from "@repo/core/test-utils/flow-testing";
+import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
+import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
+const CHECK = "#!/bin/sh\nexit 0\n";
+const CHECK_BEFORE = "#!/bin/sh\nexit 1\n";
+
+const CHECKED_FIRST = `requires: [jq]
+steps:
+  - run: ./scripts/check.sh
+  - skill: implement
+`;
+
+const CHOICES: FlowChoices = {
+  model: "opus",
+  effort: "high",
+  permissionMode: "accept-edits",
+  fastMode: false,
+};
+
+describe("FlowStartCheckService, through FlowService", () => {
+  let bed: FlowBed;
+  let flows: FlowService;
+  let shell: FakeShellEnvironmentAdapter;
+
+  beforeEach(async () => {
+    bed = await bootFlows({ plugin: { namespace: "northwind" } });
+    flows = bed.module.get(FlowService);
+    const port = bed.module.get<symbol, unknown>(SHELL_ENVIRONMENT_PORT);
+    if (!(port instanceof FakeShellEnvironmentAdapter)) {
+      throw new TypeError("the bed does not run the fake shell environment");
+    }
+    shell = port;
+    for (const place of [FLOW_BED_ROOT, FAKE_HOME, PLUGIN_CLONE]) {
+      bed.skillDisk.put(`${place}/.claude/skills`, [
+        { folder: "implement", text: "" },
+      ]);
+    }
+    bed.skillDisk.put(`${PLUGIN_CLONE}/skills`, [
+      { folder: "implement", text: "" },
+    ]);
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "checked", text: CHECKED_FIRST },
+    ]);
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/check.sh": CHECK });
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+  });
+
+  function prepared(prompt: string) {
+    return flows.prepare({ repoId: bed.repoId, prompt, choices: CHOICES });
+  }
+
+  async function runsAndTasks() {
+    const db = bed.module.get<symbol, FlowDb>(FLOW_DB);
+    return {
+      runs: await db.selectFrom("flow_run").select("id").execute(),
+      tasks: await taskTitles(bed),
+    };
+  }
+
+  it("asks once about a project script never approved, with its content, and about no command it finds", async () => {
+    shell.runnables.add("/fake/bin/jq");
+
+    await expect(prepared("/checked add a button")).resolves.toEqual({
+      missing: [],
+      questions: [
+        {
+          level: "project",
+          root: FLOW_BED_ROOT,
+          script: "scripts/check.sh",
+          reason: "new",
+          fingerprint: bed.module.get(TrustService).fingerprintOf(CHECK),
+          content: CHECK,
+          diff: null,
+        },
+      ],
+    });
+  });
+
+  it("names each command a script requires that is on no folder of the agent's PATH", async () => {
+    const { missing } = await prepared("/checked");
+
+    expect(missing).toEqual(["jq"]);
+  });
+
+  it("asks nothing about a personal script, which runs as the user without approval", async () => {
+    shell.runnables.add("/fake/bin/jq");
+    bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [
+      { name: "mine", text: CHECKED_FIRST },
+    ]);
+    bed.flowDisk.putScripts(`${FAKE_HOME}/.verdikt`, {
+      "scripts/check.sh": CHECK,
+    });
+
+    await expect(prepared("/mine")).resolves.toEqual({
+      missing: [],
+      questions: [],
+    });
+  });
+
+  it("asks about a new version of an organisation script, with what changed since the one approved", async () => {
+    shell.runnables.add("/fake/bin/jq");
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: PLUGIN_CLONE,
+      script: "scripts/check.sh",
+      content: CHECK_BEFORE,
+      fingerprint: trust.fingerprintOf(CHECK_BEFORE),
+    });
+    bed.flowDisk.put(`${PLUGIN_CLONE}/flows`, [
+      {
+        name: "ship",
+        text: CHECKED_FIRST.replace("implement", "northwind:implement"),
+      },
+    ]);
+    bed.flowDisk.putScripts(PLUGIN_CLONE, { "scripts/check.sh": CHECK });
+
+    const { questions } = await prepared("/northwind:ship");
+
+    expect(questions).toEqual([
+      expect.objectContaining({
+        level: "organisation",
+        root: PLUGIN_CLONE,
+        script: "scripts/check.sh",
+        reason: "changed",
+        diff: trust.diffBetween(CHECK_BEFORE, CHECK),
+      }),
+    ]);
+  });
+
+  it("approves the versions it asked about, so the Start asks nothing more", async () => {
+    shell.runnables.add("/fake/bin/jq");
+    const { questions } = await prepared("/checked");
+
+    await expect(
+      flows.trust({
+        repoId: bed.repoId,
+        prompt: "/checked",
+        choices: CHOICES,
+        questions,
+      }),
+    ).resolves.toBe(1);
+    await expect(prepared("/checked")).resolves.toEqual({
+      missing: [],
+      questions: [],
+    });
+  });
+
+  it("approves nothing when the script changed since the question was asked", async () => {
+    shell.runnables.add("/fake/bin/jq");
+    const { questions } = await prepared("/checked");
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, {
+      "scripts/check.sh": CHECK_BEFORE,
+    });
+
+    await expect(
+      flows.trust({
+        repoId: bed.repoId,
+        prompt: "/checked",
+        choices: CHOICES,
+        questions,
+      }),
+    ).resolves.toBe(0);
+  });
+
+  it("creates a task on a flow that starts with a script, with no session and on its first step", async () => {
+    shell.runnables.add("/fake/bin/jq");
+    const { questions } = await prepared("/checked");
+    await flows.trust({
+      repoId: bed.repoId,
+      prompt: "/checked",
+      choices: CHOICES,
+      questions,
+    });
+
+    const created = await createFlowTask(bed, {
+      orgId: null,
+      id: TASK_ID,
+      prompt: "/checked",
+      session: firstSessionOf(TASK_ID),
+    });
+
+    expect(created.sessions).toEqual([]);
+    expect(created.flowStep).toMatchObject({ kind: "step", seq: 0 });
+    expect(created.worktree.status).toBe("ready");
+    const { runs, tasks } = await runsAndTasks();
+    expect([runs.length, tasks.length]).toEqual([1, 1]);
+  });
+
+  it("adds a flow that starts with a script to a task, with no session and on its first step", async () => {
+    shell.runnables.add("/fake/bin/jq");
+    await createFlowTask(bed, {
+      orgId: null,
+      id: TASK_ID,
+      prompt: "plain",
+      session: firstSessionOf(TASK_ID),
+    });
+    const { questions } = await prepared("/checked");
+    await flows.trust({
+      repoId: bed.repoId,
+      prompt: "/checked",
+      choices: CHOICES,
+      questions,
+    });
+
+    const added = await addFlowSession(bed, {
+      id: "0190a3c2-7b1e-7c00-8000-0000000000f2",
+      taskId: TASK_ID,
+      prompt: "/checked",
+      ...CHOICES,
+    });
+
+    expect(added.session).toBeNull();
+    expect(added.flowStep).toMatchObject({ kind: "step", seq: 0 });
+  });
+
+  it("creates neither run nor session while a script of the flow is not approved", async () => {
+    shell.runnables.add("/fake/bin/jq");
+
+    await expect(
+      createFlowTask(bed, {
+        orgId: null,
+        id: TASK_ID,
+        prompt: "/checked",
+        session: firstSessionOf(TASK_ID),
+      }),
+    ).rejects.toThrow(FlowScriptsNotTrustedException);
+    await expect(runsAndTasks()).resolves.toEqual({ runs: [], tasks: [] });
+  });
+
+  it("creates neither run nor session while a command the flow requires is missing", async () => {
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/check.sh",
+      content: CHECK,
+      fingerprint: trust.fingerprintOf(CHECK),
+    });
+
+    await expect(
+      createFlowTask(bed, {
+        orgId: null,
+        id: TASK_ID,
+        prompt: "/checked",
+        session: firstSessionOf(TASK_ID),
+      }),
+    ).rejects.toThrow(FlowCommandsMissingException);
+    await expect(runsAndTasks()).resolves.toEqual({ runs: [], tasks: [] });
+  });
+
+  async function startedOnScript(): Promise<FlowStart> {
+    shell.runnables.add("/fake/bin/jq");
+    await createFlowTask(bed, {
+      orgId: null,
+      id: TASK_ID,
+      prompt: "plain",
+      session: firstSessionOf(TASK_ID),
+    });
+    const { questions } = await prepared("/checked");
+    await flows.trust({
+      repoId: bed.repoId,
+      prompt: "/checked",
+      choices: CHOICES,
+      questions,
+    });
+    const launch = await flows.expand({
+      repoId: bed.repoId,
+      prompt: "/checked",
+      choices: { ...CHOICES, fastMode: true },
+    });
+    if (launch === null) throw new Error("the flow did not expand");
+    return flows.createSession(
+      {
+        ...firstSessionOf(TASK_ID),
+        id: "0190a3c2-7b1e-7c00-8000-0000000000f1",
+        taskId: TASK_ID,
+        prompt: "/checked",
+      },
+      launch,
+    );
+  }
+
+  it("starts a flow whose first step is a script with no session, on that step", async () => {
+    const steps: FlowScriptStepStartedEvent[] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowScriptStepStartedEvent))
+      .subscribe((event) => steps.push(event));
+
+    const started = await startedOnScript();
+
+    const runId = steps[0]?.props.runId;
+    expect(started).toEqual({
+      session: null,
+      flowStep: { kind: "step", runId, seq: 0 },
+    });
+    expect(steps.map(({ props }) => [props.seq, props.taskId])).toEqual([
+      [0, TASK_ID],
+    ]);
+    await expect(
+      flows.runStep({ runId: runId ?? "", seq: 0 }),
+    ).resolves.toMatchObject({ seq: 0, taskId: TASK_ID });
+  });
+
+  it("opens the skill after a first script in a new session, with the choices of the launch", async () => {
+    const started = await startedOnScript();
+    const runId =
+      started.flowStep?.kind === "step" ? started.flowStep.runId : "";
+
+    await flows.scriptStepEnded({
+      runId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+
+    const step = await flows.runStep({ runId, seq: 0 });
+    const next = step?.run.next;
+    if (next?.kind !== "session") throw new Error("no session step opened");
+    const { args } = await bed.module
+      .get(SessionService)
+      .startOf(next.sessionId);
+    expect(args.join(" ")).toContain("acceptEdits");
+    expect(args.slice(-2)).toEqual(["--", "/implement"]);
+  });
+});

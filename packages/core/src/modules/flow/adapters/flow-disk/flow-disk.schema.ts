@@ -15,6 +15,10 @@ import {
   FLOW_PERMISSIONS,
   TRANSITIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import {
+  DEFAULT_SCRIPT_TIMEOUT_MS,
+  ScriptPathDomainService,
+} from "@repo/core/modules/flow/domain/services/script-path/script-path.domain-service";
 import { SESSION_EFFORTS } from "@repo/core/modules/session/session.service";
 import {
   type Document,
@@ -50,19 +54,94 @@ const skillStepSchema = z.strictObject({
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
 });
 
-const SKILL_STEP_KEYS: readonly string[] = skillStepSchema
-  .keyof()
-  .options.map((key) => (key === "transition" ? "then" : key));
+const runStepSchema = z.strictObject({
+  id: stepIdSchema.nullable().default(null),
+  run: z.string().trim().min(1, "a run: path is not empty"),
+  timeout: z
+    .union([z.string(), z.number()])
+    .transform(String)
+    .nullable()
+    .default(null),
+});
+
+const STEP_KEYS: readonly string[] = [
+  ...new Set([
+    ...skillStepSchema
+      .keyof()
+      .options.map((key) => (key === "transition" ? "then" : key)),
+    ...runStepSchema.keyof().options,
+  ]),
+];
 
 const NO_SKILL_PROBLEM = "no-skill";
+
+const TIMEOUT_PROBLEM = "a timeout is 90s, 10m or 2h, from 1s to 24h";
+
+const RUN_KEY = "run";
+
+const scriptPaths = new ScriptPathDomainService();
+
+function addIssueOf(
+  context: z.RefinementCtx,
+  issue: z.core.$ZodIssue | undefined,
+): void {
+  const path = (issue?.path ?? []).map((key) =>
+    key === "transition" ? "then" : key,
+  );
+  if (issue?.code === "unrecognized_keys") {
+    context.addIssue({ code: "unrecognized_keys", keys: issue.keys, path });
+    return;
+  }
+  context.addIssue({
+    code: "custom",
+    message: issue?.message ?? "invalid step",
+    path,
+  });
+}
+
+function scriptStepOf(
+  raw: Record<string, unknown>,
+  context: z.RefinementCtx,
+): Step {
+  if ("then" in raw) {
+    context.addIssue({
+      code: "custom",
+      message: "a run: step goes on by itself and has no then:",
+      path: [RUN_KEY],
+    });
+    return z.NEVER;
+  }
+  const parsed = runStepSchema.safeParse(raw);
+  if (!parsed.success) {
+    addIssueOf(context, parsed.error.issues[0]);
+    return z.NEVER;
+  }
+  const { id, run, timeout } = parsed.data;
+  const { path, problem } = scriptPaths.normalised(run);
+  const timeoutMs =
+    timeout === null
+      ? DEFAULT_SCRIPT_TIMEOUT_MS
+      : scriptPaths.timeoutMs(timeout.trim());
+  const refused = problem ?? (timeoutMs === null ? TIMEOUT_PROBLEM : null);
+  if (refused !== null || timeoutMs === null) {
+    context.addIssue({
+      code: "custom",
+      message: refused ?? TIMEOUT_PROBLEM,
+      path: [RUN_KEY],
+    });
+    return z.NEVER;
+  }
+  return { kind: "script", id, path, timeoutMs, place: null };
+}
 
 const stepSchema = z
   .record(z.string(), z.unknown())
   .transform((raw, context): Step => {
+    if ("run" in raw && !("skill" in raw)) {
+      return scriptStepOf(raw, context);
+    }
     if (!("skill" in raw)) {
-      const type = Object.keys(raw).find(
-        (key) => !SKILL_STEP_KEYS.includes(key),
-      );
+      const type = Object.keys(raw).find((key) => !STEP_KEYS.includes(key));
       if (type !== undefined) {
         return { kind: "unknown", type };
       }
@@ -75,19 +154,7 @@ const stepSchema = z
     const { then: transition, ...rest } = raw;
     const parsed = skillStepSchema.safeParse({ ...rest, transition });
     if (!parsed.success) {
-      const [issue] = parsed.error.issues;
-      const path = (issue?.path ?? []).map((key) =>
-        key === "transition" ? "then" : key,
-      );
-      if (issue?.code === "unrecognized_keys") {
-        context.addIssue({ code: "unrecognized_keys", keys: issue.keys, path });
-      } else {
-        context.addIssue({
-          code: "custom",
-          message: issue?.message ?? "invalid step",
-          path,
-        });
-      }
+      addIssueOf(context, parsed.error.issues[0]);
       return z.NEVER;
     }
     return { kind: "skill", ...parsed.data };
@@ -98,6 +165,9 @@ const flowSchema = z.strictObject({
   model: z.string().trim().min(1).nullable().default(null),
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
   permissions: z.enum(FLOW_PERMISSIONS).nullable().default(null),
+  requires: z
+    .array(z.string().trim().min(1, "a command of requires: is not empty"))
+    .default([]),
   steps: z.array(stepSchema).nullable().default(null),
 });
 
@@ -115,8 +185,22 @@ interface Source {
   lines: LineCounter;
 }
 
-function definitionOf(parsed: z.infer<typeof flowSchema>): FlowDefinition {
-  return { ...parsed, steps: parsed.steps ?? [] };
+function definitionOf(
+  parsed: z.infer<typeof flowSchema>,
+  { document, source }: { document: Document; source: Source },
+): FlowDefinition {
+  const steps = (parsed.steps ?? []).map((step, index) =>
+    step.kind === "script"
+      ? {
+          ...step,
+          place: spotOrNull(
+            source,
+            nodeSpot(document, ["steps", index, RUN_KEY]),
+          ),
+        }
+      : step,
+  );
+  return { ...parsed, steps };
 }
 
 function distance(from: string, to: string): number {
@@ -243,7 +327,7 @@ function shapeProblem(
   const path = issue?.path ?? [];
   if (issue?.code === "unrecognized_keys") {
     const [key = ""] = issue.keys;
-    const known = path.length === 0 ? FLOW_KEYS : SKILL_STEP_KEYS;
+    const known = path.length === 0 ? FLOW_KEYS : STEP_KEYS;
     return {
       reason: FlowProblemVO.unknownKeyReason(key, closestKey(key, known)),
       cause: null,
@@ -298,7 +382,12 @@ export function flowFileOf(
   }
   const parsed = flowSchema.safeParse(document.toJS() ?? {});
   return parsed.success
-    ? { name, file, definition: definitionOf(parsed.data), problem: null }
+    ? {
+        name,
+        file,
+        definition: definitionOf(parsed.data, { document, source }),
+        problem: null,
+      }
     : {
         name,
         file,

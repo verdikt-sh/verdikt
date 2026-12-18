@@ -141,6 +141,10 @@ import {
   type SkillUseUploadTable,
 } from "@repo/db/sqlite/tables/skill-use-upload.table";
 import {
+  STEP_SCRIPT_RUN_COLUMNS,
+  type StepScriptRunTable,
+} from "@repo/db/sqlite/tables/step-script-run.table";
+import {
   SYNC_ORGANISATION_COLUMNS,
   type SyncOrganisationTable,
 } from "@repo/db/sqlite/tables/sync-organisation.table";
@@ -213,6 +217,7 @@ export interface HostTables {
   skill_use_upload: SkillUseUploadTable;
   friction_upload: FrictionUploadTable;
   notified_storage_alert: NotifiedStorageAlertTable;
+  step_script_run: StepScriptRunTable;
 }
 
 export type SqliteDatabase = SyncedDatabase & HostTables;
@@ -261,4 +266,5 @@ export const SQLITE_COLUMNS = {
   skill_use_upload: SKILL_USE_UPLOAD_COLUMNS,
   friction_upload: FRICTION_UPLOAD_COLUMNS,
   notified_storage_alert: NOTIFIED_STORAGE_ALERT_COLUMNS,
+  step_script_run: STEP_SCRIPT_RUN_COLUMNS,
 } as const satisfies DatabaseColumns<SqliteDatabase>;

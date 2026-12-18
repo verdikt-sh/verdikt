@@ -32,6 +32,9 @@ const ADDED = "0190a3c2-7b1e-7c00-9000-000000000002";
 const ROOT = "/code/platform";
 const SHIP_TEXT =
   "description: Research then implement\nsteps:\n  - skill: research\n  - skill: implement\n";
+const CHECK = "#!/bin/sh\nexit 0\n";
+const CHECKED_TEXT =
+  "steps:\n  - run: ./scripts/check.sh\n  - skill: implement\n";
 const SILENT_KEYCHAIN = {
   encrypt: () => Promise.resolve(null),
   decrypt: () => Promise.resolve(null),
@@ -157,12 +160,14 @@ describe("the flow routes", () => {
       flowName: "ship",
       steps: [
         {
+          kind: "skill",
           skill: "research",
           args: null,
           prompt: "/research add a button",
           transition: "waits",
         },
         {
+          kind: "skill",
           skill: "implement",
           args: null,
           prompt: "/implement add a button",
@@ -171,17 +176,17 @@ describe("the flow routes", () => {
       ],
       stepIndex: 0,
       done: false,
-      nextSessionId: null,
+      next: null,
     });
     const ended = await client.flow.next({ sessionId: SESSION, fromStep: 0 });
     expect(ended).toEqual(
       expect.objectContaining({
         status: "running",
         stepIndex: 0,
-        nextSessionId: expect.any(String),
+        next: { kind: "session", sessionId: expect.any(String) },
       }),
     );
-    const nextId = ended.nextSessionId ?? "";
+    const nextId = ended.next?.kind === "session" ? ended.next.sessionId : "";
     await expect(changes.next()).resolves.toEqual({
       done: false,
       value: { sessionId: SESSION, stepStartWaiting: false },
@@ -195,9 +200,19 @@ describe("the flow routes", () => {
         runId: ended.runId,
         stepIndex: 1,
         done: true,
-        nextSessionId: null,
+        next: null,
       }),
     );
+    await expect(
+      client.flow.runStep({ runId: ended.runId, seq: 1 }),
+    ).resolves.toEqual({
+      run: expect.objectContaining({ runId: ended.runId, stepIndex: 1 }),
+      seq: 1,
+      taskId: TASK,
+    });
+    await expect(
+      client.flow.runStep({ runId: "no-such-run", seq: 0 }),
+    ).resolves.toBeNull();
     const [task] = (await client.task.list()).tasks;
     expect(task?.sessions.map(({ id }) => id).toSorted()).toEqual(
       [SESSION, nextId].toSorted(),
@@ -225,13 +240,56 @@ describe("the flow routes", () => {
       ...CHOICES,
     });
 
-    expect(added.title).toBe("/research the logout");
+    expect(added.session?.title).toBe("/research the logout");
+    expect(added.flowStep).toBeNull();
     await vi.waitFor(async () => {
       await expect(client.flow.run({ sessionId: ADDED })).resolves.toEqual(
         expect.objectContaining({ flowName: "ship", stepIndex: 0 }),
       );
     });
     await expect(client.flow.run({ sessionId: SESSION })).resolves.toBeNull();
+  });
+
+  it("asks once about the script a flow starts with, approves it, and creates the task on that step", async () => {
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      { name: "checked", text: CHECKED_TEXT },
+    ]);
+    fakeFlowDiskOf(app).putScripts(ROOT, { "scripts/check.sh": CHECK });
+    const launch = { repoId, prompt: "/checked the logout", ...CHOICES };
+
+    const { missing, questions } = await client.flow.prepare(launch);
+
+    expect(missing).toEqual([]);
+    expect(questions).toEqual([
+      expect.objectContaining({
+        level: "project",
+        root: ROOT,
+        script: "scripts/check.sh",
+        reason: "new",
+        content: CHECK,
+        diff: null,
+      }),
+    ]);
+    await expect(client.flow.trust({ ...launch, questions })).resolves.toEqual({
+      trusted: 1,
+    });
+    await expect(client.flow.prepare(launch)).resolves.toEqual({
+      missing: [],
+      questions: [],
+    });
+    const created = await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/checked the logout",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    expect(created.sessions).toEqual([]);
+    expect(created.flowStep).toEqual({
+      kind: "step",
+      runId: expect.any(String),
+      seq: 0,
+    });
   });
 
   it("groups the flows by place, with the chain of skills of each", async () => {

@@ -1,0 +1,110 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { PortService } from "@repo/core/modules/port/port.service";
+import {
+  SCRIPT_DISK_PORT,
+  type ScriptDiskPort,
+} from "@repo/core/modules/script/adapters/script-disk/script-disk.port";
+import {
+  STEP_SCRIPT_RUN_REPOSITORY,
+  type StepScriptRunRepositoryPort,
+} from "@repo/core/modules/script/database/step-script-run/step-script-run.repository.port";
+import type { StepScriptRunAggregate } from "@repo/core/modules/script/domain/step-script-run/step-script-run.aggregate";
+import type { StepScriptRunResponseDto } from "@repo/core/modules/script/mappers/step-script-run.response.dto";
+import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+
+export interface StepScriptInput {
+  runId: string;
+  seq: number;
+}
+
+export interface WatchStepScriptInput extends StepScriptInput {
+  after: number;
+}
+
+@Injectable()
+export class StepScriptViewService {
+  public constructor(
+    @Inject(STEP_SCRIPT_RUN_REPOSITORY)
+    private readonly runs: StepScriptRunRepositoryPort,
+    @Inject(SCRIPT_DISK_PORT) private readonly disk: ScriptDiskPort,
+    private readonly worktrees: WorktreeService,
+    private readonly ports: PortService,
+    private readonly watch: ScriptWatchService,
+  ) {}
+
+  public async view(
+    input: StepScriptInput,
+  ): Promise<StepScriptRunResponseDto | null> {
+    const run = await this.runs.lastOf(input);
+    return run === null ? null : this.viewOf(run, 0);
+  }
+
+  public async *watchStep({
+    after,
+    ...input
+  }: WatchStepScriptInput): AsyncGenerator<StepScriptRunResponseDto> {
+    let cursor = after;
+    let shown: string | null = null;
+    let missed = false;
+    for (;;) {
+      const run = await this.runs.lastOf(input);
+      if (run === null) {
+        return;
+      }
+      const changed = this.watch.changed(run.id);
+      const live = this.watch.lines(run.id, cursor) !== null;
+      const view = await this.viewOf(run, cursor);
+      if (view.id !== shown || view.log.lines.length > 0 || !live) {
+        yield view;
+      }
+      shown = view.id;
+      cursor = view.log.next;
+      if (run.status !== "running" || (!live && missed)) {
+        return;
+      }
+      missed = !live;
+      if (live) {
+        await changed;
+      }
+    }
+  }
+
+  private async viewOf(
+    run: StepScriptRunAggregate,
+    cursor: number,
+  ): Promise<StepScriptRunResponseDto> {
+    const [place, port] = await Promise.all([
+      this.worktrees.placeOf(run.taskId),
+      this.ports.find(run.taskId),
+    ]);
+    const live = this.watch.lines(run.id, cursor);
+    const log =
+      live === null
+        ? {
+            lines: run.log.lines.filter((line) => line.n >= cursor),
+            dropped: run.log.dropped,
+            next: run.log.dropped + run.log.lines.length,
+          }
+        : { lines: live.lines, dropped: live.dropped, next: live.next };
+    return {
+      id: run.id,
+      runId: run.runId,
+      seq: run.seq,
+      round: run.round,
+      script: run.script,
+      status: run.status,
+      ending: run.ending,
+      exitCode: run.exitCode,
+      signal: run.signal,
+      pathSeen: run.pathSeen,
+      missingCommand: run.missingCommand,
+      log,
+      diff: run.diff,
+      startedAt: run.startedAt.toISOString(),
+      endedAt: run.endedAt?.toISOString() ?? null,
+      worktree: place === null ? null : this.disk.shown(place.path),
+      port: port?.base ?? null,
+    };
+  }
+}

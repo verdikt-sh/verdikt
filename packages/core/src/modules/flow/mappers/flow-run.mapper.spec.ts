@@ -65,6 +65,15 @@ const SAVED_BEFORE_ARGS = JSON.stringify({
   },
 });
 
+const SAVED_BEFORE_SCRIPTS = JSON.stringify({
+  v: 3,
+  value: {
+    name: "ship",
+    argument: "add a button",
+    steps: [{ ...stepV1("implement"), args: null, kind: "skill", id: "build" }],
+  },
+});
+
 const SAVED_BEFORE_IDS = JSON.stringify({
   v: 2,
   value: {
@@ -89,7 +98,11 @@ describe("FlowRunMapper", () => {
   it("reads a run saved before steps had args as steps with no args, which still receive the flow's text", () => {
     const run = mapper.toDomain(storedWith(SAVED_BEFORE_ARGS));
 
-    expect(run.snapshot.steps.map(({ skill, args }) => [skill, args])).toEqual([
+    expect(
+      run.snapshot.steps.map((step) =>
+        step.kind === "skill" ? [step.skill, step.args] : [],
+      ),
+    ).toEqual([
       ["research", null],
       ["implement", null],
     ]);
@@ -150,6 +163,86 @@ describe("FlowRunMapper", () => {
     ).toEqual([
       [null, null],
       [null, null],
+    ]);
+  });
+
+  it("reads a run saved before steps could run a script as it was saved", () => {
+    const run = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
+
+    expect(run.snapshot.steps).toEqual([
+      {
+        ...stepV1("implement"),
+        args: null,
+        kind: "skill",
+        id: "build",
+      },
+    ]);
+  });
+
+  it("reads a run saved before the snapshot kept its launch choices with no launch", () => {
+    expect(
+      mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS)).snapshot.launch,
+    ).toBeNull();
+  });
+
+  it("keeps a frozen script and a step without a session through a save and a read", () => {
+    const [skill] = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS)).snapshot
+      .steps;
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "working-tree" },
+      snapshot: {
+        name: "ship",
+        argument: "add a button",
+        steps: [
+          ...(skill === undefined ? [] : [skill]),
+          {
+            kind: "script",
+            id: "check",
+            script: {
+              level: "project",
+              root: "/code/platform",
+              path: "scripts/check.sh",
+              fingerprint: "f1",
+              content: "#!/bin/sh\nexit 1\n",
+            },
+            timeoutMs: 90_000,
+            transition: "goes-on",
+          },
+        ],
+        launch: { permissionMode: "accept-edits", fastMode: true },
+      },
+      at: AT,
+    });
+    run.advance({ fromSeq: 0, nextSessionId: null, at: LATER });
+    run.scriptEnded({
+      seq: 1,
+      status: "failed",
+      nextSessionId: null,
+      outputs: { pr_url: "https://example.test/pr/1", outcome: "red" },
+      at: LATER,
+    });
+
+    const rows = mapper.toPersistence(run);
+    const again = mapper.toDomain(rows);
+
+    expect(again.snapshot).toEqual(run.snapshot);
+    expect(
+      again.steps.map(({ seq, sessionId, outputs }) => [
+        seq,
+        sessionId,
+        outputs,
+      ]),
+    ).toEqual([
+      [0, "session-0", {}],
+      [1, null, { pr_url: "https://example.test/pr/1", outcome: "red" }],
+    ]);
+    expect(rows.steps.map(({ output_json }) => output_json)).toEqual([
+      null,
+      expect.stringContaining('"pr_url":"https://example.test/pr/1"'),
     ]);
   });
 

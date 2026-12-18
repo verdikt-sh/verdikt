@@ -1,4 +1,11 @@
-import type { FlowDetail, FlowGroup, FlowRun, FlowSummary } from "@repo/sdk";
+import type {
+  FlowDetail,
+  FlowGroup,
+  FlowRun,
+  FlowRunStepRead,
+  FlowSummary,
+  StepTarget,
+} from "@repo/sdk";
 import {
   type QueryClient,
   useQuery,
@@ -14,6 +21,7 @@ import {
   flowListQuery,
   flowQuery,
   flowRunQuery,
+  flowRunStepQuery,
   taskListQuery,
 } from "~/lib/host-queries";
 import { tellStepStartWaiting } from "~/lib/step-starts";
@@ -58,6 +66,39 @@ export function useFlowRun(sessionId: string): FlowRun | null {
   return useQuery(flowRunQuery(sessionId)).data ?? null;
 }
 
+export function useFlowRunStep({
+  runId,
+  seq,
+}: {
+  runId: string;
+  seq: number;
+}): { step: FlowRunStepRead; loading: boolean; failed: boolean } {
+  const query = useQuery(flowRunStepQuery(runId, seq));
+  return {
+    step: query.data ?? null,
+    loading: query.isPending,
+    failed: query.isError,
+  };
+}
+
+export function useFlowRunAt(target: StepTarget): FlowRun | null {
+  const bySession = useQuery({
+    ...flowRunQuery(target.kind === "session" ? target.sessionId : ""),
+    enabled: target.kind === "session",
+  });
+  const byStep = useQuery({
+    ...flowRunStepQuery(
+      target.kind === "step" ? target.runId : "",
+      target.kind === "step" ? target.seq : 0,
+    ),
+    enabled: target.kind === "step",
+  });
+  if (target.kind === "session") {
+    return bySession.data ?? null;
+  }
+  return byStep.data?.run ?? null;
+}
+
 async function follow(
   queryClient: QueryClient,
   signal: AbortSignal,
@@ -71,11 +112,15 @@ async function follow(
     await queryClient.invalidateQueries({
       queryKey: taskListQuery().queryKey,
     });
-    void queryClient.invalidateQueries({
-      queryKey: flowRunQuery(change.value.sessionId).queryKey,
-    });
-    if (change.value.stepStartWaiting) {
-      tellStepStartWaiting(change.value.sessionId);
+    const { sessionId, stepStartWaiting } = change.value;
+    if (sessionId !== null) {
+      void queryClient.invalidateQueries({
+        queryKey: flowRunQuery(sessionId).queryKey,
+      });
+    }
+    void queryClient.invalidateQueries({ queryKey: orpc.flow.runStep.key() });
+    if (sessionId !== null && stepStartWaiting) {
+      tellStepStartWaiting(sessionId);
     }
   }
 }

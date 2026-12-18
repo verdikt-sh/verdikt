@@ -1,6 +1,7 @@
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import type {
   FlowSnapshot,
+  SnapshotStep,
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { describe, expect, it } from "vitest";
@@ -22,6 +23,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
       model: "opus",
       effort: "high",
     })),
+    launch: null,
   };
 }
 
@@ -35,6 +37,46 @@ function launched(...transitions: Transition[]): FlowRunAggregate {
     snapshot: snapshotOf(...transitions),
     at: LAUNCHED,
   });
+}
+
+const SCRIPT: SnapshotStep = {
+  kind: "script",
+  id: "check",
+  script: {
+    level: "project",
+    root: "/code/platform",
+    path: "scripts/check.sh",
+    fingerprint: "f1",
+    content: "exit 0\n",
+  },
+  timeoutMs: 600_000,
+  transition: "goes-on",
+};
+
+function scripted(...after: Transition[]): FlowRunAggregate {
+  const skills = snapshotOf("goes-on", ...after).steps;
+  const [first, ...rest] = skills;
+  return FlowRunAggregate.start({
+    id: "run-1",
+    taskId: "task-1",
+    sessionId: "session-0",
+    ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+    source: { kind: "working-tree" },
+    snapshot: {
+      name: "ship",
+      argument: "add a button",
+      steps: first === undefined ? [SCRIPT] : [first, SCRIPT, ...rest],
+      launch: null,
+    },
+    at: LAUNCHED,
+  });
+}
+
+function onScript(...after: Transition[]): FlowRunAggregate {
+  const run = scripted(...after);
+  run.advance({ fromSeq: 0, nextSessionId: null, at: HANDED });
+  run.saved();
+  return run;
 }
 
 function stepsOf(run: FlowRunAggregate) {
@@ -311,5 +353,164 @@ describe("FlowRunAggregate", () => {
         ?.status,
     ).toBe("running");
     expect(handed.status).toBe("running");
+  });
+
+  it("hands over to a step without a session, which runs on its own", () => {
+    const run = scripted();
+
+    const step = run.advance({ fromSeq: 0, nextSessionId: null, at: HANDED });
+
+    expect(step?.sessionId).toBeNull();
+    expect(run.status).toBe("running");
+    expect(eventsOf(run).at(-1)).toEqual({
+      seq: 1,
+      type: "step-start",
+      payload: { stepId: "check", round: 0, sessionId: null },
+    });
+  });
+
+  it("goes on to the next step when its script ends well", () => {
+    const run = onScript("waits");
+
+    const ended = run.scriptEnded({
+      seq: 1,
+      status: "success",
+      nextSessionId: "session-2",
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(ended).toMatchObject({ kind: "next", step: { seq: 2 } });
+    expect(stepsOf(run).map(({ status }) => status)).toEqual([
+      "success",
+      "success",
+      "running",
+    ]);
+    expect(eventsOf(run)).toEqual([
+      { seq: 1, type: "step-result", payload: { status: "success" } },
+      {
+        seq: 2,
+        type: "step-start",
+        payload: { stepId: "step-1", round: 0, sessionId: "session-2" },
+      },
+    ]);
+  });
+
+  it("ends the run well when its last step is a script that ends well", () => {
+    const run = onScript();
+
+    const ended = run.scriptEnded({
+      seq: 1,
+      status: "success",
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(ended).toEqual({ kind: "over", status: "success" });
+    expect(run.status).toBe("success");
+    expect(run.endedAt).toEqual(ENDED);
+  });
+
+  it("fails the run when its script fails, with the step's result and the run's finish", () => {
+    const run = onScript("waits");
+
+    const ended = run.scriptEnded({
+      seq: 1,
+      status: "failed",
+      nextSessionId: "session-2",
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(ended).toEqual({ kind: "over", status: "failed" });
+    expect(run.status).toBe("failed");
+    expect(run.endedAt).toEqual(ENDED);
+    expect(stepsOf(run).at(-1)).toMatchObject({
+      seq: 1,
+      status: "failed",
+      endedAt: ENDED,
+    });
+    expect(eventsOf(run)).toEqual([
+      { seq: 1, type: "step-result", payload: { status: "failed" } },
+      { seq: null, type: "finish", payload: { status: "failed" } },
+    ]);
+  });
+
+  it("ignores the end of a script that is not the running step", () => {
+    const run = onScript("waits");
+    run.scriptEnded({
+      seq: 1,
+      status: "failed",
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(
+      run.scriptEnded({
+        seq: 1,
+        status: "success",
+        nextSessionId: null,
+        outputs: {},
+        at: ENDED,
+      }),
+    ).toEqual({ kind: "ignored" });
+    expect(
+      launched("goes-on", "waits").scriptEnded({
+        seq: 0,
+        status: "success",
+        nextSessionId: null,
+        outputs: {},
+        at: ENDED,
+      }),
+    ).toEqual({ kind: "ignored" });
+  });
+
+  it("fails the run whose script step was left running by an app that stopped", () => {
+    const run = onScript("waits");
+
+    expect(run.interrupt(ENDED)).toBe(true);
+
+    expect(run.status).toBe("failed");
+    expect(eventsOf(run)).toEqual([
+      { seq: 1, type: "step-result", payload: { status: "failed" } },
+      { seq: null, type: "finish", payload: { status: "failed" } },
+    ]);
+  });
+
+  it("keeps the outputs of a script step and hands them, by step id, to the steps after it", () => {
+    const run = onScript("waits");
+
+    run.scriptEnded({
+      seq: 1,
+      status: "success",
+      nextSessionId: "session-2",
+      outputs: { pr_url: "https://example.test/pr/1" },
+      at: ENDED,
+    });
+
+    expect(run.stepAt(1)?.outputs).toEqual({
+      pr_url: "https://example.test/pr/1",
+    });
+    expect(run.outputsBefore(2)).toEqual({
+      "step-0": { outputs: {} },
+      check: { outputs: { pr_url: "https://example.test/pr/1" } },
+    });
+    expect(run.outputsBefore(1)).toEqual({ "step-0": { outputs: {} } });
+  });
+
+  it("keeps the outputs of a script step that failed", () => {
+    const run = onScript("waits");
+
+    run.scriptEnded({
+      seq: 1,
+      status: "failed",
+      nextSessionId: null,
+      outputs: { outcome: "red" },
+      at: ENDED,
+    });
+
+    expect(run.stepAt(1)?.outputs).toEqual({ outcome: "red" });
   });
 });

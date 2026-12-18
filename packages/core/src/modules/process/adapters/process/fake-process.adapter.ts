@@ -29,7 +29,7 @@ interface CannedRunInput {
 }
 
 interface CannedFollowInput {
-  pieces: { stream: OutputPiece["stream"]; text: string }[];
+  pieces: CannedPiece[] | ((input: string) => CannedPiece[]);
   code: number;
 }
 
@@ -165,6 +165,9 @@ export class FakeProcessAdapter implements ProcessPort {
   ): Promise<SpawnedProcess> {
     const started = await this.spawn(input);
     this.followers.set(started.pid, input.onOutput);
+    if (input.input !== undefined) {
+      this.inputs.set(started.pid, [input.input]);
+    }
     const exited = started.exited.then((exit) => {
       this.followers.delete(started.pid);
       return exit;
@@ -172,7 +175,11 @@ export class FakeProcessAdapter implements ProcessPort {
     const canned = this.cannedFollows.get(commandLine(input)) ?? null;
     if (canned !== null) {
       queueMicrotask(() => {
-        for (const piece of canned.pieces) {
+        const pieces =
+          typeof canned.pieces === "function"
+            ? canned.pieces(input.input ?? "")
+            : canned.pieces;
+        for (const piece of pieces) {
           this.write(started.pid, piece);
         }
         this.exit(started.pid, {

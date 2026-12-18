@@ -1,0 +1,438 @@
+import { join } from "node:path";
+
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
+import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { PortService } from "@repo/core/modules/port/port.service";
+import {
+  type OutputPiece,
+  ProcessService,
+} from "@repo/core/modules/process/process.service";
+import { RepoService } from "@repo/core/modules/repo/repo.service";
+import {
+  SCRIPT_DISK_PORT,
+  type ScriptDiskPort,
+} from "@repo/core/modules/script/adapters/script-disk/script-disk.port";
+import {
+  STEP_SCRIPT_RUN_REPOSITORY,
+  type StepScriptRunRepositoryPort,
+} from "@repo/core/modules/script/database/step-script-run/step-script-run.repository.port";
+import { scriptRunIdOf } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
+import { CommandNotFoundDomainService } from "@repo/core/modules/script/domain/services/command-not-found/command-not-found.domain-service";
+import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
+import { WorktreeEnvironmentDomainService } from "@repo/core/modules/script/domain/services/worktree-environment/worktree-environment.domain-service";
+import {
+  type StepScriptDiff,
+  StepScriptRunAggregate,
+} from "@repo/core/modules/script/domain/step-script-run/step-script-run.aggregate";
+import type { StepScriptEnding } from "@repo/core/modules/script/domain/step-script-run/step-script-run.types";
+import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
+import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
+import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
+import { TaskService } from "@repo/core/modules/task/task.service";
+import { TrustService } from "@repo/core/modules/trust/trust.service";
+import { WorktreeFailedEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-failed.event";
+import {
+  type WorktreePlace,
+  WorktreeService,
+} from "@repo/core/modules/worktree/worktree.service";
+
+type StepEvent =
+  | FlowScriptStepStartedEvent
+  | TaskStateChangedEvent
+  | WorktreeFailedEvent;
+
+type StepPlace =
+  | { kind: "ready"; place: WorktreePlace }
+  | { kind: "off" }
+  | { kind: "worktree-failed" };
+
+type StepStart = FlowScriptStepStartedEvent["props"];
+
+interface StepEnd {
+  ending: StepScriptEnding;
+  exitCode: number | null;
+  signal: string | null;
+  pathSeen: string | null;
+  missingCommand: string | null;
+  diff: StepScriptDiff | null;
+  outputs: Record<string, string>;
+}
+
+interface SpawnInput {
+  step: StepStart;
+  place: WorktreePlace;
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  input: string;
+  outputs: Record<string, string>;
+}
+
+const NOT_RUN = {
+  exitCode: null,
+  signal: null,
+  pathSeen: null,
+  missingCommand: null,
+  diff: null,
+  outputs: {},
+} as const;
+
+@EventsHandler(
+  FlowScriptStepStartedEvent,
+  TaskStateChangedEvent,
+  WorktreeFailedEvent,
+)
+@Injectable()
+export class StepScriptService
+  implements IEventHandler<StepEvent>, OnModuleInit
+{
+  private readonly live = new Map<string, string>();
+  private readonly waits = new Map<string, AbortController>();
+  private readonly worktreeWaits = new Map<string, AbortController>();
+  private readonly logger: LoggerPort;
+
+  public constructor(
+    @Inject(STEP_SCRIPT_RUN_REPOSITORY)
+    private readonly runs: StepScriptRunRepositoryPort,
+    @Inject(SCRIPT_DISK_PORT) private readonly disk: ScriptDiskPort,
+    private readonly flows: FlowService,
+    private readonly worktrees: WorktreeService,
+    private readonly tasks: TaskService,
+    private readonly repos: RepoService,
+    private readonly ports: PortService,
+    private readonly trust: TrustService,
+    private readonly processes: ProcessService,
+    private readonly sessions: SessionService,
+    private readonly interpreters: ScriptInterpreterDomainService,
+    private readonly notFound: CommandNotFoundDomainService,
+    private readonly environments: WorktreeEnvironmentDomainService,
+    private readonly watch: ScriptWatchService,
+    private readonly launches: LaunchWaitService,
+    private readonly clock: ClockService,
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "script" });
+  }
+
+  public async onModuleInit(): Promise<void> {
+    try {
+      const left = await this.runs.findRunning();
+      const at = this.clock.now();
+      for (const run of left) {
+        run.end({ ending: "interrupted", ...NOT_RUN, log: run.log, at });
+      }
+      await this.runs.save(left);
+    } catch (error) {
+      this.logger.error(
+        "the step scripts a stopped host left running could not be marked",
+        { err: error },
+      );
+    }
+  }
+
+  public async handle(event: StepEvent): Promise<void> {
+    if (event instanceof WorktreeFailedEvent) {
+      for (const key of this.keysOf(event.taskId)) {
+        this.worktreeWaits.get(key)?.abort();
+      }
+      return;
+    }
+    if (event instanceof TaskStateChangedEvent) {
+      if (event.state === "off") {
+        await this.stop(event.taskId);
+      }
+      return;
+    }
+    await this.started(event.props);
+  }
+
+  private keysOf(taskId: string): string[] {
+    return [...this.live].flatMap(([key, owner]) =>
+      owner === taskId ? [key] : [],
+    );
+  }
+
+  private async stop(taskId: string): Promise<void> {
+    await Promise.all(
+      this.keysOf(taskId).map(async (key) => {
+        this.waits.get(key)?.abort();
+        const ended = this.watch.stop(key);
+        await this.processes.reapOwner({ kind: "flow-step", id: key });
+        await ended;
+      }),
+    );
+  }
+
+  private async started(step: StepStart): Promise<void> {
+    const run = StepScriptRunAggregate.open({
+      runId: step.runId,
+      seq: step.seq,
+      round: step.round,
+      taskId: step.taskId,
+      script: step.script.path,
+      at: this.clock.now(),
+    });
+    if (!this.watch.begin(run.id)) {
+      return;
+    }
+    this.live.set(run.id, step.taskId);
+    try {
+      await this.runs.save(run);
+      const end = await this.ran(run, step);
+      await this.ended(run, end);
+    } catch (error) {
+      this.logger.error("a step script could not run", { err: error });
+      await this.ended(run, { ending: "code", ...NOT_RUN }).catch(
+        (failure: unknown) => {
+          this.logger.error("the end of a step script could not be kept", {
+            err: failure,
+          });
+        },
+      );
+    }
+  }
+
+  private async ran(
+    run: StepScriptRunAggregate,
+    step: StepStart,
+  ): Promise<StepEnd> {
+    const after = await this.placeAfterLaunch(run.id, step.taskId);
+    if (after.kind === "worktree-failed") {
+      return { ending: "worktree-failed", ...NOT_RUN };
+    }
+    if (
+      after.kind === "off" ||
+      (await this.tasks.stateOf(step.taskId)) === "off"
+    ) {
+      return { ending: "stopped", ...NOT_RUN };
+    }
+    const { place } = after;
+    const refused = await this.refused(step, place);
+    if (refused !== null) {
+      return refused;
+    }
+    if (this.watch.stopped(run.id)) {
+      return { ending: "stopped", ...NOT_RUN };
+    }
+    return this.launched(run, { step, place });
+  }
+
+  private async placeAfterLaunch(
+    key: string,
+    taskId: string,
+  ): Promise<StepPlace> {
+    const place = await this.worktrees.placeOf(taskId);
+    if (place !== null) {
+      return { kind: "ready", place };
+    }
+    const waiting = new AbortController();
+    const failing = new AbortController();
+    const round = new AbortController();
+    this.waits.set(key, waiting);
+    this.worktreeWaits.set(key, failing);
+    try {
+      const opened = this.watch.begun(
+        scriptRunIdOf(taskId, "launch"),
+        AbortSignal.any([waiting.signal, failing.signal, round.signal]),
+      );
+      if ((await this.worktrees.failureOf(taskId)) !== null) {
+        return { kind: "worktree-failed" };
+      }
+      if ((await this.worktrees.placeOf(taskId)) === null) {
+        await opened;
+      }
+      waiting.signal.throwIfAborted();
+      const end = await this.launches.ended(taskId, {
+        signal: waiting.signal,
+        start: () => Promise.resolve(),
+      });
+      const ready = end === "off" ? null : await this.worktrees.placeOf(taskId);
+      return ready === null ? { kind: "off" } : { kind: "ready", place: ready };
+    } catch (error) {
+      if (waiting.signal.aborted) {
+        return { kind: "off" };
+      }
+      if (failing.signal.aborted) {
+        return { kind: "worktree-failed" };
+      }
+      throw error;
+    } finally {
+      round.abort();
+      this.waits.delete(key);
+      this.worktreeWaits.delete(key);
+    }
+  }
+
+  private async refused(
+    { script }: StepStart,
+    place: WorktreePlace,
+  ): Promise<StepEnd | null> {
+    const file = await this.disk.read({
+      worktree: script.level === "project" ? place.path : script.root,
+      path: script.path,
+    });
+    const content = file.kind === "found" ? file.content : null;
+    if (
+      content === null ||
+      this.trust.fingerprintOf(content) !== script.fingerprint
+    ) {
+      return {
+        ending: "changed",
+        ...NOT_RUN,
+        diff: this.trust.diffBetween(script.content, content ?? ""),
+      };
+    }
+    const input = { root: script.root, script: script.path, content };
+    const answer =
+      script.level === "personal"
+        ? await this.trust.approve({
+            ...input,
+            fingerprint: script.fingerprint,
+          })
+        : await this.trust.check(input);
+    return answer.trusted === null ? { ending: "untrusted", ...NOT_RUN } : null;
+  }
+
+  private async launched(
+    run: StepScriptRunAggregate,
+    { step, place }: { step: StepStart; place: WorktreePlace },
+  ): Promise<StepEnd> {
+    const { script } = step;
+    const project = script.level === "project";
+    const [range, repo, views] = await Promise.all([
+      this.ports.claim(step.taskId),
+      this.repos.get(place.repoId),
+      this.worktrees.forTasks([step.taskId]),
+    ]);
+    const { command, args } = this.interpreters.interpreterOf({
+      content: script.content,
+      path: project ? script.path : join(script.root, script.path),
+    });
+    const outputs: Record<string, string> = {};
+    const channel = await this.sessions.commandChannel({
+      onOutput: ({ key, value }) => {
+        outputs[key] = value;
+      },
+    });
+    try {
+      return await this.spawned(run, {
+        step,
+        place,
+        command,
+        args,
+        env: {
+          ...this.environments.environmentOf(range),
+          ...channel.env,
+          VERDIKT_INPUT_ARGUMENTS: step.argument,
+          VERDIKT_FLOW_DIR: project ? place.path : script.root,
+          VERDIKT_STEP_RUN_ID: run.id,
+        },
+        input: JSON.stringify({
+          inputs: { arguments: step.argument },
+          steps: step.steps,
+          task: {
+            id: step.taskId,
+            branch: views.get(step.taskId)?.branch ?? null,
+            worktree: place.path,
+            repo: repo.name,
+          },
+        }),
+        outputs,
+      });
+    } finally {
+      channel.close();
+    }
+  }
+
+  private async spawned(
+    run: StepScriptRunAggregate,
+    { step, place, command, args, env, input, outputs }: SpawnInput,
+  ): Promise<StepEnd> {
+    this.watch.run(run.id);
+    const started = await this.processes.start({
+      owner: { kind: "flow-step", id: run.id },
+      command,
+      args,
+      cwd: place.path,
+      env,
+      afterExit: "reap",
+      timeoutMs: step.timeoutMs,
+      input,
+      onOutput: (piece: OutputPiece) => {
+        this.watch.take(run.id, piece);
+      },
+    });
+    if (this.watch.stopped(run.id)) {
+      await this.processes.reap(started.id);
+    }
+    const exit = await started.exited;
+    return {
+      ending: this.endingOf({
+        stopped: this.watch.stopped(run.id),
+        timedOut: started.timedOut(),
+        signal: exit.signal,
+      }),
+      exitCode: exit.code,
+      signal: exit.signal,
+      pathSeen: this.notFound.pathToShow({
+        exitCode: exit.code,
+        path: started.environment.PATH ?? null,
+      }),
+      missingCommand: this.notFound.missingCommand({
+        exitCode: exit.code,
+        lines: this.watch.lines(run.id, 0)?.lines ?? [],
+      }),
+      diff: null,
+      outputs,
+    };
+  }
+
+  private endingOf({
+    stopped,
+    timedOut,
+    signal,
+  }: {
+    stopped: boolean;
+    timedOut: boolean;
+    signal: string | null;
+  }): StepScriptEnding {
+    if (stopped) {
+      return "stopped";
+    }
+    if (timedOut) {
+      return "timeout";
+    }
+    return signal === null ? "code" : "signal";
+  }
+
+  private async ended(
+    run: StepScriptRunAggregate,
+    { outputs, ...end }: StepEnd,
+  ): Promise<void> {
+    try {
+      if (run.status === "running") {
+        run.end({
+          ...end,
+          log: this.watch.close(run.id),
+          at: this.clock.now(),
+        });
+        await this.runs.save(run);
+      }
+    } finally {
+      this.watch.end(run.id);
+      this.live.delete(run.id);
+    }
+    await this.flows.scriptStepEnded({
+      runId: run.runId,
+      seq: run.seq,
+      status: run.status === "success" ? "success" : "failed",
+      outputs,
+    });
+  }
+}

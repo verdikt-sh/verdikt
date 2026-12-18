@@ -1,5 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
 import type {
   HookFacts,
@@ -48,11 +50,15 @@ export class SessionStatusService {
   private changes = 0;
   private wake = Promise.withResolvers<void>();
   private viewedId: string | null = null;
+  private readonly logger: LoggerPort;
 
   public constructor(
     private readonly rule: SessionStatusDomainService,
     private readonly writer: SessionWriteService,
-  ) {}
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "session" });
+  }
 
   public markedStatusOf(sessionId: string, stored: MarkedStatus): MarkedStatus {
     const { status, markedUnread } = this.lives.get(sessionId) ?? stored;
@@ -84,6 +90,22 @@ export class SessionStatusService {
 
   public started(queued: QueuedSession): Promise<SessionStatus> {
     return this.apply(queued, { kind: "started" });
+  }
+
+  public async keepStarted(queued: QueuedSession): Promise<void> {
+    try {
+      await this.started(queued);
+      await this.writer.write(queued, (session, at) => {
+        session.start(at);
+        session.consumePrompt(at);
+        return true;
+      });
+    } catch (error) {
+      this.logger.error("the start of a session could not be kept", {
+        sessionId: queued.sessionId,
+        err: error,
+      });
+    }
   }
 
   public exited(

@@ -119,6 +119,10 @@ function createFakeAdapter(): Promise<FakeProcessAdapter> {
     { pieces: [...IN_TURN], code: 3 },
   );
   adapter.answerFollowed(
+    { command: process.execPath, args: ECHOES_ITS_INPUT },
+    { pieces: (input) => [{ stream: "out", text: `got ${input}` }], code: 0 },
+  );
+  adapter.answerFollowed(
     { command: process.execPath, args: LEAVES_A_CHILD },
     { pieces: [{ stream: "out", text: "parent\n" }], code: 0 },
   );
@@ -336,6 +340,24 @@ describe.each([
       error: null,
     });
     expect(inTurn(pieces)).toEqual(IN_TURN);
+  });
+
+  it("hands its input to a followed process, then ends that input", async () => {
+    adapter = await create();
+    const pieces: OutputPiece[] = [];
+
+    const child = await adapter.spawnFollowing({
+      command: process.execPath,
+      args: ECHOES_ITS_INPUT,
+      cwd: tmpdir(),
+      env: {},
+      input: '{"inputs":{}}',
+      onOutput: (piece) => pieces.push(piece),
+    });
+    spawned.push(child.pid);
+
+    await expect(child.exited).resolves.toMatchObject({ code: 0 });
+    expect(byStream(pieces).out).toBe('got {"inputs":{}}');
   });
 
   it("ends a followed process at its exit, even when a child it left keeps its streams open", async () => {

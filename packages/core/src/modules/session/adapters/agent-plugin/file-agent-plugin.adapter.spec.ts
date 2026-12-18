@@ -279,5 +279,75 @@ describe("FileAgentPluginAdapter", () => {
         });
       },
     );
+
+    describe("output", () => {
+      const CHANNEL = "a-token-of-a-script-step";
+      const REFUSAL = "Write an output as key=value.";
+      let outputs: string[];
+
+      beforeEach(() => {
+        outputs = [];
+        receiver.admitChannel(CHANNEL, (text) => {
+          if (text.startsWith("1st")) {
+            return { accepted: false, refusal: REFUSAL, reason: "invalid" };
+          }
+          outputs.push(text);
+          return { accepted: true, refusal: null };
+        });
+      });
+
+      const step = (): Record<string, string> => ({
+        VERDIKT_HOOK_URL: url,
+        VERDIKT_HOOK_TOKEN: CHANNEL,
+      });
+
+      it("records each key=value of a script step, in order and without a word", async () => {
+        await expect(
+          run(command, {
+            args: ["output", "pr_url=https://example.test/pr/1", "outcome=ok"],
+            env: step(),
+          }),
+        ).resolves.toEqual({ code: 0, stdout: "", stderr: "" });
+
+        expect(outputs).toEqual([
+          "pr_url=https://example.test/pr/1",
+          "outcome=ok",
+        ]);
+      });
+
+      it("prints the refusal and fails at the first output Verdikt refuses", async () => {
+        await expect(
+          run(command, {
+            args: ["output", "1st=a", "outcome=ok"],
+            env: step(),
+          }),
+        ).resolves.toEqual({
+          code: 1,
+          stdout: "",
+          stderr: `${REFUSAL}\n`,
+        });
+        expect(outputs).toEqual([]);
+      });
+
+      it("says that only a script step records outputs, from a session", async () => {
+        await expect(
+          run(command, { args: ["output", "a=b"], env: session() }),
+        ).resolves.toEqual({
+          code: 1,
+          stdout: "",
+          stderr: "Only a script step can record outputs yet.\n",
+        });
+      });
+
+      it("prints its usage when no output is given", async () => {
+        await expect(
+          run(command, { args: ["output"], env: step() }),
+        ).resolves.toEqual({
+          code: 2,
+          stdout: "",
+          stderr: `${AGENT_COMMAND_USAGE}\n`,
+        });
+      });
+    });
   });
 });

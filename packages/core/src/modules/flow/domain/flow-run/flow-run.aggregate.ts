@@ -6,7 +6,10 @@ import {
   type FlowEventKey,
   FlowEventVO,
 } from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
-import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import {
+  type StepOutputs,
+  StepRunEntity,
+} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import {
   type FlowRef,
   type FlowSnapshot,
@@ -30,7 +33,7 @@ export interface FlowRunProps {
 export interface StartFlowRunInput {
   id: string;
   taskId: string;
-  sessionId: string;
+  sessionId: string | null;
   ref: FlowRef;
   source: FlowSource | null;
   snapshot: FlowSnapshot;
@@ -39,9 +42,24 @@ export interface StartFlowRunInput {
 
 export interface AdvanceInput {
   fromSeq: number;
-  nextSessionId: string;
+  nextSessionId: string | null;
   at: Date;
 }
+
+export interface ScriptEndInput {
+  seq: number;
+  status: "success" | "failed";
+  nextSessionId: string | null;
+  outputs: StepOutputs;
+  at: Date;
+}
+
+export type OutputsByStep = Record<string, { outputs: StepOutputs }>;
+
+export type ScriptEnd =
+  | { kind: "ignored" }
+  | { kind: "over"; status: RunStatus }
+  | { kind: "next"; step: StepRunEntity };
 
 export interface ReplyEndInput {
   seq: number;
@@ -56,7 +74,13 @@ export interface WorkStartInput {
 
 interface StepStartInput {
   seq: number;
-  sessionId: string;
+  sessionId: string | null;
+  at: Date;
+}
+
+interface FinishInput {
+  current: StepRunEntity;
+  status: "success" | "failed";
   at: Date;
 }
 
@@ -150,8 +174,26 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     );
   }
 
+  public sessionIds(): string[] {
+    return this.props.steps.flatMap(({ sessionId }) =>
+      sessionId === null ? [] : [sessionId],
+    );
+  }
+
   public stepAt(seq: number): StepRunEntity | null {
     return this.props.steps.find((step) => step.seq === seq) ?? null;
+  }
+
+  public outputsById(): OutputsByStep {
+    return this.outputsBefore(Number.POSITIVE_INFINITY);
+  }
+
+  public outputsBefore(seq: number): OutputsByStep {
+    return Object.fromEntries(
+      this.props.steps
+        .filter((step) => step.seq < seq)
+        .map((step) => [step.stepId, { outputs: step.outputs }]),
+    );
   }
 
   public currentStep(): StepRunEntity | null {
@@ -193,6 +235,31 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return this.startStep({ seq: fromSeq + 1, sessionId: nextSessionId, at });
   }
 
+  public scriptEnded({
+    seq,
+    status,
+    nextSessionId,
+    outputs,
+    at,
+  }: ScriptEndInput): ScriptEnd {
+    const current = this.currentStep();
+    if (
+      current?.seq !== seq ||
+      this.snapshotStep(seq)?.kind !== "script" ||
+      !current.isIn("running") ||
+      this.isOver()
+    ) {
+      return { kind: "ignored" };
+    }
+    current.records(outputs, at);
+    if (status === "success" && !this.isOnLastStep(seq)) {
+      const step = this.advance({ fromSeq: seq, nextSessionId, at });
+      return step === null ? { kind: "ignored" } : { kind: "next", step };
+    }
+    this.finish({ current, status, at });
+    return { kind: "over", status };
+  }
+
   public replyEnded({ seq, marker, at }: ReplyEndInput): boolean {
     const current = this.currentStep();
     const step = this.snapshotStep(seq);
@@ -200,20 +267,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return false;
     }
     if (this.isOnLastStep(seq) && (step.transition === "waits" || marker)) {
-      current.ends("success", at);
-      this.record({
-        content: { type: "step-result", payload: { status: "success" } },
-        seq,
-        at,
-      });
-      this.props.status = "success";
-      this.props.endedAt = at;
-      this.record({
-        content: { type: "finish", payload: { status: "success" } },
-        seq: null,
-        at,
-      });
-      this.touch(at);
+      this.finish({ current, status: "success", at });
       return true;
     }
     if (this.props.status === "waiting" && current.isIn("waiting")) {
@@ -244,6 +298,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     const current = this.currentStep();
     if (current === null || this.props.status !== "running") {
       return false;
+    }
+    if (this.snapshotStep(current.seq)?.kind === "script") {
+      this.finish({ current, status: "failed", at });
+      return true;
     }
     current.becomes("interrupted", at);
     this.props.status = "interrupted";
@@ -295,6 +353,23 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     });
     this.touch(at);
     return step;
+  }
+
+  private finish({ current, status, at }: FinishInput): void {
+    current.ends(status, at);
+    this.record({
+      content: { type: "step-result", payload: { status } },
+      seq: current.seq,
+      at,
+    });
+    this.props.status = status;
+    this.props.endedAt = at;
+    this.record({
+      content: { type: "finish", payload: { status } },
+      seq: null,
+      at,
+    });
+    this.touch(at);
   }
 
   private record(input: RecordInput): void {

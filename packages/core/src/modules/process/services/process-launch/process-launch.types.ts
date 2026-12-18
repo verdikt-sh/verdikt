@@ -36,6 +36,7 @@ export interface StartProcessInput {
   timeoutMs?: number;
   signal?: AbortSignal;
   onOutput?: (piece: OutputPiece) => void;
+  input?: string;
 }
 
 export interface ManagedProcess {
@@ -46,11 +47,12 @@ export interface ManagedProcess {
 
 export interface StartedProcess extends ManagedProcess {
   environment: Record<string, string>;
+  timedOut: () => boolean;
 }
 
 export type StartThroughInput = Omit<
   StartProcessInput,
-  "command" | "args" | "onOutput"
+  "command" | "args" | "onOutput" | "input"
 >;
 
 export type ReadOutputInput = Pick<

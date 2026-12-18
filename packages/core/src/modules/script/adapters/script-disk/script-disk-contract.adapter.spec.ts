@@ -136,3 +136,22 @@ describe.each([
     expect(disk.port.shown("/opt/elsewhere")).toBe("/opt/elsewhere");
   });
 });
+
+describe("NodeScriptDiskAdapter on a real disk", () => {
+  it("refuses a script reached through a linked folder of the worktree", async () => {
+    const disk = await realDisk();
+    try {
+      await disk.write(join(disk.worktree, "elsewhere", "launch.sh"), "echo\n");
+      await symlink(
+        join(disk.worktree, "elsewhere"),
+        join(disk.worktree, ".verdikt"),
+      );
+
+      await expect(
+        disk.port.read({ worktree: disk.worktree, path: LAUNCH }),
+      ).resolves.toEqual({ kind: "unreadable", reason: "not-a-file" });
+    } finally {
+      await disk.close();
+    }
+  });
+});

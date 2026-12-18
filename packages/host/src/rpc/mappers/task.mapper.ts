@@ -33,13 +33,21 @@ import type {
   ListArchivedResponseDto,
 } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
-import type { ListTasksResponseDto } from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
+import type {
+  ListTasksResponseDto,
+  ListTasksTaskDto,
+} from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
+import {
+  toSessionTarget,
+  toStepRunTarget,
+} from "@repo/host/rpc/mappers/flow.mapper";
 import type {
   ArchiveOutcome,
   ArchiveTaskInput,
   ArchivedList,
   ArchivedSession,
   ArchivedTask,
+  CreatedTask,
   CreateTaskInput,
   MoveTaskInput,
   MoveTaskToOrganisationInput,
@@ -63,9 +71,9 @@ import type {
   WorktreePresence,
 } from "@repo/sdk";
 
-type CoreWorktree = CreateTaskResponseDto["worktree"];
+type CoreWorktree = ListTasksTaskDto["worktree"];
 
-type CoreSession = CreateTaskResponseDto["sessions"][number];
+type CoreSession = ListTasksTaskDto["sessions"][number];
 
 function toTaskSession(session: CoreSession): Session {
   return {
@@ -91,7 +99,7 @@ export function toListTasksQuery(): ListTasksQuery {
   return new ListTasksQuery();
 }
 
-export function toTask(task: CreateTaskResponseDto): Task {
+export function toTask(task: ListTasksTaskDto): Task {
   return {
     id: task.id,
     title: task.title,
@@ -103,6 +111,27 @@ export function toTask(task: CreateTaskResponseDto): Task {
     branch: task.branch,
     worktree: toWorktree(task.worktree),
     state: task.state,
+  };
+}
+
+export function toCreatedTask(task: CreateTaskResponseDto): CreatedTask {
+  return {
+    id: task.id,
+    title: task.title,
+    orgId: task.orgId,
+    pinned: task.pinned,
+    pickedUp: task.pickedUp,
+    sessions: task.sessions.map((session) => toTaskSession(session)),
+    repoName: task.repoName,
+    branch: task.branch,
+    worktree: toWorktree(task.worktree),
+    state: task.state,
+    flowStep:
+      task.flowStep === null
+        ? null
+        : task.flowStep.kind === "session"
+          ? toSessionTarget(task.flowStep)
+          : toStepRunTarget(task.flowStep),
   };
 }
 

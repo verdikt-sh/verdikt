@@ -1,7 +1,13 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { effortSchema } from "./preference.contract.js";
+import {
+  effortSchema,
+  modelSchema,
+  permissionModeSchema,
+} from "./preference.contract.js";
+import { scriptDiffSchema } from "./script.contract.js";
+import { PROMPT_MAX_LENGTH } from "./task-title.js";
 
 export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
 
@@ -41,11 +47,46 @@ export const nextStepInputSchema = z.object({
   fromStep: z.number().int().min(0),
 });
 
-export const flowRunStepSchema = z.strictObject({
+export const flowRunSkillStepSchema = z.strictObject({
+  kind: z.literal("skill"),
   skill: z.string(),
   args: z.string().nullable(),
   prompt: z.string(),
   transition: transitionSchema,
+});
+
+export const flowRunScriptStepSchema = z.strictObject({
+  kind: z.literal("script"),
+  id: z.string(),
+  path: z.string(),
+  transition: z.literal("goes-on"),
+  outputs: z.record(z.string(), z.string()),
+});
+
+export const flowRunStepSchema = z.discriminatedUnion("kind", [
+  flowRunSkillStepSchema,
+  flowRunScriptStepSchema,
+]);
+
+export const sessionTargetSchema = z.strictObject({
+  kind: z.literal("session"),
+  sessionId: z.string(),
+});
+
+export const stepRunTargetSchema = z.strictObject({
+  kind: z.literal("step"),
+  runId: z.string(),
+  seq: z.number().int().nonnegative(),
+});
+
+export const stepTargetSchema = z.discriminatedUnion("kind", [
+  sessionTargetSchema,
+  stepRunTargetSchema,
+]);
+
+export const runStepInputSchema = z.object({
+  runId: z.string().min(1),
+  seq: z.number().int().min(0),
 });
 
 export const runStatusSchema = z.enum([
@@ -65,13 +106,21 @@ export const flowRunSchema = z.strictObject({
   steps: z.array(flowRunStepSchema),
   stepIndex: z.number().int().nonnegative(),
   done: z.boolean(),
-  nextSessionId: z.string().nullable(),
+  next: stepTargetSchema.nullable(),
 });
 
 export const flowRunReadSchema = flowRunSchema.nullable();
 
+export const flowRunStepReadSchema = z
+  .strictObject({
+    run: flowRunSchema,
+    seq: z.number().int().nonnegative(),
+    taskId: z.string(),
+  })
+  .nullable();
+
 export const flowRunChangeSchema = z.strictObject({
-  sessionId: z.string(),
+  sessionId: z.string().nullable(),
   stepStartWaiting: z.boolean(),
 });
 
@@ -163,15 +212,50 @@ export const flowOpenedSchema = z.strictObject({
 
 export const flowCatalogChangeSchema = z.strictObject({});
 
+export const prepareFlowInputSchema = z.object({
+  repoId: z.uuid(),
+  prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
+  model: modelSchema,
+  effort: effortSchema,
+  permissionMode: permissionModeSchema,
+  fastMode: z.boolean(),
+});
+
+export const startQuestionSchema = z.strictObject({
+  level: flowLevelSchema.exclude(["personal"]),
+  root: z.string(),
+  script: z.string(),
+  reason: z.enum(["new", "changed"]),
+  fingerprint: z.string(),
+  content: z.string(),
+  diff: scriptDiffSchema.nullable(),
+});
+
+export const startCheckSchema = z.strictObject({
+  missing: z.array(z.string()),
+  questions: z.array(startQuestionSchema),
+});
+
+export const trustFlowInputSchema = prepareFlowInputSchema.extend({
+  questions: z.array(startQuestionSchema),
+});
+
+export const flowTrustedSchema = z.strictObject({
+  trusted: z.number().int().nonnegative(),
+});
+
 export const flowContract = {
   list: oc.input(listFlowsInputSchema).output(flowListSchema),
   run: oc.input(flowRunInputSchema).output(flowRunReadSchema),
   next: oc.input(nextStepInputSchema).output(flowRunSchema),
+  runStep: oc.input(runStepInputSchema).output(flowRunStepReadSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
   groups: oc.output(flowGroupsSchema),
   get: oc.input(flowIdInputSchema).output(flowDetailReadSchema),
   open: oc.input(flowIdInputSchema).output(flowOpenedSchema),
   watchCatalog: oc.output(eventIterator(flowCatalogChangeSchema)),
+  prepare: oc.input(prepareFlowInputSchema).output(startCheckSchema),
+  trust: oc.input(trustFlowInputSchema).output(flowTrustedSchema),
 };
 
 export type ListFlowsInput = z.infer<typeof listFlowsInputSchema>;
@@ -182,7 +266,14 @@ export type NextStepInput = z.infer<typeof nextStepInputSchema>;
 export type RunStatus = z.infer<typeof runStatusSchema>;
 export type FlowRun = z.infer<typeof flowRunSchema>;
 export type FlowRunStep = z.infer<typeof flowRunStepSchema>;
+export type FlowRunSkillStep = z.infer<typeof flowRunSkillStepSchema>;
+export type FlowRunScriptStep = z.infer<typeof flowRunScriptStepSchema>;
 export type FlowRunRead = z.infer<typeof flowRunReadSchema>;
+export type StepTarget = z.infer<typeof stepTargetSchema>;
+export type SessionTarget = z.infer<typeof sessionTargetSchema>;
+export type StepRunTarget = z.infer<typeof stepRunTargetSchema>;
+export type RunStepInput = z.infer<typeof runStepInputSchema>;
+export type FlowRunStepRead = z.infer<typeof flowRunStepReadSchema>;
 export type FlowRunChange = z.infer<typeof flowRunChangeSchema>;
 export type FlowEntry = z.infer<typeof flowEntrySchema>;
 export type FlowGroups = z.infer<typeof flowGroupsSchema>;
@@ -200,3 +291,8 @@ export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
 export type FlowProblemDetail = z.infer<typeof flowProblemDetailSchema>;
 export type FlowOpened = z.infer<typeof flowOpenedSchema>;
 export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;
+export type PrepareFlowInput = z.infer<typeof prepareFlowInputSchema>;
+export type StartQuestion = z.infer<typeof startQuestionSchema>;
+export type StartCheck = z.infer<typeof startCheckSchema>;
+export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
+export type FlowTrusted = z.infer<typeof flowTrustedSchema>;

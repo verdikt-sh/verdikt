@@ -11,7 +11,10 @@ import { MissingWorktree } from "~/features/task-work/components/missing-worktre
 import { OffBar } from "~/features/task-work/components/off-bar";
 import { RestoringWork } from "~/features/task-work/components/restoring-work";
 import { ScriptDecision } from "~/features/task-work/components/script-decision";
-import { ScriptLog } from "~/features/task-work/components/script-log";
+import {
+  ScriptLog,
+  scriptRunLogSource,
+} from "~/features/task-work/components/script-log";
 import {
   type ScriptActions,
   useScriptActions,
@@ -140,7 +143,7 @@ function ReadyWork({
     case "failed":
       return (
         <section aria-label="Task" className="flex min-h-0 flex-1 flex-col">
-          <ScriptLog run={run} />
+          <ScriptLog source={scriptRunLogSource(run)} />
           <LaunchBar
             run={run}
             onRunAgain={actions.runAgain}
@@ -190,7 +193,7 @@ function OffScript({
     case "running":
     case "passed":
     case "failed":
-      return <ScriptLog run={run} />;
+      return <ScriptLog source={scriptRunLogSource(run)} />;
     case "absent":
     case "idle":
       return <div className="flex-1" />;

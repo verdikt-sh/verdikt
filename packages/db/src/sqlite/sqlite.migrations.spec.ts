@@ -424,3 +424,78 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
     ).resolves.toMatchObject({ rows: [] });
   });
 });
+
+function stepScriptRun(ending: string | null) {
+  return {
+    id: "run-1/1/0",
+    run_id: "run-1",
+    seq: 1,
+    round: 0,
+    task_id: "task-1",
+    script: "scripts/check.sh",
+    status: ending === null ? "running" : "failed",
+    ending,
+    exit_code: null,
+    signal: null,
+    path_seen: null,
+    missing_command: null,
+    log: "",
+    diff: null,
+    started_at: AT,
+    ended_at: null,
+  };
+}
+
+describe("the SQLite migrations, for the script a flow step runs", () => {
+  let db: Kysely<any>;
+
+  beforeEach(async () => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+    await sql`pragma foreign_keys = on`.execute(db);
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+    await db
+      .insertInto("flow_run")
+      .values({
+        id: "run-1",
+        task_id: "task-1",
+        flow_name: "ship",
+        flow_ref: "{}",
+        flow_source: null,
+        flow_snapshot: "{}",
+        status: "running",
+        started_at: AT,
+        ended_at: null,
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("keeps the run of a step's script with the run, and only the endings it knows", async () => {
+    await db
+      .insertInto("step_script_run")
+      .values(stepScriptRun(null))
+      .execute();
+    await db
+      .insertInto("step_script_run")
+      .values({ ...stepScriptRun("worktree-failed"), id: "run-1/1/2" })
+      .execute();
+
+    await expect(
+      db
+        .insertInto("step_script_run")
+        .values({ ...stepScriptRun("vanished"), id: "run-1/1/1" })
+        .execute(),
+    ).rejects.toThrow("CHECK constraint failed");
+    await db.deleteFrom("flow_run").execute();
+    await expect(
+      db.selectFrom("step_script_run").selectAll().execute(),
+    ).resolves.toEqual([]);
+  });
+});

@@ -71,13 +71,55 @@ const STORAGE_MESSAGES = {
   },
 } as const;
 
-type FlowCode = "FLOWS.NOT_LOADED" | "FLOWS.EMPTY";
+type FlowCode = "FLOWS.NOT_LOADED" | "FLOWS.EMPTY" | "FLOW_START.QUESTION";
 
 const FLOW_MESSAGES = {
   "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
   "FLOWS.EMPTY": {
     text: "No flow yet. Write one in .verdikt/flows/ of a repo or of your home folder.",
   },
+  "FLOW_START.QUESTION": {
+    text: "Each script runs as you, with the network.",
+  },
+} as const;
+
+type FlowStepCode =
+  | "FLOW_STEP.CODE"
+  | "FLOW_STEP.NOT_STARTED"
+  | "FLOW_STEP.SIGNAL"
+  | "FLOW_STEP.TIMEOUT"
+  | "FLOW_STEP.CHANGED"
+  | "FLOW_STEP.UNTRUSTED"
+  | "FLOW_STEP.WORKTREE_FAILED"
+  | "FLOW_STEP.COMMAND_NOT_FOUND"
+  | "FLOW_STEP.INTERRUPTED"
+  | "FLOW_STEP.STOPPED"
+  | "FLOW_STEP.READ_ONLY"
+  | "FLOW_STEP.NOT_LOADED";
+
+const FLOW_STEP_MESSAGES = {
+  "FLOW_STEP.CODE": { text: "Exited with code {code}" },
+  "FLOW_STEP.NOT_STARTED": { text: "The script could not start." },
+  "FLOW_STEP.SIGNAL": { text: "Stopped by {signal}" },
+  "FLOW_STEP.TIMEOUT": { text: "Stopped when it reached its time limit." },
+  "FLOW_STEP.CHANGED": {
+    text: "{path} changed after the run started; it did not run.",
+  },
+  "FLOW_STEP.UNTRUSTED": {
+    text: "{path} is not trusted in this repo; it did not run.",
+  },
+  "FLOW_STEP.WORKTREE_FAILED": {
+    text: "The worktree of this task could not be created; the script did not run.",
+  },
+  "FLOW_STEP.COMMAND_NOT_FOUND": { text: "`{command}` not found" },
+  "FLOW_STEP.INTERRUPTED": {
+    text: "Verdikt stopped while this step ran.",
+  },
+  "FLOW_STEP.STOPPED": { text: "Stopped when the task turned off." },
+  "FLOW_STEP.READ_ONLY": {
+    text: "Read-only log. This step runs a command; there is nothing to answer.",
+  },
+  "FLOW_STEP.NOT_LOADED": { text: "This step could not be loaded." },
 } as const;
 
 type DiagnosticsCode = "DIAGNOSTICS.COPIED" | "DIAGNOSTICS.NOT_COPIED";
@@ -95,6 +137,7 @@ export type MessageCode =
   | PageCode
   | PickedUpCode
   | FlowCode
+  | FlowStepCode
   | StorageCode
   | InsightsCode
   | DiagnosticsCode;
@@ -296,6 +339,15 @@ const EXCEPTION_MESSAGES = {
     detail: "Pick it up again once it is.",
   },
   "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
+  "FLOW_START.NOT_TRUSTED": {
+    text: "A script of this flow is not approved",
+    detail: "Start the flow again to read it and approve it.",
+  },
+  "FLOW_START.MISSING": {
+    text: "A command this flow requires is missing",
+    detail:
+      "Install what is missing where Claude finds it, then start the flow again.",
+  },
   "PROBLEM_REPORT.NOT_SENT": {
     text: "GitHub did not confirm the issue",
     detail:
@@ -314,6 +366,7 @@ export const MESSAGES = {
   ...PAGE_MESSAGES,
   ...PICKED_UP_MESSAGES,
   ...FLOW_MESSAGES,
+  ...FLOW_STEP_MESSAGES,
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,
   ...DIAGNOSTICS_MESSAGES,

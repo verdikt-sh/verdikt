@@ -4,6 +4,8 @@ import { RunScriptCommand } from "@repo/core/modules/script/commands/run-script/
 import { TrustScriptCommand } from "@repo/core/modules/script/commands/trust-script/trust-script.command";
 import { GetScriptRunQuery } from "@repo/core/modules/script/queries/get-script-run/get-script-run.query";
 import type { GetScriptRunResponseDto } from "@repo/core/modules/script/queries/get-script-run/get-script-run.response.dto";
+import { GetStepScriptRunQuery } from "@repo/core/modules/script/queries/get-step-script-run/get-step-script-run.query";
+import type { GetStepScriptRunResponseDto } from "@repo/core/modules/script/queries/get-step-script-run/get-step-script-run.response.dto";
 import { ListTrustedReposQuery } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.query";
 import type { ListTrustedReposResponseDto } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.response.dto";
 import type {
@@ -11,6 +13,7 @@ import type {
   ScriptInput,
   ScriptRun,
   ScriptDone,
+  StepScriptRead,
   TrustedRepos,
   TrustScriptInput,
 } from "@repo/sdk";
@@ -130,4 +133,58 @@ export function toRevokeTrustCommand(
 
 export function toScriptDone(_done: void): ScriptDone {
   return null;
+}
+
+export function toGetStepScriptRunQuery(input: {
+  runId: string;
+  seq: number;
+}): GetStepScriptRunQuery {
+  return new GetStepScriptRunQuery({ runId: input.runId, seq: input.seq });
+}
+
+export function toStepScriptRun(
+  run: GetStepScriptRunResponseDto | null,
+): StepScriptRead {
+  if (run === null) {
+    return null;
+  }
+  return {
+    id: run.id,
+    runId: run.runId,
+    seq: run.seq,
+    round: run.round,
+    script: run.script,
+    status: run.status,
+    ending: run.ending,
+    exitCode: run.exitCode,
+    signal: run.signal,
+    pathSeen: run.pathSeen,
+    missingCommand: run.missingCommand,
+    log: {
+      lines: run.log.lines.map((line) => ({
+        n: line.n,
+        stream: line.stream,
+        text: line.text,
+      })),
+      dropped: run.log.dropped,
+      next: run.log.next,
+    },
+    diff:
+      run.diff === null
+        ? null
+        : {
+            added: run.diff.added,
+            removed: run.diff.removed,
+            lines: run.diff.lines.map((line) => ({
+              change: line.change,
+              before: line.before,
+              after: line.after,
+              text: line.text,
+            })),
+          },
+    startedAt: run.startedAt,
+    endedAt: run.endedAt,
+    worktree: run.worktree,
+    port: run.port,
+  };
 }

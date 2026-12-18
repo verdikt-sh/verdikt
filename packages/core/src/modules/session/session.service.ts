@@ -41,6 +41,11 @@ import type {
   StatusReportState,
   StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
+import {
+  type CommandChannel,
+  type CommandChannelInput,
+  SessionCommandChannelService,
+} from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
@@ -76,6 +81,8 @@ import {
 
 export type {
   ArchivedSessionView,
+  CommandChannel,
+  CommandChannelInput,
   SessionExit,
   SessionPlace,
   SessionState,
@@ -92,6 +99,7 @@ export type {
 
 export {
   SESSION_EFFORTS,
+  SESSION_PERMISSION_MODES,
   type SessionEffort,
   type SessionPermissionMode,
   SKILL_CALLERS,
@@ -141,6 +149,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly views: SessionViewService,
     private readonly plugins: SessionPluginsService,
     private readonly environments: SessionEnvironmentService,
+    private readonly channels: SessionCommandChannelService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session" });
@@ -158,6 +167,10 @@ export class SessionService implements OnApplicationBootstrap {
 
   public answerDiagnosticsWith(answer: AnswerDiagnostics): void {
     this.hooks.answerDiagnosticsWith(answer);
+  }
+
+  public commandChannel(input: CommandChannelInput): Promise<CommandChannel> {
+    return this.channels.open(input);
   }
 
   public lockWith(locks: LockedFolders): void {
@@ -326,7 +339,7 @@ export class SessionService implements OnApplicationBootstrap {
         throw error;
       });
       this.endedByTurn.delete(sessionId);
-      await this.keepStarted(queued);
+      await this.status.keepStarted(queued);
       return started;
     });
   }
@@ -479,21 +492,5 @@ export class SessionService implements OnApplicationBootstrap {
       status,
       at: this.clock.now(),
     });
-  }
-
-  private async keepStarted(queued: QueuedSession): Promise<void> {
-    try {
-      await this.status.started(queued);
-      await this.writer.write(queued, (session, at) => {
-        session.start(at);
-        session.consumePrompt(at);
-        return true;
-      });
-    } catch (error) {
-      this.logger.error("the start of a session could not be kept", {
-        sessionId: queued.sessionId,
-        err: error,
-      });
-    }
   }
 }

@@ -1,9 +1,9 @@
 import type { INestApplicationContext } from "@nestjs/common";
 import { FakeFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import type { FlowStart } from "@repo/core/modules/flow/flow.service";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
-import type { SessionView } from "@repo/core/modules/session/session.service";
 import { CLAUDE_PLUGINS_PORT } from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
 import { InMemoryClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter";
 import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
@@ -16,6 +16,7 @@ import {
   CreateTaskCommand,
   type CreateTaskProps,
 } from "@repo/core/modules/task/commands/create-task/create-task.command";
+import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
 import type { PluginBedOptions } from "@repo/core/test-utils/organisation-plugin-testing";
 import {
@@ -79,11 +80,11 @@ export function fakeFlowDiskOf(
   return disk;
 }
 
-export async function createFlowTask(
+export function createFlowTask(
   bed: FlowBed,
   props: Omit<CreateTaskProps, "repoId">,
-): Promise<void> {
-  await bed.commands.execute(
+): Promise<CreateTaskResponseDto> {
+  return bed.commands.execute(
     new CreateTaskCommand({ ...props, repoId: bed.repoId }),
   );
 }
@@ -96,6 +97,6 @@ export async function taskTitles(bed: FlowBed): Promise<string[]> {
 export function addFlowSession(
   bed: FlowBed,
   props: AddSessionProps,
-): Promise<SessionView> {
+): Promise<FlowStart> {
   return bed.commands.execute(new AddSessionCommand(props));
 }
