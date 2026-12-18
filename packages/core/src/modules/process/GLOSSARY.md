@@ -7,7 +7,7 @@ Capability: starts a process that is never left orphaned.
 ## Language
 
 **Owner**:
-What a process is started for, such as a terminal or a task's worktree, and what can ask for all of its processes to be reaped.
+What a process is started for, such as a terminal, a task's worktree or one play of a flow's script step, and what can ask for all of its processes to be reaped.
 _Avoid_: parent, holder
 
 **Process tree**:
@@ -41,6 +41,10 @@ _Avoid_: exec, invoke
 **Followed output**:
 The output of a process that its caller reads while the process still runs, from both of its streams.
 _Avoid_: live stdout, tail, pipe
+
+**Input**:
+The text handed once to a started process on its standard input, which is then closed.
+_Avoid_: stdin, feed
 
 **Dialogue**:
 A process whose input stays open, so its caller writes to it while it follows its output.

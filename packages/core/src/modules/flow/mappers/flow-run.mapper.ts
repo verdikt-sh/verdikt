@@ -8,7 +8,10 @@ import type {
   FlowEventVO,
 } from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
-import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import {
+  type StepOutputs,
+  StepRunEntity,
+} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import {
   FLOW_LEVELS,
   type FlowRef,
@@ -18,7 +21,10 @@ import {
   TRANSITIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
-import { SESSION_EFFORTS } from "@repo/core/modules/session/session.service";
+import {
+  SESSION_EFFORTS,
+  SESSION_PERMISSION_MODES,
+} from "@repo/core/modules/session/session.service";
 import type { FlowEventTable } from "@repo/db/sqlite/tables/flow-event.table";
 import type { FlowRunStepTable } from "@repo/db/sqlite/tables/flow-run-step.table";
 import type { FlowRunTable } from "@repo/db/sqlite/tables/flow-run.table";
@@ -60,6 +66,10 @@ const FLOW_EVENT_PAYLOAD_JSON = versionedJson<FlowEventPayload>(
   ]),
 );
 
+const STEP_OUTPUTS_JSON = versionedJson<StepOutputs>(
+  z.record(z.string(), z.string()),
+);
+
 const snapshotStepV1Schema = z.object({
   skill: z.string(),
   transition: z.enum(TRANSITIONS),
@@ -69,6 +79,30 @@ const snapshotStepV1Schema = z.object({
 
 const snapshotStepV2Schema = snapshotStepV1Schema.extend({
   args: z.string().nullable(),
+});
+
+const snapshotStepV3Schema = snapshotStepV2Schema.extend({
+  kind: z.literal("skill"),
+  id: z.string(),
+});
+
+const snapshotScriptStepSchema = z.object({
+  kind: z.literal("script"),
+  id: z.string(),
+  script: z.object({
+    level: z.enum(FLOW_LEVELS),
+    root: z.string(),
+    path: z.string(),
+    fingerprint: z.string(),
+    content: z.string(),
+  }),
+  timeoutMs: z.number().int().positive(),
+  transition: z.literal("goes-on"),
+});
+
+const snapshotLaunchSchema = z.object({
+  permissionMode: z.enum(SESSION_PERMISSION_MODES),
+  fastMode: z.boolean(),
 });
 
 export class FlowRunMapper implements PersistenceMapper<
@@ -129,7 +163,10 @@ export class FlowRunMapper implements PersistenceMapper<
         parent_seq: step.parentSeq,
         session_id: step.sessionId,
         input_json: null,
-        output_json: null,
+        output_json:
+          Object.keys(step.outputs).length === 0
+            ? null
+            : STEP_OUTPUTS_JSON.stringify(step.outputs),
         status: step.status,
         started_at: step.startedAt,
         ended_at: step.endedAt,
@@ -160,16 +197,11 @@ export class FlowRunMapper implements PersistenceMapper<
           steps: snapshot.steps.map((step) => ({ ...step, args: null })),
         }),
       )
-      .nextVersion<FlowSnapshot>(
+      .nextVersion<Omit<FlowSnapshot, "launch">>(
         z.object({
           name: z.string(),
           argument: z.string(),
-          steps: z.array(
-            snapshotStepV2Schema.extend({
-              kind: z.literal("skill"),
-              id: z.string(),
-            }),
-          ),
+          steps: z.array(snapshotStepV3Schema),
         }),
         (snapshot) => {
           const ids = this.stepIds.idsOf(
@@ -184,6 +216,33 @@ export class FlowRunMapper implements PersistenceMapper<
             })),
           };
         },
+      )
+      .nextVersion<Omit<FlowSnapshot, "launch">>(
+        z.object({
+          name: z.string(),
+          argument: z.string(),
+          steps: z.array(
+            z.discriminatedUnion("kind", [
+              snapshotStepV3Schema,
+              snapshotScriptStepSchema,
+            ]),
+          ),
+        }),
+        (snapshot) => snapshot,
+      )
+      .nextVersion<FlowSnapshot>(
+        z.object({
+          name: z.string(),
+          argument: z.string(),
+          steps: z.array(
+            z.discriminatedUnion("kind", [
+              snapshotStepV3Schema,
+              snapshotScriptStepSchema,
+            ]),
+          ),
+          launch: snapshotLaunchSchema.nullable(),
+        }),
+        (snapshot) => ({ ...snapshot, launch: null }),
       );
   }
 
@@ -212,6 +271,10 @@ export class FlowRunMapper implements PersistenceMapper<
         parentSeq: row.parent_seq,
         sessionId: row.session_id,
         status: row.status,
+        outputs:
+          row.output_json === null
+            ? {}
+            : STEP_OUTPUTS_JSON.parse(row.output_json),
         startedAt: row.started_at,
         endedAt: row.ended_at,
       },

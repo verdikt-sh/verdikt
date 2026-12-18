@@ -1,6 +1,13 @@
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
 import { OpenFlowCommand } from "@repo/core/modules/flow/commands/open-flow/open-flow.command";
 import type { OpenFlowResponseDto } from "@repo/core/modules/flow/commands/open-flow/open-flow.response.dto";
+import { TrustFlowScriptsCommand } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command";
+import type {
+  StartCheck as StartCheckDto,
+  StepTarget as StepTargetDto,
+} from "@repo/core/modules/flow/flow.service";
+import { GetFlowRunStepQuery } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.query";
+import type { FlowRunStepResponseDto } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.response.dto";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import type { FlowRunResponseDto } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.response.dto";
 import { GetFlowQuery } from "@repo/core/modules/flow/queries/get-flow/get-flow.query";
@@ -9,6 +16,7 @@ import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-g
 import type { ListFlowGroupsResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
 import type { ListFlowsResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
+import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import type {
   FlowDefaults,
   FlowDetailRead,
@@ -21,8 +29,17 @@ import type {
   FlowRun,
   FlowRunInput,
   FlowRunRead,
-  FlowRunStep,
+  FlowRunScriptStep,
+  FlowRunSkillStep,
+  FlowRunStepRead,
   FlowStep,
+  FlowTrusted,
+  PrepareFlowInput,
+  RunStepInput,
+  SessionTarget,
+  StartCheck,
+  StepRunTarget,
+  TrustFlowInput,
   ListFlowsInput,
   NextStepInput,
 } from "@repo/sdk";
@@ -59,13 +76,40 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
   };
 }
 
-function toFlowRunStep({
-  skill,
-  args,
-  prompt,
-  transition,
-}: FlowRunResponseDto["steps"][number]): FlowRunStep {
-  return { skill, args, prompt, transition };
+export function toFlowRunSkillStep(
+  step: Extract<FlowRunResponseDto["steps"][number], { kind: "skill" }>,
+): FlowRunSkillStep {
+  return {
+    kind: "skill",
+    skill: step.skill,
+    args: step.args,
+    prompt: step.prompt,
+    transition: step.transition,
+  };
+}
+
+export function toFlowRunScriptStep(
+  step: Extract<FlowRunResponseDto["steps"][number], { kind: "script" }>,
+): FlowRunScriptStep {
+  return {
+    kind: "script",
+    id: step.id,
+    path: step.path,
+    transition: step.transition,
+    outputs: step.outputs,
+  };
+}
+
+export function toSessionTarget(
+  next: Extract<StepTargetDto, { kind: "session" }>,
+): SessionTarget {
+  return { kind: "session", sessionId: next.sessionId };
+}
+
+export function toStepRunTarget(
+  next: Extract<StepTargetDto, { kind: "step" }>,
+): StepRunTarget {
+  return { kind: "step", runId: next.runId, seq: next.seq };
 }
 
 export function toFlowRun(run: FlowRunResponseDto): FlowRun {
@@ -73,10 +117,19 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
     runId: run.runId,
     status: run.status,
     flowName: run.flowName,
-    steps: run.steps.map(toFlowRunStep),
+    steps: run.steps.map((step) =>
+      step.kind === "script"
+        ? toFlowRunScriptStep(step)
+        : toFlowRunSkillStep(step),
+    ),
     stepIndex: run.stepIndex,
     done: run.done,
-    nextSessionId: run.nextSessionId,
+    next:
+      run.next === null
+        ? null
+        : run.next.kind === "session"
+          ? toSessionTarget(run.next)
+          : toStepRunTarget(run.next),
   };
 }
 
@@ -88,11 +141,35 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
     runId: run.runId,
     status: run.status,
     flowName: run.flowName,
-    steps: run.steps.map(toFlowRunStep),
+    steps: run.steps.map((step) =>
+      step.kind === "script"
+        ? toFlowRunScriptStep(step)
+        : toFlowRunSkillStep(step),
+    ),
     stepIndex: run.stepIndex,
     done: run.done,
-    nextSessionId: run.nextSessionId,
+    next:
+      run.next === null
+        ? null
+        : run.next.kind === "session"
+          ? toSessionTarget(run.next)
+          : toStepRunTarget(run.next),
   };
+}
+
+export function toGetFlowRunStepQuery(
+  input: RunStepInput,
+): GetFlowRunStepQuery {
+  return new GetFlowRunStepQuery({ runId: input.runId, seq: input.seq });
+}
+
+export function toFlowRunStepRead(
+  read: FlowRunStepResponseDto | null,
+): FlowRunStepRead {
+  if (read === null) {
+    return null;
+  }
+  return { run: toFlowRun(read.run), seq: read.seq, taskId: read.taskId };
 }
 
 export function toListFlowGroupsQuery(): ListFlowGroupsQuery {
@@ -212,4 +289,64 @@ export function toFlowDetailRead(
         ? null
         : toFlowProblemDetail(flow.problemDetail),
   };
+}
+
+export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
+  return new PrepareFlowQuery({
+    repoId: input.repoId,
+    prompt: input.prompt,
+    choices: {
+      model: input.model,
+      effort: input.effort,
+      permissionMode: input.permissionMode,
+      fastMode: input.fastMode,
+    },
+  });
+}
+
+export function toStartCheck(check: StartCheckDto): StartCheck {
+  return {
+    missing: [...check.missing],
+    questions: check.questions.map((question) => ({
+      level: question.level,
+      root: question.root,
+      script: question.script,
+      reason: question.reason,
+      fingerprint: question.fingerprint,
+      content: question.content,
+      diff:
+        question.diff === null
+          ? null
+          : {
+              added: question.diff.added,
+              removed: question.diff.removed,
+              lines: question.diff.lines.map((line) => ({
+                change: line.change,
+                before: line.before,
+                after: line.after,
+                text: line.text,
+              })),
+            },
+    })),
+  };
+}
+
+export function toTrustFlowScriptsCommand(
+  input: TrustFlowInput,
+): TrustFlowScriptsCommand {
+  return new TrustFlowScriptsCommand({
+    repoId: input.repoId,
+    prompt: input.prompt,
+    choices: {
+      model: input.model,
+      effort: input.effort,
+      permissionMode: input.permissionMode,
+      fastMode: input.fastMode,
+    },
+    questions: input.questions,
+  });
+}
+
+export function toFlowTrusted(trusted: number): FlowTrusted {
+  return { trusted };
 }

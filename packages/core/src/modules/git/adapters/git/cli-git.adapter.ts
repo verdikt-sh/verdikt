@@ -41,7 +41,9 @@ import type {
   GitRemoveInput,
   GitRepository,
   GitRepositoryInput,
+  GitTreeBlob,
   GitTreeFile,
+  GitTreeFileInput,
   GitTreeFilesInput,
   GitUncommitted,
   GitUncommittedInput,
@@ -353,6 +355,10 @@ export class CliGitAdapter implements GitPort {
 
   public treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null> {
     return this.trees.files(input);
+  }
+
+  public treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null> {
+    return this.trees.file(input);
   }
 
   public async fetch({ git, root }: GitRepositoryInput): Promise<boolean> {

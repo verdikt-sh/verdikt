@@ -64,12 +64,22 @@ export interface SkillStep {
   effort: SessionEffort | null;
 }
 
+export interface ScriptStep {
+  kind: "script";
+  id: string | null;
+  path: string;
+  timeoutMs: number;
+  place: ProblemPlace | null;
+}
+
 export interface UnknownStep {
   kind: "unknown";
   type: string;
 }
 
-export type Step = SkillStep | UnknownStep;
+export type Step = SkillStep | ScriptStep | UnknownStep;
+
+export type ScriptPresence = "file" | "link" | "missing" | "other";
 
 export interface FlowDefaults {
   model: string | null;
@@ -79,6 +89,7 @@ export interface FlowDefaults {
 
 export interface FlowDefinition extends FlowDefaults {
   description: string | null;
+  requires: string[];
   steps: Step[];
 }
 
@@ -132,9 +143,10 @@ export interface FlowChoices {
   model: string;
   effort: SessionEffort;
   permissionMode: SessionPermissionMode;
+  fastMode: boolean;
 }
 
-export interface SnapshotStep {
+export interface SnapshotSkillStep {
   kind: "skill";
   id: string;
   skill: string;
@@ -144,10 +156,34 @@ export interface SnapshotStep {
   effort: SessionEffort;
 }
 
+export interface FrozenScript {
+  level: FlowLevel;
+  root: string;
+  path: string;
+  fingerprint: string;
+  content: string;
+}
+
+export interface SnapshotScriptStep {
+  kind: "script";
+  id: string;
+  script: FrozenScript;
+  timeoutMs: number;
+  transition: "goes-on";
+}
+
+export type SnapshotStep = SnapshotSkillStep | SnapshotScriptStep;
+
+export interface FlowSnapshotLaunch {
+  permissionMode: SessionPermissionMode;
+  fastMode: boolean;
+}
+
 export interface FlowSnapshot {
   name: string;
   argument: string;
   steps: SnapshotStep[];
+  launch: FlowSnapshotLaunch | null;
 }
 
 export interface StepStart {
@@ -170,6 +206,11 @@ export interface FlowInWorkingTree {
 
 export type FlowSource = FlowAtBase | FlowInWorkingTree;
 
+export interface FlowOrigin {
+  source: FlowSource | null;
+  dir: string;
+}
+
 export interface FlowLaunch {
   flow: FlowSnapshot;
   ref: FlowRef;
@@ -177,5 +218,10 @@ export interface FlowLaunch {
   argument: string;
   title: string;
   permissionMode: SessionPermissionMode;
-  first: StepStart;
+  requires: string[];
+  first: StepStart | null;
 }
+
+export type StepTarget =
+  | { kind: "session"; sessionId: string }
+  | { kind: "step"; runId: string; seq: number };

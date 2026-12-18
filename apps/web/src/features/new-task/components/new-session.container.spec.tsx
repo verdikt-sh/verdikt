@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import type {
   ClaudeModels,
+  FlowSummary,
   Preferences,
   RepoList,
   SkillList,
@@ -29,6 +30,7 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewSessionContainer } from "~/features/new-task/new-session.container";
 import {
   claudeModelsQuery,
+  flowListQuery,
   preferencesQuery,
   repoListQuery,
   skillListQuery,
@@ -45,6 +47,8 @@ const host = vi.hoisted(() => ({
   findClaudeCode: vi.fn<() => Promise<unknown>>(),
   listModels: vi.fn<() => Promise<unknown>>(),
   getScript: vi.fn<() => Promise<unknown>>(),
+  prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
+  trust: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -63,6 +67,10 @@ vi.mock("~/lib/host", async () => {
       models: () => host.listModels(),
     },
     script: { get: () => host.getScript() },
+    flow: {
+      prepare: (input: unknown) => host.prepare(input),
+      trust: (input: unknown) => host.trust(input),
+    },
   };
   return fakeHost(client as never);
 });
@@ -134,6 +142,18 @@ const SKILLS: SkillList = {
     { name: "tdd", description: null },
   ],
 };
+const CHECKED: FlowSummary = {
+  id: "project:/code/widget:checked",
+  token: "/checked",
+  name: "checked",
+  description: null,
+  level: "project",
+  repoPath: "/code/widget",
+  stepCount: 2,
+  launchable: true,
+  problem: null,
+  draft: false,
+};
 const UUID_V7 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -177,6 +197,7 @@ beforeEach(() => {
   host.findClaudeCode.mockReturnValue(new Promise(() => undefined));
   host.listModels.mockReturnValue(new Promise(() => undefined));
   host.getScript.mockReturnValue(new Promise(() => undefined));
+  host.prepare.mockResolvedValue({ missing: [], questions: [] });
   localStorage.clear();
 });
 
@@ -189,6 +210,7 @@ type Opening = {
   preferences?: Preferences;
   models?: ClaudeModels | null;
   at?: string;
+  flows?: FlowSummary[];
 };
 
 async function openNewSession({
@@ -196,6 +218,7 @@ async function openNewSession({
   preferences = PREFERENCES,
   models = MODELS,
   at = TASK_ID,
+  flows = [],
 }: Opening = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -214,6 +237,7 @@ async function openNewSession({
     queryClient.setQueryData(claudeModelsQuery().queryKey, models);
   }
   queryClient.setQueryData(skillListQuery(WIDGET.id).queryKey, SKILLS);
+  queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows });
   const router = routerAt(
     () => (
       <TooltipProvider>
@@ -262,6 +286,11 @@ function routerAt(root: () => React.ReactNode, at: string) {
           getParentRoute: () => app,
           path: "/tasks/$taskId/sessions/$sessionId",
           component: () => <p>Session</p>,
+        }),
+        createRoute({
+          getParentRoute: () => app,
+          path: "/tasks/$taskId/runs/$runId/steps/$seq",
+          component: () => <p>Step</p>,
         }),
         createRoute({
           getParentRoute: () => app,
@@ -663,4 +692,33 @@ it("says the task is not found when it is not in the list", async () => {
   expect(
     screen.queryByRole("textbox", { name: "Prompt" }),
   ).not.toBeInTheDocument();
+});
+
+it("asks the host about a flow before it adds it, and opens its first script step once the host answers", async () => {
+  const { promise, resolve } = Promise.withResolvers<unknown>();
+  host.createSession.mockReturnValue(promise);
+  const { prompt, pathname } = await openNewSession({
+    flows: [CHECKED],
+  });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.keyDown(window, { key: "Enter", code: "Enter", metaKey: true });
+
+  await vi.waitFor(() => {
+    expect(host.createSession).toHaveBeenCalledOnce();
+  });
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({
+      repoId: WIDGET.id,
+      prompt: "/checked the logout",
+    }),
+  );
+  expect(pathname()).toBe(`/tasks/${TASK_ID}/new-session`);
+  resolve({
+    session: null,
+    flowStep: { kind: "step", runId: "run-1", seq: 0 },
+  });
+
+  await vi.waitFor(() => {
+    expect(pathname()).toBe(`/tasks/${TASK_ID}/runs/run-1/steps/0`);
+  });
 });

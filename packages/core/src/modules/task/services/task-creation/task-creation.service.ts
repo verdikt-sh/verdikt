@@ -81,9 +81,9 @@ export class TaskCreationService {
       at,
     });
     const newSession = { ...props.session, taskId: task.id, prompt };
-    const session =
+    const { session, flowStep } =
       launch === null
-        ? await this.sessions.create(newSession)
+        ? { session: await this.sessions.create(newSession), flowStep: null }
         : await this.flows.createSession(newSession, launch);
     const worktree = await this.worktrees.create(
       {
@@ -102,11 +102,14 @@ export class TaskCreationService {
       worktree.branch === null
         ? task
         : await this.keptOnBranch(task, { branch: worktree.branch, at });
-    return this.#mapper.toResponse(kept, {
-      orgId: TaskAggregate.spaceOf(kept.orgId, attached),
-      worktree,
-      sessions: [session],
-    });
+    return {
+      ...this.#mapper.toResponse(kept, {
+        orgId: TaskAggregate.spaceOf(kept.orgId, attached),
+        worktree,
+        sessions: session === null ? [] : [session],
+      }),
+      flowStep,
+    };
   }
 
   private async keptOnBranch(

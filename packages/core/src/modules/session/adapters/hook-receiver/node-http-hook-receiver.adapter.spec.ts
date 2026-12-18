@@ -4,11 +4,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type {
   FrictionArrival,
   HookReport,
+  OutputVerdict,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import {
   FRICTION_BODY_LIMIT_BYTES,
   HOOK_BODY_LIMIT_BYTES,
   NodeHttpHookReceiverAdapter,
+  OUTPUT_BODY_LIMIT_BYTES,
 } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
 import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -387,6 +389,140 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
         });
 
         expect(frictions).toEqual([]);
+      },
+    );
+  });
+
+  describe("an output", () => {
+    const CHANNEL = "a-token-of-a-script-step";
+    let outputs: string[];
+    let verdict: OutputVerdict;
+
+    function postOutput(input: Post = {}): Promise<Answer> {
+      return post({
+        path: "/output",
+        body: "pr_url=https://example.test/pr/1",
+        ...input,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          authorization: `Bearer ${CHANNEL}`,
+          ...input.headers,
+        },
+      });
+    }
+
+    beforeEach(() => {
+      outputs = [];
+      verdict = { accepted: true, refusal: null };
+      receiver.admitChannel(CHANNEL, (text) => {
+        outputs.push(text);
+        return verdict;
+      });
+    });
+
+    it("answers 204 and hands over the output, numbering no hook report", async () => {
+      await expect(postOutput()).resolves.toEqual({ status: 204, body: "" });
+
+      expect(outputs).toEqual(["pr_url=https://example.test/pr/1"]);
+      expect(reports).toEqual([]);
+    });
+
+    it.each([
+      { reason: "invalid", status: 400 },
+      { reason: "too-large", status: 413 },
+      { reason: "too-many", status: 429 },
+    ] as const)(
+      "answers $status, saying why, an output the channel refuses as $reason",
+      async ({ reason, status }) => {
+        verdict = { accepted: false, refusal: "Refused.", reason };
+
+        await expect(postOutput()).resolves.toEqual({
+          status,
+          body: "Refused.",
+        });
+      },
+    );
+
+    it("refuses with 403 the output of a session token, saying who can record one", async () => {
+      receiver.admit("a-session-token");
+
+      await expect(
+        postOutput({
+          headers: { authorization: "Bearer a-session-token" },
+        }),
+      ).resolves.toEqual({
+        status: 403,
+        body: "Only a script step can record outputs yet.",
+      });
+      expect(outputs).toEqual([]);
+    });
+
+    it("refuses a body past the longest key and value with 413, saying the limit", async () => {
+      await expect(
+        postOutput({ body: `k=${"x".repeat(OUTPUT_BODY_LIMIT_BYTES)}` }),
+      ).resolves.toEqual({
+        status: 413,
+        body: "An output value holds 16 KiB at most.",
+      });
+      expect(outputs).toEqual([]);
+    });
+
+    it("refuses a channel token on the hook reports, the friction and the diagnostics", async () => {
+      const channel = { authorization: `Bearer ${CHANNEL}` };
+
+      await expect(post({ headers: channel })).resolves.toMatchObject({
+        status: 403,
+      });
+      await expect(postFriction({ headers: channel })).resolves.toMatchObject({
+        status: 403,
+      });
+      await expect(
+        post({
+          path: "/diagnostics",
+          headers: { ...channel, "content-type": "text/plain" },
+        }),
+      ).resolves.toEqual({ status: 403, body: "" });
+      expect(reports).toEqual([]);
+      expect(frictions).toEqual([]);
+    });
+
+    it.each([
+      {
+        refused: "a method other than POST",
+        input: { method: "PUT" },
+        status: 405,
+      },
+      {
+        refused: "a body that is not plain text",
+        input: { headers: { "content-type": "application/json" } },
+        status: 415,
+      },
+      {
+        refused: "another Host",
+        input: { headers: { host: "localhost:1" } },
+        status: 403,
+      },
+      {
+        refused: "an Origin, as a browser sends",
+        input: { headers: { origin: "https://evil.example" } },
+        status: 403,
+      },
+      {
+        refused: "no token",
+        input: { headers: { authorization: "" } },
+        status: 403,
+      },
+      {
+        refused: "a token it does not know",
+        input: { headers: { authorization: "Bearer guessed" } },
+        status: 403,
+      },
+    ])(
+      "refuses $refused without a word, and hands over nothing",
+      async ({ input, status }) => {
+        await expect(postOutput(input)).resolves.toEqual({ status, body: "" });
+
+        expect(outputs).toEqual([]);
       },
     );
   });

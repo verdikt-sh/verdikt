@@ -297,6 +297,24 @@ export function flowRunQuery(sessionId: string) {
   });
 }
 
+export function flowRunStepQuery(runId: string, seq: number) {
+  const input = { runId, seq };
+  return queryOptions({
+    queryKey: orpc.flow.runStep.queryKey({ input }),
+    queryFn: () => orpc.flow.runStep.call(input),
+    staleTime: Infinity,
+  });
+}
+
+export function stepScriptRunQuery(runId: string, seq: number) {
+  const input = { runId, seq };
+  return queryOptions({
+    queryKey: orpc.script.step.queryKey({ input }),
+    queryFn: () => orpc.script.step.call(input),
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function flowGroupsQuery() {
   return orpc.flow.groups.queryOptions({ staleTime: Infinity });
 }

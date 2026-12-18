@@ -2,12 +2,13 @@ import { MessageChannel } from "node:worker_threads";
 
 import type { INestApplicationContext } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
-import { CommandBus, QueryBus } from "@nestjs/cqrs";
+import { CommandBus, EventBus, QueryBus } from "@nestjs/cqrs";
 import { createORPCClient, ORPCError, safe } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
+import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
 import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
@@ -17,9 +18,11 @@ import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
+import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   type FakeScripts,
   fakeScriptsOf,
+  seedFlowRun,
 } from "@repo/core/test-utils/script-testing";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
 import { HostModule } from "@repo/host/host.module";
@@ -125,6 +128,92 @@ describe("the scripts of a task over the host router", () => {
     if (run === null) throw new Error("the script was never read");
     return run;
   }
+
+  it("reads the script of a flow step and streams its log until it ends", async () => {
+    const RUN_ID = "0190a3c2-7b1e-7c00-8000-00000000f10e";
+    const PERSONAL = "/fake/home/.verdikt";
+    const CHECK = "#!/bin/sh\necho checked\n";
+    await waiting();
+    await seedFlowRun(app, { runId: RUN_ID, taskId: TASK_ID });
+    vi.spyOn(app.get(FlowService), "scriptStepEnded").mockResolvedValue();
+    fakes.scripts.write(`${PERSONAL}/scripts/check.sh`, CHECK);
+    await expect(
+      client.script.step({ runId: RUN_ID, seq: 1 }),
+    ).resolves.toBeNull();
+
+    app.get(EventBus).publish(
+      new FlowScriptStepStartedEvent({
+        runId: RUN_ID,
+        seq: 1,
+        round: 1,
+        taskId: TASK_ID,
+        script: {
+          level: "personal",
+          root: PERSONAL,
+          path: "scripts/check.sh",
+          fingerprint: app.get(TrustService).fingerprintOf(CHECK),
+          content: CHECK,
+        },
+        timeoutMs: 60_000,
+        argument: "",
+        steps: {},
+      }),
+    );
+    let pid = 0;
+    await vi.waitFor(() => {
+      pid = fakes.processes.rows.find((row) => row.pid >= 5000)?.pid ?? 0;
+      expect(pid).toBeGreaterThan(0);
+    });
+    const changes = await client.script.watchStep({
+      runId: RUN_ID,
+      seq: 1,
+      after: 0,
+    });
+    fakes.processes.write(pid, { stream: "out", text: "checked\n" });
+    const seen: unknown[] = [];
+    for await (const change of changes) {
+      seen.push(change);
+      if (change.log.lines.length > 0) {
+        fakes.processes.exit(pid, { code: 0, signal: null, error: null });
+      }
+    }
+
+    expect(seen).toContainEqual(
+      expect.objectContaining({
+        status: "running",
+        log: {
+          lines: [{ n: 0, stream: "out", text: "checked" }],
+          dropped: 0,
+          next: 1,
+        },
+      }),
+    );
+    await expect(
+      client.script.step({ runId: RUN_ID, seq: 1 }),
+    ).resolves.toEqual({
+      id: `${RUN_ID}/1/1`,
+      runId: RUN_ID,
+      seq: 1,
+      round: 1,
+      script: "scripts/check.sh",
+      status: "success",
+      ending: "code",
+      exitCode: 0,
+      signal: null,
+      pathSeen: null,
+      missingCommand: null,
+      log: {
+        lines: [{ n: 0, stream: "out", text: "checked" }],
+        dropped: 0,
+        next: 1,
+      },
+      diff: null,
+      startedAt: expect.any(String),
+      endedAt: expect.any(String),
+      worktree: "~/Verdikt/worktrees/platform/fix-the-login",
+      port: 4300,
+    });
+  });
 
   it("asks before launch runs, with the whole script, the repo and the worktree, and no ports yet", async () => {
     await expect(waiting()).resolves.toEqual({

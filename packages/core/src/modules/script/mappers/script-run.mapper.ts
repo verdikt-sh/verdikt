@@ -11,7 +11,7 @@ import type { ScriptRunTable } from "@repo/db/sqlite/tables/script-run.table";
 import type { Insertable, Selectable } from "kysely";
 import { z } from "zod";
 
-const LOG = versionedJson<ScriptLog>(
+export const SCRIPT_LOG_JSON = versionedJson<ScriptLog>(
   z.object({
     lines: z.array(
       z.object({
@@ -46,7 +46,7 @@ export class ScriptRunMapper implements PersistenceMapper<
         startedAt: row.started_at,
         endedAt: row.ended_at,
         pathSeen: row.path_seen,
-        log: row.log === null ? null : LOG.parse(row.log),
+        log: row.log === null ? null : SCRIPT_LOG_JSON.parse(row.log),
       },
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -66,7 +66,7 @@ export class ScriptRunMapper implements PersistenceMapper<
       started_at: run.startedAt,
       ended_at: run.endedAt,
       path_seen: run.pathSeen,
-      log: run.log === null ? null : LOG.stringify(run.log),
+      log: run.log === null ? null : SCRIPT_LOG_JSON.stringify(run.log),
       created_at: run.createdAt,
       updated_at: run.updatedAt,
     };

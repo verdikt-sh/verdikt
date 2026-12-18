@@ -21,7 +21,8 @@ export type LoadOwnerKind =
   | "worktree-files"
   | "account-name"
   | "problem-report"
-  | "load";
+  | "load"
+  | "flow-step";
 
 export interface LoadOwnedProcesses {
   owner: { kind: LoadOwnerKind; id: string };
@@ -86,6 +87,7 @@ const OWNER_RULE: Record<LoadOwnerKind, OwnerRule> = {
   "account-name": "app",
   "problem-report": "app",
   load: "app",
+  "flow-step": "by-cwd",
 };
 
 const RULE_ORDER: Record<OwnerRule, number> = {

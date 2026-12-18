@@ -117,7 +117,7 @@ export class LoadAnnotationService
       Promise.all(sessions.map(async (id) => this.flows.run(id))),
     ]);
     const live = runs.flatMap((run) =>
-      run === null || run.done || run.nextSessionId !== null ? [] : [run],
+      run === null || run.done || run.next !== null ? [] : [run],
     );
     if (head !== null) {
       await this.annotate({
@@ -130,7 +130,10 @@ export class LoadAnnotationService
     await this.annotateList({
       taskId: task.taskId,
       kind: "skill",
-      names: live.flatMap((run) => run.steps[run.stepIndex]?.skill ?? []),
+      names: live.flatMap((run) => {
+        const step = run.steps[run.stepIndex];
+        return step?.kind === "skill" ? [step.skill] : [];
+      }),
     });
     await this.annotateList({
       taskId: task.taskId,

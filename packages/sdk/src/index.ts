@@ -93,6 +93,7 @@ export {
   archivedSessionSchema,
   archivedTaskSchema,
   createTaskInputSchema,
+  createdTaskSchema,
   moveTaskInputSchema,
   moveTaskToOrganisationInputSchema,
   pinTaskInputSchema,
@@ -128,6 +129,7 @@ export {
   type ArchivedSession,
   type ArchivedTask,
   type CreateTaskInput,
+  type CreatedTask,
   type MoveTaskInput,
   type MoveTaskToOrganisationInput,
   type PinTaskInput,
@@ -166,6 +168,7 @@ export {
   renameSessionInputSchema,
   sessionChoicesSchema,
   sessionContract,
+  sessionCreatedSchema,
   sessionDoneSchema,
   sessionPromptSchema,
   sessionSchema,
@@ -186,6 +189,7 @@ export {
   type RestoreSessionInput,
   type Session,
   type SessionChoices,
+  type SessionCreated,
   type SessionDone,
   type SessionScreen,
   type SessionScreenInput,
@@ -438,15 +442,7 @@ export {
   type WorktreeFileList,
 } from "./document.contract.js";
 
-export {
-  exportContract,
-  type ExportDone,
-  exportDoneSchema,
-  type Exported,
-  exportedSchema,
-  type RevealExportInput,
-  revealExportInputSchema,
-} from "./export.contract.js";
+export * from "./export.contract.js";
 
 export * from "./comment.contract.js";
 
@@ -455,6 +451,7 @@ export * from "./problem-report.contract.js";
 export type * from "./flow.contract.js";
 export type * from "./insights.contract.js";
 export type * from "./organisation-plugin.contract.js";
+export type * from "./script.contract.js";
 export type * from "./skill.contract.js";
 
 export {

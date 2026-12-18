@@ -1,4 +1,7 @@
+import { dirname } from "node:path";
+
 import { Inject, Injectable } from "@nestjs/common";
+import { SCRIPT_MAX_BYTES } from "@repo/core/libs/fs/script-file";
 import {
   FLOW_DISK_PORT,
   FLOW_FILE_MAX_BYTES,
@@ -9,8 +12,13 @@ import type {
   Flow,
   FlowFile,
   FlowLevel,
+  ScriptPresence,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import {
+  FlowResolutionDomainService,
+  type ScriptPresences,
+  scriptPathsOf,
+} from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import {
   type RepoBase,
   RepoService,
@@ -44,6 +52,13 @@ function isFlowFileAt(path: string): boolean {
   return !path.includes("/");
 }
 
+export function flowDirOf({
+  level,
+  folder,
+}: Pick<FlowFolder, "level" | "folder">): string {
+  return level === "project" ? dirname(dirname(folder)) : dirname(folder);
+}
+
 @Injectable()
 export class FlowFolderReadService {
   public constructor(
@@ -64,27 +79,33 @@ export class FlowFolderReadService {
       this.disk.files(input.folder),
       this.baseFilesOf(input),
     ]);
+    const inWorkingTree = await this.scriptsOnDisk(input, workingTree);
     if (atBase === null || input.repoPath === null) {
       return {
         flows: this.resolution.inFolder({
           ...sources,
           files: workingTree,
           skills,
+          scripts: inWorkingTree,
         }),
         base: null,
       };
     }
-    const local = await this.skills.projectAt({
-      root: input.repoPath,
-      commit: null,
-    });
+    const [local, inBase] = await Promise.all([
+      this.skills.projectAt({ root: input.repoPath, commit: null }),
+      this.scriptsAtBase(
+        { root: input.repoPath, commit: atBase.base.commit },
+        atBase.files,
+      ),
+    ]);
     return {
       flows: this.resolution.atBase({
         ...sources,
-        base: { files: atBase.files, skills },
+        base: { files: atBase.files, skills, scripts: inBase },
         workingTree: {
           files: workingTree,
           skills: local.map((skill) => skill.name),
+          scripts: inWorkingTree,
         },
       }),
       base: atBase.base,
@@ -103,6 +124,43 @@ export class FlowFolderReadService {
       ...skills,
       ...(await this.skills.projectAt({ root: repoPath, commit: null })),
     ]);
+  }
+
+  private async scriptsOnDisk(
+    input: FlowFolder,
+    files: readonly FlowFile[],
+  ): Promise<ScriptPresences> {
+    const place = flowDirOf(input);
+    return new Map(
+      await Promise.all(
+        scriptPathsOf(files).map(
+          async (path): Promise<[string, ScriptPresence]> => [
+            path,
+            (await this.disk.scriptAt({ place, path })).kind,
+          ],
+        ),
+      ),
+    );
+  }
+
+  private async scriptsAtBase(
+    at: { root: string; commit: string },
+    files: readonly FlowFile[],
+  ): Promise<ScriptPresences> {
+    return new Map(
+      await Promise.all(
+        scriptPathsOf(files).map(
+          async (path): Promise<[string, ScriptPresence]> => {
+            const blob = await this.repos.baseFile({
+              ...at,
+              path,
+              maxBytes: SCRIPT_MAX_BYTES,
+            });
+            return [path, blob === null ? "missing" : blob.mode];
+          },
+        ),
+      ),
+    );
   }
 
   private async baseFilesOf({

@@ -126,6 +126,52 @@ export const revokeTrustInputSchema = z.object({
 
 export const scriptDoneSchema = z.null();
 
+export const stepScriptEndingSchema = z.enum([
+  "code",
+  "signal",
+  "timeout",
+  "changed",
+  "untrusted",
+  "worktree-failed",
+  "interrupted",
+  "stopped",
+]);
+
+export const stepScriptRunSchema = z.strictObject({
+  id: z.string(),
+  runId: z.string(),
+  seq: z.number().int().nonnegative(),
+  round: z.number().int().nonnegative(),
+  script: z.string(),
+  status: z.enum(["running", "success", "failed"]),
+  ending: stepScriptEndingSchema.nullable(),
+  exitCode: z.number().int().nullable(),
+  signal: z.string().nullable(),
+  pathSeen: z.string().nullable(),
+  missingCommand: z.string().nullable(),
+  log: z.strictObject({
+    lines: z.array(scriptLogLineSchema),
+    dropped: z.number().int(),
+    next: z.number().int(),
+  }),
+  diff: scriptDiffSchema.nullable(),
+  startedAt: z.string(),
+  endedAt: z.string().nullable(),
+  worktree: z.string().nullable(),
+  port: z.number().int().nullable(),
+});
+
+export const stepScriptReadSchema = stepScriptRunSchema.nullable();
+
+export const stepScriptInputSchema = z.object({
+  runId: z.string().min(1),
+  seq: z.number().int().min(0),
+});
+
+export const watchStepScriptInputSchema = stepScriptInputSchema.extend({
+  after: z.number().int().min(0),
+});
+
 export const scriptContract = {
   get: oc.input(scriptInputSchema).output(scriptRunSchema),
   watchRun: oc
@@ -136,6 +182,10 @@ export const scriptContract = {
   decline: oc.input(scriptInputSchema).output(scriptRunSchema),
   trusted: oc.output(trustedReposSchema),
   revoke: oc.input(revokeTrustInputSchema).output(scriptDoneSchema),
+  step: oc.input(stepScriptInputSchema).output(stepScriptReadSchema),
+  watchStep: oc
+    .input(watchStepScriptInputSchema)
+    .output(eventIterator(stepScriptRunSchema)),
 };
 
 export type ScriptName = z.infer<typeof scriptNameSchema>;
@@ -157,3 +207,5 @@ export type TrustedRepo = z.infer<typeof trustedRepoSchema>;
 export type TrustedRepos = z.infer<typeof trustedReposSchema>;
 export type RevokeTrustInput = z.infer<typeof revokeTrustInputSchema>;
 export type ScriptDone = z.infer<typeof scriptDoneSchema>;
+export type StepScriptRun = z.infer<typeof stepScriptRunSchema>;
+export type StepScriptRead = z.infer<typeof stepScriptReadSchema>;

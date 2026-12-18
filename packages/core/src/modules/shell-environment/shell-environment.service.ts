@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import {
   Inject,
   Injectable,
@@ -29,6 +31,11 @@ export interface ShellEnvironmentState {
   status: "skipped" | "reading" | "ready" | "failed";
   source: "launch" | "shell";
   attempts: ShellReadAttempt[];
+}
+
+export interface MissingInput {
+  commands: readonly string[];
+  path: string;
 }
 
 export const LAST_RESORT_SHELLS: Record<HostPlatform, string> = {
@@ -103,6 +110,19 @@ export class ShellEnvironmentService implements OnApplicationBootstrap {
       PATH: mergePaths(shell.PATH, launchEnv.PATH, knownPaths(home)),
       ...extra,
     };
+  }
+
+  public async missing({ commands, path }: MissingInput): Promise<string[]> {
+    const folders = path.split(":").filter((folder) => folder !== "");
+    const found = await Promise.all(
+      [...new Set(commands)].map(async (command) => {
+        const runnable = await Promise.all(
+          folders.map((folder) => this.port.runnable(join(folder, command))),
+        );
+        return runnable.includes(true) ? null : command;
+      }),
+    );
+    return found.filter((command) => command !== null);
   }
 
   public loginShell(): string {

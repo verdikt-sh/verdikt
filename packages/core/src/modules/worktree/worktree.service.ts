@@ -6,6 +6,7 @@ import {
   Injectable,
   type OnApplicationBootstrap,
 } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { FileWatch } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
 import {
@@ -34,6 +35,8 @@ import {
   type TaskFolderName,
   WorktreePathDomainService,
 } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
+import { WorktreeFailedEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-failed.event";
+import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
 import type {
   WorktreeAggregate,
   WorktreeFailure,
@@ -182,6 +185,12 @@ const NOT_WRITTEN_DOWN: WorktreeView = {
   failure: "unknown",
 };
 
+function failureIn(view: WorktreeView): WorktreeFailure | null {
+  return view.status === "failed"
+    ? (view.failure ?? NOT_WRITTEN_DOWN.failure)
+    : null;
+}
+
 @Injectable()
 export class WorktreeService implements OnApplicationBootstrap {
   private readonly logger: LoggerPort;
@@ -203,6 +212,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly recreation: WorktreeRecreationService,
     private readonly documents: WorktreeDocumentsService,
     private readonly lockedCopies: WorktreeLockedCopiesService,
+    private readonly events: EventBus,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -253,9 +263,44 @@ export class WorktreeService implements OnApplicationBootstrap {
         this.unwritten.add(input.taskId);
         return NOT_WRITTEN_DOWN;
       })
+      .then((view) => {
+        this.published(input, view);
+        return view;
+      })
       .finally(() => {
         this.making.delete(input.taskId);
       });
+  }
+
+  private published(input: CreateWorktreeInput, view: WorktreeView): void {
+    if (view.status === "ready" && view.path !== null) {
+      this.events.publish(
+        new WorktreeReadyEvent(input.taskId, input.repoRoot, view.path),
+      );
+      return;
+    }
+    const failure = failureIn(view);
+    if (failure !== null) {
+      this.events.publish(new WorktreeFailedEvent(input.taskId, failure));
+    }
+  }
+
+  public async failureOf(taskId: string): Promise<WorktreeFailure | null> {
+    const view = this.writtenViewOf(
+      taskId,
+      (await this.worktrees.getById(taskId)) ?? undefined,
+    );
+    return view === null ? null : failureIn(view);
+  }
+
+  private writtenViewOf(
+    taskId: string,
+    worktree: WorktreeAggregate | undefined,
+  ): WorktreeView | null {
+    if (this.unwritten.has(taskId)) {
+      return NOT_WRITTEN_DOWN;
+    }
+    return worktree === undefined ? null : this.view(worktree);
   }
 
   public async forTasks(
@@ -266,12 +311,9 @@ export class WorktreeService implements OnApplicationBootstrap {
     const byTask = new Map(all.map((worktree) => [worktree.taskId, worktree]));
     return new Map(
       taskIds.map((taskId): [string, WorktreeView] => {
-        if (this.unwritten.has(taskId)) {
-          return [taskId, NOT_WRITTEN_DOWN];
-        }
-        const worktree = byTask.get(taskId);
-        if (worktree !== undefined) {
-          return [taskId, this.view(worktree)];
+        const view = this.writtenViewOf(taskId, byTask.get(taskId));
+        if (view !== null) {
+          return [taskId, view];
         }
         return [taskId, making.has(taskId) ? BEING_MADE : NEVER_STARTED];
       }),

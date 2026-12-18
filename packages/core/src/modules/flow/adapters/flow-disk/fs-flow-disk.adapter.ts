@@ -3,9 +3,16 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import {
+  readScriptFile,
+  scriptPresenceAt,
+} from "@repo/core/libs/fs/script-file";
+import {
   FLOW_FILE_MAX_BYTES,
   type FlowDiskPort,
   type FlowText,
+  type ScriptAtInput,
+  type ScriptBytes,
+  type ScriptFound,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { flowFileOf } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
 import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
@@ -28,6 +35,10 @@ interface Named {
 function namedOf(entry: string): Named | null {
   const name = new FlowFileNameVO({ file: entry }).flowName();
   return name === null ? null : { name, file: entry };
+}
+
+function readableKindOf<K extends string>(kind: K | "unreadable"): K | "other" {
+  return kind === "unreadable" ? "other" : kind;
 }
 
 function isNotThere(error: unknown): boolean {
@@ -64,6 +75,23 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
   public parsed({ file, text }: FlowText): FlowFile | null {
     const named = namedOf(file);
     return named === null ? null : flowFileOf(named, text);
+  }
+
+  public async scriptAt({ place, path }: ScriptAtInput): Promise<ScriptFound> {
+    return {
+      kind: readableKindOf(await scriptPresenceAt({ root: place, path })),
+    };
+  }
+
+  public async readScript({
+    place,
+    path,
+  }: ScriptAtInput): Promise<ScriptBytes> {
+    const read = await readScriptFile({ root: place, path });
+    if (read.kind === "file") {
+      return read;
+    }
+    return { kind: readableKindOf(read.kind) };
   }
 
   private async namedIn(flowsFolder: string): Promise<Named[]> {

@@ -3,6 +3,7 @@ import type {
   Flow,
   FlowChoices,
   FlowDefinition,
+  FrozenScript,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
@@ -12,6 +13,7 @@ const TOOLBAR: FlowChoices = {
   model: "sonnet",
   effort: "medium",
   permissionMode: "accept-edits",
+  fastMode: true,
 };
 
 const SHIP: FlowDefinition = {
@@ -19,6 +21,7 @@ const SHIP: FlowDefinition = {
   model: "opus",
   effort: null,
   permissions: null,
+  requires: [],
   steps: [
     {
       kind: "skill",
@@ -60,6 +63,16 @@ function flow(
   };
 }
 
+const NO_SCRIPTS = new Map<string, FrozenScript>();
+
+const CHECK: FrozenScript = {
+  level: "project",
+  root: "/code/platform",
+  path: "scripts/check.sh",
+  fingerprint: "f1",
+  content: "exit 0\n",
+};
+
 const expansion = new FlowExpansionDomainService(new StepIdDomainService());
 
 function promptOf(args: string | null, argument: string): string {
@@ -78,17 +91,100 @@ function promptOf(args: string | null, argument: string): string {
           effort: "medium",
         },
       ],
+      launch: null,
     },
     0,
   ).prompt;
 }
 
 describe("FlowExpansionDomainService", () => {
+  it("freezes a script step with the bytes read at the launch, and its id from the file's name", () => {
+    const definition: FlowDefinition = {
+      ...SHIP,
+      steps: [
+        ...SHIP.steps,
+        {
+          kind: "script",
+          id: null,
+          path: "scripts/check.sh",
+          timeoutMs: 90_000,
+          place: null,
+        },
+      ],
+    };
+    const flows = [flow("ship", { definition })];
+
+    const launch = expansion.expanded({
+      prompt: "/ship",
+      flows,
+      choices: TOOLBAR,
+      scripts: new Map([[CHECK.path, CHECK]]),
+    });
+
+    expect(expansion.chosen({ prompt: "/ship now", flows })?.ref.name).toBe(
+      "ship",
+    );
+    expect(launch?.flow.steps.at(-1)).toEqual({
+      kind: "script",
+      id: "check",
+      script: CHECK,
+      timeoutMs: 90_000,
+      transition: "goes-on",
+    });
+    expect(() =>
+      expansion.expanded({
+        prompt: "/ship",
+        flows,
+        choices: TOOLBAR,
+        scripts: NO_SCRIPTS,
+      }),
+    ).toThrow(
+      "the script ./scripts/check.sh of a flow was not read at its launch",
+    );
+    expect(() =>
+      expansion.stepStart(
+        launch?.flow ?? { name: "", argument: "", steps: [], launch: null },
+        2,
+      ),
+    ).toThrow("flow ship has no skill step 2");
+  });
+
+  it("starts a flow whose first step is a script with no session step to open, carrying the commands the flow requires to its start", () => {
+    const launch = expansion.expanded({
+      prompt: "/ship",
+      flows: [
+        flow("ship", {
+          definition: {
+            ...SHIP,
+            requires: ["jq"],
+            steps: [
+              {
+                kind: "script",
+                id: null,
+                path: "scripts/check.sh",
+                timeoutMs: 90_000,
+                place: null,
+              },
+              ...SHIP.steps,
+            ],
+          },
+        }),
+      ],
+      choices: TOOLBAR,
+      scripts: new Map([[CHECK.path, CHECK]]),
+    });
+
+    expect(launch?.first).toBeNull();
+    expect(launch?.flow.steps[0]?.kind).toBe("script");
+    expect(launch?.requires).toEqual(["jq"]);
+  });
+
   it("turns a flow token and its argument into the first step, titled by the argument, each step frozen with its id", () => {
     const launch = expansion.expanded({
       prompt: "/ship add a button\nto the toolbar",
       flows: [flow("ship", { definition: SHIP })],
       choices: TOOLBAR,
+      scripts: NO_SCRIPTS,
     });
 
     expect(launch).toEqual({
@@ -96,6 +192,7 @@ describe("FlowExpansionDomainService", () => {
       argument: "add a button\nto the toolbar",
       title: "add a button\nto the toolbar",
       permissionMode: "accept-edits",
+      requires: [],
       flow: {
         name: "ship",
         argument: "add a button\nto the toolbar",
@@ -119,6 +216,7 @@ describe("FlowExpansionDomainService", () => {
             effort: "medium",
           },
         ],
+        launch: { permissionMode: "accept-edits", fastMode: true },
       },
       first: {
         index: 0,
@@ -135,11 +233,12 @@ describe("FlowExpansionDomainService", () => {
       prompt: "  /ship  ",
       flows: [flow("ship", { definition: SHIP })],
       choices: TOOLBAR,
+      scripts: NO_SCRIPTS,
     });
 
     expect(launch?.title).toBe("/ship");
     expect(launch?.argument).toBe("");
-    expect(launch?.first.prompt).toBe("/research");
+    expect(launch?.first?.prompt).toBe("/research");
   });
 
   it("takes the step's settings, then the flow's, then the toolbar's", () => {
@@ -149,10 +248,13 @@ describe("FlowExpansionDomainService", () => {
         flow("ship", { definition: { ...SHIP, model: null, effort: "low" } }),
       ],
       choices: TOOLBAR,
+      scripts: NO_SCRIPTS,
     });
 
     expect(
-      launch?.flow.steps.map(({ model, effort }) => [model, effort]),
+      launch?.flow.steps.map((step) =>
+        step.kind === "skill" ? [step.model, step.effort] : [],
+      ),
     ).toEqual([
       ["haiku", "high"],
       ["sonnet", "low"],
@@ -176,6 +278,7 @@ describe("FlowExpansionDomainService", () => {
               effort: "max",
             },
           ],
+          launch: null,
         },
         0,
       ),
@@ -195,11 +298,13 @@ describe("FlowExpansionDomainService", () => {
         flow("ship", { definition: { ...SHIP, permissions: "default" } }),
       ],
       choices: TOOLBAR,
+      scripts: NO_SCRIPTS,
     });
     const auto = expansion.expanded({
       prompt: "/ship",
       flows: [flow("ship", { definition: { ...SHIP, permissions: "auto" } })],
       choices: TOOLBAR,
+      scripts: NO_SCRIPTS,
     });
 
     expect(own?.permissionMode).toBe("own");
@@ -210,13 +315,28 @@ describe("FlowExpansionDomainService", () => {
     const flows = [flow("ship", { definition: SHIP })];
 
     expect(
-      expansion.expanded({ prompt: "/shipit now", flows, choices: TOOLBAR }),
+      expansion.expanded({
+        prompt: "/shipit now",
+        flows,
+        choices: TOOLBAR,
+        scripts: NO_SCRIPTS,
+      }),
     ).toBeNull();
     expect(
-      expansion.expanded({ prompt: "ship now", flows, choices: TOOLBAR }),
+      expansion.expanded({
+        prompt: "ship now",
+        flows,
+        choices: TOOLBAR,
+        scripts: NO_SCRIPTS,
+      }),
     ).toBeNull();
     expect(
-      expansion.expanded({ prompt: "fix /ship", flows, choices: TOOLBAR }),
+      expansion.expanded({
+        prompt: "fix /ship",
+        flows,
+        choices: TOOLBAR,
+        scripts: NO_SCRIPTS,
+      }),
     ).toBeNull();
   });
 
@@ -232,6 +352,7 @@ describe("FlowExpansionDomainService", () => {
           }),
         ],
         choices: TOOLBAR,
+        scripts: NO_SCRIPTS,
       }),
     ).toBeNull();
   });
@@ -291,14 +412,16 @@ describe("FlowExpansionDomainService", () => {
           }),
         ],
         choices: TOOLBAR,
+        scripts: NO_SCRIPTS,
       });
 
-      expect(launch?.flow.steps.map(({ args }) => args)).toEqual([
-        "scope $ARGUMENTS",
-        null,
-      ]);
-      expect(launch?.first.prompt).toBe("/research scope add a button");
-      expect(launch?.first.instruction).toBe(STEP_DONE_INSTRUCTION);
+      expect(
+        launch?.flow.steps.map((step) =>
+          step.kind === "skill" ? step.args : undefined,
+        ),
+      ).toEqual(["scope $ARGUMENTS", null]);
+      expect(launch?.first?.prompt).toBe("/research scope add a button");
+      expect(launch?.first?.instruction).toBe(STEP_DONE_INSTRUCTION);
     });
   });
 });

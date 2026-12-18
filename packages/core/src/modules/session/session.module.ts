@@ -44,8 +44,10 @@ import { SessionEventPayloadDomainService } from "@repo/core/modules/session/dom
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
 import { SkillCallDomainService } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
+import { StepOutputDomainService } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import { GetAgentInstructionQueryHandler } from "@repo/core/modules/session/queries/get-agent-instruction/get-agent-instruction.query-handler";
 import { GetSessionScreenQueryHandler } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.query-handler";
+import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
@@ -133,6 +135,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionAskDomainService,
     SkillCallDomainService,
     FrictionSentenceDomainService,
+    StepOutputDomainService,
     SessionPluginsService,
     SessionEnvironmentService,
     SessionWriteService,
@@ -145,6 +148,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionStatusReportService,
     SessionReplyFinishService,
     SessionHooksService,
+    SessionCommandChannelService,
     SessionScreenService,
     SessionService,
     CreateSessionCommandHandler,

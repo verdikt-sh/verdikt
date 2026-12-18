@@ -1,0 +1,81 @@
+import { ShieldQuestion } from "lucide-react";
+import { type ReactNode, useRef } from "react";
+
+import { ShortcutHint } from "~/components/shortcut-hint";
+import { Button } from "~/components/ui/button";
+import { Card } from "~/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "~/components/ui/dialog";
+import { useConfirm } from "~/hooks/use-confirm";
+
+type ScriptQuestionDialogProps = {
+  title: ReactNode;
+  description: ReactNode;
+  children: ReactNode;
+  safe: { label: string; onClick: () => void };
+  trust: { label: string; onClick: () => void } | null;
+};
+
+export function ScriptQuestionDialog({
+  title,
+  description,
+  children,
+  safe,
+  trust,
+}: ScriptQuestionDialogProps) {
+  const safeButton = useRef<HTMLButtonElement>(null);
+  useConfirm(trust?.onClick ?? safe.onClick, trust !== null);
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) safe.onClick();
+      }}
+    >
+      <DialogContent
+        size="script"
+        showCloseButton={false}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          safeButton.current?.focus();
+        }}
+      >
+        <div className="flex shrink-0 gap-3 px-5 py-4">
+          <Card
+            aria-hidden="true"
+            size="list"
+            tone="code"
+            className="mt-0.5 size-8 shrink-0 items-center justify-center"
+          >
+            <ShieldQuestion className="size-4 text-muted-foreground" />
+          </Card>
+          <div className="min-w-0">
+            <DialogTitle size="script">{title}</DialogTitle>
+            <DialogDescription size="script">{description}</DialogDescription>
+          </div>
+        </div>
+        {children}
+        <div className="mt-4 flex shrink-0 items-center justify-end gap-2 border-t px-5 py-3">
+          <Button
+            ref={safeButton}
+            variant="ghost"
+            size="sm"
+            onClick={safe.onClick}
+          >
+            {safe.label}
+          </Button>
+          {trust === null ? null : (
+            <Button size="sm" onClick={trust.onClick}>
+              {trust.label}
+              <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
+            </Button>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -29,6 +29,7 @@ import { Route as AppTasksTaskIdIndexRouteImport } from './routes/_app/tasks/$ta
 import { Route as AppTasksTaskIdNewSessionRouteImport } from './routes/_app/tasks/$taskId/new-session'
 import { Route as AppTasksTaskIdWorkRouteImport } from './routes/_app/tasks/$taskId/work'
 import { Route as AppTasksTaskIdSessionsSessionIdRouteImport } from './routes/_app/tasks/$taskId/sessions/$sessionId'
+import { Route as AppTasksTaskIdRunsRunIdStepsSeqRouteImport } from './routes/_app/tasks/$taskId/runs/$runId/steps/$seq'
 
 const FirstLaunchLazyRouteImport = createFileRoute('/first-launch')()
 const JoinLazyRouteImport = createFileRoute('/join')()
@@ -243,6 +244,16 @@ const AppTasksTaskIdSessionsSessionIdRoute =
       (d) => d.Route,
     ),
   )
+const AppTasksTaskIdRunsRunIdStepsSeqRoute =
+  AppTasksTaskIdRunsRunIdStepsSeqRouteImport.update({
+    id: '/tasks/$taskId/runs/$runId/steps/$seq',
+    path: '/tasks/$taskId/runs/$runId/steps/$seq',
+    getParentRoute: () => AppRoute,
+  } as any).lazy(() =>
+    import('./routes/_app/tasks/$taskId/runs/$runId/steps/$seq.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -273,6 +284,7 @@ export interface FileRoutesByFullPath {
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
   '/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
+  '/tasks/$taskId/runs/$runId/steps/$seq': typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 export interface FileRoutesByTo {
   '/first-launch': typeof FirstLaunchLazyRoute
@@ -302,6 +314,7 @@ export interface FileRoutesByTo {
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
   '/tasks/$taskId': typeof AppTasksTaskIdIndexRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
+  '/tasks/$taskId/runs/$runId/steps/$seq': typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -334,6 +347,7 @@ export interface FileRoutesById {
   '/_app/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
   '/_app/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
   '/_app/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
+  '/_app/tasks/$taskId/runs/$runId/steps/$seq': typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -366,6 +380,7 @@ export interface FileRouteTypes {
     | '/tasks/$taskId/work'
     | '/tasks/$taskId/'
     | '/tasks/$taskId/sessions/$sessionId'
+    | '/tasks/$taskId/runs/$runId/steps/$seq'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/first-launch'
@@ -395,6 +410,7 @@ export interface FileRouteTypes {
     | '/tasks/$taskId/work'
     | '/tasks/$taskId'
     | '/tasks/$taskId/sessions/$sessionId'
+    | '/tasks/$taskId/runs/$runId/steps/$seq'
   id:
     | '__root__'
     | '/_app'
@@ -426,6 +442,7 @@ export interface FileRouteTypes {
     | '/_app/tasks/$taskId/work'
     | '/_app/tasks/$taskId/'
     | '/_app/tasks/$taskId/sessions/$sessionId'
+    | '/_app/tasks/$taskId/runs/$runId/steps/$seq'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -640,6 +657,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTasksTaskIdSessionsSessionIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/tasks/$taskId/runs/$runId/steps/$seq': {
+      id: '/_app/tasks/$taskId/runs/$runId/steps/$seq'
+      path: '/tasks/$taskId/runs/$runId/steps/$seq'
+      fullPath: '/tasks/$taskId/runs/$runId/steps/$seq'
+      preLoaderRoute: typeof AppTasksTaskIdRunsRunIdStepsSeqRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -657,6 +681,7 @@ interface AppRouteChildren {
   AppTasksTaskIdWorkRoute: typeof AppTasksTaskIdWorkRoute
   AppTasksTaskIdIndexRoute: typeof AppTasksTaskIdIndexRoute
   AppTasksTaskIdSessionsSessionIdRoute: typeof AppTasksTaskIdSessionsSessionIdRoute
+  AppTasksTaskIdRunsRunIdStepsSeqRoute: typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -673,6 +698,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTasksTaskIdWorkRoute: AppTasksTaskIdWorkRoute,
   AppTasksTaskIdIndexRoute: AppTasksTaskIdIndexRoute,
   AppTasksTaskIdSessionsSessionIdRoute: AppTasksTaskIdSessionsSessionIdRoute,
+  AppTasksTaskIdRunsRunIdStepsSeqRoute: AppTasksTaskIdRunsRunIdStepsSeqRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

@@ -4,3 +4,11 @@ import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 export class FlowNotFoundException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_NOT_FOUND;
 }
+
+export class FlowScriptsNotTrustedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_NOT_TRUSTED;
+}
+
+export class FlowCommandsMissingException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_MISSING;
+}

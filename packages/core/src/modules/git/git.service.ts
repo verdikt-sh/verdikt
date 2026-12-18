@@ -15,7 +15,9 @@ import {
   type GitRemoval,
   type GitRemoveInput,
   type GitRepository,
+  type GitTreeBlob,
   type GitTreeFile,
+  type GitTreeFileInput,
   type GitTreeFilesInput,
   type GitUncommitted,
   type GitUncommittedInput,
@@ -31,12 +33,14 @@ export type {
   GitFailure,
   GitRemoval,
   GitRepository,
+  GitTreeBlob,
   GitTreeFile,
   GitUncommitted,
   GitWorktreeEntry,
   UncommittedFile,
 };
 export type GitCommitFilesInput = Omit<GitTreeFilesInput, "git">;
+export type GitCommitFileInput = Omit<GitTreeFileInput, "git">;
 
 export type GitWorktreeInput = Omit<AddWorktreeInput, "git">;
 export type GitWorktreeLockInput = Omit<GitLockInput, "git">;
@@ -103,6 +107,12 @@ export class GitService {
     input: GitCommitFilesInput,
   ): Promise<GitTreeFile[] | null> {
     return this.port.treeFiles({ ...input, git: await this.probe() });
+  }
+
+  public async treeFile(
+    input: GitCommitFileInput,
+  ): Promise<GitTreeBlob | null> {
+    return this.port.treeFile({ ...input, git: await this.probe() });
   }
 
   public async fetch(root: string): Promise<boolean> {

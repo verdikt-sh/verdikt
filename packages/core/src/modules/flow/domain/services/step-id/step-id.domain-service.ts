@@ -1,4 +1,7 @@
+import { posix } from "node:path";
+
 import { Injectable } from "@nestjs/common";
+import type { Step } from "@repo/core/modules/flow/domain/flow/flow.types";
 
 export interface StepIdSource {
   id: string | null;
@@ -15,6 +18,18 @@ const FIRST_SUFFIX = 2;
 
 @Injectable()
 export class StepIdDomainService {
+  public sourceOf(step: Step): StepIdSource {
+    if (step.kind === "skill") {
+      return { id: step.id, skill: step.skill };
+    }
+    if (step.kind === "unknown") {
+      return { id: null, skill: step.type };
+    }
+    const name = posix.basename(step.path);
+    const dot = name.lastIndexOf(".");
+    return { id: step.id, skill: dot > 0 ? name.slice(0, dot) : name };
+  }
+
   public idsOf(steps: readonly StepIdSource[]): string[] {
     const taken = new Set(steps.flatMap(({ id }) => (id === null ? [] : [id])));
     return steps.map(({ id, skill }) => {

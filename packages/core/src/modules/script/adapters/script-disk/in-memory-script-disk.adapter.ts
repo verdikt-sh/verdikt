@@ -1,8 +1,8 @@
 import { join } from "node:path";
 
+import { SCRIPT_MAX_BYTES } from "@repo/core/libs/fs/script-file";
 import { shownPath } from "@repo/core/libs/paths/shown-path";
 import {
-  SCRIPT_MAX_BYTES,
   type ScriptDiskPort,
   type ScriptFile,
   type ScriptFileInput,

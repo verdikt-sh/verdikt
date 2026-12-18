@@ -34,6 +34,7 @@ import {
   TOO_LONG,
   typedIn,
 } from "~/features/new-task/lib/composer";
+import { startsAFlow } from "~/features/new-task/lib/skill-tokens";
 import {
   useSessionDraft,
   useSessionDraftActions,
@@ -70,7 +71,7 @@ function NewSessionForm() {
     select: (params) => params.taskId,
   });
   const navigate = useNavigate();
-  const arrive = useSessionArrival();
+  const { arrive, dialog } = useSessionArrival();
   const taskList = useTaskList();
   const task =
     taskList.data?.tasks.find((candidate) => candidate.id === taskId) ?? null;
@@ -103,17 +104,24 @@ function NewSessionForm() {
     }
     const sessionId = createUuidV7();
     draft.clear(taskId);
+    const started = {
+      model: choice.model,
+      effort: choice.effort,
+      permissionMode: choice.permissionMode,
+      fastMode: choice.fastMode,
+    };
     arrive({
       at: { taskId, sessionId },
+      flow:
+        repo !== null && startsAFlow(prompt, flows.flows)
+          ? { repoId: repo.id, prompt, ...started }
+          : null,
       send: async () =>
         createSession.mutateAsync({
           id: sessionId,
           taskId,
           prompt,
-          model: choice.model,
-          effort: choice.effort,
-          permissionMode: choice.permissionMode,
-          fastMode: choice.fastMode,
+          ...started,
         }),
       refused: {
         code: "SESSION.NOT_CREATED",
@@ -214,6 +222,7 @@ function NewSessionForm() {
         ) : (
           <SessionNote task={task} tooLong={tooLong} />
         )}
+        {dialog}
       </PromptStage>
     </>
   );

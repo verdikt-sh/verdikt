@@ -116,8 +116,15 @@ const SHIP_AT_FIRST_STEP = {
   status: "running",
   flowName: "ship",
   steps: [
-    { skill: "research", args: null, prompt: "/research", transition: "waits" },
     {
+      kind: "skill",
+      skill: "research",
+      args: null,
+      prompt: "/research",
+      transition: "waits",
+    },
+    {
+      kind: "skill",
       skill: "implement",
       args: null,
       prompt: "/implement",
@@ -126,7 +133,7 @@ const SHIP_AT_FIRST_STEP = {
   ],
   stepIndex: 0,
   done: false,
-  nextSessionId: null,
+  next: null,
 } satisfies FlowRun;
 
 const PRESENT = {

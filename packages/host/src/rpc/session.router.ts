@@ -10,6 +10,7 @@ import {
   toRenameSessionCommand,
   toRestoreSessionCommand,
   toSession,
+  toSessionCreated,
   toSessionDone,
   toSessionScreen,
   toTurnSessionCommand,
@@ -21,7 +22,9 @@ const os = implement(hostContract).$context<HostContext>();
 
 export const sessionRouter = {
   create: os.session.create.handler(async ({ context, input }) =>
-    toSession(await context.commandBus.execute(toAddSessionCommand(input))),
+    toSessionCreated(
+      await context.commandBus.execute(toAddSessionCommand(input)),
+    ),
   ),
   turn: os.session.turn.handler(async ({ context, input }) =>
     toSessionDone(

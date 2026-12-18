@@ -3,7 +3,9 @@ import {
   linkedPathOf,
 } from "@repo/core/modules/git/adapters/git/git-tree.mapper";
 import type {
+  GitTreeBlob,
   GitTreeFile,
+  GitTreeFileInput,
   GitTreeFilesInput,
 } from "@repo/core/modules/git/adapters/git/git.port";
 
@@ -18,6 +20,8 @@ export interface FakeCommitInput {
 }
 
 const MAX_LINKS = 4;
+
+export const FAKE_HEAD = "0123456789abcdef0123456789abcdef01234567";
 
 export function filesIn(
   tree: FakeTree,
@@ -51,4 +55,50 @@ export function filesIn(
     }
   }
   return found;
+}
+
+export function blobIn(
+  tree: FakeTree,
+  { path, maxBytes }: GitTreeFileInput,
+): GitTreeBlob | null {
+  const entry = tree[path];
+  if (entry === undefined) {
+    const folder = Object.keys(tree).some((at) => insideOf(path, at) !== null);
+    return folder ? { mode: "other", bytes: null } : null;
+  }
+  if (typeof entry !== "string") {
+    return { mode: "link", bytes: null };
+  }
+  const bytes = new TextEncoder().encode(entry);
+  return { mode: "file", bytes: bytes.length > maxBytes ? null : bytes };
+}
+
+type FakeBases = ReadonlyMap<
+  string,
+  { base: Omit<FakeCommitInput, "root"> | null }
+>;
+
+function treeAt(
+  repositories: FakeBases,
+  { root, commit }: { root: string; commit: string },
+): FakeTree | null {
+  const repository = repositories.get(root) ?? null;
+  const base = repository?.base ?? { commit: FAKE_HEAD, tree: {} };
+  return repository === null || base.commit !== commit ? null : base.tree;
+}
+
+export function filesAt(
+  repositories: FakeBases,
+  input: GitTreeFilesInput,
+): GitTreeFile[] | null {
+  const tree = treeAt(repositories, input);
+  return tree === null ? null : filesIn(tree, input);
+}
+
+export function blobAt(
+  repositories: FakeBases,
+  input: GitTreeFileInput,
+): GitTreeBlob | null {
+  const tree = treeAt(repositories, input);
+  return tree === null ? null : blobIn(tree, input);
 }

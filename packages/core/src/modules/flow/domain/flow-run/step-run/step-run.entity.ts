@@ -1,6 +1,8 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import type { RunStatus } from "@repo/core/modules/flow/domain/flow/flow.types";
 
+export type StepOutputs = Readonly<Record<string, string>>;
+
 export interface StepRunProps {
   seq: number;
   stepId: string;
@@ -8,6 +10,7 @@ export interface StepRunProps {
   parentSeq: number | null;
   sessionId: string | null;
   status: RunStatus;
+  outputs: StepOutputs;
   startedAt: Date;
   endedAt: Date | null;
 }
@@ -16,7 +19,7 @@ export interface StartStepRunInput {
   runId: string;
   seq: number;
   stepId: string;
-  sessionId: string;
+  sessionId: string | null;
   at: Date;
 }
 
@@ -31,6 +34,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
         parentSeq: null,
         sessionId: input.sessionId,
         status: "running",
+        outputs: {},
         startedAt: input.at,
         endedAt: null,
       },
@@ -67,6 +71,10 @@ export class StepRunEntity extends Entity<StepRunProps> {
     return this.props.status;
   }
 
+  public get outputs(): StepOutputs {
+    return this.props.outputs;
+  }
+
   public get startedAt(): Date {
     return this.props.startedAt;
   }
@@ -82,6 +90,11 @@ export class StepRunEntity extends Entity<StepRunProps> {
   public becomes(status: RunStatus, at: Date): void {
     this.props.status = status;
     this.props.endedAt = null;
+    this.touch(at);
+  }
+
+  public records(outputs: StepOutputs, at: Date): void {
+    this.props.outputs = { ...outputs };
     this.touch(at);
   }
 

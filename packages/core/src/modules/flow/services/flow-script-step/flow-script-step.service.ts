@@ -1,0 +1,180 @@
+import { randomUUID } from "node:crypto";
+
+import { Inject, Injectable } from "@nestjs/common";
+import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import type {
+  StepOutputs,
+  StepRunEntity,
+} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { StepTarget } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
+
+export interface HandOverInput {
+  run: FlowRunAggregate;
+  from: string;
+  seq: number;
+}
+
+export interface ScriptStepEndInput {
+  runId: string;
+  seq: number;
+  status: "success" | "failed";
+  outputs: StepOutputs;
+}
+
+interface SessionOpenInput {
+  from: string | null;
+  sessionId: string;
+  seq: number;
+}
+
+interface OpenInput {
+  from: string | null;
+  next: StepRunEntity;
+  at: Date;
+}
+
+@Injectable()
+export class FlowScriptStepService {
+  private readonly logger: LoggerPort;
+
+  public constructor(
+    @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
+    private readonly sessions: SessionService,
+    private readonly expansion: FlowExpansionDomainService,
+    private readonly notice: FlowRunNoticeService,
+    private readonly clock: ClockService,
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "flow" });
+  }
+
+  public async handedOver({ run, from, seq }: HandOverInput): Promise<boolean> {
+    const at = this.clock.now();
+    const next = run.advance({
+      fromSeq: seq,
+      nextSessionId: this.sessionFor(run, seq + 1),
+      at,
+    });
+    if (next === null) {
+      return false;
+    }
+    await this.runs.save(run);
+    await this.opened(run, { from, next, at });
+    this.notice.changed(from);
+    return true;
+  }
+
+  public async ended({
+    runId,
+    seq,
+    status,
+    outputs,
+  }: ScriptStepEndInput): Promise<void> {
+    const run = await this.runs.getById(runId);
+    if (run === null) {
+      return;
+    }
+    const at = this.clock.now();
+    const from = run.sessionIds().at(-1) ?? null;
+    const end = run.scriptEnded({
+      seq,
+      status,
+      outputs,
+      nextSessionId:
+        status === "success" ? this.sessionFor(run, seq + 1) : null,
+      at,
+    });
+    if (end.kind === "ignored") {
+      return;
+    }
+    await this.runs.save(run);
+    if (end.kind === "next") {
+      await this.opened(run, { from, next: end.step, at });
+    }
+    this.notice.runChanged(run);
+  }
+
+  public startedHead(run: FlowRunAggregate, at: Date): StepTarget {
+    this.notice.runChanged(run);
+    this.notice.stepStarted(run, { step: 0, at });
+    return { kind: "step", runId: run.id, seq: 0 };
+  }
+
+  private sessionFor(run: FlowRunAggregate, seq: number): string | null {
+    return run.snapshotStep(seq)?.kind === "skill" ? randomUUID() : null;
+  }
+
+  private async opened(
+    run: FlowRunAggregate,
+    { from, next, at }: OpenInput,
+  ): Promise<void> {
+    const sessionId = next.sessionId;
+    if (sessionId !== null) {
+      try {
+        await this.sessionOpened(run, { from, sessionId, seq: next.seq });
+      } catch (error) {
+        await this.takenBack(run, next.seq).catch((removal: unknown) => {
+          this.logger.error(
+            "the step of a session not created stays recorded",
+            {
+              sessionId,
+              err: removal,
+            },
+          );
+        });
+        throw error;
+      }
+      this.notice.changed(sessionId);
+    }
+    this.notice.stepStarted(run, { step: next.seq, at });
+  }
+
+  private async sessionOpened(
+    run: FlowRunAggregate,
+    { from, sessionId, seq }: SessionOpenInput,
+  ): Promise<void> {
+    const step = this.expansion.stepStart(run.snapshot, seq);
+    if (from !== null) {
+      await this.sessions.startStep(from, { sessionId, step });
+      return;
+    }
+    const launch = run.snapshot.launch;
+    if (launch === null) {
+      throw new ArgumentInvalidException(
+        "a step has no session to start from",
+        { metadata: { runId: run.id, seq } },
+      );
+    }
+    await this.sessions.create(
+      {
+        id: sessionId,
+        taskId: run.taskId,
+        prompt: step.prompt,
+        model: step.model,
+        effort: step.effort,
+        permissionMode: launch.permissionMode,
+        fastMode: launch.fastMode,
+      },
+      step,
+    );
+  }
+
+  private async takenBack(run: FlowRunAggregate, seq: number): Promise<void> {
+    const before = run.snapshotStep(seq - 1)?.kind;
+    const at = this.clock.now();
+    if (before === "skill" ? run.takeBack(seq, at) : run.interrupt(at)) {
+      await this.runs.save(run);
+    }
+  }
+}

@@ -62,6 +62,7 @@ import * as createNotifiedStorageAlert from "@repo/db/sqlite/migrations/0060-cre
 import * as createFlowRunRecords from "@repo/db/sqlite/migrations/0061-create-flow-run-records";
 import * as copyFlowRunChains from "@repo/db/sqlite/migrations/0062-copy-flow-run-chains";
 import * as dropFlowRunChain from "@repo/db/sqlite/migrations/0063-drop-flow-run-chain";
+import * as createStepScriptRun from "@repo/db/sqlite/migrations/0064-create-step-script-run";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -128,4 +129,5 @@ export const sqliteMigrations: Migrations = {
   "0061-create-flow-run-records": createFlowRunRecords,
   "0062-copy-flow-run-chains": copyFlowRunChains,
   "0063-drop-flow-run-chain": dropFlowRunChain,
+  "0064-create-step-script-run": createStepScriptRun,
 };

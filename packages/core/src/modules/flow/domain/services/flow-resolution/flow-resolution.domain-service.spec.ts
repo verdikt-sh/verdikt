@@ -2,6 +2,9 @@ import type {
   FlowDefinition,
   FlowFile,
   FlowProblem,
+  ProblemPlace,
+  ScriptPresence,
+  ScriptStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
@@ -15,6 +18,7 @@ function definition(...skills: string[]): FlowDefinition {
     model: null,
     effort: null,
     permissions: null,
+    requires: [],
     steps: skills.map((skill) => ({
       kind: "skill",
       id: null,
@@ -41,14 +45,47 @@ function stepReason(text: string, step: number): FlowProblem {
 
 const resolution = new FlowResolutionDomainService(new StepIdDomainService());
 
+const NO_SCRIPTS: ReadonlyMap<string, ScriptPresence> = new Map();
+
 function project(files: FlowFile[], skills: string[]) {
+  return projectWith({ files, skills, scripts: NO_SCRIPTS });
+}
+
+function projectWith({
+  files,
+  skills,
+  scripts,
+}: {
+  files: FlowFile[];
+  skills: string[];
+  scripts: ReadonlyMap<string, ScriptPresence>;
+}) {
   return resolution.inFolder({
     level: "project",
     repoPath: REPO,
     files,
     skills,
+    scripts,
     namespace: null,
   });
+}
+
+function runLine(line: number): ProblemPlace {
+  return {
+    line,
+    column: null,
+    excerpt: [{ number: line, text: "  - run: ./x", mark: null }],
+  };
+}
+
+function script(path: string, line: number): ScriptStep {
+  return {
+    kind: "script",
+    id: null,
+    path,
+    timeoutMs: 600_000,
+    place: runLine(line),
+  };
 }
 
 function personal(files: FlowFile[], skills: string[]) {
@@ -57,6 +94,7 @@ function personal(files: FlowFile[], skills: string[]) {
     repoPath: null,
     files,
     skills,
+    scripts: NO_SCRIPTS,
     namespace: null,
   });
 }
@@ -67,6 +105,7 @@ function organisation(files: FlowFile[], skills: string[]) {
     repoPath: null,
     files,
     skills,
+    scripts: NO_SCRIPTS,
     namespace: "northwind",
   });
 }
@@ -80,8 +119,8 @@ function atBase(
       level: "project",
       repoPath: REPO,
       namespace: null,
-      base,
-      workingTree,
+      base: { ...base, scripts: NO_SCRIPTS },
+      workingTree: { ...workingTree, scripts: NO_SCRIPTS },
     })
     .map(({ ref, draft, problem }) => ({
       name: ref.name,
@@ -158,6 +197,62 @@ describe("FlowResolutionDomainService", () => {
     expect(flow?.problem).toEqual(
       stepReason('Step 2 has an unknown type, "bash".', 1),
     );
+  });
+
+  it("launches a flow whose run: step names a regular file", () => {
+    const steps = [...definition("plan").steps, script("scripts/check.sh", 3)];
+    const [flow] = projectWith({
+      files: [file("ship", { ...definition(), steps })],
+      skills: ["plan"],
+      scripts: new Map([["scripts/check.sh", "file"]]),
+    });
+
+    expect(flow?.problem).toBeNull();
+  });
+
+  it("refuses a run: step whose script is a link, missing, not a regular file or unknown, at its run: line", () => {
+    const cases: [ScriptPresence | null, string][] = [
+      [
+        "link",
+        "Step 2 runs ./scripts/check.sh, a symbolic link; a run: step runs a regular file.",
+      ],
+      ["missing", "Step 2 runs ./scripts/check.sh, which does not exist."],
+      ["other", "Step 2 runs ./scripts/check.sh, which is not a regular file."],
+      [null, "Step 2 runs ./scripts/check.sh, which does not exist."],
+    ];
+
+    for (const [presence, expected] of cases) {
+      const steps = [
+        ...definition("plan").steps,
+        script("scripts/check.sh", 3),
+      ];
+      const [flow] = projectWith({
+        files: [file("ship", { ...definition(), steps })],
+        skills: ["plan"],
+        scripts: new Map(
+          presence === null ? [] : [["scripts/check.sh", presence]],
+        ),
+      });
+
+      expect(flow?.problem).toEqual({
+        reason: expected,
+        cause: null,
+        place: runLine(3),
+        step: 1,
+        files: null,
+      });
+    }
+  });
+
+  it("lets a flow start with a run: step", () => {
+    const steps = [script("scripts/check.sh", 2), ...definition("plan").steps];
+    const [flow] = projectWith({
+      files: [file("ship", { ...definition(), steps })],
+      skills: ["plan"],
+      scripts: new Map([["scripts/check.sh", "file"]]),
+    });
+
+    expect(flow?.problem).toBeNull();
   });
 
   it("makes a flow where two steps have the same id not launchable, naming the later step", () => {

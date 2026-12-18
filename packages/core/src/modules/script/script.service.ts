@@ -25,6 +25,7 @@ import type {
   ScriptRunChangeResponseDto,
   ScriptRunResponseDto,
 } from "@repo/core/modules/script/mappers/script-run.response.dto";
+import type { StepScriptRunResponseDto } from "@repo/core/modules/script/mappers/step-script-run.response.dto";
 import type { ScriptName } from "@repo/core/modules/script/script.config";
 import {
   type LaunchEnd,
@@ -45,6 +46,11 @@ import {
 } from "@repo/core/modules/script/services/script-view/script-view.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import {
+  type StepScriptInput,
+  StepScriptViewService,
+  type WatchStepScriptInput,
+} from "@repo/core/modules/script/services/step-script/step-script-view.service";
+import {
   type TeardownEnd,
   TeardownWaitService,
 } from "@repo/core/modules/script/services/teardown-wait/teardown-wait.service";
@@ -64,6 +70,12 @@ export type {
   TaskRunningChanges,
   WatchRunningOptions,
 };
+
+export type { StepScriptRunResponseDto } from "@repo/core/modules/script/mappers/step-script-run.response.dto";
+export type {
+  StepScriptInput,
+  WatchStepScriptInput,
+} from "@repo/core/modules/script/services/step-script/step-script-view.service";
 
 export interface ScriptInput {
   taskId: string;
@@ -110,6 +122,7 @@ export class ScriptService implements IEventHandler<WorktreeReadyEvent> {
     private readonly launches: LaunchWaitService,
     private readonly teardowns: TeardownWaitService,
     private readonly running: ScriptRunningService,
+    private readonly steps: StepScriptViewService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "script" });
@@ -255,6 +268,18 @@ export class ScriptService implements IEventHandler<WorktreeReadyEvent> {
     input: WatchScriptInput,
   ): AsyncGenerator<ScriptRunChangeResponseDto> {
     return this.views.watchRun(input);
+  }
+
+  public step(
+    input: StepScriptInput,
+  ): Promise<StepScriptRunResponseDto | null> {
+    return this.steps.view(input);
+  }
+
+  public watchStep(
+    input: WatchStepScriptInput,
+  ): AsyncGenerator<StepScriptRunResponseDto> {
+    return this.steps.watchStep(input);
   }
 
   private async decide({

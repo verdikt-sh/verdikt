@@ -19,10 +19,14 @@ import {
 import type {
   Flow,
   FlowLevel,
+  FlowOrigin,
   FlowRef,
   FlowSource,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import {
+  FlowResolutionDomainService,
+  stepLabelOf,
+} from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import type {
   FlowDetailResponseDto,
   FlowProblemDetailResponseDto,
@@ -35,6 +39,7 @@ import type {
 import {
   FlowFolderReadService,
   type FlowsRead,
+  flowDirOf,
 } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import {
   FlowFolderWatchService,
@@ -92,7 +97,7 @@ function sourceOf({ place, flow, base }: FoundRead): FlowSource | null {
 
 export interface LaunchableFlows {
   flows: Flow[];
-  sources: ReadonlyMap<string, FlowSource | null>;
+  origins: ReadonlyMap<string, FlowOrigin>;
 }
 
 export interface WatchCatalogOptions {
@@ -159,9 +164,7 @@ function entryOf({
     level: ref.level,
     repoPath: ref.repoPath,
     stepCount: steps.length,
-    chain: steps.map((step) =>
-      step.kind === "skill" ? step.skill : step.type,
-    ),
+    chain: steps.map(stepLabelOf),
     extension: new FlowFileNameVO({ file }).extension() ?? ".yaml",
     launchable: problem === null,
     problem: problem === null ? null : new FlowProblemVO(problem).summary(),
@@ -231,11 +234,11 @@ export class FlowCatalogService implements IEventHandler<
     );
     return {
       flows: this.resolution.offered(read.map(({ flows }) => flows)),
-      sources: new Map(
+      origins: new Map(
         read.flatMap(({ place, flows, base }) =>
           flows.map((flow) => [
             flowIdOf(flow.ref),
-            sourceOf({ place, flow, base }),
+            { source: sourceOf({ place, flow, base }), dir: flowDirOf(place) },
           ]),
         ),
       ),
@@ -332,12 +335,15 @@ export class FlowCatalogService implements IEventHandler<
     const definition = flow.definition;
     const steps = (definition?.steps ?? []).map(
       (step, index): FlowStepResponseDto => {
-        const problem = this.resolution.stepProblem({
-          step,
-          index,
-          skills: known,
-          level: place.level,
-        });
+        const problem =
+          flow.problem?.step === index
+            ? flow.problem.reason
+            : this.resolution.stepProblem({
+                step,
+                index,
+                skills: known,
+                level: place.level,
+              });
         return step.kind === "skill"
           ? {
               skill: step.skill,
@@ -349,10 +355,10 @@ export class FlowCatalogService implements IEventHandler<
               problem,
             }
           : {
-              skill: step.type,
+              skill: stepLabelOf(step),
               args: null,
               description: null,
-              transition: "waits",
+              transition: step.kind === "script" ? "goes-on" : "waits",
               model: null,
               effort: null,
               problem,

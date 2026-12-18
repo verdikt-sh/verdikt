@@ -102,6 +102,14 @@ export function localDraftOf(
   return flow?.draft === true ? flow.name : null;
 }
 
+export function startsAFlow(
+  prompt: string,
+  flows: readonly Pick<FlowSummary, "name">[],
+): boolean {
+  const name = LEADING_TOKEN.exec(prompt.trimStart())?.[1];
+  return flows.some((flow) => flow.name === name);
+}
+
 function skillOf(word: string, names: ReadonlySet<string>): string | null {
   const name = word.slice(SKILL_PREFIX.length);
   return word.startsWith(SKILL_PREFIX) && names.has(name) ? name : null;

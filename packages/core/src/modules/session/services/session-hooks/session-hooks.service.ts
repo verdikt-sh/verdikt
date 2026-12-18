@@ -105,13 +105,9 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.logger = logging.child({ context: "session-hooks" });
   }
 
-  public async open(
-    sessionId: string,
-    owner: HooksOwner,
-  ): Promise<SessionHooks | null> {
-    let url: string;
+  public async listen(): Promise<string | null> {
     try {
-      url = await this.receiver.listen({
+      return await this.receiver.listen({
         onReport: (report) => {
           this.received(report);
         },
@@ -120,6 +116,16 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       });
     } catch (error) {
       this.logger.warn("the hook receiver could not listen", { err: error });
+      return null;
+    }
+  }
+
+  public async open(
+    sessionId: string,
+    owner: HooksOwner,
+  ): Promise<SessionHooks | null> {
+    const url = await this.listen();
+    if (url === null) {
       return null;
     }
     this.close(sessionId);

@@ -73,6 +73,8 @@ import {
   toRevokeTrustCommand,
   toTrustedRepos,
   toScriptDone,
+  toGetStepScriptRunQuery,
+  toStepScriptRun,
 } from "@repo/host/rpc/mappers/script.mapper";
 import {
   toAcceptAccessLinkCommand,
@@ -118,7 +120,7 @@ import {
   toMoveTaskToOrganisationCommand,
   toPinTaskCommand,
   toRenameTaskCommand,
-  toTask,
+  toCreatedTask,
   toTaskDone,
   toTaskList,
   toTaskUncommitted,
@@ -207,7 +209,9 @@ export const hostRouter = os.router({
       toTaskDone(await context.commandBus.execute(toMoveTaskCommand(input))),
     ),
     create: os.task.create.handler(async ({ context, input }) =>
-      toTask(await context.commandBus.execute(toCreateTaskCommand(input))),
+      toCreatedTask(
+        await context.commandBus.execute(toCreateTaskCommand(input)),
+      ),
     ),
     rename: os.task.rename.handler(async ({ context, input }) =>
       toTaskDone(await context.commandBus.execute(toRenameTaskCommand(input))),
@@ -401,6 +405,14 @@ export const hostRouter = os.router({
       toScriptDone(
         await context.commandBus.execute(toRevokeTrustCommand(input)),
       ),
+    ),
+    step: os.script.step.handler(async ({ context, input }) =>
+      toStepScriptRun(
+        await context.queryBus.execute(toGetStepScriptRunQuery(input)),
+      ),
+    ),
+    watchStep: os.script.watchStep.handler(({ context, input }) =>
+      context.scripts.watchStep(input),
     ),
   },
   document: documentRouter,

@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -422,6 +423,61 @@ export CLAUDECODE=rc`,
           VERDIKT_PROCESS_ID: "id",
         });
       });
+    });
+  });
+
+  describe("missing", () => {
+    let directory: string;
+
+    beforeEach(() => {
+      directory = mkdtempSync(join(tmpdir(), "verdikt-missing-"));
+    });
+
+    afterEach(() => {
+      rmSync(directory, { recursive: true, force: true });
+    });
+
+    function real(): NodeShellEnvironmentAdapter {
+      return new NodeShellEnvironmentAdapter({
+        launchEnv: { HOME: directory, PATH: "/usr/bin:/bin" },
+        fallbackShells: [],
+        lastResortShell: "/bin/sh",
+      });
+    }
+
+    it("names the commands no folder of the PATH runs", async () => {
+      const bin = join(directory, "bin");
+      mkdirSync(bin);
+      writeFileSync(join(bin, "gh"), "#!/bin/sh\n");
+      chmodSync(join(bin, "gh"), 0o755);
+      writeFileSync(join(bin, "jq"), "not runnable\n");
+
+      const missing = await service({ target: real() }).missing({
+        commands: ["gh", "jq", "nope"],
+        path: `${join(directory, "empty")}:${bin}`,
+      });
+
+      expect(missing).toStrictEqual(["jq", "nope"]);
+    });
+
+    it("finds nothing on an empty PATH", async () => {
+      const missing = await service({ target: real() }).missing({
+        commands: ["sh"],
+        path: "",
+      });
+
+      expect(missing).toStrictEqual(["sh"]);
+    });
+
+    it("names each missing command once", async () => {
+      port.runnables.add("/usr/bin/gh");
+
+      const missing = await service().missing({
+        commands: ["gh", "jq", "jq"],
+        path: "/usr/bin",
+      });
+
+      expect(missing).toStrictEqual(["jq"]);
     });
   });
 });

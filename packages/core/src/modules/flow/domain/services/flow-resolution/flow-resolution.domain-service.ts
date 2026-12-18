@@ -12,6 +12,8 @@ import type {
   FlowFile,
   FlowLevel,
   FlowProblem,
+  ScriptPresence,
+  ScriptStep,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
@@ -29,17 +31,65 @@ function contentOf({ definition, problem }: FlowFile): string {
   return JSON.stringify({ definition, problem });
 }
 
+export type ScriptPresences = ReadonlyMap<string, ScriptPresence>;
+
 export interface FolderSources {
   level: FlowLevel;
   repoPath: string | null;
   files: readonly FlowFile[];
   skills: readonly string[];
+  scripts: ScriptPresences;
   namespace: string | null;
 }
 
 export interface FlowFolderAt {
   files: readonly FlowFile[];
   skills: readonly string[];
+  scripts: ScriptPresences;
+}
+
+interface KnownSources {
+  known: ReadonlySet<string>;
+  scripts: ScriptPresences;
+  level: FlowLevel;
+}
+
+export function scriptPathsOf(files: readonly FlowFile[]): string[] {
+  return [
+    ...new Set(
+      files.flatMap(({ definition }) =>
+        (definition?.steps ?? []).flatMap((step) =>
+          step.kind === "script" ? [step.path] : [],
+        ),
+      ),
+    ),
+  ];
+}
+
+export function stepLabelOf(step: Step): string {
+  if (step.kind === "skill") {
+    return step.skill;
+  }
+  return step.kind === "script" ? `./${step.path}` : step.type;
+}
+
+function scriptReason(
+  step: ScriptStep,
+  { index, presence }: { index: number; presence: ScriptPresence | null },
+): string | null {
+  const runs = `Step ${String(index + 1)} runs ./${step.path}`;
+  switch (presence) {
+    case "file":
+      return null;
+    case "link":
+      return `${runs}, a symbolic link; a run: step runs a regular file.`;
+    case "other":
+      return `${runs}, which is not a regular file.`;
+    case "missing":
+    case null:
+      break;
+  }
+  return `${runs}, which does not exist.`;
 }
 
 export interface BaseSources {
@@ -76,6 +126,7 @@ export class FlowResolutionDomainService {
     repoPath,
     files,
     skills,
+    scripts,
     namespace,
   }: FolderSources): Flow[] {
     const known = new Set(skills);
@@ -91,7 +142,7 @@ export class FlowResolutionDomainService {
         problem:
           file.problem ??
           this.nameProblem(file) ??
-          this.problemOf(file.definition, { known, level }),
+          this.problemOf(file.definition, { known, scripts, level }),
         draft: false,
       }))
       .toSorted((a, b) => a.ref.name.localeCompare(b.ref.name, "en"));
@@ -103,11 +154,13 @@ export class FlowResolutionDomainService {
       ...place,
       files: base.files.filter((file) => !drafts.has(file.name)),
       skills: base.skills,
+      scripts: base.scripts,
     });
     const local = this.inFolder({
       ...place,
       files: workingTree.files.filter((file) => drafts.has(file.name)),
       skills: [...base.skills, ...workingTree.skills],
+      scripts: workingTree.scripts,
     }).map((flow) => ({ ...flow, draft: true }));
     return [...merged, ...local].toSorted((a, b) =>
       a.ref.name.localeCompare(b.ref.name, "en"),
@@ -118,7 +171,7 @@ export class FlowResolutionDomainService {
     if (step.kind === "unknown") {
       return `Step ${index + 1} has an unknown type, "${step.type}".`;
     }
-    if (skills.has(step.skill)) {
+    if (step.kind === "script" || skills.has(step.skill)) {
       return null;
     }
     return level === "organisation"
@@ -171,7 +224,7 @@ export class FlowResolutionDomainService {
 
   private problemOf(
     definition: FlowDefinition | null,
-    { known, level }: { known: ReadonlySet<string>; level: FlowLevel },
+    { known, scripts, level }: KnownSources,
   ): FlowProblem | null {
     if (definition === null) {
       return FlowProblemVO.ofReason(NOT_READ);
@@ -180,20 +233,34 @@ export class FlowResolutionDomainService {
       return FlowProblemVO.ofReason(NO_STEP);
     }
     for (const [index, step] of definition.steps.entries()) {
-      const problem = this.stepProblem({ step, index, skills: known, level });
+      const problem =
+        step.kind === "script"
+          ? this.scriptProblem(step, { index, scripts })
+          : this.stepProblem({ step, index, skills: known, level });
       if (problem !== null) {
-        return FlowProblemVO.ofStep(problem, index);
+        return typeof problem === "string"
+          ? FlowProblemVO.ofStep(problem, index)
+          : problem;
       }
     }
     const clash = this.ids.clash(
-      definition.steps.map((step) =>
-        step.kind === "skill"
-          ? { id: step.id, skill: step.skill }
-          : { id: null, skill: step.type },
-      ),
+      definition.steps.map((step) => this.ids.sourceOf(step)),
     );
     return clash === null
       ? null
       : FlowProblemVO.ofStep(this.ids.clashReason(clash), clash.step);
+  }
+
+  private scriptProblem(
+    step: ScriptStep,
+    { index, scripts }: { index: number; scripts: ScriptPresences },
+  ): FlowProblem | null {
+    const reason = scriptReason(step, {
+      index,
+      presence: scripts.get(step.path) ?? null,
+    });
+    return reason === null
+      ? null
+      : { ...FlowProblemVO.ofStep(reason, index), place: step.place };
   }
 }

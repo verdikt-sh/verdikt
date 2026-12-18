@@ -10,21 +10,29 @@ import {
 import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
 import { NextStepCommandHandler } from "@repo/core/modules/flow/commands/next-step/next-step.command-handler";
 import { OpenFlowCommandHandler } from "@repo/core/modules/flow/commands/open-flow/open-flow.command-handler";
+import { TrustFlowScriptsCommandHandler } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command-handler";
 import { FlowRunRepository } from "@repo/core/modules/flow/database/flow-run/flow-run.repository";
 import { FLOW_RUN_REPOSITORY } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FLOW_DB } from "@repo/core/modules/flow/database/flow.tables";
+import { AskedScriptsDomainService } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { GetFlowRunStepQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.query-handler";
 import { GetFlowRunQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query-handler";
 import { GetFlowQueryHandler } from "@repo/core/modules/flow/queries/get-flow/get-flow.query-handler";
 import { ListFlowGroupsQueryHandler } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query-handler";
 import { ListFlowsQueryHandler } from "@repo/core/modules/flow/queries/list-flows/list-flows.query-handler";
+import { PrepareFlowQueryHandler } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query-handler";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import { FlowFolderWatchService } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
+import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
+import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
+import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import { StepAdvanceService } from "@repo/core/modules/flow/services/step-advance/step-advance.service";
 import { StepWorkService } from "@repo/core/modules/flow/services/step-work/step-work.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -32,6 +40,7 @@ import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
+import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
 
 @Module({
   imports: [
@@ -40,6 +49,7 @@ import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
     CoreSessionModule,
     CoreOrganisationPluginModule,
     CoreOpenInModule,
+    CoreTrustModule,
   ],
   providers: [
     CoreDatabaseModule.provideTables(FLOW_DB),
@@ -58,7 +68,12 @@ import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
     StepIdDomainService,
     FlowResolutionDomainService,
     FlowExpansionDomainService,
+    AskedScriptsDomainService,
     FlowService,
+    FlowRunNoticeService,
+    FlowScriptReadService,
+    FlowScriptStepService,
+    FlowStartCheckService,
     FlowRunRecoveryService,
     FlowFolderWatchService,
     FlowFolderReadService,
@@ -67,10 +82,13 @@ import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
     StepWorkService,
     ListFlowsQueryHandler,
     GetFlowRunQueryHandler,
+    GetFlowRunStepQueryHandler,
     NextStepCommandHandler,
     OpenFlowCommandHandler,
     ListFlowGroupsQueryHandler,
     GetFlowQueryHandler,
+    PrepareFlowQueryHandler,
+    TrustFlowScriptsCommandHandler,
   ],
   exports: [FlowService],
 })

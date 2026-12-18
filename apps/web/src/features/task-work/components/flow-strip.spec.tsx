@@ -1,4 +1,4 @@
-import type { FlowRun } from "@repo/sdk";
+import type { FlowRun, FlowRunStepRead, StepTarget } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -23,41 +23,60 @@ const host = vi.hoisted(() => ({
   next: vi.fn<
     (input: { sessionId: string; fromStep: number }) => Promise<FlowRun>
   >(),
+  runStep:
+    vi.fn<
+      (input: { runId: string; seq: number }) => Promise<FlowRunStepRead>
+    >(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
-  return fakeHost({ flow: { run: host.run, next: host.next } });
+  return fakeHost({
+    flow: { run: host.run, next: host.next, runStep: host.runStep },
+  });
 });
 
 interface RunAt {
   stepIndex: number;
   transition?: "goes-on" | "waits";
-  nextSessionId?: string | null;
+  next?: StepTarget | null;
 }
 
 function runAt({
   stepIndex,
   transition = "waits",
-  nextSessionId = null,
+  next = null,
 }: RunAt): FlowRun {
   return {
     runId: "run-1",
     status: "running",
     flowName: "ship",
     steps: [
-      { skill: "research", args: null, prompt: "/research", transition },
       {
+        kind: "skill",
+        skill: "research",
+        args: null,
+        prompt: "/research",
+        transition,
+      },
+      {
+        kind: "skill",
         skill: "implement",
         args: null,
         prompt: "/implement",
         transition: "waits",
       },
-      { skill: "review", args: null, prompt: "/review", transition: "waits" },
+      {
+        kind: "skill",
+        skill: "review",
+        args: null,
+        prompt: "/review",
+        transition: "waits",
+      },
     ],
     stepIndex,
     done: stepIndex === 2,
-    nextSessionId,
+    next,
   };
 }
 
@@ -65,12 +84,15 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   host.run.mockReset();
   host.next.mockReset();
+  host.runStep.mockReset();
   return () => {
     vi.unstubAllGlobals();
   };
 });
 
-function renderStrip() {
+function renderStrip(
+  target: StepTarget = { kind: "session", sessionId: SESSION_ID },
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -79,14 +101,18 @@ function renderStrip() {
       component: () => (
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
-            <FlowStrip taskId={TASK_ID} sessionId={SESSION_ID} offersNextStep />
+            <FlowStrip taskId={TASK_ID} target={target} offersNextStep />
           </TooltipProvider>
           <ToasterMount />
         </QueryClientProvider>
       ),
     }),
     history: createMemoryHistory({
-      initialEntries: [`/tasks/${TASK_ID}/sessions/${SESSION_ID}`],
+      initialEntries: [
+        target.kind === "session"
+          ? `/tasks/${TASK_ID}/sessions/${target.sessionId}`
+          : `/tasks/${TASK_ID}/runs/${target.runId}/steps/${String(target.seq)}`,
+      ],
     }),
   });
   render(<RouterProvider router={router} />);
@@ -133,7 +159,11 @@ it("says a step goes on by itself, and still offers Next step", async () => {
 it("starts the next step with Next step and follows it to the session of that step", async () => {
   host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
   host.next.mockResolvedValue(
-    runAt({ stepIndex: 0, transition: "waits", nextSessionId: NEXT_ID }),
+    runAt({
+      stepIndex: 0,
+      transition: "waits",
+      next: { kind: "session", sessionId: NEXT_ID },
+    }),
   );
   const { router } = renderStrip();
 
@@ -158,7 +188,11 @@ it("follows a step that goes on by itself to the session of the next step", asyn
   await screen.findByRole("button", { name: "Next step: /implement" });
 
   host.run.mockResolvedValue(
-    runAt({ stepIndex: 0, transition: "goes-on", nextSessionId: NEXT_ID }),
+    runAt({
+      stepIndex: 0,
+      transition: "goes-on",
+      next: { kind: "session", sessionId: NEXT_ID },
+    }),
   );
   await queryClient.invalidateQueries();
 
@@ -171,7 +205,11 @@ it("follows a step that goes on by itself to the session of the next step", asyn
 
 it("shows the session of a step already ended with a link to the next step's session, and stays on it", async () => {
   host.run.mockResolvedValue(
-    runAt({ stepIndex: 0, transition: "waits", nextSessionId: NEXT_ID }),
+    runAt({
+      stepIndex: 0,
+      transition: "waits",
+      next: { kind: "session", sessionId: NEXT_ID },
+    }),
   );
   const { router } = renderStrip();
 
@@ -217,13 +255,14 @@ it("says the next step could not start when the host refuses it", async () => {
   );
 });
 
-function argsRun(nextSessionId: string | null = null): FlowRun {
+function argsRun(): FlowRun {
   return {
     runId: "run-1",
     status: "running",
     flowName: "rpi-flow",
     steps: [
       {
+        kind: "skill",
         skill: "rpi",
         args: "create-research-questions flow: design-discussion. $ARGUMENTS",
         prompt:
@@ -231,6 +270,7 @@ function argsRun(nextSessionId: string | null = null): FlowRun {
         transition: "goes-on",
       },
       {
+        kind: "skill",
         skill: "rpi",
         args: "create-research-questions flow: design-discussion. $ARGUMENTS",
         prompt:
@@ -238,6 +278,7 @@ function argsRun(nextSessionId: string | null = null): FlowRun {
         transition: "goes-on",
       },
       {
+        kind: "skill",
         skill: "rpi",
         args: "create-research",
         prompt: "/rpi create-research",
@@ -246,7 +287,7 @@ function argsRun(nextSessionId: string | null = null): FlowRun {
     ],
     stepIndex: 1,
     done: false,
-    nextSessionId,
+    next: null,
   };
 }
 
@@ -282,9 +323,11 @@ it("shows $ARGUMENTS as an ellipsis in a short args", async () => {
   host.run.mockResolvedValue({
     ...run,
     stepIndex: 0,
-    nextSessionId: NEXT_ID,
+    next: { kind: "session", sessionId: NEXT_ID },
     steps: run.steps.map((step, index) =>
-      index === 1 ? { ...step, args: "scope $ARGUMENTS" } : step,
+      index === 1 && step.kind === "skill"
+        ? { ...step, args: "scope $ARGUMENTS" }
+        : step,
     ),
   });
   renderStrip();
@@ -292,4 +335,104 @@ it("shows $ARGUMENTS as an ellipsis in a short args", async () => {
   expect(
     await screen.findByRole("link", { name: "Open step 2: /rpi scope …" }),
   ).toBeInTheDocument();
+});
+
+function scriptRun(next: StepTarget | null): FlowRun {
+  return {
+    runId: "run-1",
+    status: "running",
+    flowName: "ship",
+    steps: [
+      {
+        kind: "skill",
+        skill: "implement",
+        args: null,
+        prompt: "/implement",
+        transition: "goes-on",
+      },
+      {
+        kind: "script",
+        id: "tests",
+        path: "scripts/check.sh",
+        transition: "goes-on",
+        outputs: {},
+      },
+      {
+        kind: "skill",
+        skill: "review",
+        args: null,
+        prompt: "/review",
+        transition: "waits",
+      },
+    ],
+    stepIndex: 1,
+    done: false,
+    next,
+  };
+}
+
+it("keeps the place of the step and how it goes on, with no button and no Done, when a script step failed the run", async () => {
+  host.runStep.mockResolvedValue({
+    run: { ...scriptRun(null), status: "failed", done: true },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const strip = await screen.findByRole("region", { name: "Flow" });
+  await expect.poll(() => strip.textContent).toContain("Step 2 of 3");
+  expect(strip).toHaveTextContent("Goes on by itself");
+  expect(strip).not.toHaveTextContent("Done");
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+});
+
+it("shows a script step through its run, with a Log badge that says how it runs, and no Next step", async () => {
+  host.runStep.mockResolvedValue({
+    run: scriptRun(null),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const strip = await screen.findByRole("region", { name: "Flow" });
+  expect(host.runStep).toHaveBeenCalledWith({ runId: "run-1", seq: 1 });
+  expect(host.run).not.toHaveBeenCalled();
+  expect(strip).toHaveTextContent("Step 2 of 3");
+  expect(strip).toHaveTextContent("Goes on by itself");
+  expect(
+    screen.queryByRole("button", { name: /Next step/u }),
+  ).not.toBeInTheDocument();
+  const badge = screen.getByText("Log");
+  act(() => {
+    badge.focus();
+  });
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(
+    "Runs as you, with the network. Trust is its permission.",
+  );
+});
+
+it("names a script step by its path, and follows the run to a script step that started", async () => {
+  host.run.mockResolvedValue({
+    ...scriptRun(null),
+    stepIndex: 0,
+  });
+  const { queryClient, router } = renderStrip();
+  expect(
+    await screen.findByRole("button", {
+      name: "Next step: ./scripts/check.sh",
+    }),
+  ).toBeInTheDocument();
+
+  host.run.mockResolvedValue({
+    ...scriptRun({ kind: "step", runId: "run-1", seq: 1 }),
+    stepIndex: 0,
+  });
+  await queryClient.invalidateQueries();
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/runs/run-1/steps/1`,
+    );
+  });
 });

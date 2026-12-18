@@ -227,7 +227,7 @@ function SessionWork({
       </HeaderPortal>
       <FlowStrip
         taskId={taskId}
-        sessionId={sessionId}
+        target={{ kind: "session", sessionId }}
         offersNextStep={!worktreeMissing}
       />
       <WorkSwitch

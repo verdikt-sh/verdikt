@@ -99,6 +99,15 @@ it("starts nothing when no step start waits", async () => {
   expect(host.open).not.toHaveBeenCalled();
 });
 
+it("starts nothing for a run that changed with no session, and keeps following the runs", async () => {
+  host.changes = [{ sessionId: null, stepStartWaiting: false }, WAITING];
+
+  await renderFeed();
+
+  await settled();
+  expect(host.open).toHaveBeenCalledOnce();
+});
+
 it("starts a waiting step start once when it is told twice while its claude opens", async () => {
   host.open.mockReturnValue(new Promise(() => undefined));
   host.changes = [WAITING, WAITING];

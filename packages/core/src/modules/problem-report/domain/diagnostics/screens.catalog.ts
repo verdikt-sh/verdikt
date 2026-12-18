@@ -28,6 +28,7 @@ export const SCREENS: ReadonlySet<string> = new Set([
   "/tasks/$taskId",
   "/tasks/$taskId/",
   "/tasks/$taskId/new-session",
+  "/tasks/$taskId/runs/$runId/steps/$seq",
   "/tasks/$taskId/sessions/$sessionId",
   "/tasks/$taskId/work",
   "session",

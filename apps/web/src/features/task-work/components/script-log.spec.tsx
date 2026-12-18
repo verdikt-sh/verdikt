@@ -2,7 +2,10 @@ import type { ScriptLogLine, ScriptRun } from "@repo/sdk";
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { ScriptLog } from "~/features/task-work/components/script-log";
+import {
+  ScriptLog,
+  scriptRunLogSource,
+} from "~/features/task-work/components/script-log";
 
 function run(over: Partial<ScriptRun>): ScriptRun {
   return {
@@ -44,13 +47,15 @@ afterEach(() => {
 it("heads the log with the worktree, its port and the command, in grey, then what the script wrote", async () => {
   render(
     <ScriptLog
-      run={run({
-        lines: [
-          line(0, "Packages: +1284"),
-          errLine(1, "+ cp ../.env.local .env.local"),
-        ],
-        next: 2,
-      })}
+      source={scriptRunLogSource(
+        run({
+          lines: [
+            line(0, "Packages: +1284"),
+            errLine(1, "+ cp ../.env.local .env.local"),
+          ],
+          next: 2,
+        }),
+      )}
     />,
   );
 
@@ -74,7 +79,9 @@ it("starts at the command when inset under a step that already names the worktre
   render(
     <ScriptLog
       inset
-      run={run({ lines: [line(0, "Packages: +1284")], next: 1 })}
+      source={scriptRunLogSource(
+        run({ lines: [line(0, "Packages: +1284")], next: 1 }),
+      )}
     />,
   );
 
@@ -92,28 +99,30 @@ it("starts at the command when inset under a step that already names the worktre
 it("turns red, after a failure, the last lines the script wrote to stderr and how it ended", async () => {
   render(
     <ScriptLog
-      run={run({
-        state: {
-          status: "failed",
-          question: null,
-          end: {
-            failure: "exit",
-            exitCode: 1,
-            signal: null,
-            startedAt: "2026-11-15T10:00:00.000Z",
-            endedAt: "2026-11-15T10:00:09.200Z",
-            pathSeen: null,
+      source={scriptRunLogSource(
+        run({
+          state: {
+            status: "failed",
+            question: null,
+            end: {
+              failure: "exit",
+              exitCode: 1,
+              signal: null,
+              startedAt: "2026-11-15T10:00:00.000Z",
+              endedAt: "2026-11-15T10:00:09.200Z",
+              pathSeen: null,
+            },
           },
-        },
-        lines: [
-          errLine(0, "early warning"),
-          line(1, "Starting"),
-          errLine(2, "+ docker compose up -d"),
-          errLine(3, "Bind failed"),
-          errLine(4, "port is already allocated"),
-        ],
-        next: 5,
-      })}
+          lines: [
+            errLine(0, "early warning"),
+            line(1, "Starting"),
+            errLine(2, "+ docker compose up -d"),
+            errLine(3, "Bind failed"),
+            errLine(4, "port is already allocated"),
+          ],
+          next: 5,
+        }),
+      )}
     />,
   );
 
@@ -134,10 +143,40 @@ it("says earlier lines of the log were dropped, and mounts only the lines it sho
     line(15_000 + index, `line ${String(15_000 + index)}`),
   );
 
-  render(<ScriptLog run={run({ lines, dropped: 15_000, next: 20_000 })} />);
+  render(
+    <ScriptLog
+      source={scriptRunLogSource(run({ lines, dropped: 15_000, next: 20_000 }))}
+    />,
+  );
 
   const log = await screen.findByRole("log");
   expect(within(log).getAllByText(/^line /u).length).toBeLessThan(60);
   expect(log).toHaveTextContent("earlier lines of the log were dropped");
   expect(log).not.toHaveTextContent("line 19999");
+});
+
+it("reads a log from any source, with its own ending and no head when it has none", async () => {
+  render(
+    <ScriptLog
+      source={{
+        name: "./scripts/check.sh",
+        command: "./scripts/check.sh",
+        log: {
+          lines: [errLine(0, "1 test failed")],
+          dropped: 0,
+          next: 1,
+        },
+        head: null,
+        ending: { text: "Exited with code 1", tone: "error", details: [] },
+        running: false,
+      }}
+    />,
+  );
+
+  expect(
+    await screen.findByRole("log", { name: "./scripts/check.sh log" }),
+  ).toBeInTheDocument();
+  expect(rowOf("$ ./scripts/check.sh")).toHaveClass("text-muted-foreground");
+  expect(rowOf("1 test failed")).toHaveClass("text-destructive");
+  expect(rowOf("Exited with code 1")).toHaveClass("text-destructive");
 });

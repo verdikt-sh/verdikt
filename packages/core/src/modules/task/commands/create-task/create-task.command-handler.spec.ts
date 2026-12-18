@@ -108,6 +108,7 @@ describe("CreateTaskCommandHandler", () => {
         failure: null,
       },
       state: "on",
+      flowStep: null,
     });
     expect(bed.git.worktreesOf(ROOT)).toEqual([
       {

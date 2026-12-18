@@ -60,6 +60,14 @@ export class TrustService {
     private readonly clock: ClockService,
   ) {}
 
+  public fingerprintOf(content: string): string {
+    return this.fingerprints.of(content);
+  }
+
+  public diffBetween(before: string, after: string): ScriptDiff {
+    return this.diffs.between(before, after);
+  }
+
   public async check(input: TrustInput): Promise<TrustAnswer> {
     const fingerprint = this.fingerprints.of(input.content);
     const known = await this.versions.findByRoot(input.root);

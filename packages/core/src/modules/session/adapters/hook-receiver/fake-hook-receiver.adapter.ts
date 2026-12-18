@@ -1,8 +1,10 @@
-import type {
-  FrictionArrival,
-  FrictionVerdict,
-  HookHandlers,
-  HookReceiverPort,
+import {
+  type FrictionArrival,
+  type FrictionVerdict,
+  type HookHandlers,
+  type HookReceiverPort,
+  type OnOutputArrival,
+  type OutputVerdict,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 
 const FAKE_URL = "http://127.0.0.1:1";
@@ -13,8 +15,16 @@ export interface FakeHookDelivery {
   body: unknown;
 }
 
+interface FakeOutputArrival {
+  token: string;
+  text: string;
+}
+
+type FakeOutputAnswer = OutputVerdict | "session token" | "unknown token";
+
 export class FakeHookReceiverAdapter implements HookReceiverPort {
   private readonly numbers = new Map<string, number>();
+  private readonly channels = new Map<string, OnOutputArrival>();
   private handlers: HookHandlers | null = null;
 
   public listens = 0;
@@ -28,11 +38,18 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
   }
 
   public admit(token: string): void {
+    this.channels.delete(token);
     this.numbers.set(token, 0);
+  }
+
+  public admitChannel(token: string, onArrival: OnOutputArrival): void {
+    this.numbers.delete(token);
+    this.channels.set(token, onArrival);
   }
 
   public revoke(token: string): void {
     this.numbers.delete(token);
+    this.channels.delete(token);
   }
 
   public close(): Promise<void> {
@@ -41,7 +58,7 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
   }
 
   public admitted(): string[] {
-    return [...this.numbers.keys()];
+    return [...this.numbers.keys(), ...this.channels.keys()];
   }
 
   public deliver({ token, event, body }: FakeHookDelivery): boolean {
@@ -69,5 +86,13 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
       return null;
     }
     return this.handlers.onDiagnostics(token);
+  }
+
+  public deliverOutput({ token, text }: FakeOutputArrival): FakeOutputAnswer {
+    const onArrival = this.channels.get(token) ?? null;
+    if (onArrival === null || this.handlers === null) {
+      return this.numbers.has(token) ? "session token" : "unknown token";
+    }
+    return onArrival(text);
   }
 }

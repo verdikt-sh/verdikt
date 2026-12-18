@@ -94,6 +94,17 @@ export class ProcessLaunchService {
     return true;
   }
 
+  public startTimeout(
+    record: ProcessRecord,
+    { timeoutMs, onTimeout }: { timeoutMs: number; onTimeout: () => void },
+  ): void {
+    record.timeout = setTimeout(() => {
+      record.timedOut = true;
+      onTimeout();
+    }, timeoutMs);
+    record.timeout.unref();
+  }
+
   public stopTimeout(record: ProcessRecord): void {
     if (record.timeout !== null) {
       clearTimeout(record.timeout);

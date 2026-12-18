@@ -1,10 +1,19 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
+import { SCRIPT_MAX_BYTES } from "@repo/core/libs/fs/script-file";
 import {
   FAKE_HOME,
   FakeFlowDiskAdapter,
+  type FakeScriptEntry,
   type FlowTextInput,
 } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import type { FlowDiskPort } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
@@ -19,6 +28,10 @@ interface Disk {
   write: (
     flowsFolder: string,
     files: readonly FlowTextInput[],
+  ) => Promise<void>;
+  writeScript: (
+    place: string,
+    entries: Readonly<Record<string, FakeScriptEntry>>,
   ) => Promise<void>;
   close: () => Promise<void>;
 }
@@ -35,6 +48,19 @@ async function realDisk(): Promise<Disk> {
         await writeFile(join(flowsFolder, `${name}${extension}`), text);
       }
     },
+    writeScript: async (place, entries) => {
+      for (const [path, entry] of Object.entries(entries)) {
+        const at = join(place, path);
+        await mkdir(dirname(at), { recursive: true });
+        if (typeof entry === "string") {
+          await writeFile(at, entry);
+        } else if ("link" in entry) {
+          await symlink(entry.link, at);
+        } else {
+          await mkdir(at, { recursive: true });
+        }
+      }
+    },
     close: () => rm(root, { recursive: true, force: true }),
   };
 }
@@ -47,6 +73,10 @@ function fakeDisk(): Promise<Disk> {
     home: FAKE_HOME,
     write: (flowsFolder, files) => {
       port.put(flowsFolder, files);
+      return Promise.resolve();
+    },
+    writeScript: (place, entries) => {
+      port.putScripts(place, entries);
       return Promise.resolve();
     },
     close: () => Promise.resolve(),
@@ -83,6 +113,10 @@ const TYPO = [
   "  - skill: implement",
   "",
 ].join("\n");
+
+function afterPlan(lines: readonly string[]): string {
+  return ["steps:", "  - skill: plan", ...lines, ""].join("\n");
+}
 
 describe.each([
   ["FsFlowDiskAdapter", realDisk],
@@ -122,6 +156,7 @@ describe.each([
           model: "opus",
           effort: null,
           permissions: "auto",
+          requires: [],
           steps: [
             {
               kind: "skill",
@@ -504,6 +539,7 @@ describe.each([
           model: null,
           effort: null,
           permissions: null,
+          requires: [],
           steps: [],
         },
       },
@@ -519,6 +555,196 @@ describe.each([
       onDisk,
     );
     expect(disk.port.parsed({ file: "notes.md", text: "" })).toBeNull();
+  });
+
+  it("reads a run: step, its path normalised, its timeout, and its place the run: line, and the commands the flow requires", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "check",
+        text: [
+          "requires: [jq, gh]",
+          "steps:",
+          "  - skill: plan",
+          "  - run: ./scripts/./check.sh",
+          "    id: gate",
+          "    timeout: 90s",
+          "  - run: ./scripts/lint.sh",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const [file] = await disk.port.files(flows);
+    const steps = file?.definition?.steps ?? [];
+
+    expect(file?.problem).toBeNull();
+    expect(file?.definition?.requires).toEqual(["jq", "gh"]);
+    expect(steps.slice(1)).toEqual([
+      {
+        kind: "script",
+        id: "gate",
+        path: "scripts/check.sh",
+        timeoutMs: 90_000,
+        place: expect.objectContaining({ line: 4 }),
+      },
+      {
+        kind: "script",
+        id: null,
+        path: "scripts/lint.sh",
+        timeoutMs: 600_000,
+        place: expect.objectContaining({ line: 7 }),
+      },
+    ]);
+  });
+
+  it("reports a requires: on a step, or a command of requires: that is empty, at its line", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "on-step",
+        text: afterPlan(["  - run: ./check.sh", "    requires: [jq]"]),
+      },
+      {
+        name: "empty",
+        text: [
+          "requires:",
+          "  - jq",
+          "  - ' '",
+          "steps:",
+          "  - skill: plan",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+
+    expect(
+      files.map(({ name, problem }) => [
+        name,
+        problem?.reason,
+        problem?.place?.line,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["on-step", "Unknown key `requires`.", 4],
+        [
+          "empty",
+          "The flow is not valid at requires.1: a command of requires: is not empty.",
+          3,
+        ],
+      ]),
+    );
+  });
+
+  it("reports a run: path absolute, climbing out, without ./, a then: or a bad timeout, at the run: line", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      { name: "absolute", text: afterPlan(["  - run: /bin/check"]) },
+      { name: "out", text: afterPlan(["  - run: ./../check.sh"]) },
+      { name: "bare", text: afterPlan(["  - run: check.sh"]) },
+      {
+        name: "then",
+        text: afterPlan(["  - run: ./check.sh", "    then: waits"]),
+      },
+      {
+        name: "slow",
+        text: afterPlan(["  - run: ./check.sh", "    timeout: 25h"]),
+      },
+      {
+        name: "spelt",
+        text: afterPlan(["  - run: ./check.sh", "    timeout: 10 minutes"]),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+
+    expect(
+      files.map(({ name, problem }) => [
+        name,
+        problem?.reason,
+        problem?.place?.line,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "absolute",
+          "The flow is not valid at steps.1.run: a run: path is relative to the flow's folder, not absolute.",
+          3,
+        ],
+        [
+          "out",
+          "The flow is not valid at steps.1.run: a run: path stays inside the flow's folder, with no .. in it.",
+          3,
+        ],
+        [
+          "bare",
+          "The flow is not valid at steps.1.run: a run: path starts with ./.",
+          3,
+        ],
+        [
+          "then",
+          "The flow is not valid at steps.1.run: a run: step goes on by itself and has no then:.",
+          3,
+        ],
+        [
+          "slow",
+          "The flow is not valid at steps.1.run: a timeout is 90s, 10m or 2h, from 1s to 24h.",
+          3,
+        ],
+        [
+          "spelt",
+          "The flow is not valid at steps.1.run: a timeout is 90s, 10m or 2h, from 1s to 24h.",
+          3,
+        ],
+      ]),
+    );
+  });
+
+  it("tells a script file from a link, a missing path or a folder, without following a link", async () => {
+    const place = join(disk.root, "repo");
+    await disk.writeScript(place, {
+      "scripts/check.sh": "echo ok",
+      "scripts/linked.sh": { link: "check.sh" },
+      "scripts/folder": { folder: true },
+    });
+
+    const kinds = await Promise.all(
+      [
+        "scripts/check.sh",
+        "scripts/linked.sh",
+        "scripts/none.sh",
+        "scripts/folder",
+      ].map(async (path) => (await disk.port.scriptAt({ place, path })).kind),
+    );
+
+    expect(kinds).toEqual(["file", "link", "missing", "other"]);
+  });
+
+  it("reads a script's bytes, and refuses a link or a script over its size", async () => {
+    const place = join(disk.root, "repo");
+    await disk.writeScript(place, {
+      "check.sh": "echo ok",
+      "linked.sh": { link: "check.sh" },
+      "big.sh": "x".repeat(SCRIPT_MAX_BYTES + 1),
+    });
+
+    const read = await disk.port.readScript({ place, path: "check.sh" });
+
+    expect(read.kind).toBe("file");
+    expect(
+      read.kind === "file" ? new TextDecoder().decode(read.bytes) : null,
+    ).toBe("echo ok");
+    await expect(
+      disk.port.readScript({ place, path: "linked.sh" }),
+    ).resolves.toEqual({ kind: "link" });
+    await expect(
+      disk.port.readScript({ place, path: "big.sh" }),
+    ).resolves.toEqual({ kind: "too-big" });
+    await expect(
+      disk.port.readScript({ place, path: "none.sh" }),
+    ).resolves.toEqual({ kind: "missing" });
   });
 });
 
@@ -550,6 +776,21 @@ describe("FsFlowDiskAdapter on a real disk", () => {
       "ship.yaml",
     ]);
     expect(logger.entries).toEqual([]);
+  });
+
+  it("refuses a script reached through a linked folder of the source", async () => {
+    const place = join(root, "repo");
+    await mkdir(join(root, "elsewhere"), { recursive: true });
+    await mkdir(place, { recursive: true });
+    await writeFile(join(root, "elsewhere", "check.sh"), "echo away\n");
+    await symlink(join(root, "elsewhere"), join(place, "scripts"));
+
+    await expect(
+      port.scriptAt({ place, path: "scripts/check.sh" }),
+    ).resolves.toEqual({ kind: "link" });
+    await expect(
+      port.readScript({ place, path: "scripts/check.sh" }),
+    ).resolves.toEqual({ kind: "link" });
   });
 
   it("skips a .yaml it cannot read, and says so", async () => {

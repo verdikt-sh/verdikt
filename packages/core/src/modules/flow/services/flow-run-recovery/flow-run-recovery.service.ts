@@ -33,10 +33,10 @@ export class FlowRunRecoveryService {
     }
   }
 
-  public async recovered(runId: string): Promise<string | null> {
+  public async recovered(runId: string): Promise<string[]> {
     const run = await this.stored(runId);
     if (run === null) {
-      return null;
+      return [];
     }
     try {
       await this.repaired(run);
@@ -53,7 +53,7 @@ export class FlowRunRecoveryService {
         runId: run.id,
         err: error,
       });
-      return null;
+      return [];
     }
   }
 
@@ -74,6 +74,7 @@ export class FlowRunRecoveryService {
     if (
       current !== null &&
       current.seq > 0 &&
+      run.snapshotStep(current.seq)?.kind === "skill" &&
       (current.sessionId === null ||
         (await this.sessions.titleOf(current.sessionId)) === null)
     ) {
@@ -83,17 +84,20 @@ export class FlowRunRecoveryService {
     }
   }
 
-  private async interrupted(run: FlowRunAggregate): Promise<string | null> {
-    const sessionId = run.currentStep()?.sessionId ?? null;
+  private async interrupted(run: FlowRunAggregate): Promise<string[]> {
+    const current = run.currentStep();
+    const sessionId = current?.sessionId ?? null;
+    const orphan =
+      current !== null && run.snapshotStep(current.seq)?.kind === "script";
     if (
-      sessionId === null ||
+      (sessionId === null && !orphan) ||
       run.status !== "running" ||
-      this.sessions.isLive(sessionId) ||
+      (sessionId !== null && this.sessions.isLive(sessionId)) ||
       !run.interrupt(this.clock.now())
     ) {
-      return null;
+      return [];
     }
     await this.runs.save(run);
-    return sessionId;
+    return sessionId === null ? run.sessionIds() : [sessionId];
   }
 }

@@ -1,11 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import { CommandHandler, EventBus, type ICommandHandler } from "@nestjs/cqrs";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
-import { SessionTurnedOnEvent } from "@repo/core/modules/session/domain/session/session-turned-on.event";
 import {
-  SessionService,
-  type SessionView,
-} from "@repo/core/modules/session/session.service";
+  type FlowStart,
+  FlowService,
+} from "@repo/core/modules/flow/flow.service";
+import { SessionTurnedOnEvent } from "@repo/core/modules/session/domain/session/session-turned-on.event";
+import { SessionService } from "@repo/core/modules/session/session.service";
 import { AddSessionCommand } from "@repo/core/modules/task/commands/add-session/add-session.command";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
@@ -19,7 +19,7 @@ export class AddSessionCommandHandler implements ICommandHandler<AddSessionComma
     private readonly events: EventBus,
   ) {}
 
-  public async execute({ props }: AddSessionCommand): Promise<SessionView> {
+  public async execute({ props }: AddSessionCommand): Promise<FlowStart> {
     const place = await this.worktrees.placeOf(props.taskId);
     const launch =
       place === null
@@ -29,11 +29,11 @@ export class AddSessionCommandHandler implements ICommandHandler<AddSessionComma
             prompt: props.prompt,
             choices: props,
           });
-    const session =
+    const started =
       launch === null
-        ? await this.sessions.create(props)
+        ? { session: await this.sessions.create(props), flowStep: null }
         : await this.flows.createSession(props, launch);
     this.events.publish(new SessionTurnedOnEvent(props.taskId));
-    return session;
+    return started;
   }
 }

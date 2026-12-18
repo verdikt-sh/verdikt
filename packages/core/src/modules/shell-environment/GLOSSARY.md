@@ -25,3 +25,7 @@ _Avoid_: default shell, user shell
 **Read attempt**:
 One read of the login shell's variables, kept with its reason when it fails.
 _Avoid_: probe, try, fetch
+
+**Missing command**:
+A command name for which no executable regular file sits in any folder of a `PATH`, the agent environment's by default.
+_Avoid_: absent binary, unknown command

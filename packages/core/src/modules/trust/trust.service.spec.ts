@@ -40,6 +40,17 @@ describe("TrustService", () => {
     });
   }
 
+  it("gives the fingerprint the trust keeps, and the diff between two contents", () => {
+    const fingerprint = trust.fingerprintOf(LAUNCH);
+
+    expect(fingerprint).toMatch(/^[0-9a-f]{64}$/u);
+    expect(trust.fingerprintOf(`${LAUNCH}pnpm test\n`)).not.toBe(fingerprint);
+    expect(trust.diffBetween(LAUNCH, `${LAUNCH}pnpm test\n`)).toMatchObject({
+      added: 1,
+      removed: 0,
+    });
+  });
+
   it("asks the first time a repo has a script, with the whole script", async () => {
     const answer = await trust.check({
       root: ROOT,

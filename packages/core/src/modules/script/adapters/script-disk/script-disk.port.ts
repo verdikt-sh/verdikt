@@ -1,7 +1,5 @@
 export const SCRIPT_DISK_PORT = Symbol("SCRIPT_DISK_PORT");
 
-export const SCRIPT_MAX_BYTES = 256 * 1024;
-
 export type ScriptUnreadableReason =
   | "not-a-file"
   | "too-big"

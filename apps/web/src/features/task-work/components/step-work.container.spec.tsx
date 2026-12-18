@@ -1,0 +1,283 @@
+import type { FlowRun, StepScriptRun, Task, TaskList } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import {
+  HeaderSlot,
+  HeaderSlotProvider,
+} from "~/components/app-shell/header-slot";
+import { TooltipProvider } from "~/components/ui/tooltip";
+import { StepWorkContainer } from "~/features/task-work/step-work.container";
+import { taskListQuery } from "~/lib/host-queries";
+
+const host = vi.hoisted(() => ({
+  runStep: vi.fn<(input: unknown) => Promise<unknown>>(),
+  step: vi.fn<(input: unknown) => Promise<unknown>>(),
+  watchStep: vi.fn<(input: unknown) => Promise<AsyncIterable<unknown>>>(),
+}));
+
+vi.mock("~/lib/host", async () => {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  const client = {
+    flow: { runStep: (input: unknown) => host.runStep(input) },
+    script: {
+      step: (input: unknown) => host.step(input),
+      watchStep: (input: unknown) => host.watchStep(input),
+    },
+    openIn: {
+      list: () => Promise.resolve({ items: [], detected: true }),
+    },
+  };
+  return fakeHost(client as never);
+});
+
+const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
+const RUN_ID = "0190a4c0-0000-7000-8000-00000000f10e";
+
+const RUN = {
+  runId: RUN_ID,
+  status: "failed",
+  flowName: "ship",
+  steps: [
+    {
+      kind: "skill",
+      skill: "implement",
+      args: null,
+      prompt: "/implement",
+      transition: "goes-on",
+    },
+    {
+      kind: "script",
+      id: "tests",
+      path: "scripts/check.sh",
+      transition: "goes-on",
+      outputs: {},
+    },
+    {
+      kind: "skill",
+      skill: "fix",
+      args: null,
+      prompt: "/fix",
+      transition: "waits",
+    },
+  ],
+  stepIndex: 1,
+  done: false,
+  next: null,
+} satisfies FlowRun;
+
+function task(): Task {
+  return {
+    id: TASK_ID,
+    title: "Add rate limiting to the public API",
+    orgId: null,
+    pinned: false,
+    pickedUp: null,
+    sessions: [],
+    repoName: "platform",
+    branch: "ada/rate-limiting",
+    worktree: {
+      status: "ready",
+      path: "/Users/me/Verdikt/worktrees/platform/rate-limiting",
+      failure: null,
+    },
+    state: "on",
+  };
+}
+
+function stepRun(over: Partial<StepScriptRun>): StepScriptRun {
+  return {
+    id: `${RUN_ID}/1/1`,
+    runId: RUN_ID,
+    seq: 1,
+    round: 0,
+    script: "scripts/check.sh",
+    status: "failed",
+    ending: "code",
+    exitCode: 1,
+    signal: null,
+    pathSeen: null,
+    missingCommand: null,
+    log: {
+      lines: [{ n: 0, stream: "err", text: "Tests  1 failed | 211 passed" }],
+      dropped: 0,
+      next: 1,
+    },
+    diff: null,
+    startedAt: "2026-12-18T10:00:00.000Z",
+    endedAt: "2026-12-18T10:00:48.000Z",
+    worktree: "~/Verdikt/worktrees/platform/rate-limiting",
+    port: 4312,
+    ...over,
+  };
+}
+
+async function* noChange() {
+  yield* await Promise.resolve([]);
+}
+
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  for (const call of Object.values(host)) call.mockReset();
+  host.runStep.mockResolvedValue({ run: RUN, seq: 1, taskId: TASK_ID });
+  host.watchStep.mockResolvedValue(noChange());
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function openStep(list: TaskList) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  queryClient.setQueryData(taskListQuery().queryKey, list);
+  const rootRoute = createRootRoute({
+    component: () => (
+      <TooltipProvider>
+        <HeaderSlotProvider>
+          <header>
+            <HeaderSlot name="title" />
+          </header>
+          <Outlet />
+        </HeaderSlotProvider>
+      </TooltipProvider>
+    ),
+  });
+  const app = createRoute({
+    getParentRoute: () => rootRoute,
+    id: "_app",
+    component: () => <Outlet />,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([
+      app.addChildren([
+        createRoute({
+          getParentRoute: () => app,
+          path: "/tasks/$taskId/runs/$runId/steps/$seq",
+          component: StepWorkContainer,
+        }),
+      ]),
+    ]),
+    history: createMemoryHistory({
+      initialEntries: [`/tasks/${TASK_ID}/runs/${RUN_ID}/steps/1`],
+    }),
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+it("reads a script step that failed: its title and round, its log with how it ended, and a bar with nothing to answer", async () => {
+  host.step.mockResolvedValue(stepRun({}));
+  openStep({ tasks: [task()] });
+
+  const log = await screen.findByRole("log", {
+    name: "./scripts/check.sh log",
+  });
+  expect(screen.getByRole("banner")).toHaveTextContent("tests · run 1");
+  expect(screen.getByRole("img", { name: "Failed" })).toBeInTheDocument();
+  expect(log).toHaveTextContent(
+    "~/Verdikt/worktrees/platform/rate-limiting · VERDIKT_PORT=4312",
+  );
+  expect(screen.getByText("$ ./scripts/check.sh")).toBeInTheDocument();
+  expect(screen.getByText("Exited with code 1")).toHaveClass(
+    "text-destructive",
+  );
+  expect(
+    screen.getByText(
+      "Read-only log. This step runs a command; there is nothing to answer.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByText("exit 1 · 48 s")).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Flow" })).toHaveTextContent(
+    "Step 2 of 3",
+  );
+  expect(host.step).toHaveBeenCalledWith({ runId: RUN_ID, seq: 1 });
+});
+
+it("shows what changed in a script that changed after the run started, and says it did not run", async () => {
+  host.step.mockResolvedValue(
+    stepRun({
+      ending: "changed",
+      exitCode: null,
+      log: { lines: [], dropped: 0, next: 0 },
+      diff: {
+        added: 1,
+        removed: 1,
+        lines: [
+          { change: "removed", before: 3, after: null, text: "pnpm test" },
+          { change: "added", before: null, after: 3, text: "true" },
+        ],
+      },
+    }),
+  );
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText(
+      "./scripts/check.sh changed after the run started; it did not run.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByText("pnpm test")).toBeInTheDocument();
+  expect(screen.queryByRole("log")).not.toBeInTheDocument();
+  expect(screen.getByText("changed · 48 s")).toBeInTheDocument();
+});
+
+it("says a step that is still running is running, and follows its log", async () => {
+  host.step.mockResolvedValue(
+    stepRun({
+      status: "running",
+      ending: null,
+      exitCode: null,
+      endedAt: null,
+      startedAt: new Date().toISOString(),
+    }),
+  );
+  openStep({ tasks: [task()] });
+
+  expect(await screen.findByText(/^running · \d+ s$/u)).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Working" })).toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(host.watchStep).toHaveBeenCalledWith(
+      expect.objectContaining({ runId: RUN_ID, seq: 1, after: 1 }),
+    );
+  });
+});
+
+it("says the step could not be loaded when the host fails to read it, rather than that nothing is there", async () => {
+  host.runStep.mockRejectedValue(new Error("the host is gone"));
+  host.step.mockResolvedValue(stepRun({}));
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText("This step could not be loaded."),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText("There is nothing at this address."),
+  ).not.toBeInTheDocument();
+});
+
+it("says the script of the step could not be loaded when the host fails to read it", async () => {
+  host.step.mockRejectedValue(new Error("the host is gone"));
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText("This step could not be loaded."),
+  ).toBeInTheDocument();
+});
