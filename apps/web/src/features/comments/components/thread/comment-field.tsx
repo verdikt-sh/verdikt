@@ -1,13 +1,24 @@
-import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
+import { INLINE_CODE_CHIP } from "~/components/ui/inline-code";
 import {
   InputGroup,
   InputGroupAddon,
-  InputGroupTextarea,
+  InputGroupMirroredTextarea,
 } from "~/components/ui/input-group";
 import { useHeldFocus } from "~/features/comments/hooks/use-held-focus";
+import {
+  type SourcePiece,
+  sourcePieces,
+} from "~/features/comments/lib/inline-markdown";
 import { useCommentViewActions } from "~/hooks/use-comment-view";
 import { hostPlatform } from "~/lib/host";
 import { pressesShortcut } from "~/lib/shortcut-keys";
@@ -24,6 +35,28 @@ type CommentFieldProps = {
   onCancel?: () => void;
   ref?: React.Ref<HTMLTextAreaElement | null>;
 };
+
+const TYPED_STYLE: Readonly<Record<SourcePiece["kind"], string>> = {
+  text: "",
+  marker: "text-muted-foreground",
+  code: `${INLINE_CODE_CHIP} box-decoration-clone`,
+  strong: "[text-shadow:0.03em_0_0_currentColor]",
+  em: "italic",
+  del: "line-through",
+  link: "underline underline-offset-2",
+};
+
+function typed(pieces: readonly SourcePiece[]): ReactNode[] {
+  return pieces.map((piece, index) => {
+    const key = `${index}`;
+    if (piece.kind === "text") return piece.text;
+    return (
+      <span key={key} className={TYPED_STYLE[piece.kind]}>
+        {"text" in piece ? piece.text : typed(piece.children)}
+      </span>
+    );
+  });
+}
 
 function keepFocus(event: React.MouseEvent): void {
   event.preventDefault();
@@ -53,6 +86,7 @@ export function CommentField({
   useEffect(() => {
     if (focusOnMount) area.current?.focus();
   }, [focusOnMount]);
+  const mirror = typed(sourcePieces(text));
   const ready = text.trim() !== "";
   const open = onCancel !== undefined || focused || text !== "";
   const change = (next: string) => {
@@ -70,7 +104,8 @@ export function CommentField({
   };
   return (
     <InputGroup>
-      <InputGroupTextarea
+      <InputGroupMirroredTextarea
+        mirror={mirror}
         aria-label={label}
         rows={1}
         ref={area}

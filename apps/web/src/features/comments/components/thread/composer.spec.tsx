@@ -1,5 +1,6 @@
 import type { CommentAuthor } from "@repo/sdk";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -118,4 +119,41 @@ it("keeps the comment being written when it mounts again", () => {
   expect(screen.getByRole("textbox", { name: "Comment" })).toHaveValue(
     "Half a thought",
   );
+});
+
+it("styles the inline Markdown being typed behind the field, markers kept, and sends the text as typed", async () => {
+  const user = userEvent.setup();
+  const onSubmit = vi.fn<(body: string) => void>();
+  render(composerOf({ docKey: "task\nstyled.md", onSubmit }));
+  const field = screen.getByRole("textbox", { name: "Comment" });
+  const typed =
+    "Rename `sessionCount` to **activeSessions**, the _old_ ~~one~~ [docs](https://example.com/a) and **abc";
+
+  await user.click(field);
+  await user.paste(typed);
+
+  const mirror = "[data-slot=input-group-mirror]";
+  const layer = screen.getByText(/Rename/u, { selector: mirror });
+  expect(layer).toHaveAttribute("aria-hidden", "true");
+  expect(layer).toHaveTextContent(`${typed}\u200B`, {
+    normalizeWhitespace: false,
+  });
+  const styled = (text: string) =>
+    screen.getByText((_, element) => element?.textContent === text, {
+      selector: `${mirror} > span`,
+    });
+  expect(styled("`sessionCount`")).toHaveClass("bg-muted");
+  expect(styled("**activeSessions**")).toHaveClass(
+    "[text-shadow:0.03em_0_0_currentColor]",
+  );
+  expect(styled("_old_")).toHaveClass("italic");
+  expect(styled("~~one~~")).toHaveClass("line-through");
+  expect(styled("[docs](https://example.com/a)")).toHaveClass("underline");
+  expect(
+    screen.queryByText(/\*\*abc/u, { selector: `${mirror} span` }),
+  ).not.toBeInTheDocument();
+  expect(field).toHaveClass("text-transparent");
+
+  await user.keyboard("{Meta>}{Enter}{/Meta}");
+  expect(onSubmit).toHaveBeenCalledWith(typed);
 });

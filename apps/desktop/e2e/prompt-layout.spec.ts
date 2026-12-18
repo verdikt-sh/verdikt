@@ -52,7 +52,7 @@ function layoutOf(page: Page): Promise<Layout> {
 function mirrorFollowsPrompt(page: Page): Promise<boolean> {
   return page.evaluate(() => {
     const field = document.querySelector("textarea");
-    const mirror = document.querySelector("[data-slot=prompt-field-mirror]");
+    const mirror = document.querySelector("[data-slot=input-group-mirror]");
     return (
       field !== null &&
       mirror !== null &&
