@@ -1,12 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { SyncSent } from "@repo/core/libs/sync/sync-outbox";
+import type { SyncSent, SyncWriter } from "@repo/core/libs/sync/sync-outbox";
 import {
   COMMENT_DB,
   type CommentDb,
 } from "@repo/core/modules/comment/database/comment.tables";
 import type { CommentKind } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.types";
 
-type CommentQueue = { orgId: string; kind: CommentKind };
+type CommentQueue = SyncWriter & { kind: CommentKind };
 
 @Injectable()
 export class CommentOutboxQueueService {
@@ -27,18 +27,19 @@ export class CommentOutboxQueueService {
       .execute();
   }
 
-  public async waiting({ orgId, kind }: CommentQueue): Promise<number> {
+  public async waiting(queue: CommentQueue): Promise<number> {
     const row = await this.db
       .selectFrom("comment_outbox")
       .select((eb) => eb.fn.countAll<number | string>().as("waiting"))
-      .where("org_id", "=", orgId)
-      .where("kind", "=", kind)
+      .where("org_id", "=", queue.orgId)
+      .where("kind", "=", queue.kind)
+      .where("row_id", "in", this.rowsOf(queue))
       .executeTakeFirstOrThrow();
     return Number(row.waiting);
   }
 
   public async acknowledge(
-    { orgId, kind }: CommentQueue,
+    queue: CommentQueue,
     sent: readonly SyncSent[],
   ): Promise<void> {
     if (sent.length === 0) {
@@ -46,8 +47,9 @@ export class CommentOutboxQueueService {
     }
     await this.db
       .deleteFrom("comment_outbox")
-      .where("org_id", "=", orgId)
-      .where("kind", "=", kind)
+      .where("org_id", "=", queue.orgId)
+      .where("kind", "=", queue.kind)
+      .where("row_id", "in", this.rowsOf(queue))
       .where((where) =>
         where.or(
           sent.map(({ id, revision }) =>
@@ -62,7 +64,7 @@ export class CommentOutboxQueueService {
   }
 
   public async drop(
-    { orgId, kind }: CommentQueue,
+    queue: CommentQueue,
     ids: readonly string[],
   ): Promise<void> {
     if (ids.length === 0) {
@@ -70,9 +72,19 @@ export class CommentOutboxQueueService {
     }
     await this.db
       .deleteFrom("comment_outbox")
-      .where("org_id", "=", orgId)
-      .where("kind", "=", kind)
+      .where("org_id", "=", queue.orgId)
+      .where("kind", "=", queue.kind)
       .where("row_id", "in", ids)
+      .where("row_id", "in", this.rowsOf(queue))
       .execute();
+  }
+
+  private rowsOf({ orgId, owner, kind }: CommentQueue) {
+    const table = kind === "thread" ? "comment_thread" : "comment";
+    return this.db
+      .selectFrom(table)
+      .select("id")
+      .where("org_id", "=", orgId)
+      .where("owner", "=", owner);
   }
 }

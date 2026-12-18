@@ -120,7 +120,7 @@ describe("CommentThreadOutboxService", () => {
   });
 
   describe("first upload and outbox", () => {
-    const SCOPE = { orgId: ORGANISATION.orgId, since: null };
+    const SCOPE = { ...ORGANISATION, since: null };
 
     it("pages the organisation's threads by their last change, then by id, as the server takes them", async () => {
       const second = opened(ORGANISATION, later(2));
@@ -169,7 +169,7 @@ describe("CommentThreadOutboxService", () => {
 
       await expect(outbox.uploadCount(SCOPE)).resolves.toBe(1);
 
-      const since = { orgId: ORGANISATION.orgId, since: later(4) };
+      const since = { ...ORGANISATION, since: later(4) };
       await expect(
         outbox.uploadPage({ ...since, after: null, limit: 10 }),
       ).resolves.toMatchObject([
@@ -185,19 +185,19 @@ describe("CommentThreadOutboxService", () => {
       stored.resolve(ORGANISATION.owner, later(2));
       await threads.save(stored);
 
-      await expect(
-        outbox.outboxPage(ORGANISATION.orgId, 10),
-      ).resolves.toMatchObject([{ args: { id: thread.id }, revision: 2 }]);
-      await outbox.acknowledge(ORGANISATION.orgId, [
+      await expect(outbox.outboxPage(ORGANISATION, 10)).resolves.toMatchObject([
+        { args: { id: thread.id }, revision: 2 },
+      ]);
+      await outbox.acknowledge(ORGANISATION, [
         { id: firstComment(thread), revision: 1 },
       ]);
-      await outbox.drop(ORGANISATION.orgId, [firstComment(thread)]);
-      await expect(comments.waiting(ORGANISATION.orgId)).resolves.toBe(1);
+      await outbox.drop(ORGANISATION, [firstComment(thread)]);
+      await expect(comments.waiting(ORGANISATION)).resolves.toBe(1);
 
-      await outbox.drop(ORGANISATION.orgId, [thread.id]);
+      await outbox.drop(ORGANISATION, [thread.id]);
 
-      await expect(outbox.waiting(ORGANISATION.orgId)).resolves.toBe(0);
-      await expect(comments.waiting(ORGANISATION.orgId)).resolves.toBe(1);
+      await expect(outbox.waiting(ORGANISATION)).resolves.toBe(0);
+      await expect(comments.waiting(ORGANISATION)).resolves.toBe(1);
     });
   });
 });

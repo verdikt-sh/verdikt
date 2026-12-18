@@ -4,6 +4,7 @@ import type {
   SyncSent,
   SyncUploadPageInput,
   SyncUploadScope,
+  SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import {
   COMMENT_DB,
@@ -32,7 +33,7 @@ export class CommentResolutionOutboxService implements SyncOutbox<CommentResolve
     return this.queue.close(orgId);
   }
 
-  public async waiting(orgId: string): Promise<number> {
+  public async waiting({ orgId }: SyncWriter): Promise<number> {
     const row = await this.db
       .selectFrom("comment_resolution_outbox")
       .select((eb) => eb.fn.countAll<number | string>().as("waiting"))
@@ -52,7 +53,7 @@ export class CommentResolutionOutboxService implements SyncOutbox<CommentResolve
   }
 
   public async outboxPage(
-    orgId: string,
+    { orgId }: SyncWriter,
     limit: number,
   ): Promise<CommentResolutionEntry[]> {
     const rows = await this.db
@@ -74,7 +75,7 @@ export class CommentResolutionOutboxService implements SyncOutbox<CommentResolve
   }
 
   public async acknowledge(
-    orgId: string,
+    { orgId }: SyncWriter,
     sent: readonly SyncSent[],
   ): Promise<void> {
     if (sent.length === 0) {
@@ -96,7 +97,10 @@ export class CommentResolutionOutboxService implements SyncOutbox<CommentResolve
       .execute();
   }
 
-  public async drop(orgId: string, ids: readonly string[]): Promise<void> {
+  public async drop(
+    { orgId }: SyncWriter,
+    ids: readonly string[],
+  ): Promise<void> {
     if (ids.length === 0) {
       return;
     }

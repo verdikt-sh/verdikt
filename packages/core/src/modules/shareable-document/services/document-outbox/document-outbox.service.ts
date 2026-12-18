@@ -10,6 +10,7 @@ import type {
   DocumentSent,
   DocumentUploadKind,
   DocumentUploadScope,
+  DocumentWriter,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
 import { DocumentSettingsService } from "@repo/core/modules/shareable-document/services/document-settings/document-settings.service";
 import type { DocumentTable } from "@repo/db/synced/tables/document.table";
@@ -127,11 +128,13 @@ export class DocumentOutboxService {
     return row !== undefined;
   }
 
-  public async waiting(orgId: string): Promise<number> {
+  public async waiting({ orgId, owner }: DocumentWriter): Promise<number> {
     const row = await this.db
       .selectFrom("document_outbox")
+      .innerJoin("document", "document.id", "document_outbox.document_id")
       .select((eb) => eb.fn.countAll<number | string>().as("count"))
-      .where("org_id", "=", orgId)
+      .where("document_outbox.org_id", "=", orgId)
+      .where("document.owner", "=", owner)
       .executeTakeFirstOrThrow();
     return Number(row.count);
   }
@@ -186,7 +189,7 @@ export class DocumentOutboxService {
   }
 
   public async outboxPage(
-    orgId: string,
+    { orgId, owner }: DocumentWriter,
     limit: number,
   ): Promise<DocumentOutboxEntry[]> {
     const rows = await this.db
@@ -194,6 +197,7 @@ export class DocumentOutboxService {
       .innerJoin("document", "document.id", "document_outbox.document_id")
       .select([...DOCUMENT_FIELDS, "document_outbox.revision"])
       .where("document_outbox.org_id", "=", orgId)
+      .where("document.owner", "=", owner)
       .orderBy("document.updated_at")
       .orderBy("document.id")
       .limit(limit)
@@ -205,7 +209,7 @@ export class DocumentOutboxService {
   }
 
   public async acknowledge(
-    orgId: string,
+    writer: DocumentWriter,
     sent: readonly DocumentSent[],
   ): Promise<void> {
     if (sent.length === 0) {
@@ -213,7 +217,8 @@ export class DocumentOutboxService {
     }
     await this.db
       .deleteFrom("document_outbox")
-      .where("org_id", "=", orgId)
+      .where("org_id", "=", writer.orgId)
+      .where("document_id", "in", this.documentsOf(writer))
       .where((where) =>
         where.or(
           sent.map(({ id, revision }) =>
@@ -227,15 +232,27 @@ export class DocumentOutboxService {
       .execute();
   }
 
-  public async drop(orgId: string, ids: readonly string[]): Promise<void> {
+  public async drop(
+    writer: DocumentWriter,
+    ids: readonly string[],
+  ): Promise<void> {
     if (ids.length === 0) {
       return;
     }
     await this.db
       .deleteFrom("document_outbox")
-      .where("org_id", "=", orgId)
+      .where("org_id", "=", writer.orgId)
       .where("document_id", "in", ids)
+      .where("document_id", "in", this.documentsOf(writer))
       .execute();
+  }
+
+  private documentsOf({ orgId, owner }: DocumentWriter) {
+    return this.db
+      .selectFrom("document")
+      .select("document.id")
+      .where("document.org_id", "=", orgId)
+      .where("document.owner", "=", owner);
   }
 
   private ofKind(
@@ -249,10 +266,11 @@ export class DocumentOutboxService {
       : kept.where((where) => ofDocumentKind(where, kind));
   }
 
-  private inScope({ orgId, since }: DocumentUploadScope) {
+  private inScope({ orgId, owner, since }: DocumentUploadScope) {
     return this.db
       .selectFrom("document")
       .where("document.org_id", "=", orgId)
+      .where("document.owner", "=", owner)
       .$if(since === null, (query) =>
         query.where("document.deleted_at", "is", null),
       )

@@ -121,9 +121,11 @@ describe("TaskOutboxService", () => {
       task(3),
     ]);
 
-    await expect(outbox.waiting(ORGANISATION.orgId)).resolves.toBe(1);
-    await expect(outbox.waiting(CONTOSO_ID)).resolves.toBe(1);
-    await expect(outbox.waiting(LOCAL.orgId)).resolves.toBe(0);
+    await expect(outbox.waiting(ORGANISATION)).resolves.toBe(1);
+    await expect(
+      outbox.waiting({ orgId: CONTOSO_ID, owner: ORGANISATION.owner }),
+    ).resolves.toBe(1);
+    await expect(outbox.waiting(LOCAL)).resolves.toBe(0);
   });
 
   it("counts what waits for an organisation, and keeps it once the outbox is closed", async () => {
@@ -134,15 +136,15 @@ describe("TaskOutboxService", () => {
     await tasks.save(task(3, ORGANISATION));
 
     await expect(targets()).resolves.toEqual([]);
-    await expect(outbox.waiting(ORGANISATION.orgId)).resolves.toBe(2);
-    await expect(outbox.waiting(LOCAL.orgId)).resolves.toBe(0);
+    await expect(outbox.waiting(ORGANISATION)).resolves.toBe(2);
+    await expect(outbox.waiting(LOCAL)).resolves.toBe(0);
   });
 
   it("hands a page of the tasks to upload, in the order they changed, from where the last page ended", async () => {
     await tasks.save([taskAt(3, FIRST), taskAt(2, SECOND), taskAt(1, SECOND)]);
 
     const first = await outbox.uploadPage({
-      orgId: ORGANISATION.orgId,
+      ...ORGANISATION,
       since: null,
       after: null,
       limit: 2,
@@ -169,7 +171,7 @@ describe("TaskOutboxService", () => {
     });
 
     const next = await outbox.uploadPage({
-      orgId: ORGANISATION.orgId,
+      ...ORGANISATION,
       since: null,
       after: { updatedAt: SECOND, id: taskAt(1, SECOND).id },
       limit: 2,
@@ -183,7 +185,7 @@ describe("TaskOutboxService", () => {
     const deleted = taskAt(2, FIRST);
     deleted.delete(SECOND);
     await tasks.save([archived, deleted, task(3)]);
-    const scope = { orgId: ORGANISATION.orgId, since: null };
+    const scope = { ...ORGANISATION, since: null };
 
     const page = await outbox.uploadPage({ ...scope, after: null, limit: 10 });
 
@@ -202,7 +204,7 @@ describe("TaskOutboxService", () => {
     const deleted = taskAt(1, FIRST);
     deleted.delete(THIRD);
     await tasks.save([deleted, taskAt(2, FIRST), taskAt(3, THIRD)]);
-    const scope = { orgId: ORGANISATION.orgId, since: LEFT_AT };
+    const scope = { ...ORGANISATION, since: LEFT_AT };
 
     const page = await outbox.uploadPage({ ...scope, after: null, limit: 10 });
 
@@ -220,7 +222,7 @@ describe("TaskOutboxService", () => {
     saved.rename("Fix the login", SECOND);
     await tasks.save(saved);
 
-    const waiting = await outbox.outboxPage(ORGANISATION.orgId, 10);
+    const waiting = await outbox.outboxPage(ORGANISATION, 10);
 
     expect(waiting).toEqual([
       {
@@ -232,7 +234,7 @@ describe("TaskOutboxService", () => {
         revision: 2,
       },
     ]);
-    await expect(outbox.outboxPage(LOCAL.orgId, 10)).resolves.toEqual([]);
+    await expect(outbox.outboxPage(LOCAL, 10)).resolves.toEqual([]);
   });
 
   it("acknowledges an entry only at the revision sent, and keeps one written again since", async () => {
@@ -243,12 +245,12 @@ describe("TaskOutboxService", () => {
     two.rename("Ship the export", SECOND);
     await tasks.save(two);
 
-    await outbox.acknowledge(ORGANISATION.orgId, [
+    await outbox.acknowledge(ORGANISATION, [
       { id: one.id, revision: 1 },
       { id: two.id, revision: 1 },
     ]);
 
-    const left = await outbox.outboxPage(ORGANISATION.orgId, 10);
+    const left = await outbox.outboxPage(ORGANISATION, 10);
     expect(left.map(({ args }) => args.id)).toEqual([two.id]);
   });
 
@@ -256,10 +258,10 @@ describe("TaskOutboxService", () => {
     await outbox.open(ORGANISATION.orgId);
     await tasks.save([taskAt(1, FIRST), taskAt(2, FIRST)]);
 
-    await outbox.drop(ORGANISATION.orgId, [taskAt(1, FIRST).id]);
-    await outbox.acknowledge(ORGANISATION.orgId, []);
-    await outbox.drop(ORGANISATION.orgId, []);
+    await outbox.drop(ORGANISATION, [taskAt(1, FIRST).id]);
+    await outbox.acknowledge(ORGANISATION, []);
+    await outbox.drop(ORGANISATION, []);
 
-    await expect(outbox.waiting(ORGANISATION.orgId)).resolves.toBe(1);
+    await expect(outbox.waiting(ORGANISATION)).resolves.toBe(1);
   });
 });

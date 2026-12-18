@@ -4,6 +4,7 @@ import type {
   SyncSent,
   SyncUploadPageInput,
   SyncUploadScope,
+  SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import type {
@@ -41,9 +42,9 @@ export class DocumentSyncOutboxesService {
     const queue: Queue = {
       open: (orgId) => outbox.open(orgId),
       close: (orgId) => outbox.close(orgId),
-      waiting: (orgId) => outbox.waiting(orgId),
-      outboxPage: (orgId, limit) =>
-        outbox.outboxPage(orgId, Math.min(limit, DOCUMENT_PAGE_SIZE)),
+      waiting: (writer) => outbox.waiting(writer),
+      outboxPage: (writer, limit) =>
+        outbox.outboxPage(writer, Math.min(limit, DOCUMENT_PAGE_SIZE)),
     };
     this.#outboxes = [
       this.of("displayed", queue),
@@ -65,8 +66,8 @@ export class DocumentSyncOutboxesService {
       ...queue,
       uploadPage: (input) => this.uploadPage(kind, input),
       uploadCount: (scope) => this.uploadCount(kind, scope),
-      acknowledge: (orgId, sent) => this.acknowledge(orgId, sent),
-      drop: (orgId, ids) => this.drop(orgId, ids),
+      acknowledge: (writer, sent) => this.acknowledge(writer, sent),
+      drop: (writer, ids) => this.drop(writer, ids),
     };
   }
 
@@ -97,15 +98,18 @@ export class DocumentSyncOutboxesService {
   }
 
   private async acknowledge(
-    orgId: string,
+    writer: SyncWriter,
     sent: readonly SyncSent[],
   ): Promise<void> {
-    await this.outbox.acknowledge(orgId, sent);
+    await this.outbox.acknowledge(writer, sent);
     await this.scans.recheck(sent.map(({ id }) => id));
   }
 
-  private async drop(orgId: string, ids: readonly string[]): Promise<void> {
-    await this.outbox.drop(orgId, ids);
+  private async drop(
+    writer: SyncWriter,
+    ids: readonly string[],
+  ): Promise<void> {
+    await this.outbox.drop(writer, ids);
     await this.scans.forget(ids);
   }
 }

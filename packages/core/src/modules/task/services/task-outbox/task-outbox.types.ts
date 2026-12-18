@@ -15,7 +15,11 @@ export type TaskSaveArgs = {
   archivedDocuments: number | null;
 };
 
-export type TaskUploadScope = { orgId: string; since: Date | null };
+export type TaskUploadScope = {
+  orgId: string;
+  owner: string;
+  since: Date | null;
+};
 
 export type TaskUploadPageInput = TaskUploadScope & {
   after: { updatedAt: Date; id: string } | null;

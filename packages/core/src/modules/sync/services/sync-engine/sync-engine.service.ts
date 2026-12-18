@@ -6,7 +6,11 @@ import {
 } from "@nestjs/common";
 import { EventBus, EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
-import type { SyncOutbox, SyncRow } from "@repo/core/libs/sync/sync-outbox";
+import {
+  type SyncOutbox,
+  type SyncRow,
+  writerOf,
+} from "@repo/core/libs/sync/sync-outbox";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentThreadSavedEvent } from "@repo/core/modules/comment/domain/comment-thread/comment-thread-saved.event";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -227,7 +231,7 @@ export class SyncEngineService
     while (!this.runners.isClosed) {
       const outbox = this.outboxes.of(position.phase);
       const page = await outbox.uploadPage({
-        orgId: organisation.orgId,
+        ...writerOf(organisation),
         since: upload?.since ?? null,
         after: position.after,
         limit: PUSH_MUTATIONS_MAX,
@@ -288,7 +292,8 @@ export class SyncEngineService
         return null;
       }
       this.pushed(organisation, pushed);
-      await outbox.drop(organisation.orgId, refusedIds(carried.rows, pushed));
+      const writer = writerOf(organisation);
+      await outbox.drop(writer, refusedIds(carried.rows, pushed));
     }
     return { passed: kept, counted: carried.rows.length + carried.refused };
   }
@@ -297,11 +302,9 @@ export class SyncEngineService
     organisation: SyncOrganisationAggregate,
     outbox: SyncOutbox,
   ): Promise<boolean> {
+    const writer = writerOf(organisation);
     while (!this.runners.isClosed) {
-      const entries = await outbox.outboxPage(
-        organisation.orgId,
-        PUSH_MUTATIONS_MAX,
-      );
+      const entries = await outbox.outboxPage(writer, PUSH_MUTATIONS_MAX);
       if (entries.length === 0) {
         return true;
       }
@@ -311,7 +314,7 @@ export class SyncEngineService
       });
       if (tooLarge !== null) {
         this.tooLarge(outbox.name, tooLarge.id);
-        await outbox.drop(organisation.orgId, [tooLarge.id]);
+        await outbox.drop(writer, [tooLarge.id]);
         continue;
       }
       const sent = entries.slice(0, kept.length);
@@ -332,12 +335,12 @@ export class SyncEngineService
       }
       const refused = new Set(refusedIds(rows, pushed));
       await outbox.acknowledge(
-        organisation.orgId,
+        writer,
         sent
           .filter(({ args }) => !refused.has(args.id))
           .map(({ args, revision }) => ({ id: args.id, revision })),
       );
-      await outbox.drop(organisation.orgId, [...refused]);
+      await outbox.drop(writer, [...refused]);
       if (pushed !== null) {
         this.pushed(organisation, pushed);
       }
@@ -486,7 +489,7 @@ export class SyncEngineService
     await this.outboxes.open(identity.orgId);
     await this.preferences.attachOrganisation(identity);
     const total = await this.outboxes.totals({
-      orgId: identity.orgId,
+      ...writerOf(identity),
       since: organisation.upload?.since ?? null,
     });
     organisation.restamped(this.clock.now(), total);
