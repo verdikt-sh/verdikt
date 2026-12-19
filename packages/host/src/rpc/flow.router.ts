@@ -9,7 +9,12 @@ import {
   toAnswerStepCommand,
   toApproveStepCommand,
   toRejectStepCommand,
+  toCreateFlowFileCommand,
   toDiscardLocalCommand,
+  toDiscardNewFlowCommand,
+  toFlowFileCreated,
+  toGetNewFlowQuery,
+  toNewFlowRead,
   toFlowDetailRead,
   toLocalDiscarded,
   toFlowGroups,
@@ -124,6 +129,19 @@ export const flowRouter = {
   discardLocal: os.flow.discardLocal.handler(async ({ context, input }) =>
     toLocalDiscarded(
       await context.commandBus.execute(toDiscardLocalCommand(input)),
+    ),
+  ),
+  createFile: os.flow.createFile.handler(async ({ context, input }) =>
+    toFlowFileCreated(
+      await context.commandBus.execute(toCreateFlowFileCommand(input)),
+    ),
+  ),
+  newFlow: os.flow.newFlow.handler(async ({ context, input }) =>
+    toNewFlowRead(await context.queryBus.execute(toGetNewFlowQuery(input))),
+  ),
+  discardNew: os.flow.discardNew.handler(async ({ context, input }) =>
+    toLocalDiscarded(
+      await context.commandBus.execute(toDiscardNewFlowCommand(input)),
     ),
   ),
   trust: os.flow.trust.handler(async ({ context, input }) =>

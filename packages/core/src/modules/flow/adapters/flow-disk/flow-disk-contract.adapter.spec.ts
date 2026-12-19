@@ -1113,6 +1113,44 @@ describe.each([
     ).resolves.toEqual({ kind: "missing" });
   });
 
+  it("creates an empty file and the folders above it, and never replaces what is there", async () => {
+    const place = join(disk.root, "repo");
+    await disk.write(join(place, ".verdikt/flows"), [
+      { name: "ship", text: "steps:\n  - skill: plan\n" },
+    ]);
+
+    await expect(
+      disk.port.createFile({ place, path: ".verdikt/flows/notes.yaml" }),
+    ).resolves.toBe(true);
+    await expect(
+      disk.port.createFile({ place, path: ".verdikt/flows/ship.yaml" }),
+    ).resolves.toBe(false);
+    await expect(
+      disk.port.createFile({
+        place: join(disk.root, "home"),
+        path: ".verdikt/flows/solo.yaml",
+      }),
+    ).resolves.toBe(true);
+
+    const flows = await disk.port.files(join(place, ".verdikt/flows"));
+    expect(
+      flows.map(({ name, definition }) => ({
+        name,
+        steps: definition?.steps.length,
+      })),
+    ).toEqual(
+      expect.arrayContaining([
+        { name: "notes", steps: 0 },
+        { name: "ship", steps: 1 },
+      ]),
+    );
+    expect(
+      (await disk.port.files(join(disk.root, "home", ".verdikt/flows"))).map(
+        ({ name }) => name,
+      ),
+    ).toEqual(["solo"]);
+  });
+
   it("reads a version 2 flow's next: tables, jumps, answer:, max: and on_fail:, the route placed at its key", async () => {
     const text = [
       "version: 2",

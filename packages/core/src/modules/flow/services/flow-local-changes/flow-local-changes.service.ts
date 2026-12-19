@@ -16,6 +16,10 @@ export interface LocalFilesAt {
   files: readonly LocalFileChange[];
 }
 
+export interface LocalFilesToDiscard extends Omit<LocalFilesAt, "base"> {
+  base: RepoBase | null;
+}
+
 export interface LocalFilesDiscarded {
   restored: number;
   deleted: number;
@@ -59,7 +63,7 @@ export class FlowLocalChangesService {
     root,
     base,
     files,
-  }: LocalFilesAt): Promise<LocalFilesDiscarded | null> {
+  }: LocalFilesToDiscard): Promise<LocalFilesDiscarded | null> {
     const restore = files
       .filter((file) => file.change !== "new")
       .map((file) => file.path);
@@ -68,11 +72,14 @@ export class FlowLocalChangesService {
         .filter((file) => file.change === "new")
         .map((file) => this.disk.removeFile({ place: root, path: file.path })),
     );
-    const restored = await this.repos.restoreFiles({
-      root,
-      commit: base.commit,
-      paths: restore,
-    });
+    const restored =
+      restore.length === 0 ||
+      (base !== null &&
+        (await this.repos.restoreFiles({
+          root,
+          commit: base.commit,
+          paths: restore,
+        })));
     if (!restored || removed.includes(false)) {
       return null;
     }

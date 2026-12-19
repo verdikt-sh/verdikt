@@ -1,7 +1,11 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { launchFromSchema } from "./flow-local.js";
+import {
+  flowNameSchema,
+  launchFromSchema,
+  newFlowLevelSchema,
+} from "./flow-local.js";
 import { filledInputsSchema, stepTargetSchema } from "./flow.contract.js";
 import {
   sessionChoicesSchema,
@@ -110,6 +114,21 @@ export const changeFlowInputSchema = z.object({
   flowId: z.string().min(1),
   request: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
   session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
+});
+
+export const newFlowInputSchema = z.object({
+  orgId: z.uuid().nullable(),
+  id: z.uuidv7(),
+  repoId: z.uuid(),
+  level: newFlowLevelSchema,
+  name: flowNameSchema,
+  from: z.string().min(1).nullable(),
+  request: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
+  session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
+});
+
+export const newFlowTaskSchema = createdTaskSchema.extend({
+  flowId: z.string(),
 });
 
 export const renameTaskInputSchema = z.object({
@@ -260,6 +279,7 @@ export const taskContract = {
   move: oc.input(moveTaskInputSchema).output(taskDoneSchema),
   create: oc.input(createTaskInputSchema).output(createdTaskSchema),
   changeFlow: oc.input(changeFlowInputSchema).output(createdTaskSchema),
+  newFlow: oc.input(newFlowInputSchema).output(newFlowTaskSchema),
   rename: oc.input(renameTaskInputSchema).output(taskDoneSchema),
   turn: oc.input(turnTaskInputSchema).output(taskDoneSchema),
   pin: oc.input(pinTaskInputSchema).output(taskDoneSchema),
@@ -296,6 +316,8 @@ export type Worktree = z.infer<typeof worktreeSchema>;
 export type MoveTaskInput = z.infer<typeof moveTaskInputSchema>;
 export type CreateTaskInput = z.infer<typeof createTaskInputSchema>;
 export type ChangeFlowInput = z.infer<typeof changeFlowInputSchema>;
+export type NewFlowInput = z.infer<typeof newFlowInputSchema>;
+export type NewFlowTask = z.infer<typeof newFlowTaskSchema>;
 export type CreatedTask = z.infer<typeof createdTaskSchema>;
 export type TaskDone = z.infer<typeof taskDoneSchema>;
 export type RenameTaskInput = z.infer<typeof renameTaskInputSchema>;

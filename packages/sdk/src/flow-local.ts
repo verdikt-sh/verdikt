@@ -58,3 +58,34 @@ export const localDiscardedSchema = z.strictObject({
   restored: z.number().int().nonnegative(),
   deleted: z.number().int().nonnegative(),
 });
+
+export const flowOpenedSchema = z.strictObject({
+  name: z.string(),
+  shown: z.string(),
+});
+
+export const flowFileCreatedSchema = z.strictObject({
+  id: z.string(),
+  opened: flowOpenedSchema,
+});
+
+export const newFlowLevelSchema = z.enum(["project", "personal"]);
+
+export const flowNameSchema = z.string().trim().min(1).max(64);
+
+export const createFlowFileInputSchema = z.object({
+  repoId: z.uuid(),
+  level: newFlowLevelSchema,
+  name: flowNameSchema,
+});
+
+export const newFlowSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  path: z.string(),
+  request: z.string().nullable(),
+  taskId: z.string().nullable(),
+  sessionId: z.string().nullable(),
+});
+
+export const newFlowReadSchema = newFlowSchema.nullable();

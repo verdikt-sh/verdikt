@@ -617,6 +617,18 @@ describe("the flow routes", () => {
             model: null,
             effort: null,
             problem: "Step 1 calls /deploy, a skill this repo does not have.",
+            place: {
+              line: 2,
+              column: null,
+              excerpt: [
+                { number: 1, text: "steps:", mark: null },
+                {
+                  number: 2,
+                  text: "  - skill: deploy",
+                  mark: { start: 11, end: 17 },
+                },
+              ],
+            },
           },
         ],
       }),

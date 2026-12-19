@@ -150,6 +150,7 @@ const SHIP: FlowDetail = {
       model: null,
       effort: null,
       problem: null,
+      place: null,
     },
     {
       id: "build",
@@ -162,6 +163,7 @@ const SHIP: FlowDetail = {
       model: null,
       effort: null,
       problem: null,
+      place: null,
     },
   ],
 };

@@ -32,7 +32,7 @@ export class ListSecretsQueryHandler implements IQueryHandler<ListSecretsQuery> 
     const [overview, uses, groups] = await Promise.all([
       this.secrets.overview(),
       this.catalog.every().then(secretUsesOf),
-      this.catalog.groups(),
+      this.catalog.groups(new Set()),
     ]);
     const kept = new Set(overview.secrets.map(({ name }) => name));
     const shell = await this.secrets.fromShell(

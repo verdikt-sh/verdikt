@@ -1,9 +1,13 @@
+import { Link } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
+
 import { useFlowGroups } from "~/api/flow.queries";
 import { useOrganisationPluginRefresh } from "~/api/organisation-plugin.mutations";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { buttonVariants } from "~/components/ui/button";
 import { FlowGroup } from "~/features/flows/components/flow-group";
 import { MESSAGES } from "~/lib/messages";
 import { formatCount } from "~/lib/number-format";
@@ -59,6 +63,15 @@ export function FlowsListContainer() {
       <HeaderPortal slot="title">
         <HeaderTitle tone="current">Flows</HeaderTitle>
         <FlowCount />
+      </HeaderPortal>
+      <HeaderPortal slot="actions">
+        <Link
+          to="/flows/new"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          <Plus aria-hidden="true" />
+          New flow
+        </Link>
       </HeaderPortal>
       <FlowGroups />
     </main>

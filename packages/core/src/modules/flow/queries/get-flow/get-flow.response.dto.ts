@@ -22,6 +22,7 @@ export interface FlowStepResponseDto {
   model: string | null;
   effort: SessionEffort | null;
   problem: string | null;
+  place: ProblemPlace | null;
 }
 
 export interface FlowInputResponseDto {

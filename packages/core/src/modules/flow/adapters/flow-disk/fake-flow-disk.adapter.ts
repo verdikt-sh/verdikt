@@ -100,6 +100,25 @@ export class FakeFlowDiskAdapter implements FlowDiskPort {
     return Promise.resolve(files?.delete(basename(at)) ?? false);
   }
 
+  public createFile(input: ScriptAtInput): Promise<boolean> {
+    if (this.entryAt(input) !== null) {
+      return Promise.resolve(false);
+    }
+    const at = join(input.place, input.path);
+    const fileName = new FlowFileNameVO({ file: basename(at) });
+    const name = fileName.flowName();
+    const extension = fileName.extension();
+    if (name === null || extension === null) {
+      this.scripts.set(at, "");
+      return Promise.resolve(true);
+    }
+    const folder =
+      this.folders.get(dirname(at)) ?? new Map<string, FlowTextInput>();
+    folder.set(basename(at), { name, text: "", extension });
+    this.folders.set(dirname(at), folder);
+    return Promise.resolve(true);
+  }
+
   private entryAt({ place, path }: ScriptAtInput): FakeScriptEntry | null {
     const at = join(place, path);
     const entry = this.scripts.get(at);

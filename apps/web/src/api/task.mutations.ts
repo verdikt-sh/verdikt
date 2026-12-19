@@ -8,7 +8,7 @@ import type {
   TaskList,
   TurnTaskInput,
 } from "@repo/sdk";
-import type { ChangeFlowInput } from "@repo/sdk/task";
+import type { ChangeFlowInput, NewFlowInput } from "@repo/sdk/task";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
@@ -258,6 +258,20 @@ export function useRestoreSettled() {
       orpc.task.restoreSettled.call({ taskId }),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey }),
+  });
+}
+
+export function useAskNewFlow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.task.newFlow.mutationKey(),
+    mutationFn: (input: NewFlowInput) => orpc.task.newFlow.call(input),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey }),
+        queryClient.invalidateQueries({ queryKey: orpc.flow.key() }),
+      ]);
+    },
   });
 }
 

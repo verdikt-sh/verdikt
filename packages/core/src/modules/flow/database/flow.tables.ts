@@ -3,6 +3,8 @@ import type { Kysely } from "kysely";
 
 export const FLOW_DB = Symbol("FLOW_DB");
 
-type FlowTables = ModuleTables<"flow_run" | "flow_run_step" | "flow_event">;
+type FlowTables = ModuleTables<
+  "flow_run" | "flow_run_step" | "flow_event" | "new_flow"
+>;
 
 export type FlowDb = Kysely<FlowTables>;

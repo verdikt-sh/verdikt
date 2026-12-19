@@ -1,6 +1,6 @@
-import { open, readdir, unlink } from "node:fs/promises";
+import { mkdir, open, readdir, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   readScriptFile,
@@ -103,6 +103,20 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
       return true;
     } catch (error) {
       this.warn("a flow file could not be removed", { path, error });
+      return false;
+    }
+  }
+
+  public async createFile({ place, path }: ScriptAtInput): Promise<boolean> {
+    const at = join(place, path);
+    try {
+      await mkdir(dirname(at), { recursive: true });
+      await writeFile(at, "", { flag: "wx" });
+      return true;
+    } catch (error) {
+      if (codeOf(error) !== "EEXIST") {
+        this.warn("a flow file could not be created", { path, error });
+      }
       return false;
     }
   }

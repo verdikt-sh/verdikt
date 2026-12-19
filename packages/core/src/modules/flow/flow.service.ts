@@ -13,9 +13,7 @@ import {
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
-  FlowChoices,
   FlowLaunch,
-  FlowLaunchFrom,
   FrozenScript,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -27,6 +25,12 @@ import {
   type LaunchableFlows,
   type WatchCatalogOptions,
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import {
+  type NewFlowAsked,
+  FlowNewService,
+  type NewFlowTarget,
+  type NewFlowTargetInput,
+} from "@repo/core/modules/flow/services/flow-new/flow-new.service";
 import {
   type FlowRunChange,
   FlowRunNoticeService,
@@ -52,8 +56,15 @@ import {
 import {
   FlowStartCheckService,
   type StartCheck,
-  type StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
+import type {
+  ExpandInput,
+  FlowStart,
+  NextStepInput,
+  ReplyEndedInput,
+  ReplyEndedNowInput,
+  TrustFlowInput,
+} from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import {
   FlowStepAnswerService,
   type RelayedAnswerInput,
@@ -85,6 +96,7 @@ export type {
   FrozenScript,
   InputValue,
   ItemValue,
+  NewFlowLevel,
   RunStatus,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -118,40 +130,13 @@ export type {
   StartCheck,
   StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
-
-export interface ExpandInput {
-  repoId: string;
-  prompt: string;
-  choices: FlowChoices;
-  inputs: Readonly<Record<string, string>> | null;
-  from: FlowLaunchFrom;
-}
-
-export interface TrustFlowInput extends ExpandInput {
-  questions: readonly StartQuestion[];
-}
-
-export interface FlowStart {
-  session: SessionView | null;
-  flowStep: StepTarget | null;
-}
-
-export interface NextStepInput {
-  sessionId: string;
-  fromStep: number;
-}
-
-export interface ReplyEndedInput {
-  sessionId: string;
-  lastAssistantMessage: string | null;
-  stepIndex: number | null;
-}
-
-interface ReplyEndedNowInput {
-  sessionId: string;
-  emittedFor: number;
-  marker: boolean;
-}
+export type {
+  ExpandInput,
+  FlowStart,
+  NextStepInput,
+  ReplyEndedInput,
+  TrustFlowInput,
+} from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 
 @Injectable()
 export class FlowService implements OnApplicationBootstrap {
@@ -173,6 +158,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly suggesters: FlowSuggestService,
     private readonly views: FlowRunViewService,
     private readonly answers: FlowStepAnswerService,
+    private readonly newFlows: FlowNewService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -205,6 +191,14 @@ export class FlowService implements OnApplicationBootstrap {
       throw new FlowNotFoundException("no flow of a repo has this id");
     }
     return target;
+  }
+
+  public newTargetOf(input: NewFlowTargetInput): Promise<NewFlowTarget> {
+    return this.newFlows.targetOf(input);
+  }
+
+  public newFlowAsked(input: NewFlowAsked): Promise<void> {
+    return this.newFlows.asked(input);
   }
 
   public async expand({
@@ -273,6 +267,7 @@ export class FlowService implements OnApplicationBootstrap {
       at,
     });
     await this.runs.save(run);
+    await this.newFlows.launched(this.catalog.idOf(launch.ref));
     const head = run.currentStep();
     if (head === null || head.sessionId !== session.id) {
       return { session: null, flowStep: this.scriptSteps.startedHead(run, at) };

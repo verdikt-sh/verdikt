@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -138,9 +139,6 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
       await expect(group.getByRole("link", { name: /^\/fix/u })).toContainText(
         "3 inputs",
       );
-      await expect(page.getByRole("button", { name: "New flow" })).toHaveCount(
-        0,
-      );
       await expectNoAccessibilityViolations(page, { electron: true });
 
       await group.getByRole("link", { name: /^\/fix/u }).click();
@@ -185,6 +183,64 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
       expect(lastArgumentOf(fake.calls()[0])).toBe(
         realpathSync(join(platform.root, ".verdikt", "flows", "ship.yaml")),
       );
+    },
+    { env: fake.env },
+  );
+});
+
+test("New flow opens an empty file of the project in the default editor, and the Flows tab marks it New until it is discarded", async () => {
+  const platform = repoWithShipFlow();
+  scratch.push(platform);
+  const fake = installFakeOpen(test.info().outputPath("fake-open"));
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+
+      await openFlows(page);
+      await page.getByRole("link", { name: "New flow" }).click();
+      await expect(
+        page.getByRole("heading", { level: 1, name: "New flow" }),
+      ).toBeVisible();
+      await expectNoAccessibilityViolations(page, { electron: true });
+
+      await page.getByRole("textbox", { name: "Name" }).fill("release-notes");
+      await page
+        .getByRole("button", { name: /^Open an empty file in /u })
+        .click();
+      await expect.poll(() => fake.calls().length).toBe(1);
+      const file = join(
+        platform.root,
+        ".verdikt",
+        "flows",
+        "release-notes.yaml",
+      );
+      expect(lastArgumentOf(fake.calls()[0])).toBe(realpathSync(file));
+      await expect(
+        page.getByRole("heading", { level: 1, name: "/release-notes" }),
+      ).toBeVisible();
+      await expectNoAccessibilityViolations(page, { electron: true });
+
+      await openFlows(page);
+      const group = page.getByRole("region", { name: /^platform/u });
+      const row = group
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("link", { name: /^\/release-notes/u }) });
+      await expect(row.getByText("New", { exact: true })).toBeVisible();
+
+      await page.goBack();
+      await page.getByRole("button", { name: "Discard" }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: /^Discard/u })
+        .click();
+      await expect(group.getByRole("link", { name: /^\/ship/u })).toBeVisible();
+      await expect(
+        group.getByRole("link", { name: /^\/release-notes/u }),
+      ).toHaveCount(0);
+      expect(existsSync(file)).toBe(false);
     },
     { env: fake.env },
   );
