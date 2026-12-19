@@ -349,6 +349,7 @@ export class StepScriptService
     const outputs: Record<string, string> = {};
     const channel = await this.sessions.commandChannel({
       declared: step.declared,
+      onAnswer: null,
       onOutput: ({ key, value }) => {
         outputs[key] = this.secrets.maskText(value);
       },

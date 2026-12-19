@@ -8,16 +8,21 @@ import {
   FLOW_DB,
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
+import { FlowAskClosedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-closed.event";
+import { FlowAskOpenedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-opened.event";
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
+import { IN_APP_ANSWERER } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
 import { ListTaskRunsQuery } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query";
+import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   addFlowSession,
   bootFlows,
@@ -80,6 +85,31 @@ const EACH = `steps:
   - skill: review
 `;
 
+const PICKED = `steps:
+  - skill: implement
+    id: build
+    foreach: |
+      claude
+      codex
+    args: "\${{ item }}"
+    then: goes-on
+  - choose: \${{ steps.build.outputs }}
+    id: pick
+    ask: Which one goes on?
+    notify: ./scripts/notify.sh
+  - skill: review
+`;
+
+const RELAYED = `steps:
+  - skill: research
+    then: goes-on
+  - skill: implement
+    confirm: true
+    notify: ./scripts/notify.sh
+`;
+
+const NOTIFY = "#!/bin/sh\ncat\n";
+
 const PAIR = `steps:
   - skill: research
   - skill: implement
@@ -133,6 +163,8 @@ describe("FlowService", () => {
       { name: "together", text: GOES_ON_TOGETHER },
       { name: "each", text: EACH },
       { name: "gated", text: GATED },
+      { name: "picked", text: PICKED },
+      { name: "relayed", text: RELAYED },
     ]);
   });
 
@@ -299,6 +331,7 @@ describe("FlowService", () => {
         stop: null,
         paused: false,
         suspension: null,
+        answer: null,
         done: false,
         upcoming: 1,
         next: null,
@@ -795,15 +828,173 @@ describe("FlowService", () => {
     await expect(sessionsOfTask()).resolves.toHaveLength(1);
     const service = bed.module.get(FlowStepAnswerService);
     await expect(
-      service.answered({ runId, seq: 1, answer: "ok", fields: {} }),
+      service.answered({
+        runId,
+        seq: 1,
+        answer: "ok",
+        fields: {},
+        answerer: IN_APP_ANSWERER,
+      }),
     ).resolves.toBe(false);
 
-    const target = await service.approved({ runId, seq: 1 });
+    const target = await service.approved({
+      runId,
+      seq: 1,
+      answerer: IN_APP_ANSWERER,
+    });
 
     expect(target).toEqual({ kind: "session", sessionId: expect.any(String) });
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
-    await expect(service.approved({ runId, seq: 1 })).resolves.toBeNull();
+    await expect(
+      service.approved({
+        runId,
+        seq: 1,
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).resolves.toBeNull();
     expect(stepStarts.map(({ step }) => step)).toEqual([0, 1]);
+  });
+
+  it("asks a choose: step of a person and its notify: script, takes the first valid answer with who gave it, and goes on", async () => {
+    const opened: FlowAskOpenedEvent["props"][] = [];
+    const closed: FlowAskClosedEvent["props"][] = [];
+    const bus = bed.module.get(EventBus);
+    bus
+      .pipe(ofType(FlowAskOpenedEvent))
+      .subscribe((event) => opened.push(event.props));
+    bus
+      .pipe(ofType(FlowAskClosedEvent))
+      .subscribe((event) => closed.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/notify.sh": NOTIFY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/notify.sh",
+      content: NOTIFY,
+      fingerprint: trust.fingerprintOf(NOTIFY),
+    });
+    await launch("/picked add a button");
+    replyEnds(DONE_REPLY);
+    await started(await handedOver());
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(() => {
+      expect(opened).toHaveLength(1);
+    });
+    const runId = opened[0]?.runId ?? "";
+    const flows = bed.module.get(FlowService);
+    const answerer = {
+      kind: "script" as const,
+      by: "@ana",
+      via: "Slack #ship",
+      note: null,
+      script: "scripts/notify.sh",
+    };
+
+    expect(opened[0]).toMatchObject({
+      taskId: TASK_ID,
+      seq: 3,
+      askId: `${runId}/3`,
+      flow: "picked",
+      script: { path: "scripts/notify.sh", content: NOTIFY },
+      secrets: [],
+      input: {
+        ask: "choose",
+        question: "Which one goes on?",
+        flow: "picked",
+        run: runId,
+        step: "pick",
+        with: {},
+        variants: [
+          expect.objectContaining({
+            label: "claude",
+            kind: "skill",
+            minutes: 0,
+            rank: null,
+          }),
+          expect.objectContaining({
+            label: "codex",
+            kind: "skill",
+            minutes: 0,
+            rank: null,
+          }),
+        ],
+      },
+    });
+    await expect(
+      flows.relayAnswer({ runId, seq: 3, choice: "gemini", answerer }),
+    ).resolves.toBe("unknown-choice");
+    await expect(flows.notifyFailed({ runId, seq: 3 })).resolves.toBe(true);
+    const stored = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .getById(runId);
+    if (stored === null) throw new Error("the run was not kept");
+    expect(
+      bed.module.get(FlowRunViewService).suspensionOf(stored, 3),
+    ).toMatchObject({
+      kind: "choice",
+      notify: { script: "scripts/notify.sh", failed: true },
+    });
+
+    await expect(
+      flows.relayAnswer({ runId, seq: 3, choice: "codex", answerer }),
+    ).resolves.toBe("answered");
+
+    expect(closed).toEqual([{ runId, seq: 3, askId: `${runId}/3` }]);
+    await expect(
+      flows.relayAnswer({ runId, seq: 3, choice: "claude", answerer }),
+    ).resolves.toBe("closed");
+    await expect(sessionsOfTask()).resolves.toHaveLength(3);
+    const answered = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .getById(runId);
+    if (answered === null) throw new Error("the run was not kept");
+    expect(
+      bed.module.get(FlowRunViewService).answerOf(answered, 3),
+    ).toMatchObject({ ...answerer, choice: "codex" });
+  });
+
+  it("relays a confirm: true step to its notify: script, which approves it with approve", async () => {
+    const opened: FlowAskOpenedEvent["props"][] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowAskOpenedEvent))
+      .subscribe((event) => opened.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/notify.sh": NOTIFY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/notify.sh",
+      content: NOTIFY,
+      fingerprint: trust.fingerprintOf(NOTIFY),
+    });
+    await launch("/relayed add a button");
+
+    await next(0);
+
+    expect(opened[0]?.input).toMatchObject({
+      ask: "confirm",
+      question: "/implement add a button",
+      variants: [
+        expect.objectContaining({ label: "approve" }),
+        expect.objectContaining({ label: "reject" }),
+      ],
+    });
+    const runId = opened[0]?.runId ?? "";
+    await expect(
+      bed.module.get(FlowService).relayAnswer({
+        runId,
+        seq: 1,
+        choice: "approve",
+        answerer: {
+          kind: "script",
+          by: null,
+          via: null,
+          note: null,
+          script: "scripts/notify.sh",
+        },
+      }),
+    ).resolves.toBe("answered");
+    await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
 
   it("ends the run when a step that waits for approval is rejected", async () => {
@@ -817,7 +1008,11 @@ describe("FlowService", () => {
     await next(0);
 
     await expect(
-      bed.module.get(FlowStepAnswerService).rejected({ runId, seq: 1 }),
+      bed.module.get(FlowStepAnswerService).rejected({
+        runId,
+        seq: 1,
+        answerer: IN_APP_ANSWERER,
+      }),
     ).resolves.toBe(true);
 
     const run = await bed.module
@@ -838,15 +1033,25 @@ describe("FlowService", () => {
     );
     const service = bed.module.get(FlowStepAnswerService);
 
-    await expect(service.approved({ runId, seq: 1 })).rejects.toThrow(
-      "the step could not start",
-    );
+    await expect(
+      service.approved({
+        runId,
+        seq: 1,
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).rejects.toThrow("the step could not start");
 
     const run = await repository.getById(runId);
     expect(run?.status).toBe("suspended");
     expect(run?.stepAt(1)?.status).toBe("suspended");
     expect(run?.stepAt(1)?.sessionId).toBeNull();
-    await expect(service.approved({ runId, seq: 1 })).resolves.toEqual({
+    await expect(
+      service.approved({
+        runId,
+        seq: 1,
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).resolves.toEqual({
       kind: "session",
       sessionId: expect.any(String),
     });

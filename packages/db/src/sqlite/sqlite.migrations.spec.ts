@@ -323,9 +323,11 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         session_id: "s0",
         input_json: null,
         output_json: null,
+        answer_json: null,
         status: "success",
         started_at: AT,
         ended_at: LATER,
+        notify_failed_at: null,
       },
       {
         run_id: "s0",
@@ -336,9 +338,11 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         session_id: "s1",
         input_json: null,
         output_json: null,
+        answer_json: null,
         status: "success",
         started_at: LATER,
         ended_at: LATEST,
+        notify_failed_at: null,
       },
       {
         run_id: "s0",
@@ -349,9 +353,11 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         session_id: "s2",
         input_json: null,
         output_json: null,
+        answer_json: null,
         status: "waiting",
         started_at: LATEST,
         ended_at: null,
+        notify_failed_at: null,
       },
     ]);
   });

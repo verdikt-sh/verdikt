@@ -7,7 +7,10 @@ export const AGENT_COMMAND_USAGE = [
   'Usage: "$VERDIKT_COMMAND" friction "<one sentence on what slowed you down>"',
   '       "$VERDIKT_COMMAND" diagnostics',
   '       "$VERDIKT_COMMAND" output <key>=<value>...',
+  '       "$VERDIKT_COMMAND" flow answer --ask <id> --choice <choice> [--by <who>] [--via <where>] [--note <text>]',
 ].join("\n");
+
+export const ANSWERED_MESSAGE = "Answer recorded.";
 
 export const OUTSIDE_SESSION_MESSAGE =
   "The verdikt command only works inside a Verdikt session.";
@@ -26,7 +29,7 @@ function said(stream, message) {
   stream.write(message + "\\n");
 }
 
-async function posted(path, body) {
+async function posted(path, body, type = "text/plain; charset=utf-8") {
   const url = process.env[${JSON.stringify(HOOK_URL_VARIABLE)}];
   const token = process.env[${JSON.stringify(HOOK_TOKEN_VARIABLE)}];
   if (!url || !token) {
@@ -38,7 +41,7 @@ async function posted(path, body) {
     response = await fetch(url + path, {
       method: "POST",
       headers: {
-        "Content-Type": "text/plain; charset=utf-8",
+        "Content-Type": type,
         Authorization: "Bearer " + token,
       },
       body,
@@ -113,6 +116,53 @@ async function output(pairs) {
   return 0;
 }
 
+const ANSWER_FLAGS = ["--ask", "--choice", "--by", "--via", "--note"];
+
+function answerOf(words) {
+  const given = {};
+  for (let at = 0; at < words.length; at += 2) {
+    const flag = words[at];
+    const value = words[at + 1];
+    if (!ANSWER_FLAGS.includes(flag) || value === undefined || flag in given) {
+      return null;
+    }
+    given[flag] = value;
+  }
+  if (!given["--ask"] || !given["--choice"]) {
+    return null;
+  }
+  return {
+    ask: given["--ask"],
+    choice: given["--choice"],
+    by: given["--by"] ?? null,
+    via: given["--via"] ?? null,
+    note: given["--note"] ?? null,
+  };
+}
+
+async function flowAnswer(answer) {
+  const response = await posted(
+    "/answer",
+    JSON.stringify(answer),
+    "application/json",
+  );
+  if (response === null) {
+    return 1;
+  }
+  if (response.status === 204) {
+    said(process.stdout, ${JSON.stringify(ANSWERED_MESSAGE)});
+    return 0;
+  }
+  const message = (await response.text()).trim();
+  said(
+    process.stderr,
+    message === ""
+      ? "Verdikt refused the answer (HTTP " + response.status + ")."
+      : message,
+  );
+  return 1;
+}
+
 async function main(args) {
   const [command, ...words] = args;
   if (command === "friction") {
@@ -123,6 +173,12 @@ async function main(args) {
   }
   if (command === "output" && words.length > 0) {
     return output(words);
+  }
+  if (command === "flow" && words[0] === "answer") {
+    const answer = answerOf(words.slice(1));
+    if (answer !== null) {
+      return flowAnswer(answer);
+    }
   }
   said(process.stderr, USAGE);
   return 2;

@@ -26,6 +26,19 @@ export type OutputVerdict =
 
 export type OnOutputArrival = (text: string) => OutputVerdict;
 
+export type AnswerRefusalReason = "invalid" | "closed";
+
+export type AnswerAcceptance =
+  | { accepted: true; refusal: null }
+  | { accepted: false; refusal: string; reason: AnswerRefusalReason };
+
+export type OnAnswerArrival = (text: string) => Promise<AnswerAcceptance>;
+
+export interface ChannelArrivals {
+  onOutput: OnOutputArrival;
+  onAnswer: OnAnswerArrival | null;
+}
+
 export interface OutputArrival {
   token: string;
   text: string;
@@ -51,7 +64,7 @@ export interface HookHandlers {
 export interface HookReceiverPort {
   listen(handlers: HookHandlers): Promise<string>;
   admit(token: string): void;
-  admitChannel(token: string, onArrival: OnOutputArrival): void;
+  admitChannel(token: string, arrivals: ChannelArrivals): void;
   revoke(token: string): void;
   close(): Promise<void>;
 }

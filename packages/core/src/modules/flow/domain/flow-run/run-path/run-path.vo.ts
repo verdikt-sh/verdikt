@@ -154,7 +154,7 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     }
     const texts = [
       step.kind === "skill" ? step.args : null,
-      step.kind === "ask" ? step.question : null,
+      step.kind === "ask" || step.kind === "choose" ? step.question : null,
       step.foreach,
     ];
     const read = new Set([
@@ -162,6 +162,9 @@ export class RunPathVO extends ValueObject<RunPathProps> {
       ...(step.route?.answer === null || step.route === null
         ? []
         : [step.route.answer.step]),
+      ...(step.kind === "choose"
+        ? [step.variants, ...(step.judge === null ? [] : [step.judge.step])]
+        : []),
     ]);
     return [...read].filter((stepId) => {
       const last = this.plays().findLast(

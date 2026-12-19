@@ -296,10 +296,96 @@ steps:
     confirm: true # shows what it will run, and runs only once approved
 ```
 
-When the run reaches the step, it is suspended: the task shows the question and its fields in a banner above the flow strip, the sidebar counts the step among those that need you, and a notification says `Has a question` (behind **A session needs you** in the notification settings). A field is text unless it says `type: choice` with its `options:`; `required: true` keeps the buttons off until it is filled. The keys of `next:` are the buttons, and the one you pick is the step's answer, which chooses where the run goes; without `next:`, the step has one button, **Continue**, and the run goes on below. An `ask:` step takes only `id:`, `fields:`, `next:` and `max:`, and no field is named `outcome`.
+When the run reaches the step, it is suspended: the task shows the question and its fields in a banner above the flow strip, the sidebar counts the step among those that need you, and a notification says `Has a question` (behind **A session needs you** in the notification settings). A field is text unless it says `type: choice` with its `options:`; `required: true` keeps the buttons off until it is filled. The keys of `next:` are the buttons, and the one you pick is the step's answer, which chooses where the run goes; without `next:`, the step has one button, **Continue**, and the run goes on below. An `ask:` step takes only `id:`, `fields:`, `notify:`, `next:` and `max:`, and no field is named `outcome`.
 
 The answer is recorded with the step run: a later step reads a field as `${{ steps.review.answer.reviewer }}` and the button picked as `${{ steps.review.answer.outcome }}`; a field left empty is not recorded. A step right after an `ask:` step has no conversation to go on from, so it cannot say `session: reuse` or `fork`.
 
 `confirm: true` on a skill or `run:` step suspends the run before the step starts: the banner shows the prompt the session will get, or the script it will run with the values it reads, and **Approve** starts it while **Reject** ends the run. A step with `confirm: true` has no `foreach:`.
 
 A suspended run stays suspended when you quit Verdikt and open it again, with no time limit; you answer from the task on this device.
+
+## Choose a variant
+
+A `choose:` step keeps one of the variants a `foreach:` step played, and the run goes on with it:
+
+```yaml
+version: 2
+steps:
+  - skill: implement
+    id: build
+    foreach: |
+      claude
+      codex
+
+  - skill: compare # records choice: and reasons: as outputs
+    id: judge
+
+  - choose: ${{ steps.build.outputs }}
+    id: pick
+    ask: Which one goes on? # a person picks…
+    suggest: ${{ steps.judge.outputs }} # …the judge's pick preselected
+    notify: ./scripts/ask-slack.sh # also asked through a script, see below
+    next:
+      claude: review
+      codex: review
+```
+
+Who answers depends on the keys:
+
+- `ask:` alone: you pick, from a card that lists the variants.
+- `ask:` and `suggest:`: the judge's ranking orders the card, its first variant is preselected, and you confirm or pick another.
+- `answer:` alone: the judge picks and the run goes on without asking anyone. `answer:` takes no `ask:`, `suggest:` or `notify:`.
+
+A judge is any earlier step. `${{ steps.judge.outputs }}` reads its `choice` output, and its `reasons` output as the lines under **Why**; `${{ steps.judge.outputs.winner }}` reads the `winner` output as the choice instead. The choice is either one label, or a JSON list in rank order whose entries are `{ "label": "codex", "score": 0.82, "why": "smaller diff" }`; the card shows the rank, the score as a bar and each reason. A judge that alone picks a label no variant has fails the step.
+
+The variant kept gives its outputs to the step run, with its label as `outcome`: a later step reads `${{ steps.pick.outputs.pr_url }}` from the variant kept, and `next:` routes on the label. **End the run** on the card stops the run, as the flow strip's stop does.
+
+## Answer from elsewhere: `notify:`
+
+An `ask:` step, a `choose:` step that asks, or a step with `confirm: true` can also send its question through a script of the repo, which answers for you: the first answer, from the app or the script, wins. A notify reaches the person a step asks; it is not another way to answer, so a `choose:` step takes it with `ask:` or `suggest:`, and an `ask:` step with a `required: true` field takes none, since a relayed answer carries no fields.
+
+```yaml
+notify: ./scripts/ask-slack.sh
+# or
+notify:
+  run: ./scripts/ask-slack.sh
+  with: { channel: "#ship" } # handed to the script on stdin
+  secrets: [SLACK_BOT_TOKEN]
+```
+
+The script is frozen at launch and trusted like a `run:` script. When the run is suspended on the step, Verdikt starts it in the task's worktree, with the secrets it names and these variables:
+
+- `VERDIKT_ASK_ID`: the ask the answer is for.
+- `VERDIKT_COMMAND`: the `verdikt` command, which only works in a script or session Verdikt started.
+
+It reads the question on stdin, as JSON:
+
+```json
+{
+  "ask": "choose",
+  "question": "Which one goes on?",
+  "flow": "ship-compare",
+  "run": "0190…",
+  "step": "pick",
+  "with": { "channel": "#ship" },
+  "variants": [
+    {
+      "label": "codex",
+      "rank": 1,
+      "score": 0.82,
+      "why": ["smaller diff"],
+      "kind": "skill",
+      "minutes": 12,
+      "artifacts": []
+    }
+  ]
+}
+```
+
+`ask` is `ask`, `choose` or `confirm`. A variant of a `choose:` step says whether it ran a `skill` or a `script`, and its `minutes` once it ended, rounded up; its `artifacts` stay empty for now. For an `ask:` step the variants are its buttons; for `confirm: true` they are `approve` and `reject`, and `question` is what the step will run, secrets masked. The script answers once it knows:
+
+```sh
+"$VERDIKT_COMMAND" flow answer --ask "$VERDIKT_ASK_ID" --choice codex --by "@ana" --via "Slack #ship" --note "smaller diff"
+```
+
+`--by`, `--via` and `--note` are optional; the task then reads `Kept codex, by @ana, through Slack #ship`. An answer to an ask already answered is refused, and so is a choice the step does not offer. Once the ask is answered, from the app or by the script, Verdikt stops the scripts still waiting (SIGTERM, then SIGKILL after 10 seconds); the script that answered has 10 seconds to exit before it is stopped the same way. Turning the task off stops them all. A script that exits with a non-zero code shows **Notify failed** on the card, and the question stays open in the app.

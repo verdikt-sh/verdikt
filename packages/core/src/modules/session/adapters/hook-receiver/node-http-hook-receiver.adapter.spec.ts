@@ -81,6 +81,17 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
     receiver.admit(TOKEN);
   }
 
+  function postAnswer(token: string, body: string): Promise<Answer> {
+    return post({
+      path: "/answer",
+      body,
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${token}`,
+      },
+    });
+  }
+
   function post(input: Post = {}): Promise<Answer> {
     return new Promise((resolve, reject) => {
       const sent = request(
@@ -405,6 +416,54 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
     );
   });
 
+  describe("an answer", () => {
+    const RELAY = "a-token-of-a-notify-script";
+    const QUIET = "a-token-of-a-script-step-with-no-ask";
+    let answers: string[];
+
+    beforeEach(() => {
+      answers = [];
+      receiver.admitChannel(RELAY, {
+        onOutput: () => ({ accepted: true, refusal: null }),
+        onAnswer: (text) => {
+          answers.push(text);
+          return Promise.resolve(
+            text.includes("late")
+              ? {
+                  accepted: false,
+                  refusal: "This ask is already answered.",
+                  reason: "closed",
+                }
+              : { accepted: true, refusal: null },
+          );
+        },
+      });
+      receiver.admitChannel(QUIET, {
+        onOutput: () => ({ accepted: true, refusal: null }),
+        onAnswer: null,
+      });
+    });
+
+    it("answers 204 once the ask takes it, and 409 with the refusal once it is closed", async () => {
+      await expect(postAnswer(RELAY, '{"choice":"careful"}')).resolves.toEqual({
+        status: 204,
+        body: "",
+      });
+      await expect(postAnswer(RELAY, '{"choice":"late"}')).resolves.toEqual({
+        status: 409,
+        body: "This ask is already answered.",
+      });
+      expect(answers).toEqual(['{"choice":"careful"}', '{"choice":"late"}']);
+    });
+
+    it("refuses an answer from a channel that relays no ask", async () => {
+      await expect(postAnswer(QUIET, '{"choice":"careful"}')).resolves.toEqual({
+        status: 403,
+        body: "",
+      });
+    });
+  });
+
   describe("an output", () => {
     const CHANNEL = "a-token-of-a-script-step";
     let outputs: string[];
@@ -426,9 +485,12 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
     beforeEach(() => {
       outputs = [];
       verdict = { accepted: true, refusal: null };
-      receiver.admitChannel(CHANNEL, (text) => {
-        outputs.push(text);
-        return verdict;
+      receiver.admitChannel(CHANNEL, {
+        onOutput: (text) => {
+          outputs.push(text);
+          return verdict;
+        },
+        onAnswer: null,
       });
     });
 

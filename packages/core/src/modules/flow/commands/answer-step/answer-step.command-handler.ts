@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { AnswerStepCommand } from "@repo/core/modules/flow/commands/answer-step/answer-step.command";
+import { IN_APP_ANSWERER } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
 
 @CommandHandler(AnswerStepCommand)
@@ -9,6 +10,9 @@ export class AnswerStepCommandHandler implements ICommandHandler<AnswerStepComma
   public constructor(private readonly answers: FlowStepAnswerService) {}
 
   public execute(command: AnswerStepCommand): Promise<boolean> {
-    return this.answers.answered(command.props);
+    return this.answers.answered({
+      ...command.props,
+      answerer: IN_APP_ANSWERER,
+    });
   }
 }

@@ -10,12 +10,21 @@ import {
   type StepOutputs,
   StepRunEntity,
 } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
-import type {
-  FlowSnapshot,
-  RunStatus,
-  StepTarget,
+import {
+  type FlowSnapshot,
+  JUDGE_CHOICE_OUTPUT,
+  JUDGE_REASONS_OUTPUT,
+  type RunStatus,
+  type SnapshotChooseStep,
+  type StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import {
+  type Choice,
+  StepChoiceDomainService,
+  type VariantKind,
+  type JudgePick,
+} from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 
 export interface StepRunsProps {
@@ -36,6 +45,18 @@ export interface NextItemInput {
 const references = new FlowReferenceDomainService();
 
 const suspension = new StepSuspensionDomainService();
+
+const choices = new StepChoiceDomainService();
+
+const MINUTE_MS = 60_000;
+
+function minutesOf(step: StepRunEntity): number | null {
+  return step.endedAt === null
+    ? null
+    : Math.ceil(
+        (step.endedAt.getTime() - step.startedAt.getTime()) / MINUTE_MS,
+      );
+}
 
 export class StepRunsEntity extends Entity<StepRunsProps> {
   public sessionIds(): string[] {
@@ -153,6 +174,33 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     );
   }
 
+  public choiceOf(step: SnapshotChooseStep, seq: number): Choice {
+    const play = this.props.steps.findLast(
+      (one) =>
+        one.parentSeq === null && one.stepId === step.variants && one.seq < seq,
+    );
+    const kind: VariantKind =
+      this.props.snapshot.steps.find(({ id }) => id === play?.stepId)?.kind ===
+      "script"
+        ? "script"
+        : "skill";
+    const variants = this.props.steps
+      .filter((one) => play !== undefined && one.parentSeq === play.seq)
+      .flatMap((one) =>
+        one.item === null
+          ? []
+          : [
+              {
+                label: references.labelOf(one.item.value),
+                kind,
+                minutes: minutesOf(one),
+                outputs: one.outputs,
+              },
+            ],
+      );
+    return choices.choiceOf({ variants, pick: this.pickOf(step, seq) });
+  }
+
   public started({
     index,
     sessionId,
@@ -231,6 +279,17 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
         at,
       }) ?? null
     );
+  }
+
+  private pickOf(step: SnapshotChooseStep, seq: number): JudgePick | null {
+    if (step.judge === null) {
+      return null;
+    }
+    const outputs = this.outputsBefore(seq)[step.judge.step]?.outputs ?? {};
+    const choice = outputs[step.judge.key ?? JUDGE_CHOICE_OUTPUT];
+    return choice === undefined
+      ? null
+      : { choice, reasons: outputs[JUDGE_REASONS_OUTPUT] ?? null };
   }
 
   private roundOf(stepId: string): number {

@@ -10,6 +10,7 @@ function skills(...names: string[]) {
 function script(path: string) {
   return {
     kind: "script" as const,
+    notify: null,
     confirm: false,
     foreach: null,
     id: null,

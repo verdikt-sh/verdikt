@@ -7,6 +7,8 @@ import {
 } from "node:http";
 
 import {
+  type AnswerRefusalReason,
+  type ChannelArrivals,
   type HookHandlers,
   type HookReceiverPort,
   type OnOutputArrival,
@@ -28,6 +30,16 @@ const TEXT_TYPE = /^text\/plain\s*(?:;.*)?$/iu;
 const FRICTION_PATH = "/friction";
 const DIAGNOSTICS_PATH = "/diagnostics";
 const OUTPUT_PATH = "/output";
+const ANSWER_PATH = "/answer";
+
+export const ANSWER_BODY_LIMIT_BYTES = 16 * 1024;
+
+const ANSWER_TOO_LARGE = "The answer is too large.";
+
+const ANSWER_REFUSAL_STATUS: Record<AnswerRefusalReason, number> = {
+  invalid: 400,
+  closed: 409,
+};
 
 const UTF8_BYTES_PER_CHARACTER_AT_MOST = 3;
 
@@ -53,7 +65,7 @@ export interface NodeHttpHookReceiverOptions {
 interface AdmittedToken {
   digest: Buffer;
   n: number;
-  channel: OnOutputArrival | null;
+  channel: ChannelArrivals | null;
 }
 
 interface Arrival {
@@ -102,11 +114,11 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
     this.tokens.set(token, { digest: digestOf(token), n: 0, channel: null });
   }
 
-  public admitChannel(token: string, onArrival: OnOutputArrival): void {
+  public admitChannel(token: string, arrivals: ChannelArrivals): void {
     this.tokens.set(token, {
       digest: digestOf(token),
       n: 0,
-      channel: onArrival,
+      channel: arrivals,
     });
   }
 
@@ -163,6 +175,10 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
     }
     if (request.url === OUTPUT_PATH) {
       this.receiveOutput(request, response);
+      return;
+    }
+    if (request.url === ANSWER_PATH) {
+      this.receiveAnswer(request, response);
       return;
     }
     const arrival = this.arrivalOf(request);
@@ -271,7 +287,7 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       response.writeHead(token, { "content-length": "0" }).end();
       return;
     }
-    const channel = this.tokens.get(token)?.channel ?? null;
+    const channel = this.tokens.get(token)?.channel?.onOutput ?? null;
     const chunks: Buffer[] = [];
     let bytes = 0;
     request.on("data", (chunk: Buffer) => {
@@ -292,6 +308,55 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       void this.verdictOf({ token, text }, channel).then(
         (verdict) => {
           this.answerOutput(response, verdict);
+        },
+        () => {
+          response.writeHead(500, { "content-length": "0" }).end();
+        },
+      );
+    });
+  }
+
+  private receiveAnswer(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): void {
+    const token = this.admittedOf(request, JSON_TYPE);
+    const onAnswer =
+      typeof token === "number"
+        ? null
+        : (this.tokens.get(token)?.channel?.onAnswer ?? null);
+    if (typeof token === "number" || onAnswer === null) {
+      request.resume();
+      response
+        .writeHead(typeof token === "number" ? token : 403, {
+          "content-length": "0",
+        })
+        .end();
+      return;
+    }
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    request.on("data", (chunk: Buffer) => {
+      bytes += chunk.length;
+      if (bytes <= ANSWER_BODY_LIMIT_BYTES) {
+        chunks.push(chunk);
+      }
+    });
+    request.on("end", () => {
+      if (bytes > ANSWER_BODY_LIMIT_BYTES) {
+        this.answer(response, { status: 413, message: ANSWER_TOO_LARGE });
+        return;
+      }
+      void onAnswer(Buffer.concat(chunks).toString("utf8")).then(
+        (verdict) => {
+          if (verdict.accepted) {
+            response.writeHead(204).end();
+            return;
+          }
+          this.answer(response, {
+            status: ANSWER_REFUSAL_STATUS[verdict.reason],
+            message: verdict.refusal,
+          });
         },
         () => {
           response.writeHead(500, { "content-length": "0" }).end();

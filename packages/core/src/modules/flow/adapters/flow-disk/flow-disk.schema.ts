@@ -1,10 +1,9 @@
 import { closestWord } from "@repo/core/libs/spelling/closest-word";
 import { versionProblem } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-route.schema";
 import {
-  ASK_KEY,
   NO_SKILL_PROBLEM,
-  RUN_KEY,
   STEP_KEYS,
+  STEP_KIND_KEYS,
   stepSchema,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-step.schema";
 import {
@@ -99,8 +98,7 @@ function placedStep(
           ...step.route,
           place: spotOrNull(source, routeSpot(document, index)),
         };
-  const key =
-    step.kind === "script" ? RUN_KEY : step.kind === "ask" ? ASK_KEY : "skill";
+  const key = STEP_KIND_KEYS[step.kind];
   return {
     ...step,
     place: spotOrNull(source, nodeSpot(document, ["steps", index, key])),

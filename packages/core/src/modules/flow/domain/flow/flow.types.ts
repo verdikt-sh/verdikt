@@ -159,6 +159,41 @@ export interface AskField {
   options: string[];
 }
 
+export interface NotifyScript {
+  path: string;
+  with: Readonly<Record<string, string>>;
+  secrets: string[];
+}
+
+export interface JudgeSource {
+  step: string;
+  key: string | null;
+}
+
+export const JUDGE_CHOICE_OUTPUT = "choice";
+
+export const JUDGE_REASONS_OUTPUT = "reasons";
+
+export const ANSWERER_KINDS = ["person", "step", "script"] as const;
+
+export type AnswererKind = (typeof ANSWERER_KINDS)[number];
+
+export interface Answerer {
+  kind: AnswererKind;
+  by: string | null;
+  via: string | null;
+  note: string | null;
+  script: string | null;
+}
+
+export const IN_APP_ANSWERER: Answerer = {
+  kind: "person",
+  by: null,
+  via: null,
+  note: null,
+  script: null,
+};
+
 export interface SkillStep {
   kind: "skill";
   id: string | null;
@@ -171,6 +206,7 @@ export interface SkillStep {
   foreach: string | null;
   outputs: OutputDeclaration[] | null;
   confirm: boolean;
+  notify: NotifyScript | null;
   place: ProblemPlace | null;
   route: DefinedRoute | null;
 }
@@ -186,6 +222,7 @@ export interface ScriptStep {
   route: DefinedRoute | null;
   secrets: string[];
   confirm: boolean;
+  notify: NotifyScript | null;
 }
 
 export interface AskStep {
@@ -193,6 +230,19 @@ export interface AskStep {
   id: string | null;
   question: string;
   fields: AskField[];
+  notify: NotifyScript | null;
+  place: ProblemPlace | null;
+  route: DefinedRoute | null;
+}
+
+export interface ChooseStep {
+  kind: "choose";
+  id: string | null;
+  variants: string;
+  question: string | null;
+  judge: JudgeSource | null;
+  decides: boolean;
+  notify: NotifyScript | null;
   place: ProblemPlace | null;
   route: DefinedRoute | null;
 }
@@ -202,7 +252,7 @@ export interface UnknownStep {
   type: string;
 }
 
-export type Step = SkillStep | ScriptStep | AskStep | UnknownStep;
+export type Step = SkillStep | ScriptStep | AskStep | ChooseStep | UnknownStep;
 
 export type ScriptPresence = "file" | "link" | "missing" | "other";
 
@@ -290,6 +340,7 @@ export interface SnapshotSkillStep {
   outputs: SnapshotOutput[] | null;
   route: StepRoute | null;
   confirm: boolean;
+  notify: SnapshotNotify | null;
 }
 
 export interface FrozenScript {
@@ -311,6 +362,13 @@ export interface SnapshotScriptStep {
   route: StepRoute | null;
   secrets: string[];
   confirm: boolean;
+  notify: SnapshotNotify | null;
+}
+
+export interface SnapshotNotify {
+  script: FrozenScript;
+  with: Readonly<Record<string, string>>;
+  secrets: string[];
 }
 
 export interface SnapshotAskStep {
@@ -322,6 +380,21 @@ export interface SnapshotAskStep {
   foreach: null;
   outputs: null;
   route: StepRoute | null;
+  notify: SnapshotNotify | null;
+}
+
+export interface SnapshotChooseStep {
+  kind: "choose";
+  id: string;
+  variants: string;
+  question: string | null;
+  judge: JudgeSource | null;
+  decides: boolean;
+  transition: "goes-on";
+  foreach: null;
+  outputs: null;
+  route: StepRoute | null;
+  notify: SnapshotNotify | null;
 }
 
 export type ItemValue = string | Readonly<Record<string, unknown>>;
@@ -329,7 +402,8 @@ export type ItemValue = string | Readonly<Record<string, unknown>>;
 export type SnapshotStep =
   | SnapshotSkillStep
   | SnapshotScriptStep
-  | SnapshotAskStep;
+  | SnapshotAskStep
+  | SnapshotChooseStep;
 
 export interface FlowSnapshotLaunch {
   permissionMode: SessionPermissionMode;

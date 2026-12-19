@@ -10,7 +10,9 @@ import type {
   FlowSnapshot,
   FrozenScript,
   ItemValue,
+  NotifyScript,
   OutputDeclaration,
+  SnapshotNotify,
   SnapshotOutput,
   SnapshotSkillStep,
   SnapshotStep,
@@ -57,6 +59,20 @@ function frozenAt(
     );
   }
   return script;
+}
+
+function notifyOf(
+  notify: NotifyScript | null,
+  scripts: ReadonlyMap<string, FrozenScript>,
+): SnapshotNotify | null {
+  if (notify === null) {
+    return null;
+  }
+  return {
+    script: frozenAt(notify.path, scripts),
+    with: notify.with,
+    secrets: notify.secrets,
+  };
 }
 
 function outputsOf(
@@ -331,6 +347,22 @@ export class FlowExpansionDomainService {
           foreach: null,
           outputs: null,
           route: routeOf(step.route),
+          notify: notifyOf(step.notify, scripts),
+        };
+      }
+      if (step.kind === "choose") {
+        return {
+          kind: "choose",
+          id,
+          variants: step.variants,
+          question: step.question,
+          judge: step.judge,
+          decides: step.decides,
+          transition: "goes-on",
+          foreach: null,
+          outputs: null,
+          route: routeOf(step.route),
+          notify: notifyOf(step.notify, scripts),
         };
       }
       if (step.kind === "skill") {
@@ -347,6 +379,7 @@ export class FlowExpansionDomainService {
           outputs: outputsOf(step.outputs, scripts),
           route: routeOf(step.route),
           confirm: step.confirm,
+          notify: notifyOf(step.notify, scripts),
         };
       }
       return {
@@ -360,6 +393,7 @@ export class FlowExpansionDomainService {
         secrets: step.secrets,
         foreach: step.foreach,
         confirm: step.confirm,
+        notify: notifyOf(step.notify, scripts),
       };
     });
   }

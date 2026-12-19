@@ -21,6 +21,7 @@ export type FlowStepCode =
   | "FLOW_STEP.ASKS"
   | "FLOW_STEP.ASKED"
   | "FLOW_STEP.AWAITS_APPROVAL"
+  | "FLOW_STEP.NOTIFY_FAILED"
   | "FLOW_STEP.NEVER_RAN"
   | "FLOW_STEP.FAILED"
   | "FLOW_STEP.STEP_INTERRUPTED"
@@ -56,6 +57,9 @@ export const FLOW_STEP_MESSAGES = {
     text: "The run waits for your answer to this question before it goes on.",
   },
   "FLOW_STEP.ASKED": { text: "This step asked a question; it is over." },
+  "FLOW_STEP.NOTIFY_FAILED": {
+    text: "Notify failed: {script}. You can still answer here.",
+  },
   "FLOW_STEP.AWAITS_APPROVAL": {
     text: "This step runs once you approve it; rejecting it ends the run.",
   },

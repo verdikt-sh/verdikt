@@ -68,6 +68,7 @@ import * as createSessionSharedConversation from "@repo/db/sqlite/migrations/006
 import * as copySessionRows from "@repo/db/sqlite/migrations/0067-copy-session-rows";
 import * as replaceSession from "@repo/db/sqlite/migrations/0068-replace-session";
 import * as addFlowRunPausedAt from "@repo/db/sqlite/migrations/0069-add-flow-run-paused-at";
+import * as addFlowRunStepAnswer from "@repo/db/sqlite/migrations/0070-add-flow-run-step-answer";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -140,4 +141,5 @@ export const sqliteMigrations: Migrations = {
   "0067-copy-session-rows": copySessionRows,
   "0068-replace-session": replaceSession,
   "0069-add-flow-run-paused-at": addFlowRunPausedAt,
+  "0070-add-flow-run-step-answer": addFlowRunStepAnswer,
 };

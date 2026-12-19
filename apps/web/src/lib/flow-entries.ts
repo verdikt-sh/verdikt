@@ -59,6 +59,9 @@ export function stepLabel(step: FlowRunStep): string {
   if (step.kind === "ask") {
     return step.question;
   }
+  if (step.kind === "choose") {
+    return step.question ?? step.id;
+  }
   return step.args === null
     ? `/${step.skill}`
     : `/${step.skill} ${argsShown(step.args)}`;

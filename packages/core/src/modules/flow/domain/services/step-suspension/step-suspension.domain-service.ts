@@ -14,11 +14,19 @@ export interface StepAnswer {
 @Injectable()
 export class StepSuspensionDomainService {
   public suspends(step: SnapshotStep): boolean {
-    return step.kind === "ask" || this.asksApproval(step);
+    return (
+      step.kind === "ask" ||
+      (step.kind === "choose" && !step.decides) ||
+      this.asksApproval(step)
+    );
   }
 
   public asksApproval(step: SnapshotStep | null): boolean {
-    return step !== null && step.kind !== "ask" && step.confirm;
+    return (
+      step !== null &&
+      (step.kind === "skill" || step.kind === "script") &&
+      step.confirm
+    );
   }
 
   public buttonsOf(step: SnapshotAskStep): string[] {

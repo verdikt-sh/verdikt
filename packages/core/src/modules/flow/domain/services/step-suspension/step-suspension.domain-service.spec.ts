@@ -9,6 +9,7 @@ const suspension = new StepSuspensionDomainService();
 
 const ASK: SnapshotAskStep = {
   kind: "ask",
+  notify: null,
   id: "ask",
   question: "Go on?",
   fields: [
@@ -23,6 +24,7 @@ const ASK: SnapshotAskStep = {
 function script(confirm: boolean): SnapshotStep {
   return {
     kind: "script",
+    notify: null,
     confirm,
     foreach: null,
     id: "deploy",

@@ -4,6 +4,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   HOOK_RECEIVER_PORT,
   type HookReceiverPort,
+  type OnAnswerArrival,
   type OnOutputArrival,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import {
@@ -22,6 +23,7 @@ const TOKEN_BYTES = 32;
 export interface CommandChannelInput {
   declared: readonly string[] | null;
   onOutput: (output: StepOutput) => void;
+  onAnswer: OnAnswerArrival | null;
 }
 
 export interface CommandChannel {
@@ -47,7 +49,10 @@ export class SessionCommandChannelService {
       return { env: command, close: () => undefined };
     }
     const token = randomBytes(TOKEN_BYTES).toString("base64url");
-    this.receiver.admitChannel(token, this.arrivals(input));
+    this.receiver.admitChannel(token, {
+      onOutput: this.arrivals(input),
+      onAnswer: input.onAnswer,
+    });
     return {
       env: {
         ...command,

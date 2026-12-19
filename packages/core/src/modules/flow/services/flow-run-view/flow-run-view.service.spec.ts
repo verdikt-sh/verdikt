@@ -20,6 +20,14 @@ import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/serv
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { describe, expect, it } from "vitest";
 
+const PERSON = {
+  kind: "person" as const,
+  by: null,
+  via: null,
+  note: null,
+  script: null,
+};
+
 const LAUNCHED = new Date("2026-12-01T10:00:00.000Z");
 
 const references = new FlowReferenceDomainService();
@@ -40,6 +48,7 @@ const view = new FlowRunViewService(
 
 const UPGRADE: SnapshotStep = {
   kind: "skill",
+  notify: null,
   confirm: false,
   id: "upgrade",
   skill: "upgrade",
@@ -70,6 +79,7 @@ const BACK_TO_BUILD: StepRoute = {
 function skill(id: string, session: StepSession): SnapshotSkillStep {
   return {
     kind: "skill",
+    notify: null,
     confirm: false,
     id,
     skill: id,
@@ -86,6 +96,7 @@ function skill(id: string, session: StepSession): SnapshotSkillStep {
 
 const TEST: SnapshotStep = {
   kind: "script",
+  notify: null,
   confirm: false,
   foreach: null,
   id: "test",
@@ -579,6 +590,7 @@ describe("FlowRunViewService", () => {
 describe("FlowRunViewService, a suspended step", () => {
   const DECIDE: SnapshotStep = {
     kind: "ask",
+    notify: null,
     id: "decide",
     question: "Round ${{ loop.round }}: which scope?",
     fields: [
@@ -629,6 +641,7 @@ describe("FlowRunViewService, a suspended step", () => {
 
     expect(view.of(run, 1).suspension).toEqual({
       kind: "ask",
+      notify: null,
       question: "Round 0: which scope?",
       fields: DECIDE.kind === "ask" ? DECIDE.fields : [],
       buttons: ["ok"],
@@ -640,6 +653,7 @@ describe("FlowRunViewService, a suspended step", () => {
   it("shows what a step waiting for approval will send, then nothing once the run is over", () => {
     const run = suspended();
     run.answered({
+      answerer: PERSON,
       seq: 1,
       answer: "ok",
       fields: { scope: "web" },
@@ -657,9 +671,10 @@ describe("FlowRunViewService, a suspended step", () => {
         "web",
         "</output>",
       ].join("\n"),
+      notify: null,
     });
 
-    run.rejected({ seq: 2, at: LATER });
+    run.rejected({ answerer: PERSON, seq: 2, at: LATER });
 
     expect(view.suspensionOf(run, 2)).toBeNull();
   });

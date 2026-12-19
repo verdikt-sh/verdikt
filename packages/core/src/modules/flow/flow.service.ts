@@ -33,14 +33,14 @@ import {
 } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
-import {
-  type FlowRunView,
-  FlowRunViewService,
-  type FlowStepOf,
-  type OutputRefresher,
-  type StepsOfRunView,
-  type TaskRunView,
-} from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
+import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
+import type {
+  FlowRunView,
+  FlowStepOf,
+  OutputRefresher,
+  StepsOfRunView,
+  TaskRunView,
+} from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import {
   FlowScriptStepService,
@@ -51,6 +51,11 @@ import {
   type StartCheck,
   type StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
+import {
+  FlowStepAnswerService,
+  type RelayedAnswerInput,
+  type RelayOutcome,
+} from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
 import {
   type EnterOutputInput,
   FlowStepOutputService,
@@ -92,7 +97,7 @@ export type {
   OutputRefresher,
   TaskRunStepView,
   TaskRunView,
-} from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
+} from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 export type { OutputsByStep } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 export type {
   RouteStop,
@@ -172,6 +177,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly stepOutputs: FlowStepOutputService,
     private readonly suggesters: FlowSuggestService,
     private readonly views: FlowRunViewService,
+    private readonly answers: FlowStepAnswerService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -345,6 +351,14 @@ export class FlowService implements OnApplicationBootstrap {
 
   public trustSuggester(input: SuggesterTrustInput): Promise<boolean> {
     return this.suggesters.trust(input);
+  }
+
+  public relayAnswer(input: RelayedAnswerInput): Promise<RelayOutcome> {
+    return this.answers.relayed(input);
+  }
+
+  public notifyFailed(input: RunStepInput): Promise<boolean> {
+    return this.answers.notifyFailed(input);
   }
 
   public scriptStepEnded(input: ScriptStepEndInput): Promise<void> {

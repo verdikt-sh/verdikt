@@ -162,6 +162,7 @@ describe.each([
           steps: [
             {
               kind: "skill",
+              notify: null,
               confirm: false,
               foreach: null,
               id: null,
@@ -177,6 +178,7 @@ describe.each([
             },
             {
               kind: "skill",
+              notify: null,
               confirm: false,
               foreach: null,
               id: null,
@@ -662,6 +664,7 @@ describe.each([
     expect(steps.slice(1)).toEqual([
       {
         kind: "script",
+        notify: null,
         confirm: false,
         foreach: null,
         id: "gate",
@@ -674,6 +677,7 @@ describe.each([
       },
       {
         kind: "script",
+        notify: null,
         confirm: false,
         foreach: null,
         id: null,
@@ -685,6 +689,136 @@ describe.each([
         secrets: [],
       },
     ]);
+  });
+
+  it("reads a choose: step asked of a person, suggested or answered by a judge, and relayed by a notify: script", async () => {
+    const flows = join(disk.root, "flows");
+    const variants = [
+      "steps:",
+      "  - skill: plan",
+      "  - skill: implement",
+      "    id: build",
+      "    foreach: claude codex",
+      "  - skill: judge",
+      "    id: judge",
+    ];
+    await disk.write(flows, [
+      {
+        name: "asked",
+        text: [
+          ...variants,
+          "  - choose: ${{ steps.build.outputs }}",
+          "    id: pick",
+          "    ask: Which one goes on?",
+          "    suggest: ${{ steps.judge.outputs }}",
+          "    notify:",
+          "      run: ./scripts/./slack.sh",
+          "      with: { channel: '#ship' }",
+          "      secrets: [SLACK_WEBHOOK]",
+          "",
+        ].join("\n"),
+      },
+      {
+        name: "judged",
+        text: [
+          ...variants,
+          "  - choose: ${{ steps.build.outputs }}",
+          "    answer: ${{ steps.judge.outputs.winner }}",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+    const stepOf = (name: string) =>
+      files.find((file) => file.name === name)?.definition?.steps[3];
+
+    expect(files.map(({ problem }) => problem)).toEqual([null, null]);
+    expect(stepOf("asked")).toEqual({
+      kind: "choose",
+      id: "pick",
+      variants: "build",
+      question: "Which one goes on?",
+      judge: { step: "judge", key: null },
+      decides: false,
+      notify: {
+        path: "scripts/slack.sh",
+        with: { channel: "#ship" },
+        secrets: ["SLACK_WEBHOOK"],
+      },
+      place: expect.objectContaining({ line: 8 }),
+      route: null,
+    });
+    expect(stepOf("judged")).toMatchObject({
+      kind: "choose",
+      question: null,
+      judge: { step: "judge", key: "winner" },
+      decides: true,
+      notify: null,
+    });
+  });
+
+  it("refuses a choose: step nobody answers, a judge that answers beside a person, a notify: on a step that asks nothing, and one on an ask with a required field", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "nobody",
+        text: afterPlan(["  - choose: ${{ steps.plan.outputs }}"]),
+      },
+      {
+        name: "both",
+        text: afterPlan([
+          "  - choose: ${{ steps.plan.outputs }}",
+          "    ask: Which one?",
+          "    answer: ${{ steps.plan.outputs }}",
+        ]),
+      },
+      {
+        name: "silent",
+        text: afterPlan(["  - run: ./check.sh", "    notify: ./slack.sh"]),
+      },
+      {
+        name: "relayed",
+        text: afterPlan([
+          "  - run: ./check.sh",
+          "    confirm: true",
+          "    notify: ./slack.sh",
+        ]),
+      },
+      {
+        name: "filled",
+        text: afterPlan([
+          "  - ask: Which size?",
+          "    fields:",
+          "      size: { type: choice, options: [small, large], required: true }",
+          "    notify: ./slack.sh",
+        ]),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+    const reasonOf = (name: string) =>
+      files.find((file) => file.name === name)?.problem?.reason ?? null;
+
+    expect(reasonOf("nobody")).toContain(
+      "a choose: step asks a person with ask:, or lets a judge choose with answer:",
+    );
+    expect(reasonOf("both")).toContain(
+      "answer: lets the judge choose alone, so a choose: step with it has no ask:",
+    );
+    expect(reasonOf("silent")).toContain(
+      "notify: relays a question: a skill: or run: step takes it with confirm: true",
+    );
+    expect(reasonOf("filled")).toContain(
+      "notify: relays no fields, so an ask: with a required field takes no notify:",
+    );
+    expect(reasonOf("relayed")).toBeNull();
+    expect(
+      files.find((file) => file.name === "relayed")?.definition?.steps[1],
+    ).toMatchObject({
+      confirm: true,
+      notify: { path: "slack.sh", with: {}, secrets: [] },
+    });
   });
 
   it("reads the secrets a run: step names, and refuses them on an agent step, a name that is not an environment variable, or a name twice", async () => {
@@ -726,6 +860,7 @@ describe.each([
     expect(notify?.definition?.steps[1]).toEqual(
       expect.objectContaining({
         kind: "script",
+        notify: null,
         confirm: false,
         foreach: null,
         secrets: ["SLACK_BOT_TOKEN", "SLACK_APP_TOKEN"],
@@ -798,7 +933,9 @@ describe.each([
     expect(upgrade?.problem).toBeNull();
     expect(
       upgrade?.definition?.steps.map((step) =>
-        step.kind === "unknown" || step.kind === "ask" ? null : step.foreach,
+        step.kind === "unknown" || step.kind === "ask" || step.kind === "choose"
+          ? null
+          : step.foreach,
       ),
     ).toEqual([
       null,
@@ -1297,6 +1434,7 @@ describe.each([
     expect(file?.problem).toBeNull();
     expect(steps[1]).toEqual({
       kind: "ask",
+      notify: null,
       id: "decide",
       question:
         "Review still asks for rework after ${{ loop.round }} rounds. Open the PR?",
@@ -1362,13 +1500,15 @@ describe.each([
 
     expect(reasons).toEqual({
       empty: expect.stringContaining("an ask: question is not empty"),
-      beside: expect.stringContaining("a step is one of skill:, run: or ask:"),
+      beside: expect.stringContaining(
+        "a step is one of skill:, run:, ask: or choose:",
+      ),
       choice: expect.stringContaining("a choice field lists its options:"),
       outcome: expect.stringContaining(
         "outcome is the button the answer picks, not a field",
       ),
       other: expect.stringContaining(
-        "an ask: step takes only id:, fields:, next: and max:",
+        "an ask: step takes only id:, fields:, notify:, next: and max:",
       ),
       unknown: expect.stringContaining("Unknown key `timeoutt`."),
       foreach: expect.stringContaining(

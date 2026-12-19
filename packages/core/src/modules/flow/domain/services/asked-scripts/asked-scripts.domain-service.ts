@@ -20,6 +20,7 @@ export class AskedScriptsDomainService {
     for (const step of steps) {
       const frozen = [
         ...(step.kind === "script" ? [step.script] : []),
+        ...(step.notify === null ? [] : [step.notify.script]),
         ...(step.outputs ?? []).flatMap(({ refresh }) =>
           refresh === null ? [] : [refresh],
         ),

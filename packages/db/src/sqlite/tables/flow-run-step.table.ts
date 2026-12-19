@@ -10,9 +10,11 @@ export interface FlowRunStepTable {
   session_id: string | null;
   input_json: string | null;
   output_json: string | null;
+  answer_json: string | null;
   status: FlowRunStatus;
   started_at: Date;
   ended_at: Date | null;
+  notify_failed_at: Date | null;
 }
 
 export const FLOW_RUN_STEP_COLUMNS = {
@@ -24,7 +26,9 @@ export const FLOW_RUN_STEP_COLUMNS = {
   session_id: { kind: "text", nullable: true, optional: true },
   input_json: { kind: "text", nullable: true, optional: true },
   output_json: { kind: "text", nullable: true, optional: true },
+  answer_json: { kind: "text", nullable: true, optional: true },
   status: { kind: "text", nullable: false, optional: false },
   started_at: { kind: "timestamp", nullable: false, optional: false },
   ended_at: { kind: "timestamp", nullable: true, optional: true },
+  notify_failed_at: { kind: "timestamp", nullable: true, optional: true },
 } as const satisfies TableColumns<FlowRunStepTable>;

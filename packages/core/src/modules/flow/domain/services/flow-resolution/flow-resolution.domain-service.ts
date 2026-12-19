@@ -7,6 +7,7 @@ import {
   NOT_READ,
 } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
+  ChooseStep,
   Flow,
   FlowDefinition,
   FlowFile,
@@ -18,7 +19,10 @@ import type {
   Step,
   StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import { OUTCOME_OUTPUT } from "@repo/core/modules/flow/domain/flow/flow.types";
+import {
+  JUDGE_CHOICE_OUTPUT,
+  OUTCOME_OUTPUT,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
@@ -27,11 +31,42 @@ const SPACES = /\s+/gu;
 
 const ASK_LABEL = "ask";
 
+const CHOOSE_LABEL = "choose";
+
 function argsOf(step: Step): string | null {
   if (step.kind === "skill") {
     return step.args;
   }
+  if (step.kind === "choose") {
+    return step.question;
+  }
   return step.kind === "ask" ? step.question : null;
+}
+
+const KIND_NAMES: Readonly<Record<Step["kind"], string>> = {
+  skill: "a skill:",
+  script: "a run:",
+  ask: "an ask:",
+  choose: "a choose:",
+  unknown: "a run:",
+};
+
+function answersOf(
+  step: Step,
+  { steps, ids }: { steps: readonly Step[]; ids: readonly string[] },
+): string[] | null {
+  if (step.kind === "ask") {
+    return [...step.fields.map(({ name }) => name), OUTCOME_OUTPUT];
+  }
+  if (step.kind !== "choose") {
+    return null;
+  }
+  const variants = steps[ids.indexOf(step.variants)];
+  const declared =
+    variants?.kind === "skill" || variants?.kind === "script"
+      ? (variants.outputs ?? [])
+      : [];
+  return [...declared.map(({ key }) => key), OUTCOME_OUTPUT];
 }
 
 function rankOf({ file }: FlowFile): number {
@@ -87,6 +122,9 @@ export function stepLabelOf(step: Step): string {
   if (step.kind === "ask") {
     return ASK_LABEL;
   }
+  if (step.kind === "choose") {
+    return CHOOSE_LABEL;
+  }
   return step.kind === "script" ? `./${step.path}` : step.type;
 }
 
@@ -135,6 +173,9 @@ export class FlowResolutionDomainService {
   public snapshotLabelOf(step: SnapshotStep): string {
     if (step.kind === "skill") {
       return step.skill;
+    }
+    if (step.kind === "choose") {
+      return CHOOSE_LABEL;
     }
     return step.kind === "script" ? `./${step.script.path}` : ASK_LABEL;
   }
@@ -286,14 +327,15 @@ export class FlowResolutionDomainService {
           step.kind === "skill" || step.kind === "script" ? step.foreach : null,
         outputs:
           step.kind === "skill" || step.kind === "script" ? step.outputs : null,
-        answers:
-          step.kind === "ask"
-            ? [...step.fields.map(({ name }) => name), OUTCOME_OUTPUT]
-            : null,
+        answers: answersOf(step, { steps: definition.steps, ids }),
       })),
     });
     if (wrong !== null) {
       return FlowProblemVO.ofStep(wrong.reason, wrong.step);
+    }
+    const unchosen = this.chooseProblem(definition.steps, ids);
+    if (unchosen !== null) {
+      return unchosen;
     }
     const routed = definition.steps.map((step, index) => ({
       id: ids[index] ?? "",
@@ -352,8 +394,64 @@ export class FlowResolutionDomainService {
     if (runBefore === undefined) {
       return null;
     }
-    const kind = steps[runBefore]?.kind === "ask" ? "an ask:" : "a run:";
+    const kind = KIND_NAMES[steps[runBefore]?.kind ?? "script"];
     return `${at}, but step ${String(runBefore + 1)}, ${kind} step, may run right before it and has no conversation.`;
+  }
+
+  private chooseProblem(
+    steps: readonly Step[],
+    ids: readonly string[],
+  ): FlowProblem | null {
+    for (const [index, step] of steps.entries()) {
+      if (step.kind !== "choose") {
+        continue;
+      }
+      const reason = this.chooseReason(step, { index, steps, ids });
+      if (reason !== null) {
+        return { ...FlowProblemVO.ofStep(reason, index), place: step.place };
+      }
+    }
+    return null;
+  }
+
+  private chooseReason(
+    step: ChooseStep,
+    {
+      index,
+      steps,
+      ids,
+    }: { index: number; steps: readonly Step[]; ids: readonly string[] },
+  ): string | null {
+    const at = `Step ${String(index + 1)} chooses`;
+    const variants = ids.indexOf(step.variants);
+    const target = steps[variants];
+    if (variants < 0 || variants >= index) {
+      return `${at} among the variants of ${step.variants}, but no step before it has that id.`;
+    }
+    if (
+      target === undefined ||
+      (target.kind !== "skill" && target.kind !== "script") ||
+      target.foreach === null
+    ) {
+      return `${at} among the variants of ${step.variants}, but that step has no foreach:, so it makes no variants.`;
+    }
+    if (step.judge === null) {
+      return null;
+    }
+    const judge = ids.indexOf(step.judge.step);
+    const judging = steps[judge];
+    if (judge < 0 || judge >= index || judging === undefined) {
+      return `${at} with the pick of ${step.judge.step}, but no step before it has that id.`;
+    }
+    const key = step.judge.key ?? JUDGE_CHOICE_OUTPUT;
+    const declared =
+      judging.kind === "skill" || judging.kind === "script"
+        ? judging.outputs
+        : null;
+    if (declared?.some((output) => output.key === key) !== true) {
+      return `${at} with the pick of ${step.judge.step}, but that step declares no ${key} output.`;
+    }
+    return null;
   }
 
   private scriptProblem(

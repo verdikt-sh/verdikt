@@ -202,6 +202,7 @@ describe("the flow routes", () => {
       upcoming: 1,
       next: null,
       missing: [],
+      answer: null,
     });
     const ended = await client.flow.next({ sessionId: SESSION, fromStep: 0 });
     expect(ended).toEqual(
@@ -471,6 +472,7 @@ describe("the flow routes", () => {
           ],
           buttons: ["go", "stop"],
           continues: false,
+          notify: null,
         },
       }),
     );
@@ -489,7 +491,11 @@ describe("the flow routes", () => {
       expect.objectContaining({
         run: expect.objectContaining({
           status: "suspended",
-          suspension: { kind: "approval", payload: "/implement the logout" },
+          suspension: {
+            kind: "approval",
+            payload: "/implement the logout",
+            notify: null,
+          },
         }),
       }),
     );

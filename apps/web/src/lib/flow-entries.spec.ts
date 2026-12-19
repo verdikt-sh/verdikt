@@ -97,6 +97,7 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
     missing: [],
     stop: null,
     suspension: null,
+    answer: null,
     paused: false,
     done: false,
     upcoming: 2,

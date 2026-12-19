@@ -44,9 +44,11 @@ function storedWith(flowSnapshot: string) {
         session_id: "session-0",
         input_json: null,
         output_json: null,
+        answer_json: null,
         status: "running" as const,
         started_at: AT,
         ended_at: null,
+        notify_failed_at: null,
       },
     ],
   };
@@ -88,6 +90,7 @@ const SAVED_BEFORE_SECRETS = JSON.stringify({
     steps: [
       {
         kind: "script",
+        notify: null,
         id: "check",
         script: {
           level: "project",
@@ -125,6 +128,7 @@ const SAVED_BEFORE_REFRESH = JSON.stringify({
         ...stepV1("implement"),
         args: null,
         kind: "skill",
+        notify: null,
         id: "build",
         session: "new",
         foreach: null,
@@ -149,11 +153,45 @@ const SAVED_BEFORE_CONFIRM = JSON.stringify({
         ...stepV1("implement"),
         args: null,
         kind: "skill",
+        notify: null,
         id: "build",
         session: "new",
         foreach: null,
         route: null,
         outputs: null,
+      },
+    ],
+    launch: null,
+  },
+});
+
+const SAVED_BEFORE_NOTIFY = JSON.stringify({
+  v: 12,
+  value: {
+    name: "ship",
+    argument: "add a button",
+    inputs: [],
+    steps: [
+      {
+        ...stepV1("implement"),
+        args: null,
+        kind: "skill",
+        id: "build",
+        session: "new",
+        confirm: true,
+        foreach: null,
+        route: null,
+        outputs: null,
+      },
+      {
+        kind: "ask",
+        id: "decide",
+        question: "Ship it?",
+        fields: [],
+        transition: "goes-on",
+        foreach: null,
+        outputs: null,
+        route: null,
       },
     ],
     launch: null,
@@ -313,6 +351,7 @@ describe("FlowRunMapper", () => {
         ...stepV1("implement"),
         args: null,
         kind: "skill",
+        notify: null,
         confirm: false,
         foreach: null,
         id: "build",
@@ -422,6 +461,7 @@ describe("FlowRunMapper", () => {
           ...(skill === undefined ? [] : [skill]),
           {
             kind: "script",
+            notify: null,
             confirm: false,
             foreach: null,
             id: "check",
@@ -483,7 +523,7 @@ describe("FlowRunMapper", () => {
       snapshot: {
         ...snapshot,
         steps: snapshot.steps.map((step) =>
-          step.kind === "ask"
+          step.kind === "ask" || step.kind === "choose"
             ? step
             : { ...step, foreach: '[{"label":"react","version":"19"}, "zod"]' },
         ),
@@ -527,7 +567,7 @@ describe("FlowRunMapper", () => {
       snapshot: {
         ...snapshot,
         steps: snapshot.steps.map((step) =>
-          step.kind === "ask"
+          step.kind === "ask" || step.kind === "choose"
             ? step
             : {
                 ...step,
@@ -580,6 +620,7 @@ describe("FlowRunMapper", () => {
           ),
           {
             kind: "ask",
+            notify: null,
             id: "decide",
             question: "Which scope?",
             fields: [
@@ -604,9 +645,88 @@ describe("FlowRunMapper", () => {
     const again = mapper.toDomain(mapper.toPersistence(run));
 
     expect(
-      snapshot.steps.map((step) => step.kind !== "ask" && step.confirm),
+      snapshot.steps.map(
+        (step) =>
+          (step.kind === "skill" || step.kind === "script") && step.confirm,
+      ),
     ).toEqual([false]);
     expect(again.snapshot).toEqual(run.snapshot);
+  });
+
+  it("reads steps saved before a question could be relayed with no notify: script, and keeps a choose: step, its notify: script and who answered through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_NOTIFY));
+    const notify = {
+      script: {
+        level: "project" as const,
+        root: "/code/platform",
+        path: "scripts/slack.sh",
+        fingerprint: "sha256:abc",
+        content: "#!/bin/sh\ncat\n",
+      },
+      with: { channel: "#ship" },
+      secrets: ["SLACK_WEBHOOK"],
+    };
+    const stored = storedWith(
+      JSON.stringify({
+        v: 13,
+        value: {
+          ...snapshot,
+          steps: [
+            ...snapshot.steps,
+            {
+              kind: "choose",
+              id: "pick",
+              variants: "build",
+              question: "Which one goes on?",
+              judge: { step: "judge", key: null },
+              decides: false,
+              transition: "goes-on",
+              foreach: null,
+              outputs: null,
+              route: null,
+              notify,
+            },
+          ],
+        },
+      }),
+    );
+    const answered = {
+      ...stored,
+      steps: stored.steps.map((step) => ({
+        ...step,
+        answer_json: JSON.stringify({
+          v: 1,
+          value: {
+            kind: "script",
+            by: "@ana",
+            via: "Slack #ship",
+            note: null,
+            script: "scripts/slack.sh",
+            at: AT.toISOString(),
+          },
+        }),
+        notify_failed_at: LATER,
+      })),
+    };
+
+    const run = mapper.toDomain(answered);
+    const again = mapper.toPersistence(run);
+
+    expect(snapshot.steps.map((step) => step.notify)).toEqual([null, null]);
+    expect(run.snapshot.steps[2]).toMatchObject({ kind: "choose", notify });
+    expect(run.stepAt(0)?.answer).toEqual({
+      kind: "script",
+      by: "@ana",
+      via: "Slack #ship",
+      note: null,
+      script: "scripts/slack.sh",
+      at: AT,
+    });
+    expect(mapper.toDomain(again).snapshot).toEqual(run.snapshot);
+    expect(again.steps[0]).toMatchObject({ notify_failed_at: LATER });
+    expect(mapper.toDomain(again).stepAt(0)?.answer).toEqual(
+      run.stepAt(0)?.answer,
+    );
   });
 
   it("writes one event row per pending event, with its payload", () => {
