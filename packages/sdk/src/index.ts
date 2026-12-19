@@ -21,6 +21,7 @@ import { systemContract } from "./system.contract.js";
 import { taskPanelContract } from "./task-panel.contract.js";
 import { taskContract } from "./task.contract.js";
 import { teamContract } from "./team.contract.js";
+export type { ActivityFlow, TaskActivity } from "./team.contract.js";
 import { terminalContract } from "./terminal.contract.js";
 
 export const hostContract = {
@@ -458,6 +459,7 @@ export type * from "./script.contract.js";
 export type * from "./skill.contract.js";
 
 export {
+  activityFlowSchema,
   boardChangeSchema,
   boardMemberSchema,
   boardSchema,
@@ -473,6 +475,7 @@ export {
   pickUpRepoInputSchema,
   pickUpRepoSchema,
   readMemberDocumentInputSchema,
+  taskActivitySchema,
   teamContract,
   watchBoardInputSchema,
   watchMemberTaskInputSchema,

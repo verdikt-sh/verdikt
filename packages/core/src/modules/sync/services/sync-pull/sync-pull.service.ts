@@ -18,6 +18,7 @@ import { StorageSeqPulledEvent } from "@repo/core/modules/sync/domain/sync-organ
 import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
+import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 
@@ -49,6 +50,7 @@ export class SyncPullService {
     private readonly tasks: TaskService,
     private readonly comments: CommentService,
     private readonly team: TeamService,
+    private readonly activities: TaskActivityService,
     private readonly server: ServerService,
     private readonly clock: ClockService,
     private readonly statuses: SyncStatusService,
@@ -105,7 +107,9 @@ export class SyncPullService {
 
   public async prune(orgId: string): Promise<void> {
     try {
-      await this.comments.forgetMemberTasks(await this.team.passed(orgId));
+      const passed = await this.team.passed(orgId);
+      await this.comments.forgetMemberTasks(passed);
+      await this.activities.forgetMemberTasks(passed);
     } catch (error) {
       this.logger.warn(
         "the tasks of other members that left the sync window could not be pruned",
@@ -155,6 +159,11 @@ export class SyncPullService {
       documents: rowsOf(theirs, "document"),
     });
     await this.comments.forgetMemberTasks(applied.dropped);
+    const active = await this.activities.applyRemote({
+      orgId: identity.orgId,
+      rows: rowsOf(theirs, "task_activity"),
+    });
+    await this.activities.forgetMemberTasks(applied.dropped);
     const commented = await this.comments.applyRemote({
       orgId: identity.orgId,
       owner: identity.owner,
@@ -178,7 +187,14 @@ export class SyncPullService {
         };
       },
     });
-    this.team.touched([...applied.touched, ...applied.dropped, ...commented]);
+    this.team.touched([
+      ...new Set([
+        ...applied.touched,
+        ...applied.dropped,
+        ...commented,
+        ...active,
+      ]),
+    ]);
     if (mine.length > 0 || commented.size > 0) {
       this.statuses.notePulled();
     }

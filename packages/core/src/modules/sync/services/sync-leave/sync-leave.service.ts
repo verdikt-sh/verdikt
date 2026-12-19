@@ -16,6 +16,7 @@ import { SyncMoveService } from "@repo/core/modules/sync/services/sync-move/sync
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runners/sync-runners.service";
+import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 
@@ -34,6 +35,7 @@ export class SyncLeaveService {
     private readonly comments: CommentService,
     private readonly documents: ShareableDocumentService,
     private readonly team: TeamService,
+    private readonly activities: TaskActivityService,
     private readonly preferences: PreferenceService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
@@ -76,6 +78,7 @@ export class SyncLeaveService {
     await this.comments.leaveOrganisation(orgId, personal);
     await this.documents.leaveOrganisation(orgId, personal);
     await this.team.leaveOrganisation(orgId);
+    await this.activities.leaveOrganisation(orgId);
     for (const row of await this.organisations.findOfOrganisation(orgId)) {
       await this.organisations.delete(row);
     }

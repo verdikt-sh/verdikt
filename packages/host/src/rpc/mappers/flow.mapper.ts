@@ -19,6 +19,8 @@ import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-g
 import type { ListFlowGroupsResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
 import type { ListFlowsResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
+import { ListTaskRunsQuery } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query";
+import type { ListTaskRunsResponseDto } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.response.dto";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import type {
   EnterOutputInput,
@@ -50,6 +52,8 @@ import type {
   TrustFlowInput,
   ListFlowsInput,
   NextStepInput,
+  TaskRuns,
+  TaskRunsInput,
 } from "@repo/sdk";
 
 export function toListFlowsQuery(input: ListFlowsInput): ListFlowsQuery {
@@ -234,6 +238,34 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
         : run.next.kind === "session"
           ? toSessionTarget(run.next)
           : toStepRunTarget(run.next),
+  };
+}
+
+export function toListTaskRunsQuery(input: TaskRunsInput): ListTaskRunsQuery {
+  return new ListTaskRunsQuery({ taskIds: input.taskIds });
+}
+
+export function toTaskRuns(read: ListTaskRunsResponseDto): TaskRuns {
+  return {
+    runs: read.runs.map((run) => ({
+      taskId: run.taskId,
+      runId: run.runId,
+      flowName: run.flowName,
+      status: run.status,
+      stepIndex: run.stepIndex,
+      stepCount: run.stepCount,
+      steps: run.steps.map((step) => ({
+        seq: step.seq,
+        stepId: step.stepId,
+        round: step.round,
+        looped: step.looped,
+        status: step.status,
+        target:
+          step.target.kind === "session"
+            ? toSessionTarget(step.target)
+            : toStepRunTarget(step.target),
+      })),
+    })),
   };
 }
 

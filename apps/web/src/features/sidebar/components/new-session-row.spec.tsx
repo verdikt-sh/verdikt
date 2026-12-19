@@ -9,7 +9,8 @@ import { expect, it } from "vitest";
 
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewSessionRow } from "~/features/sidebar/components/new-session-row";
-import { taskRowKey, toTreeRows } from "~/features/sidebar/lib/tree-rows";
+import { taskRowKey } from "~/features/sidebar/lib/row-keys";
+import { toTreeRows } from "~/features/sidebar/lib/tree-rows";
 
 const TASK_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 const MISSING = "Needs Claude Code, which is not installed on this device.";

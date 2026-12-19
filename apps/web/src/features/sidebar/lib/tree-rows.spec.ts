@@ -1,6 +1,12 @@
-import type { Session, Task } from "@repo/sdk";
+import type { Session, Task, TaskRun } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
+import {
+  runRowKey,
+  sessionRowKey,
+  stepRowKey,
+  taskRowKey,
+} from "~/features/sidebar/lib/row-keys";
 import {
   dropLine,
   dropTarget,
@@ -8,9 +14,7 @@ import {
   moveSelection,
   reorderTasks,
   rowHeight,
-  sessionRowKey,
   targetOf,
-  taskRowKey,
   toggleTask,
   toTreeRows,
   type TreeRow,
@@ -161,6 +165,187 @@ describe("toTreeRows", () => {
     const rows = toTreeRows(TASKS, { expanded: new Set(["task:p"]) });
 
     expect(rows.slice(0, 3).map(rowHeight)).toEqual([30, 28, 28]);
+  });
+});
+
+function run(options: Partial<TaskRun> = {}): TaskRun {
+  return {
+    taskId: "f",
+    runId: "r",
+    flowName: "ship",
+    status: "running",
+    stepIndex: 2,
+    stepCount: 4,
+    steps: [
+      {
+        seq: 0,
+        stepId: "plan",
+        round: 0,
+        looped: false,
+        status: "success",
+        target: { kind: "session", sessionId: "f1" },
+      },
+      {
+        seq: 1,
+        stepId: "tests",
+        round: 0,
+        looped: false,
+        status: "success",
+        target: { kind: "step", runId: "r", seq: 1 },
+      },
+      {
+        seq: 2,
+        stepId: "review",
+        round: 1,
+        looped: true,
+        status: "running",
+        target: { kind: "session", sessionId: "f2" },
+      },
+    ],
+    ...options,
+  };
+}
+
+describe("a task that runs a flow", () => {
+  const flowTask = task("f", {
+    sessions: [session("f1"), session("f2", "working"), session("f3")],
+  });
+
+  const expanded = new Set([taskRowKey("f")]);
+
+  it("shows its run under the task, open while it runs or waits, with each step run, then the other sessions and New session", () => {
+    const rows = toTreeRows([flowTask], { expanded, runs: [run()] });
+
+    expect(keys(rows)).toEqual([
+      "label:tasks",
+      "task:f",
+      runRowKey("f", "r"),
+      sessionRowKey("f", "f1"),
+      stepRowKey({ taskId: "f", runId: "r", seq: 1 }),
+      sessionRowKey("f", "f2"),
+      sessionRowKey("f", "f3"),
+      "new-session:f",
+    ]);
+    expect(rows[2]).toMatchObject({
+      kind: "run",
+      expanded: true,
+      setSize: 3,
+      posInSet: 1,
+    });
+    expect(rows[3]).toMatchObject({
+      kind: "session",
+      level: 3,
+      label: "Session f1",
+      setSize: 3,
+      posInSet: 1,
+    });
+    expect(rows[4]).toMatchObject({ kind: "step", label: "tests" });
+    expect(rows[5]).toMatchObject({ level: 3, label: "Session f2 · 2" });
+    expect(rows[6]).toMatchObject({
+      kind: "session",
+      level: 2,
+      label: "Session f3",
+      setSize: 3,
+      posInSet: 2,
+    });
+  });
+
+  it("keeps a run that is over folded, and one the user folded, until it is expanded or holds the open row", () => {
+    const over = run({ status: "success" });
+    const folded = new Set([runRowKey("f", "r")]);
+
+    expect(
+      keys(toTreeRows([flowTask], { expanded, runs: [over] })),
+    ).not.toContain(sessionRowKey("f", "f1"));
+    expect(
+      keys(toTreeRows([flowTask], { expanded, folded, runs: [run()] })),
+    ).not.toContain(sessionRowKey("f", "f1"));
+    expect(
+      keys(
+        toTreeRows([flowTask], {
+          expanded: new Set([...expanded, runRowKey("f", "r")]),
+          runs: [over],
+        }),
+      ),
+    ).toContain(sessionRowKey("f", "f1"));
+    expect(
+      keys(
+        toTreeRows([flowTask], {
+          expanded,
+          runs: [over],
+          open: stepRowKey({ taskId: "f", runId: "r", seq: 1 }),
+        }),
+      ),
+    ).toContain(stepRowKey({ taskId: "f", runId: "r", seq: 1 }));
+  });
+
+  it("opens a task while its run runs or waits, until the user folds it, and keeps it folded once the run is over", () => {
+    const none = new Set<string>();
+
+    expect(
+      keys(toTreeRows([flowTask], { expanded: none, runs: [run()] })),
+    ).toContain(runRowKey("f", "r"));
+    expect(
+      keys(
+        toTreeRows([flowTask], {
+          expanded: none,
+          runs: [run({ status: "waiting" })],
+        }),
+      ),
+    ).toContain(runRowKey("f", "r"));
+    expect(
+      keys(
+        toTreeRows([flowTask], {
+          expanded: none,
+          folded: new Set([taskRowKey("f")]),
+          runs: [run()],
+        }),
+      ),
+    ).toEqual(["label:tasks", "task:f"]);
+    expect(
+      keys(
+        toTreeRows([flowTask], {
+          expanded: none,
+          runs: [run({ status: "success" })],
+        }),
+      ),
+    ).toEqual(["label:tasks", "task:f"]);
+  });
+
+  it("folds a run on the left arrow, from a step folds its run and selects it, and opens it on the right arrow", () => {
+    const rows = toTreeRows([flowTask], { expanded, runs: [run()] });
+    const runKey = runRowKey("f", "r");
+
+    expect(
+      moveSelection(rows, {
+        selected: stepRowKey({ taskId: "f", runId: "r", seq: 1 }),
+        key: "ArrowLeft",
+      }),
+    ).toEqual({ selected: runKey, expand: null, collapse: runKey });
+    expect(
+      moveSelection(rows, {
+        selected: sessionRowKey("f", "f2"),
+        key: "ArrowLeft",
+      }),
+    ).toEqual({ selected: runKey, expand: null, collapse: runKey });
+    expect(moveSelection(rows, { selected: runKey, key: "ArrowLeft" })).toEqual(
+      { selected: runKey, expand: null, collapse: runKey },
+    );
+    const folded = toTreeRows([flowTask], {
+      expanded,
+      folded: new Set([runKey]),
+      runs: [run()],
+    });
+    expect(
+      moveSelection(folded, { selected: runKey, key: "ArrowRight" }),
+    ).toEqual({ selected: runKey, expand: runKey, collapse: null });
+  });
+
+  it("finds the session of a step run for its menu", () => {
+    expect(targetOf([flowTask], sessionRowKey("f", "f2"))).toMatchObject({
+      kind: "session",
+      session: { id: "f2" },
+    });
   });
 });
 
@@ -345,7 +530,7 @@ describe("toggleTask", () => {
   it("expands a folded task and keeps the selection", () => {
     const row = taskRow(toTreeRows(TASKS, { expanded: new Set() }), "task:a");
 
-    expect(toggleTask(row, "task:b")).toEqual({
+    expect(toggleTask(row, { selected: "task:b" })).toEqual({
       selected: "task:b",
       expand: "task:a",
       collapse: null,
@@ -358,12 +543,14 @@ describe("toggleTask", () => {
       "task:a",
     );
 
-    expect(toggleTask(row, "session:p/p1")).toEqual({
+    expect(toggleTask(row, { selected: "session:p/p1" })).toEqual({
       selected: "session:p/p1",
       expand: null,
       collapse: "task:a",
     });
-    expect(toggleTask(row, null)).toMatchObject({ selected: null });
+    expect(toggleTask(row, { selected: null })).toMatchObject({
+      selected: null,
+    });
   });
 
   it("moves the selection to the task when it folds the selected session or New session", () => {
@@ -372,12 +559,12 @@ describe("toggleTask", () => {
       "task:a",
     );
 
-    expect(toggleTask(row, "session:a/a2")).toEqual({
+    expect(toggleTask(row, { selected: "session:a/a2" })).toEqual({
       selected: "task:a",
       expand: null,
       collapse: "task:a",
     });
-    expect(toggleTask(row, "new-session:a")).toEqual({
+    expect(toggleTask(row, { selected: "new-session:a" })).toEqual({
       selected: "task:a",
       expand: null,
       collapse: "task:a",

@@ -1,5 +1,26 @@
-import type { MoveTaskInput, Session, Task } from "@repo/sdk";
+import type {
+  MoveTaskInput,
+  Session,
+  Task,
+  TaskRun,
+  TaskRunStep,
+} from "@repo/sdk";
 
+import {
+  type NewSessionRowKey,
+  newSessionRowKey,
+  type RunRowKey,
+  type SessionRowKey,
+  sessionRowKey,
+  type StepRowKey,
+  type TaskRowKey,
+  taskRowKey,
+} from "~/features/sidebar/lib/row-keys";
+import {
+  type RunsShown,
+  runIsOn,
+  runRows,
+} from "~/features/sidebar/lib/run-rows";
 import { showsOff } from "~/lib/missing-worktree";
 import { isPickedUp, takesNewSessions } from "~/lib/picked-up-task";
 import type { RowTarget } from "~/lib/row-actions";
@@ -9,11 +30,7 @@ import {
   sidebarSectionOf,
 } from "~/lib/sidebar-sections";
 
-type TaskRowKey = `task:${string}`;
-
-type SessionRowKey = `session:${string}/${string}`;
-
-type NewSessionRowKey = `new-session:${string}`;
+type RowLevel = 2 | 3;
 
 export type TreeRow =
   | { kind: "label"; key: SidebarSectionKey; text: string }
@@ -28,11 +45,36 @@ export type TreeRow =
       posInSet: number;
     }
   | {
+      kind: "run";
+      key: RunRowKey;
+      taskId: string;
+      taskOff: boolean;
+      run: TaskRun;
+      expanded: boolean;
+      setSize: number;
+      posInSet: number;
+    }
+  | {
       kind: "session";
       key: SessionRowKey;
+      parent: TaskRowKey | RunRowKey;
+      level: RowLevel;
+      label: string;
       taskId: string;
       taskOff: boolean;
       session: Session;
+      setSize: number;
+      posInSet: number;
+    }
+  | {
+      kind: "step";
+      key: StepRowKey;
+      parent: RunRowKey;
+      label: string;
+      taskId: string;
+      taskOff: boolean;
+      runId: string;
+      step: TaskRunStep;
       setSize: number;
       posInSet: number;
     }
@@ -58,10 +100,15 @@ type Placed = { row: TreeRow; top: number };
 
 type TreeShown = {
   expanded: ReadonlySet<string>;
+  folded?: ReadonlySet<string>;
   missing?: ReadonlySet<string>;
+  runs?: readonly TaskRun[];
+  open?: string | null;
 };
 
 const NONE_MISSING: ReadonlySet<string> = new Set();
+const NONE_FOLDED: ReadonlySet<string> = new Set();
+const NO_RUNS: readonly TaskRun[] = [];
 const LABEL_HEIGHT = 30;
 const ITEM_HEIGHT = 28;
 const ARROW_KEYS: ReadonlySet<string> = new Set([
@@ -70,21 +117,6 @@ const ARROW_KEYS: ReadonlySet<string> = new Set([
   "ArrowLeft",
   "ArrowRight",
 ]);
-
-export function taskRowKey(taskId: string): TaskRowKey {
-  return `task:${taskId}`;
-}
-
-export function sessionRowKey(
-  taskId: string,
-  sessionId: string,
-): SessionRowKey {
-  return `session:${taskId}/${sessionId}`;
-}
-
-function newSessionRowKey(taskId: string): NewSessionRowKey {
-  return `new-session:${taskId}`;
-}
 
 export function targetOf(
   tasks: readonly Task[],
@@ -112,9 +144,35 @@ function worktreeFailed(task: Task): boolean {
   return task.worktree.status === "failed";
 }
 
+export function taskIsOpen(
+  taskId: string,
+  {
+    expanded,
+    folded,
+    runs,
+  }: {
+    expanded: ReadonlySet<string>;
+    folded: ReadonlySet<string>;
+    runs: readonly TaskRun[];
+  },
+): boolean {
+  const key = taskRowKey(taskId);
+  return (
+    expanded.has(key) ||
+    (!folded.has(key) &&
+      runs.some((run) => run.taskId === taskId && runIsOn(run)))
+  );
+}
+
 export function toTreeRows(
   tasks: readonly Task[],
-  { expanded, missing = NONE_MISSING }: TreeShown,
+  {
+    expanded,
+    folded = NONE_FOLDED,
+    missing = NONE_MISSING,
+    runs = NO_RUNS,
+    open = null,
+  }: TreeShown,
 ): TreeRow[] {
   return SIDEBAR_SECTIONS.flatMap(({ key, text }) => {
     const section = tasks.filter((task) => sidebarSectionOf(task) === key);
@@ -123,10 +181,16 @@ export function toTreeRows(
       { kind: "label" as const, key, text },
       ...section.flatMap((task, index) =>
         taskRows(task, {
-          expanded: expanded.has(taskRowKey(task.id)),
+          expanded: taskIsOpen(task.id, { expanded, folded, runs }),
           off: showsOff(task, missing.has(task.id)),
           setSize: section.length,
           posInSet: index + 1,
+          runs: {
+            expanded,
+            folded,
+            open,
+            runs: runs.filter((run) => run.taskId === task.id),
+          },
         }),
       ),
     ];
@@ -137,12 +201,14 @@ function taskRows(
   task: Task,
   {
     off,
+    runs,
     ...position
   }: {
     expanded: boolean;
     off: boolean;
     setSize: number;
     posInSet: number;
+    runs: RunsShown;
   },
 ): TreeRow[] {
   const row: TreeRow = {
@@ -155,17 +221,37 @@ function taskRows(
   };
   if (!position.expanded) return [row];
   const startable = takesNewSessions(task);
-  const setSize = task.sessions.length + (startable ? 1 : 0);
+  const inRuns = new Set(
+    runs.runs.flatMap(({ steps }) =>
+      steps.flatMap(({ target }) =>
+        target.kind === "session" ? [target.sessionId] : [],
+      ),
+    ),
+  );
+  const sessions = task.sessions.filter(({ id }) => !inRuns.has(id));
+  const setSize = runs.runs.length + sessions.length + (startable ? 1 : 0);
   return [
     row,
-    ...task.sessions.map((session, index): TreeRow => ({
+    ...runs.runs.flatMap((run, index) =>
+      runRows(task, {
+        run,
+        off,
+        shown: runs,
+        setSize,
+        posInSet: index + 1,
+      }),
+    ),
+    ...sessions.map((session, index): TreeRow => ({
       kind: "session",
       key: sessionRowKey(task.id, session.id),
+      parent: row.key,
+      level: 2,
+      label: session.title,
       taskId: task.id,
       taskOff: off,
       session,
       setSize,
-      posInSet: index + 1,
+      posInSet: runs.runs.length + index + 1,
     })),
     ...(startable
       ? [
@@ -198,7 +284,8 @@ export function moveSelection(
     case "ArrowUp":
       return { ...stay, selected: (items[at - 1] ?? current).key };
     case "ArrowRight":
-      return current.kind === "task" && !current.expanded
+      return (current.kind === "task" || current.kind === "run") &&
+        !current.expanded
         ? { ...stay, expand: current.key }
         : stay;
     case "ArrowLeft":
@@ -207,13 +294,25 @@ export function moveSelection(
 }
 
 export function toggleTask(
-  row: Extract<TreeRow, { kind: "task" }>,
-  selected: string | null,
+  row: Extract<TreeRow, { kind: "task" | "run" }>,
+  {
+    selected,
+    rows = [],
+  }: { selected: string | null; rows?: readonly TreeRow[] },
 ): TreeMove {
   if (!row.expanded) return { selected, expand: row.key, collapse: null };
   const insideIt =
-    (selected?.startsWith(`session:${row.task.id}/`) ?? false) ||
-    selected === newSessionRowKey(row.task.id);
+    row.kind === "run"
+      ? rows.some(
+          (candidate) =>
+            candidate.key === selected &&
+            (candidate.kind === "session" || candidate.kind === "step") &&
+            candidate.parent === row.key,
+        )
+      : (selected?.startsWith(`session:${row.task.id}/`) ?? false) ||
+        (selected?.startsWith(`step:${row.task.id}/`) ?? false) ||
+        (selected?.startsWith(`run:${row.task.id}/`) ?? false) ||
+        selected === newSessionRowKey(row.task.id);
   return {
     selected: insideIt ? row.key : selected,
     expand: null,
@@ -221,10 +320,24 @@ export function toggleTask(
   };
 }
 
+function parentOf(row: Exclude<TreeRow, { kind: "label" | "task" }>): string {
+  switch (row.kind) {
+    case "session":
+    case "step":
+      return row.parent;
+    case "run":
+    case "new-session":
+      return taskRowKey(row.taskId);
+  }
+}
+
 function collapseFrom(row: Exclude<TreeRow, { kind: "label" }>): TreeMove {
+  if (row.kind === "run" && row.expanded) {
+    return { selected: row.key, expand: null, collapse: row.key };
+  }
   if (row.kind !== "task") {
-    const task = taskRowKey(row.taskId);
-    return { selected: task, expand: null, collapse: task };
+    const parent = parentOf(row);
+    return { selected: parent, expand: null, collapse: parent };
   }
   return {
     selected: row.key,

@@ -13,7 +13,10 @@ interface DocumentRow {
   prunedThrough: Date | null;
 }
 
-export type PrunableUpsert = Exclude<SyncedUpsert, { table: "task" }>;
+export type PrunableUpsert = Exclude<
+  SyncedUpsert,
+  { table: "task" | "task_activity" }
+>;
 
 interface Pruned {
   now: Date;

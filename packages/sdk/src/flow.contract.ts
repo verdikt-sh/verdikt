@@ -149,6 +149,33 @@ export const flowRunSchema = z.strictObject({
 
 export const flowRunReadSchema = flowRunSchema.nullable();
 
+export const taskRunsInputSchema = z.object({
+  taskIds: z.array(z.uuid()).max(1000),
+});
+
+export const taskRunStepSchema = z.strictObject({
+  seq: z.number().int().nonnegative(),
+  stepId: z.string(),
+  round: z.number().int().nonnegative(),
+  looped: z.boolean(),
+  status: runStatusSchema,
+  target: stepTargetSchema,
+});
+
+export const taskRunSchema = z.strictObject({
+  taskId: z.string(),
+  runId: z.string(),
+  flowName: z.string(),
+  status: runStatusSchema,
+  stepIndex: z.number().int().nonnegative(),
+  stepCount: z.number().int().nonnegative(),
+  steps: z.array(taskRunStepSchema),
+});
+
+export const taskRunsSchema = z.strictObject({
+  runs: z.array(taskRunSchema),
+});
+
 export const flowRunStepReadSchema = z
   .strictObject({
     run: flowRunSchema,
@@ -369,6 +396,7 @@ export const suggestTrustedSchema = z.strictObject({
 export const flowContract = {
   list: oc.input(listFlowsInputSchema).output(flowListSchema),
   run: oc.input(flowRunInputSchema).output(flowRunReadSchema),
+  taskRuns: oc.input(taskRunsInputSchema).output(taskRunsSchema),
   next: oc.input(nextStepInputSchema).output(flowRunSchema),
   runStep: oc.input(runStepInputSchema).output(flowRunStepReadSchema),
   enterOutput: oc.input(enterOutputInputSchema).output(stepHandledSchema),
@@ -400,6 +428,10 @@ export type LimitStop = z.infer<typeof limitStopSchema>;
 export type FlowRunSkillStep = z.infer<typeof flowRunSkillStepSchema>;
 export type FlowRunScriptStep = z.infer<typeof flowRunScriptStepSchema>;
 export type FlowRunRead = z.infer<typeof flowRunReadSchema>;
+export type TaskRunsInput = z.infer<typeof taskRunsInputSchema>;
+export type TaskRun = z.infer<typeof taskRunSchema>;
+export type TaskRunStep = z.infer<typeof taskRunStepSchema>;
+export type TaskRuns = z.infer<typeof taskRunsSchema>;
 export type StepTarget = z.infer<typeof stepTargetSchema>;
 export type SessionTarget = z.infer<typeof sessionTargetSchema>;
 export type StepRunTarget = z.infer<typeof stepRunTargetSchema>;

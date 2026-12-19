@@ -71,6 +71,14 @@ describe("GetBoardQueryHandler, on SQLite", () => {
         documents: 0,
         openComments: 0,
         changedAt: expect.any(Date),
+        activity: {
+          flow: null,
+          sessions: 1,
+          working: 0,
+          needsInput: 0,
+          failed: 0,
+          unread: 0,
+        },
       },
       {
         taskId: theirTaskId(1),
@@ -79,6 +87,7 @@ describe("GetBoardQueryHandler, on SQLite", () => {
         documents: 2,
         openComments: 1,
         changedAt: new Date(EDITED),
+        activity: null,
       },
       {
         taskId: theirTaskId(2),
@@ -87,6 +96,7 @@ describe("GetBoardQueryHandler, on SQLite", () => {
         documents: 0,
         openComments: 0,
         changedAt: new Date(CREATED),
+        activity: null,
       },
     ]);
   });
@@ -106,6 +116,14 @@ describe("GetBoardQueryHandler, on SQLite", () => {
         documents: 0,
         openComments: 0,
         changedAt: summary?.createdAt,
+        activity: {
+          flow: null,
+          sessions: 1,
+          working: 0,
+          needsInput: 0,
+          failed: 0,
+          unread: 0,
+        },
       },
     ]);
   });

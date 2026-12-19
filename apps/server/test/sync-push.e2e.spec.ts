@@ -28,6 +28,7 @@ import {
   documentSave,
   numbered,
   setKeep,
+  taskActivitySave,
   taskSave,
   type UnnumberedMutation,
   uploadDocument,
@@ -868,6 +869,45 @@ describe("a pushed mutation, written once and numbered", () => {
     await expect(
       sync.rows("document", [onShared, onPrivate]),
     ).resolves.toHaveLength(0);
+  });
+
+  it("writes the activity of a task its member owns as one row it overwrites, and refuses the activity of a task another member owns or one it does not see", async () => {
+    const [mine, alexShared, alexPrivate] = [
+      randomUUIDv7(),
+      randomUUIDv7(),
+      randomUUIDv7(),
+    ];
+    await alex.client.sync.push({
+      clientId: randomUUIDv7(),
+      mutations: numbered([
+        taskSave(alexShared),
+        taskSave(alexPrivate, { visibility: "private" }),
+      ]),
+    });
+
+    await expect(
+      owner.sync.push({
+        clientId: randomUUIDv7(),
+        mutations: numbered([
+          taskSave(mine),
+          taskActivitySave(mine),
+          taskActivitySave(mine, { runStatus: "failed" }),
+          taskActivitySave(alexShared),
+          taskActivitySave(alexPrivate),
+        ]),
+      }),
+    ).resolves.toMatchObject({
+      results: [
+        { status: "applied" },
+        { status: "applied" },
+        { status: "applied" },
+        { status: "refused", code: "SYNC.NOT_OWNER" },
+        { status: "refused", code: "SYNC.PARENT_NOT_FOUND" },
+      ],
+    });
+    await expect(
+      sync.rows("task_activity", [mine, alexShared, alexPrivate]),
+    ).resolves.toMatchObject([{ id: mine, owner: ownerId }]);
   });
 
   it.each([

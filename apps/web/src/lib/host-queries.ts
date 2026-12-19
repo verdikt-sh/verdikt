@@ -297,6 +297,14 @@ export function flowRunQuery(sessionId: string) {
   });
 }
 
+export function taskRunsQuery(taskIds: readonly string[]) {
+  return queryOptions({
+    queryKey: orpc.flow.taskRuns.queryKey({ input: { taskIds: [...taskIds] } }),
+    queryFn: () => orpc.flow.taskRuns.call({ taskIds: [...taskIds] }),
+    staleTime: Infinity,
+  });
+}
+
 export function flowRunStepQuery(runId: string, seq: number) {
   const input = { runId, seq };
   return queryOptions({

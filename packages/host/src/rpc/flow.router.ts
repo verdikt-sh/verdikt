@@ -18,6 +18,8 @@ import {
   toGetFlowRunStepQuery,
   toListFlowGroupsQuery,
   toListFlowsQuery,
+  toListTaskRunsQuery,
+  toTaskRuns,
   toNextStepCommand,
   toEnterStepOutputCommand,
   toOneMoreRoundCommand,
@@ -39,6 +41,9 @@ export const flowRouter = {
   ),
   run: os.flow.run.handler(async ({ context, input }) =>
     toFlowRunRead(await context.queryBus.execute(toGetFlowRunQuery(input))),
+  ),
+  taskRuns: os.flow.taskRuns.handler(async ({ context, input }) =>
+    toTaskRuns(await context.queryBus.execute(toListTaskRunsQuery(input))),
   ),
   next: os.flow.next.handler(async ({ context, input }) =>
     toFlowRun(await context.commandBus.execute(toNextStepCommand(input))),

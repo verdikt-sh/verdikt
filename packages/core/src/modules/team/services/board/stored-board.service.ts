@@ -5,6 +5,7 @@ import {
 } from "@repo/core/modules/comment/comment.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
+import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   MEMBER_TASK_REPOSITORY,
@@ -44,6 +45,7 @@ export class StoredBoardService implements BoardPort {
     private readonly tasks: TaskService,
     private readonly documents: ShareableDocumentService,
     private readonly comments: CommentService,
+    private readonly activities: TaskActivityService,
     private readonly cardRule: CardDomainService,
   ) {}
 
@@ -120,9 +122,10 @@ export class StoredBoardService implements BoardPort {
         !archived && (asked === null || asked.has(taskId)),
     );
     const ids = tasks.map(({ taskId }) => taskId);
-    const [updatedAts, counts] = await Promise.all([
+    const [updatedAts, counts, activities] = await Promise.all([
       this.documents.updatedAts(ids),
       this.comments.openThreadCounts(ids),
+      this.activities.ofTasks(ids),
     ]);
     return tasks.map((task) =>
       this.cardRule.card({
@@ -132,6 +135,7 @@ export class StoredBoardService implements BoardPort {
         createdAt: task.createdAt,
         documentsUpdatedAt: updatedAts.get(task.taskId) ?? [],
         openThreads: openOn(counts, task.taskId),
+        activity: activities.get(task.taskId) ?? null,
       }),
     );
   }
@@ -172,7 +176,10 @@ export class StoredBoardService implements BoardPort {
       dates.push(document.updated_at);
       updatedAts.set(document.task_id, dates);
     }
-    const counts = await this.comments.openThreadCounts(taskIds);
+    const [counts, activities] = await Promise.all([
+      this.comments.openThreadCounts(taskIds),
+      this.activities.ofMemberTasks(viewer.orgId, taskIds),
+    ]);
     return tasks.map((task) =>
       this.cardRule.card({
         taskId: task.id,
@@ -181,6 +188,7 @@ export class StoredBoardService implements BoardPort {
         createdAt: task.created_at,
         documentsUpdatedAt: updatedAts.get(task.id) ?? [],
         openThreads: openOn(counts, task.id),
+        activity: activities.get(task.id) ?? null,
       }),
     );
   }

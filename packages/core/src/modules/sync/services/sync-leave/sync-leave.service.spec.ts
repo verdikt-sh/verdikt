@@ -38,10 +38,12 @@ describe("SyncLeaveService", () => {
   let documents: OrganisationTables["documents"];
   let team: OrganisationTables["team"];
   let sync: OrganisationTables["sync"];
+  let activities: OrganisationTables["activities"];
 
   beforeEach(async () => {
     bed = await bootOrganisations();
-    ({ tasks, comments, documents, team, sync } = organisationTables(bed));
+    ({ tasks, comments, documents, team, sync, activities } =
+      organisationTables(bed));
   });
 
   afterEach(async () => {
@@ -260,11 +262,25 @@ describe("SyncLeaveService", () => {
 
   it("drops what still waited to reach the organisation, and leaves another organisation alone", async () => {
     await inNorthwindAndContoso();
+    await activities
+      .insertInto("task_activity_outbox")
+      .values([
+        { org_id: NORTHWIND_ID, task_id: documentTaskId(1), revision: 1 },
+        { org_id: CONTOSO.orgId, task_id: documentTaskId(2), revision: 1 },
+      ])
+      .onConflict((conflict) => conflict.doNothing())
+      .execute();
 
     await disconnect();
 
     await expect(
       tasks.selectFrom("task_outbox").select(["org_id", "task_id"]).execute(),
+    ).resolves.toEqual([{ org_id: CONTOSO.orgId, task_id: documentTaskId(2) }]);
+    await expect(
+      activities
+        .selectFrom("task_activity_outbox")
+        .select(["org_id", "task_id"])
+        .execute(),
     ).resolves.toEqual([{ org_id: CONTOSO.orgId, task_id: documentTaskId(2) }]);
     await expect(
       comments.selectFrom("comment_outbox").select("org_id").execute(),

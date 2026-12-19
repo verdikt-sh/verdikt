@@ -43,7 +43,12 @@ export type SyncedUpsert =
       fields: RowFields<"comment_thread">;
     }
   | { table: "comment"; key: RowKey; fields: RowFields<"comment"> }
-  | { table: "document"; key: RowKey; fields: RowFields<"document"> };
+  | { table: "document"; key: RowKey; fields: RowFields<"document"> }
+  | {
+      table: "task_activity";
+      key: RowKey;
+      fields: RowFields<"task_activity">;
+    };
 
 export interface SyncedResolution {
   table: "comment_thread";
@@ -63,7 +68,8 @@ export type SyncedRow =
   | { table: "task"; row: Selectable<SyncTables["task"]> }
   | { table: "comment_thread"; row: Selectable<SyncTables["comment_thread"]> }
   | { table: "comment"; row: Selectable<SyncTables["comment"]> }
-  | { table: "document"; row: Selectable<SyncTables["document"]> };
+  | { table: "document"; row: Selectable<SyncTables["document"]> }
+  | { table: "task_activity"; row: Selectable<SyncTables["task_activity"]> };
 
 function instant(text: string): Date {
   return new Date(text);
@@ -177,6 +183,27 @@ export class SyncRowMapper {
           },
         };
       }
+      case "task_activity": {
+        const { row } = synced;
+        return {
+          seq,
+          table: "task_activity",
+          row: {
+            ...syncedArgs(row),
+            flowName: row.flow_name,
+            personal: row.personal,
+            runStatus: row.run_status,
+            stepName: row.step_name,
+            stepRound: row.step_round,
+            stepIndex: row.step_index,
+            stepCount: row.step_count,
+            sessions: row.sessions,
+            working: row.working,
+            needsInput: row.needs_input,
+            failed: row.failed,
+          },
+        };
+      }
       default:
         throw new TypeError("No change for a row of an unknown table", {
           cause: synced satisfies never,
@@ -240,6 +267,26 @@ export class SyncRowMapper {
           path: mutation.args.path,
           content_hash: mutation.args.contentHash,
           size: mutation.args.size,
+        },
+      };
+    }
+    if (mutation.name === SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE) {
+      return {
+        table: "task_activity",
+        key,
+        fields: {
+          ...synced,
+          flow_name: mutation.args.flowName,
+          personal: mutation.args.personal,
+          run_status: mutation.args.runStatus,
+          step_name: mutation.args.stepName,
+          step_round: mutation.args.stepRound,
+          step_index: mutation.args.stepIndex,
+          step_count: mutation.args.stepCount,
+          sessions: mutation.args.sessions,
+          working: mutation.args.working,
+          needs_input: mutation.args.needsInput,
+          failed: mutation.args.failed,
         },
       };
     }

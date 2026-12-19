@@ -48,18 +48,19 @@ export function SessionRow({
       id={`row-${row.key}`}
       data-row-key={row.key}
       role="treeitem"
-      aria-level={2}
+      aria-level={row.level}
       aria-setsize={row.setSize}
       aria-posinset={row.posInSet}
       aria-selected={selected}
-      aria-label={off ? `${title}, off` : title}
+      aria-label={off ? `${row.label}, off` : row.label}
       data-off={(off && !row.taskOff) || undefined}
       data-dim={row.taskOff || undefined}
       data-raised={emphasis !== "none" || undefined}
       data-bold={emphasis === "bold" || undefined}
       data-drop-after={drop === "bottom" || undefined}
       data-menu={menu || undefined}
-      className="group/row relative flex h-full cursor-pointer items-center gap-1 rounded-md pr-1.5 pl-6 select-none hover:bg-sidebar-accent/60 data-menu:bg-sidebar-accent/60 aria-selected:bg-sidebar-accent aria-selected:text-sidebar-accent-foreground data-off:not-aria-selected:text-muted-foreground data-drop-after:after:absolute data-drop-after:after:inset-x-1 data-drop-after:after:-bottom-px data-drop-after:after:h-0.5 data-drop-after:after:rounded-full data-drop-after:after:bg-ring"
+      data-nested={row.level === 3 || undefined}
+      className="group/row relative flex h-full cursor-pointer items-center gap-1 rounded-md pr-1.5 pl-6 select-none data-nested:pl-10 hover:bg-sidebar-accent/60 data-menu:bg-sidebar-accent/60 aria-selected:bg-sidebar-accent aria-selected:text-sidebar-accent-foreground data-off:not-aria-selected:text-muted-foreground data-drop-after:after:absolute data-drop-after:after:inset-x-1 data-drop-after:after:-bottom-px data-drop-after:after:h-0.5 data-drop-after:after:rounded-full data-drop-after:after:bg-ring"
     >
       <span className="flex size-4 shrink-0 items-center justify-center group-data-dim/row:opacity-65">
         <StatusGlyph status={status} />
@@ -87,7 +88,7 @@ export function SessionRow({
           draggable={false}
           className="min-w-0 flex-1 cursor-pointer truncate pl-0.5 text-row outline-none group-data-bold/row:font-semibold group-data-dim/row:opacity-65 group-data-raised/row:text-foreground after:absolute after:inset-0"
         >
-          {title}
+          {row.label}
         </Link>
       )}
     </div>

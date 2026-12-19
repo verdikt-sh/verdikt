@@ -37,6 +37,7 @@ import { FakeSyncSessionService } from "@repo/core/modules/sync/services/sync-se
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
+import { CoreTaskActivityModule } from "@repo/core/modules/task-activity/task-activity.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { CoreTeamModule } from "@repo/core/modules/team/team.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
@@ -76,6 +77,7 @@ export class CoreSyncModule {
       module: CoreSyncModule,
       imports: [
         CoreTaskModule,
+        CoreTaskActivityModule,
         CoreTeamModule,
         CoreShareableDocumentModule,
         CoreCommentModule,

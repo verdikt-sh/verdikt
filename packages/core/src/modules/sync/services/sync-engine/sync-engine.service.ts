@@ -56,6 +56,7 @@ import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runner
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import type { SyncPushed } from "@repo/core/modules/sync/services/sync-session/sync-session.types";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
+import { TaskActivitySavedEvent } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.event";
 
 type SyncTrigger =
@@ -63,7 +64,8 @@ type SyncTrigger =
   | ServerCheckedEvent
   | TaskSavedEvent
   | CommentThreadSavedEvent
-  | DocumentSavedEvent;
+  | DocumentSavedEvent
+  | TaskActivitySavedEvent;
 
 @EventsHandler(
   ServerStateChangedEvent,
@@ -71,6 +73,7 @@ type SyncTrigger =
   TaskSavedEvent,
   CommentThreadSavedEvent,
   DocumentSavedEvent,
+  TaskActivitySavedEvent,
 )
 @Injectable()
 export class SyncEngineService

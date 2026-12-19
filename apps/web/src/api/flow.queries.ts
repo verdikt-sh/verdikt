@@ -5,6 +5,7 @@ import type {
   FlowRunStepRead,
   FlowSummary,
   StepTarget,
+  TaskRun,
 } from "@repo/sdk";
 import {
   type QueryClient,
@@ -23,8 +24,11 @@ import {
   flowRunQuery,
   flowRunStepQuery,
   taskListQuery,
+  taskRunsQuery,
 } from "~/lib/host-queries";
 import { tellStepStartWaiting } from "~/lib/step-starts";
+
+const NO_RUNS: readonly TaskRun[] = [];
 
 export function useFlows(repoId: string | null): {
   flows: FlowSummary[];
@@ -81,6 +85,13 @@ export function useFlowRunStep({
   };
 }
 
+export function useTaskRuns(taskIds: readonly string[]): readonly TaskRun[] {
+  return (
+    useQuery({ ...taskRunsQuery(taskIds), enabled: taskIds.length > 0 }).data
+      ?.runs ?? NO_RUNS
+  );
+}
+
 export function useFlowRunAt(target: StepTarget): FlowRun | null {
   const bySession = useQuery({
     ...flowRunQuery(target.kind === "session" ? target.sessionId : ""),
@@ -119,6 +130,7 @@ async function follow(
       });
     }
     void queryClient.invalidateQueries({ queryKey: orpc.flow.runStep.key() });
+    void queryClient.invalidateQueries({ queryKey: orpc.flow.taskRuns.key() });
     if (sessionId !== null && stepStartWaiting) {
       tellStepStartWaiting(sessionId);
     }
@@ -137,7 +149,7 @@ export function useFlowRunFeed(): void {
       name: "flow runs",
       signal: stop.signal,
       follow: (signal) => follow(queryClient, signal),
-      rereads: orpc.flow.run.key(),
+      rereads: orpc.flow.key(),
     });
     return () => {
       stop.abort();

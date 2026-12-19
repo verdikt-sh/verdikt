@@ -1,0 +1,111 @@
+import { TaskActivityDomainService } from "@repo/core/modules/task-activity/domain/services/task-activity/task-activity.domain-service";
+import type {
+  ActivityRun,
+  ActivitySession,
+} from "@repo/core/modules/task-activity/domain/task-activity/task-activity.types";
+import { describe, expect, it } from "vitest";
+
+const rule = new TaskActivityDomainService();
+
+function run(overrides: Partial<ActivityRun> = {}): ActivityRun {
+  return {
+    flowName: "ship",
+    personal: false,
+    status: "running",
+    currentSeq: 6,
+    stepIndex: 5,
+    stepCount: 8,
+    steps: [
+      { seq: 5, stepId: "review", round: 0 },
+      { seq: 6, stepId: "review", round: 1 },
+    ],
+    ...overrides,
+  };
+}
+
+function session(
+  status: ActivitySession["status"],
+  markedUnread = false,
+): ActivitySession {
+  return { status, markedUnread };
+}
+
+describe("the activity of a task", () => {
+  it("names the last run of the task, its current step and its round, and counts the sessions by status", () => {
+    expect(
+      rule.of({
+        runs: [run({ flowName: "hotfix", status: "failed" }), run()],
+        sessions: [
+          session("working"),
+          session("working"),
+          session("needs-input"),
+          session("failed"),
+          session("unread"),
+          session("idle", true),
+          session("idle"),
+        ],
+      }),
+    ).toEqual({
+      flow: {
+        name: "ship",
+        personal: false,
+        status: "running",
+        step: "review",
+        round: 1,
+        index: 5,
+        count: 8,
+      },
+      sessions: 7,
+      working: 2,
+      needsInput: 1,
+      failed: 1,
+      unread: 2,
+    });
+  });
+
+  it("has no flow when the task never ran one, and no step when its run has none current, a finished run counting every step done", () => {
+    expect(rule.of({ runs: [], sessions: [] })).toEqual({
+      flow: null,
+      sessions: 0,
+      working: 0,
+      needsInput: 0,
+      failed: 0,
+      unread: 0,
+    });
+    expect(
+      rule.of({
+        runs: [run({ status: "success", currentSeq: null, stepIndex: 0 })],
+        sessions: [],
+      }).flow,
+    ).toMatchObject({ step: null, round: 0, index: 8, status: "success" });
+  });
+
+  it("shares neither the name of a personal flow nor its step, nor whether a session is unread", () => {
+    const activity = rule.of({
+      runs: [run({ personal: true })],
+      sessions: [session("unread"), session("working")],
+    });
+
+    expect(activity.flow).toMatchObject({
+      name: "ship",
+      personal: true,
+      step: "review",
+    });
+    expect(rule.shared(activity)).toEqual({
+      flow: {
+        name: null,
+        personal: true,
+        status: "running",
+        step: null,
+        round: 1,
+        index: 5,
+        count: 8,
+      },
+      sessions: 2,
+      working: 1,
+      needsInput: 0,
+      failed: 0,
+      unread: 0,
+    });
+  });
+});

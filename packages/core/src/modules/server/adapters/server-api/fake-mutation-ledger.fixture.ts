@@ -46,6 +46,7 @@ const TABLES: Record<SyncMutation["name"], SyncTable> = {
   "commentThread.resolve": "comment_thread",
   "comment.save": "comment",
   "document.save": "document",
+  "taskActivity.save": "task_activity",
 };
 
 function idOf(mutation: SyncMutation): string {
@@ -192,6 +193,9 @@ export class FakeMutationLedger {
     if (mutation.name === "task.save") {
       organisation.tasks.add(idOf(mutation));
       return null;
+    }
+    if (mutation.name === "taskActivity.save") {
+      return organisation.tasks.has(idOf(mutation)) ? null : PARENT_NOT_FOUND;
     }
     if (mutation.name === "commentThread.resolve") {
       return organisation.threads.has(idOf(mutation)) ? null : PARENT_NOT_FOUND;

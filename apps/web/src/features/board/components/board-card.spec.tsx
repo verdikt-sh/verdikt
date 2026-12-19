@@ -7,7 +7,13 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, render, renderHook, screen } from "@testing-library/react";
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { BoardCard } from "~/features/board/components/board-card";
@@ -55,6 +61,7 @@ function card(changes: Partial<Card>): Card {
     title: "Fix the login redirect",
     documents: 3,
     openComments: 0,
+    activity: null,
     changedAt: "2026-11-25T11:56:00.000Z",
     ...changes,
   };
@@ -191,4 +198,127 @@ it("renders nothing for a card the board no longer holds", async () => {
   await renderCard({ taskId: "t-gone" });
 
   expect(screen.getByRole("main", { name: "Board" })).toBeEmptyDOMElement();
+});
+
+const RUNNING = {
+  name: "ship",
+  personal: false,
+  status: "running",
+  step: "review",
+  round: 2,
+  index: 4,
+  count: 8,
+} as const;
+
+function activity(changes: Partial<NonNullable<Card["activity"]>>) {
+  return {
+    flow: null,
+    sessions: 0,
+    working: 0,
+    needsInput: 0,
+    failed: 0,
+    unread: 0,
+    ...changes,
+  };
+}
+
+it("shows no activity line on a task with no flow and no session", async () => {
+  lay(card({ activity: activity({}) }));
+  await renderCard();
+
+  expect(screen.queryByTestId("card-activity")).not.toBeInTheDocument();
+});
+
+it("shows the flow, its step and round, and where the run is in its steps", async () => {
+  lay(card({ activity: activity({ flow: RUNNING, sessions: 1, working: 1 }) }));
+  await renderCard();
+
+  const line = screen.getByTestId("card-activity");
+  expect(line).toHaveTextContent("/ship");
+  expect(line).toHaveTextContent("review · round 2");
+  expect(screen.getByRole("img", { name: "Working" })).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("img", { name: "step 5 of 8" })).getAllByTestId(
+      "step-dot",
+    ),
+  ).toHaveLength(8);
+});
+
+it("says a flow failed on its step, in red", async () => {
+  lay(
+    card({
+      activity: activity({
+        flow: { ...RUNNING, name: "hotfix", status: "failed", round: 0 },
+      }),
+    }),
+  );
+  await renderCard();
+
+  expect(screen.getByTestId("card-activity")).toHaveTextContent(
+    "review failed",
+  );
+  expect(screen.getByRole("img", { name: "Failed" })).toBeInTheDocument();
+});
+
+it("says a flow waits for input on its step", async () => {
+  lay(
+    card({
+      activity: activity({
+        flow: { ...RUNNING, status: "waiting", step: "ask", round: 0 },
+      }),
+    }),
+  );
+  await renderCard();
+
+  expect(screen.getByTestId("card-activity")).toHaveTextContent(
+    "ask · waiting for input",
+  );
+  expect(screen.getByRole("img", { name: "Needs input" })).toBeInTheDocument();
+});
+
+it("says a finished flow is done", async () => {
+  lay(
+    card({
+      activity: activity({
+        flow: { ...RUNNING, status: "success", step: null, index: 8 },
+      }),
+    }),
+  );
+  await renderCard();
+
+  expect(screen.getByTestId("card-activity")).toHaveTextContent("/shipdone");
+});
+
+it("names another member's personal flow only as a personal flow", async () => {
+  lay(
+    card({
+      activity: activity({
+        flow: { ...RUNNING, name: null, personal: true, step: null },
+      }),
+    }),
+  );
+  await renderCard();
+
+  const line = screen.getByTestId("card-activity");
+  expect(line).toHaveTextContent("A personal flow");
+  expect(line).not.toHaveTextContent("/");
+});
+
+it("counts the sessions of a task with no flow, and those working", async () => {
+  lay(card({ activity: activity({ sessions: 2, working: 1 }) }));
+  await renderCard();
+
+  expect(screen.getByTestId("card-activity")).toHaveTextContent(
+    "2 sessions · 1 working",
+  );
+});
+
+it("puts my unread sessions first after a failure or a question", async () => {
+  lay(card({ activity: activity({ sessions: 3, working: 1, unread: 1 }) }));
+  await renderCard({ mine: true });
+
+  expect(screen.getByTestId("card-activity")).toHaveTextContent(
+    "3 sessions · 1 unread",
+  );
+  expect(screen.getByRole("img", { name: "Unread" })).toBeInTheDocument();
 });

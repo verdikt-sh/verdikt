@@ -88,6 +88,7 @@ describe("server", () => {
         "frictions",
         "insights",
         "flow-step-starts",
+        "task-activity",
         "conversations",
       ],
     });
@@ -170,6 +171,7 @@ describe("server", () => {
           "frictions",
           "insights",
           "flow-step-starts",
+          "task-activity",
           "conversations",
         ],
       });

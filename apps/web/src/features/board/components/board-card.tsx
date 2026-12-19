@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { useCachedTaskSessions } from "~/api/task-list.queries";
 import { Card } from "~/components/ui/card";
+import { CardActivity } from "~/features/board/components/card-activity";
 import { useBoardCard } from "~/features/board/stores/board";
 import { useNow } from "~/hooks/use-now";
 import { formatAgeOrDay } from "~/lib/age";
@@ -67,6 +68,7 @@ export function BoardCard({ taskId, mine }: BoardCardProps) {
           {formatAgeOrDay(changedAt, now)}
         </time>
       </span>
+      {card.activity !== null && <CardActivity activity={card.activity} />}
     </Card>
   );
   return mine ? (

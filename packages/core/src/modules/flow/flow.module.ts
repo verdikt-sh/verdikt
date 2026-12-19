@@ -33,6 +33,7 @@ import { GetFlowQueryHandler } from "@repo/core/modules/flow/queries/get-flow/ge
 import { ListFlowGroupsQueryHandler } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query-handler";
 import { ListFlowsQueryHandler } from "@repo/core/modules/flow/queries/list-flows/list-flows.query-handler";
 import { ListSecretsQueryHandler } from "@repo/core/modules/flow/queries/list-secrets/list-secrets.query-handler";
+import { ListTaskRunsQueryHandler } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query-handler";
 import { PrepareFlowQueryHandler } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query-handler";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
@@ -103,6 +104,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     StepWorkService,
     ListFlowsQueryHandler,
     GetFlowRunQueryHandler,
+    ListTaskRunsQueryHandler,
     GetFlowRunStepQueryHandler,
     NextStepCommandHandler,
     EnterStepOutputCommandHandler,

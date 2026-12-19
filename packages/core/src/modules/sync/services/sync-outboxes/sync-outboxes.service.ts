@@ -13,6 +13,7 @@ import {
 } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
 import { SyncDocumentCarryService } from "@repo/core/modules/sync/services/sync-document-carry/sync-document-carry.service";
 import type { Carried } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
+import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import type { DocumentSettings } from "@repo/server-contract/document-path";
 
@@ -45,11 +46,13 @@ export class SyncOutboxesService {
     comments: CommentService,
     private readonly documents: ShareableDocumentService,
     private readonly carrier: SyncDocumentCarryService,
+    activities: TaskActivityService,
   ) {
     this.outboxes = [
       ...tasks.syncOutboxes(),
       ...comments.syncOutboxes(),
       ...documents.syncOutboxes(),
+      ...activities.syncOutboxes(),
     ];
     if (this.outboxes.length !== SYNC_UPLOAD_PHASES.length) {
       throw new Error("each upload phase needs exactly one outbox");
