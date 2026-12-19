@@ -23,7 +23,6 @@ import {
   argumentAfter,
   claudeStarts,
   nextClaudeStart,
-  sessionRow,
   sessionTerminal,
 } from "./session-screen.js";
 import { comeBackToTheApp, typeHook } from "./session-status-screen.js";
@@ -214,6 +213,14 @@ function stepArea(page: Page): Locator {
   return page.getByRole("region", { name: "Step" });
 }
 
+function tasksTree(page: Page): Locator {
+  return page.getByRole("tree", { name: "Tasks" });
+}
+
+function stepSessionRow(page: Page, title: string): Locator {
+  return tasksTree(page).getByRole("treeitem", { level: 3, name: title });
+}
+
 function flowStrip(page: Page): Locator {
   return page.getByRole("region", { name: "Flow" });
 }
@@ -286,8 +293,14 @@ test("a flow token starts its task named after the argument and its first step's
     );
     const secondUrl = page.url();
     await expect(flowStrip(page)).toContainText("Step 2 of 3");
-    await expect(sessionRow(page, `/research ${ARGUMENT}`)).toBeVisible();
-    await expect(sessionRow(page, `/implement ${ARGUMENT}`)).toBeVisible();
+    await expect(
+      tasksTree(page).getByRole("treeitem", {
+        level: 2,
+        name: "Flow /demo step 2 of 3",
+      }),
+    ).toBeVisible();
+    await expect(stepSessionRow(page, `/research ${ARGUMENT}`)).toBeVisible();
+    await expect(stepSessionRow(page, `/implement ${ARGUMENT}`)).toBeVisible();
     await expect(flowStrip(page)).not.toContainText("Goes on by itself");
 
     await goBackTo(page, firstUrl);

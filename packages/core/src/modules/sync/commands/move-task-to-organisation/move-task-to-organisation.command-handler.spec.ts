@@ -1,6 +1,7 @@
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { MoveTaskToOrganisationCommand } from "@repo/core/modules/sync/commands/move-task-to-organisation/move-task-to-organisation.command";
 import { SyncMoveService } from "@repo/core/modules/sync/services/sync-move/sync-move.service";
+import { ACTIVITY_THROTTLE_MS } from "@repo/core/modules/task-activity/task-activity.service";
 import {
   OrganisationNotConnectedException,
   TaskNotPersonalException,
@@ -15,6 +16,7 @@ import {
   organisationTables,
   pushedRows,
 } from "@repo/core/test-utils/organisation-testing";
+import { TASK_ACTIVITY_FEATURE } from "@repo/server-contract/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const CONTOSO_ID = "0193f5a0-7c1e-7a00-8000-000000000002";
@@ -187,5 +189,44 @@ describe("MoveTaskToOrganisationCommandHandler", () => {
       OrganisationNotConnectedException,
     );
     await expect(ownerOf(1)).resolves.toEqual(await bed.personal());
+  });
+});
+
+describe("MoveTaskToOrganisationCommandHandler, once the server takes the activity of tasks", () => {
+  let bed: OrganisationBed;
+
+  beforeEach(async () => {
+    bed = await bootOrganisations({ features: [TASK_ACTIVITY_FEATURE] });
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout"],
+      shouldAdvanceTime: true,
+    });
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    await bed.close();
+  });
+
+  it("sends the task's activity there", async () => {
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    await bed.connect();
+
+    await bed.commands.execute(
+      new MoveTaskToOrganisationCommand({
+        taskId: documentTaskId(1),
+        orgId: NORTHWIND_ID,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(ACTIVITY_THROTTLE_MS);
+
+    await vi.waitFor(() => {
+      expect(
+        pushedRows(bed.pushed, {
+          orgId: NORTHWIND_ID,
+          name: "taskActivity.save",
+        }),
+      ).toEqual([documentTaskId(1)]);
+    });
   });
 });

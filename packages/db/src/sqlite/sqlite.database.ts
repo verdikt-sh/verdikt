@@ -85,6 +85,10 @@ import {
   type MemberDocumentTable,
 } from "@repo/db/sqlite/tables/member-document.table";
 import {
+  MEMBER_TASK_ACTIVITY_COLUMNS,
+  type MemberTaskActivityTable,
+} from "@repo/db/sqlite/tables/member-task-activity.table";
+import {
   MEMBER_TASK_OUTSIDE_COLUMNS,
   type MemberTaskOutsideTable,
 } from "@repo/db/sqlite/tables/member-task-outside.table";
@@ -148,6 +152,14 @@ import {
   SYNC_ORGANISATION_COLUMNS,
   type SyncOrganisationTable,
 } from "@repo/db/sqlite/tables/sync-organisation.table";
+import {
+  TASK_ACTIVITY_OUTBOX_TARGET_COLUMNS,
+  type TaskActivityOutboxTargetTable,
+} from "@repo/db/sqlite/tables/task-activity-outbox-target.table";
+import {
+  TASK_ACTIVITY_OUTBOX_COLUMNS,
+  type TaskActivityOutboxTable,
+} from "@repo/db/sqlite/tables/task-activity-outbox.table";
 import {
   TASK_OUTBOX_TARGET_COLUMNS,
   type TaskOutboxTargetTable,
@@ -218,6 +230,9 @@ export interface HostTables {
   friction_upload: FrictionUploadTable;
   notified_storage_alert: NotifiedStorageAlertTable;
   step_script_run: StepScriptRunTable;
+  task_activity_outbox: TaskActivityOutboxTable;
+  task_activity_outbox_target: TaskActivityOutboxTargetTable;
+  member_task_activity: MemberTaskActivityTable;
 }
 
 export type SqliteDatabase = SyncedDatabase & HostTables;
@@ -267,4 +282,7 @@ export const SQLITE_COLUMNS = {
   friction_upload: FRICTION_UPLOAD_COLUMNS,
   notified_storage_alert: NOTIFIED_STORAGE_ALERT_COLUMNS,
   step_script_run: STEP_SCRIPT_RUN_COLUMNS,
+  task_activity_outbox: TASK_ACTIVITY_OUTBOX_COLUMNS,
+  task_activity_outbox_target: TASK_ACTIVITY_OUTBOX_TARGET_COLUMNS,
+  member_task_activity: MEMBER_TASK_ACTIVITY_COLUMNS,
 } as const satisfies DatabaseColumns<SqliteDatabase>;

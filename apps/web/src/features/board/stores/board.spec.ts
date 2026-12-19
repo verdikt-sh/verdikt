@@ -19,6 +19,7 @@ function card(
     title: `Task ${taskId}`,
     documents: 1,
     openComments: 0,
+    activity: null,
     ...changes,
   };
 }
@@ -159,6 +160,48 @@ it("moves a card up its column when it changes last, and leaves the other column
 
   expect(result.current.lea).toEqual(["a", "b"]);
   expect(result.current.me).toBe(before.me);
+});
+
+it("takes a card whose task activity alone changed, and keeps one whose activity is equal", () => {
+  const activity = {
+    flow: {
+      name: "ship",
+      personal: false,
+      status: "running" as const,
+      step: "review",
+      round: 0,
+      index: 1,
+      count: 3,
+    },
+    sessions: 1,
+    working: 1,
+    needsInput: 0,
+    failed: 0,
+    unread: 0,
+  };
+  const { result } = board();
+  act(() => {
+    result.current.writes.replace({
+      members: [ME, LEA],
+      cards: [{ ...A, activity }, B, MINE],
+    });
+  });
+  const before = result.current;
+
+  act(() => {
+    result.current.writes.replace({
+      members: [ME, LEA],
+      cards: [
+        { ...A, activity: structuredClone(activity) },
+        { ...B, activity: { ...activity, flow: null } },
+        MINE,
+      ],
+    });
+  });
+
+  expect(result.current.a).toBe(before.a);
+  expect(result.current.b).not.toBe(before.b);
+  expect(result.current.b?.activity?.flow).toBeNull();
 });
 
 it("adds a new card, removes a removed one, and moves a card to its new member", () => {

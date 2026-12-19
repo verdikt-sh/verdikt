@@ -28,6 +28,7 @@ import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
+import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { writeCommentThread } from "@repo/core/test-utils/comment-testing";
 import {
@@ -328,6 +329,52 @@ describe("SyncPullService, run by the sync engine", () => {
     );
 
     expect(touched).toHaveBeenCalledWith([THEIR_TASK, documentTaskId(1)]);
+  });
+
+  it("keeps the pulled activity of another member's task for the board, and tells the board the task changed", async () => {
+    await connectWithTask();
+    const touched = vi.spyOn(bed.module.get(TeamService), "touched");
+
+    await nextPull(
+      pageOf(await cursor(), [
+        { table: "task", row: theirTask() },
+        { table: "task_activity", row: memberActivity() },
+      ]),
+    );
+
+    expect(touched).toHaveBeenCalledWith([THEIR_TASK]);
+    const activities = await bed.module
+      .get(TaskActivityService)
+      .ofMemberTasks(CONNECTED_ORGANISATION_ID, [THEIR_TASK]);
+    expect(activities.get(THEIR_TASK)).toMatchObject({
+      flow: { name: "ship", step: "review", index: 4, count: 8 },
+      sessions: 2,
+      working: 1,
+    });
+  });
+
+  it("forgets the activity of another member's task once the task is gone", async () => {
+    await connectWithTask();
+    await nextPull(
+      pageOf(await cursor(), [
+        { table: "task", row: theirTask() },
+        { table: "task_activity", row: memberActivity() },
+      ]),
+    );
+
+    await nextPull(
+      pageOf(await cursor(), [
+        {
+          table: "task",
+          row: theirTask({ deletedAt: "2026-11-03T09:00:00.000Z" }),
+        },
+      ]),
+    );
+
+    const activities = await bed.module
+      .get(TaskActivityService)
+      .ofMemberTasks(CONNECTED_ORGANISATION_ID, null);
+    expect(activities.size).toBe(0);
   });
 
   it("applies a pulled page even when a member task a viewer watches cannot be read again", async () => {
@@ -889,6 +936,26 @@ function pageOf(
     more: false,
     directory: null,
     storage: null,
+  };
+}
+
+function memberActivity(): Record<string, unknown> {
+  return {
+    id: THEIR_TASK,
+    owner: GRACE,
+    updatedAt: "2026-11-02T09:00:00.000Z",
+    deletedAt: null,
+    flowName: "ship",
+    personal: false,
+    runStatus: "running",
+    stepName: "review",
+    stepRound: 0,
+    stepIndex: 4,
+    stepCount: 8,
+    sessions: 2,
+    working: 1,
+    needsInput: 0,
+    failed: 0,
   };
 }
 

@@ -50,6 +50,30 @@ export function taskSave(
   };
 }
 
+export function taskActivitySave(
+  taskId: string,
+  overrides: Record<string, unknown> = {},
+): UnnumberedMutation {
+  return {
+    name: "taskActivity.save",
+    args: {
+      ...syncedArgs(taskId),
+      flowName: "ship",
+      personal: false,
+      runStatus: "running",
+      stepName: "review",
+      stepRound: 0,
+      stepIndex: 5,
+      stepCount: 8,
+      sessions: 2,
+      working: 1,
+      needsInput: 0,
+      failed: 0,
+      ...overrides,
+    },
+  };
+}
+
 export function commentThreadSave(
   id: string,
   taskId: string,
@@ -233,7 +257,7 @@ export class SyncFixtures {
   }
 
   public rows(
-    table: "task" | "comment_thread" | "comment" | "document",
+    table: "task" | "comment_thread" | "comment" | "document" | "task_activity",
     ids: string[],
   ): Promise<SyncedRow[]> {
     return this.accounts.query<SyncedRow>(

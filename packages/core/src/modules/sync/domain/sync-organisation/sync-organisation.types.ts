@@ -15,6 +15,7 @@ export const SYNC_UPLOAD_PHASES = [
   "image",
   "pdf",
   "other-file",
+  "activities",
 ] as const;
 
 export type SyncUploadPhase = (typeof SYNC_UPLOAD_PHASES)[number];

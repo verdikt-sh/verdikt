@@ -1,3 +1,4 @@
+import type { TaskRun } from "@repo/sdk";
 import {
   useMatchRoute,
   useNavigate,
@@ -8,6 +9,7 @@ import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
+import { useTaskRuns } from "~/api/flow.queries";
 import { useNewerRelease } from "~/api/release.queries";
 import { useRenameSession } from "~/api/session-title.mutations";
 import { useRenameTask } from "~/api/task.mutations";
@@ -19,15 +21,22 @@ import { NewerReleaseNotice } from "~/features/sidebar/components/newer-release-
 import { SidebarNav } from "~/features/sidebar/components/sidebar-nav";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
 import {
+  runRowHolding,
   sessionRowKey,
-  targetOf,
+  stepRowKey,
   taskRowKey,
+} from "~/features/sidebar/lib/row-keys";
+import {
+  targetOf,
+  taskIsOpen,
   toTreeRows,
   type TreeMove,
 } from "~/features/sidebar/lib/tree-rows";
 import {
   expandedRowsNow,
+  foldedRowsNow,
   useExpandedRows,
+  useFoldedRows,
   useRenamingRow,
   useRowMenu,
   useSelectedRow,
@@ -49,6 +58,7 @@ import { focusTerminalOf } from "~/lib/terminal-focus";
 type OpenPlace = {
   taskId: string | null;
   sessionId: string | null;
+  step: { runId: string; seq: number } | null;
   newSession: boolean;
 };
 
@@ -64,14 +74,15 @@ const RowMenu = loadedComponent(
   ),
 );
 
-function openRowOf({ taskId, sessionId, newSession }: OpenPlace) {
+function openRowOf({ taskId, sessionId, step, newSession }: OpenPlace) {
   if (taskId === null) return null;
   if (sessionId !== null) return sessionRowKey(taskId, sessionId);
+  if (step !== null) return stepRowKey({ taskId, ...step });
   return newSession ? null : taskRowKey(taskId);
 }
 
-function taskToUnfoldOf({ taskId, sessionId, newSession }: OpenPlace) {
-  return taskId !== null && (sessionId !== null || newSession)
+function taskToUnfoldOf({ taskId, sessionId, step, newSession }: OpenPlace) {
+  return taskId !== null && (sessionId !== null || step !== null || newSession)
     ? taskRowKey(taskId)
     : null;
 }
@@ -86,12 +97,25 @@ function selectionOf(place: OpenPlace): TreeMove {
 
 function reselectionOf(
   place: OpenPlace,
-  expanded: ReadonlySet<string>,
+  shown: {
+    expanded: ReadonlySet<string>;
+    folded: ReadonlySet<string>;
+    runs: readonly TaskRun[];
+  },
 ): TreeMove {
   const openRow = openRowOf(place);
   const task = taskToUnfoldOf(place);
-  const hidden = openRow !== null && task !== null && !expanded.has(task);
-  return { selected: hidden ? task : openRow, expand: null, collapse: null };
+  const run = runRowHolding(shown.runs, openRow);
+  const selected =
+    openRow !== null &&
+    task !== null &&
+    place.taskId !== null &&
+    !taskIsOpen(place.taskId, shown)
+      ? task
+      : run !== null && shown.folded.has(run)
+        ? run
+        : openRow;
+  return { selected, expand: null, collapse: null };
 }
 
 export function SidebarContainer({ footer }: SidebarContainerProps) {
@@ -104,6 +128,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
   const renameTask = useRenameTask();
   const renaming = useRenamingRow();
   const expanded = useExpandedRows();
+  const folded = useFoldedRows();
   const selected = useSelectedRow();
   const menu = useRowMenu();
   const actions = useSidebarActions();
@@ -120,6 +145,25 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     strict: false,
     select: (params) => params.sessionId ?? null,
   });
+  const openRunId = useParams({
+    strict: false,
+    select: (params) => params.runId ?? null,
+  });
+  const openSeq = useParams({
+    strict: false,
+    select: (params) => params.seq ?? null,
+  });
+  const openStep =
+    openRunId === null || openSeq === null
+      ? null
+      : { runId: openRunId, seq: Number(openSeq) };
+  const openPlace: OpenPlace = {
+    taskId: openTaskId,
+    sessionId: openSessionId,
+    step: openStep,
+    newSession: onNewSession,
+  };
+  const runs = useTaskRuns(tasks?.map(({ id }) => id) ?? []);
   const router = useRouter();
   const unreadByTask = useUnreadCommentsByTask();
   const rowContext = rowContextOf(
@@ -146,31 +190,40 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
       ? []
       : toTreeRows(tasks, {
           expanded,
+          folded,
           missing,
+          runs,
+          open: openRowOf(openPlace),
         });
 
   const reselectOpenRow = useEffectEvent(() => {
     actions.navigate(
-      reselectionOf(
-        {
-          taskId: openTaskId,
-          sessionId: openSessionId,
-          newSession: onNewSession,
-        },
-        expandedRowsNow(),
-      ),
+      reselectionOf(openPlace, {
+        expanded: expandedRowsNow(),
+        folded: foldedRowsNow(),
+        runs,
+      }),
     );
   });
 
+  const unfoldRunOf = useEffectEvent((openRow: string | null) => {
+    const run = runRowHolding(runs, openRow);
+    if (run !== null && foldedRowsNow().has(run)) {
+      actions.navigate({ selected: openRow, expand: run, collapse: null });
+    }
+  });
+
   useEffect(() => {
-    actions.navigate(
-      selectionOf({
-        taskId: openTaskId,
-        sessionId: openSessionId,
-        newSession: onNewSession,
-      }),
-    );
-  }, [openTaskId, openSessionId, onNewSession, actions]);
+    const place = {
+      taskId: openTaskId,
+      sessionId: openSessionId,
+      step:
+        openRunId === null ? null : { runId: openRunId, seq: Number(openSeq) },
+      newSession: onNewSession,
+    };
+    actions.navigate(selectionOf(place));
+    unfoldRunOf(openRowOf(place));
+  }, [openTaskId, openSessionId, openRunId, openSeq, onNewSession, actions]);
 
   useEffect(
     () =>
@@ -225,6 +278,12 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
               params: place,
             });
             askWake(place.sessionId);
+          }}
+          onStepOpen={({ taskId, runId, seq }) => {
+            void navigate({
+              to: "/tasks/$taskId/runs/$runId/steps/$seq",
+              params: { taskId, runId, seq: String(seq) },
+            });
           }}
           onRename={(rename) => {
             renameSession.mutate(rename, {

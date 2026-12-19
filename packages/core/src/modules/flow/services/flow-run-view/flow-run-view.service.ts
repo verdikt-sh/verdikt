@@ -5,6 +5,7 @@ import type {
   StepStatus,
 } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type {
+  FlowLevel,
   RunStatus,
   StepTarget,
   Transition,
@@ -48,9 +49,62 @@ export interface FlowRunView {
   next: StepTarget | null;
 }
 
+export interface TaskRunStepView {
+  seq: number;
+  stepId: string;
+  round: number;
+  looped: boolean;
+  status: RunStatus;
+  target: StepTarget;
+}
+
+export interface TaskRunView {
+  taskId: string;
+  runId: string;
+  flowName: string;
+  level: FlowLevel;
+  status: RunStatus;
+  currentSeq: number | null;
+  stepIndex: number;
+  stepCount: number;
+  steps: TaskRunStepView[];
+}
+
 @Injectable()
 export class FlowRunViewService {
   public constructor(private readonly expansion: FlowExpansionDomainService) {}
+
+  public node(run: FlowRunAggregate): TaskRunView {
+    const current = run.currentStep();
+    return {
+      taskId: run.taskId,
+      runId: run.id,
+      flowName: run.snapshot.name,
+      level: run.ref.level,
+      status: run.status,
+      currentSeq: current?.seq ?? null,
+      stepIndex: current === null ? 0 : run.path().placeOf(current.seq),
+      stepCount: run.snapshot.steps.length,
+      steps: run.steps.flatMap((step): TaskRunStepView[] => {
+        const target = run.targetAt(step.seq);
+        return target === null
+          ? []
+          : [
+              {
+                seq: step.seq,
+                stepId: step.stepId,
+                round: step.round,
+                looped: run.steps.some(
+                  (other) =>
+                    other.stepId === step.stepId && other.round !== step.round,
+                ),
+                status: step.status,
+                target,
+              },
+            ];
+      }),
+    };
+  }
 
   public of(run: FlowRunAggregate, seq: number): FlowRunView {
     const recorded = run.outputsById();

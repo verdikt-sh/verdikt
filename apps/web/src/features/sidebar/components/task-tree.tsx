@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import type { SessionRename } from "~/api/session-title.mutations";
 import { VirtualList } from "~/components/virtual-list";
 import { NewSessionRow } from "~/features/sidebar/components/new-session-row";
+import { RunRow } from "~/features/sidebar/components/run-row";
 import { SessionRow } from "~/features/sidebar/components/session-row";
+import { StepRow } from "~/features/sidebar/components/step-row";
 import { TaskRow } from "~/features/sidebar/components/task-row";
 import { pressesRowShortcut } from "~/features/sidebar/lib/row-shortcut";
 import {
@@ -37,11 +39,14 @@ type TaskTreeProps = {
   onSessionWake: (place: SessionPlace) => void;
   onSessionOpen: (place: SessionPlace) => void;
   onSessionOpenAgain: (sessionId: string) => void;
+  onStepOpen: (place: StepPlace) => void;
   onOpen: (taskId: string) => void;
   onMove: (move: MoveTaskInput) => void;
 };
 
 type SessionPlace = { taskId: string; sessionId: string };
+
+type StepPlace = { taskId: string; runId: string; seq: number };
 
 type PendingWake = { key: string; timer: ReturnType<typeof setTimeout> };
 
@@ -92,6 +97,7 @@ export function TaskTree({
   onSessionWake,
   onSessionOpen,
   onSessionOpenAgain,
+  onStepOpen,
   onOpen,
   onMove,
 }: TaskTreeProps) {
@@ -142,10 +148,16 @@ export function TaskTree({
       waking.current = { key: row.key, timer };
     }
     if (row.kind === "session") onSessionOpenAgain(row.session.id);
-    if (row.kind === "session" || row.kind === "new-session") {
+    if (
+      row.kind === "session" ||
+      row.kind === "step" ||
+      row.kind === "new-session"
+    ) {
       onNavigate({ selected: row.key, expand: null, collapse: null });
+    } else if (row.kind === "run" && row.expanded) {
+      onNavigate(toggleTask(row, { selected: active, rows }));
     } else if (onChevron(event.target)) {
-      onNavigate(toggleTask(row, active));
+      onNavigate(toggleTask(row, { selected: active, rows }));
     } else {
       onNavigate({ selected: row.key, expand: row.key, collapse: null });
     }
@@ -178,6 +190,14 @@ export function TaskTree({
       const row = rows.find((candidate) => candidate.key === active);
       if (row?.kind === "task") {
         onOpen(row.task.id);
+        return;
+      }
+      if (row?.kind === "run") {
+        onNavigate(toggleTask(row, { selected: active, rows }));
+        return;
+      }
+      if (row?.kind === "step") {
+        onStepOpen({ taskId: row.taskId, runId: row.runId, seq: row.step.seq });
         return;
       }
       if (row?.kind !== "session") return;
@@ -285,6 +305,22 @@ export function TaskTree({
               onRenameEnd(row.key);
             }}
             onRenamed={() => onSessionFocus(row.session.id)}
+          />
+        );
+      case "run":
+        return (
+          <RunRow
+            row={row}
+            selected={row.key === active}
+            drop={edge === "bottom" ? edge : null}
+          />
+        );
+      case "step":
+        return (
+          <StepRow
+            row={row}
+            selected={row.key === active}
+            drop={edge === "bottom" ? edge : null}
           />
         );
       case "new-session":

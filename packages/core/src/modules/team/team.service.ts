@@ -13,6 +13,7 @@ import {
 import type {
   BoardChangeView,
   Card,
+  CardActivity,
   MemberTaskRead,
   MemberTaskView,
 } from "@repo/core/modules/team/domain/board/board.types";
@@ -40,6 +41,7 @@ import {
 export type {
   BoardChangeView,
   Card,
+  CardActivity,
   MemberTaskRead,
   WatchBoardInput,
   WatchBoardOptions,

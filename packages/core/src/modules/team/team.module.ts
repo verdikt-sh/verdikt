@@ -13,6 +13,8 @@ import { CoreRepoModule } from "@repo/core/modules/repo/repo.module";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { CoreShareableDocumentModule } from "@repo/core/modules/shareable-document/shareable-document.module";
 import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
+import { CoreTaskActivityModule } from "@repo/core/modules/task-activity/task-activity.module";
+import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { BOARD_CATALOG_PORT } from "@repo/core/modules/team/adapters/board-catalog/board-catalog.port";
@@ -80,6 +82,7 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
 @Module({
   imports: [
     CoreTaskModule,
+    CoreTaskActivityModule,
     CorePreferenceModule,
     CoreDocumentModule,
     CoreShareableDocumentModule,
@@ -113,6 +116,7 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
         tasks: TaskService,
         documents: ShareableDocumentService,
         comments: CommentService,
+        activities: TaskActivityService,
       ): BoardPort =>
         catalog === null
           ? new StoredBoardService(
@@ -122,6 +126,7 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
               tasks,
               documents,
               comments,
+              activities,
               new CardDomainService(),
             )
           : new CatalogBoardService(catalog),
@@ -133,6 +138,7 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
         TaskService,
         ShareableDocumentService,
         CommentService,
+        TaskActivityService,
       ],
     },
     {

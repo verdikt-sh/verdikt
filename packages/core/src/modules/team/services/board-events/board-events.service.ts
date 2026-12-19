@@ -8,6 +8,7 @@ import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/pre
 import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/member-directory/member-directory-changed.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { DocumentSavedEvent } from "@repo/core/modules/shareable-document/domain/document/document-saved.event";
+import { TaskActivityChangedEvent } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.event";
 import { BoardService } from "@repo/core/modules/team/services/board/board.service";
 import { MemberDocumentCopyService } from "@repo/core/modules/team/services/member-document-copy/member-document-copy.service";
@@ -19,7 +20,8 @@ type BoardEvent =
   | CommentThreadSavedEvent
   | MemberDirectoryChangedEvent
   | ServerStateChangedEvent
-  | PreferenceChangedEvent;
+  | PreferenceChangedEvent
+  | TaskActivityChangedEvent;
 
 @EventsHandler(
   TaskSavedEvent,
@@ -28,6 +30,7 @@ type BoardEvent =
   MemberDirectoryChangedEvent,
   ServerStateChangedEvent,
   PreferenceChangedEvent,
+  TaskActivityChangedEvent,
 )
 @Injectable()
 export class BoardEventsService implements IEventHandler<BoardEvent> {
@@ -44,6 +47,10 @@ export class BoardEventsService implements IEventHandler<BoardEvent> {
   }
 
   public handle(event: BoardEvent): void {
+    if (event instanceof TaskActivityChangedEvent) {
+      this.board.edited([event.taskId]);
+      return;
+    }
     if (event instanceof MemberDirectoryChangedEvent) {
       this.board.resend();
       return;

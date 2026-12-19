@@ -157,7 +157,8 @@ export type SyncMutationName =
   | "commentThread.save"
   | "commentThread.resolve"
   | "comment.save"
-  | "document.save";
+  | "document.save"
+  | "taskActivity.save";
 
 export type SyncMutation = {
   id: number;
@@ -187,7 +188,12 @@ export type PushAnswer =
     }
   | { kind: "out-of-order"; lastMutationId: number };
 
-export type SyncTable = "task" | "comment_thread" | "comment" | "document";
+export type SyncTable =
+  | "task"
+  | "comment_thread"
+  | "comment"
+  | "document"
+  | "task_activity";
 
 export type SyncChange = {
   seq: number;

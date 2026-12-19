@@ -14,6 +14,7 @@ export type RowMenuPoint = { key: string; x: number; y: number };
 
 type SidebarState = {
   expanded: ReadonlySet<string>;
+  folded: ReadonlySet<string>;
   selected: string | null;
   renaming: string | null;
   menu: RowMenuPoint | null;
@@ -22,6 +23,7 @@ type SidebarState = {
 
 const useSidebarStore = create<SidebarState>()((set) => ({
   expanded: new Set(),
+  folded: new Set(),
   selected: null,
   renaming: null,
   menu: null,
@@ -29,9 +31,16 @@ const useSidebarStore = create<SidebarState>()((set) => ({
     navigate: ({ selected, expand, collapse }) => {
       set((state) => {
         const expanded = new Set(state.expanded);
-        if (expand !== null) expanded.add(expand);
-        if (collapse !== null) expanded.delete(collapse);
-        return { selected, expanded };
+        const folded = new Set(state.folded);
+        if (expand !== null) {
+          expanded.add(expand);
+          folded.delete(expand);
+        }
+        if (collapse !== null) {
+          expanded.delete(collapse);
+          folded.add(collapse);
+        }
+        return { selected, expanded, folded };
       });
     },
     startRenaming: (key) => {
@@ -53,8 +62,16 @@ export function useExpandedRows(): ReadonlySet<string> {
   return useSidebarStore((state) => state.expanded);
 }
 
+export function useFoldedRows(): ReadonlySet<string> {
+  return useSidebarStore((state) => state.folded);
+}
+
 export function expandedRowsNow(): ReadonlySet<string> {
   return useSidebarStore.getState().expanded;
+}
+
+export function foldedRowsNow(): ReadonlySet<string> {
+  return useSidebarStore.getState().folded;
 }
 
 export function useSelectedRow(): string | null {

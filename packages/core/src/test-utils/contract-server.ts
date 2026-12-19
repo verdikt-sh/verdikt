@@ -69,6 +69,7 @@ const MUTATION_NAMES: readonly SyncMutationName[] = [
   "commentThread.resolve",
   "comment.save",
   "document.save",
+  "taskActivity.save",
 ];
 
 function mutationNameOf(name: string): SyncMutationName {

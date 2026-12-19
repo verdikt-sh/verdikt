@@ -31,6 +31,7 @@ import {
   commentThreadResolve,
   numbered,
   setKeep,
+  taskActivitySave,
   taskSave,
   uploadDocument,
 } from "./sync-fixtures";
@@ -60,6 +61,7 @@ const SAVE_OF: Record<SyncedTableName, SyncMutationName> = {
   comment_thread: SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE,
   comment: SYNC_MUTATION_NAMES.COMMENT_SAVE,
   document: SYNC_MUTATION_NAMES.DOCUMENT_SAVE,
+  task_activity: SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE,
 };
 
 function saveOf(table: string): SyncMutationName {
@@ -388,6 +390,34 @@ describe("the changes an app pulls after a number", () => {
     ).resolves.toMatchObject({
       changes: [{ seq: before + 1 }, { seq: before + 2 }],
     });
+  });
+
+  it("gives the other members the activity of a shared task as the arguments of its save, its last state only, and hides the one of a private task", async () => {
+    const [sharedTask, privateTask] = [randomUUIDv7(), randomUUIDv7()];
+    const before = await sync.reached();
+    await push(alex.client, [
+      taskSave(sharedTask),
+      taskSave(privateTask, { visibility: "private" }),
+      taskActivitySave(sharedTask),
+      taskActivitySave(privateTask, { visibility: "private" }),
+      taskActivitySave(sharedTask, { stepIndex: 6, working: 0 }),
+    ]);
+
+    const { changes } = await owner.sync.pull({ after: before });
+
+    const activities = changes.filter(
+      (change) => change.table === "task_activity",
+    );
+    expect(activities).toEqual([
+      {
+        seq: before + 5,
+        table: "task_activity",
+        row: pulledRow(
+          taskActivitySave(sharedTask, { stepIndex: 6, working: 0 }),
+          alex.memberId,
+        ),
+      },
+    ]);
   });
 
   it("gives its owner back the thread another member resolved, with that member as the resolver", async () => {

@@ -247,8 +247,16 @@ export class SyncRepository {
       .orderBy("sync_seq")
       .limit(window.limit)
       .execute();
+    const activities = await trx
+      .selectFrom("task_activity")
+      .selectAll()
+      .where((eb) => visibleIn(eb, window))
+      .orderBy("sync_seq")
+      .limit(window.limit)
+      .execute();
     return [
       ...tasks.map((row) => ({ table: "task" as const, row })),
+      ...activities.map((row) => ({ table: "task_activity" as const, row })),
       ...threads.map((row) => ({ table: "comment_thread" as const, row })),
       ...comments.map((row) => ({ table: "comment" as const, row })),
       ...documents.map((row) => ({ table: "document" as const, row })),

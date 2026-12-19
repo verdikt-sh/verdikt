@@ -23,6 +23,8 @@ import {
   MEMBER_TASK_REPOSITORY,
   type MemberTaskRepositoryPort,
 } from "@repo/core/modules/team/database/member-task/member-task.repository.port";
+import type { Card } from "@repo/core/modules/team/domain/board/board.types";
+import { GetBoardQuery } from "@repo/core/modules/team/queries/get-board/get-board.query";
 import {
   BOARD,
   type BoardPort,
@@ -78,8 +80,10 @@ export async function bootTeam({
   imports = [],
   overrides = [],
   dialect,
+  features = [],
 }: {
   directory: string;
+  features?: readonly string[];
   env?: Record<string, string>;
   imports?: NonNullable<TaskCreationBedOptions["imports"]>;
   overrides?: NonNullable<TaskCreationBedOptions["overrides"]>;
@@ -99,6 +103,7 @@ export async function bootTeam({
         release: "0.1.0",
         protocol: 1,
         appFloor: { protocol: 1, release: "0.1.0" },
+        features,
         accounts: [
           { email: TEAM_EMAIL, password: TEAM_PASSWORD, role: "member" },
         ],
@@ -345,6 +350,11 @@ export async function startTheirSession(
 export async function listedTasks(bed: TeamBed): Promise<TaskResponseDto[]> {
   const { tasks } = await bed.queries.execute(new ListTasksQuery());
   return tasks;
+}
+
+export async function boardCards(bed: TeamBed): Promise<Card[]> {
+  const { cards } = await bed.queries.execute(new GetBoardQuery());
+  return cards;
 }
 
 export async function listedTaskIds(bed: TeamBed): Promise<string[]> {

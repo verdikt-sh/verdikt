@@ -1,4 +1,4 @@
-import type { RenameTaskInput, Task } from "@repo/sdk";
+import type { RenameTaskInput, Task, TaskRun } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -13,11 +13,8 @@ import { expect, it, vi } from "vitest";
 import type { SessionRename } from "~/api/session-title.mutations";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
-import {
-  sessionRowKey,
-  taskRowKey,
-  toTreeRows,
-} from "~/features/sidebar/lib/tree-rows";
+import { sessionRowKey, taskRowKey } from "~/features/sidebar/lib/row-keys";
+import { toTreeRows } from "~/features/sidebar/lib/tree-rows";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
 
 vi.mock("~/lib/host", async () => {
@@ -36,14 +33,19 @@ type TreeProps = {
   onTaskRename: (rename: RenameTaskInput) => void;
   onMenu: (point: RowMenuPoint) => void;
   onMarkUnread: (key: string) => void;
+  onStepOpen: (place: StepPlace) => void;
   renamingAtStart: string | null;
+  runs: readonly TaskRun[];
 };
 
 type SessionPlace = { taskId: string; sessionId: string };
 
+type StepPlace = { taskId: string; runId: string; seq: number };
+
 const FIRST = "0190a4c0-0000-7000-8000-000000000001";
 const SECOND = "0190a4c0-0000-7000-8000-000000000002";
 const SESSION = "0190a4c0-0000-7000-9000-000000000001";
+const RUN = "0190a4c0-0000-7000-a000-000000000001";
 
 function task([id, title]: [string, string], sessions: Task["sessions"]): Task {
   return {
@@ -89,7 +91,9 @@ function Tree({
   onTaskRename,
   onMenu,
   onMarkUnread,
+  onStepOpen,
   renamingAtStart,
+  runs,
 }: TreeProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(renamingAtStart);
@@ -97,7 +101,7 @@ function Tree({
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   return (
     <TaskTree
-      rows={toTreeRows(TASKS, { expanded: expanded })}
+      rows={toTreeRows(TASKS, { expanded: expanded, runs })}
       selected={selected}
       newSessionDisabledReason={newSessionDisabledReason}
       renaming={renaming}
@@ -117,6 +121,7 @@ function Tree({
       onSessionWake={onSessionWake}
       onSessionOpen={onSessionOpen}
       onSessionOpenAgain={onSessionOpenAgain}
+      onStepOpen={onStepOpen}
       onNavigate={(move) => {
         setSelected(move.selected);
         setExpanded((current) => {
@@ -132,7 +137,10 @@ function Tree({
   );
 }
 
-async function renderTree(renamingAtStart: string | null = null) {
+async function renderTree(
+  renamingAtStart: string | null = null,
+  runs: readonly TaskRun[] = [],
+) {
   const onOpen = vi.fn<(taskId: string) => void>();
   const onRename = vi.fn<(rename: SessionRename) => void>();
   const onSessionFocus = vi.fn<(sessionId: string) => boolean>(() => false);
@@ -142,6 +150,7 @@ async function renderTree(renamingAtStart: string | null = null) {
   const onTaskRename = vi.fn<(rename: RenameTaskInput) => void>();
   const onMenu = vi.fn<(point: RowMenuPoint) => void>();
   const onMarkUnread = vi.fn<(key: string) => void>();
+  const onStepOpen = vi.fn<(place: StepPlace) => void>();
   const rootRoute = createRootRoute({
     component: () => (
       <TooltipProvider>
@@ -156,7 +165,9 @@ async function renderTree(renamingAtStart: string | null = null) {
           onTaskRename={onTaskRename}
           onMenu={onMenu}
           onMarkUnread={onMarkUnread}
+          onStepOpen={onStepOpen}
           renamingAtStart={renamingAtStart}
+          runs={runs}
         />
       </TooltipProvider>
     ),
@@ -184,9 +195,68 @@ async function renderTree(renamingAtStart: string | null = null) {
     onTaskRename,
     onMenu,
     onMarkUnread,
+    onStepOpen,
     tree,
   };
 }
+
+it("shows a task's flow run as a node of its steps, and opens a script step's log on Enter", async () => {
+  const run: TaskRun = {
+    taskId: FIRST,
+    runId: RUN,
+    flowName: "ship",
+    status: "running",
+    stepIndex: 1,
+    stepCount: 8,
+    steps: [
+      {
+        seq: 0,
+        stepId: "plan",
+        round: 0,
+        looped: false,
+        status: "success",
+        target: { kind: "session", sessionId: SESSION },
+      },
+      {
+        seq: 1,
+        stepId: "tests",
+        round: 0,
+        looped: false,
+        status: "running",
+        target: { kind: "step", runId: RUN, seq: 1 },
+      },
+    ],
+  };
+  withRoomForRows();
+  const { onStepOpen, tree } = await renderTree(null, [run]);
+
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  fireEvent.keyDown(tree, { key: "ArrowRight" });
+
+  const node = screen.getByRole("treeitem", {
+    name: "Flow /ship step 2 of 8",
+  });
+  expect(node).toHaveAttribute("aria-expanded", "true");
+  expect(node).toHaveAttribute("aria-level", "2");
+  expect(screen.getByRole("treeitem", { name: "Plan" })).toHaveAttribute(
+    "aria-level",
+    "3",
+  );
+  const step = screen.getByRole("treeitem", { name: "tests" });
+  expect(step).toHaveAttribute("aria-level", "3");
+
+  for (let press = 0; press < 3; press += 1) {
+    fireEvent.keyDown(tree, { key: "ArrowDown" });
+  }
+  expect(tree).toHaveAttribute("aria-activedescendant", step.id);
+  fireEvent.keyDown(tree, { key: "Enter" });
+
+  expect(onStepOpen).toHaveBeenCalledExactlyOnceWith({
+    taskId: FIRST,
+    runId: RUN,
+    seq: 1,
+  });
+});
 
 it("moves the selection with the up and down arrows without opening the tasks it passes", async () => {
   const { onOpen, tree } = await renderTree();

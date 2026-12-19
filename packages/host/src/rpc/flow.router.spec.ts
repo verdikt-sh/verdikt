@@ -222,6 +222,36 @@ describe("the flow routes", () => {
     await expect(
       client.flow.runStep({ runId: "no-such-run", seq: 0 }),
     ).resolves.toBeNull();
+    await expect(client.flow.taskRuns({ taskIds: [TASK] })).resolves.toEqual({
+      runs: [
+        {
+          taskId: TASK,
+          runId: ended.runId,
+          flowName: "ship",
+          status: "running",
+          stepIndex: 1,
+          stepCount: 2,
+          steps: [
+            {
+              seq: 0,
+              stepId: "research",
+              round: 0,
+              looped: false,
+              status: "success",
+              target: { kind: "session", sessionId: SESSION },
+            },
+            {
+              seq: 1,
+              stepId: "implement",
+              round: 0,
+              looped: false,
+              status: "running",
+              target: { kind: "session", sessionId: nextId },
+            },
+          ],
+        },
+      ],
+    });
     await expect(
       client.flow.enterOutput({
         runId: ended.runId,

@@ -5,6 +5,7 @@ import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flo
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
+import { TaskRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/task-run-changed.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 export interface FlowRunChange {
@@ -41,6 +42,7 @@ export class FlowRunNoticeService {
   }
 
   public runChanged(run: FlowRunAggregate): void {
+    this.events.publish(new TaskRunChangedEvent(run.taskId));
     const sessionIds = run.sessionIds();
     for (const sessionId of sessionIds) {
       this.changed(sessionId);

@@ -13,6 +13,7 @@ import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
+import { ListTaskRunsQuery } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import {
@@ -304,6 +305,48 @@ describe("FlowService", () => {
     expect(step).not.toContain("--resume");
     expect(step.slice(2, 6)).toEqual(["--model", "sonnet", "--effort", "max"]);
     expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
+  });
+
+  it("lists the run of a task as its node: its flow, the place of its current step among all its steps, and each step run played with what opens it", async () => {
+    await launch("/ship add a button");
+    replyEnds(DONE_REPLY);
+    const second = await handedOver();
+
+    const { runs } = await bed.queries.execute(
+      new ListTaskRunsQuery({ taskIds: [TASK_ID, ADDED_ID] }),
+    );
+
+    const runId = (await runOf())?.runId;
+    expect(runs).toEqual([
+      {
+        taskId: TASK_ID,
+        runId,
+        flowName: "ship",
+        level: "project",
+        status: "running",
+        currentSeq: 1,
+        stepIndex: 1,
+        stepCount: 3,
+        steps: [
+          {
+            seq: 0,
+            stepId: "research",
+            round: 0,
+            looped: false,
+            status: "success",
+            target: { kind: "session", sessionId: SESSION_ID },
+          },
+          {
+            seq: 1,
+            stepId: "implement",
+            round: 0,
+            looped: false,
+            status: "running",
+            target: { kind: "session", sessionId: second },
+          },
+        ],
+      },
+    ]);
   });
 
   it("goes on through every step, each in its own session, until the last one waits", async () => {
