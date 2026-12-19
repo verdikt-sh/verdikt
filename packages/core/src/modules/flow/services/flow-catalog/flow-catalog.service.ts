@@ -30,12 +30,12 @@ import {
 import type {
   FlowDetailResponseDto,
   FlowProblemDetailResponseDto,
-  FlowStepResponseDto,
 } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type {
   FlowEntryResponseDto,
   FlowGroupResponseDto,
 } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
+import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
 import {
   FlowFolderReadService,
   type FlowsRead,
@@ -196,6 +196,7 @@ export class FlowCatalogService implements IEventHandler<
     private readonly resolution: FlowResolutionDomainService,
     private readonly plugins: OrganisationPluginService,
     private readonly folders: FlowFolderWatchService,
+    private readonly details: FlowDetailService,
   ) {
     this.folders.onChanged(() => {
       this.changed();
@@ -340,38 +341,19 @@ export class FlowCatalogService implements IEventHandler<
     );
     const { chain: _chain, extension: _extension, ...summary } = entryOf(flow);
     const definition = flow.definition;
-    const steps = (definition?.steps ?? []).map(
-      (step, index): FlowStepResponseDto => {
-        const problem =
-          flow.problem?.step === index
-            ? flow.problem.reason
-            : this.resolution.stepProblem({
-                step,
-                index,
-                skills: known,
-                level: place.level,
-              });
-        return step.kind === "skill"
-          ? {
-              skill: step.skill,
-              args: step.args,
-              description: descriptions.get(step.skill) ?? null,
-              transition: step.transition,
-              model: step.model,
-              effort: step.effort,
-              problem,
-            }
-          : {
-              skill: stepLabelOf(step),
-              args: null,
-              description: null,
-              transition: step.kind === "script" ? "goes-on" : "waits",
-              model: null,
-              effort: null,
-              problem,
-            };
-      },
-    );
+    const steps = this.details.stepsOf({
+      steps: definition?.steps ?? [],
+      descriptions,
+      problemOf: (step, index) =>
+        flow.problem?.step === index
+          ? flow.problem.reason
+          : this.resolution.stepProblem({
+              step,
+              index,
+              skills: known,
+              level: place.level,
+            }),
+    });
     return {
       ...summary,
       editUrl,
@@ -383,6 +365,7 @@ export class FlowCatalogService implements IEventHandler<
         effort: definition?.effort ?? null,
         permissions: definition?.permissions ?? null,
       },
+      inputs: this.details.inputsOf(definition?.inputs ?? []),
       steps,
       problemDetail: problemDetailOf(flow),
     };

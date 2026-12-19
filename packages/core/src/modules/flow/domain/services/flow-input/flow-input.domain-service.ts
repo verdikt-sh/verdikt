@@ -21,6 +21,12 @@ export type InputBinding =
   | { kind: "bound"; values: InputValue[] }
   | { kind: "refused"; reason: string };
 
+export interface InputSources {
+  flow: string;
+  argument: string;
+  filled: Readonly<Record<string, string>> | null;
+}
+
 function oneLine(value: string): boolean {
   return !value.includes("\n");
 }
@@ -29,19 +35,34 @@ function oneLine(value: string): boolean {
 export class FlowInputDomainService {
   public bound(
     inputs: readonly FlowInput[],
-    { flow, argument }: { flow: string; argument: string },
+    { flow, argument, filled }: InputSources,
   ): InputBinding {
+    if (filled !== null) {
+      if (argument !== "") {
+        return {
+          kind: "refused",
+          reason: `/${flow} takes its inputs by name or after its token, not both.`,
+        };
+      }
+      const unknown =
+        Object.keys(filled).find(
+          (name) => !inputs.some((input) => input.name === name),
+        ) ?? null;
+      if (unknown !== null) {
+        return {
+          kind: "refused",
+          reason: `/${flow} has no input named ${unknown}.`,
+        };
+      }
+    }
     const values: InputValue[] = [];
     for (const [index, input] of inputs.entries()) {
-      const given = index === 0 && argument !== "" ? argument : input.default;
+      const given = this.givenOf(input, { index, argument, filled });
       if (given === null || given === "") {
         if (input.required) {
           return {
             kind: "refused",
-            reason:
-              index === 0
-                ? `/${flow} needs its ${input.name}: type it after /${flow}.`
-                : `/${flow} needs its ${input.name}, and it has no default.`,
+            reason: this.missingReason(input, { flow, index, filled }),
           };
         }
         continue;
@@ -69,6 +90,45 @@ export class FlowInputDomainService {
     return first === null || first.secret
       ? `/${flow}`
       : `/${flow} ${first.value}`;
+  }
+
+  private givenOf(
+    input: FlowInput,
+    {
+      index,
+      argument,
+      filled,
+    }: {
+      index: number;
+      argument: string;
+      filled: Readonly<Record<string, string>> | null;
+    },
+  ): string | null {
+    if (filled !== null) {
+      const typed = filled[input.name]?.trim() ?? "";
+      return typed === "" ? input.default : typed;
+    }
+    return index === 0 && argument !== "" ? argument : input.default;
+  }
+
+  private missingReason(
+    input: FlowInput,
+    {
+      flow,
+      index,
+      filled,
+    }: {
+      flow: string;
+      index: number;
+      filled: Readonly<Record<string, string>> | null;
+    },
+  ): string {
+    if (filled !== null) {
+      return `/${flow} needs its ${input.label ?? input.name}.`;
+    }
+    return index === 0
+      ? `/${flow} needs its ${input.name}: type it after /${flow}.`
+      : `/${flow} needs its ${input.name}, and it has no default.`;
   }
 
   private recognised(input: FlowInput, given: string): InputValue | null {

@@ -32,6 +32,7 @@ import {
   skillListQuery,
   taskListQuery,
 } from "~/lib/host-queries";
+import { validateNewTaskSearch } from "~/lib/new-task-search";
 
 const host = vi.hoisted(() => ({
   listTasks: vi.fn<() => Promise<unknown>>(),
@@ -46,6 +47,7 @@ const host = vi.hoisted(() => ({
   refreshPlugin: vi.fn<() => Promise<unknown>>(),
   prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
   trust: vi.fn<(input: unknown) => Promise<unknown>>(),
+  listFlows: vi.fn<() => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -68,6 +70,7 @@ vi.mock("~/lib/host", async () => {
     },
     organisationPlugin: { refresh: () => host.refreshPlugin() },
     flow: {
+      list: () => host.listFlows(),
       prepare: (input: unknown) => host.prepare(input),
       trust: (input: unknown) => host.trust(input),
     },
@@ -162,6 +165,7 @@ beforeEach(() => {
     questions: [],
   });
   host.listRepos.mockReturnValue(new Promise(() => undefined));
+  host.listFlows.mockResolvedValue({ flows: [] });
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
   host.refreshPlugin.mockResolvedValue(null);
@@ -191,6 +195,7 @@ type Opening = {
   models?: ClaudeModels | null;
   flows?: FlowList | null;
   draft?: "kept" | "emptied";
+  search?: string;
 };
 
 async function openNewTask({
@@ -200,6 +205,7 @@ async function openNewTask({
   models = MODELS,
   flows = null,
   draft = "emptied",
+  search = "",
 }: Opening = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -228,13 +234,21 @@ async function openNewTask({
       </TooltipProvider>
     ),
   });
+  const appRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    id: "_app",
+    component: Outlet,
+  });
   const router = createRouter({
     routeTree: rootRoute.addChildren([
-      createRoute({
-        getParentRoute: () => rootRoute,
-        path: "/new-task",
-        component: NewTaskContainer,
-      }),
+      appRoute.addChildren([
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/new-task",
+          validateSearch: validateNewTaskSearch,
+          component: NewTaskContainer,
+        }),
+      ]),
       createRoute({
         getParentRoute: () => rootRoute,
         path: "/tasks/$taskId/sessions/$sessionId",
@@ -251,7 +265,7 @@ async function openNewTask({
         component: () => <p>Home</p>,
       }),
     ]),
-    history: createMemoryHistory({ initialEntries: ["/new-task"] }),
+    history: createMemoryHistory({ initialEntries: [`/new-task${search}`] }),
   });
   const view = render(
     <QueryClientProvider client={queryClient}>
@@ -340,7 +354,10 @@ it("warns that a local draft may be missing from the task's worktree, and still 
     draft: true,
   } as const;
   host.create.mockReturnValue(new Promise(() => undefined));
-  const { prompt } = await openNewTask({ flows: { flows: [spike] } });
+  const { prompt } = await openNewTask({
+    flows: { flows: [spike] },
+    search: "?flow=none",
+  });
   fireEvent.change(prompt, { target: { value: "/spike the cache" } });
 
   expect(screen.getByRole("status")).toHaveTextContent(
@@ -393,6 +410,7 @@ it("asks once about the scripts of a flow, then approves them, creates the task 
   );
   const { prompt, pathname } = await openNewTask({
     flows: { flows: [CHECKED] },
+    search: "?flow=none",
   });
   fireEvent.change(prompt, { target: { value: "/checked the logout" } });
   fireEvent.click(launchButton());
@@ -440,7 +458,10 @@ it("creates nothing and gives the prompt back when the question of a flow is can
     secrets: [],
     questions: [],
   });
-  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  const { prompt } = await openNewTask({
+    flows: { flows: [CHECKED] },
+    search: "?flow=none",
+  });
   fireEvent.change(prompt, { target: { value: "/checked the logout" } });
   fireEvent.click(launchButton());
 
@@ -526,6 +547,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
   expect(input).toEqual({
     id: expect.stringMatching(UUID_V7),
     prompt: "\nFix the login\nIt fails on Safari.",
+    inputs: null,
     repoId: PLATFORM.id,
     orgId: null,
     session: {
@@ -664,7 +686,7 @@ it("takes the task out of the list, says why, comes back to New task and gives t
 });
 
 it("says the repositories are loading, without offering a repo yet", async () => {
-  await openNewTask({ repos: null });
+  await openNewTask({ repos: null, search: "?flow=none" });
 
   expect(
     screen.getByRole("button", { name: "Repository: Loading repositories…" }),
@@ -876,7 +898,7 @@ it("goes back to the mode the host kept, and says so, when it refuses the one pi
 });
 
 it("says the choices are loading while the host has not answered, and offers to load them again when it failed", async () => {
-  host.getPreferences.mockRejectedValueOnce(new Error("lost"));
+  host.getPreferences.mockRejectedValue(new Error("lost"));
   await openNewTask({ preferences: null });
   const menu = await screen.findByRole("button", {
     name: "Model: Could not be loaded",

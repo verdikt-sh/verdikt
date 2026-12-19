@@ -41,7 +41,7 @@ What a step says it records as step outputs, each with its type and whether it i
 _Avoid_: output schema, output spec
 
 **Flow input**:
-A named, typed value a flow takes when it starts; the text after the flow token fills the first one, and the others take their default (ADR-0207).
+A named, typed value a flow takes when it starts, given after the flow token or by name in the New task form, or else its default (ADR-0207, ADR-0212).
 _Avoid_: argument, field, parameter
 
 **Reference**:

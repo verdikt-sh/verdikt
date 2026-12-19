@@ -1,4 +1,4 @@
-import type { ArchivedList, Session, Task } from "@repo/sdk";
+import type { ArchivedList, FlowSummary, Session, Task } from "@repo/sdk";
 import { Copy, Link2 } from "lucide-react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -102,6 +102,7 @@ const TASKS_ONLY: MenuContext = {
   shownDocument: null,
   spaces: { organisations: [], current: null, insightsOf: null },
   flow: null,
+  flows: [],
 };
 
 const WITH_ARCHIVED: MenuContext = { ...TASKS_ONLY, archived: ARCHIVED };
@@ -791,4 +792,52 @@ it("finds a flow entry by its name and leaves the group out when the task has no
   expect(
     menuGroups("", { ...context, flow: null }).map(({ heading }) => heading),
   ).not.toContain("Flow · /ship");
+});
+
+function flowSummary(name: string, launchable = true): FlowSummary {
+  return {
+    id: `project:/repo:${name}`,
+    token: `/${name}`,
+    name,
+    description: "Plan, build, test and review, then open the PR",
+    level: "project",
+    repoPath: "/repo",
+    stepCount: 3,
+    launchable,
+    problem: launchable ? null : "Its step 2 is missing",
+    draft: false,
+  };
+}
+
+it("lists the repository's flows only once something is typed, first, and opens the chosen one's form", async () => {
+  const went: unknown[] = [];
+  const context: MenuContext = {
+    ...TASKS_ONLY,
+    flows: [flowSummary("ship"), flowSummary("ship-docs", false)],
+  };
+
+  expect(menuGroups("", context).map(({ heading }) => heading)).not.toContain(
+    "Flows",
+  );
+  const groups = menuGroups("ship", context);
+  expect(groups[0]?.heading).toBe("Flows");
+  expect(
+    groups[0]?.items.map(({ name, disabled }) => [name.text, disabled]),
+  ).toEqual([
+    ["/ship", false],
+    ["/ship-docs", true],
+  ]);
+
+  await groups[0]?.items[0]?.run({
+    go: (destination) => {
+      went.push(destination);
+      return Promise.resolve("navigated");
+    },
+    runRowAction: () => ({ kind: "refused" }),
+    switchTo: () => Promise.resolve("stayed"),
+    opener: null,
+  });
+  expect(went).toEqual([
+    { to: "/new-task", search: { flow: "project:/repo:ship" } },
+  ]);
 });

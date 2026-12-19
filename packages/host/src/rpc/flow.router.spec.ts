@@ -451,8 +451,12 @@ describe("the flow routes", () => {
         editUrl: null,
         path: "~/.verdikt/flows/solo.yaml",
         defaults: { model: null, effort: null, permissions: null },
+        inputs: [],
         steps: [
           {
+            id: "deploy",
+            kind: "skill",
+            next: [{ to: null, answer: null }],
             skill: "deploy",
             args: null,
             description: null,

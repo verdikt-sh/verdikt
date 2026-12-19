@@ -9,6 +9,7 @@ import {
   Workflow,
 } from "lucide-react";
 
+import { flowsSource } from "~/features/command-menu/lib/flows-source";
 import { insightsSource } from "~/features/command-menu/lib/insights-source";
 import { pagesSource } from "~/features/command-menu/lib/pages-source";
 import {
@@ -116,6 +117,7 @@ const NO_SPACES: SpaceChoices = {
 const createRowsByTask = new WeakMap<Task, readonly CreateRow[]>();
 
 const LISTINGS: readonly Listing[] = [
+  listingOf(flowsSource),
   listingOf(recentSource),
   listingOf(flowSource),
   listingOf(tasksSource),
@@ -209,6 +211,7 @@ function restingContextOf({ tasks, archived }: MenuLists): MenuContext {
     shownDocument: null,
     spaces: NO_SPACES,
     flow: null,
+    flows: [],
   };
 }
 

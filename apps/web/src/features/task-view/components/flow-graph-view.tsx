@@ -2,7 +2,7 @@ import type { StepsOfRun } from "@repo/sdk";
 
 import { FlowGraphCanvas } from "~/features/task-view/components/flow-graph-canvas";
 import { FlowNodePanel } from "~/features/task-view/components/flow-node-panel";
-import { flowGraph } from "~/features/task-view/lib/flow-graph";
+import { flowGraph } from "~/lib/flow-graph";
 import type { StepLine } from "~/lib/step-runs";
 
 type FlowGraphViewProps = {

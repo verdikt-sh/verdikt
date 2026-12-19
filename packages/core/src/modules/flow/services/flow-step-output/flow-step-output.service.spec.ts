@@ -84,6 +84,7 @@ describe("FlowStepOutputService, through FlowService", () => {
 
   async function launch(prompt: string): Promise<string> {
     await createFlowTask(bed, {
+      inputs: null,
       orgId: null,
       id: TASK_ID,
       prompt,

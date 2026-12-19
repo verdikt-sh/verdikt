@@ -99,6 +99,7 @@ describe("FlowScriptStepService, through FlowService", () => {
 
   async function launch(prompt: string): Promise<void> {
     await createFlowTask(bed, {
+      inputs: null,
       orgId: null,
       id: TASK_ID,
       prompt,

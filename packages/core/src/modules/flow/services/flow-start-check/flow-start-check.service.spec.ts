@@ -8,6 +8,7 @@ import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-
 import {
   FlowCommandsMissingException,
   FlowInputsRefusedException,
+  FlowNotFoundException,
   FlowScriptsNotTrustedException,
   FlowSecretsUnavailableException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
@@ -99,7 +100,12 @@ describe("FlowStartCheckService, through FlowService", () => {
   });
 
   function prepared(prompt: string) {
-    return flows.prepare({ repoId: bed.repoId, prompt, choices: CHOICES });
+    return flows.prepare({
+      inputs: null,
+      repoId: bed.repoId,
+      prompt,
+      choices: CHOICES,
+    });
   }
 
   async function runsAndTasks() {
@@ -192,6 +198,7 @@ describe("FlowStartCheckService, through FlowService", () => {
 
     await expect(
       flows.trust({
+        inputs: null,
         repoId: bed.repoId,
         prompt: "/checked",
         choices: CHOICES,
@@ -216,6 +223,7 @@ describe("FlowStartCheckService, through FlowService", () => {
 
     await expect(
       flows.trust({
+        inputs: null,
         repoId: bed.repoId,
         prompt: "/checked",
         choices: CHOICES,
@@ -228,6 +236,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     shell.runnables.add("/fake/bin/jq");
     const { questions } = await prepared("/checked");
     await flows.trust({
+      inputs: null,
       repoId: bed.repoId,
       prompt: "/checked",
       choices: CHOICES,
@@ -235,6 +244,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     });
 
     const created = await createFlowTask(bed, {
+      inputs: null,
       orgId: null,
       id: TASK_ID,
       prompt: "/checked",
@@ -251,6 +261,7 @@ describe("FlowStartCheckService, through FlowService", () => {
   it("adds a flow that starts with a script to a task, with no session and on its first step", async () => {
     shell.runnables.add("/fake/bin/jq");
     await createFlowTask(bed, {
+      inputs: null,
       orgId: null,
       id: TASK_ID,
       prompt: "plain",
@@ -258,6 +269,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     });
     const { questions } = await prepared("/checked");
     await flows.trust({
+      inputs: null,
       repoId: bed.repoId,
       prompt: "/checked",
       choices: CHOICES,
@@ -280,6 +292,7 @@ describe("FlowStartCheckService, through FlowService", () => {
 
     await expect(
       createFlowTask(bed, {
+        inputs: null,
         orgId: null,
         id: TASK_ID,
         prompt: "/checked",
@@ -300,6 +313,7 @@ describe("FlowStartCheckService, through FlowService", () => {
 
     await expect(
       createFlowTask(bed, {
+        inputs: null,
         orgId: null,
         id: TASK_ID,
         prompt: "/checked",
@@ -326,12 +340,50 @@ describe("FlowStartCheckService, through FlowService", () => {
     });
     await expect(
       createFlowTask(bed, {
+        inputs: null,
         orgId: null,
         id: TASK_ID,
         prompt: "/asking",
         session: firstSessionOf(TASK_ID),
       }),
     ).rejects.toThrow(FlowInputsRefusedException);
+    await expect(runsAndTasks()).resolves.toEqual({ runs: [], tasks: [] });
+  });
+
+  it("creates a task on a flow from the values its form filled by name, titled by its first input", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "asking", text: ASKING },
+    ]);
+
+    await expect(
+      flows.prepare({
+        repoId: bed.repoId,
+        prompt: "/asking",
+        inputs: { issue: "" },
+        choices: CHOICES,
+      }),
+    ).resolves.toMatchObject({ refused: "/asking needs its issue." });
+    await createFlowTask(bed, {
+      orgId: null,
+      id: TASK_ID,
+      prompt: "/asking",
+      inputs: { issue: "NW-482" },
+      session: firstSessionOf(TASK_ID),
+    });
+
+    await expect(taskTitles(bed)).resolves.toEqual(["/asking NW-482"]);
+  });
+
+  it("refuses inputs filled by name for a flow the repository cannot launch, instead of starting a plain session", async () => {
+    await expect(
+      createFlowTask(bed, {
+        orgId: null,
+        id: TASK_ID,
+        prompt: "/gone",
+        inputs: { issue: "NW-482" },
+        session: firstSessionOf(TASK_ID),
+      }),
+    ).rejects.toThrow(FlowNotFoundException);
     await expect(runsAndTasks()).resolves.toEqual({ runs: [], tasks: [] });
   });
 
@@ -388,6 +440,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       });
 
       const refused = await createFlowTask(bed, {
+        inputs: null,
         orgId: null,
         id: TASK_ID,
         prompt: "/secreted",
@@ -409,6 +462,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       });
 
       const created = await createFlowTask(bed, {
+        inputs: null,
         orgId: null,
         id: TASK_ID,
         prompt: "/secreted",
@@ -422,6 +476,7 @@ describe("FlowStartCheckService, through FlowService", () => {
   async function startedOnScript(): Promise<FlowStart> {
     shell.runnables.add("/fake/bin/jq");
     await createFlowTask(bed, {
+      inputs: null,
       orgId: null,
       id: TASK_ID,
       prompt: "plain",
@@ -429,12 +484,14 @@ describe("FlowStartCheckService, through FlowService", () => {
     });
     const { questions } = await prepared("/checked");
     await flows.trust({
+      inputs: null,
       repoId: bed.repoId,
       prompt: "/checked",
       choices: CHOICES,
       questions,
     });
     const launch = await flows.expand({
+      inputs: null,
       repoId: bed.repoId,
       prompt: "/checked",
       choices: { ...CHOICES, fastMode: true },

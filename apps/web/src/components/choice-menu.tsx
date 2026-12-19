@@ -29,6 +29,7 @@ type ChoiceMenuProps<Value extends string> = {
   onChoose: (value: Value) => void;
   extras?: readonly { label: string; onSelect: () => void }[];
   more?: { label: string; choices: readonly Choice<Value>[] };
+  id?: string;
 };
 
 function ChoiceItem<Value extends string>({
@@ -87,6 +88,7 @@ export function ChoiceMenu<Value extends string>({
   onChoose,
   extras = [],
   more,
+  id,
 }: ChoiceMenuProps<Value>) {
   const older = more?.choices ?? [];
   const listed =
@@ -108,6 +110,7 @@ export function ChoiceMenu<Value extends string>({
       <DropdownMenuTrigger asChild>
         <TriggerLeavingConfirm
           ref={trigger}
+          id={id}
           variant="ghost-muted"
           size="prompt-choice"
           aria-label={`${label}: ${current?.label ?? placeholder}`}

@@ -144,6 +144,25 @@ const ISSUE: FlowInput = {
 };
 
 function launchWithArgs(prompt: string, args: (string | null)[]) {
+  return launchOf({ prompt, args, filled: null });
+}
+
+function launchFilled(
+  args: (string | null)[],
+  filled: Readonly<Record<string, string>>,
+) {
+  return launchOf({ prompt: "/ship", args, filled });
+}
+
+function launchOf({
+  prompt,
+  args,
+  filled,
+}: {
+  prompt: string;
+  args: (string | null)[];
+  filled: Readonly<Record<string, string>> | null;
+}) {
   const definition: FlowDefinition = {
     ...SHIP,
     inputs: [ISSUE],
@@ -178,6 +197,7 @@ function launchWithArgs(prompt: string, args: (string | null)[]) {
     flows: [flow("ship", { definition })],
     choices: TOOLBAR,
     scripts: NO_SCRIPTS,
+    filled,
   });
 }
 
@@ -194,6 +214,29 @@ describe("FlowExpansionDomainService", () => {
     expect(startOf(launch).prompt).toBe("/research fix NW-482 (text)");
     expect(launchWithArgs("/ship", [null])?.refused).toBe(
       "/ship needs its issue: type it after /ship.",
+    );
+  });
+
+  it("binds the inputs a form filled by name for a prompt that is the flow token alone, and titles the run by its first input", () => {
+    const launch = launchFilled(["fix ${{ inputs.issue }}"], {
+      issue: "https://example.com/issues/482",
+    });
+
+    expect(launch?.refused).toBeNull();
+    expect(launch?.title).toBe("/ship https://example.com/issues/482");
+    expect(launch?.flow.inputs).toEqual([
+      {
+        name: "issue",
+        value: "https://example.com/issues/482",
+        type: "url",
+        secret: false,
+      },
+    ]);
+    expect(startOf(launch).prompt).toBe(
+      "/research fix https://example.com/issues/482",
+    );
+    expect(launchFilled([null], { issue: "" })?.refused).toBe(
+      "/ship needs its issue.",
     );
   });
 
@@ -391,6 +434,7 @@ describe("FlowExpansionDomainService", () => {
       flows,
       choices: TOOLBAR,
       scripts: new Map([[CHECK.path, CHECK]]),
+      filled: null,
     });
 
     expect(expansion.chosen({ prompt: "/ship now", flows })?.ref.name).toBe(
@@ -413,6 +457,7 @@ describe("FlowExpansionDomainService", () => {
         flows,
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        filled: null,
       }),
     ).toThrow(
       "the script ./scripts/check.sh of a flow was not read at its launch",
@@ -466,6 +511,7 @@ describe("FlowExpansionDomainService", () => {
       ],
       choices: TOOLBAR,
       scripts: new Map([[CHECK.path, CHECK]]),
+      filled: null,
     });
 
     expect(launch?.flow.steps[0]?.kind).toBe("script");
@@ -478,6 +524,7 @@ describe("FlowExpansionDomainService", () => {
       flows: [flow("ship", { definition: SHIP })],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      filled: null,
     });
 
     expect(launch).toEqual({
@@ -538,6 +585,7 @@ describe("FlowExpansionDomainService", () => {
       flows: [flow("ship", { definition: SHIP })],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      filled: null,
     });
 
     expect(launch?.title).toBe("/ship");
@@ -553,6 +601,7 @@ describe("FlowExpansionDomainService", () => {
       ],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      filled: null,
     });
 
     expect(
@@ -637,12 +686,14 @@ describe("FlowExpansionDomainService", () => {
       ],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      filled: null,
     });
     const auto = expansion.expanded({
       prompt: "/ship",
       flows: [flow("ship", { definition: { ...SHIP, permissions: "auto" } })],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      filled: null,
     });
 
     expect(own?.permissionMode).toBe("own");
@@ -658,6 +709,7 @@ describe("FlowExpansionDomainService", () => {
         flows,
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        filled: null,
       }),
     ).toBeNull();
     expect(
@@ -666,6 +718,7 @@ describe("FlowExpansionDomainService", () => {
         flows,
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        filled: null,
       }),
     ).toBeNull();
     expect(
@@ -674,6 +727,7 @@ describe("FlowExpansionDomainService", () => {
         flows,
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        filled: null,
       }),
     ).toBeNull();
   });
@@ -691,6 +745,7 @@ describe("FlowExpansionDomainService", () => {
         ],
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        filled: null,
       }),
     ).toBeNull();
   });
@@ -751,6 +806,7 @@ describe("FlowExpansionDomainService", () => {
         ],
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        filled: null,
       });
 
       expect(

@@ -76,6 +76,7 @@ describe("SkillUseService", () => {
 
   async function createTask(prompt: string): Promise<void> {
     await createFlowTask(bed, {
+      inputs: null,
       id: TASK_ID,
       orgId: null,
       prompt,
@@ -302,6 +303,7 @@ describe("SkillUseService", () => {
   it("writes no repo, and no project level, for a task whose worktree is not ready", async () => {
     bed.git.removeRepository(FLOW_BED_ROOT);
     await createFlowTask(bed, {
+      inputs: null,
       id: TASK_ID,
       orgId: null,
       prompt: "Fix the login",

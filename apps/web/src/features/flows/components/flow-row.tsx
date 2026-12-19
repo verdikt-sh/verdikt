@@ -11,7 +11,10 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "~/components/ui/context-menu";
-import { OPEN_IN_EDITOR } from "~/features/flows/components/flow-menu";
+import {
+  newTaskWith,
+  OPEN_IN_EDITOR,
+} from "~/features/flows/components/flow-menu";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
 
 export function FlowRow({ flow }: { flow: FlowEntry }) {
@@ -54,14 +57,22 @@ export function FlowRow({ flow }: { flow: FlowEntry }) {
       </span>
     </Link>
   );
+  if (editor === null && !flow.launchable) {
+    return <li>{row}</li>;
+  }
   return (
     <li>
-      {editor === null ? (
-        row
-      ) : (
-        <ContextMenu modal={false}>
-          <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
-          <ContextMenuContent size="compact" className="w-52">
+      <ContextMenu modal={false}>
+        <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
+        <ContextMenuContent size="compact" className="w-52">
+          {flow.launchable && (
+            <ContextMenuItem asChild>
+              <Link to="/new-task" search={{ flow: flow.id }}>
+                {newTaskWith(flow.token)}
+              </Link>
+            </ContextMenuItem>
+          )}
+          {editor !== null && (
             <ContextMenuItem
               onSelect={() => {
                 editor.open(flow.id);
@@ -69,9 +80,9 @@ export function FlowRow({ flow }: { flow: FlowEntry }) {
             >
               {OPEN_IN_EDITOR}
             </ContextMenuItem>
-          </ContextMenuContent>
-        </ContextMenu>
-      )}
+          )}
+        </ContextMenuContent>
+      </ContextMenu>
     </li>
   );
 }

@@ -116,7 +116,7 @@ function NewSessionForm() {
       at: { taskId, sessionId },
       flow:
         repo !== null && startsAFlow(prompt, flows.flows)
-          ? { repoId: repo.id, prompt, ...started }
+          ? { repoId: repo.id, prompt, inputs: null, ...started }
           : null,
       send: async () =>
         createSession.mutateAsync({

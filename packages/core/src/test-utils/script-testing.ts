@@ -90,6 +90,7 @@ export async function bootScripts({
     createTask: ({ index, title, repoId = repo.id }) =>
       bed.commands.execute(
         new CreateTaskCommand({
+          inputs: null,
           orgId: null,
           id: scriptTaskId(index),
           prompt: title,

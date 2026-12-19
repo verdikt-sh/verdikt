@@ -57,6 +57,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -76,6 +77,7 @@ describe("TaskService", () => {
     bed.git.removeRepository("/code/platform");
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -93,6 +95,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -141,6 +144,7 @@ describe("TaskService", () => {
     for (const index of [1, 2, 3]) {
       await bed.commands.execute(
         new CreateTaskCommand({
+          inputs: null,
           id: id(index),
           orgId: null,
           prompt: `My task ${String(index)}`,
@@ -166,6 +170,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -189,6 +194,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -263,6 +269,7 @@ describe("TaskService", () => {
     const tasks = await created();
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
         orgId: null,
         id: OTHER_ID,
         prompt: "Add dark mode",
@@ -391,6 +398,7 @@ describe("TaskService", () => {
       await tasks.archive(TASK_ID, { documents: 2 });
       await bed.commands.execute(
         new CreateTaskCommand({
+          inputs: null,
           orgId: null,
           id: OTHER_ID,
           prompt: "Add dark mode",

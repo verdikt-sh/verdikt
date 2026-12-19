@@ -40,6 +40,8 @@ const buttonVariants = cva(
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         "toggle-muted":
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-accent aria-pressed:text-brand dark:hover:bg-muted/50",
+        "choice-card":
+          "border-border font-normal text-foreground hover:border-foreground/20 aria-pressed:border-ring aria-pressed:ring-1 aria-pressed:ring-ring",
         "ghost-toggle":
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground dark:hover:bg-muted/50",
         "sidebar-nav": `text-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium ${SIDEBAR_ROW}`,

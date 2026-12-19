@@ -1,7 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { stepTargetSchema } from "./flow.contract.js";
+import { filledInputsSchema, stepTargetSchema } from "./flow.contract.js";
 import {
   sessionChoicesSchema,
   sessionPromptSchema,
@@ -96,6 +96,7 @@ export const createTaskInputSchema = z.object({
   orgId: z.uuid().nullable(),
   id: z.uuidv7(),
   prompt: sessionPromptSchema,
+  inputs: filledInputsSchema,
   repoId: z.uuid(),
   session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
 });

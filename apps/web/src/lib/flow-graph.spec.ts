@@ -1,7 +1,7 @@
 import type { StepEdge } from "@repo/sdk";
 import { expect, it } from "vitest";
 
-import { flowGraph } from "~/features/task-view/lib/flow-graph";
+import { flowGraph } from "~/lib/flow-graph";
 
 function step(id: string, next: StepEdge[]): { id: string; next: StepEdge[] } {
   return { id, next };

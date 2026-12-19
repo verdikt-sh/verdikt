@@ -1,6 +1,7 @@
 import type {
   MemberDocumentPathInput,
   ScriptName,
+  SuggestInput,
   WorktreePresence,
 } from "@repo/sdk";
 import {
@@ -347,6 +348,16 @@ export function flowGroupsQuery() {
 
 export function flowQuery(id: string) {
   return orpc.flow.get.queryOptions({ input: { id }, staleTime: Infinity });
+}
+
+export function flowSuggestQuery(input: SuggestInput | null) {
+  return queryOptions({
+    queryKey: orpc.flow.suggest.queryKey({
+      input: input === null ? skipToken : input,
+    }),
+    queryFn: input === null ? skipToken : () => orpc.flow.suggest.call(input),
+    retry: false,
+  });
 }
 
 export function secretsQuery() {

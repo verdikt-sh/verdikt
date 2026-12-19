@@ -148,8 +148,12 @@ const SHIP: FlowDetail = {
   path: ".verdikt/flows/ship.yaml",
   defaults: { model: null, effort: "high", permissions: "default" },
   problemDetail: null,
+  inputs: [],
   steps: [
     {
+      id: "research",
+      kind: "skill",
+      next: [{ answer: null, to: "implement" }],
       skill: "research",
       args: null,
       description: "Map how the code works today.",
@@ -159,6 +163,9 @@ const SHIP: FlowDetail = {
       problem: null,
     },
     {
+      id: "implement",
+      kind: "skill",
+      next: [{ answer: null, to: null }],
       skill: "implement",
       args: null,
       description: null,
@@ -187,6 +194,9 @@ const ORGANISATION_SHIP: FlowDetail = {
   defaults: { model: null, effort: "high", permissions: "default" },
   steps: [
     {
+      id: "northwind:review",
+      kind: "skill",
+      next: [{ answer: null, to: null }],
       skill: "northwind:review",
       args: null,
       description: "Read the diff.",
@@ -249,6 +259,11 @@ function renderAt(path: string) {
           path: "/flows/$flowId",
           component: FlowDetailContainer,
         }),
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/new-task",
+          component: () => null,
+        }),
       ]),
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
@@ -261,7 +276,10 @@ function renderAt(path: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { pathname: () => router.state.location.pathname };
+  return {
+    pathname: () => router.state.location.pathname,
+    search: () => router.state.location.search,
+  };
 }
 
 function detailOf(id: string): string {
@@ -614,8 +632,10 @@ it("shows an organisation flow read-only, with a way to edit it on GitHub", asyn
   expect(screen.getByText("/northwind:review")).toBeVisible();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   expect(
-    screen.getAllByRole("button").map((button) => button.textContent),
-  ).toEqual(["Edit on GitHub"]);
+    screen
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent),
+  ).toEqual(["More actions", "Edit on GitHub"]);
 
   fireEvent.click(screen.getByRole("button", { name: "Edit on GitHub" }));
 
@@ -626,7 +646,7 @@ it("shows an organisation flow read-only, with a way to edit it on GitHub", asyn
   );
 });
 
-it("opens a flow in the editor from the right click on its row, with nothing else offered", async () => {
+it("opens a flow in the editor from the right click on its row, after starting a new task with it", async () => {
   renderAt("/flows");
 
   const platform = await screen.findByRole("region", { name: /^platform/u });
@@ -634,17 +654,54 @@ it("opens a flow in the editor from the right click on its row, with nothing els
     fireEvent.contextMenu(within(platform).getByRole("link"));
     return screen.getByRole("menu");
   });
+  await vi.waitFor(() => {
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["New task with /ship", "Open in editor"]);
+  });
+
+  fireEvent.click(
+    within(menu).getByRole("menuitem", { name: "Open in editor" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.open).toHaveBeenCalledWith({ id: SHIP_ID });
+  });
+});
+
+it("starts a new task with a flow from the right click on its row, the flow already chosen", async () => {
+  const view = renderAt("/flows");
+
+  const platform = await screen.findByRole("region", { name: /^platform/u });
+  const menu = await vi.waitFor(() => {
+    fireEvent.contextMenu(within(platform).getByRole("link"));
+    return screen.getByRole("menu");
+  });
+  fireEvent.click(
+    within(menu).getByRole("menuitem", { name: "New task with /ship" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe("/new-task");
+  });
+  expect(view.search()).toEqual({ flow: SHIP_ID });
+});
+
+it("offers no new task with a flow that cannot start", async () => {
+  renderAt("/flows");
+
+  const personal = await screen.findByRole("region", { name: /^Personal/u });
+  const menu = await vi.waitFor(() => {
+    fireEvent.contextMenu(within(personal).getByRole("link"));
+    return screen.getByRole("menu");
+  });
   expect(
     within(menu)
       .getAllByRole("menuitem")
       .map((item) => item.textContent),
   ).toEqual(["Open in editor"]);
-
-  fireEvent.click(within(menu).getByRole("menuitem"));
-
-  await vi.waitFor(() => {
-    expect(host.open).toHaveBeenCalledWith({ id: SHIP_ID });
-  });
 });
 
 it("opens a flow in the editor from the … of its page, even one edited on GitHub", async () => {
@@ -661,13 +718,17 @@ it("opens a flow in the editor from the … of its page, even one edited on GitH
   );
 
   const menu = await screen.findByRole("menu");
-  expect(
-    within(menu)
-      .getAllByRole("menuitem")
-      .map((item) => item.textContent),
-  ).toEqual(["Open in editor"]);
+  await vi.waitFor(() => {
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["New task with /ship", "Open in editor"]);
+  });
 
-  fireEvent.click(within(menu).getByRole("menuitem"));
+  fireEvent.click(
+    within(menu).getByRole("menuitem", { name: "Open in editor" }),
+  );
 
   await vi.waitFor(() => {
     expect(host.open).toHaveBeenCalledWith({ id: SHIP_ID });

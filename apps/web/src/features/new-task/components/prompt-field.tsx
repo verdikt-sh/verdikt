@@ -36,6 +36,7 @@ import {
   withSkill,
 } from "~/features/new-task/lib/skill-tokens";
 import type { PathOfFile } from "~/lib/dropped-file";
+import { stepCountOf } from "~/lib/flow-node";
 
 type PromptFieldProps = {
   ref?: React.Ref<HTMLTextAreaElement | null>;
@@ -72,7 +73,7 @@ function descriptionOf(row: MenuRow): string | null {
   if (row.kind === "skill") {
     return row.description;
   }
-  const steps = `${row.stepCount} ${row.stepCount === 1 ? "step" : "steps"}`;
+  const steps = stepCountOf(row.stepCount);
   return row.description === null ? steps : `${row.description} · ${steps}`;
 }
 

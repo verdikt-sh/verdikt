@@ -116,6 +116,7 @@ it("does not read the tasks again while the page itself is creating one", async 
     result.current.create.mutate({
       id: "0190a4c0-0000-7000-8000-000000000001",
       prompt: "Fix",
+      inputs: null,
       repoId: "0190a4c0-0000-7000-8000-0000000000aa",
       repoName: "platform",
       orgId: null,

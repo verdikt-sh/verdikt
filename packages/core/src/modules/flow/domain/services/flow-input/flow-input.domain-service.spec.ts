@@ -27,7 +27,7 @@ function input(
 }
 
 function bound(argument: string, declared: FlowInput[]) {
-  return inputs.bound(declared, { flow: "ship", argument });
+  return inputs.bound(declared, { flow: "ship", argument, filled: null });
 }
 
 function valueOf(argument: string, declared: FlowInput): string | null {
@@ -126,6 +126,75 @@ describe("FlowInputDomainService", () => {
     ).toEqual({
       kind: "refused",
       reason: "/ship takes number for port, and what you typed is not one.",
+    });
+  });
+
+  it("binds the values a form filled by name instead of the text after /name, each empty one taking its default", () => {
+    const declared = [
+      input("goal", { types: ["prompt"], required: true }),
+      input("issue", { types: ["url", "text"] }),
+      input("base", { types: ["branch"], default: "origin/main" }),
+    ];
+
+    expect(
+      inputs.bound(declared, {
+        flow: "ship",
+        argument: "",
+        filled: { goal: "Add a dark theme", issue: "NW-482", base: "" },
+      }),
+    ).toEqual({
+      kind: "bound",
+      values: [
+        {
+          name: "goal",
+          value: "Add a dark theme",
+          type: "prompt",
+          secret: false,
+        },
+        { name: "issue", value: "NW-482", type: "text", secret: false },
+        { name: "base", value: "origin/main", type: "branch", secret: false },
+      ],
+    });
+  });
+
+  it("refuses a form that leaves a required input empty, or names an input the flow does not declare", () => {
+    const goal = input("goal", { types: ["prompt"], required: true });
+
+    expect(
+      inputs.bound([goal], {
+        flow: "ship",
+        argument: "",
+        filled: { goal: " " },
+      }),
+    ).toEqual({ kind: "refused", reason: "/ship needs its goal." });
+    expect(
+      inputs.bound([goal], {
+        flow: "ship",
+        argument: "",
+        filled: { goal: "Ship it", colour: "red" },
+      }),
+    ).toEqual({ kind: "refused", reason: "/ship has no input named colour." });
+  });
+
+  it("names a missing input by its label, and refuses text after /name next to inputs filled by name", () => {
+    const goal = input("goal", { types: ["prompt"], required: true });
+
+    expect(
+      inputs.bound([{ ...goal, label: "Goal" }], {
+        flow: "ship",
+        argument: "",
+        filled: {},
+      }),
+    ).toEqual({ kind: "refused", reason: "/ship needs its Goal." });
+    expect(
+      inputs.bound([goal], {
+        flow: "ship",
+        argument: "Ship it",
+        filled: { goal: "Ship it" },
+      }),
+    ).toEqual({
+      kind: "refused",
+      reason: "/ship takes its inputs by name or after its token, not both.",
     });
   });
 

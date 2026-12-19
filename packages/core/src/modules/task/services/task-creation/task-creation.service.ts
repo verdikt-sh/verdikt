@@ -58,6 +58,7 @@ export class TaskCreationService {
         repoId: repo.id,
         prompt: props.prompt,
         choices: props.session,
+        inputs: props.inputs,
       }),
     ]);
     const prompt = launch?.title ?? props.prompt;

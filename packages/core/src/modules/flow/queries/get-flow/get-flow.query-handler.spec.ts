@@ -206,4 +206,78 @@ describe("GetFlowQuery", () => {
       `https://github.com/${PLUGIN_REPOSITORY}/blob/HEAD/flows/review.yaml`,
     );
   });
+
+  it("gives the inputs a flow declares, and each step's id, kind and the steps it goes to", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "loop",
+        text: [
+          "version: 2",
+          "inputs:",
+          "  goal: { type: prompt, required: true, label: Goal }",
+          "  issue: { type: [url, text], suggest: ./issues.sh }",
+          "  base: { type: branch, default: origin/main }",
+          "steps:",
+          "  - skill: implement",
+          "  - run: ./check.sh",
+          "    id: check",
+          "    on_fail: { goto: implement, max: 2 }",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:loop`);
+
+    expect(
+      flow?.inputs.map(
+        ({ name, types, required, default: given, label, suggests }) => ({
+          name,
+          types,
+          required,
+          given,
+          label,
+          suggests,
+        }),
+      ),
+    ).toEqual([
+      {
+        name: "goal",
+        types: ["prompt"],
+        required: true,
+        given: null,
+        label: "Goal",
+        suggests: false,
+      },
+      {
+        name: "issue",
+        types: ["url", "text"],
+        required: false,
+        given: null,
+        label: null,
+        suggests: true,
+      },
+      {
+        name: "base",
+        types: ["branch"],
+        required: false,
+        given: "origin/main",
+        label: null,
+        suggests: false,
+      },
+    ]);
+    expect(
+      flow?.steps.map(({ id, kind, next }) => ({ id, kind, next })),
+    ).toEqual([
+      { id: "implement", kind: "skill", next: [{ answer: null, to: "check" }] },
+      {
+        id: "check",
+        kind: "script",
+        next: [
+          { answer: "ok", to: null },
+          { answer: "failed", to: "implement" },
+        ],
+      },
+    ]);
+  });
 });

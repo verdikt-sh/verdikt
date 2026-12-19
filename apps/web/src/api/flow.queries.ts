@@ -6,6 +6,8 @@ import type {
   FlowSummary,
   StepsOfRunRead,
   StepTarget,
+  SuggestAnswer,
+  SuggestInput,
   TaskRun,
 } from "@repo/sdk";
 import {
@@ -24,6 +26,7 @@ import {
   flowQuery,
   flowRunQuery,
   flowRunStepQuery,
+  flowSuggestQuery,
   stepsOfRunQuery,
   taskListQuery,
   taskRunsQuery,
@@ -39,11 +42,15 @@ const NO_RUNS: readonly TaskRun[] = [];
 
 export function useFlows(repoId: string | null): {
   flows: FlowSummary[];
+  loading: boolean;
+  failed: boolean;
   reread: () => void;
 } {
   const query = useQuery({ ...flowListQuery(repoId), retryOnMount: false });
   return {
     flows: query.data?.flows ?? [],
+    loading: repoId !== null && query.isPending,
+    failed: query.isError,
     reread: () => {
       if (repoId !== null) {
         void query.refetch();
@@ -71,6 +78,12 @@ export function useFlow(id: string): {
     loading: query.isPending,
     failed: query.isError,
   };
+}
+
+export function useSuggestions(
+  input: SuggestInput | null,
+): SuggestAnswer | null {
+  return useQuery(flowSuggestQuery(input)).data?.answer ?? null;
 }
 
 export function useFlowRun(sessionId: string | null): FlowRun | null {

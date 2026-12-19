@@ -1,0 +1,80 @@
+import { type ReactNode, useEffect, useRef } from "react";
+
+import { FlowGraphEdges } from "~/components/flow-graph-edges";
+import { PlacedBox } from "~/components/placed-box";
+import { ReadOnlyBadge } from "~/components/read-only-badge";
+import { Badge } from "~/components/ui/badge";
+import { ZoomControls } from "~/components/zoom-controls";
+import { useZoomPan } from "~/hooks/use-zoom-pan";
+import type { FlowGraph } from "~/lib/flow-graph";
+import { hostPlatform } from "~/lib/host";
+import { commandKeyOn } from "~/lib/shortcut-keys";
+
+type FlowGraphFrameProps = {
+  graph: FlowGraph;
+  focusOnShow: boolean;
+  children: ReactNode;
+};
+
+const LARGEST_FIT = 1;
+
+export function FlowGraphFrame({
+  graph,
+  focusOnShow,
+  children,
+}: FlowGraphFrameProps) {
+  const canvas = useRef<HTMLDivElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
+  const level = useRef<HTMLSpanElement>(null);
+  const zoom = useZoomPan(
+    { canvas, layer, keys: canvas, level },
+    {
+      drawing: graph,
+      enabled: true,
+      wheel: "zooms-with-a-modifier",
+      largestFit: LARGEST_FIT,
+    },
+  );
+  useEffect(() => {
+    if (focusOnShow) canvas.current?.focus();
+  }, [focusOnShow]);
+  return (
+    <div
+      role="group"
+      aria-label="Flow graph"
+      className="flex h-105 min-w-0 flex-1 flex-col"
+    >
+      <div className="flex items-center justify-between gap-2 border-b px-2 py-1">
+        <ReadOnlyBadge />
+        <p className="hidden text-detail-muted sm:block">
+          {`Drag to move · ${commandKeyOn(hostPlatform)} + scroll to zoom`}
+        </p>
+        <ZoomControls zoom={zoom} level={level} />
+      </div>
+      <div
+        ref={canvas}
+        tabIndex={-1}
+        data-zoom-canvas=""
+        className="outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+      >
+        <div
+          ref={layer}
+          data-zoom-layer=""
+          style={{
+            "--box-width": `${graph.width}px`,
+            "--box-height": `${graph.height}px`,
+          }}
+          className="h-(--box-height) w-(--box-width)"
+        >
+          <FlowGraphEdges graph={graph} />
+          {children}
+          {graph.end !== null && (
+            <PlacedBox box={graph.end}>
+              <Badge variant="hint">end</Badge>
+            </PlacedBox>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

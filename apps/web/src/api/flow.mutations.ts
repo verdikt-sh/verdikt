@@ -5,6 +5,7 @@ import type {
   PrepareFlowInput,
   RunStepInput,
   TrustFlowInput,
+  TrustSuggestInput,
 } from "@repo/sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -45,6 +46,20 @@ export function useTrustFlowScripts() {
   return useMutation({
     mutationKey: orpc.flow.trust.mutationKey(),
     mutationFn: (input: TrustFlowInput) => orpc.flow.trust.call(input),
+  });
+}
+
+export function useTrustSuggest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.trustSuggest.mutationKey(),
+    mutationFn: (input: TrustSuggestInput) =>
+      orpc.flow.trustSuggest.call(input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: orpc.flow.suggest.key(),
+      });
+    },
   });
 }
 
