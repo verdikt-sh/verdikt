@@ -37,7 +37,7 @@ A named value a step, script or skill, hands to the steps after it in its flow r
 _Avoid_: step result, return value, artifact
 
 **Output declaration**:
-What a step says it records as step outputs, each with its type and whether it is required or secret, in its `outputs:`; a step that declares some refuses any other key (ADR-0207).
+What a step says it records as step outputs, in its `outputs:`: each one's type, whether it is required, secret or shown on the task (`show:`), and its refresh script; a step that declares some refuses any other key (ADR-0207, ADR-0214).
 _Avoid_: output schema, output spec
 
 **Flow input**:
@@ -64,8 +64,12 @@ _Avoid_: override, fill in, patch
 The script of a flow input that offers values for it, named by its `suggest:`: it gets what the user typed and answers suggestions, and runs only once trusted (ADR-0207).
 _Avoid_: autocomplete, lookup, provider
 
+**Refresh script**:
+The script a declared step output names by its `refresh:` to tell what its value stands for now, frozen with its flow run and trusted like a step's script; never for a secret output (ADR-0214).
+_Avoid_: status script, poller, watcher
+
 **Frozen script**:
-The script of a script step as it was when its flow run began, the only version that step may run (ADR-0204).
+The script of a script step, or the refresh script of a declared step output, as it was when its flow run began, the only version that may run for it (ADR-0204, ADR-0214).
 _Avoid_: script snapshot, pinned script, cached script
 
 **Requires**:
@@ -173,7 +177,7 @@ One dated fact a flow run records, such as a step that starts, a step's result o
 _Avoid_: run log, run history, audit entry
 
 **Flow snapshot**:
-The flow as it was when its run began, with each step's step id, its args as written, its model and effort resolved and its frozen script, and the choices its start made. A later edit of the file or of a script changes no run.
+The flow as it was when its run began, with each step's step id, its args as written, its model and effort resolved, its frozen script and the frozen refresh scripts of its outputs, and the choices its start made. A later edit of the file or of a script changes no run.
 _Avoid_: flow copy, frozen flow
 
 **Organisation flow**:

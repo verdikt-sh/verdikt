@@ -16,11 +16,38 @@ import { z } from "zod";
 
 const scriptPaths = new ScriptPathDomainService();
 
-const outputSchema = z.strictObject({
+export const SECRET_REFRESH_PROBLEM =
+  "a secret output is never shown, so it has nothing to refresh";
+
+const outputFields = {
   type: z.enum(OUTPUT_TYPES),
   required: z.boolean().default(false),
   secret: z.boolean().default(false),
-});
+  refresh: z.string().trim().min(1).nullable().default(null),
+  show: z.boolean().default(true),
+};
+
+const outputSchema = z
+  .strictObject(outputFields)
+  .transform((output, context) => {
+    if (output.refresh === null) {
+      return output;
+    }
+    if (output.secret) {
+      context.addIssue({
+        code: "custom",
+        message: SECRET_REFRESH_PROBLEM,
+        path: ["refresh"],
+      });
+      return z.NEVER;
+    }
+    const { path, problem } = scriptPaths.normalised(output.refresh);
+    if (problem !== null) {
+      context.addIssue({ code: "custom", message: problem, path: ["refresh"] });
+      return z.NEVER;
+    }
+    return { ...output, refresh: path };
+  });
 
 export const outputsSchema = z
   .record(
@@ -98,7 +125,7 @@ export const inputsSchema = z
 
 export const INPUT_KEYS: readonly string[] = Object.keys(inputFields);
 
-export const OUTPUT_KEYS: readonly string[] = outputSchema.keyof().options;
+export const OUTPUT_KEYS: readonly string[] = Object.keys(outputFields);
 
 export const SECRETS_KEY = "secrets";
 

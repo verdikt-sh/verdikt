@@ -1,16 +1,21 @@
+import type { StepWithRuns, StepsOfRun } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { Lock, SquareTerminal } from "lucide-react";
 
+import { OutputChips } from "~/components/app-shell/output-chips";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Badge } from "~/components/ui/badge";
 import { formatAge } from "~/lib/age";
 import { formatCount } from "~/lib/format";
+import { type OutputChipEntry, stepOutputsOf } from "~/lib/output-chips";
 import { statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
 import type { StepRunLine, StepLine } from "~/lib/step-runs";
 
 type StepRunListProps = {
   taskId: string;
+  runId: string;
+  steps: StepsOfRun;
   lines: readonly StepLine[];
   current: number | null;
   now: Date;
@@ -64,11 +69,15 @@ function StepRunRow({
 
 function StepRow({
   taskId,
+  runId,
+  step,
   line,
   current,
   now,
 }: {
   taskId: string;
+  runId: string;
+  step: StepWithRuns | undefined;
   line: StepLine;
   current: boolean;
   now: Date;
@@ -106,17 +115,58 @@ function StepRow({
             now={now}
           />
         ))}
+      {step !== undefined && (
+        <StepOutputsRow
+          id={line.id}
+          entries={stepOutputsOf({ runId, step, stepIndex: line.index })}
+        />
+      )}
     </li>
   );
 }
 
-export function StepRunList({ taskId, lines, current, now }: StepRunListProps) {
+function StepOutputsRow({
+  id,
+  entries,
+}: {
+  id: string;
+  entries: readonly OutputChipEntry[];
+}) {
+  if (entries.length === 0) return null;
+  return (
+    <div className="flex items-center gap-3 border-t py-2 pr-3 pl-14">
+      <span
+        aria-hidden="true"
+        className="w-36 shrink-0 font-mono text-detail-muted"
+      >
+        outputs
+      </span>
+      <OutputChips
+        entries={entries}
+        limit={Infinity}
+        label={`Outputs of ${id}`}
+        className="min-w-0 flex-1"
+      />
+    </div>
+  );
+}
+
+export function StepRunList({
+  taskId,
+  runId,
+  steps,
+  lines,
+  current,
+  now,
+}: StepRunListProps) {
   return (
     <ol aria-label="Steps" className="border-t">
       {lines.map((line) => (
         <StepRow
           key={line.id}
           taskId={taskId}
+          runId={runId}
+          step={steps.steps[line.index]}
           line={line}
           current={line.index === current}
           now={now}

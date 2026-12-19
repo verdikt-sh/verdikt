@@ -27,6 +27,7 @@ import {
   FlowRunLine,
   type GraphAskProps,
 } from "~/features/task-view/components/flow-run-line";
+import { HeaderOutputs } from "~/features/task-view/components/header-outputs";
 import { MemberDocumentList } from "~/features/task-view/components/member-document-list";
 import { MemberOwner } from "~/features/task-view/components/member-owner";
 import { SessionList } from "~/features/task-view/components/session-list";
@@ -206,6 +207,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                 />
               ))}
           </TaskMeta>
+          <HeaderOutputs run={shownRun} />
           <LastRunLine
             run={shownRun}
             graphAsk={graphAsk}

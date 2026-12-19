@@ -1,4 +1,3 @@
-import { EnterStepOutputCommand } from "@repo/core/modules/flow/commands/enter-step-output/enter-step-output.command";
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
 import { OneMoreRoundCommand } from "@repo/core/modules/flow/commands/one-more-round/one-more-round.command";
 import { OpenFlowCommand } from "@repo/core/modules/flow/commands/open-flow/open-flow.command";
@@ -22,6 +21,7 @@ import type { ListFlowsResponseDto } from "@repo/core/modules/flow/queries/list-
 import { ListTaskRunsQuery } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query";
 import type { ListTaskRunsResponseDto } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.response.dto";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
+import { toTaskOutput } from "@repo/host/rpc/mappers/flow-output.mapper";
 import {
   toGetStepsOfRunQuery,
   toStepsOfRun,
@@ -29,7 +29,6 @@ import {
   toStepRunTarget,
 } from "@repo/host/rpc/mappers/flow-steps-of-run.mapper";
 import type {
-  EnterOutputInput,
   FlowDefaults,
   FlowDetailRead,
   FlowGroups,
@@ -47,7 +46,6 @@ import type {
   FlowInput,
   FlowStep,
   FlowTrusted,
-  StepHandled,
   AnswerStop,
   LimitStop,
   StepRerun,
@@ -76,17 +74,6 @@ export function toNextStepCommand(input: NextStepInput): NextStepCommand {
   });
 }
 
-export function toEnterStepOutputCommand(
-  input: EnterOutputInput,
-): EnterStepOutputCommand {
-  return new EnterStepOutputCommand({
-    runId: input.runId,
-    seq: input.seq,
-    key: input.key,
-    value: input.value,
-  });
-}
-
 export function toRerunStepCommand(input: RunStepInput): RerunStepCommand {
   return new RerunStepCommand({ runId: input.runId, seq: input.seq });
 }
@@ -95,10 +82,6 @@ export function toOneMoreRoundCommand(
   input: RunStepInput,
 ): OneMoreRoundCommand {
   return new OneMoreRoundCommand({ runId: input.runId, seq: input.seq });
-}
-
-export function toStepHandled(handled: boolean): StepHandled {
-  return { handled };
 }
 
 export function toStepRerun(target: StepTargetDto | null): StepRerun {
@@ -259,6 +242,7 @@ export function toTaskRuns(read: ListTaskRunsResponseDto): TaskRuns {
             : toStepRunTarget(step.target),
         item: step.item,
       })),
+      outputs: run.outputs.map(toTaskOutput),
     })),
   };
 }
@@ -496,5 +480,10 @@ export {
   toSuggestTrusted,
   toTrustSuggestScriptCommand,
 } from "@repo/host/rpc/mappers/flow-suggest.mapper";
+
+export {
+  toEnterStepOutputCommand,
+  toStepHandled,
+} from "@repo/host/rpc/mappers/flow-output.mapper";
 
 export { toGetStepsOfRunQuery, toStepsOfRun, toSessionTarget, toStepRunTarget };

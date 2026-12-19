@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { Lock, SquareTerminal } from "lucide-react";
 
+import { OutputChip } from "~/components/app-shell/output-chips";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Button } from "~/components/ui/button";
 import { formatAge } from "~/lib/age";
 import { formatCount } from "~/lib/format";
+import { type OutputChipEntry, outputEntryKey } from "~/lib/output-chips";
 import { statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
 import type { StepLine, StepRunLine } from "~/lib/step-runs";
@@ -12,6 +14,7 @@ import type { StepLine, StepRunLine } from "~/lib/step-runs";
 type FlowNodePanelProps = {
   taskId: string;
   line: StepLine;
+  outputs: readonly OutputChipEntry[];
   now: Date;
 };
 
@@ -45,7 +48,34 @@ function RunRow({
   );
 }
 
-export function FlowNodePanel({ taskId, line, now }: FlowNodePanelProps) {
+function OutputsSection({ outputs }: { outputs: readonly OutputChipEntry[] }) {
+  if (outputs.length === 0) return null;
+  return (
+    <>
+      <p className="border-t px-3 py-2 text-detail-muted">Outputs</p>
+      <dl aria-label="Outputs" className="flex flex-col gap-2 px-3 pb-3">
+        {outputs.map((entry) => (
+          <div
+            key={outputEntryKey(entry)}
+            className="flex min-w-0 flex-col items-start gap-1"
+          >
+            <dt className="font-mono text-detail-muted">{entry.output.key}</dt>
+            <dd className="max-w-full min-w-0">
+              <OutputChip entry={entry} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
+export function FlowNodePanel({
+  taskId,
+  line,
+  outputs,
+  now,
+}: FlowNodePanelProps) {
   const log = line.kind === "log";
   const Icon = log ? Lock : SquareTerminal;
   return (
@@ -64,6 +94,7 @@ export function FlowNodePanel({ taskId, line, now }: FlowNodePanelProps) {
           <span>{line.state}</span>
         </p>
       </div>
+      <OutputsSection outputs={outputs} />
       <p className="border-t px-3 py-2 text-detail-muted">
         {`${log ? "Runs" : "Sessions"} · ${formatCount(line.stepRuns.length)}`}
       </p>

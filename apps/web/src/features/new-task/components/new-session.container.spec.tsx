@@ -339,6 +339,7 @@ it("asks for a new standalone session in a task that has a flow run, and says it
         status: "running",
         stepIndex: 0,
         stepCount: 2,
+        outputs: [],
         steps: [],
       },
     ],

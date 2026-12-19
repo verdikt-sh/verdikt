@@ -18,8 +18,14 @@ export class AskedScriptsDomainService {
   public scriptsOf(steps: readonly SnapshotStep[]): AskedScript[] {
     const scripts = new Map<string, AskedScript>();
     for (const step of steps) {
-      if (step.kind === "script" && isAsked(step.script)) {
-        scripts.set(`${step.script.root}\n${step.script.path}`, step.script);
+      const frozen = [
+        ...(step.kind === "script" ? [step.script] : []),
+        ...(step.outputs ?? []).flatMap(({ refresh }) =>
+          refresh === null ? [] : [refresh],
+        ),
+      ];
+      for (const script of frozen.filter(isAsked)) {
+        scripts.set(`${script.root}\n${script.path}`, script);
       }
     }
     return [...scripts.values()];

@@ -99,6 +99,7 @@ it("says New standalone session in a task that has a flow run, and still links t
         status: "success",
         stepIndex: 0,
         stepCount: 1,
+        outputs: [],
         steps: [],
       },
     ],

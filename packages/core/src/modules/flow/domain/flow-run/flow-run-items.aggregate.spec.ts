@@ -23,7 +23,16 @@ const PLAN: SnapshotStep = {
   timeoutMs: 600_000,
   transition: "goes-on",
   foreach: null,
-  outputs: [{ key: "packages", type: "text", required: true, secret: false }],
+  outputs: [
+    {
+      key: "packages",
+      type: "text",
+      required: true,
+      secret: false,
+      refresh: null,
+      show: true,
+    },
+  ],
   route: null,
   secrets: [],
 };
@@ -38,7 +47,16 @@ const UPGRADE: SnapshotStep = {
   effort: "high",
   session: "new",
   foreach: "${{ steps.plan.outputs.packages }}",
-  outputs: [{ key: "version", type: "text", required: true, secret: false }],
+  outputs: [
+    {
+      key: "version",
+      type: "text",
+      required: true,
+      secret: false,
+      refresh: null,
+      show: true,
+    },
+  ],
   route: null,
 };
 
@@ -47,7 +65,16 @@ const BUMP: SnapshotStep = {
   id: "bump",
   script: { ...PLAN.script, path: "scripts/bump.sh" },
   foreach: "${{ steps.plan.outputs.packages }}",
-  outputs: [{ key: "version", type: "text", required: false, secret: false }],
+  outputs: [
+    {
+      key: "version",
+      type: "text",
+      required: false,
+      secret: false,
+      refresh: null,
+      show: true,
+    },
+  ],
 };
 
 const REPORT: SnapshotStep = {

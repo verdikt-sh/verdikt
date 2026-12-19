@@ -183,6 +183,7 @@ function RunPanel({
       {viewing.view === "graph" ? (
         <FlowGraphView
           taskId={taskId}
+          runId={run.runId}
           steps={read.steps}
           lines={lines}
           current={current}
@@ -194,6 +195,8 @@ function RunPanel({
       ) : (
         <StepRunList
           taskId={taskId}
+          runId={run.runId}
+          steps={read.steps}
           lines={lines}
           current={current}
           now={now}

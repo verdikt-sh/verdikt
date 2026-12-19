@@ -10,6 +10,8 @@ import type {
   FlowSnapshot,
   FrozenScript,
   ItemValue,
+  OutputDeclaration,
+  SnapshotOutput,
   SnapshotSkillStep,
   SnapshotStep,
   StepRoute,
@@ -42,6 +44,32 @@ function routeOf(route: DefinedRoute | null): StepRoute | null {
   }
   const { answer, next, max } = route;
   return { answer, next, max };
+}
+
+function frozenAt(
+  path: string,
+  scripts: ReadonlyMap<string, FrozenScript>,
+): FrozenScript {
+  const script = scripts.get(path);
+  if (script === undefined) {
+    throw new ArgumentInvalidException(
+      `the script ./${path} of a flow was not read at its launch`,
+    );
+  }
+  return script;
+}
+
+function outputsOf(
+  outputs: readonly OutputDeclaration[] | null,
+  scripts: ReadonlyMap<string, FrozenScript>,
+): SnapshotOutput[] | null {
+  return (
+    outputs?.map((output) => ({
+      ...output,
+      refresh:
+        output.refresh === null ? null : frozenAt(output.refresh, scripts),
+    })) ?? null
+  );
 }
 
 export interface StepAt {
@@ -260,23 +288,17 @@ export class FlowExpansionDomainService {
           effort: step.effort ?? definition.effort ?? choices.effort,
           session: step.session,
           foreach: step.foreach,
-          outputs: step.outputs,
+          outputs: outputsOf(step.outputs, scripts),
           route: routeOf(step.route),
         };
-      }
-      const script = scripts.get(step.path);
-      if (script === undefined) {
-        throw new ArgumentInvalidException(
-          `the script ./${step.path} of a flow was not read at its launch`,
-        );
       }
       return {
         kind: "script",
         id,
-        script,
+        script: frozenAt(step.path, scripts),
         timeoutMs: step.timeoutMs,
         transition: "goes-on",
-        outputs: step.outputs,
+        outputs: outputsOf(step.outputs, scripts),
         route: routeOf(step.route),
         secrets: step.secrets,
         foreach: step.foreach,

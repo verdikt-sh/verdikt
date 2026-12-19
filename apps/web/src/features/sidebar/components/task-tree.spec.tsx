@@ -208,6 +208,7 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
     status: "running",
     stepIndex: 1,
     stepCount: 8,
+    outputs: [],
     steps: [
       {
         seq: 0,

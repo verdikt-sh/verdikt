@@ -10,8 +10,10 @@ import {
 import {
   flowSuggestedSchema,
   scriptDiffSchema,
+  stepOutputSchema,
   suggestInputSchema,
   suggestTrustedSchema,
+  taskOutputSchema,
   trustSuggestInputSchema,
 } from "./script.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
@@ -182,6 +184,7 @@ export const taskRunSchema = z.strictObject({
   stepIndex: z.number().int().nonnegative(),
   stepCount: z.number().int().nonnegative(),
   steps: z.array(taskRunStepSchema),
+  outputs: z.array(taskOutputSchema),
 });
 
 export const taskRunsSchema = z.strictObject({
@@ -191,6 +194,7 @@ export const taskRunsSchema = z.strictObject({
 export const stepsOfRunInputSchema = z.object({ runId: z.string().min(1) });
 
 export const stepRunSchema = taskRunStepSchema.extend({
+  outputs: z.array(stepOutputSchema),
   answer: z.string().nullable(),
   startedAt: z.string(),
   endedAt: z.string().nullable(),

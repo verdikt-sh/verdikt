@@ -47,6 +47,7 @@ function stepRun(
         ? { kind: "step", runId: "run-1", seq }
         : { kind: "session", sessionId: more.sessionId },
     item: null,
+    outputs: [],
     answer: more.answer ?? null,
     startedAt: "2026-12-18T10:00:00.000Z",
     endedAt:

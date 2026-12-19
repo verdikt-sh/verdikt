@@ -138,6 +138,38 @@ describe("FlowStartCheckService, through FlowService", () => {
     });
   });
 
+  it("asks about the refresh: script of an output beside the scripts of the steps, once each", async () => {
+    const STATUS = '#!/bin/sh\necho \'{"label":"open"}\'\n';
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "shipped",
+        text: [
+          "steps:",
+          "  - skill: implement",
+          "    outputs:",
+          "      pr_url: { type: url, refresh: ./scripts/pr-status.sh }",
+          "      pr_again: { type: url, refresh: ./scripts/pr-status.sh }",
+          "",
+        ].join("\n"),
+      },
+    ]);
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, {
+      "scripts/check.sh": CHECK,
+      "scripts/pr-status.sh": STATUS,
+    });
+
+    const check = await prepared("/shipped add a button");
+
+    expect(check.questions).toEqual([
+      expect.objectContaining({
+        level: "project",
+        script: "scripts/pr-status.sh",
+        reason: "new",
+        content: STATUS,
+      }),
+    ]);
+  });
+
   it("names each command a script requires that is on no folder of the agent's PATH", async () => {
     const { missing } = await prepared("/checked");
 

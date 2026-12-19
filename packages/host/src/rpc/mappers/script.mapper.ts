@@ -1,4 +1,9 @@
 import { DeclineScriptCommand } from "@repo/core/modules/script/commands/decline-script/decline-script.command";
+import { RefreshStepOutputCommand } from "@repo/core/modules/script/commands/refresh-step-output/refresh-step-output.command";
+import type {
+  OutputStateResponseDto as OutputStateDto,
+  RefreshStepOutputResponseDto,
+} from "@repo/core/modules/script/commands/refresh-step-output/refresh-step-output.response.dto";
 import { RevokeTrustCommand } from "@repo/core/modules/script/commands/revoke-trust/revoke-trust.command";
 import { RunScriptCommand } from "@repo/core/modules/script/commands/run-script/run-script.command";
 import { TrustScriptCommand } from "@repo/core/modules/script/commands/trust-script/trust-script.command";
@@ -11,6 +16,10 @@ import type { ListStepScriptRunsResponseDto } from "@repo/core/modules/script/qu
 import { ListTrustedReposQuery } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.query";
 import type { ListTrustedReposResponseDto } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.response.dto";
 import type {
+  OutputRefreshAnswer,
+  OutputRefreshed,
+  OutputState,
+  RefreshOutputInput,
   RevokeTrustInput,
   ScriptInput,
   ScriptRun,
@@ -21,6 +30,12 @@ import type {
   TrustedRepos,
   TrustScriptInput,
 } from "@repo/sdk";
+
+type StateAnswerDto = Extract<RefreshStepOutputResponseDto, { kind: "state" }>;
+type FailedAnswerDto = Extract<
+  RefreshStepOutputResponseDto,
+  { kind: "failed" }
+>;
 
 export function toGetScriptRunQuery(input: ScriptInput): GetScriptRunQuery {
   return new GetScriptRunQuery({
@@ -211,5 +226,62 @@ export function toStepScriptRuns(
       startedAt: run.startedAt,
       endedAt: run.endedAt,
     })),
+  };
+}
+
+export function toRefreshStepOutputCommand(
+  input: RefreshOutputInput,
+): RefreshStepOutputCommand {
+  return new RefreshStepOutputCommand({
+    runId: input.runId,
+    seq: input.seq,
+    key: input.key,
+  });
+}
+
+function toOutputState(state: OutputStateDto): OutputState {
+  return {
+    label: state.label,
+    state: state.state,
+    tone: state.tone,
+    checks:
+      state.checks === null
+        ? null
+        : {
+            passed: state.checks.passed,
+            running: state.checks.running,
+            failed: state.checks.failed,
+          },
+    rows: state.rows.map((row) => ({
+      label: row.label,
+      value: row.value,
+      tone: row.tone,
+    })),
+  };
+}
+
+function toStateAnswer(answer: StateAnswerDto): OutputRefreshAnswer {
+  return { kind: "state", state: toOutputState(answer.state), at: answer.at };
+}
+
+function toFailedAnswer(answer: FailedAnswerDto): OutputRefreshAnswer {
+  return {
+    kind: "failed",
+    reason: answer.reason,
+    last: answer.last === null ? null : toOutputState(answer.last),
+    lastAt: answer.lastAt,
+  };
+}
+
+export function toOutputRefreshed(
+  answer: RefreshStepOutputResponseDto | null,
+): OutputRefreshed {
+  return {
+    answer:
+      answer === null
+        ? null
+        : answer.kind === "state"
+          ? toStateAnswer(answer)
+          : toFailedAnswer(answer),
   };
 }

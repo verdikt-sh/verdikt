@@ -161,6 +161,32 @@ A step whose session or script ends without a required output does not finish: i
 
 Exit code 0 starts the next step, unless a required output is missing. Any other ending fails the step and the flow: an exit code, a signal, its time limit, a script changed or not trusted, a task whose worktree could not be created, Verdikt quitting while it ran, or the task turning off. The flow strip opens the step's page while it runs: a read-only log, streamed line by line, and how the step ended; a script that exits 127 also shows the command it could not find, when its shell named it, and the `PATH` it ran with.
 
+#### Outputs on the task
+
+Each output a step declares and records shows as a chip on the task, unless it is `secret: true`: the outputs of the run's last play of each step, in the flow's order, under the task's title (four at most, the rest behind `+N`), under the step in the flow's list of steps, in the panel of its node in the graph, and, for your own tasks, on the Board card (two at most). A chip shows the output's value, cut to 32 characters: the host and path of a `url`, the file name of a `file`, the first line of a `text`. A chip whose value is an `http:` or `https:` link opens it on a click; pointing at a chip, or ↵ on it, opens its details, with **Copy** and, for a link, **Open link**. A chip with no link opens its details on a click too. `show: false` keeps an output off the task's header and the Board, still under its step and in the graph.
+
+An output with `refresh: ./<path>` names a script that tells what the value stands for now, such as the state of a pull request:
+
+```yaml
+- skill: open-pr
+  outputs:
+    pr_url: { type: url, required: true, refresh: ./scripts/pr-status.sh }
+```
+
+The script gets one JSON object on stdin, `{"value": "<the output's value>"}`, runs in the task's worktree with no environment of Verdikt's, and prints one JSON object on stdout:
+
+```json
+{
+  "label": "#482",
+  "state": "Open",
+  "tone": "ok",
+  "checks": { "passed": 12, "running": 1, "failed": 0 },
+  "rows": [{ "label": "Review", "value": "Approved", "tone": "ok" }]
+}
+```
+
+`label` is required and replaces the value on the chip; `state` and `checks` are optional; `tone` is `ok`, `warn`, `bad` or `neutral` (the default) and colours the state, always with its word next to it; `rows` (20 at most, each with a `label`, an optional `value` and `tone`) fill the chip's details. Verdikt plays it when the task opens, every minute while the task is on screen, and again when you point at a chip or open it after 30 seconds; the Board shows the last state the task read. It gives the script 10 seconds and 16 KB of output, and runs one at a time per output. The script is frozen at Start with the step scripts and asked about with them: it runs only while the version in the worktree is the one the run started with and you trusted it, as for a step script. A script that fails, runs too long, prints too much or prints what Verdikt cannot read keeps the chip on its last state, greyed, with why. A `secret: true` output takes no `refresh:`.
+
 ### The question at Start
 
 Before a flow starts, Verdikt asks once, in one dialog, about everything it would refuse later: each project or organisation script you have not trusted yet, with its content, or with its diff when a version you trusted changed, and each command of the flow's `requires:` it cannot find on the `PATH` of your login shell, and each secret its script steps name that it cannot find. **Trust and start** trusts the listed versions and starts the flow; **Cancel** keeps your prompt and starts nothing. While a command or a secret is missing, the dialog offers only Cancel: install the command, or add the secret in Settings › Secrets, then start the flow again. A personal script is never asked about.

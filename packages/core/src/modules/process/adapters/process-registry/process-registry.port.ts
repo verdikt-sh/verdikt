@@ -19,7 +19,8 @@ export interface ProcessOwner {
     | "problem-report"
     | "load"
     | "flow-step"
-    | "flow-suggest";
+    | "flow-suggest"
+    | "flow-refresh";
   id: string;
 }
 

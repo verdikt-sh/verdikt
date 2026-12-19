@@ -1,4 +1,7 @@
-import type { RunStatus } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  OutputType,
+  RunStatus,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StepTargetResponseDto } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.response.dto";
 
 export interface TaskRunItemResponseDto {
@@ -17,6 +20,20 @@ export interface TaskRunStepResponseDto {
   item: TaskRunItemResponseDto | null;
 }
 
+export interface StepOutputResponseDto {
+  key: string;
+  value: string;
+  type: OutputType;
+  refresh: string | null;
+  show: boolean;
+}
+
+export interface TaskOutputResponseDto extends StepOutputResponseDto {
+  seq: number;
+  stepId: string;
+  stepIndex: number;
+}
+
 export interface TaskRunResponseDto {
   taskId: string;
   runId: string;
@@ -25,6 +42,7 @@ export interface TaskRunResponseDto {
   stepIndex: number;
   stepCount: number;
   steps: TaskRunStepResponseDto[];
+  outputs: TaskOutputResponseDto[];
 }
 
 export interface ListTaskRunsResponseDto {

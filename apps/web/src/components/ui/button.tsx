@@ -58,6 +58,8 @@ const buttonVariants = cva(
           "text-transparent focus-visible:border-transparent active:not-aria-[haspopup]:translate-y-0",
         "graph-node":
           "border-border bg-card text-left font-normal hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 aria-pressed:ring-2 aria-pressed:ring-ring/60 aria-[current=step]:border-2 aria-[current=step]:border-foreground data-[reached=false]:border-dashed data-[reached=false]:text-muted-foreground",
+        "output-chip":
+          "border-border bg-card font-normal text-foreground hover:bg-muted aria-expanded:bg-muted active:not-aria-[haspopup]:translate-y-0",
         cover:
           "absolute inset-0 cursor-zoom-in rounded-[inherit] border-0 active:not-aria-[haspopup]:translate-y-0",
       },
@@ -85,6 +87,7 @@ const buttonVariants = cva(
         dot: "size-5 [&_svg:not([class*='size-'])]:size-3",
         "edge-zone": "h-auto w-4 rounded-none p-0",
         cover: "h-auto p-0",
+        chip: "h-auto max-w-72 gap-1.5 rounded-md px-1.5 py-0.5 [&_svg:not([class*='size-'])]:size-3",
         "graph-node":
           "size-full flex-col items-stretch justify-center gap-0.5 rounded-md px-2.5",
       },
@@ -103,6 +106,7 @@ const TEXT_ROLES: Partial<Record<ButtonSize, string>> = {
   "list-action": "text-row",
   "prompt-choice": "text-row",
   "file-row": "text-item",
+  chip: "text-tag",
 };
 
 function Button({

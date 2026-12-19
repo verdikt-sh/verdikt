@@ -1,8 +1,12 @@
 import type { StepStatus } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type { StepSession } from "@repo/core/modules/flow/domain/flow/flow.types";
-import type { TaskRunStepResponseDto } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.response.dto";
+import type {
+  StepOutputResponseDto,
+  TaskRunStepResponseDto,
+} from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.response.dto";
 
 export interface StepRunResponseDto extends TaskRunStepResponseDto {
+  outputs: StepOutputResponseDto[];
   answer: string | null;
   startedAt: string;
   endedAt: string | null;

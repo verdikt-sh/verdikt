@@ -37,6 +37,7 @@ import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-ru
 import {
   type FlowRunView,
   FlowRunViewService,
+  type OutputRefresher,
   type StepsOfRunView,
   type TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
@@ -87,6 +88,7 @@ export type {
   FlowRunSkillStepView,
   FlowRunStepView,
   FlowRunView,
+  OutputRefresher,
   TaskRunStepView,
   TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
@@ -312,6 +314,13 @@ export class FlowService implements OnApplicationBootstrap {
   public async stepsOfRun(runId: string): Promise<StepsOfRunView | null> {
     const run = await this.runs.getById(runId);
     return run === null ? null : this.views.steps(run);
+  }
+
+  public async refresher(
+    input: RunStepInput & { key: string },
+  ): Promise<OutputRefresher | null> {
+    const run = await this.runs.getById(input.runId);
+    return run === null ? null : this.views.refresher(run, input);
   }
 
   public async runStep({

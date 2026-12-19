@@ -105,6 +105,38 @@ const SAVED_BEFORE_SECRETS = JSON.stringify({
   },
 });
 
+const PR_STATUS = {
+  level: "project" as const,
+  root: "/code/platform",
+  path: "scripts/pr-status.sh",
+  fingerprint: "f2",
+  content: "#!/bin/sh\necho '{}'\n",
+};
+
+const SAVED_BEFORE_REFRESH = JSON.stringify({
+  v: 10,
+  value: {
+    name: "ship",
+    argument: "add a button",
+    inputs: [],
+    steps: [
+      {
+        ...stepV1("implement"),
+        args: null,
+        kind: "skill",
+        id: "build",
+        session: "new",
+        foreach: null,
+        route: null,
+        outputs: [
+          { key: "pr_url", type: "url", required: true, secret: false },
+        ],
+      },
+    ],
+    launch: null,
+  },
+});
+
 const SAVED_BEFORE_IDS = JSON.stringify({
   v: 2,
   value: {
@@ -411,6 +443,50 @@ describe("FlowRunMapper", () => {
         { index: 0, value: { label: "react", version: "19" } },
       ],
     ]);
+  });
+
+  it("reads an output saved before outputs had refresh: and show: as shown with no refresh, and keeps a frozen refresh script through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_REFRESH));
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "working-tree" },
+      snapshot: {
+        ...snapshot,
+        steps: snapshot.steps.map((step) => ({
+          ...step,
+          outputs: [
+            {
+              key: "pr_url",
+              type: "url" as const,
+              required: true,
+              secret: false,
+              refresh: PR_STATUS,
+              show: false,
+            },
+          ],
+        })),
+      },
+      at: AT,
+    });
+
+    const again = mapper.toDomain(mapper.toPersistence(run));
+
+    expect(snapshot.steps.map((step) => step.outputs)).toEqual([
+      [
+        {
+          key: "pr_url",
+          type: "url",
+          required: true,
+          secret: false,
+          refresh: null,
+          show: true,
+        },
+      ],
+    ]);
+    expect(again.snapshot).toEqual(run.snapshot);
   });
 
   it("writes one event row per pending event, with its payload", () => {

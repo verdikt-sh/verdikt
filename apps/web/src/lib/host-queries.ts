@@ -1,5 +1,6 @@
 import type {
   MemberDocumentPathInput,
+  RefreshOutputInput,
   ScriptName,
   SuggestInput,
   WorktreePresence,
@@ -19,6 +20,7 @@ const PRESENCE_OF = "worktreePresenceOf";
 
 const NEWER_RELEASE_STALE_MS = 24 * 60 * 60 * 1000;
 const PRESENCE_REREAD_MS = 2000;
+const OUTPUT_REFRESH_MS = 60_000;
 
 type PresenceRead = Query & {
   state: { data: WorktreePresence | undefined };
@@ -356,6 +358,17 @@ export function flowSuggestQuery(input: SuggestInput | null) {
       input: input === null ? skipToken : input,
     }),
     queryFn: input === null ? skipToken : () => orpc.flow.suggest.call(input),
+    retry: false,
+  });
+}
+
+export function outputStateQuery(input: RefreshOutputInput) {
+  return queryOptions({
+    queryKey: orpc.script.refreshOutput.queryKey({ input }),
+    queryFn: () => orpc.script.refreshOutput.call(input),
+    staleTime: OUTPUT_REFRESH_MS / 2,
+    refetchInterval: OUTPUT_REFRESH_MS,
+    refetchIntervalInBackground: false,
     retry: false,
   });
 }

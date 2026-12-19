@@ -250,6 +250,76 @@ export const suggestTrustedSchema = z.strictObject({
   trusted: z.boolean(),
 });
 
+export const outputTypeSchema = z.enum(["url", "text", "file", "summary"]);
+
+export const stepOutputSchema = z.strictObject({
+  key: z.string(),
+  value: z.string(),
+  type: outputTypeSchema,
+  refresh: z.string().nullable(),
+  show: z.boolean(),
+});
+
+export const taskOutputSchema = stepOutputSchema.extend({
+  seq: z.number().int().nonnegative(),
+  stepId: z.string(),
+  stepIndex: z.number().int().nonnegative(),
+});
+
+export const refreshOutputInputSchema = z.object({
+  runId: z.string().min(1),
+  seq: z.number().int().min(0),
+  key: z.string().min(1),
+});
+
+export const outputToneSchema = z.enum(["ok", "warn", "bad", "neutral"]);
+
+export const outputStateSchema = z.strictObject({
+  label: z.string(),
+  state: z.string().nullable(),
+  tone: outputToneSchema,
+  checks: z
+    .strictObject({
+      passed: z.number().int().nonnegative(),
+      running: z.number().int().nonnegative(),
+      failed: z.number().int().nonnegative(),
+    })
+    .nullable(),
+  rows: z.array(
+    z.strictObject({
+      label: z.string(),
+      value: z.string().nullable(),
+      tone: outputToneSchema.nullable(),
+    }),
+  ),
+});
+
+export const outputRefreshAnswerSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("state"),
+    state: outputStateSchema,
+    at: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("failed"),
+    reason: z.enum([
+      "changed",
+      "untrusted",
+      "no-worktree",
+      "timed-out",
+      "too-big",
+      "exited",
+      "invalid",
+    ]),
+    last: outputStateSchema.nullable(),
+    lastAt: z.string().nullable(),
+  }),
+]);
+
+export const outputRefreshedSchema = z.strictObject({
+  answer: outputRefreshAnswerSchema.nullable(),
+});
+
 export const scriptContract = {
   get: oc.input(scriptInputSchema).output(scriptRunSchema),
   watchRun: oc
@@ -265,6 +335,9 @@ export const scriptContract = {
   watchStep: oc
     .input(watchStepScriptInputSchema)
     .output(eventIterator(stepScriptRunSchema)),
+  refreshOutput: oc
+    .input(refreshOutputInputSchema)
+    .output(outputRefreshedSchema),
 };
 
 export type ScriptName = z.infer<typeof scriptNameSchema>;
@@ -300,3 +373,11 @@ export type SuggestInput = z.infer<typeof suggestInputSchema>;
 export type TrustSuggestInput = z.infer<typeof trustSuggestInputSchema>;
 export type FlowSuggested = z.infer<typeof flowSuggestedSchema>;
 export type SuggestTrusted = z.infer<typeof suggestTrustedSchema>;
+export type OutputType = z.infer<typeof outputTypeSchema>;
+export type StepOutput = z.infer<typeof stepOutputSchema>;
+export type TaskOutput = z.infer<typeof taskOutputSchema>;
+export type RefreshOutputInput = z.infer<typeof refreshOutputInputSchema>;
+export type OutputTone = z.infer<typeof outputToneSchema>;
+export type OutputState = z.infer<typeof outputStateSchema>;
+export type OutputRefreshAnswer = z.infer<typeof outputRefreshAnswerSchema>;
+export type OutputRefreshed = z.infer<typeof outputRefreshedSchema>;

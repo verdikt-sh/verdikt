@@ -1096,7 +1096,8 @@ describe.each([
           "  - skill: impl",
           "    args: ${{ inputs.issue }}",
           "    outputs:",
-          "      pr_url: { type: url, required: true }",
+          "      pr_url: { type: url, required: true, refresh: ./scripts/./pr-status.sh }",
+          "      notes: { type: text, show: false }",
           "  - run: ./scripts/check.sh",
           "    outputs:",
           "      report: { type: summary, secret: true }",
@@ -1134,8 +1135,34 @@ describe.each([
     expect(
       steps.map((step) => ("outputs" in step ? step.outputs : null)),
     ).toEqual([
-      [{ key: "pr_url", type: "url", required: true, secret: false }],
-      [{ key: "report", type: "summary", required: false, secret: true }],
+      [
+        {
+          key: "pr_url",
+          type: "url",
+          required: true,
+          secret: false,
+          refresh: "scripts/pr-status.sh",
+          show: true,
+        },
+        {
+          key: "notes",
+          type: "text",
+          required: false,
+          secret: false,
+          refresh: null,
+          show: false,
+        },
+      ],
+      [
+        {
+          key: "report",
+          type: "summary",
+          required: false,
+          secret: true,
+          refresh: null,
+          show: true,
+        },
+      ],
     ]);
   });
 
@@ -1196,6 +1223,22 @@ describe.each([
         name: "shell",
         text: afterPlan(["  - run: ./check.sh ${{ inputs.goal }}"]),
       },
+      {
+        name: "refresh",
+        text: afterPlan([
+          "  - run: ./check.sh",
+          "    outputs:",
+          "      pr: { type: url, refresh: ../status.sh }",
+        ]),
+      },
+      {
+        name: "secret",
+        text: afterPlan([
+          "  - run: ./check.sh",
+          "    outputs:",
+          "      pr: { type: url, secret: true, refresh: ./status.sh }",
+        ]),
+      },
     ]);
 
     const files = await disk.port.files(flows);
@@ -1218,6 +1261,11 @@ describe.each([
       ),
       shell:
         "The flow is not valid at steps.1.run: a run: line takes no ${{ }}: a script reads its inputs on stdin.",
+      refresh: expect.stringMatching(
+        /^The flow is not valid at steps\.1\.outputs\.pr\.refresh: /u,
+      ),
+      secret:
+        "The flow is not valid at steps.1.outputs.pr.refresh: a secret output is never shown, so it has nothing to refresh.",
     });
   });
 });
