@@ -1,9 +1,11 @@
-import type { StepTarget, StepWithRuns } from "@repo/sdk";
+import type { RunStatus, StepTarget, StepWithRuns } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 
+import { useFlowRunStep } from "~/api/flow.queries";
 import { FlowGraphFrame } from "~/components/flow-graph-frame";
 import { PlacedBox } from "~/components/placed-box";
+import { RestartRunDialog } from "~/components/restart-run-dialog";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Button } from "~/components/ui/button";
 import {
@@ -12,14 +14,19 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "~/components/ui/context-menu";
+import { useRestartFrom } from "~/hooks/use-restart-from";
 import type { FlowGraph, GraphNode } from "~/lib/flow-graph";
 import { nextText, nodeTitle } from "~/lib/flow-node";
+import { restartOffered } from "~/lib/run-control";
 import { statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
 import type { StepLine } from "~/lib/step-runs";
 
+export type RunAt = { runId: string; seq: number; status: RunStatus };
+
 type Nodes = {
   taskId: string;
+  run: RunAt;
   steps: readonly StepWithRuns[];
   lines: readonly StepLine[];
   current: number | null;
@@ -38,6 +45,7 @@ type NodeProps = {
   current: boolean;
   picked: boolean;
   onPick: (stepId: string) => void;
+  onRestart: (() => void) | null;
 };
 
 function subtitleOf(line: StepLine): string {
@@ -54,25 +62,63 @@ function lastSessionOf(line: StepLine): StepTarget | null {
 function NodeMenu({
   taskId,
   line,
+  onRestart,
   children,
 }: {
   taskId: string;
   line: StepLine;
+  onRestart: (() => void) | null;
   children: ReactNode;
 }) {
   const session = lastSessionOf(line);
-  if (session === null) {
+  if (session === null && onRestart === null) {
     return children;
   }
   return (
     <ContextMenu modal={false}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent size="compact" className="w-52">
-        <ContextMenuItem asChild>
-          <Link {...stepLink(taskId, session)}>Open the last session</Link>
-        </ContextMenuItem>
+        {session === null ? null : (
+          <ContextMenuItem asChild>
+            <Link {...stepLink(taskId, session)}>Open the last session</Link>
+          </ContextMenuItem>
+        )}
+        {onRestart === null ? null : (
+          <ContextMenuItem onSelect={onRestart}>
+            Restart the run from here…
+          </ContextMenuItem>
+        )}
       </ContextMenuContent>
     </ContextMenu>
+  );
+}
+
+function RestartFromGraph({
+  taskId,
+  run,
+  index,
+  onClose,
+}: {
+  taskId: string;
+  run: RunAt;
+  index: number;
+  onClose: () => void;
+}) {
+  const { step } = useFlowRunStep({ runId: run.runId, seq: run.seq });
+  const restartFrom = useRestartFrom(taskId);
+  if (step === null) {
+    return null;
+  }
+  return (
+    <RestartRunDialog
+      flow={step.run}
+      index={index}
+      restarting={restartFrom.restarting}
+      onRestart={(args) => {
+        restartFrom.restart({ runId: step.run.runId, index, args }, onClose);
+      }}
+      onClose={onClose}
+    />
   );
 }
 
@@ -84,11 +130,12 @@ function StepNode({
   current,
   picked,
   onPick,
+  onRestart,
 }: NodeProps) {
   const id = useId();
   return (
     <PlacedBox box={box}>
-      <NodeMenu taskId={taskId} line={line}>
+      <NodeMenu taskId={taskId} line={line} onRestart={onRestart}>
         <Button
           variant="graph-node"
           size="graph-node"
@@ -123,7 +170,9 @@ function StepNode({
 }
 
 function GraphNodes({ graph, nodes }: FlowGraphCanvasProps) {
-  const { taskId, steps, lines, current, picked, onPick } = nodes;
+  const { taskId, run, steps, lines, current, picked, onPick } = nodes;
+  const [restartAt, setRestartAt] = useState<number | null>(null);
+  const restarts = restartOffered(run.status);
   return (
     <>
       {graph.nodes.map((box, index) => {
@@ -140,9 +189,26 @@ function GraphNodes({ graph, nodes }: FlowGraphCanvasProps) {
             current={index === current}
             picked={step.id === picked}
             onPick={onPick}
+            onRestart={
+              restarts && line.status !== null
+                ? () => {
+                    setRestartAt(line.index);
+                  }
+                : null
+            }
           />
         );
       })}
+      {restartAt === null ? null : (
+        <RestartFromGraph
+          taskId={taskId}
+          run={run}
+          index={restartAt}
+          onClose={() => {
+            setRestartAt(null);
+          }}
+        />
+      )}
     </>
   );
 }

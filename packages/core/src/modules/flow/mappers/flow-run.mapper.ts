@@ -91,6 +91,7 @@ export class FlowRunMapper implements PersistenceMapper<
           .map((step) => this.stepOf(step)),
         startedAt: run.started_at,
         endedAt: run.ended_at,
+        pausedAt: run.paused_at,
       },
       createdAt: run.created_at,
       updatedAt: run.updated_at,
@@ -110,6 +111,7 @@ export class FlowRunMapper implements PersistenceMapper<
         status: run.status,
         started_at: run.startedAt,
         ended_at: run.endedAt,
+        paused_at: run.pausedAt,
         created_at: run.createdAt,
         updated_at: run.updatedAt,
       },
@@ -121,9 +123,13 @@ export class FlowRunMapper implements PersistenceMapper<
         parent_seq: step.parentSeq,
         session_id: step.sessionId,
         input_json:
-          step.items === null && step.item === null
+          step.items === null && step.item === null && step.args === null
             ? null
-            : STEP_INPUT_JSON.stringify({ items: step.items, item: step.item }),
+            : STEP_INPUT_JSON.stringify({
+                items: step.items,
+                item: step.item,
+                args: step.args,
+              }),
         output_json:
           Object.keys(step.outputs).length === 0
             ? null
@@ -169,7 +175,7 @@ export class FlowRunMapper implements PersistenceMapper<
             ? {}
             : STEP_OUTPUTS_JSON.parse(row.output_json),
         ...(row.input_json === null
-          ? { items: null, item: null }
+          ? { items: null, item: null, args: null }
           : STEP_INPUT_JSON.parse(row.input_json)),
         startedAt: row.started_at,
         endedAt: row.ended_at,

@@ -60,6 +60,7 @@ export interface FlowRunResponseDto {
   round: number;
   missing: string[];
   stop: RouteStop | null;
+  paused: boolean;
   suspension: SuspensionResponseDto | null;
   done: boolean;
   upcoming: number | null;

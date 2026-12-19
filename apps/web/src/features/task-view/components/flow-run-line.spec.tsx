@@ -1,5 +1,7 @@
 import type {
   CommentAuthor,
+  FlowRun,
+  FlowRunStepRead,
   StepsOfRun,
   StepsOfRunRead,
   StepScriptRuns,
@@ -28,6 +30,10 @@ const host = vi.hoisted(() => ({
   stepsOfRun: vi.fn<(input: { runId: string }) => Promise<StepsOfRunRead>>(),
   runs: vi.fn<(input: { runId: string }) => Promise<StepScriptRuns>>(),
   author: vi.fn<() => Promise<CommentAuthor>>(),
+  runStep:
+    vi.fn<
+      (input: { runId: string; seq: number }) => Promise<FlowRunStepRead>
+    >(),
   shortcuts: new Set<(fired: ShortcutFired) => void>(),
 }));
 
@@ -35,7 +41,7 @@ vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost(
     {
-      flow: { stepsOfRun: host.stepsOfRun },
+      flow: { stepsOfRun: host.stepsOfRun, runStep: host.runStep },
       script: { runs: host.runs },
       comment: { author: host.author },
     },
@@ -362,8 +368,8 @@ it("lists no steps and shows no error when the host finds no such run", async ()
   expect(screen.queryByRole("list", { name: "Steps" })).not.toBeInTheDocument();
 });
 
-async function showGraph() {
-  renderLine();
+async function showGraph(run: TaskRun = RUN) {
+  renderLine(run);
   await userEvent.click(await line());
   await userEvent.click(await screen.findByRole("button", { name: "Graph" }));
   return screen.findByRole("group", { name: "Flow graph" });
@@ -533,6 +539,84 @@ it("opens the last session of a node from its right click, and gives a log node 
   await userEvent.keyboard("{Escape}");
   fireEvent.contextMenu(node(graph, /test/));
 
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+});
+
+const WAITING_FLOW: FlowRun = {
+  runId: "run-1",
+  status: "waiting",
+  flowName: "ship",
+  steps: [
+    {
+      kind: "skill",
+      skill: "build",
+      args: null,
+      prompt: "/build",
+      transition: "waits",
+      status: "success",
+      round: 0,
+    },
+    {
+      kind: "script",
+      id: "test",
+      path: "scripts/test.sh",
+      transition: "goes-on",
+      outputs: {},
+      status: "failed",
+      round: 1,
+    },
+    {
+      kind: "skill",
+      skill: "ship",
+      args: null,
+      prompt: "/ship",
+      transition: "waits",
+      status: null,
+      round: 0,
+    },
+  ],
+  seq: 2,
+  stepIndex: 1,
+  round: 1,
+  missing: [],
+  stop: { kind: "failed" },
+  suspension: null,
+  paused: false,
+  done: false,
+  upcoming: null,
+  next: null,
+};
+
+it("restarts the run from a node it played, from its right click, once no step runs", async () => {
+  host.runStep.mockResolvedValue({
+    run: WAITING_FLOW,
+    seq: 2,
+    taskId: TASK_ID,
+  });
+  const graph = await showGraph({ ...RUN, status: "waiting" });
+
+  fireEvent.contextMenu(node(graph, /test/));
+  const menu = await screen.findByRole("menu");
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Restart the run from here…"]);
+  fireEvent.click(
+    within(menu).getByRole("menuitem", { name: "Restart the run from here…" }),
+  );
+
+  const dialog = await screen.findByRole("dialog", {
+    name: "Restart /ship from test?",
+  });
+  expect(dialog).toHaveTextContent(
+    "Steps 2 to 3 run again, with the flow as it was when the run started. Step 1 keeps its results.",
+  );
+  expect(host.runStep).toHaveBeenCalledWith({ runId: "run-1", seq: 2 });
+  expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+
+  fireEvent.contextMenu(node(graph, /ship/));
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });
 

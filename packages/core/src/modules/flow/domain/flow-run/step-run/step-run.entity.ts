@@ -24,6 +24,7 @@ export interface StepRunProps {
   parentSeq: number | null;
   items: readonly ItemValue[] | null;
   item: StepItem | null;
+  args: string | null;
   sessionId: string | null;
   status: RunStatus;
   outputs: StepOutputs;
@@ -37,6 +38,7 @@ export interface StartStepRunInput {
   stepId: string;
   round: number;
   sessionId: string | null;
+  args: string | null;
   at: Date;
 }
 
@@ -76,6 +78,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
         stepId: input.stepId,
         round: input.round,
         ...place,
+        args: input.args,
         sessionId: input.sessionId,
         status: "running",
         outputs: {},
@@ -97,9 +100,9 @@ export class StepRunEntity extends Entity<StepRunProps> {
     if (value === null) {
       return null;
     }
-    const { seq, stepId, round } = this.props;
+    const { seq, stepId, round, args } = this.props;
     return StepRunEntity.started(
-      { runId, seq: seq + 1 + index, stepId, round, sessionId, at },
+      { runId, seq: seq + 1 + index, stepId, round, sessionId, args, at },
       { parentSeq: seq, items: null, item: { index, value } },
     );
   }
@@ -130,6 +133,10 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public get item(): StepItem | null {
     return this.props.item;
+  }
+
+  public get args(): string | null {
+    return this.props.args;
   }
 
   public get sessionId(): string | null {

@@ -249,7 +249,6 @@ describe("FlowRunAggregate, its step outputs", () => {
         at: ENDED,
       }),
     ).toEqual({ kind: "ignored" });
-    expect(run.rerun({ seq: 0, sessionId: "s", at: ENDED })).toBeNull();
   });
 
   it("refuses an entered value its step does not declare or does not miss", () => {

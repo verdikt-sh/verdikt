@@ -297,6 +297,7 @@ describe("FlowService", () => {
         stepIndex: 0,
         round: 0,
         stop: null,
+        paused: false,
         suspension: null,
         done: false,
         upcoming: 1,

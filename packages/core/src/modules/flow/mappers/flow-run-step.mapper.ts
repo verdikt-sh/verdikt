@@ -13,6 +13,7 @@ export const STEP_OUTPUTS_JSON = versionedJson<StepOutputs>(
 interface StepInput {
   items: readonly ItemValue[] | null;
   item: StepItem | null;
+  args: string | null;
 }
 
 const itemValueSchema = z.union([
@@ -20,11 +21,16 @@ const itemValueSchema = z.union([
   z.record(z.string(), z.unknown()),
 ]);
 
-export const STEP_INPUT_JSON = versionedJson<StepInput>(
-  z.object({
-    items: z.array(itemValueSchema).nullable(),
-    item: z
-      .object({ index: z.number().int().nonnegative(), value: itemValueSchema })
-      .nullable(),
-  }),
+const stepItemsSchema = {
+  items: z.array(itemValueSchema).nullable(),
+  item: z
+    .object({ index: z.number().int().nonnegative(), value: itemValueSchema })
+    .nullable(),
+};
+
+export const STEP_INPUT_JSON = versionedJson<Omit<StepInput, "args">>(
+  z.object(stepItemsSchema),
+).nextVersion<StepInput>(
+  z.object({ ...stepItemsSchema, args: z.string().nullable() }),
+  (previous) => ({ ...previous, args: null }),
 );

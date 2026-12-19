@@ -319,21 +319,17 @@ describe("FlowRunAggregate, its routes", () => {
     expect(path(passing)).toEqual(["check", "ship"]);
   });
 
-  it("fails the run on a failed script with no next: table, and on a script error whatever its route", () => {
+  it("stops the run on a failed script with no next: table, and on a script error whatever its route", () => {
     const jumped = launched(script("check", jump(to("ship"))), skill("ship"));
     const crashed = launched(
       script("check", table({ ok: BELOW, failed: END })),
       skill("ship"),
     );
 
-    expect(scriptEnds(jumped, { status: "failed" })).toEqual({
-      kind: "over",
-      status: "failed",
-    });
-    expect(scriptEnds(crashed, { status: "error" })).toEqual({
-      kind: "over",
-      status: "failed",
-    });
+    expect(scriptEnds(jumped, { status: "failed" })).toEqual({ kind: "held" });
+    expect(scriptEnds(crashed, { status: "error" })).toEqual({ kind: "held" });
+    expect(jumped.path().stop()).toEqual({ kind: "failed" });
+    expect(crashed.path().stop()).toEqual({ kind: "failed" });
   });
 
   it("reads the answer from the output answer: names, on a skill step too", () => {

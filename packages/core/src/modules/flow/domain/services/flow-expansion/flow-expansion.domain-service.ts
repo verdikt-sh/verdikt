@@ -78,6 +78,7 @@ export interface StepAt {
   outputs: OutputValues;
   masked: boolean;
   item: ItemValue | null;
+  args: string | null;
 }
 
 const OUTPUTS_INTRO =
@@ -159,6 +160,7 @@ export class FlowExpansionDomainService {
       outputs: {},
       masked: false,
       item: null,
+      args: null,
       sessionBefore: null,
     });
   }
@@ -184,11 +186,11 @@ export class FlowExpansionDomainService {
 
   public promptOf(
     snapshot: FlowSnapshot,
-    { index, round, outputs, masked, item }: StepAt,
+    { index, round, outputs, masked, item, args }: StepAt,
   ): string {
     const step = this.skillStep(snapshot, index);
     const { text, data } = this.references.substituted(
-      this.textOf(step, snapshot.argument),
+      this.textOf(args ?? step.args, snapshot.argument),
       {
         inputs: snapshot.inputs,
         outputs,
@@ -213,7 +215,7 @@ export class FlowExpansionDomainService {
 
   public questionOf(
     snapshot: FlowSnapshot,
-    { index, round, outputs }: Omit<StepAt, "masked" | "item">,
+    { index, round, outputs }: Omit<StepAt, "masked" | "item" | "args">,
   ): string {
     const step = snapshot.steps[index];
     if (step?.kind !== "ask") {
@@ -295,11 +297,11 @@ export class FlowExpansionDomainService {
     return lines.length === 0 ? null : lines.join("\n\n");
   }
 
-  private textOf(step: SnapshotSkillStep, argument: string): string {
-    if (step.args === null) {
+  private textOf(args: string | null, argument: string): string {
+    if (args === null) {
       return argument;
     }
-    return step.args
+    return args
       .replace(ARGUMENTS_PLACEHOLDER, (placeholder: string) => {
         if (argument !== "") {
           return placeholder.replace("$ARGUMENTS", () => argument);

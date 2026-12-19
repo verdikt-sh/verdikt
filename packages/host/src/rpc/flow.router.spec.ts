@@ -196,6 +196,7 @@ describe("the flow routes", () => {
       stepIndex: 0,
       round: 0,
       stop: null,
+      paused: false,
       suspension: null,
       done: false,
       upcoming: 1,
@@ -500,6 +501,62 @@ describe("the flow routes", () => {
     await expect(client.flow.rejectStep({ runId, seq: 1 })).resolves.toEqual({
       handled: false,
     });
+  });
+
+  it("pauses, resumes, stops and restarts a run, and skips none of its steps while one runs", async () => {
+    await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/ship add a button",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    const runId = (await client.flow.run({ sessionId: SESSION }))?.runId ?? "";
+
+    await expect(client.flow.pauseRun({ runId })).resolves.toEqual({
+      handled: true,
+    });
+    await expect(client.flow.run({ sessionId: SESSION })).resolves.toEqual(
+      expect.objectContaining({ paused: true, stop: null }),
+    );
+    await expect(client.flow.resumeRun({ runId })).resolves.toEqual({
+      target: { kind: "session", sessionId: SESSION },
+    });
+    await expect(client.flow.skipStep({ runId, seq: 0 })).resolves.toEqual({
+      target: null,
+    });
+    await expect(
+      client.flow.restartRun({ runId, index: 0, args: null }),
+    ).resolves.toEqual({ target: null });
+
+    await expect(client.flow.stopRun({ runId })).resolves.toEqual({
+      handled: true,
+    });
+    await expect(client.flow.run({ sessionId: SESSION })).resolves.toEqual(
+      expect.objectContaining({ status: "canceled", paused: false }),
+    );
+
+    const restarted = await client.flow.restartRun({
+      runId,
+      index: 0,
+      args: "the logout button",
+    });
+    const again =
+      restarted.target?.kind === "session" ? restarted.target.sessionId : "";
+    await expect(client.flow.run({ sessionId: again })).resolves.toEqual(
+      expect.objectContaining({
+        status: "running",
+        seq: 1,
+        round: 1,
+        steps: [
+          expect.objectContaining({
+            args: "the logout button",
+            prompt: "/research the logout button",
+          }),
+          expect.objectContaining({ status: null }),
+        ],
+      }),
+    );
   });
 
   it("groups the flows by place, with the chain of skills of each", async () => {

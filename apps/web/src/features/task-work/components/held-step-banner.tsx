@@ -1,21 +1,24 @@
 import type { FlowRun, StepTarget } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
-import { TriangleAlert } from "lucide-react";
+import { CircleAlert, Pause, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import {
   useEnterOutput,
   useOneMoreRound,
   useRerunStep,
+  useSkipStep,
 } from "~/api/flow.mutations";
 import { Banner, bannerVariants } from "~/components/ui/banner";
 import { Button } from "~/components/ui/button";
 import { InlineCode } from "~/components/ui/inline-code";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { useResumeFlow } from "~/hooks/use-resume-flow";
 import { formatCount } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
+import { retryOffered, skipOffered } from "~/lib/run-control";
 import { stepLink } from "~/lib/step-link";
 
 export function HeldStepBanner({
@@ -27,6 +30,7 @@ export function HeldStepBanner({
 }) {
   const [entering, setEntering] = useState(false);
   const rerun = useRerunStep();
+  const skip = useSkipStep();
   const oneMoreRound = useOneMoreRound();
   const navigate = useNavigate();
   const [key] = run.missing;
@@ -49,6 +53,58 @@ export function HeldStepBanner({
       );
     },
   };
+  const step = formatCount(run.stepIndex + 1);
+  const skipAction = {
+    label: "Skip",
+    busy: skip.isPending,
+    onClick: () => {
+      void skip.mutateAsync({ runId: run.runId, seq: run.seq }).then(
+        ({ target }) => {
+          goTo(target);
+        },
+        (error: unknown) => {
+          notifyFailure(error, "FLOW.STEP_NOT_SKIPPED");
+        },
+      );
+    },
+  };
+  if (retryOffered(run)) {
+    const interrupted = run.stop?.kind !== "failed";
+    return (
+      <Banner
+        tone="destructive"
+        role="alert"
+        icon={<CircleAlert aria-hidden="true" />}
+        title={messageText(
+          interrupted ? "FLOW_STEP.STEP_INTERRUPTED" : "FLOW_STEP.FAILED",
+          { step },
+        )}
+        detail={
+          interrupted && run.steps[run.stepIndex]?.kind === "script"
+            ? messageText("FLOW_STEP.MAY_HAVE_ACTED")
+            : undefined
+        }
+        actions={[{ ...rerunAction, label: "Retry" }, skipAction]}
+      />
+    );
+  }
+  if (run.stop?.kind === "needs" && skipOffered(run)) {
+    return (
+      <Banner
+        tone="warning"
+        role="status"
+        icon={<TriangleAlert aria-hidden="true" />}
+        title={messageText("FLOW_STEP.NEEDS", {
+          step,
+          steps: run.stop.steps.join(", "),
+        })}
+        actions={[skipAction]}
+      />
+    );
+  }
+  if (run.paused) {
+    return <PausedBanner taskId={taskId} run={run} />;
+  }
   if (run.stop?.kind === "limit") {
     const { max, target } = run.stop;
     return (
@@ -83,7 +139,6 @@ export function HeldStepBanner({
     );
   }
   if (run.stop?.kind === "answer") {
-    const step = formatCount(run.stepIndex + 1);
     return (
       <Banner
         tone="warning"
@@ -128,6 +183,29 @@ export function HeldStepBanner({
           label: "Enter the value",
           onClick: () => {
             setEntering(true);
+          },
+        },
+      ]}
+    />
+  );
+}
+
+function PausedBanner({ taskId, run }: { taskId: string; run: FlowRun }) {
+  const resumeFlow = useResumeFlow(taskId);
+  return (
+    <Banner
+      tone="muted"
+      role="status"
+      icon={<Pause aria-hidden="true" />}
+      title={messageText(
+        run.stop?.kind === "paused" ? "FLOW_STEP.PAUSED" : "FLOW_STEP.PAUSING",
+      )}
+      actions={[
+        {
+          label: "Resume",
+          busy: resumeFlow.resuming,
+          onClick: () => {
+            resumeFlow.resume(run.runId);
           },
         },
       ]}

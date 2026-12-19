@@ -1,6 +1,11 @@
 import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
+  toPauseRunCommand,
+  toRestartRunCommand,
+  toResumeRunCommand,
+  toSkipStepCommand,
+  toStopRunCommand,
   toAnswerStepCommand,
   toApproveStepCommand,
   toRejectStepCommand,
@@ -80,6 +85,21 @@ export const flowRouter = {
   ),
   rejectStep: os.flow.rejectStep.handler(async ({ context, input }) =>
     toStepHandled(await context.commandBus.execute(toRejectStepCommand(input))),
+  ),
+  skipStep: os.flow.skipStep.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toSkipStepCommand(input))),
+  ),
+  restartRun: os.flow.restartRun.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toRestartRunCommand(input))),
+  ),
+  pauseRun: os.flow.pauseRun.handler(async ({ context, input }) =>
+    toStepHandled(await context.commandBus.execute(toPauseRunCommand(input))),
+  ),
+  resumeRun: os.flow.resumeRun.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toResumeRunCommand(input))),
+  ),
+  stopRun: os.flow.stopRun.handler(async ({ context, input }) =>
+    toStepHandled(await context.commandBus.execute(toStopRunCommand(input))),
   ),
   watchRuns: os.flow.watchRuns.handler(({ context, signal }) =>
     context.flows.watchRuns({ signal }),

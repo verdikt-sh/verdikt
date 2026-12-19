@@ -4,6 +4,8 @@ import type {
   FlowIdInput,
   NextStepInput,
   PrepareFlowInput,
+  RestartRunInput,
+  RunInput,
   RunStepInput,
   TrustFlowInput,
   TrustSuggestInput,
@@ -98,6 +100,65 @@ export function useRerunStep() {
         });
       }
     },
+  });
+}
+
+export function useSkipStep() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.skipStep.mutationKey(),
+    mutationFn: (input: RunStepInput) => orpc.flow.skipStep.call(input),
+    onSuccess: async ({ target }) => {
+      if (target?.kind === "session") {
+        await queryClient.invalidateQueries({
+          queryKey: taskListQuery().queryKey,
+        });
+      }
+    },
+  });
+}
+
+export function useRestartRun() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.restartRun.mutationKey(),
+    mutationFn: (input: RestartRunInput) => orpc.flow.restartRun.call(input),
+    onSuccess: async ({ target }) => {
+      if (target?.kind === "session") {
+        await queryClient.invalidateQueries({
+          queryKey: taskListQuery().queryKey,
+        });
+      }
+    },
+  });
+}
+
+export function usePauseRun() {
+  return useMutation({
+    mutationKey: orpc.flow.pauseRun.mutationKey(),
+    mutationFn: (input: RunInput) => orpc.flow.pauseRun.call(input),
+  });
+}
+
+export function useResumeRun() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.resumeRun.mutationKey(),
+    mutationFn: (input: RunInput) => orpc.flow.resumeRun.call(input),
+    onSuccess: async ({ target }) => {
+      if (target?.kind === "session") {
+        await queryClient.invalidateQueries({
+          queryKey: taskListQuery().queryKey,
+        });
+      }
+    },
+  });
+}
+
+export function useStopRun() {
+  return useMutation({
+    mutationKey: orpc.flow.stopRun.mutationKey(),
+    mutationFn: (input: RunInput) => orpc.flow.stopRun.call(input),
   });
 }
 

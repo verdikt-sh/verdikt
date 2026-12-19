@@ -30,6 +30,7 @@ function storedWith(flowSnapshot: string) {
       status: "running" as const,
       started_at: AT,
       ended_at: null,
+      paused_at: null,
       created_at: AT,
       updated_at: AT,
     },
@@ -203,6 +204,7 @@ describe("FlowRunMapper", () => {
         outputs: {},
         masked: false,
         item: null,
+        args: null,
       }),
     ).toBe("/implement add a button");
   });
@@ -257,6 +259,50 @@ describe("FlowRunMapper", () => {
       [null, null],
       [null, null],
     ]);
+  });
+
+  it("keeps the input a restarted step was given and the run's pause through a save and a read", () => {
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: null,
+      snapshot: mapper.toDomain(storedWith(SAVED_BEFORE_IDS)).snapshot,
+      at: AT,
+    });
+    run.replyEnded({ seq: 0, marker: false, at: LATER });
+    run.restart({
+      index: 0,
+      args: "try the other fix",
+      nextSessionId: "session-1",
+      at: LATER,
+    });
+    run.pause(LATER);
+
+    const again = mapper.toDomain(mapper.toPersistence(run));
+
+    expect(again.steps.map(({ args }) => args)).toEqual([
+      null,
+      "try the other fix",
+    ]);
+    expect(again.pausedAt).toEqual(LATER);
+  });
+
+  it("reads the input of a step saved before steps had their own input as no input", () => {
+    const stored = storedWith(SAVED_BEFORE_IDS);
+    const run = mapper.toDomain({
+      ...stored,
+      steps: stored.steps.map((step) => ({
+        ...step,
+        input_json: JSON.stringify({
+          v: 1,
+          value: { items: ["a"], item: null },
+        }),
+      })),
+    });
+
+    expect(run.stepAt(0)).toMatchObject({ items: ["a"], args: null });
   });
 
   it("reads a run saved before steps could run a script as it was saved", () => {

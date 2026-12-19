@@ -94,6 +94,16 @@ export class FlowReferenceDomainService {
     }));
   }
 
+  public stepsIn(text: string): string[] {
+    return [
+      ...new Set(
+        this.referencesOf(text).flatMap(({ ref }) =>
+          ref?.kind === "output" ? [ref.step] : [],
+        ),
+      ),
+    ];
+  }
+
   public problem({
     inputs,
     steps,

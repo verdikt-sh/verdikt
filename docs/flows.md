@@ -159,7 +159,7 @@ A step that declares outputs refuses any other key; one that declares none takes
 
 A step whose session or script ends without a required output does not finish: its flow waits, and the task shows `pr_url missing` above the conversation or the log, instead of Next step. **Rerun the step** plays it again, a new session for a skill step or its script again, as the same step and round; **Enter the value** records the output by hand, and the next step starts once nothing is missing.
 
-Exit code 0 starts the next step, unless a required output is missing. Any other ending fails the step and the flow: an exit code, a signal, its time limit, a script changed or not trusted, a task whose worktree could not be created, Verdikt quitting while it ran, or the task turning off. The flow strip opens the step's page while it runs: a read-only log, streamed line by line, and how the step ended; a script that exits 127 also shows the command it could not find, when its shell named it, and the `PATH` it ran with.
+Exit code 0 starts the next step, unless a required output is missing. Any other ending fails the step and stops the flow, which waits for you (see [When a step fails](#when-a-step-fails)): an exit code, a signal, its time limit, a script changed or not trusted, a task whose worktree could not be created, or the task turning off. A script Verdikt quit while it ran reads Interrupted once Verdikt starts again. The flow strip opens the step's page while it runs: a read-only log, streamed line by line, and how the step ended; a script that exits 127 also shows the command it could not find, when its shell named it, and the `PATH` it ran with.
 
 #### Outputs on the task
 
@@ -217,6 +217,25 @@ Each item is an item run of its own, under the step in the task's sidebar, label
 - `then: goes-on`: Claude is told to end its last reply of the step with a line holding exactly `<verdikt-step-done/>`, once the skill is done and nothing is left to ask you. The next step starts as soon as a reply ends with that line. If Claude asks you a question instead, the flow waits for your answer, and goes on after the reply that ends the step.
 
 Each next step starts a new session of the task, with a fresh conversation and its own model and effort: what a step must know of the earlier ones comes from the task's documents. The page opens the new session, and the session of an ended step links to it. Settings are frozen when the flow starts, so editing the file never changes a run under way.
+
+## When a step fails
+
+A step that fails stops the flow: the step shows in red with its log, and the task shows `Step 2 failed` with **Retry** and **Skip**. Nothing goes on by itself: no step is retried, and there is no way to carry on past a failure without saying so.
+
+- **Retry** plays the step again, as the same step run and round. A script gets the same `VERDIKT_STEP_RUN_ID`, so it can tell it already ran and avoid acting twice.
+- **Skip** ends the step as skipped, with no outputs, and goes on to the step below it in the file; skipping the last step ends the run. A later step that reads an output of a skipped step does not start: the task shows `Step 4 needs the outputs of open-pr, which did not run`, with **Skip**.
+
+A step found running when Verdikt starts, with no process left behind it, reads `Step 2 was interrupted`, with **Retry** and **Skip**. Verdikt never starts a script again by itself; for a script step the banner adds `This step may already have acted.`
+
+## Taking a run in hand
+
+The **…** menu of the flow strip holds:
+
+- **Pause flow**: the step under way ends as it would, and the flow holds before the next one, until **Resume** (on the banner, or **Resume flow** in the menu).
+- **Restart from step…**: picks a step the run played, and opens the same dialog as **Restart the run from here…** on a node of the graph. That step and every step after it play again, with the flow as it was when the run started, and the steps before it keep their results. The dialog lists what replays and lets you change the input of a skill step. The steps played before stay in their old round. Scripts get a new `VERDIKT_STEP_RUN_ID` and may act again. A restart is not offered while a step runs.
+- **Stop flow…**: after you confirm, ends the run as canceled: no later step starts and a running script is stopped. A step's session stays open.
+
+**Run this step again**, in the right-click menu of a step's session, plays only that step again, with the same input, once the run waits on it; nothing else moves.
 
 ## Where a step goes
 

@@ -85,8 +85,9 @@ export function nextStepOffered(flow: FlowRun): boolean {
 
 export function rerunOffered(flow: FlowRun): boolean {
   return (
-    flow.stop?.kind === "answer" ||
-    (flow.stop === null && flow.missing.length > 0)
+    (flow.status === "waiting" || flow.status === "interrupted") &&
+    flow.stop?.kind !== "needs" &&
+    flow.stop?.kind !== "limit"
   );
 }
 

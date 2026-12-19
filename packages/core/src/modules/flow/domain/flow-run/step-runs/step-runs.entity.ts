@@ -153,7 +153,12 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     );
   }
 
-  public started({ index, sessionId, at }: StepStartInput): StartedStep {
+  public started({
+    index,
+    sessionId,
+    args = null,
+    at,
+  }: StepStartInput): StartedStep {
     const { snapshot, steps } = this.props;
     const runId = this.id;
     const snapshotStep = snapshot.steps[index] ?? null;
@@ -167,9 +172,7 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     const suspended = suspension.suspends(snapshotStep);
     const opened = kind === "skill" && !suspended ? sessionId : null;
     const seq = (steps.at(-1)?.seq ?? -1) + 1;
-    const round = steps.filter(
-      (step) => step.parentSeq === null && step.stepId === stepId,
-    ).length;
+    const round = this.roundOf(stepId);
     const items =
       foreach === null
         ? null
@@ -184,6 +187,7 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
       stepId,
       round,
       sessionId: items === null ? opened : null,
+      args,
       items,
       suspended,
       at,
@@ -192,6 +196,27 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
       step,
       first: step.itemRun({ runId, index: 0, sessionId: opened, at }),
     };
+  }
+
+  public needing({ index, at }: StepStartInput): StepRunEntity {
+    const stepId = this.props.snapshot.steps[index]?.id;
+    if (stepId === undefined) {
+      throw new ArgumentOutOfRangeException(
+        "a flow run starts no step its flow does not have",
+        { metadata: { runId: this.id, index } },
+      );
+    }
+    return StepRunEntity.start({
+      runId: this.id,
+      seq: (this.props.steps.at(-1)?.seq ?? -1) + 1,
+      stepId,
+      round: this.roundOf(stepId),
+      sessionId: null,
+      args: null,
+      items: null,
+      suspended: false,
+      at,
+    });
   }
 
   public nextItem(
@@ -206,6 +231,12 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
         at,
       }) ?? null
     );
+  }
+
+  private roundOf(stepId: string): number {
+    return this.props.steps.filter(
+      (step) => step.parentSeq === null && step.stepId === stepId,
+    ).length;
   }
 
   private stepAt(seq: number): StepRunEntity | null {

@@ -421,7 +421,7 @@ describe("FlowRunAggregate", () => {
     expect(run.endedAt).toEqual(ENDED);
   });
 
-  it("fails the run when its script fails, with the step's result and the run's finish", () => {
+  it("stops the run when its script fails, with the step's result and no finish", () => {
     const run = onScript("waits");
 
     const ended = run.scriptEnded({
@@ -432,9 +432,9 @@ describe("FlowRunAggregate", () => {
       at: ENDED,
     });
 
-    expect(ended).toEqual({ kind: "over", status: "failed" });
-    expect(run.status).toBe("failed");
-    expect(run.endedAt).toEqual(ENDED);
+    expect(ended).toEqual({ kind: "held" });
+    expect(run.status).toBe("waiting");
+    expect(run.endedAt).toBeNull();
     expect(stepsOf(run).at(-1)).toMatchObject({
       seq: 1,
       status: "failed",
@@ -442,7 +442,6 @@ describe("FlowRunAggregate", () => {
     });
     expect(eventsOf(run)).toEqual([
       { seq: 1, type: "step-result", payload: { status: "failed" } },
-      { seq: null, type: "finish", payload: { status: "failed" } },
     ]);
   });
 
@@ -474,18 +473,6 @@ describe("FlowRunAggregate", () => {
         at: ENDED,
       }),
     ).toEqual({ kind: "ignored" });
-  });
-
-  it("fails the run whose script step was left running by an app that stopped", () => {
-    const run = onScript("waits");
-
-    expect(run.interrupt(ENDED)).toBe(true);
-
-    expect(run.status).toBe("failed");
-    expect(eventsOf(run)).toEqual([
-      { seq: 1, type: "step-result", payload: { status: "failed" } },
-      { seq: null, type: "finish", payload: { status: "failed" } },
-    ]);
   });
 
   it("keeps the outputs of a script step and hands them, by step id, to the steps after it", () => {
