@@ -215,6 +215,7 @@ describe("FlowRunMapper", () => {
         id: "build",
         outputs: null,
         route: null,
+        session: "new",
       },
     ]);
   });
@@ -272,6 +273,33 @@ describe("FlowRunMapper", () => {
     expect(
       snapshot.steps.map((step) => step.kind === "script" && step.secrets),
     ).toEqual([[]]);
+  });
+
+  it("reads a skill step saved before steps chose their session as one in a new session, and keeps a session through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "working-tree" },
+      snapshot: {
+        ...snapshot,
+        steps: snapshot.steps.map((step) =>
+          step.kind === "skill" ? { ...step, session: "fork" as const } : step,
+        ),
+      },
+      at: AT,
+    });
+
+    expect(
+      snapshot.steps.map((step) => step.kind === "skill" && step.session),
+    ).toEqual(["new"]);
+    expect(
+      mapper
+        .toDomain(mapper.toPersistence(run))
+        .snapshot.steps.map((step) => step.kind === "skill" && step.session),
+    ).toEqual(["fork"]);
   });
 
   it("keeps a frozen script and a step without a session through a save and a read", () => {

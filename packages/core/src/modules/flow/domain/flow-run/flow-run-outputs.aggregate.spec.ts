@@ -17,6 +17,7 @@ const IMPLEMENT: SnapshotStep = {
   transition: "goes-on",
   model: "opus",
   effort: "high",
+  session: "new",
   outputs: [
     { key: "pr_url", type: "url", required: true, secret: false },
     { key: "notes", type: "text", required: false, secret: false },
@@ -32,6 +33,7 @@ const REVIEW: SnapshotStep = {
   transition: "goes-on",
   model: "opus",
   effort: "high",
+  session: "new",
   outputs: null,
   route: null,
 };

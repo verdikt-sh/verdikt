@@ -46,6 +46,7 @@ export interface SessionChoices {
 export interface SessionProps extends SessionChoices {
   taskId: string;
   conversationId: string;
+  resumedConversationId: string | null;
   title: string;
   prompt: string;
   state: SessionState;
@@ -58,6 +59,11 @@ export interface SessionProps extends SessionChoices {
   stepIndex: number | null;
   lastActiveAt: Date;
   archivedAt: Date | null;
+}
+
+export interface ResumedConversation {
+  kind: "reuse" | "fork";
+  conversationId: string;
 }
 
 export interface CreateSessionInput extends SessionChoices {
@@ -75,6 +81,7 @@ export class SessionAggregate extends Entity<SessionProps> {
       props: {
         taskId: input.taskId,
         conversationId: input.conversationId,
+        resumedConversationId: null,
         title: titleOf(input.prompt),
         prompt: input.prompt,
         state: "on",
@@ -103,6 +110,10 @@ export class SessionAggregate extends Entity<SessionProps> {
 
   public get conversationId(): string {
     return this.props.conversationId;
+  }
+
+  public get resumedConversationId(): string | null {
+    return this.props.resumedConversationId;
   }
 
   public get title(): string {
@@ -229,6 +240,17 @@ export class SessionAggregate extends Entity<SessionProps> {
     this.props.stepInstruction = step.instruction;
     this.props.model = step.model;
     this.props.effort = step.effort;
+    this.touch(at);
+  }
+
+  public resumeConversation(
+    { kind, conversationId }: ResumedConversation,
+    at: Date,
+  ): void {
+    this.props.resumedConversationId = conversationId;
+    if (kind === "reuse") {
+      this.props.conversationId = conversationId;
+    }
     this.touch(at);
   }
 

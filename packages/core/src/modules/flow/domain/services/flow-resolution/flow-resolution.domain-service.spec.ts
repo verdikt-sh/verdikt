@@ -7,7 +7,10 @@ import type {
   RouteTarget,
   ScriptPresence,
   ScriptStep,
+  SkillStep,
+  Step,
   StepRoute,
+  StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
@@ -34,6 +37,7 @@ function definition(...skills: string[]): FlowDefinition {
       transition: "waits",
       model: null,
       effort: null,
+      session: "new",
       outputs: null,
       place: null,
       route: null,
@@ -184,31 +188,39 @@ function withArgs(argsOf: (string | null)[]): FlowDefinition {
 const NEXT_LINE: ProblemPlace = runLine(9);
 
 function routed(
-  ...steps: { id: string; route?: DefinedRoute; outputs?: string[] }[]
+  ...steps: {
+    id: string;
+    route?: DefinedRoute;
+    outputs?: string[];
+    session?: StepSession;
+  }[]
 ): FlowDefinition {
   return {
     ...definition(),
     version: 2,
-    steps: steps.map(({ id, route = null, outputs = [] }, index) => ({
-      kind: "skill",
-      id,
-      skill: "plan",
-      args: null,
-      transition: "waits",
-      model: null,
-      effort: null,
-      outputs:
-        outputs.length === 0
-          ? null
-          : outputs.map((key) => ({
-              key,
-              type: "text",
-              required: false,
-              secret: false,
-            })),
-      place: runLine(index + 3),
-      route,
-    })),
+    steps: steps.map(
+      ({ id, route = null, outputs = [], session = "new" }, index) => ({
+        kind: "skill",
+        id,
+        skill: "plan",
+        args: null,
+        transition: "waits",
+        model: null,
+        effort: null,
+        session,
+        outputs:
+          outputs.length === 0
+            ? null
+            : outputs.map((key) => ({
+                key,
+                type: "text",
+                required: false,
+                secret: false,
+              })),
+        place: runLine(index + 3),
+        route,
+      }),
+    ),
   };
 }
 
@@ -236,6 +248,34 @@ function table(
 
 function problemOf(flow: FlowDefinition): FlowProblem | null {
   return project([file("loop", flow)], ["plan"])[0]?.problem ?? null;
+}
+
+function skillAt(
+  skill: string,
+  { line, session }: { line: number; session: StepSession },
+): SkillStep {
+  return {
+    kind: "skill",
+    id: null,
+    skill,
+    args: null,
+    transition: "waits",
+    model: null,
+    effort: null,
+    session,
+    outputs: null,
+    place: runLine(line),
+    route: null,
+  };
+}
+
+function withScript(steps: Step[]): FlowProblem | null {
+  const [flow] = projectWith({
+    files: [file("ship", { ...definition(), steps })],
+    skills: ["plan", "review"],
+    scripts: new Map([["scripts/check.sh", "file"]]),
+  });
+  return flow?.problem ?? null;
 }
 
 describe("FlowResolutionDomainService", () => {
@@ -688,6 +728,63 @@ describe("FlowResolutionDomainService", () => {
         )?.reason,
       ).toBe(
         'Step 2 answers with ${{ steps.review.outputs.kind }}, but step "review" declares no output "kind".',
+      );
+    });
+  });
+
+  describe("the session a step starts in", () => {
+    it("launches a flow whose step reuses or forks the conversation of the skill step before it", () => {
+      expect(
+        withScript([
+          skillAt("plan", { line: 2, session: "new" }),
+          skillAt("review", { line: 3, session: "reuse" }),
+          skillAt("review", { line: 4, session: "fork" }),
+        ]),
+      ).toBeNull();
+    });
+
+    it("refuses a first step that reuses or forks, at its line, since no step runs before it", () => {
+      expect(
+        withScript([skillAt("plan", { line: 2, session: "reuse" })]),
+      ).toEqual({
+        ...stepReason(
+          "Step 1 has session: reuse, but no step runs before it to go on from.",
+          0,
+        ),
+        place: runLine(2),
+      });
+    });
+
+    it("refuses a step that forks after a run: step, which has no conversation, at its line", () => {
+      expect(
+        withScript([
+          skillAt("plan", { line: 2, session: "new" }),
+          script("scripts/check.sh", 3),
+          skillAt("review", { line: 4, session: "fork" }),
+        ]),
+      ).toEqual({
+        ...stepReason(
+          "Step 3 has session: fork, but step 2, a run: step, may run right before it and has no conversation.",
+          2,
+        ),
+        place: runLine(4),
+      });
+    });
+
+    it("refuses a step that reuses when a run: step may jump to it, though a skill step is above it", () => {
+      const check = {
+        ...script("scripts/check.sh", 2),
+        id: "check",
+        route: table({ ok: "review", failed: "plan" }),
+      };
+      expect(
+        withScript([
+          check,
+          { ...skillAt("plan", { line: 3, session: "new" }), id: "plan" },
+          { ...skillAt("review", { line: 4, session: "reuse" }), id: "review" },
+        ])?.reason,
+      ).toBe(
+        "Step 3 has session: reuse, but step 1, a run: step, may run right before it and has no conversation.",
       );
     });
   });

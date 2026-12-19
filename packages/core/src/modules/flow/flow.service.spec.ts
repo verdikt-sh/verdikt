@@ -58,6 +58,16 @@ const STEPS_WITH_ARGS = `steps:
   - skill: review
 `;
 
+const GOES_ON_TOGETHER = `steps:
+  - skill: research
+    then: goes-on
+  - skill: implement
+    session: reuse
+    then: goes-on
+  - skill: review
+    session: fork
+`;
+
 const PAIR = `steps:
   - skill: research
   - skill: implement
@@ -101,6 +111,7 @@ describe("FlowService", () => {
       { name: "ship", text: SHIP },
       { name: "pair", text: PAIR },
       { name: "steps-with-args", text: STEPS_WITH_ARGS },
+      { name: "together", text: GOES_ON_TOGETHER },
     ]);
   });
 
@@ -305,6 +316,38 @@ describe("FlowService", () => {
     expect(step).not.toContain("--resume");
     expect(step.slice(2, 6)).toEqual(["--model", "sonnet", "--effort", "max"]);
     expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
+  });
+
+  it("starts a step that reuses in a new session going on with the conversation of the step before, and a step that forks in a copy of it", async () => {
+    await createTask("/together add a button");
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.not.toBeNull();
+    });
+    const [, conversation] = await started();
+
+    replyEnds(DONE_REPLY);
+    const reusing = await handedOver();
+    const reused = await started(reusing);
+
+    expect(reusing).not.toBe(SESSION_ID);
+    expect(reused.slice(0, 2)).toEqual(["--resume", conversation]);
+    expect(reused).not.toContain("--session-id");
+
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(async () => {
+      await expect(runOf(reusing)).resolves.toMatchObject({
+        next: { kind: "session", sessionId: expect.any(String) },
+      });
+    });
+    const forked = await started(await nextSessionOf(reusing));
+
+    expect(forked.slice(0, 5)).toEqual([
+      "--resume",
+      conversation,
+      "--fork-session",
+      "--session-id",
+      expect.not.stringMatching(conversation ?? ""),
+    ]);
   });
 
   it("lists the run of a task as its node: its flow, the place of its current step among all its steps, and each step run played with what opens it", async () => {

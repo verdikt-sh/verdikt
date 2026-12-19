@@ -168,6 +168,7 @@ describe.each([
               transition: "goes-on",
               model: null,
               effort: "high",
+              session: "new",
               outputs: null,
               place: expect.objectContaining({ line: 5 }),
               route: null,
@@ -180,6 +181,7 @@ describe.each([
               transition: "waits",
               model: null,
               effort: null,
+              session: "new",
               outputs: null,
               place: expect.objectContaining({ line: 8 }),
               route: null,
@@ -441,6 +443,69 @@ describe.each([
         step.kind === "skill" ? step.id : null,
       ),
     ).toEqual(["plan", null]);
+  });
+
+  it("reads the session a step starts in, new by default", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "kept",
+        text: afterPlan([
+          "  - skill: review",
+          "    session: reuse",
+          "  - skill: explore",
+          "    session: fork",
+          "  - skill: ship",
+          "    session: new",
+        ]),
+      },
+    ]);
+
+    const [file] = await disk.port.files(flows);
+
+    expect(file?.problem).toBeNull();
+    expect(
+      file?.definition?.steps.map((step) =>
+        step.kind === "skill" ? step.session : null,
+      ),
+    ).toEqual(["new", "reuse", "fork", "new"]);
+  });
+
+  it("reports a session that is not new, reuse or fork, and a session: on a run: step, at its line", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "unknown",
+        text: afterPlan(["  - skill: review", "    session: keep"]),
+      },
+      {
+        name: "script",
+        text: afterPlan(["  - run: ./check.sh", "    session: reuse"]),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+
+    expect(
+      files.map(({ name, problem }) => [
+        name,
+        problem?.reason,
+        problem?.place?.line,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "unknown",
+          'The flow is not valid at steps.1.session: Invalid option: expected one of "new"|"reuse"|"fork".',
+          4,
+        ],
+        [
+          "script",
+          "The flow is not valid at steps.1.run: a run: step has no conversation and takes no session:.",
+          3,
+        ],
+      ]),
+    );
   });
 
   it("reports an id that is empty, holds a space or starts with __ as a problem of its step, with its line", async () => {

@@ -96,11 +96,27 @@ export class SessionStartDomainService {
           ];
     }
     return [
-      "--session-id",
-      session.conversationId,
+      ...this.firstStartOf(session),
       ...shared,
       "--",
       session.pendingPrompt ?? session.prompt,
+    ];
+  }
+
+  private firstStartOf(session: SessionAggregate): string[] {
+    const resumed = session.resumedConversationId;
+    if (resumed === null) {
+      return ["--session-id", session.conversationId];
+    }
+    if (resumed === session.conversationId) {
+      return ["--resume", resumed];
+    }
+    return [
+      "--resume",
+      resumed,
+      "--fork-session",
+      "--session-id",
+      session.conversationId,
     ];
   }
 

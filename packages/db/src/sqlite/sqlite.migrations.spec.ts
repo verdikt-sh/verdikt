@@ -499,3 +499,75 @@ describe("the SQLite migrations, for the script a flow step runs", () => {
     ).resolves.toEqual([]);
   });
 });
+
+describe("the SQLite migrations, for a step that reuses the conversation before it", () => {
+  let db: Kysely<any>;
+
+  beforeEach(() => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("keeps every session as it was, with no resumed conversation, and lets two sessions hold one conversation", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0066")).migrateToLatest();
+    await db
+      .insertInto("session")
+      .values({
+        ...session("s0"),
+        status: "unread",
+        conversation_file: "/conversations/s0.jsonl",
+        marked_unread: 1,
+        pending_prompt: "/review",
+        step_instruction: "End with the marker.",
+        step_index: 2,
+      })
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+    await db
+      .insertInto("session")
+      .values({
+        ...session("s1"),
+        conversation_id: "conversation-s0",
+        resumed_conversation_id: "conversation-s0",
+      })
+      .execute();
+
+    await expect(
+      db.selectFrom("session").selectAll().orderBy("id").execute(),
+    ).resolves.toEqual([
+      {
+        ...session("s0"),
+        status: "unread",
+        conversation_file: "/conversations/s0.jsonl",
+        marked_unread: 1,
+        archived_at: null,
+        pending_prompt: "/review",
+        step_instruction: "End with the marker.",
+        step_index: 2,
+        resumed_conversation_id: null,
+      },
+      {
+        ...session("s1"),
+        conversation_id: "conversation-s0",
+        conversation_file: null,
+        archived_at: null,
+        pending_prompt: null,
+        step_instruction: null,
+        step_index: null,
+        resumed_conversation_id: "conversation-s0",
+      },
+    ]);
+    await expect(
+      db
+        .insertInto("session")
+        .values({ ...session("s2"), state: "paused" })
+        .execute(),
+    ).rejects.toThrow("CHECK constraint failed");
+  });
+});

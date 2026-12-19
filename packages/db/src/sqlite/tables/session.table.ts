@@ -18,6 +18,7 @@ export interface SessionTable {
   id: string;
   task_id: string;
   conversation_id: string;
+  resumed_conversation_id: string | null;
   title: string;
   prompt: string;
   state: SessionState;
@@ -42,6 +43,7 @@ export const SESSION_COLUMNS = {
   id: { kind: "text", nullable: false, optional: false },
   task_id: { kind: "text", nullable: false, optional: false },
   conversation_id: { kind: "text", nullable: false, optional: false },
+  resumed_conversation_id: { kind: "text", nullable: true, optional: true },
   title: { kind: "text", nullable: false, optional: false },
   prompt: { kind: "text", nullable: false, optional: false },
   state: { kind: "text", nullable: false, optional: false },

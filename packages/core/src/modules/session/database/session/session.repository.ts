@@ -94,6 +94,9 @@ export class SessionRepository implements SessionRepositoryPort {
         .onConflict((conflict) =>
           conflict.column("id").doUpdateSet((update) => ({
             conversation_id: update.ref("excluded.conversation_id"),
+            resumed_conversation_id: update.ref(
+              "excluded.resumed_conversation_id",
+            ),
             title: update.ref("excluded.title"),
             state: update.ref("excluded.state"),
             status: update.ref("excluded.status"),

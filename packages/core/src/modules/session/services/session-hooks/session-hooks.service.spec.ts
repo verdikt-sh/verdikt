@@ -522,6 +522,7 @@ describe("SessionHooksService, with the real receiver", () => {
           model: "sonnet",
           effort: "low",
           instruction: null,
+          conversation: { kind: "new" },
         },
       });
       submitted = [];
@@ -697,6 +698,7 @@ describe("SessionHooksService, with the real receiver", () => {
           model: "sonnet",
           effort: "low",
           instruction: null,
+          conversation: { kind: "new" },
         },
       });
       await started(STEP_SESSION);
