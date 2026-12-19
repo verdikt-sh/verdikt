@@ -36,7 +36,16 @@ export function FlowRow({ flow }: { flow: FlowEntry }) {
       <span className="flex min-w-0 items-center gap-1.5">
         <span className="truncate font-mono">{flow.token}</span>
         {flow.extension === ".yml" && <Badge variant="file">.yml</Badge>}
-        <LocalCopyBadge local={flow.local} />
+        {flow.isNew ? (
+          <Badge
+            variant="yours"
+            title="Written in Verdikt and not launched yet: nothing is pushed."
+          >
+            New
+          </Badge>
+        ) : (
+          <LocalCopyBadge local={flow.local} />
+        )}
       </span>
       <span
         className={

@@ -12,7 +12,13 @@ A flow is one YAML file, ending in `.yaml` or `.yml`; its file name is its name,
 | Personal     | `~/.verdikt/flows/<name>.yaml`         | only you, in every repo                |
 | Organisation | `flows/<name>.yaml` of the plugin repo | every member, as `/<namespace>:<name>` |
 
-Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow cannot start until you remove one. A personal flow wins over a project flow of the same name. Verdikt only reads flows: change one in its file, through a pull request for a shared one. The organisation's plugin repository is set by `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` (see [self-hosting](self-hosting.md)).
+Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow cannot start until you remove one. A personal flow wins over a project flow of the same name. Apart from a new flow, Verdikt only reads flows: change one in its file, through a pull request for a shared one. The organisation's plugin repository is set by `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` (see [self-hosting](self-hosting.md)).
+
+### Write a new flow
+
+**New flow**, on the Flows page, starts a flow from nothing. Give it a name, choose where it is saved (this repository's `.verdikt/flows/`, or your `~/.verdikt/flows/`), start it empty or from a copy of a flow, and say what it should do: **Ask Claude** opens a task in your checkout of the repository, on the branch it is on, where Claude writes the file and its scripts. Nothing is pushed. The New-flow screen draws the graph as the file fills, then shows Verdikt's check of the file: passed, or failed at its line. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
+
+The flow is marked **New** in the list until its first launch. **Discard** deletes what was written and keeps the task.
 
 ## Example
 

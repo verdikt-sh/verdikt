@@ -1,6 +1,5 @@
 import type { ClaudeModel, FlowDetail } from "@repo/sdk";
-import { Link, useParams } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { useParams } from "@tanstack/react-router";
 import { Fragment } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
@@ -15,6 +14,7 @@ import { FlowHeading } from "~/features/flows/components/flow-heading";
 import { FlowInputs } from "~/features/flows/components/flow-inputs";
 import { FlowMenu } from "~/features/flows/components/flow-menu";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
+import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
 import { LocalChangesCard } from "~/features/flows/components/local-changes";
 import { StepCard } from "~/features/flows/components/step-card";
 import { StepTransition } from "~/features/flows/components/step-transition";
@@ -24,25 +24,6 @@ type FlowStepsProps = {
   flow: FlowDetail;
   models: readonly ClaudeModel[] | undefined;
 };
-
-function FlowBreadcrumb({ name }: { name: string | null }) {
-  return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
-      <Link to="/flows" className="shrink-0 text-intro-muted hover:underline">
-        Flows
-      </Link>
-      {name !== null && (
-        <>
-          <ChevronRight
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-muted-foreground/60"
-          />
-          <span className="truncate text-item-title">{name}</span>
-        </>
-      )}
-    </nav>
-  );
-}
 
 function FlowSteps({ flow, models }: FlowStepsProps) {
   return (
@@ -102,7 +83,7 @@ export function FlowDetailContainer() {
       className="flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-background"
     >
       <HeaderPortal slot="title">
-        <FlowBreadcrumb name={flow?.name ?? null} />
+        <FlowsBreadcrumb name={flow?.name ?? null} />
       </HeaderPortal>
       {flow !== null && (
         <HeaderPortal slot="actions">

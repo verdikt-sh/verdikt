@@ -28,3 +28,11 @@ export class FlowLocalNotDiscardedException extends ExceptionBase {
 export class FlowValueRefusedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_VALUE_REFUSED;
 }
+
+export class FlowNameRefusedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_NAME_REFUSED;
+}
+
+export class FlowNameTakenException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_NAME_TAKEN;
+}

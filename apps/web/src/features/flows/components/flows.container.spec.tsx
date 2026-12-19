@@ -129,6 +129,7 @@ const ORGANISATION_GROUP: FlowGroups["groups"][number] = {
       launchable: true,
       problem: null,
       local: null,
+      isNew: false,
     },
   ],
 };
@@ -147,6 +148,7 @@ const SHIP_ENTRY: FlowEntry = {
   launchable: true,
   problem: null,
   local: null,
+  isNew: false,
 };
 
 const GROUPS: FlowGroups = {
@@ -178,6 +180,7 @@ const GROUPS: FlowGroups = {
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
           local: null,
+          isNew: false,
         },
       ],
     },
@@ -214,6 +217,7 @@ const SHIP: FlowDetail = {
       model: null,
       effort: null,
       problem: null,
+      place: null,
     },
     {
       id: "implement",
@@ -226,6 +230,7 @@ const SHIP: FlowDetail = {
       model: null,
       effort: "medium",
       problem: null,
+      place: null,
     },
   ],
 };
@@ -255,6 +260,7 @@ const ORGANISATION_SHIP: FlowDetail = {
       model: null,
       effort: null,
       problem: null,
+      place: null,
     },
   ],
 };
@@ -360,6 +366,11 @@ function renderAt(path: string) {
         }),
         createRoute({
           getParentRoute: () => appRoute,
+          path: "/flows/new/",
+          component: () => <p>New flow form</p>,
+        }),
+        createRoute({
+          getParentRoute: () => appRoute,
           path: "/new-task",
           component: () => null,
         }),
@@ -412,7 +423,39 @@ it("lists the flows grouped by place, with the path of each group, the chain of 
   expect(rowOf(personal, "/solo")).toHaveTextContent(
     /^\/soloStep 1 calls \/deploy, a skill this repo does not have\.deploy$/u,
   );
-  expect(screen.getByRole("banner")).toHaveTextContent("Flows2");
+  expect(screen.getByRole("banner")).toHaveTextContent("Flows2New flow");
+});
+
+it("marks a flow written in Verdikt New until its first launch, in place of its local draft badge", async () => {
+  host.groups.mockResolvedValue({
+    groups: GROUPS.groups.map((group) =>
+      group.flows.includes(SHIP_ENTRY)
+        ? {
+            ...group,
+            flows: [
+              { ...SHIP_ENTRY, isNew: true, local: { files: 1, only: true } },
+            ],
+          }
+        : group,
+    ),
+  });
+  renderAt("/flows");
+
+  const platform = await screen.findByRole("region", { name: /^platform/u });
+  const row = rowOf(platform, "/ship");
+  expect(within(row).getByText("New")).toBeInTheDocument();
+  expect(within(row).queryByText("Local draft")).not.toBeInTheDocument();
+});
+
+it("opens the New flow form from the header", async () => {
+  const user = userEvent.setup();
+  const view = renderAt("/flows");
+
+  await user.click(await screen.findByRole("link", { name: "New flow" }));
+
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe("/flows/new");
+  });
 });
 
 it("says one input in the singular", async () => {

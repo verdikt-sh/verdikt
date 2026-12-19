@@ -50,7 +50,7 @@ export class FlowEntryService {
   public entryOf(
     { ref, file, definition, problem }: Flow,
     local: FlowEntryResponseDto["local"],
-  ): FlowEntryResponseDto {
+  ): Omit<FlowEntryResponseDto, "isNew"> {
     const ofFile = problem !== null && new FlowProblemVO(problem).isOfFile();
     const steps = ofFile ? [] : (definition?.steps ?? []);
     const inputs = ofFile ? [] : (definition?.inputs ?? []);
@@ -93,19 +93,23 @@ export class FlowEntryService {
     };
   }
 
-  public entriesOf({
-    flows,
-    locals,
-  }: {
-    flows: readonly Flow[];
-    locals: ReadonlyMap<string, LocalFlow>;
-  }): FlowEntryResponseDto[] {
-    return flows.map((flow) =>
-      this.entryOf(
+  public entriesOf(
+    {
+      flows,
+      locals,
+    }: {
+      flows: readonly Flow[];
+      locals: ReadonlyMap<string, LocalFlow>;
+    },
+    newIds: ReadonlySet<string>,
+  ): FlowEntryResponseDto[] {
+    return flows.map((flow) => ({
+      ...this.entryOf(
         flow,
         this.localCopyOf(flow, locals.get(flow.ref.name) ?? null),
       ),
-    );
+      isNew: newIds.has(this.idOf(flow.ref)),
+    }));
   }
 
   public localCheckOf(

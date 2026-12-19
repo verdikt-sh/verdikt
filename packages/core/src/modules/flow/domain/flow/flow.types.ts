@@ -12,6 +12,10 @@ export const FLOW_LEVELS = SKILL_LEVELS;
 
 export type FlowLevel = SkillLevel;
 
+export const NEW_FLOW_LEVELS = ["project", "personal"] as const;
+
+export type NewFlowLevel = (typeof NEW_FLOW_LEVELS)[number];
+
 export const TRANSITIONS = ["waits", "goes-on"] as const;
 
 export type Transition = (typeof TRANSITIONS)[number];

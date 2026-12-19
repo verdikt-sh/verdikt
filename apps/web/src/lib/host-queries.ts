@@ -352,6 +352,10 @@ export function flowQuery(id: string) {
   return orpc.flow.get.queryOptions({ input: { id }, staleTime: Infinity });
 }
 
+export function newFlowQuery(id: string) {
+  return orpc.flow.newFlow.queryOptions({ input: { id } });
+}
+
 export function flowSuggestQuery(input: SuggestInput | null) {
   return queryOptions({
     queryKey: orpc.flow.suggest.queryKey({

@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { Inject, Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
@@ -19,6 +21,8 @@ import {
 import type { ChangeFlowProps } from "@repo/core/modules/task/commands/change-flow/change-flow.command";
 import type { CreateTaskProps } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
+import type { NewFlowProps } from "@repo/core/modules/task/commands/new-flow/new-flow.command";
+import type { NewFlowTaskResponseDto } from "@repo/core/modules/task/commands/new-flow/new-flow.response.dto";
 import {
   TASK_REPOSITORY,
   type TaskRepositoryPort,
@@ -28,6 +32,10 @@ import {
   flowChangePrompt,
   flowChangeTitle,
 } from "@repo/core/modules/task/domain/task/flow-change.catalog";
+import {
+  flowNewPrompt,
+  flowNewTitle,
+} from "@repo/core/modules/task/domain/task/flow-new.catalog";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import {
@@ -151,6 +159,58 @@ export class TaskCreationService {
       session,
       flowStep: null,
     });
+  }
+
+  public async newFlow({
+    repoId,
+    level,
+    name,
+    from,
+    ...props
+  }: NewFlowProps): Promise<NewFlowTaskResponseDto> {
+    const target = await this.flows.newTargetOf({ repoId, level, name, from });
+    const repo = await this.repos.get(repoId);
+    const branch = await this.repos.currentBranch(repo);
+    const started = await this.started({
+      ...props,
+      repo,
+      title: flowNewTitle({ flow: name, request: props.request }),
+    });
+    const { task } = started;
+    const session = await this.sessions.create({
+      ...props.session,
+      taskId: task.id,
+      prompt: flowNewPrompt({
+        flow: name,
+        request: props.request,
+        file: join(target.dir, target.path),
+        shown: target.shown,
+        dir: target.dir,
+        copy: target.copy,
+        checkout: repo.root,
+        branch,
+      }),
+    });
+    await this.tasks.save(task);
+    const worktree = await this.worktrees.onCheckout({
+      taskId: task.id,
+      repoId: repo.id,
+      repoRoot: repo.root,
+      branch,
+    });
+    await this.flows.newFlowAsked({
+      target,
+      request: props.request,
+      taskId: task.id,
+      sessionId: session.id,
+    });
+    const created = await this.finished(started, {
+      repo,
+      worktree,
+      session,
+      flowStep: null,
+    });
+    return { ...created, flowId: target.id };
   }
 
   private async started({

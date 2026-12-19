@@ -52,7 +52,7 @@ import {
   SkillService,
 } from "@repo/core/modules/skill/skill.service";
 
-interface Place {
+export interface Place {
   level: FlowLevel;
   repoPath: string | null;
   label: string;
@@ -74,7 +74,7 @@ interface Found {
   flow: Flow;
 }
 
-interface FoundRead extends Found {
+export interface FoundRead extends Found {
   base: RepoBase | null;
   locals: ReadonlyMap<string, LocalFlow>;
 }
@@ -157,7 +157,9 @@ export class FlowCatalogService implements IEventHandler<
     this.changed();
   }
 
-  public async groups(): Promise<FlowGroupResponseDto[]> {
+  public async groups(
+    newIds: ReadonlySet<string>,
+  ): Promise<FlowGroupResponseDto[]> {
     const places = await this.places();
     const groups = await Promise.all(
       places.map(async (place) => ({
@@ -165,7 +167,7 @@ export class FlowCatalogService implements IEventHandler<
         repoPath: place.repoPath,
         label: place.label,
         path: place.heading,
-        flows: this.entries.entriesOf(await this.read(place)),
+        flows: this.entries.entriesOf(await this.read(place), newIds),
       })),
     );
     return groups.filter((group) => group.flows.length > 0);
@@ -251,6 +253,14 @@ export class FlowCatalogService implements IEventHandler<
           file: `${FLOWS_FOLDER}/${flow.file}`,
           scripts: this.copies.scriptsRunBy(flow.definition),
         };
+  }
+
+  public async placeOf(
+    repoId: string,
+    level: FlowLevel,
+  ): Promise<Place | null> {
+    const places = await this.placesOf([await this.repos.get(repoId)]);
+    return places.find((candidate) => candidate.level === level) ?? null;
   }
 
   public async get(id: string): Promise<FlowDetailResponseDto | null> {
@@ -374,7 +384,7 @@ export class FlowCatalogService implements IEventHandler<
     };
   }
 
-  private async find(id: string): Promise<FoundRead | null> {
+  public async find(id: string): Promise<FoundRead | null> {
     const ref = this.entries.refOf(id);
     if (ref === null) {
       return null;
@@ -392,7 +402,7 @@ export class FlowCatalogService implements IEventHandler<
     return flow === undefined ? null : { place, flow, base, locals };
   }
 
-  private read(place: Place): Promise<FlowsRead> {
+  public read(place: Place): Promise<FlowsRead> {
     return this.reader.read({
       ...place,
       namespace: place.plugin?.namespace ?? null,

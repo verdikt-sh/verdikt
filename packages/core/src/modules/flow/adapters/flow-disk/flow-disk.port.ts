@@ -32,4 +32,5 @@ export interface FlowDiskPort {
   scriptAt(input: ScriptAtInput): Promise<ScriptFound>;
   readScript(input: ScriptAtInput): Promise<ScriptBytes>;
   removeFile(input: ScriptAtInput): Promise<boolean>;
+  createFile(input: ScriptAtInput): Promise<boolean>;
 }

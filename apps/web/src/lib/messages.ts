@@ -393,6 +393,15 @@ const EXCEPTION_MESSAGES = {
     detail:
       "Git could not put every file back as it is on the base branch. Look at the files, then try again.",
   },
+  "FLOW.NAME_REFUSED": {
+    text: "A flow cannot have this name",
+    detail:
+      "Use letters, digits, dots, dashes and underscores, starting with a letter or a digit.",
+  },
+  "FLOW.NAME_TAKEN": {
+    text: "A flow already has this name here",
+    detail: "Pick another name, or save it in the other place.",
+  },
   "PROBLEM_REPORT.NOT_SENT": {
     text: "GitHub did not confirm the issue",
     detail:

@@ -2,6 +2,8 @@ import type { INestApplicationContext } from "@nestjs/common";
 import { FakeFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import type { FlowStart } from "@repo/core/modules/flow/flow.service";
+import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
+import type { NewFlowResponseDto } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.response.dto";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { CLAUDE_PLUGINS_PORT } from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
@@ -92,6 +94,13 @@ export function createFlowTask(
 export async function taskTitles(bed: FlowBed): Promise<string[]> {
   const { tasks } = await bed.queries.execute(new ListTasksQuery());
   return tasks.map((task) => task.title);
+}
+
+export function newFlowOf(
+  bed: FlowBed,
+  id: string,
+): Promise<NewFlowResponseDto | null> {
+  return bed.queries.execute(new GetNewFlowQuery({ id }));
 }
 
 export function addFlowSession(

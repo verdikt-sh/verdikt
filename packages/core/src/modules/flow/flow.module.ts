@@ -11,7 +11,9 @@ import {
 import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
 import { AnswerStepCommandHandler } from "@repo/core/modules/flow/commands/answer-step/answer-step.command-handler";
 import { ApproveStepCommandHandler } from "@repo/core/modules/flow/commands/approve-step/approve-step.command-handler";
+import { CreateFlowFileCommandHandler } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.command-handler";
 import { DiscardLocalCommandHandler } from "@repo/core/modules/flow/commands/discard-local/discard-local.command-handler";
+import { DiscardNewFlowCommandHandler } from "@repo/core/modules/flow/commands/discard-new-flow/discard-new-flow.command-handler";
 import { EnterStepOutputCommandHandler } from "@repo/core/modules/flow/commands/enter-step-output/enter-step-output.command-handler";
 import { NextStepCommandHandler } from "@repo/core/modules/flow/commands/next-step/next-step.command-handler";
 import { OneMoreRoundCommandHandler } from "@repo/core/modules/flow/commands/one-more-round/one-more-round.command-handler";
@@ -28,6 +30,8 @@ import { TrustSuggestScriptCommandHandler } from "@repo/core/modules/flow/comman
 import { FlowRunRepository } from "@repo/core/modules/flow/database/flow-run/flow-run.repository";
 import { FLOW_RUN_REPOSITORY } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FLOW_DB } from "@repo/core/modules/flow/database/flow.tables";
+import { NewFlowRepository } from "@repo/core/modules/flow/database/new-flow/new-flow.repository";
+import { NEW_FLOW_REPOSITORY } from "@repo/core/modules/flow/database/new-flow/new-flow.repository.port";
 import { AskedScriptsDomainService } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
@@ -41,6 +45,7 @@ import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunStepQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.query-handler";
 import { GetFlowRunQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query-handler";
 import { GetFlowQueryHandler } from "@repo/core/modules/flow/queries/get-flow/get-flow.query-handler";
+import { GetNewFlowQueryHandler } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query-handler";
 import { GetStepsOfRunQueryHandler } from "@repo/core/modules/flow/queries/get-steps-of-run/get-steps-of-run.query-handler";
 import { ListFlowGroupsQueryHandler } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query-handler";
 import { ListFlowsQueryHandler } from "@repo/core/modules/flow/queries/list-flows/list-flows.query-handler";
@@ -53,6 +58,8 @@ import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/fl
 import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import { FlowFolderWatchService } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import { FlowLocalChangesService } from "@repo/core/modules/flow/services/flow-local-changes/flow-local-changes.service";
+import { FlowNewPlaceService } from "@repo/core/modules/flow/services/flow-new-place/flow-new-place.service";
+import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
@@ -86,6 +93,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
   providers: [
     CoreDatabaseModule.provideTables(FLOW_DB),
     { provide: FLOW_RUN_REPOSITORY, useClass: FlowRunRepository },
+    { provide: NEW_FLOW_REPOSITORY, useClass: NewFlowRepository },
     {
       provide: FLOW_DISK_PORT,
       useFactory: (
@@ -123,6 +131,8 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     FlowFolderReadService,
     FlowCatalogService,
     FlowLocalChangesService,
+    FlowNewService,
+    FlowNewPlaceService,
     FlowDetailService,
     StepAdvanceService,
     StepWorkService,
@@ -145,8 +155,11 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     StopRunCommandHandler,
     OpenFlowCommandHandler,
     DiscardLocalCommandHandler,
+    CreateFlowFileCommandHandler,
+    DiscardNewFlowCommandHandler,
     ListFlowGroupsQueryHandler,
     GetFlowQueryHandler,
+    GetNewFlowQueryHandler,
     PrepareFlowQueryHandler,
     ListSecretsQueryHandler,
     TrustFlowScriptsCommandHandler,

@@ -2,6 +2,9 @@ import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
 import {
+  createFlowFileInputSchema,
+  flowFileCreatedSchema,
+  flowOpenedSchema,
   flowProblemDetailSchema,
   flowSourceSchema,
   launchFromSchema,
@@ -9,7 +12,10 @@ import {
   localCopySchema,
   localDiscardedSchema,
   type localFileSchema,
-  type problemPlaceSchema,
+  type newFlowLevelSchema,
+  newFlowReadSchema,
+  type newFlowSchema,
+  problemPlaceSchema,
   type sourceLineSchema,
 } from "./flow-local.js";
 import {
@@ -235,6 +241,7 @@ export const flowEntrySchema = flowSummarySchema.extend({
   inputCount: z.number().int().nonnegative(),
   chain: z.array(z.string()),
   extension: flowFileExtensionSchema,
+  isNew: z.boolean(),
 });
 
 export const flowGroupSchema = z.strictObject({
@@ -273,6 +280,7 @@ export const flowStepSchema = z.strictObject({
   model: z.string().nullable(),
   effort: effortSchema.nullable(),
   problem: z.string().nullable(),
+  place: problemPlaceSchema.nullable(),
 });
 
 export const inputTypeSchema = z.enum([
@@ -319,11 +327,6 @@ export const flowDetailSchema = flowSummarySchema.extend({
 });
 
 export const flowDetailReadSchema = flowDetailSchema.nullable();
-
-export const flowOpenedSchema = z.strictObject({
-  name: z.string(),
-  shown: z.string(),
-});
 
 export const flowCatalogChangeSchema = z.strictObject({});
 
@@ -402,6 +405,9 @@ export const flowContract = {
   watchCatalog: oc.output(eventIterator(flowCatalogChangeSchema)),
   prepare: oc.input(prepareFlowInputSchema).output(startCheckSchema),
   discardLocal: oc.input(flowIdInputSchema).output(localDiscardedSchema),
+  createFile: oc.input(createFlowFileInputSchema).output(flowFileCreatedSchema),
+  newFlow: oc.input(flowIdInputSchema).output(newFlowReadSchema),
+  discardNew: oc.input(flowIdInputSchema).output(localDiscardedSchema),
   trust: oc.input(trustFlowInputSchema).output(flowTrustedSchema),
   suggest: oc.input(suggestInputSchema).output(flowSuggestedSchema),
   trustSuggest: oc.input(trustSuggestInputSchema).output(suggestTrustedSchema),
@@ -486,3 +492,8 @@ export type LocalDiscarded = z.infer<typeof localDiscardedSchema>;
 export type SourceLine = z.infer<typeof sourceLineSchema>;
 export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
 export type FlowProblemDetail = z.infer<typeof flowProblemDetailSchema>;
+export type NewFlowLevel = z.infer<typeof newFlowLevelSchema>;
+export type NewFlow = z.infer<typeof newFlowSchema>;
+export type NewFlowRead = z.infer<typeof newFlowReadSchema>;
+export type FlowFileCreated = z.infer<typeof flowFileCreatedSchema>;
+export type CreateFlowFileInput = z.infer<typeof createFlowFileInputSchema>;

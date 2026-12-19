@@ -4,6 +4,7 @@ import type {
   FlowRun,
   FlowRunStepRead,
   FlowSummary,
+  NewFlow,
   StepsOfRunRead,
   StepTarget,
   SuggestAnswer,
@@ -27,6 +28,7 @@ import {
   flowRunQuery,
   flowRunStepQuery,
   flowSuggestQuery,
+  newFlowQuery,
   stepsOfRunQuery,
   taskListQuery,
   taskRunsQuery,
@@ -75,6 +77,19 @@ export function useFlow(id: string): {
   const query = useQuery(flowQuery(id));
   return {
     flow: query.data ?? null,
+    loading: query.isPending,
+    failed: query.isError,
+  };
+}
+
+export function useNewFlow(id: string): {
+  newFlow: NewFlow | null;
+  loading: boolean;
+  failed: boolean;
+} {
+  const query = useQuery(newFlowQuery(id));
+  return {
+    newFlow: query.data ?? null,
     loading: query.isPending,
     failed: query.isError,
   };
