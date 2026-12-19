@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- every command of a flow run changes its private state and pending events, and verdikt-ddd forbids a base class to split it; a split waits for its own design */
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import type { FlowEventVO } from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
 import type {
@@ -16,8 +17,11 @@ import type {
   OutputInput,
   ReplyEndInput,
   RerunInput,
+  RestartInput,
+  ResumeInput,
   ScriptEnd,
   ScriptEndInput,
+  SkipInput,
   StartFlowRunInput,
   StepStartInput,
   TakenBackStep,
@@ -55,6 +59,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
         steps: [],
         startedAt: input.at,
         endedAt: null,
+        pausedAt: null,
       },
       createdAt: input.at,
       updatedAt: input.at,
@@ -95,6 +100,14 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return this.props.endedAt;
   }
 
+  public get pausedAt(): Date | null {
+    return this.props.pausedAt;
+  }
+
+  public isPaused(): boolean {
+    return this.props.pausedAt !== null;
+  }
+
   public stepAt(seq: number): StepRunEntity | null {
     return this.props.steps.find((step) => step.seq === seq) ?? null;
   }
@@ -117,6 +130,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       steps: this.props.snapshot.steps,
       played: this.props.steps.map((step) => step.played()),
       runStatus: this.props.status,
+      paused: this.isPaused(),
     });
   }
 
@@ -191,8 +205,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       status === "error" ||
       (status === "failed" && !this.path().decides(seq))
     ) {
-      this.finish({ current, status: "failed", at });
-      return { kind: "over", status: "failed" };
+      return this.stops(current, at);
     }
     if (status === "success" && this.path().missingOf(seq).length > 0) {
       this.holds(current, at);
@@ -289,11 +302,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     const current = this.currentStep();
     if (
       current?.seq !== seq ||
-      this.isOver() ||
-      !(
-        (current.isHeld() && this.path().missingOf(seq).length > 0) ||
-        this.path().stop() !== null
-      )
+      !this.standsStill() ||
+      this.path().stop()?.kind === "needs"
     ) {
       return null;
     }
@@ -323,12 +333,107 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     if (current === null || this.props.status !== "running") {
       return false;
     }
-    if (this.path().snapshotStep(current.seq)?.kind === "script") {
-      this.finish({ current, status: "failed", at });
-      return true;
-    }
     this.runs().marks({ step: current, status: "interrupted", at });
     this.settles("interrupted", at);
+    return true;
+  }
+
+  public skip({ seq, nextSessionId, at }: SkipInput): GoneOn | null {
+    const current = this.currentStep();
+    const stop = this.path().stop();
+    if (
+      current?.seq !== seq ||
+      !(
+        this.props.status === "interrupted" ||
+        stop?.kind === "failed" ||
+        stop?.kind === "needs"
+      )
+    ) {
+      return null;
+    }
+    const play = this.runs().parentOf(current) ?? current;
+    for (const step of new Set([current, play])) {
+      step.records({}, at);
+      this.ends({ current: step, status: "canceled", at });
+    }
+    const below = this.path().below(play.seq);
+    if (below.kind === "end") {
+      this.closes("success", at);
+      return { kind: "over", status: "success" };
+    }
+    this.props.status = "running";
+    return this.entersStep({
+      index: below.index,
+      sessionId: this.sessionFor(below.index, nextSessionId),
+      at,
+    });
+  }
+
+  public restart({
+    index,
+    args,
+    nextSessionId,
+    at,
+  }: RestartInput): GoneOn | null {
+    if (
+      this.props.status === "running" ||
+      !this.props.steps.some(
+        ({ stepId }) => this.path().indexOf(stepId) === index,
+      )
+    ) {
+      return null;
+    }
+    this.endsUnfinished(at);
+    this.props.endedAt = null;
+    this.props.pausedAt = null;
+    this.props.status = "running";
+    const skill = this.props.snapshot.steps[index]?.kind === "skill";
+    return this.entersStep({
+      index,
+      sessionId: this.sessionFor(index, nextSessionId),
+      args: skill ? args : null,
+      at,
+    });
+  }
+
+  public pause(at: Date): boolean {
+    if (this.isOver() || this.isPaused()) {
+      return false;
+    }
+    this.props.pausedAt = at;
+    this.touch(at);
+    return true;
+  }
+
+  public resume({ nextSessionId, at }: ResumeInput): GoneOn | null {
+    if (!this.isPaused()) {
+      return null;
+    }
+    const stopped = this.path().stop()?.kind === "paused";
+    this.props.pausedAt = null;
+    this.touch(at);
+    const play = this.currentStep();
+    if (!stopped || play === null) {
+      return { kind: "held" };
+    }
+    const routed = this.path().routeOf(this.path().playOf(play.seq).seq);
+    if (routed.kind !== "step") {
+      return { kind: "held" };
+    }
+    this.props.status = "running";
+    return this.entersStep({
+      index: routed.index,
+      sessionId: this.sessionFor(routed.index, nextSessionId),
+      at,
+    });
+  }
+
+  public cancel(at: Date): boolean {
+    if (this.isOver()) {
+      return false;
+    }
+    this.endsUnfinished(at);
+    this.closes("canceled", at);
     return true;
   }
 
@@ -396,6 +501,12 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   private entersStep(input: StepStartInput): GoneOn {
     const { sessionId, at } = input;
+    if (this.path().skippedBefore(input.index, Infinity).length > 0) {
+      const needing = this.added(this.runs().needing(input), at);
+      this.ends({ current: needing, status: "failed", at });
+      this.settles("waiting", at);
+      return { kind: "held" };
+    }
     const { step, first } = this.runs().started(input);
     this.added(step, at);
     if (step.isIn("suspended")) {
@@ -454,17 +565,54 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     if (!this.path().isHeldOnRoute()) {
       this.ends({ current: play, status, at });
     }
-    if (routed.kind === "stop") {
+    if (routed.kind === "stop" || this.isPaused()) {
       this.settles("waiting", at);
       return { kind: "held" };
     }
-    const next = this.props.snapshot.steps[routed.index];
     this.props.status = "running";
     return this.entersStep({
       index: routed.index,
-      sessionId: next?.kind === "skill" ? nextSessionId : null,
+      sessionId: this.sessionFor(routed.index, nextSessionId),
       at,
     });
+  }
+
+  private sessionFor(index: number, sessionId: string | null): string | null {
+    return this.props.snapshot.steps[index]?.kind === "skill"
+      ? sessionId
+      : null;
+  }
+
+  private standsStill(): boolean {
+    return (
+      this.props.status === "waiting" || this.props.status === "interrupted"
+    );
+  }
+
+  private stops(current: StepRunEntity, at: Date): ScriptEnd {
+    this.ends({ current, status: "failed", at });
+    this.endsParent({ current, status: "failed", at });
+    this.settles("waiting", at);
+    return { kind: "held" };
+  }
+
+  private endsUnfinished(at: Date): void {
+    const current = this.currentStep();
+    if (current === null) {
+      return;
+    }
+    if (current.endedAt === null || current.isHeld()) {
+      this.ends({ current, status: "canceled", at });
+    }
+    this.endsParent({ current, status: "canceled", at });
+  }
+
+  private endsParent({ current, status, at }: FinishInput): void {
+    const parent = this.runs().parentOf(current);
+    if (parent?.endedAt === null) {
+      parent.records(this.runs().collected(parent), at);
+      this.ends({ current: parent, status, at });
+    }
   }
 
   private holds(current: StepRunEntity, at: Date): void {
@@ -480,11 +628,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   private finish({ current, status, at }: FinishInput): void {
     this.ends({ current, status, at });
-    const parent = this.runs().parentOf(current);
-    if (parent?.endedAt === null) {
-      parent.records(this.runs().collected(parent), at);
-      this.ends({ current: parent, status, at });
-    }
+    this.endsParent({ current, status, at });
+    this.closes(status, at);
+  }
+
+  private closes(status: RunStatus, at: Date): void {
     this.props.endedAt = at;
     this.#pending = this.#pending.finished(status, at);
     this.settles(status, at);

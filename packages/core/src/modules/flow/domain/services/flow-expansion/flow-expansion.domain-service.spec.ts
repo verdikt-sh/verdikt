@@ -270,6 +270,7 @@ describe("FlowExpansionDomainService", () => {
         outputs,
         masked: false,
         item: null,
+        args: null,
         sessionBefore: null,
       }).prompt,
     ).toBe(
@@ -293,6 +294,7 @@ describe("FlowExpansionDomainService", () => {
         outputs,
         masked: true,
         item: null,
+        args: null,
         sessionBefore: null,
       }).prompt,
     ).toContain('<output step="research" key="token">\n••••\n</output>');
@@ -319,6 +321,7 @@ describe("FlowExpansionDomainService", () => {
       round: 0,
       outputs: {},
       item: { label: "react", version: "19" },
+      args: null,
       sessionBefore: null,
     };
 
@@ -371,6 +374,7 @@ describe("FlowExpansionDomainService", () => {
       outputs: {},
       masked: false,
       item: null,
+      args: null,
       sessionBefore: null,
     });
 
@@ -397,6 +401,7 @@ describe("FlowExpansionDomainService", () => {
       outputs: {},
       masked: false,
       item: null,
+      args: null,
     };
 
     expect(
@@ -487,6 +492,7 @@ describe("FlowExpansionDomainService", () => {
           outputs: {},
           masked: false,
           item: null,
+          args: null,
           sessionBefore: null,
         },
       ),
@@ -891,7 +897,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
   });
 
   it("shows a script step waiting for approval as the command it runs, then the values it reads as data", () => {
-    const at = { index: 1, round: 0, masked: true, item: null };
+    const at = { index: 1, round: 0, masked: true, item: null, args: null };
 
     expect(expansion.payloadOf(SUSPENDED, { ...at, outputs: {} })).toBe(
       "./scripts/check.sh",
@@ -909,7 +915,14 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
   });
 
   it("has no payload for an ask step, nor a question for a script step", () => {
-    const at = { index: 0, round: 0, masked: true, item: null, outputs: {} };
+    const at = {
+      index: 0,
+      round: 0,
+      masked: true,
+      item: null,
+      args: null,
+      outputs: {},
+    };
 
     expect(() => expansion.payloadOf(SUSPENDED, at)).toThrow(
       /has no step 0 to confirm/,

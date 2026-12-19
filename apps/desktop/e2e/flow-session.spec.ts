@@ -409,7 +409,7 @@ test("the line under the flow strip and the line under the open document's heade
   });
 });
 
-test("a flow goes from a skill step to a script step that exits 0, then to one that exits 1, whose read-only page streams its log, says how it ended and fails the flow", async () => {
+test("a flow goes from a skill step to a script step that exits 0, then to one that exits 1, whose read-only page streams its log, says how it ended and stops the flow on a red banner offering Retry and Skip", async () => {
   const platform = repoWithSkills();
   scratch.push(platform);
   await withApp(test.info().outputPath("user-data"), async (app) => {
@@ -454,10 +454,15 @@ test("a flow goes from a skill step to a script step that exits 0, then to one t
     );
     await expect(stepArea(page)).toContainText(/exit 1 · \d+s/u);
     await expect(page.getByRole("banner")).toContainText("verify · run 1");
+    const failed = page.getByRole("alert").filter({ hasText: "Step 3 failed" });
+    await expect(failed.getByRole("button", { name: "Retry" })).toBeVisible();
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await expectNoAccessibilityViolations(page, { electron: true });
     }
+
+    await failed.getByRole("button", { name: "Skip" }).click();
+    await expect(failed).toBeHidden();
   });
 });
 

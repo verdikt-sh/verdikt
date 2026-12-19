@@ -21,7 +21,13 @@ export type FlowStepCode =
   | "FLOW_STEP.ASKS"
   | "FLOW_STEP.ASKED"
   | "FLOW_STEP.AWAITS_APPROVAL"
-  | "FLOW_STEP.NEVER_RAN";
+  | "FLOW_STEP.NEVER_RAN"
+  | "FLOW_STEP.FAILED"
+  | "FLOW_STEP.STEP_INTERRUPTED"
+  | "FLOW_STEP.MAY_HAVE_ACTED"
+  | "FLOW_STEP.NEEDS"
+  | "FLOW_STEP.PAUSED"
+  | "FLOW_STEP.PAUSING";
 
 export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.CODE": { text: "Exited with code {code}" },
@@ -69,4 +75,14 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.UNLISTED_ANSWER": {
     text: 'Step {step} answered "{answer}", which its next: does not list',
   },
+  "FLOW_STEP.FAILED": { text: "Step {step} failed" },
+  "FLOW_STEP.STEP_INTERRUPTED": { text: "Step {step} was interrupted" },
+  "FLOW_STEP.MAY_HAVE_ACTED": {
+    text: "This step may already have acted.",
+  },
+  "FLOW_STEP.NEEDS": {
+    text: "Step {step} needs the outputs of {steps}, which did not run",
+  },
+  "FLOW_STEP.PAUSED": { text: "The flow is paused" },
+  "FLOW_STEP.PAUSING": { text: "The flow pauses before its next step" },
 } as const satisfies Record<FlowStepCode, Message>;

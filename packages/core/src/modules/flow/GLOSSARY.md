@@ -1,6 +1,6 @@
 # Flow
 
-A flow runs its steps in a task, one after another unless a step's next: picks another (ADR-0208): a skill of Claude Code, each in its own session of the task, or a script with no session (ADR-0204). It is a YAML file, `.yaml` or `.yml`, under `.verdikt/flows/` of a repo or of the user's home (ADR-0164, ADR-0165), or under `flows/` of the organisation plugin (ADR-0162), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, or on its first step when that step is a script step, after `FlowStartCheckService` checked the start question was answered, and it records the flow run with it (ADR-0160), then each step run and the flow events of the run in one transaction (ADR-0202), each step with its step args or the text the flow was launched with (ADR-0178). Each next skill step runs in a new session of the task, with a fresh conversation unless its **Step session** says `reuse` or `fork`, to go on from the conversation of the step played before it, and the previous session turns off (ADR-0175, ADR-0210): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0161), and `NextStepCommand` when the user asks for it; a script step is announced with `FlowScriptStepStartedEvent`, for the script module to run its frozen script, and `FlowService.scriptStepEnded` takes back how it ended (ADR-0204); at start-up, `FlowRunRecoveryService` sets right the flow runs the app left unfinished. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0163). A project flow is read at the base ref of its repo, which `RepoService.baseFiles` gives, and a working-tree file missing from it or different is a local draft; the catalog reads again when the base moves, on `RepoBaseMovedEvent` or a change of the ref's file (ADR-0190). Every flow is read-only in Verdikt (ADR-0164): `OpenFlowCommand` opens a flow's file in the user's default editor, from the detail of every flow (ADR-0213). `FlowInputDomainService` binds the flow inputs a launch gives, refusing it when one is missing or of no type it takes, and `FlowReferenceDomainService` checks and replaces the references of step args, a step output standing for a labelled data block after the prompt (ADR-0207). `FlowStepOutputService` records the step outputs a skill step's session writes, and a step run that ends without a required one is a held step, which `EnterStepOutputCommand` and `RerunStepCommand` end. In a version 2 flow, a step's next: picks the step that follows it, which may be an earlier one: `FlowRouteDomainService` checks every next: when the flow is read, and the flow run follows it after each step, waiting on a route stop that `RerunStepCommand` or `OneMoreRoundCommand` ends (ADR-0208). `FlowSuggestService` freezes the suggest script of a flow input at the base ref for the script module and trusts it. A flow run that enters an ask step, or a step that needs an approval, is suspended there with no session and no script started, and announces it with `FlowStepSuspendedEvent` for the notification module; `FlowStepAnswerService` records the answer of an ask step, or the approval or the rejection of the other, which `AnswerStepCommand`, `ApproveStepCommand` and `RejectStepCommand` carry, and `StepSuspensionDomainService` says which steps suspend, the buttons of an ask step and the step outputs an answer records (ADR-0215).
+A flow runs its steps in a task, one after another unless a step's next: picks another (ADR-0208): a skill of Claude Code, each in its own session of the task, or a script with no session (ADR-0204). It is a YAML file, `.yaml` or `.yml`, under `.verdikt/flows/` of a repo or of the user's home (ADR-0164, ADR-0165), or under `flows/` of the organisation plugin (ADR-0162), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, or on its first step when that step is a script step, after `FlowStartCheckService` checked the start question was answered, and it records the flow run with it (ADR-0160), then each step run and the flow events of the run in one transaction (ADR-0202), each step with its step args or the text the flow was launched with (ADR-0178). Each next skill step runs in a new session of the task, with a fresh conversation unless its **Step session** says `reuse` or `fork`, to go on from the conversation of the step played before it, and the previous session turns off (ADR-0175, ADR-0210): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0161), and `NextStepCommand` when the user asks for it; a script step is announced with `FlowScriptStepStartedEvent`, for the script module to run its frozen script, and `FlowService.scriptStepEnded` takes back how it ended (ADR-0204); at start-up, `FlowRunRecoveryService` sets right the flow runs the app left unfinished. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0163). A project flow is read at the base ref of its repo, which `RepoService.baseFiles` gives, and a working-tree file missing from it or different is a local draft; the catalog reads again when the base moves, on `RepoBaseMovedEvent` or a change of the ref's file (ADR-0190). Every flow is read-only in Verdikt (ADR-0164): `OpenFlowCommand` opens a flow's file in the user's default editor, from the detail of every flow (ADR-0213). `FlowInputDomainService` binds the flow inputs a launch gives, refusing it when one is missing or of no type it takes, and `FlowReferenceDomainService` checks and replaces the references of step args, a step output standing for a labelled data block after the prompt (ADR-0207). `FlowStepOutputService` records the step outputs a skill step's session writes, and a step run that ends without a required one is a held step, which `EnterStepOutputCommand` and `RerunStepCommand` end. In a version 2 flow, a step's next: picks the step that follows it, which may be an earlier one: `FlowRouteDomainService` checks every next: when the flow is read, and the flow run follows it after each step, waiting on a route stop that `RerunStepCommand` or `OneMoreRoundCommand` ends (ADR-0208). `FlowSuggestService` freezes the suggest script of a flow input at the base ref for the script module and trusts it. A flow run that enters an ask step, or a step that needs an approval, is suspended there with no session and no script started, and announces it with `FlowStepSuspendedEvent` for the notification module; `FlowStepAnswerService` records the answer of an ask step, or the approval or the rejection of the other, which `AnswerStepCommand`, `ApproveStepCommand` and `RejectStepCommand` carry, and `StepSuspensionDomainService` says which steps suspend, the buttons of an ask step and the step outputs an answer records (ADR-0215). A step that fails stops its flow run on a failed stop instead of failing it; `FlowRunControlService` skips the step a run waits on, restarts a run from a step it played, pauses and resumes it, and stops it, which `SkipStepCommand`, `RestartRunCommand`, `PauseRunCommand`, `ResumeRunCommand` and `StopRunCommand` carry, announcing a stop with `FlowRunStoppedEvent` for the script module (ADR-0216).
 
 ## Language
 
@@ -65,8 +65,32 @@ A step run whose session or script ended without a required step output, so its 
 _Avoid_: blocked step, stuck step, failed step
 
 **Rerun the step**:
-The same step run of a held step, at the same round, started once more: a new session for a skill step, its script for a script step (ADR-0207).
-_Avoid_: restart, replay, retry step
+The same step run of a step its flow run waits on (held, stopped by a failure or a route stop, or interrupted), at the same round, started once more: a new session for a skill step, its script, with the same `VERDIKT_STEP_RUN_ID`, for a script step (ADR-0207). The banner of a failed or interrupted step calls it Retry.
+_Avoid_: restart, replay
+
+**Failed stop**:
+The route stop of a flow run whose current step failed: the run waits, not failed, until the user reruns or skips the step (ADR-0216).
+_Avoid_: failed run, crash
+
+**Needs stop**:
+The route stop of a flow run whose next step reads a step output of a step that was skipped, so it does not start (ADR-0216).
+_Avoid_: missing dependency, dependency stop
+
+**Skip the step**:
+Ending the step a flow run waits on as skipped, with no step outputs, and going on to the step below it in the flow's file; the run ends once the last step is skipped (ADR-0216).
+_Avoid_: ignore, bypass, continue on error
+
+**Restart from a step**:
+Playing again a step the flow run already played, and every step after it, in a new round of each, from the flow snapshot of the run; the step runs played before stay as old rounds, and a skill step may get other step args. Refused while a step runs (ADR-0216).
+_Avoid_: rerun the run, reset, start over
+
+**Paused**:
+Said of a flow run the user asked to hold: its current step ends as it would, and no next step starts until it is resumed (ADR-0216).
+_Avoid_: halted, frozen run
+
+**Stop the flow**:
+Ending a flow run as canceled at the user's request, with its unfinished step runs canceled and its running script stopped (`FlowRunStoppedEvent`) (ADR-0216).
+_Avoid_: kill, abort
 
 **Enter the value**:
 A required step output a held step lacks, recorded by hand by the user; the step ends once none is missing (ADR-0207).
@@ -122,10 +146,10 @@ _Avoid_: run state, run phase, progress
 
 **Suspended**:
 The run status of a flow run, and of its step run, stopped on an ask step or on a step awaiting its approval (ADR-0215).
-_Avoid_: paused, blocked, on hold
+_Avoid_: blocked, on hold
 
 **Interrupted**:
-The run status of a flow run whose current step was cut off when its claude went away; such a run is not over.
+The run status of a flow run whose current step was cut off when its claude or its script went away, found at start-up; such a run is not over, and waits until the user reruns or skips the step. A script step is never started again by itself.
 _Avoid_: crashed, stale, orphaned
 
 **Hand-over**:
@@ -173,7 +197,7 @@ The word a step ends with, or the button the user picks on an ask step, that pic
 _Avoid_: verdict, decision, result
 
 **Skipped**:
-Said of a step its flow run passed over (ADR-0208).
+Said of a step its flow run passed over (ADR-0208), or one the user skipped; a skipped step run is stored as canceled while its run is not.
 _Avoid_: bypassed, omitted, not taken
 
 **Loop limit**:
@@ -181,7 +205,7 @@ How many times in a row a flow run may go back to an earlier step before it stop
 _Avoid_: retry limit, max retries, budget
 
 **Route stop**:
-Why a flow run waits after a step that is done: its answer is missing from its next: table, or its loop limit is reached (ADR-0208).
+Why a flow run waits: its step's answer is missing from its next: table, its loop limit is reached (ADR-0208), its step failed, its next step needs the outputs of a skipped one, or it is paused.
 _Avoid_: blocked run, stuck run
 
 **One more round**:

@@ -84,6 +84,7 @@ export interface FlowRunView {
   round: number;
   missing: string[];
   stop: RouteStop | null;
+  paused: boolean;
   suspension: SuspensionView | null;
   done: boolean;
   upcoming: number | null;
@@ -289,13 +290,14 @@ export class FlowRunViewService {
           ? {
               kind: "skill",
               skill: step.skill,
-              args: step.args,
+              args: played?.args ?? step.args,
               prompt: this.expansion.promptOf(run.snapshot, {
                 index,
                 round,
                 outputs,
                 masked: true,
                 item: played?.item?.value ?? null,
+                args: played?.args ?? null,
               }),
               transition: step.transition,
               status,
@@ -316,6 +318,7 @@ export class FlowRunViewService {
       round: run.path().playAt(seq).round,
       missing: run.heldFor(seq),
       stop: run.currentStep()?.seq === seq ? run.path().stop() : null,
+      paused: run.isPaused(),
       suspension: this.suspensionOf(run, seq),
       done: after?.kind === "end",
       upcoming: after?.kind === "step" ? after.index : null,
@@ -331,9 +334,8 @@ export class FlowRunViewService {
     if (played === null || !played.isIn("suspended") || run.isOver()) {
       return null;
     }
-    const path = run.path();
-    const index = path.indexAt(seq);
-    const step = path.snapshotStep(seq);
+    const index = run.path().indexAt(seq);
+    const step = run.path().snapshotStep(seq);
     if (index === null || step === null) {
       return null;
     }
@@ -356,6 +358,7 @@ export class FlowRunViewService {
             ...at,
             masked: true,
             item: null,
+            args: played.args,
           }),
         };
   }

@@ -5,6 +5,7 @@ import {
   FlowSecretService,
   type SecretEnvironment,
 } from "@repo/core/modules/flow-secret/flow-secret.service";
+import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -43,6 +44,7 @@ import {
 
 type StepEvent =
   | FlowScriptStepStartedEvent
+  | FlowRunStoppedEvent
   | TaskStateChangedEvent
   | WorktreeFailedEvent;
 
@@ -108,6 +110,7 @@ function inputsOf({
 
 @EventsHandler(
   FlowScriptStepStartedEvent,
+  FlowRunStoppedEvent,
   TaskStateChangedEvent,
   WorktreeFailedEvent,
 )
@@ -169,8 +172,15 @@ export class StepScriptService
     }
     if (event instanceof TaskStateChangedEvent) {
       if (event.state === "off") {
-        await this.stop(event.taskId);
+        await this.stop(this.keysOf(event.taskId));
       }
+      return;
+    }
+    if (event instanceof FlowRunStoppedEvent) {
+      const { runId, taskId } = event.props;
+      await this.stop(
+        this.keysOf(taskId).filter((key) => key.startsWith(`${runId}/`)),
+      );
       return;
     }
     await this.started(event.props);
@@ -182,9 +192,9 @@ export class StepScriptService
     );
   }
 
-  private async stop(taskId: string): Promise<void> {
+  private async stop(keys: readonly string[]): Promise<void> {
     await Promise.all(
-      this.keysOf(taskId).map(async (key) => {
+      keys.map(async (key) => {
         this.waits.get(key)?.abort();
         const ended = this.watch.stop(key);
         await this.processes.reapOwner({ kind: "flow-step", id: key });

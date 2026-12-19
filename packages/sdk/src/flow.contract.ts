@@ -2,15 +2,21 @@ import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
 import type {
+  answerStopSchema,
   approvalSuspensionSchema,
   askFieldSchema,
   askSuspensionSchema,
+  failedStopSchema,
   flowRunAskStepSchema,
   flowRunScriptStepSchema,
   flowRunSkillStepSchema,
+  limitStopSchema,
+  needsStopSchema,
+  pausedStopSchema,
 } from "./flow-run-step.js";
 import {
   flowRunStepSchema,
+  routeStopSchema,
   runStatusSchema,
   stepStatusSchema,
   suspensionSchema,
@@ -90,6 +96,15 @@ export const runStepInputSchema = z.object({
   seq: z.number().int().min(0),
 });
 
+export const runInputSchema = z.object({
+  runId: z.string().min(1),
+});
+
+export const restartRunInputSchema = runInputSchema.extend({
+  index: z.number().int().min(0),
+  args: z.string().nullable(),
+});
+
 export const enterOutputInputSchema = runStepInputSchema.extend({
   key: z.string().min(1),
   value: z.string().min(1),
@@ -99,22 +114,6 @@ export const answerStepInputSchema = runStepInputSchema.extend({
   answer: z.string().min(1),
   fields: z.record(z.string(), z.string()),
 });
-
-export const answerStopSchema = z.strictObject({
-  kind: z.literal("answer"),
-  answer: z.string().nullable(),
-});
-
-export const limitStopSchema = z.strictObject({
-  kind: z.literal("limit"),
-  max: z.number().int().nonnegative(),
-  target: z.string(),
-});
-
-export const routeStopSchema = z.discriminatedUnion("kind", [
-  answerStopSchema,
-  limitStopSchema,
-]);
 
 export const flowRunSchema = z.strictObject({
   runId: z.string(),
@@ -126,6 +125,7 @@ export const flowRunSchema = z.strictObject({
   round: z.number().int().nonnegative(),
   missing: z.array(z.string()),
   stop: routeStopSchema.nullable(),
+  paused: z.boolean(),
   suspension: suspensionSchema.nullable(),
   done: z.boolean(),
   upcoming: z.number().int().nonnegative().nullable(),
@@ -406,6 +406,11 @@ export const flowContract = {
   answerStep: oc.input(answerStepInputSchema).output(stepHandledSchema),
   approveStep: oc.input(runStepInputSchema).output(stepRerunSchema),
   rejectStep: oc.input(runStepInputSchema).output(stepHandledSchema),
+  skipStep: oc.input(runStepInputSchema).output(stepRerunSchema),
+  restartRun: oc.input(restartRunInputSchema).output(stepRerunSchema),
+  pauseRun: oc.input(runInputSchema).output(stepHandledSchema),
+  resumeRun: oc.input(runInputSchema).output(stepRerunSchema),
+  stopRun: oc.input(runInputSchema).output(stepHandledSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
   groups: oc.output(flowGroupsSchema),
   get: oc.input(flowIdInputSchema).output(flowDetailReadSchema),
@@ -436,6 +441,9 @@ export type FlowRun = z.infer<typeof flowRunSchema>;
 export type RouteStop = z.infer<typeof routeStopSchema>;
 export type AnswerStop = z.infer<typeof answerStopSchema>;
 export type LimitStop = z.infer<typeof limitStopSchema>;
+export type FailedStop = z.infer<typeof failedStopSchema>;
+export type NeedsStop = z.infer<typeof needsStopSchema>;
+export type PausedStop = z.infer<typeof pausedStopSchema>;
 export type AnswerStepInput = z.infer<typeof answerStepInputSchema>;
 export type FlowRunRead = z.infer<typeof flowRunReadSchema>;
 export type TaskRunsInput = z.infer<typeof taskRunsInputSchema>;
@@ -453,6 +461,8 @@ export type StepTarget = z.infer<typeof stepTargetSchema>;
 export type SessionTarget = z.infer<typeof sessionTargetSchema>;
 export type StepRunTarget = z.infer<typeof stepRunTargetSchema>;
 export type RunStepInput = z.infer<typeof runStepInputSchema>;
+export type RunInput = z.infer<typeof runInputSchema>;
+export type RestartRunInput = z.infer<typeof restartRunInputSchema>;
 export type EnterOutputInput = z.infer<typeof enterOutputInputSchema>;
 export type FlowRunStepRead = z.infer<typeof flowRunStepReadSchema>;
 export type FlowRunChange = z.infer<typeof flowRunChangeSchema>;

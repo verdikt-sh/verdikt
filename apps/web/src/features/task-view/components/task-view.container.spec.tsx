@@ -1565,6 +1565,7 @@ const FLOW_RUN: FlowRun = {
   missing: [],
   stop: null,
   suspension: null,
+  paused: false,
   done: false,
   upcoming: 1,
   next: null,

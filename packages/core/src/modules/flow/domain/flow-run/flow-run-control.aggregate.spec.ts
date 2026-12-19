@@ -1,0 +1,411 @@
+import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import type {
+  FlowSnapshot,
+  SnapshotStep,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import { describe, expect, it } from "vitest";
+
+const LAUNCHED = new Date("2026-12-01T10:00:00.000Z");
+const HANDED = new Date("2026-12-01T10:05:00.000Z");
+const ENDED = new Date("2026-12-01T10:09:00.000Z");
+const LATER = new Date("2026-12-01T10:12:00.000Z");
+
+function skill(id: string, args: string | null = null): SnapshotStep {
+  return {
+    kind: "skill",
+    confirm: false,
+    foreach: null,
+    id,
+    skill: "implement",
+    args,
+    transition: "goes-on",
+    model: "opus",
+    effort: "high",
+    session: "new",
+    outputs: null,
+    route: null,
+  };
+}
+
+function script(id: string): SnapshotStep {
+  return {
+    kind: "script",
+    confirm: false,
+    foreach: null,
+    id,
+    script: {
+      level: "project",
+      root: "/code/platform",
+      path: `scripts/${id}.sh`,
+      fingerprint: "f1",
+      content: "exit 0\n",
+    },
+    timeoutMs: 600_000,
+    transition: "goes-on",
+    outputs: null,
+    route: null,
+    secrets: [],
+  };
+}
+
+function snapshotOf(steps: SnapshotStep[]): FlowSnapshot {
+  return {
+    name: "ship",
+    argument: "add a button",
+    inputs: [],
+    steps,
+    launch: null,
+  };
+}
+
+function launched(...steps: SnapshotStep[]): FlowRunAggregate {
+  return FlowRunAggregate.start({
+    id: "run-1",
+    taskId: "task-1",
+    sessionId: "session-0",
+    ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+    source: { kind: "working-tree" },
+    snapshot: snapshotOf(steps),
+    at: LAUNCHED,
+  });
+}
+
+function onScript(...after: SnapshotStep[]): FlowRunAggregate {
+  const run = launched(skill("plan"), script("check"), ...after);
+  run.advance({ fromSeq: 0, nextSessionId: null, at: HANDED });
+  run.saved();
+  return run;
+}
+
+function failedOnScript(...after: SnapshotStep[]): FlowRunAggregate {
+  const run = onScript(...after);
+  run.scriptEnded({
+    seq: 1,
+    status: "failed",
+    nextSessionId: null,
+    outputs: { half: "done" },
+    at: ENDED,
+  });
+  run.saved();
+  return run;
+}
+
+function eventsOf(run: FlowRunAggregate) {
+  return run.pendingEvents.map(({ seq, content: { type, payload } }) => ({
+    seq,
+    type,
+    payload,
+  }));
+}
+
+describe("FlowRunAggregate, when a step fails or the app stops", () => {
+  it("stops on a script step that fails: the step fails, the run waits on a failed stop, and nothing finishes", () => {
+    const run = onScript(skill("ship"));
+
+    const ended = run.scriptEnded({
+      seq: 1,
+      status: "failed",
+      nextSessionId: "session-2",
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(ended).toEqual({ kind: "held" });
+    expect(run.status).toBe("waiting");
+    expect(run.endedAt).toBeNull();
+    expect(run.stepAt(1)).toMatchObject({ status: "failed", endedAt: ENDED });
+    expect(run.path().stop()).toEqual({ kind: "failed" });
+    expect(eventsOf(run)).toEqual([
+      { seq: 1, type: "step-result", payload: { status: "failed" } },
+    ]);
+  });
+
+  it("stops the same way on a script that could not run", () => {
+    const run = onScript();
+
+    run.scriptEnded({
+      seq: 1,
+      status: "error",
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(run.status).toBe("waiting");
+    expect(run.path().stop()).toEqual({ kind: "failed" });
+  });
+
+  it("retries a failed step in the same step run, which runs again", () => {
+    const run = failedOnScript(skill("ship"));
+
+    const again = run.rerun({ seq: 1, sessionId: null, at: LATER });
+
+    expect(again?.seq).toBe(1);
+    expect(run.status).toBe("running");
+    expect(run.stepAt(1)).toMatchObject({ status: "running", endedAt: null });
+    expect(run.steps).toHaveLength(2);
+  });
+
+  it("skips a failed step: its outputs are emptied, it reads Skipped, and the step below it starts", () => {
+    const run = failedOnScript(skill("ship"));
+
+    const gone = run.skip({ seq: 1, nextSessionId: "session-2", at: LATER });
+
+    expect(gone).toMatchObject({ kind: "next" });
+    expect(run.stepAt(1)).toMatchObject({
+      status: "canceled",
+      outputs: {},
+      endedAt: LATER,
+    });
+    expect(run.stepAt(2)).toMatchObject({
+      stepId: "ship",
+      sessionId: "session-2",
+      status: "running",
+    });
+    expect(run.status).toBe("running");
+    expect(run.path().statuses()).toEqual(["success", "skipped", "running"]);
+  });
+
+  it("ends the run well when the step it skips is its last", () => {
+    const run = failedOnScript();
+
+    expect(run.skip({ seq: 1, nextSessionId: null, at: LATER })).toEqual({
+      kind: "over",
+      status: "success",
+    });
+    expect(run.status).toBe("success");
+    expect(run.stepAt(1)?.status).toBe("canceled");
+  });
+
+  it("refuses to skip a step that runs or a step that only waits for Next", () => {
+    const running = onScript(skill("ship"));
+    const waiting = launched(skill("plan"), skill("ship"));
+    waiting.replyEnded({ seq: 0, marker: false, at: HANDED });
+
+    expect(running.skip({ seq: 1, nextSessionId: null, at: LATER })).toBeNull();
+    expect(waiting.skip({ seq: 0, nextSessionId: null, at: LATER })).toBeNull();
+  });
+
+  it("stops a step that needs the outputs of a skipped step, which can only be skipped", () => {
+    const run = failedOnScript(skill("ship", "${{ steps.check.outputs.url }}"));
+
+    const gone = run.skip({ seq: 1, nextSessionId: "session-2", at: LATER });
+
+    expect(gone).toEqual({ kind: "held" });
+    expect(run.stepAt(2)).toMatchObject({
+      stepId: "ship",
+      sessionId: null,
+      status: "failed",
+    });
+    expect(run.status).toBe("waiting");
+    expect(run.path().stop()).toEqual({ kind: "needs", steps: ["check"] });
+    expect(run.rerun({ seq: 2, sessionId: "session-3", at: LATER })).toBeNull();
+    expect(run.skip({ seq: 2, nextSessionId: null, at: LATER })).toEqual({
+      kind: "over",
+      status: "success",
+    });
+  });
+
+  it("marks a script step left running by an app that stopped as interrupted, and never runs it again by itself", () => {
+    const run = onScript(skill("ship"));
+
+    expect(run.interrupt(ENDED)).toBe(true);
+
+    expect(run.status).toBe("interrupted");
+    expect(run.endedAt).toBeNull();
+    expect(run.stepAt(1)?.status).toBe("interrupted");
+    expect(eventsOf(run)).toEqual([]);
+  });
+
+  it("retries or skips an interrupted step", () => {
+    const retried = onScript(skill("ship"));
+    retried.interrupt(ENDED);
+    const skipped = onScript(skill("ship"));
+    skipped.interrupt(ENDED);
+
+    expect(retried.rerun({ seq: 1, sessionId: null, at: LATER })?.seq).toBe(1);
+    expect(retried.status).toBe("running");
+    expect(
+      skipped.skip({ seq: 1, nextSessionId: "session-2", at: LATER }),
+    ).toMatchObject({ kind: "next" });
+    expect(skipped.stepAt(1)?.status).toBe("canceled");
+  });
+
+  it("runs the step a run waits on again, in a new session, without moving the flow", () => {
+    const run = launched(skill("plan"), skill("ship"));
+    run.replyEnded({ seq: 0, marker: false, at: HANDED });
+
+    const again = run.rerun({ seq: 0, sessionId: "session-1", at: LATER });
+
+    expect(again).toMatchObject({ seq: 0, sessionId: "session-1" });
+    expect(run.steps).toHaveLength(1);
+    expect(run.status).toBe("running");
+  });
+});
+
+describe("FlowRunAggregate, restarted from a step", () => {
+  it("replays a played step and the steps after it in a new round, keeping the old step runs and their outputs", () => {
+    const run = failedOnScript(skill("ship"));
+
+    const gone = run.restart({
+      index: 0,
+      args: null,
+      nextSessionId: "session-5",
+      at: LATER,
+    });
+
+    expect(gone).toMatchObject({ kind: "next" });
+    expect(run.status).toBe("running");
+    expect(
+      run.steps.map(({ stepId, round, status }) => ({
+        stepId,
+        round,
+        status,
+      })),
+    ).toEqual([
+      { stepId: "plan", round: 0, status: "success" },
+      { stepId: "check", round: 0, status: "failed" },
+      { stepId: "plan", round: 1, status: "running" },
+    ]);
+    expect(run.stepAt(1)?.outputs).toEqual({ half: "done" });
+    expect(run.stepAt(2)?.sessionId).toBe("session-5");
+  });
+
+  it("replays a skill step with the input it is given instead of its own", () => {
+    const run = failedOnScript();
+
+    run.restart({
+      index: 0,
+      args: "try the other fix",
+      nextSessionId: "session-5",
+      at: LATER,
+    });
+
+    expect(run.stepAt(2)?.args).toBe("try the other fix");
+    expect(run.stepAt(0)?.args).toBeNull();
+  });
+
+  it("reopens a run that is over", () => {
+    const run = launched(skill("plan"));
+    run.replyEnded({ seq: 0, marker: true, at: ENDED });
+    expect(run.status).toBe("success");
+
+    run.restart({ index: 0, args: null, nextSessionId: "s", at: LATER });
+
+    expect(run.status).toBe("running");
+    expect(run.endedAt).toBeNull();
+  });
+
+  it("is refused while a step runs, and from a step the run never played", () => {
+    const running = onScript(skill("ship"));
+    const failed = failedOnScript(skill("ship"));
+
+    expect(
+      running.restart({ index: 0, args: null, nextSessionId: null, at: LATER }),
+    ).toBeNull();
+    expect(
+      failed.restart({ index: 2, args: null, nextSessionId: null, at: LATER }),
+    ).toBeNull();
+  });
+
+  it("ends a step left unfinished, waiting or interrupted, as canceled", () => {
+    const run = onScript(skill("ship"));
+    run.interrupt(ENDED);
+
+    run.restart({ index: 1, args: null, nextSessionId: null, at: LATER });
+
+    expect(run.stepAt(1)).toMatchObject({ status: "canceled", endedAt: LATER });
+    expect(run.stepAt(2)).toMatchObject({ stepId: "check", round: 1 });
+  });
+});
+
+describe("FlowRunAggregate, paused or stopped", () => {
+  it("pauses before its next step: the step that runs ends, and the run waits on a paused stop", () => {
+    const run = onScript(skill("ship"));
+
+    expect(run.pause(ENDED)).toBe(true);
+    expect(run.status).toBe("running");
+    const ended = run.scriptEnded({
+      seq: 1,
+      status: "success",
+      nextSessionId: "session-2",
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(ended).toEqual({ kind: "held" });
+    expect(run.steps).toHaveLength(2);
+    expect(run.status).toBe("waiting");
+    expect(run.path().stop()).toEqual({ kind: "paused" });
+    expect(run.isPaused()).toBe(true);
+  });
+
+  it("goes on with its next step once resumed", () => {
+    const run = onScript(skill("ship"));
+    run.pause(ENDED);
+    run.scriptEnded({
+      seq: 1,
+      status: "success",
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+
+    const resumed = run.resume({ nextSessionId: "session-2", at: LATER });
+
+    expect(resumed).toMatchObject({ kind: "next" });
+    expect(run.stepAt(2)).toMatchObject({ stepId: "ship", status: "running" });
+    expect(run.isPaused()).toBe(false);
+  });
+
+  it("only resumes a paused run, and a paused run that has not stopped yet just goes on", () => {
+    const run = onScript(skill("ship"));
+
+    expect(run.resume({ nextSessionId: null, at: LATER })).toBeNull();
+    run.pause(ENDED);
+    expect(run.resume({ nextSessionId: null, at: LATER })).toEqual({
+      kind: "held",
+    });
+    expect(run.isPaused()).toBe(false);
+    expect(run.status).toBe("running");
+  });
+
+  it("finishes the last step without a paused stop: pause only holds a next step", () => {
+    const run = onScript();
+    run.pause(ENDED);
+
+    run.scriptEnded({
+      seq: 1,
+      status: "success",
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(run.status).toBe("success");
+  });
+
+  it("stops: the step that runs is canceled, the run ends canceled", () => {
+    const run = onScript(skill("ship"));
+
+    expect(run.cancel(LATER)).toBe(true);
+
+    expect(run.status).toBe("canceled");
+    expect(run.endedAt).toEqual(LATER);
+    expect(run.stepAt(1)).toMatchObject({ status: "canceled", endedAt: LATER });
+    expect(eventsOf(run)).toEqual([
+      { seq: 1, type: "step-result", payload: { status: "canceled" } },
+      { seq: null, type: "finish", payload: { status: "canceled" } },
+    ]);
+    expect(run.cancel(LATER)).toBe(false);
+  });
+
+  it("keeps the result of a step that already ended when it stops", () => {
+    const run = failedOnScript(skill("ship"));
+
+    run.cancel(LATER);
+
+    expect(run.stepAt(1)?.status).toBe("failed");
+    expect(run.status).toBe("canceled");
+  });
+});

@@ -1,15 +1,22 @@
 import type { FlowRun, FlowRunStep, StepTarget } from "@repo/sdk";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Ellipsis, FastForward, Lock, Workflow } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { usePauseRun } from "~/api/flow.mutations";
 import { useFlowRunAt, useStepsOfRun } from "~/api/flow.queries";
 import { FlowEntryItems } from "~/components/flow-entry-items";
+import { RestartRunDialog } from "~/components/restart-run-dialog";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import {
@@ -19,8 +26,11 @@ import {
 } from "~/components/ui/tooltip";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
 import { RoundsMenu } from "~/features/task-work/components/rounds-menu";
+import { StopRunDialog } from "~/features/task-work/components/stop-run-dialog";
 import { SuspendedStepBanner } from "~/features/task-work/components/suspended-step-banner";
 import { useAdvanceFlow } from "~/hooks/use-advance-flow";
+import { useRestartFrom } from "~/hooks/use-restart-from";
+import { useResumeFlow } from "~/hooks/use-resume-flow";
 import { useShortcut } from "~/hooks/use-shortcut";
 import {
   type FlowEntry,
@@ -32,6 +42,16 @@ import {
   upcomingStepOf,
 } from "~/lib/flow-entries";
 import { formatCount } from "~/lib/format";
+import { notifyFailure } from "~/lib/notify";
+import {
+  pauseOffered,
+  playedSteps,
+  restartOffered,
+  resumeOffered,
+  retryOffered,
+  stepName,
+  stopOffered,
+} from "~/lib/run-control";
 import { stepLink } from "~/lib/step-link";
 import { stepState } from "~/lib/step-runs";
 import { graphLink } from "~/lib/task-view-search";
@@ -121,6 +141,8 @@ export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
           onNext={onNext}
         />
         <FlowRunMenu
+          taskId={taskId}
+          run={run}
           entries={entries}
           onEntry={(id) => {
             if (id === "next-step") onNext();
@@ -133,32 +155,127 @@ export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
 }
 
 function FlowRunMenu({
+  taskId,
+  run,
   entries,
   onEntry,
 }: {
+  taskId: string;
+  run: FlowRun;
   entries: readonly FlowEntry[];
   onEntry: (id: FlowEntryId) => void;
 }) {
+  const [restartAt, setRestartAt] = useState<number | null>(null);
+  const restartFrom = useRestartFrom(taskId);
+  const [stopping, setStopping] = useState(false);
+  const pause = usePauseRun();
+  const resumeFlow = useResumeFlow(taskId);
+  const played = restartOffered(run.status) ? playedSteps(run) : [];
   return (
-    <DropdownMenu modal={false}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost-muted"
-              size="icon-sm"
-              aria-label="Flow actions"
+    <>
+      <DropdownMenu modal={false}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost-muted"
+                size="icon-sm"
+                aria-label="Flow actions"
+              >
+                <Ellipsis aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>Flow actions</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="end" className="w-56">
+          <FlowEntryItems menu="dropdown" entries={entries} onRun={onEntry} />
+          <DropdownMenuSeparator />
+          {pauseOffered(run) ? (
+            <DropdownMenuItem
+              onSelect={() => {
+                void pause.mutateAsync({ runId: run.runId }).then(
+                  ({ handled }) => {
+                    if (!handled) {
+                      notifyFailure(null, "FLOW.RUN_NOT_PAUSED");
+                    }
+                  },
+                  (error: unknown) => {
+                    notifyFailure(error, "FLOW.RUN_NOT_PAUSED");
+                  },
+                );
+              }}
             >
-              <Ellipsis aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent>Flow actions</TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent align="end" className="w-56">
-        <FlowEntryItems menu="dropdown" entries={entries} onRun={onEntry} />
-      </DropdownMenuContent>
-    </DropdownMenu>
+              Pause flow
+            </DropdownMenuItem>
+          ) : null}
+          {resumeOffered(run) ? (
+            <DropdownMenuItem
+              onSelect={() => {
+                resumeFlow.resume(run.runId);
+              }}
+            >
+              Resume flow
+            </DropdownMenuItem>
+          ) : null}
+          {played.length > 0 ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                Restart from step…
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                {played.map(({ index, step }) => (
+                  <DropdownMenuItem
+                    key={index}
+                    onSelect={() => {
+                      setRestartAt(index);
+                    }}
+                  >
+                    {formatCount(index + 1)}. {stepName(step)}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : null}
+          {stopOffered(run) ? (
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => {
+                setStopping(true);
+              }}
+            >
+              Stop flow…
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {restartAt === null ? null : (
+        <RestartRunDialog
+          flow={run}
+          index={restartAt}
+          restarting={restartFrom.restarting}
+          onRestart={(args) => {
+            restartFrom.restart(
+              { runId: run.runId, index: restartAt, args },
+              () => {
+                setRestartAt(null);
+              },
+            );
+          }}
+          onClose={() => {
+            setRestartAt(null);
+          }}
+        />
+      )}
+      {stopping ? (
+        <StopRunDialog
+          flow={run}
+          onClose={() => {
+            setStopping(false);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -230,7 +347,7 @@ function FlowProgress({
   const next = upcomingStepOf(run);
   const position = <StepPosition run={run} />;
   const goesOn = run.steps[run.stepIndex]?.transition === "goes-on";
-  if (run.status === "failed") {
+  if (run.status === "failed" || retryOffered(run)) {
     return (
       <>
         {position}

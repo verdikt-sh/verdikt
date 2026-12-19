@@ -23,6 +23,7 @@ export interface FlowRunProps {
   steps: StepRunEntity[];
   startedAt: Date;
   endedAt: Date | null;
+  pausedAt: Date | null;
 }
 
 export interface StartFlowRunInput {
@@ -92,6 +93,25 @@ export interface WorkStartInput {
 export interface StepStartInput {
   index: number;
   sessionId: string | null;
+  args?: string | null;
+  at: Date;
+}
+
+export interface SkipInput {
+  seq: number;
+  nextSessionId: string | null;
+  at: Date;
+}
+
+export interface RestartInput {
+  index: number;
+  args: string | null;
+  nextSessionId: string | null;
+  at: Date;
+}
+
+export interface ResumeInput {
+  nextSessionId: string | null;
   at: Date;
 }
 

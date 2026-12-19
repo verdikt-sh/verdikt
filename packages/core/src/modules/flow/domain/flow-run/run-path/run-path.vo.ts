@@ -9,11 +9,17 @@ import {
   type SnapshotStep,
   type StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
+
+const references = new FlowReferenceDomainService();
 
 export type RouteStop =
   | { kind: "answer"; answer: string | null }
-  | { kind: "limit"; max: number; target: string };
+  | { kind: "limit"; max: number; target: string }
+  | { kind: "failed" }
+  | { kind: "needs"; steps: string[] }
+  | { kind: "paused" };
 
 export type RouteAfter = { kind: "end" } | { kind: "step"; index: number };
 
@@ -40,6 +46,7 @@ export interface RunPathProps {
   steps: readonly SnapshotStep[];
   played: readonly PlayedStep[];
   runStatus: RunStatus;
+  paused: boolean;
 }
 
 export class RunPathVO extends ValueObject<RunPathProps> {
@@ -113,7 +120,55 @@ export class RunPathVO extends ValueObject<RunPathProps> {
       return null;
     }
     const routed = this.routeOf(current.seq);
-    return routed.kind === "stop" ? routed.stop : null;
+    if (routed.kind === "stop" && routed.stop.kind === "limit") {
+      return routed.stop;
+    }
+    if (current.status === "failed") {
+      const steps = this.skippedFor(current.seq);
+      return steps.length === 0 ? { kind: "failed" } : { kind: "needs", steps };
+    }
+    if (routed.kind === "stop") {
+      return routed.stop;
+    }
+    return this.props.paused && routed.kind === "step"
+      ? { kind: "paused" }
+      : null;
+  }
+
+  public below(seq: number): RouteAfter {
+    const from = this.indexOf(this.playOf(seq).stepId) ?? 0;
+    return from + 1 < this.props.steps.length
+      ? { kind: "step", index: from + 1 }
+      : { kind: "end" };
+  }
+
+  public skippedFor(seq: number): string[] {
+    const index = this.indexAt(seq);
+    return index === null ? [] : this.skippedBefore(index, seq);
+  }
+
+  public skippedBefore(index: number, seq: number): string[] {
+    const step = this.props.steps[index];
+    if (step === undefined) {
+      return [];
+    }
+    const texts = [
+      step.kind === "skill" ? step.args : null,
+      step.kind === "ask" ? step.question : null,
+      step.foreach,
+    ];
+    const read = new Set([
+      ...texts.flatMap((text) => references.stepsIn(text ?? "")),
+      ...(step.route?.answer === null || step.route === null
+        ? []
+        : [step.route.answer.step]),
+    ]);
+    return [...read].filter((stepId) => {
+      const last = this.plays().findLast(
+        (one) => one.stepId === stepId && one.seq < seq,
+      );
+      return last !== undefined && this.isSkipped(last);
+    });
   }
 
   public routeAfter(seq: number): RouteAfter | null {
@@ -156,7 +211,7 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     return this.props.steps.map(({ id }, index): StepStatus => {
       const played = this.plays().findLast((step) => step.stepId === id);
       if (played !== undefined) {
-        return played.status;
+        return this.isSkipped(played) ? "skipped" : played.status;
       }
       const passed = at !== null && index < at;
       return passed || runStatus === "success" ? "skipped" : null;
@@ -208,6 +263,10 @@ export class RunPathVO extends ValueObject<RunPathProps> {
 
   protected validate(): void {
     return undefined;
+  }
+
+  private isSkipped(play: PlayedStep): boolean {
+    return play.status === "canceled" && this.props.runStatus !== "canceled";
   }
 
   private plays(): PlayedStep[] {

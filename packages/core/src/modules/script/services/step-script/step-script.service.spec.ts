@@ -1,4 +1,5 @@
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import {
   FlowService,
@@ -566,6 +567,24 @@ describe("StepScriptService", () => {
     start(script);
     await spawned();
     await bed.turnTask({ index: 1, state: "off" });
+
+    expect(await settled()).toMatchObject({
+      status: "failed",
+      ending: "stopped",
+    });
+  });
+
+  it("stops the script when its flow run is stopped", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script);
+    await spawned();
+    bed.events.publish(
+      new FlowRunStoppedEvent({ runId: RUN_ID, taskId: scriptTaskId(1) }),
+    );
 
     expect(await settled()).toMatchObject({
       status: "failed",

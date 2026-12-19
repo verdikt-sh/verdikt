@@ -281,7 +281,7 @@ describe("FlowScriptStepService, through FlowService", () => {
     expect(run.status).toBe("success");
   });
 
-  it("fails the run when its script fails, and starts no later step", async () => {
+  it("stops the run on the failed script, and starts no later step", async () => {
     await launch("/checked add a button");
     const runId = await onScript();
 
@@ -299,7 +299,7 @@ describe("FlowScriptStepService, through FlowService", () => {
     });
 
     const [run, rows] = await statusesOf(runId);
-    expect(run.status).toBe("failed");
+    expect(run.status).toBe("waiting");
     expect(rows.map(({ status }) => status)).toEqual(["success", "failed"]);
   });
 
@@ -376,13 +376,13 @@ describe("FlowScriptStepService, through FlowService", () => {
     await expect(flows.oneMoreRound({ runId, seq: 3 })).resolves.toBeNull();
   });
 
-  it("fails at start-up a run whose script step was left running", async () => {
+  it("marks as interrupted at start-up a run whose script step was left running", async () => {
     await launch("/checked add a button");
     const runId = await onScript();
 
     await flows.onApplicationBootstrap();
 
     const [run] = await statusesOf(runId);
-    expect(run.status).toBe("failed");
+    expect(run.status).toBe("interrupted");
   });
 });

@@ -249,7 +249,7 @@ describe("FlowRunAggregate over the items of a foreach step", () => {
     ]);
   });
 
-  it("stops the step at a failing item: the step and the run fail, and the items after it are not played", () => {
+  it("stops the step at a failing item: the step fails, the run waits, and the items after it are not played", () => {
     const run = planned([BUMP, REPORT], '["react 19","vite 7","zod 4"]');
     run.scriptEnded({
       seq: 2,
@@ -267,7 +267,7 @@ describe("FlowRunAggregate over the items of a foreach step", () => {
       at: ENDED,
     });
 
-    expect(end).toEqual({ kind: "over", status: "failed" });
+    expect(end).toEqual({ kind: "held" });
     expect(
       rowsOf(run).map(({ seq, item, status }) => ({
         seq,
@@ -281,7 +281,8 @@ describe("FlowRunAggregate over the items of a foreach step", () => {
       { seq: 3, item: "vite 7", status: "failed" },
     ]);
     expect(run.stepAt(1)?.outputs).toEqual({ version: '["19.0",null]' });
-    expect(run.status).toBe("failed");
+    expect(run.status).toBe("waiting");
+    expect(run.path().stop()).toEqual({ kind: "failed" });
   });
 
   it("ends a step with an empty list at once, with each output an empty list, and goes on", () => {

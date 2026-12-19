@@ -97,6 +97,7 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
     missing: [],
     stop: null,
     suspension: null,
+    paused: false,
     done: false,
     upcoming: 2,
     next: null,
@@ -250,19 +251,28 @@ describe("a step's session", () => {
   const review = taskRun().steps[1];
   const plan = taskRun().steps[0];
 
-  it("is run again when its step is held for an output or an answer", () => {
-    expect(rerunOffered(flowRun({ missing: ["pr"] }))).toBe(true);
+  it("is run again when its step stands still, held, failed or interrupted", () => {
+    const waiting = (overrides: Partial<FlowRun> = {}): FlowRun =>
+      flowRun({ status: "waiting", ...overrides });
+    expect(rerunOffered(waiting({ missing: ["pr"] }))).toBe(true);
     expect(
-      rerunOffered(flowRun({ stop: { kind: "answer", answer: "x" } })),
+      rerunOffered(waiting({ stop: { kind: "answer", answer: "x" } })),
     ).toBe(true);
+    expect(rerunOffered(waiting({ stop: { kind: "failed" } }))).toBe(true);
+    expect(rerunOffered(waiting())).toBe(true);
+    expect(rerunOffered(flowRun({ status: "interrupted" }))).toBe(true);
     expect(rerunOffered(flowRun())).toBe(false);
+    expect(rerunOffered(flowRun({ status: "success" }))).toBe(false);
     expect(
       rerunOffered(
-        flowRun({
+        waiting({
           missing: ["pr"],
           stop: { kind: "limit", max: 2, target: "fix" },
         }),
       ),
+    ).toBe(false);
+    expect(
+      rerunOffered(waiting({ stop: { kind: "needs", steps: ["open-pr"] } })),
     ).toBe(false);
   });
 
@@ -272,7 +282,7 @@ describe("a step's session", () => {
       stepSessionEntries({
         run: taskRun(),
         step: review,
-        flow: flowRun({ missing: ["pr"] }),
+        flow: flowRun({ status: "waiting", missing: ["pr"] }),
       }).map(({ id, label, shortcut }) => [id, label, shortcut]),
     ).toEqual([
       ["rerun-step", "Run this step again", null],
@@ -296,7 +306,12 @@ describe("a step's session", () => {
       stepSessionEntries({
         run: taskRun(),
         step: plan,
-        flow: flowRun({ seq: 0, stepIndex: 0, missing: ["plan"] }),
+        flow: flowRun({
+          status: "waiting",
+          seq: 0,
+          stepIndex: 0,
+          missing: ["plan"],
+        }),
       }).map(({ id }) => id),
     ).toEqual(["show-in-graph"]);
   });

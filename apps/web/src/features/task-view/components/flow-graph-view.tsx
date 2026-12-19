@@ -1,6 +1,9 @@
 import type { StepsOfRun } from "@repo/sdk";
 
-import { FlowGraphCanvas } from "~/features/task-view/components/flow-graph-canvas";
+import {
+  FlowGraphCanvas,
+  type RunAt,
+} from "~/features/task-view/components/flow-graph-canvas";
 import { FlowNodePanel } from "~/features/task-view/components/flow-node-panel";
 import { flowGraph } from "~/lib/flow-graph";
 import { stepOutputsOf } from "~/lib/output-chips";
@@ -8,7 +11,7 @@ import type { StepLine } from "~/lib/step-runs";
 
 type FlowGraphViewProps = {
   taskId: string;
-  runId: string;
+  run: RunAt;
   steps: StepsOfRun;
   lines: readonly StepLine[];
   current: number | null;
@@ -20,7 +23,7 @@ type FlowGraphViewProps = {
 
 export function FlowGraphView({
   taskId,
-  runId,
+  run,
   steps,
   lines,
   current,
@@ -39,6 +42,7 @@ export function FlowGraphView({
         graph={graph}
         nodes={{
           taskId,
+          run,
           steps: steps.steps,
           lines,
           current,
@@ -55,7 +59,7 @@ export function FlowGraphView({
             pickedStep === undefined
               ? []
               : stepOutputsOf({
-                  runId,
+                  runId: run.runId,
                   step: pickedStep,
                   stepIndex: picked.index,
                 })

@@ -1,0 +1,129 @@
+import type { FlowRun } from "@repo/sdk";
+import { describe, expect, it } from "vitest";
+
+import {
+  pauseOffered,
+  playedSteps,
+  restartOffered,
+  restartPlan,
+  resumeOffered,
+  retryOffered,
+  skipOffered,
+  stopOffered,
+} from "~/lib/run-control";
+
+function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
+  return {
+    runId: "run-1",
+    status: "waiting",
+    flowName: "ship",
+    steps: [
+      {
+        kind: "skill",
+        skill: "plan",
+        args: "the bug",
+        prompt: "/plan the bug",
+        transition: "waits",
+        status: "success",
+        round: 0,
+      },
+      {
+        kind: "script",
+        id: "tests",
+        path: "scripts/check.sh",
+        transition: "goes-on",
+        outputs: {},
+        status: "failed",
+        round: 0,
+      },
+      {
+        kind: "skill",
+        skill: "review",
+        args: null,
+        prompt: "/review",
+        transition: "waits",
+        status: null,
+        round: 0,
+      },
+    ],
+    seq: 1,
+    stepIndex: 1,
+    round: 0,
+    missing: [],
+    stop: null,
+    suspension: null,
+    paused: false,
+    done: false,
+    upcoming: null,
+    next: null,
+    ...overrides,
+  };
+}
+
+describe("the controls of a run", () => {
+  it("retries and skips a failed or interrupted step, and only skips one that needs a skipped step", () => {
+    expect(retryOffered(flowRun({ stop: { kind: "failed" } }))).toBe(true);
+    expect(retryOffered(flowRun({ status: "interrupted" }))).toBe(true);
+    expect(retryOffered(flowRun())).toBe(false);
+    const needs = flowRun({ stop: { kind: "needs", steps: ["tests"] } });
+    expect(retryOffered(needs)).toBe(false);
+    expect(skipOffered(needs)).toBe(true);
+    expect(skipOffered(flowRun({ stop: { kind: "failed" } }))).toBe(true);
+    expect(skipOffered(flowRun())).toBe(false);
+  });
+
+  it("pauses a run that has not ended, resumes a paused one, and stops any run not over", () => {
+    expect(pauseOffered(flowRun({ status: "running" }))).toBe(true);
+    expect(pauseOffered(flowRun({ paused: true }))).toBe(false);
+    expect(pauseOffered(flowRun({ status: "success" }))).toBe(false);
+    expect(
+      pauseOffered(flowRun({ status: "waiting", stop: { kind: "failed" } })),
+    ).toBe(false);
+    expect(pauseOffered(flowRun({ status: "interrupted" }))).toBe(false);
+    expect(resumeOffered(flowRun({ paused: true }))).toBe(true);
+    expect(resumeOffered(flowRun())).toBe(false);
+    expect(stopOffered(flowRun({ status: "suspended" }))).toBe(true);
+    expect(stopOffered(flowRun({ status: "canceled" }))).toBe(false);
+  });
+
+  it("restarts from a played step while no step runs, an ended run too", () => {
+    expect(restartOffered("running")).toBe(false);
+    expect(restartOffered("waiting")).toBe(true);
+    expect(restartOffered("success")).toBe(true);
+    expect(playedSteps(flowRun()).map(({ index }) => index)).toEqual([0, 1]);
+  });
+});
+
+describe("the plan of a restart", () => {
+  it("says what replays, what keeps its results, and offers the input of a skill step", () => {
+    expect(restartPlan(flowRun(), 0)).toEqual({
+      title: "Restart /ship from plan?",
+      summary:
+        "Steps 1 to 3 run again, with the flow as it was when the run started.",
+      replayed: [
+        expect.objectContaining({ index: 0, note: "new session, round 2" }),
+        expect.objectContaining({
+          index: 1,
+          note: "ran before · its results stay as an old round",
+        }),
+        expect.objectContaining({ index: 2, note: "not run yet" }),
+      ],
+      input: "the bug",
+      confirm: "Restart from plan",
+    });
+  });
+
+  it("names a script step by its id, offers it no input, and counts the steps kept", () => {
+    const plan = restartPlan(flowRun(), 1);
+    expect(plan?.title).toBe("Restart /ship from tests?");
+    expect(plan?.summary).toBe(
+      "Steps 2 to 3 run again, with the flow as it was when the run started. Step 1 keeps its results.",
+    );
+    expect(plan?.replayed[0]?.note).toBe("runs again, round 2");
+    expect(plan?.input).toBeNull();
+    expect(restartPlan(flowRun(), 2)?.summary).toBe(
+      "Step 3 runs again, with the flow as it was when the run started. Steps 1 to 2 keep their results.",
+    );
+    expect(restartPlan(flowRun(), 3)).toBeNull();
+  });
+});

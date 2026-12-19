@@ -15,8 +15,13 @@ import { EnterStepOutputCommandHandler } from "@repo/core/modules/flow/commands/
 import { NextStepCommandHandler } from "@repo/core/modules/flow/commands/next-step/next-step.command-handler";
 import { OneMoreRoundCommandHandler } from "@repo/core/modules/flow/commands/one-more-round/one-more-round.command-handler";
 import { OpenFlowCommandHandler } from "@repo/core/modules/flow/commands/open-flow/open-flow.command-handler";
+import { PauseRunCommandHandler } from "@repo/core/modules/flow/commands/pause-run/pause-run.command-handler";
 import { RejectStepCommandHandler } from "@repo/core/modules/flow/commands/reject-step/reject-step.command-handler";
 import { RerunStepCommandHandler } from "@repo/core/modules/flow/commands/rerun-step/rerun-step.command-handler";
+import { RestartRunCommandHandler } from "@repo/core/modules/flow/commands/restart-run/restart-run.command-handler";
+import { ResumeRunCommandHandler } from "@repo/core/modules/flow/commands/resume-run/resume-run.command-handler";
+import { SkipStepCommandHandler } from "@repo/core/modules/flow/commands/skip-step/skip-step.command-handler";
+import { StopRunCommandHandler } from "@repo/core/modules/flow/commands/stop-run/stop-run.command-handler";
 import { TrustFlowScriptsCommandHandler } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command-handler";
 import { TrustSuggestScriptCommandHandler } from "@repo/core/modules/flow/commands/trust-suggest-script/trust-suggest-script.command-handler";
 import { FlowRunRepository } from "@repo/core/modules/flow/database/flow-run/flow-run.repository";
@@ -44,6 +49,7 @@ import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalo
 import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
 import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import { FlowFolderWatchService } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
+import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
@@ -105,6 +111,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     FlowRunViewService,
     FlowStepOutputService,
     FlowStepAnswerService,
+    FlowRunControlService,
     FlowSuggestService,
     FlowFolderWatchService,
     FlowFolderReadService,
@@ -124,6 +131,11 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     ApproveStepCommandHandler,
     RejectStepCommandHandler,
     OneMoreRoundCommandHandler,
+    SkipStepCommandHandler,
+    RestartRunCommandHandler,
+    PauseRunCommandHandler,
+    ResumeRunCommandHandler,
+    StopRunCommandHandler,
     OpenFlowCommandHandler,
     ListFlowGroupsQueryHandler,
     GetFlowQueryHandler,

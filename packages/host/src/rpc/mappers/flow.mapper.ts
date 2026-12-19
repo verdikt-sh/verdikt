@@ -11,7 +11,6 @@ import type {
 import { GetFlowRunStepQuery } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.query";
 import type { FlowRunStepResponseDto } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.response.dto";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
-import type { FlowRunResponseDto } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.response.dto";
 import { GetFlowQuery } from "@repo/core/modules/flow/queries/get-flow/get-flow.query";
 import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
@@ -25,13 +24,12 @@ import { toTaskOutput } from "@repo/host/rpc/mappers/flow-output.mapper";
 import {
   toAnswerStepCommand,
   toApproveStepCommand,
-  toAskSuspension,
-  toApprovalSuspension,
-  toFlowRunAskStep,
-  toFlowRunScriptStep,
-  toFlowRunSkillStep,
   toRejectStepCommand,
 } from "@repo/host/rpc/mappers/flow-run-step.mapper";
+import {
+  toFlowRun,
+  toFlowRunRead,
+} from "@repo/host/rpc/mappers/flow-run.mapper";
 import {
   toGetStepsOfRunQuery,
   toStepsOfRun,
@@ -47,15 +45,11 @@ import type {
   FlowOpened,
   FlowProblemDetail,
   ProblemPlace,
-  FlowRun,
   FlowRunInput,
-  FlowRunRead,
   FlowRunStepRead,
   FlowInput,
   FlowStep,
   FlowTrusted,
-  AnswerStop,
-  LimitStop,
   StepRerun,
   PrepareFlowInput,
   RunStepInput,
@@ -117,99 +111,6 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
       problem: flow.problem,
       draft: flow.draft,
     })),
-  };
-}
-
-export function toAnswerStop(
-  stop: Extract<NonNullable<FlowRunResponseDto["stop"]>, { kind: "answer" }>,
-): AnswerStop {
-  return { kind: "answer", answer: stop.answer };
-}
-
-export function toLimitStop(
-  stop: Extract<NonNullable<FlowRunResponseDto["stop"]>, { kind: "limit" }>,
-): LimitStop {
-  return { kind: "limit", max: stop.max, target: stop.target };
-}
-
-export function toFlowRun(run: FlowRunResponseDto): FlowRun {
-  return {
-    runId: run.runId,
-    status: run.status,
-    flowName: run.flowName,
-    steps: run.steps.map((step) =>
-      step.kind === "script"
-        ? toFlowRunScriptStep(step)
-        : step.kind === "ask"
-          ? toFlowRunAskStep(step)
-          : toFlowRunSkillStep(step),
-    ),
-    seq: run.seq,
-    stepIndex: run.stepIndex,
-    round: run.round,
-    missing: [...run.missing],
-    stop:
-      run.stop === null
-        ? null
-        : run.stop.kind === "answer"
-          ? toAnswerStop(run.stop)
-          : toLimitStop(run.stop),
-    suspension:
-      run.suspension === null
-        ? null
-        : run.suspension.kind === "ask"
-          ? toAskSuspension(run.suspension)
-          : toApprovalSuspension(run.suspension),
-    done: run.done,
-    upcoming: run.upcoming,
-    next:
-      run.next === null
-        ? null
-        : run.next.kind === "session"
-          ? toSessionTarget(run.next)
-          : toStepRunTarget(run.next),
-  };
-}
-
-export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
-  if (run === null) {
-    return null;
-  }
-  return {
-    runId: run.runId,
-    status: run.status,
-    flowName: run.flowName,
-    steps: run.steps.map((step) =>
-      step.kind === "script"
-        ? toFlowRunScriptStep(step)
-        : step.kind === "ask"
-          ? toFlowRunAskStep(step)
-          : toFlowRunSkillStep(step),
-    ),
-    seq: run.seq,
-    stepIndex: run.stepIndex,
-    round: run.round,
-    missing: [...run.missing],
-    stop:
-      run.stop === null
-        ? null
-        : run.stop.kind === "answer"
-          ? toAnswerStop(run.stop)
-          : toLimitStop(run.stop),
-    suspension:
-      run.suspension === null
-        ? null
-        : run.suspension.kind === "ask"
-          ? toAskSuspension(run.suspension)
-          : toApprovalSuspension(run.suspension),
-    done: run.done,
-    upcoming: run.upcoming,
-    next:
-      run.next === null
-        ? null
-        : run.next.kind === "session"
-          ? toSessionTarget(run.next)
-          : toStepRunTarget(run.next),
   };
 }
 
@@ -478,6 +379,14 @@ export {
 } from "@repo/host/rpc/mappers/flow-suggest.mapper";
 
 export {
+  toPauseRunCommand,
+  toRestartRunCommand,
+  toResumeRunCommand,
+  toSkipStepCommand,
+  toStopRunCommand,
+} from "@repo/host/rpc/mappers/flow-run-control.mapper";
+
+export {
   toEnterStepOutputCommand,
   toStepHandled,
 } from "@repo/host/rpc/mappers/flow-output.mapper";
@@ -485,6 +394,8 @@ export {
 export {
   toAnswerStepCommand,
   toApproveStepCommand,
+  toFlowRun,
+  toFlowRunRead,
   toGetStepsOfRunQuery,
   toRejectStepCommand,
   toStepsOfRun,

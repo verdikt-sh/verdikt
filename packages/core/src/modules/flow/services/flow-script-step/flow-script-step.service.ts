@@ -133,6 +133,7 @@ export class FlowScriptStepService {
       outputs: run.runs().outputsBefore(seq),
       masked: false,
       item: run.stepAt(seq)?.item?.value ?? null,
+      args: run.stepAt(seq)?.args ?? null,
       sessionBefore: run.runs().sessionBefore(seq),
     });
   }

@@ -131,6 +131,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
             conflict.column("id").doUpdateSet((update) => ({
               status: update.ref("excluded.status"),
               ended_at: update.ref("excluded.ended_at"),
+              paused_at: update.ref("excluded.paused_at"),
               updated_at: update.ref("excluded.updated_at"),
             })),
           )

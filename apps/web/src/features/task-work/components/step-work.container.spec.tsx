@@ -83,6 +83,7 @@ const RUN = {
   missing: [],
   stop: null,
   suspension: null,
+  paused: false,
   done: false,
   upcoming: 2,
   next: null,

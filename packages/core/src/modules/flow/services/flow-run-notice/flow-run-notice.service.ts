@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { leftOf } from "@repo/core/libs/async/versioned-stream";
 import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-changed.event";
+import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
@@ -53,6 +54,12 @@ export class FlowRunNoticeService {
     if (sessionIds.length === 0) {
       this.noted(run.id, null);
     }
+  }
+
+  public stopped(run: FlowRunAggregate): void {
+    this.events.publish(
+      new FlowRunStoppedEvent({ runId: run.id, taskId: run.taskId }),
+    );
   }
 
   public stepStarted(
