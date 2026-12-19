@@ -299,7 +299,7 @@ describe("StepScriptService", () => {
     expect(bed.processes.spawned[0]).toMatchObject({ cwd: WORKTREE });
   });
 
-  it("fails a first step script as one whose worktree failed when the worktree it waits for cannot be created", async () => {
+  it("ends a first step script in an error, as one whose worktree failed, when the worktree it waits for cannot be created", async () => {
     bed = await bootScripts();
     ended = vi.fn((_input: ScriptStepEndInput) => Promise.resolve());
     vi.spyOn(bed.module.get(FlowService), "scriptStepEnded").mockImplementation(
@@ -324,7 +324,7 @@ describe("StepScriptService", () => {
     });
     expect(step.log.lines).toEqual([]);
     expect(ended).toHaveBeenCalledWith(
-      expect.objectContaining({ runId: RUN_ID, seq: 1, status: "failed" }),
+      expect.objectContaining({ runId: RUN_ID, seq: 1, status: "error" }),
     );
   });
 
@@ -401,7 +401,7 @@ describe("StepScriptService", () => {
     ]);
   });
 
-  it("fails the step on a signal it did not send", async () => {
+  it("ends the step in an error on a signal it did not send, which no next: routes", async () => {
     await boot();
     const script = frozen();
     bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
@@ -420,9 +420,12 @@ describe("StepScriptService", () => {
       ending: "signal",
       signal: "SIGKILL",
     });
+    expect(ended).toHaveBeenCalledWith(
+      expect.objectContaining({ seq: 1, status: "error" }),
+    );
   });
 
-  it("kills a script that outlives its timeout and fails the step as timed out", async () => {
+  it("kills a script that outlives its timeout and ends the step in an error, timed out", async () => {
     await boot();
     const script = frozen();
     bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
@@ -437,7 +440,7 @@ describe("StepScriptService", () => {
     expect(ended).toHaveBeenCalledWith({
       runId: RUN_ID,
       seq: 1,
-      status: "failed",
+      status: "error",
       outputs: {},
     });
   });

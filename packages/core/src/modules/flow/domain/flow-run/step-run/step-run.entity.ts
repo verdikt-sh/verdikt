@@ -1,4 +1,5 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import type { PlayedStep } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type { RunStatus } from "@repo/core/modules/flow/domain/flow/flow.types";
 
 export type StepOutputs = Readonly<Record<string, string>>;
@@ -24,6 +25,7 @@ export interface StartStepRunInput {
   runId: string;
   seq: number;
   stepId: string;
+  round: number;
   sessionId: string | null;
   at: Date;
 }
@@ -35,7 +37,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
       props: {
         seq: input.seq,
         stepId: input.stepId,
-        round: 0,
+        round: input.round,
         parentSeq: null,
         sessionId: input.sessionId,
         status: "running",
@@ -96,6 +98,11 @@ export class StepRunEntity extends Entity<StepRunProps> {
     this.props.status = status;
     this.props.endedAt = null;
     this.touch(at);
+  }
+
+  public played(): PlayedStep {
+    const { stepId, seq, round, status, outputs, endedAt } = this.props;
+    return { stepId, seq, round, status, outputs, ended: endedAt !== null };
   }
 
   public isHeld(): boolean {

@@ -100,6 +100,31 @@ esac
 exit 1
 `;
 
+const LOOPED = `description: Build, then test until it passes
+version: 2
+steps:
+  - run: ./scripts/build.sh
+    id: build
+    next:
+      quick: test
+      full: lint
+  - run: ./scripts/lint.sh
+    id: lint
+  - run: ./scripts/test.sh
+    id: test
+    on_fail: { goto: build, max: 1 }
+`;
+
+const BUILD = `#!/bin/sh
+echo "building"
+"$VERDIKT_COMMAND" output outcome=quick
+`;
+
+const FAILING_TEST = `#!/bin/sh
+echo "1 test failed" >&2
+exit 1
+`;
+
 const NEEDY = `description: Check with a tool this machine lacks
 requires: [verdikt-e2e-missing-tool]
 steps:
@@ -153,6 +178,20 @@ function writePersonalPipedFlow(home: string): void {
   writeFileSync(join(verdikt, "scripts", "review-pr.sh"), REVIEW_PR, {
     mode: 0o755,
   });
+}
+
+function writePersonalLoopedFlow(home: string): void {
+  const verdikt = join(home, ".verdikt");
+  mkdirSync(join(verdikt, "flows"), { recursive: true });
+  mkdirSync(join(verdikt, "scripts"), { recursive: true });
+  writeFileSync(join(verdikt, "flows", "looped.yaml"), LOOPED);
+  for (const [name, script] of [
+    ["build.sh", BUILD],
+    ["lint.sh", "#!/bin/sh\nexit 0\n"],
+    ["test.sh", FAILING_TEST],
+  ] as const) {
+    writeFileSync(join(verdikt, "scripts", name), script, { mode: 0o755 });
+  }
 }
 
 function repoWithProjectScriptFlow(name: string, flow: string): ScriptRepo {
@@ -408,6 +447,50 @@ test("a script step records an output with the agent command, and the script aft
     await expect(flowStrip(page)).toContainText("Step 2 of 3");
     await expect(stepArea(page)).toContainText(`reviewing ${PR_URL}`);
     await expect(stepArea(page)).toContainText("Exited with code 1");
+    expect(claudeStarts()).toHaveLength(0);
+  });
+});
+
+test("a version 2 flow follows the answer of a step past the step it skips, goes back on a failed test as many times as its max: allows, then waits until One more round goes back once more", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalLoopedFlow(await homeOf(app));
+    await prompt(page).fill(`/looped ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+
+    const limit = page
+      .getByRole("status")
+      .filter({ has: page.getByRole("button", { name: "One more round" }) });
+    await expect(limit).toContainText(
+      "Went back to build 1 time, as many as its max: allows",
+    );
+    await expect(page).toHaveURL(/\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/3$/u);
+    await expect(flowStrip(page)).toContainText("Step 3 of 3, round 2");
+    await flowStrip(page)
+      .getByRole("button", { name: /^Step 3 of 3/u })
+      .hover();
+    const steps = page.getByRole("list", { name: "Steps of the run" });
+    await expect(steps).toContainText("2. ./scripts/lint.sh: skipped");
+    await expect(steps).toContainText("3. ./scripts/test.sh: failed, round 2");
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectNoAccessibilityViolations(page, { electron: true });
+    }
+    await page.keyboard.press("Escape");
+    await expect(steps).toBeHidden();
+
+    await limit.getByRole("button", { name: "One more round" }).click();
+    await expect(page).toHaveURL(
+      /\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/[45]$/u,
+    );
+    await expect(flowStrip(page)).toContainText("Step 3 of 3, round 3");
+    await expect(limit).toContainText(
+      "Went back to build 1 time, as many as its max: allows",
+    );
     expect(claudeStarts()).toHaveLength(0);
   });
 });

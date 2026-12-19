@@ -47,6 +47,7 @@ function step(id: string, skill: string) {
     model: "opus",
     effort: "max" as const,
     outputs: null,
+    route: null,
   };
 }
 
@@ -158,6 +159,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
               timeoutMs: 600_000,
               transition: "goes-on",
               outputs: null,
+              route: null,
             },
           ],
           launch: null,

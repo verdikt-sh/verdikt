@@ -20,6 +20,7 @@ const TOOLBAR: FlowChoices = {
 };
 
 const SHIP: FlowDefinition = {
+  version: 1,
   description: null,
   inputs: [],
   model: "opus",
@@ -36,6 +37,8 @@ const SHIP: FlowDefinition = {
       model: "haiku",
       effort: "high",
       outputs: null,
+      place: null,
+      route: null,
     },
     {
       kind: "skill",
@@ -46,6 +49,8 @@ const SHIP: FlowDefinition = {
       model: null,
       effort: null,
       outputs: null,
+      place: null,
+      route: null,
     },
   ],
 };
@@ -86,27 +91,25 @@ const expansion = new FlowExpansionDomainService(
 );
 
 function promptOf(args: string | null, argument: string): string {
-  return expansion.stepStart(
-    {
-      name: "rpi-flow",
-      argument,
-      inputs: [],
-      steps: [
-        {
-          kind: "skill",
-          id: "rpi",
-          skill: "rpi",
-          args,
-          transition: "goes-on",
-          model: "opus",
-          effort: "medium",
-          outputs: null,
-        },
-      ],
-      launch: null,
-    },
-    0,
-  ).prompt;
+  return expansion.firstStart({
+    name: "rpi-flow",
+    argument,
+    inputs: [],
+    steps: [
+      {
+        kind: "skill",
+        id: "rpi",
+        skill: "rpi",
+        args,
+        transition: "goes-on",
+        model: "opus",
+        effort: "medium",
+        outputs: null,
+        route: null,
+      },
+    ],
+    launch: null,
+  }).prompt;
 }
 
 const ISSUE: FlowInput = {
@@ -195,7 +198,13 @@ describe("FlowExpansionDomainService", () => {
     };
 
     expect(
-      expansion.startOf(snapshot, { index: 1, outputs, masked: false }).prompt,
+      expansion.startOf(snapshot, {
+        index: 1,
+        seq: 1,
+        round: 0,
+        outputs,
+        masked: false,
+      }).prompt,
     ).toBe(
       [
         "/implement review [steps.research.outputs.pr_url] with [steps.research.outputs.token]",
@@ -210,8 +219,36 @@ describe("FlowExpansionDomainService", () => {
       ].join("\n"),
     );
     expect(
-      expansion.startOf(snapshot, { index: 1, outputs, masked: true }).prompt,
+      expansion.startOf(snapshot, {
+        index: 1,
+        seq: 1,
+        round: 0,
+        outputs,
+        masked: true,
+      }).prompt,
     ).toContain('<output step="research" key="token">\n••••\n</output>');
+  });
+
+  it("puts the round of a step's play in ${{ loop.round }}, and starts the session at the step's place in play order", () => {
+    const launch = launchWithArgs("/ship NW-482", [
+      null,
+      "round ${{ loop.round }}",
+    ]);
+    const snapshot = launch?.flow;
+    if (snapshot === undefined) {
+      throw new Error("no launch");
+    }
+
+    const start = expansion.startOf(snapshot, {
+      index: 1,
+      seq: 5,
+      round: 2,
+      outputs: {},
+      masked: false,
+    });
+
+    expect(start.prompt).toBe("/implement round 2");
+    expect(start.seq).toBe(5);
   });
 
   it("freezes a script step with the bytes read at the launch, and its id from the file's name", () => {
@@ -226,6 +263,7 @@ describe("FlowExpansionDomainService", () => {
           timeoutMs: 90_000,
           place: null,
           outputs: null,
+          route: null,
         },
       ],
     };
@@ -248,6 +286,7 @@ describe("FlowExpansionDomainService", () => {
       timeoutMs: 90_000,
       transition: "goes-on",
       outputs: null,
+      route: null,
     });
     expect(() =>
       expansion.expanded({
@@ -260,7 +299,7 @@ describe("FlowExpansionDomainService", () => {
       "the script ./scripts/check.sh of a flow was not read at its launch",
     );
     expect(() =>
-      expansion.stepStart(
+      expansion.startOf(
         launch?.flow ?? {
           name: "",
           argument: "",
@@ -268,7 +307,7 @@ describe("FlowExpansionDomainService", () => {
           steps: [],
           launch: null,
         },
-        2,
+        { index: 2, seq: 2, round: 0, outputs: {}, masked: false },
       ),
     ).toThrow("flow ship has no skill step 2");
   });
@@ -289,6 +328,7 @@ describe("FlowExpansionDomainService", () => {
                 timeoutMs: 90_000,
                 place: null,
                 outputs: null,
+                route: null,
               },
               ...SHIP.steps,
             ],
@@ -333,6 +373,7 @@ describe("FlowExpansionDomainService", () => {
             model: "haiku",
             effort: "high",
             outputs: null,
+            route: null,
           },
           {
             kind: "skill",
@@ -343,12 +384,13 @@ describe("FlowExpansionDomainService", () => {
             model: "opus",
             effort: "medium",
             outputs: null,
+            route: null,
           },
         ],
         launch: { permissionMode: "accept-edits", fastMode: true },
       },
       first: {
-        index: 0,
+        seq: 0,
         prompt: "/research add a button\nto the toolbar",
         model: "haiku",
         effort: "high",
@@ -392,39 +434,7 @@ describe("FlowExpansionDomainService", () => {
 
   it("gives no instruction to a step that waits for you", () => {
     expect(
-      expansion.stepStart(
-        {
-          name: "ship",
-          argument: "x",
-          inputs: [],
-          steps: [
-            {
-              kind: "skill",
-              id: "implement",
-              skill: "implement",
-              args: null,
-              transition: "waits",
-              model: "opus",
-              effort: "max",
-              outputs: null,
-            },
-          ],
-          launch: null,
-        },
-        0,
-      ),
-    ).toEqual({
-      index: 0,
-      prompt: "/implement x",
-      model: "opus",
-      effort: "max",
-      instruction: null,
-    });
-  });
-
-  it("names the outputs a step declares in its instruction, the required ones apart", () => {
-    const start = expansion.stepStart(
-      {
+      expansion.firstStart({
         name: "ship",
         argument: "x",
         inputs: [],
@@ -437,16 +447,44 @@ describe("FlowExpansionDomainService", () => {
             transition: "waits",
             model: "opus",
             effort: "max",
-            outputs: [
-              { key: "pr_url", type: "url", required: true, secret: false },
-              { key: "notes", type: "text", required: false, secret: false },
-            ],
+            outputs: null,
+            route: null,
           },
         ],
         launch: null,
-      },
-      0,
-    );
+      }),
+    ).toEqual({
+      seq: 0,
+      prompt: "/implement x",
+      model: "opus",
+      effort: "max",
+      instruction: null,
+    });
+  });
+
+  it("names the outputs a step declares in its instruction, the required ones apart", () => {
+    const start = expansion.firstStart({
+      name: "ship",
+      argument: "x",
+      inputs: [],
+      steps: [
+        {
+          kind: "skill",
+          id: "implement",
+          skill: "implement",
+          args: null,
+          transition: "waits",
+          model: "opus",
+          effort: "max",
+          outputs: [
+            { key: "pr_url", type: "url", required: true, secret: false },
+            { key: "notes", type: "text", required: false, secret: false },
+          ],
+          route: null,
+        },
+      ],
+      launch: null,
+    });
 
     expect(start.instruction).toBe(
       'This step of a Verdikt flow returns values to the steps after it: record each one with `"$VERDIKT_COMMAND" output <name>=<value>`. It returns pr_url (url, required) and notes (text). The step does not end while a required one is missing.',

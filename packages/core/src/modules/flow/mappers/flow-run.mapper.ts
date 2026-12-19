@@ -106,8 +106,15 @@ const snapshotScriptStepSchema = z.object({
 
 interface SnapshotV5 extends Omit<FlowSnapshot, "inputs" | "steps"> {
   steps: (
-    | Omit<SnapshotSkillStep, "outputs">
-    | Omit<SnapshotScriptStep, "outputs">
+    | Omit<SnapshotSkillStep, "outputs" | "route">
+    | Omit<SnapshotScriptStep, "outputs" | "route">
+  )[];
+}
+
+interface SnapshotV6 extends Omit<FlowSnapshot, "steps"> {
+  steps: (
+    | Omit<SnapshotSkillStep, "route">
+    | Omit<SnapshotScriptStep, "route">
   )[];
 }
 
@@ -127,6 +134,24 @@ const inputValueSchema = z.object({
   value: z.string(),
   type: z.enum(INPUT_TYPES),
   secret: z.boolean(),
+});
+
+const routeTargetSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("step"), id: z.string() }),
+  z.object({ kind: z.literal("end") }),
+  z.object({ kind: z.literal("below") }),
+]);
+
+const stepRouteSchema = z.object({
+  answer: z.object({ step: z.string(), key: z.string() }).nullable(),
+  next: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("jump"), to: routeTargetSchema }),
+    z.object({
+      kind: z.literal("table"),
+      edges: z.array(z.object({ answer: z.string(), to: routeTargetSchema })),
+    }),
+  ]),
+  max: z.number().int().positive().nullable(),
 });
 
 const snapshotLaunchSchema = z.object({
@@ -273,7 +298,7 @@ export class FlowRunMapper implements PersistenceMapper<
         }),
         (snapshot) => ({ ...snapshot, launch: null }),
       )
-      .nextVersion<FlowSnapshot>(
+      .nextVersion<SnapshotV6>(
         z.object({
           name: z.string(),
           argument: z.string(),
@@ -294,6 +319,30 @@ export class FlowRunMapper implements PersistenceMapper<
           ...snapshot,
           inputs: [],
           steps: snapshot.steps.map((step) => ({ ...step, outputs: null })),
+        }),
+      )
+      .nextVersion<FlowSnapshot>(
+        z.object({
+          name: z.string(),
+          argument: z.string(),
+          inputs: z.array(inputValueSchema),
+          steps: z.array(
+            z.discriminatedUnion("kind", [
+              snapshotStepV3Schema.extend({
+                outputs: outputDeclarationsSchema,
+                route: stepRouteSchema.nullable(),
+              }),
+              snapshotScriptStepSchema.extend({
+                outputs: outputDeclarationsSchema,
+                route: stepRouteSchema.nullable(),
+              }),
+            ]),
+          ),
+          launch: snapshotLaunchSchema.nullable(),
+        }),
+        (snapshot) => ({
+          ...snapshot,
+          steps: snapshot.steps.map((step) => ({ ...step, route: null })),
         }),
       );
   }

@@ -431,7 +431,7 @@ export class StepScriptService
     await this.flows.scriptStepEnded({
       runId: run.runId,
       seq: run.seq,
-      status: run.status === "success" ? "success" : "failed",
+      status: run.result(),
       outputs,
     });
   }

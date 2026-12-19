@@ -60,18 +60,18 @@ export class FlowRunNoticeService {
         taskId: run.taskId,
         flow: run.snapshot.name,
         level: run.ref.level,
-        step,
+        step: run.path().placeOf(step),
         steps: run.snapshot.steps.length,
         at,
       }),
     );
-    const started = run.snapshotStep(step);
+    const started = run.path().snapshotStep(step);
     if (started?.kind === "script") {
       this.events.publish(
         new FlowScriptStepStartedEvent({
           runId: run.id,
           seq: step,
-          round: run.stepAt(step)?.round ?? 0,
+          round: run.path().playAt(step).round,
           taskId: run.taskId,
           script: started.script,
           timeoutMs: started.timeoutMs,

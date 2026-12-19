@@ -129,6 +129,7 @@ export type PageCode =
   | "SESSION.NO_STATUS"
   | "FLOW.STEP_NOT_STARTED"
   | "FLOW.STEP_NOT_RERUN"
+  | "FLOW.ROUND_NOT_STARTED"
   | "FLOW.VALUE_NOT_ENTERED"
   | "SESSIONS.TASK_OFF"
   | "MODELS.NOT_LOADED"
@@ -444,6 +445,7 @@ export const PAGE_MESSAGES = {
   "SESSION.NOT_RESUMED": { text: "The session could not be resumed." },
   "FLOW.STEP_NOT_STARTED": { text: "The next step could not start." },
   "FLOW.STEP_NOT_RERUN": { text: "The step could not run again." },
+  "FLOW.ROUND_NOT_STARTED": { text: "One more round could not start." },
   "FLOW.VALUE_NOT_ENTERED": { text: "The value could not be entered." },
   "SESSION.WAKING": { text: "Waking…" },
   "SESSION.FAILED": {

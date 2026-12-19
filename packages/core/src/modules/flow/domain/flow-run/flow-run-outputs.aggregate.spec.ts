@@ -21,6 +21,7 @@ const IMPLEMENT: SnapshotStep = {
     { key: "pr_url", type: "url", required: true, secret: false },
     { key: "notes", type: "text", required: false, secret: false },
   ],
+  route: null,
 };
 
 const REVIEW: SnapshotStep = {
@@ -32,6 +33,7 @@ const REVIEW: SnapshotStep = {
   model: "opus",
   effort: "high",
   outputs: null,
+  route: null,
 };
 
 const CHECK: SnapshotStep = {
@@ -47,6 +49,7 @@ const CHECK: SnapshotStep = {
   timeoutMs: 600_000,
   transition: "goes-on",
   outputs: [{ key: "outcome", type: "text", required: true, secret: false }],
+  route: null,
 };
 
 function launched(...steps: SnapshotStep[]): FlowRunAggregate {
@@ -82,9 +85,9 @@ describe("FlowRunAggregate, its step outputs", () => {
   it("names the required outputs its step has not recorded yet", () => {
     const run = launched(IMPLEMENT, REVIEW);
 
-    expect(run.missingOf(0)).toEqual(["pr_url"]);
-    expect(run.missingOf(1)).toEqual([]);
-    expect(run.missingOf(9)).toEqual([]);
+    expect(run.path().missingOf(0)).toEqual(["pr_url"]);
+    expect(run.path().missingOf(1)).toEqual([]);
+    expect(run.path().missingOf(9)).toEqual([]);
   });
 
   it("does not hand over from a step missing a required output: the step waits instead", () => {
@@ -113,7 +116,7 @@ describe("FlowRunAggregate, its step outputs", () => {
     expect(run.stepAt(0)?.outputs).toEqual({
       pr_url: "https://example.test/pr/1",
     });
-    expect(run.missingOf(0)).toEqual([]);
+    expect(run.path().missingOf(0)).toEqual([]);
     expect(
       run.advance({ fromSeq: 0, nextSessionId: "session-1", at: ENDED }),
     ).not.toBeNull();

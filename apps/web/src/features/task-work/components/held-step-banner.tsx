@@ -1,14 +1,21 @@
-import type { FlowRun } from "@repo/sdk";
+import type { FlowRun, StepTarget } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
-import { useEnterOutput, useRerunStep } from "~/api/flow.mutations";
+import {
+  useEnterOutput,
+  useOneMoreRound,
+  useRerunStep,
+} from "~/api/flow.mutations";
 import { Banner, bannerVariants } from "~/components/ui/banner";
 import { Button } from "~/components/ui/button";
 import { InlineCode } from "~/components/ui/inline-code";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { stepLink } from "~/features/task-work/lib/step-link";
+import { formatCount } from "~/lib/format";
+import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
 
 export function HeldStepBanner({
@@ -20,8 +27,80 @@ export function HeldStepBanner({
 }) {
   const [entering, setEntering] = useState(false);
   const rerun = useRerunStep();
+  const oneMoreRound = useOneMoreRound();
   const navigate = useNavigate();
   const [key] = run.missing;
+  const goTo = (target: StepTarget | null) => {
+    if (target !== null) {
+      void navigate(stepLink(taskId, target));
+    }
+  };
+  const rerunAction = {
+    label: "Rerun the step",
+    busy: rerun.isPending,
+    onClick: () => {
+      void rerun.mutateAsync({ runId: run.runId, seq: run.seq }).then(
+        ({ target }) => {
+          goTo(target);
+        },
+        (error: unknown) => {
+          notifyFailure(error, "FLOW.STEP_NOT_RERUN");
+        },
+      );
+    },
+  };
+  if (run.stop?.kind === "limit") {
+    const { max, target } = run.stop;
+    return (
+      <Banner
+        tone="warning"
+        role="status"
+        icon={<TriangleAlert aria-hidden="true" />}
+        title={
+          max === 1
+            ? messageText("FLOW_STEP.LIMIT_ONCE", { target })
+            : messageText("FLOW_STEP.LIMIT", { target, max: formatCount(max) })
+        }
+        actions={[
+          {
+            label: "One more round",
+            busy: oneMoreRound.isPending,
+            onClick: () => {
+              void oneMoreRound
+                .mutateAsync({ runId: run.runId, seq: run.seq })
+                .then(
+                  ({ target: started }) => {
+                    goTo(started);
+                  },
+                  (error: unknown) => {
+                    notifyFailure(error, "FLOW.ROUND_NOT_STARTED");
+                  },
+                );
+            },
+          },
+        ]}
+      />
+    );
+  }
+  if (run.stop?.kind === "answer") {
+    const step = formatCount(run.stepIndex + 1);
+    return (
+      <Banner
+        tone="warning"
+        role="status"
+        icon={<TriangleAlert aria-hidden="true" />}
+        title={
+          run.stop.answer === null
+            ? messageText("FLOW_STEP.NO_ANSWER", { step })
+            : messageText("FLOW_STEP.UNLISTED_ANSWER", {
+                step,
+                answer: run.stop.answer,
+              })
+        }
+        actions={[rerunAction]}
+      />
+    );
+  }
   if (key === undefined) {
     return null;
   }
@@ -29,7 +108,7 @@ export function HeldStepBanner({
     return (
       <ValueEntry
         runId={run.runId}
-        seq={run.stepIndex}
+        seq={run.seq}
         outputKey={key}
         onClose={() => {
           setEntering(false);
@@ -44,27 +123,7 @@ export function HeldStepBanner({
       icon={<TriangleAlert aria-hidden="true" />}
       title={`${run.missing.join(", ")} missing`}
       actions={[
-        {
-          label: "Rerun the step",
-          busy: rerun.isPending,
-          onClick: () => {
-            void rerun
-              .mutateAsync({ runId: run.runId, seq: run.stepIndex })
-              .then(
-                ({ target }) => {
-                  if (target?.kind === "session") {
-                    void navigate({
-                      to: "/tasks/$taskId/sessions/$sessionId",
-                      params: { taskId, sessionId: target.sessionId },
-                    });
-                  }
-                },
-                (error: unknown) => {
-                  notifyFailure(error, "FLOW.STEP_NOT_RERUN");
-                },
-              );
-          },
-        },
+        rerunAction,
         {
           label: "Enter the value",
           onClick: () => {

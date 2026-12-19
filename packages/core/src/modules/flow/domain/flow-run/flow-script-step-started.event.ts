@@ -1,4 +1,4 @@
-import type { OutputsByStep } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import type { OutputsByStep } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import type {
   FrozenScript,
   InputValue,

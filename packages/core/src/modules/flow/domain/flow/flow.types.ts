@@ -99,6 +99,47 @@ export interface OutputDeclaration {
   secret: boolean;
 }
 
+export const FLOW_VERSIONS = [1, 2] as const;
+
+export type FlowVersion = (typeof FLOW_VERSIONS)[number];
+
+export const END_TARGET = "end";
+
+export const OK_ANSWER = "ok";
+
+export const FAILED_ANSWER = "failed";
+
+export const OUTCOME_OUTPUT = "outcome";
+
+export type RouteTarget =
+  | { kind: "step"; id: string }
+  | { kind: "end" }
+  | { kind: "below" };
+
+export interface RouteEdge {
+  answer: string;
+  to: RouteTarget;
+}
+
+export type StepNext =
+  | { kind: "jump"; to: RouteTarget }
+  | { kind: "table"; edges: RouteEdge[] };
+
+export interface AnswerSource {
+  step: string;
+  key: string;
+}
+
+export interface StepRoute {
+  answer: AnswerSource | null;
+  next: StepNext;
+  max: number | null;
+}
+
+export interface DefinedRoute extends StepRoute {
+  place: ProblemPlace | null;
+}
+
 export interface SkillStep {
   kind: "skill";
   id: string | null;
@@ -108,6 +149,8 @@ export interface SkillStep {
   model: string | null;
   effort: SessionEffort | null;
   outputs: OutputDeclaration[] | null;
+  place: ProblemPlace | null;
+  route: DefinedRoute | null;
 }
 
 export interface ScriptStep {
@@ -117,6 +160,7 @@ export interface ScriptStep {
   timeoutMs: number;
   place: ProblemPlace | null;
   outputs: OutputDeclaration[] | null;
+  route: DefinedRoute | null;
 }
 
 export interface UnknownStep {
@@ -135,6 +179,7 @@ export interface FlowDefaults {
 }
 
 export interface FlowDefinition extends FlowDefaults {
+  version: FlowVersion;
   description: string | null;
   inputs: FlowInput[];
   requires: string[];
@@ -203,6 +248,7 @@ export interface SnapshotSkillStep {
   model: string;
   effort: SessionEffort;
   outputs: OutputDeclaration[] | null;
+  route: StepRoute | null;
 }
 
 export interface FrozenScript {
@@ -220,6 +266,7 @@ export interface SnapshotScriptStep {
   timeoutMs: number;
   transition: "goes-on";
   outputs: OutputDeclaration[] | null;
+  route: StepRoute | null;
 }
 
 export type SnapshotStep = SnapshotSkillStep | SnapshotScriptStep;
@@ -245,7 +292,7 @@ export interface FlowSnapshot {
 }
 
 export interface StepStart {
-  index: number;
+  seq: number;
   prompt: string;
   model: string;
   effort: SessionEffort;

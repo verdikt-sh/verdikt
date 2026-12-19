@@ -13,6 +13,8 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
+import { stepLink } from "~/features/task-work/lib/step-link";
+import { formatCount } from "~/lib/format";
 import { notifyFailure } from "~/lib/notify";
 
 const ARGS_SHOWN = 40;
@@ -24,6 +26,17 @@ type FlowStripProps = {
 };
 
 const RUNS_AS_YOU = "Runs as you, with the network. Trust is its permission.";
+
+const STATUS_LABELS = {
+  running: "running",
+  waiting: "waiting",
+  success: "success",
+  failed: "failed",
+  canceled: "canceled",
+  interrupted: "interrupted",
+  suspended: "suspended",
+  skipped: "skipped",
+} as const satisfies Record<NonNullable<FlowRunStep["status"]>, string>;
 
 function argsShown(args: string): string {
   const shown = args.replaceAll("$ARGUMENTS", "…");
@@ -105,7 +118,7 @@ export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
               return;
             }
             nextStep.mutate(
-              { sessionId: target.sessionId, fromStep: run.stepIndex },
+              { sessionId: target.sessionId, fromStep: run.seq },
               {
                 onError: () => {
                   notifyFailure(null, "FLOW.STEP_NOT_STARTED");
@@ -156,17 +169,7 @@ function useFollowsTheNextStep({
     ) {
       return;
     }
-    if (next.kind === "session") {
-      void navigate({
-        to: "/tasks/$taskId/sessions/$sessionId",
-        params: { taskId, sessionId: next.sessionId },
-      });
-      return;
-    }
-    void navigate({
-      to: "/tasks/$taskId/runs/$runId/steps/$seq",
-      params: { taskId, runId: next.runId, seq: String(next.seq) },
-    });
+    void navigate(stepLink(taskId, next));
   }, [navigate, taskId, here, next]);
 }
 
@@ -192,12 +195,8 @@ function FlowProgress({
   advancing: boolean;
   onNext: () => void;
 }) {
-  const next = run.steps[run.stepIndex + 1];
-  const position = (
-    <span className="shrink-0 text-muted-foreground">
-      Step {run.stepIndex + 1} of {run.steps.length}
-    </span>
-  );
+  const next = run.upcoming === null ? undefined : run.steps[run.upcoming];
+  const position = <StepPosition run={run} />;
   const goesOn = run.steps[run.stepIndex]?.transition === "goes-on";
   if (run.status === "failed") {
     return (
@@ -207,44 +206,86 @@ function FlowProgress({
       </>
     );
   }
-  if (run.done || next === undefined) {
+  if (run.done) {
     return <span className="shrink-0 text-muted-foreground">Done</span>;
   }
-  if (run.next !== null) {
+  if (run.stop !== null) {
+    return position;
+  }
+  if (run.next !== null && next !== undefined && run.upcoming !== null) {
     return (
       <>
         {position}
         <WithPrompt step={next}>
           <Button asChild size="sm" variant="outline">
             <NextLink taskId={taskId} target={run.next}>
-              Open step {run.stepIndex + 2}: {stepLabel(next)}
+              Open step {formatCount(run.upcoming + 1)}: {stepLabel(next)}
             </NextLink>
           </Button>
         </WithPrompt>
       </>
     );
   }
+  const nextButton = (
+    <Button
+      size="sm"
+      variant="outline"
+      aria-disabled={advancing ? true : undefined}
+      onClick={() => {
+        if (!advancing) {
+          onNext();
+        }
+      }}
+    >
+      {next === undefined ? "Next step" : `Next step: ${stepLabel(next)}`}
+    </Button>
+  );
   return (
     <>
       {position}
       {goesOn ? <GoesOnByItself /> : null}
       {offersNextStep ? (
-        <WithPrompt step={next}>
-          <Button
-            size="sm"
-            variant="outline"
-            aria-disabled={advancing ? true : undefined}
-            onClick={() => {
-              if (!advancing) {
-                onNext();
-              }
-            }}
-          >
-            Next step: {stepLabel(next)}
-          </Button>
-        </WithPrompt>
+        next === undefined ? (
+          nextButton
+        ) : (
+          <WithPrompt step={next}>{nextButton}</WithPrompt>
+        )
       ) : null}
     </>
+  );
+}
+
+function roundLabel(round: number): string {
+  return round > 0 ? `, round ${formatCount(round + 1)}` : "";
+}
+
+function statusOf(step: FlowRunStep): string {
+  return step.status === null
+    ? "not run yet"
+    : `${STATUS_LABELS[step.status]}${roundLabel(step.round)}`;
+}
+
+function StepPosition({ run }: { run: FlowRun }) {
+  const { round } = run;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant="ghost-muted" size="xs" className="shrink-0">
+          Step {formatCount(run.stepIndex + 1)} of{" "}
+          {formatCount(run.steps.length)}
+          {roundLabel(round)}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        <ol aria-label="Steps of the run">
+          {run.steps.map((step, index) => (
+            <li key={`${String(index)}-${stepLabel(step)}`}>
+              {formatCount(index + 1)}. {stepLabel(step)}: {statusOf(step)}
+            </li>
+          ))}
+        </ol>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -258,23 +299,8 @@ function NextLink({
   target: StepTarget;
   children: ReactNode;
 }) {
-  if (target.kind === "session") {
-    return (
-      <Link
-        {...props}
-        to="/tasks/$taskId/sessions/$sessionId"
-        params={{ taskId, sessionId: target.sessionId }}
-      >
-        {children}
-      </Link>
-    );
-  }
   return (
-    <Link
-      {...props}
-      to="/tasks/$taskId/runs/$runId/steps/$seq"
-      params={{ taskId, runId: target.runId, seq: String(target.seq) }}
-    >
+    <Link {...props} {...stepLink(taskId, target)}>
       {children}
     </Link>
   );

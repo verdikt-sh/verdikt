@@ -9,10 +9,10 @@ import {
   toFlowRunRead,
   toFlowRunStepRead,
   toFlowSuggested,
-  toFlowTrusted,
   toSuggestFlowInputCommand,
   toSuggestTrusted,
   toTrustSuggestScriptCommand,
+  toFlowTrusted,
   toGetFlowQuery,
   toGetFlowRunQuery,
   toGetFlowRunStepQuery,
@@ -20,6 +20,7 @@ import {
   toListFlowsQuery,
   toNextStepCommand,
   toEnterStepOutputCommand,
+  toOneMoreRoundCommand,
   toRerunStepCommand,
   toOpenFlowCommand,
   toPrepareFlowQuery,
@@ -54,6 +55,9 @@ export const flowRouter = {
   ),
   rerunStep: os.flow.rerunStep.handler(async ({ context, input }) =>
     toStepRerun(await context.commandBus.execute(toRerunStepCommand(input))),
+  ),
+  oneMoreRound: os.flow.oneMoreRound.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toOneMoreRoundCommand(input))),
   ),
   watchRuns: os.flow.watchRuns.handler(({ context, signal }) =>
     context.flows.watchRuns({ signal }),

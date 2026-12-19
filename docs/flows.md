@@ -154,3 +154,36 @@ Before a flow starts, Verdikt asks once, in one dialog, about everything it woul
 - `then: goes-on`: Claude is told to end its last reply of the step with a line holding exactly `<verdikt-step-done/>`, once the skill is done and nothing is left to ask you. The next step starts as soon as a reply ends with that line. If Claude asks you a question instead, the flow waits for your answer, and goes on after the reply that ends the step.
 
 Each next step starts a new session of the task, with a fresh conversation and its own model and effort: what a step must know of the earlier ones comes from the task's documents. The page opens the new session, and the session of an ended step links to it. Settings are frozen when the flow starts, so editing the file never changes a run under way.
+
+## Where a step goes
+
+By default a step leads to the step below it, and the last step ends the run. A flow that starts with `version: 2` lets a step say where it goes instead; under `version: 1`, the default, a step with `next:` keeps the flow listed with its problem. `next:` names one step id, or `end` to end the run there, or a table that sends each answer of the step to a step:
+
+```yaml
+version: 2
+steps:
+  - skill: implement
+    id: build
+
+  - run: scripts/test.sh
+    id: test
+    next:
+      ok: review # exit code 0 answers "ok"
+      failed: build # any other exit code answers "failed"
+    max: 3 # goes back to build 3 times at most
+
+  - run: scripts/triage.sh # records "$VERDIKT_COMMAND" output outcome=minor
+    id: triage
+    next:
+      minor: end
+      major: review
+
+  - skill: code-review
+    id: review
+```
+
+A step's answer is, in this order: the output named by `answer: ${{ steps.<id>.outputs.<key> }}` (this step's or an earlier one's), the step's own `outcome` output, then `ok` when it succeeded and `failed` when it failed. A script whose step has a `next:` table answers `failed` for a non-zero exit code instead of failing the run; a script that crashed, ran out of time or was stopped still fails it. A step whose answer the table does not list stops the run: the task shows `Step 2 answered "flaky", which its next: does not list` (or `Step 2 gave no answer`) with **Rerun the step**.
+
+A step whose `next:` goes back to an earlier step must say with `max:` how many times in a row it may: from 1 to 99. The count starts again when the run comes into the loop from outside it. Once the limit is reached the run stops, the task shows `Went back to build 3 times, as many as its max: allows`, and **One more round** goes back once more. In a step's `args`, `${{ loop.round }}` stands for how many times the run played that step before (0 the first time); the flow strip shows `round 2` and on, and a step played again replaces the outputs of its earlier round.
+
+`on_fail: { goto: build, max: 3 }` is short for `next: { ok: <the step below>, failed: build }` with `max: 3`. A step has `next:` or `on_fail:`, not both. A step the run did not take shows `skipped` in the flow strip. A `next:` to a step the flow does not have, a way back with no `max:`, a step no other step leads to, or an `answer:` that reads a later step or an output the step does not declare keeps the flow listed with its problem, at its line in the file.

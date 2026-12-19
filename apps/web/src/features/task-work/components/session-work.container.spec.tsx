@@ -122,6 +122,8 @@ const SHIP_AT_FIRST_STEP = {
       args: null,
       prompt: "/research",
       transition: "waits",
+      status: null,
+      round: 0,
     },
     {
       kind: "skill",
@@ -129,11 +131,17 @@ const SHIP_AT_FIRST_STEP = {
       args: null,
       prompt: "/implement",
       transition: "waits",
+      status: null,
+      round: 0,
     },
   ],
+  seq: 0,
   stepIndex: 0,
+  round: 0,
   missing: [],
+  stop: null,
   done: false,
+  upcoming: 1,
   next: null,
 } satisfies FlowRun;
 

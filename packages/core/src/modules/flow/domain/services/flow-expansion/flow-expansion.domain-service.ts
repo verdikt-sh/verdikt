@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { STEP_DONE_INSTRUCTION } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
+  DefinedRoute,
   Flow,
   FlowChoices,
   FlowDefinition,
@@ -10,6 +11,7 @@ import type {
   FrozenScript,
   SnapshotSkillStep,
   SnapshotStep,
+  StepRoute,
   StepStart,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
@@ -30,8 +32,17 @@ export interface FlowChoiceInput {
   flows: readonly Flow[];
 }
 
+function routeOf(route: DefinedRoute | null): StepRoute | null {
+  if (route === null) {
+    return null;
+  }
+  const { answer, next, max } = route;
+  return { answer, next, max };
+}
+
 export interface StepAt {
   index: number;
+  round: number;
   outputs: OutputValues;
   masked: boolean;
 }
@@ -99,30 +110,43 @@ export class FlowExpansionDomainService {
       permissionMode,
       requires: definition.requires,
       first:
-        snapshot.steps[0]?.kind === "skill"
-          ? this.stepStart(snapshot, 0)
-          : null,
+        snapshot.steps[0]?.kind === "skill" ? this.firstStart(snapshot) : null,
       refused: binding.kind === "refused" ? binding.reason : null,
     };
   }
 
-  public stepStart(snapshot: FlowSnapshot, index: number): StepStart {
-    return this.startOf(snapshot, { index, outputs: {}, masked: false });
+  public firstStart(snapshot: FlowSnapshot): StepStart {
+    return this.startOf(snapshot, {
+      index: 0,
+      seq: 0,
+      round: 0,
+      outputs: {},
+      masked: false,
+    });
   }
 
   public startOf(
     snapshot: FlowSnapshot,
-    { index, outputs, masked }: StepAt,
+    { seq, ...at }: StepAt & { seq: number },
   ): StepStart {
-    const step = snapshot.steps[index];
-    if (step?.kind !== "skill") {
-      throw new ArgumentInvalidException(
-        `flow ${snapshot.name} has no skill step ${index}`,
-      );
-    }
+    const step = this.skillStep(snapshot, at.index);
+    return {
+      seq,
+      prompt: this.promptOf(snapshot, at),
+      model: step.model,
+      effort: step.effort,
+      instruction: this.instructionOf(step),
+    };
+  }
+
+  public promptOf(
+    snapshot: FlowSnapshot,
+    { index, round, outputs, masked }: StepAt,
+  ): string {
+    const step = this.skillStep(snapshot, index);
     const { text, data } = this.references.substituted(
       this.textOf(step, snapshot.argument),
-      { inputs: snapshot.inputs, outputs, masked },
+      { inputs: snapshot.inputs, outputs, round, masked },
     );
     const line = text === "" ? `/${step.skill}` : `/${step.skill} ${text}`;
     const secret = ({ step: id, key }: { step: string; key: string }) =>
@@ -134,21 +158,21 @@ export class FlowExpansionDomainService {
             (output) => output.key === key && output.secret,
           ),
       );
-    return {
-      index,
-      prompt:
-        data.length === 0
-          ? line
-          : [
-              line,
-              "",
-              DATA_INTRO,
-              this.references.dataBlock(data, secret),
-            ].join("\n"),
-      model: step.model,
-      effort: step.effort,
-      instruction: this.instructionOf(step),
-    };
+    return data.length === 0
+      ? line
+      : [line, "", DATA_INTRO, this.references.dataBlock(data, secret)].join(
+          "\n",
+        );
+  }
+
+  private skillStep(snapshot: FlowSnapshot, index: number): SnapshotSkillStep {
+    const step = snapshot.steps[index];
+    if (step?.kind !== "skill") {
+      throw new ArgumentInvalidException(
+        `flow ${snapshot.name} has no skill step ${index}`,
+      );
+    }
+    return step;
   }
 
   private instructionOf(step: SnapshotSkillStep): string | null {
@@ -202,6 +226,7 @@ export class FlowExpansionDomainService {
           model: step.model ?? definition.model ?? choices.model,
           effort: step.effort ?? definition.effort ?? choices.effort,
           outputs: step.outputs,
+          route: routeOf(step.route),
         };
       }
       const script = scripts.get(step.path);
@@ -217,6 +242,7 @@ export class FlowExpansionDomainService {
         timeoutMs: step.timeoutMs,
         transition: "goes-on",
         outputs: step.outputs,
+        route: routeOf(step.route),
       };
     });
   }

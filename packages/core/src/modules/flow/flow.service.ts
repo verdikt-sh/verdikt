@@ -17,9 +17,7 @@ import type {
   FlowLaunch,
   FlowLevel,
   FrozenScript,
-  RunStatus,
   StepTarget,
-  Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
@@ -35,6 +33,10 @@ import {
 } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
+import {
+  type FlowRunView,
+  FlowRunViewService,
+} from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import {
   FlowScriptStepService,
@@ -76,7 +78,17 @@ export type {
   FlowRunChange,
   WatchRunsOptions,
 } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
-export type { OutputsByStep } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+export type {
+  FlowRunScriptStepView,
+  FlowRunSkillStepView,
+  FlowRunStepView,
+  FlowRunView,
+} from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
+export type { OutputsByStep } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
+export type {
+  RouteStop,
+  StepStatus,
+} from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 export type { EnterOutputInput } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
 export type {
   SuggesterInput,
@@ -87,35 +99,6 @@ export type {
   StartCheck,
   StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
-
-export interface FlowRunSkillStepView {
-  kind: "skill";
-  skill: string;
-  args: string | null;
-  prompt: string;
-  transition: Transition;
-}
-
-export interface FlowRunScriptStepView {
-  kind: "script";
-  id: string;
-  path: string;
-  transition: "goes-on";
-  outputs: Record<string, string>;
-}
-
-export type FlowRunStepView = FlowRunSkillStepView | FlowRunScriptStepView;
-
-export interface FlowRunView {
-  runId: string;
-  status: RunStatus;
-  flowName: string;
-  steps: FlowRunStepView[];
-  stepIndex: number;
-  missing: string[];
-  done: boolean;
-  next: StepTarget | null;
-}
 
 export interface FlowRunStepRead {
   run: FlowRunView;
@@ -187,6 +170,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly queue: FlowRunQueueService,
     private readonly stepOutputs: FlowStepOutputService,
     private readonly suggesters: FlowSuggestService,
+    private readonly views: FlowRunViewService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -300,7 +284,7 @@ export class FlowService implements OnApplicationBootstrap {
     const run = await this.runs.bySessionId(sessionId);
     return run === null
       ? null
-      : this.viewOf(run, run.stepOf(sessionId)?.seq ?? 0);
+      : this.views.of(run, run.stepOf(sessionId)?.seq ?? 0);
   }
 
   public async runStep({
@@ -312,7 +296,7 @@ export class FlowService implements OnApplicationBootstrap {
     if (run === null || step === null) {
       return null;
     }
-    return { run: this.viewOf(run, seq), seq, taskId: run.taskId };
+    return { run: this.views.of(run, seq), seq, taskId: run.taskId };
   }
 
   public enterOutput(input: EnterOutputInput): Promise<boolean> {
@@ -321,6 +305,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public rerunStep(input: RunStepInput): Promise<StepTarget | null> {
     return this.stepOutputs.rerun(input);
+  }
+
+  public oneMoreRound(input: RunStepInput): Promise<StepTarget | null> {
+    return this.stepOutputs.oneMoreRound(input);
   }
 
   public suggester(input: SuggesterInput): Promise<FrozenScript | null> {
@@ -337,17 +325,18 @@ export class FlowService implements OnApplicationBootstrap {
 
   public async stepOf(
     sessionId: string,
-    stepIndex: number,
+    seq: number,
   ): Promise<FlowStepOf | null> {
     const run = await this.runs.bySessionId(sessionId);
-    const step = run?.snapshotStep(stepIndex) ?? null;
-    return run === null || step === null
+    const index = run?.path().indexAt(seq) ?? null;
+    const step = run?.path().snapshotStep(seq) ?? null;
+    return run === null || index === null || step === null
       ? null
       : {
           flow: run.snapshot.name,
           level: run.ref.level,
           run: run.id,
-          step: stepIndex,
+          step: index,
           steps: run.snapshot.steps.length,
           skill: step.kind === "skill" ? step.skill : `./${step.script.path}`,
         };
@@ -424,7 +413,7 @@ export class FlowService implements OnApplicationBootstrap {
         seq: fromStep,
       });
     }
-    return this.viewOf(run, run.stepOf(sessionId)?.seq ?? 0);
+    return this.views.of(run, run.stepOf(sessionId)?.seq ?? 0);
   }
 
   private async replyEndedNow({
@@ -436,7 +425,8 @@ export class FlowService implements OnApplicationBootstrap {
     if (run?.stepOf(sessionId)?.seq !== emittedFor) {
       return false;
     }
-    const goesOn = run.snapshotStep(emittedFor)?.transition === "goes-on";
+    const goesOn =
+      run.path().snapshotStep(emittedFor)?.transition === "goes-on";
     if (
       marker &&
       goesOn &&
@@ -461,39 +451,5 @@ export class FlowService implements OnApplicationBootstrap {
 
   private queued<T>(runId: string, work: () => Promise<T>): Promise<T> {
     return this.queue.queued(runId, work);
-  }
-
-  private viewOf(run: FlowRunAggregate, seq: number): FlowRunView {
-    const recorded = run.outputsById();
-    return {
-      runId: run.id,
-      status: run.status,
-      flowName: run.snapshot.name,
-      steps: run.snapshot.steps.map((step, index): FlowRunStepView =>
-        step.kind === "skill"
-          ? {
-              kind: "skill",
-              skill: step.skill,
-              args: step.args,
-              prompt: this.expansion.startOf(run.snapshot, {
-                index,
-                outputs: run.outputsBefore(index),
-                masked: true,
-              }).prompt,
-              transition: step.transition,
-            }
-          : {
-              kind: "script",
-              id: step.id,
-              path: step.script.path,
-              transition: "goes-on",
-              outputs: { ...recorded[step.id]?.outputs },
-            },
-      ),
-      stepIndex: seq,
-      missing: run.heldFor(seq),
-      done: run.isOnLastStep(seq),
-      next: run.targetAt(seq + 1),
-    };
   }
 }

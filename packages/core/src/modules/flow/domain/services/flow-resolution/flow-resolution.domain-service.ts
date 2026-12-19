@@ -17,6 +17,7 @@ import type {
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 
 const SPACES = /\s+/gu;
@@ -113,6 +114,7 @@ export class FlowResolutionDomainService {
   public constructor(
     private readonly ids: StepIdDomainService,
     private readonly references: FlowReferenceDomainService,
+    private readonly routes: FlowRouteDomainService,
   ) {}
 
   public offered(byPlace: readonly (readonly Flow[])[]): Flow[] {
@@ -261,9 +263,26 @@ export class FlowResolutionDomainService {
         outputs: step.kind === "unknown" ? null : step.outputs,
       })),
     });
-    return wrong === null
+    if (wrong !== null) {
+      return FlowProblemVO.ofStep(wrong.reason, wrong.step);
+    }
+    const unrouted = this.routes.problem(
+      definition.steps.map((step, index) => ({
+        id: ids[index] ?? "",
+        place: step.kind === "unknown" ? null : step.place,
+        route: step.kind === "unknown" ? null : step.route,
+        outputs:
+          step.kind === "unknown"
+            ? []
+            : (step.outputs ?? []).map(({ key }) => key),
+      })),
+    );
+    return unrouted === null
       ? null
-      : FlowProblemVO.ofStep(wrong.reason, wrong.step);
+      : {
+          ...FlowProblemVO.ofStep(unrouted.reason, unrouted.step),
+          place: unrouted.place,
+        };
   }
 
   private scriptProblem(

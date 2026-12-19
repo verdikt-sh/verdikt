@@ -237,6 +237,8 @@ describe("FlowService", () => {
             args: null,
             prompt: "/research add a button",
             transition: "goes-on",
+            status: "running",
+            round: 0,
           },
           {
             kind: "skill",
@@ -244,6 +246,8 @@ describe("FlowService", () => {
             args: null,
             prompt: "/implement add a button",
             transition: "goes-on",
+            status: null,
+            round: 0,
           },
           {
             kind: "skill",
@@ -251,10 +255,16 @@ describe("FlowService", () => {
             args: null,
             prompt: "/review add a button",
             transition: "waits",
+            status: null,
+            round: 0,
           },
         ],
+        seq: 0,
         stepIndex: 0,
+        round: 0,
+        stop: null,
         done: false,
+        upcoming: 1,
         next: null,
         missing: [],
       });
@@ -874,15 +884,15 @@ describe("FlowService", () => {
       .bySessionId(SESSION_ID);
 
     expect(run?.id).not.toBe(SESSION_ID);
-    await expect(flows.stepOf(SESSION_ID, 1)).resolves.toEqual({
+    await expect(flows.stepOf(SESSION_ID, 0)).resolves.toEqual({
       flow: "ship",
       level: "project",
       run: run?.id,
-      step: 1,
+      step: 0,
       steps: 3,
-      skill: "implement",
+      skill: "research",
     });
-    await expect(flows.stepOf(SESSION_ID, 3)).resolves.toBeNull();
+    await expect(flows.stepOf(SESSION_ID, 1)).resolves.toBeNull();
     await expect(flows.stepOf(ADDED_ID, 0)).resolves.toBeNull();
   });
 

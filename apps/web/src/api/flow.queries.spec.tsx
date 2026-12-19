@@ -36,11 +36,17 @@ const RUN: FlowRun = {
       args: null,
       prompt: "/research",
       transition: "waits",
+      status: null,
+      round: 0,
     },
   ],
+  seq: 0,
   stepIndex: 0,
+  round: 0,
   missing: [],
+  stop: null,
   done: false,
+  upcoming: 1,
   next: null,
 };
 

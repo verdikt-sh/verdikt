@@ -19,9 +19,12 @@ const INPUT_EXPRESSION =
 const OUTPUT_EXPRESSION =
   /^steps\.(?<step>[^.\s]+)\.outputs\.(?<key>[A-Za-z_][A-Za-z0-9_]*)$/u;
 
+const ROUND_EXPRESSION = "loop.round";
+
 export type Reference =
   | { kind: "input"; name: string; part: "value" | "type" }
-  | { kind: "output"; step: string; key: string };
+  | { kind: "output"; step: string; key: string }
+  | { kind: "round" };
 
 export interface ReferringStep {
   id: string;
@@ -41,6 +44,7 @@ export type OutputValues = Readonly<
 export interface ReferenceValues {
   inputs: readonly InputValue[];
   outputs: OutputValues;
+  round: number;
   masked: boolean;
 }
 
@@ -101,6 +105,9 @@ export class FlowReferenceDomainService {
       if (ref === null) {
         return written;
       }
+      if (ref.kind === "round") {
+        return String(values.round);
+      }
       if (ref.kind === "input") {
         const input =
           values.inputs.find((one) => one.name === ref.name) ?? null;
@@ -136,6 +143,9 @@ export class FlowReferenceDomainService {
   }
 
   private parsed(expression: string): Reference | null {
+    if (expression === ROUND_EXPRESSION) {
+      return { kind: "round" };
+    }
     const input = INPUT_EXPRESSION.exec(expression)?.groups;
     if (input?.name !== undefined) {
       return {
@@ -165,7 +175,10 @@ export class FlowReferenceDomainService {
   ): string | null {
     const at = `Step ${String(index + 1)} reads ${written}`;
     if (ref === null) {
-      return `${at}, which is not \${{ inputs.<name> }} nor \${{ steps.<id>.outputs.<key> }}.`;
+      return `${at}, which is not \${{ inputs.<name> }}, \${{ steps.<id>.outputs.<key> }} nor \${{ loop.round }}.`;
+    }
+    if (ref.kind === "round") {
+      return null;
     }
     if (ref.kind === "input") {
       return names.has(ref.name)

@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
@@ -86,6 +88,26 @@ export class FlowStepOutputService implements OnModuleInit {
     });
   }
 
+  public oneMoreRound({
+    runId,
+    seq,
+  }: StepRunInput): Promise<StepTarget | null> {
+    return this.queue.queued(runId, async () => {
+      const run = await this.runs.getById(runId);
+      const from = run?.sessionIds().at(-1) ?? null;
+      const at = this.clock.now();
+      const step =
+        run?.oneMoreRound({ seq, nextSessionId: randomUUID(), at }) ?? null;
+      if (run === null || step === null) {
+        return null;
+      }
+      await this.runs.save(run);
+      await this.scriptSteps.opened(run, { from, next: step, at });
+      this.notice.runChanged(run);
+      return run.targetAt(step.seq);
+    });
+  }
+
   private async keysOf(sessionId: string): Promise<OutputKeys | null> {
     const run = await this.runs.bySessionId(sessionId);
     const step = run?.stepOf(sessionId) ?? null;
@@ -94,7 +116,10 @@ export class FlowStepOutputService implements OnModuleInit {
     }
     return {
       declared:
-        run.snapshotStep(step.seq)?.outputs?.map(({ key }) => key) ?? null,
+        run
+          .path()
+          .snapshotStep(step.seq)
+          ?.outputs?.map(({ key }) => key) ?? null,
       recorded: Object.keys(step.outputs),
     };
   }
@@ -134,7 +159,7 @@ export class FlowStepOutputService implements OnModuleInit {
     const end = run.entered({
       seq,
       output: { key, value },
-      nextSessionId: this.scriptSteps.sessionFor(run, seq + 1),
+      nextSessionId: randomUUID(),
       at,
     });
     if (end.kind === "ignored") {

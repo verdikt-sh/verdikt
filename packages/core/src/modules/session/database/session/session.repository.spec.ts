@@ -261,7 +261,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
 
       saved.prepareStep(
         {
-          index: 1,
+          seq: 1,
           prompt: "/implement add a button",
           model: "sonnet",
           effort: "low",

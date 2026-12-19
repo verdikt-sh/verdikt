@@ -1,4 +1,8 @@
 import type {
+  RouteStop,
+  StepStatus,
+} from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import type {
   RunStatus,
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -10,6 +14,8 @@ export type FlowRunStepResponseDto =
       args: string | null;
       prompt: string;
       transition: Transition;
+      status: StepStatus;
+      round: number;
     }
   | {
       kind: "script";
@@ -17,6 +23,8 @@ export type FlowRunStepResponseDto =
       path: string;
       transition: "goes-on";
       outputs: Record<string, string>;
+      status: StepStatus;
+      round: number;
     };
 
 export type StepTargetResponseDto =
@@ -28,8 +36,12 @@ export interface FlowRunResponseDto {
   status: RunStatus;
   flowName: string;
   steps: FlowRunStepResponseDto[];
+  seq: number;
   stepIndex: number;
+  round: number;
   missing: string[];
+  stop: RouteStop | null;
   done: boolean;
+  upcoming: number | null;
   next: StepTargetResponseDto | null;
 }

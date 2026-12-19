@@ -46,7 +46,11 @@ _Avoid_: output, transcript, console
 
 **Script failure**:
 Why a script run failed, as one of a closed set of reasons: its exit code, a signal, a start that failed, a run Verdikt could not prepare, a file that could not be read, a host that stopped, or a stop asked for.
-_Avoid_: error, crash
+_Avoid_: crash
+
+**Script error**:
+A script failure other than a non-zero exit code; a flow step whose script ends in one gives no answer (ADR-0208).
+_Avoid_: abnormal exit, broken run
 
 **Interrupted**:
 The script failure of a run the host was still running when it stopped, found running when the host starts again.

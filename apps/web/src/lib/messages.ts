@@ -95,7 +95,11 @@ type FlowStepCode =
   | "FLOW_STEP.INTERRUPTED"
   | "FLOW_STEP.STOPPED"
   | "FLOW_STEP.READ_ONLY"
-  | "FLOW_STEP.NOT_LOADED";
+  | "FLOW_STEP.NOT_LOADED"
+  | "FLOW_STEP.LIMIT_ONCE"
+  | "FLOW_STEP.LIMIT"
+  | "FLOW_STEP.NO_ANSWER"
+  | "FLOW_STEP.UNLISTED_ANSWER";
 
 const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.CODE": { text: "Exited with code {code}" },
@@ -120,6 +124,16 @@ const FLOW_STEP_MESSAGES = {
     text: "Read-only log. This step runs a command; there is nothing to answer.",
   },
   "FLOW_STEP.NOT_LOADED": { text: "This step could not be loaded." },
+  "FLOW_STEP.LIMIT_ONCE": {
+    text: "Went back to {target} 1 time, as many as its max: allows",
+  },
+  "FLOW_STEP.LIMIT": {
+    text: "Went back to {target} {max} times, as many as its max: allows",
+  },
+  "FLOW_STEP.NO_ANSWER": { text: "Step {step} gave no answer" },
+  "FLOW_STEP.UNLISTED_ANSWER": {
+    text: 'Step {step} answered "{answer}", which its next: does not list',
+  },
 } as const;
 
 type DiagnosticsCode = "DIAGNOSTICS.COPIED" | "DIAGNOSTICS.NOT_COPIED";
