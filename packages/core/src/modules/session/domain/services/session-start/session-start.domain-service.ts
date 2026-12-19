@@ -22,6 +22,7 @@ export interface StartOptions {
   theme: string | null;
   lockedFolder: string | null;
   pluginDirs: readonly string[];
+  mcpConfig: string | null;
 }
 
 const PERMISSION_MODE_FLAGS: Readonly<
@@ -78,6 +79,9 @@ export class SessionStartDomainService {
       ...(options.effort === null ? [] : ["--effort", options.effort]),
       ...this.settingsOf(options),
       ...options.pluginDirs.flatMap((dir) => ["--plugin-dir", dir]),
+      ...(options.mcpConfig === null
+        ? []
+        : ["--mcp-config", options.mcpConfig]),
       "--append-system-prompt",
       session.stepInstruction === null
         ? AGENT_INSTRUCTION

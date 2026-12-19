@@ -1,6 +1,12 @@
 import { z } from "zod";
 
+import {
+  effortSchema,
+  modelSchema,
+  permissionModeSchema,
+} from "./preference.contract.js";
 import { scriptDiffSchema } from "./script.contract.js";
+import { PROMPT_MAX_LENGTH } from "./task-title.js";
 
 export const sourceLineSchema = z.strictObject({
   number: z.number().int().positive(),
@@ -89,3 +95,19 @@ export const newFlowSchema = z.strictObject({
 });
 
 export const newFlowReadSchema = newFlowSchema.nullable();
+
+export const filledInputsSchema = z
+  .record(z.string().min(1), z.string().max(PROMPT_MAX_LENGTH))
+  .nullable()
+  .default(null);
+
+export const prepareFlowInputSchema = z.object({
+  repoId: z.uuid(),
+  prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
+  inputs: filledInputsSchema,
+  from: launchFromSchema,
+  model: modelSchema,
+  effort: effortSchema,
+  permissionMode: permissionModeSchema,
+  fastMode: z.boolean(),
+});

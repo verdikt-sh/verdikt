@@ -4,8 +4,28 @@ import {
   INPUT_TYPES,
   OUTPUT_TYPES,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { MCP_SERVER_ORIGINS } from "@repo/core/modules/mcp-server/mcp-server.service";
 import { SESSION_PERMISSION_MODES } from "@repo/core/modules/session/session.service";
 import { z } from "zod";
+
+export const frozenMcpServerSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("local"),
+    name: z.string(),
+    origin: z.enum(MCP_SERVER_ORIGINS),
+    root: z.string(),
+    file: z.string(),
+    command: z.string(),
+    args: z.array(z.string()),
+    secrets: z.array(z.string()),
+  }),
+  z.object({
+    kind: z.literal("remote"),
+    name: z.string(),
+    origin: z.enum(MCP_SERVER_ORIGINS),
+    url: z.string(),
+  }),
+]);
 
 export const frozenScriptSchema = z.object({
   level: z.enum(FLOW_LEVELS),

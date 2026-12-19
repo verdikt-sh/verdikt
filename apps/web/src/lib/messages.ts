@@ -87,6 +87,8 @@ type FlowCode =
   | "FLOWS.NOT_LOADED"
   | "FLOWS.EMPTY"
   | "FLOW_START.QUESTION"
+  | "FLOW_START.SIGN_IN_UNAVAILABLE"
+  | "FLOW_START.SIGN_IN_NOT_OPENED"
   | "FLOW.CHANGES_NOT_LOADED"
   | "FLOW.NO_CHANGES"
   | "FLOW.CHANGE_UNREADABLE"
@@ -99,6 +101,15 @@ const FLOW_MESSAGES = {
   },
   "FLOW_START.QUESTION": {
     text: "Each script runs as you, with the network.",
+  },
+  "FLOW_START.SIGN_IN_UNAVAILABLE": {
+    text: "Verdikt cannot keep a sign-in on this device",
+    detail:
+      "Sign-ins are kept where your secrets are: unlock it in Settings › Secrets, then sign in again.",
+  },
+  "FLOW_START.SIGN_IN_NOT_OPENED": {
+    text: "The sign-in page could not be opened",
+    detail: "Try again in a moment.",
   },
   "FLOW.CHANGES_NOT_LOADED": {
     text: "What changed in this flow could not be loaded.",
@@ -402,6 +413,10 @@ const EXCEPTION_MESSAGES = {
     text: "A secret this flow needs cannot be used",
     detail:
       "Add it, or unlock where it is kept, in Settings › Secrets, then start the flow again.",
+  },
+  "FLOW_START.SIGN_IN": {
+    text: "An MCP server this flow uses is not signed in",
+    detail: "Sign in to it, then start the flow again.",
   },
   "FLOW_START.REFUSED": {
     text: "This flow cannot start with what you typed",

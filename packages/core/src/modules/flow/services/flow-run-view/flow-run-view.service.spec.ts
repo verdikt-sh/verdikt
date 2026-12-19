@@ -16,6 +16,7 @@ import {
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
+import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
@@ -45,11 +46,13 @@ const view = new FlowRunViewService(
     references,
     new FlowRouteDomainService(),
     new LocalCopyDomainService(),
+    new SkillStepDomainService(),
   ),
 );
 
 const UPGRADE: SnapshotStep = {
   kind: "skill",
+  mcp: [],
   notify: null,
   confirm: false,
   id: "upgrade",
@@ -81,6 +84,7 @@ const BACK_TO_BUILD: StepRoute = {
 function skill(id: string, session: StepSession): SnapshotSkillStep {
   return {
     kind: "skill",
+    mcp: [],
     notify: null,
     confirm: false,
     id,

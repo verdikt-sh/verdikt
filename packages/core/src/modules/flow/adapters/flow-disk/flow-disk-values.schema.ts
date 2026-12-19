@@ -15,6 +15,10 @@ import {
   VALUE_NAME,
 } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { ScriptPathDomainService } from "@repo/core/modules/flow/domain/services/script-path/script-path.domain-service";
+import {
+  MCP_SERVER_NAME,
+  MCP_SERVER_NAME_PROBLEM,
+} from "@repo/core/modules/mcp-server/mcp-server.service";
 import { z } from "zod";
 
 const scriptPaths = new ScriptPathDomainService();
@@ -164,6 +168,16 @@ export const SECRETS_KEY = "secrets";
 
 export const AGENT_SECRETS_PROBLEM =
   "an agent step never gets a secret: give its tool the secret instead";
+
+export const MCP_KEY = "mcp";
+
+export const mcpSchema = z
+  .array(z.string().trim().regex(MCP_SERVER_NAME, MCP_SERVER_NAME_PROBLEM))
+  .refine(
+    (names) => new Set(names).size === names.length,
+    "an MCP server is named once",
+  )
+  .default([]);
 
 export const secretsSchema = z
   .array(

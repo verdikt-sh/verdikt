@@ -12,6 +12,7 @@ import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/servi
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import { describe, expect, it } from "vitest";
 
 const TOOLBAR: FlowChoices = {
@@ -34,6 +35,7 @@ const SHIP: FlowDefinition = {
       kind: "skill",
       notify: null,
       confirm: false,
+      mcp: [],
       foreach: null,
       id: null,
       skill: "research",
@@ -50,6 +52,7 @@ const SHIP: FlowDefinition = {
       kind: "skill",
       notify: null,
       confirm: false,
+      mcp: [],
       foreach: null,
       id: "build",
       skill: "implement",
@@ -86,6 +89,8 @@ function flow(
 
 const NO_SCRIPTS = new Map<string, FrozenScript>();
 
+const NO_SERVERS = new Map<string, McpServer>();
+
 const CHECK: FrozenScript = {
   level: "project",
   root: "/code/platform",
@@ -117,6 +122,7 @@ function promptOf(args: string | null, argument: string): string {
         kind: "skill",
         notify: null,
         confirm: false,
+        mcp: [],
         foreach: null,
         id: "rpi",
         skill: "rpi",
@@ -207,6 +213,7 @@ function launchOf({
     flows: [flow("ship", { definition })],
     choices: TOOLBAR,
     scripts: NO_SCRIPTS,
+    servers: NO_SERVERS,
     filled,
   });
 }
@@ -426,6 +433,42 @@ describe("FlowExpansionDomainService", () => {
     ).toThrow("no session before it to go on from");
   });
 
+  it("freezes the declarations of the MCP servers a skill step names, and none on a step without mcp:", () => {
+    const linear: McpServer = {
+      kind: "local",
+      name: "linear",
+      origin: "project",
+      root: "/repo",
+      file: ".verdikt/mcp.yaml",
+      command: "npx",
+      args: ["-y", "linear-mcp"],
+      secrets: ["LINEAR_TOKEN"],
+    };
+    const definition: FlowDefinition = {
+      ...SHIP,
+      steps: SHIP.steps.map((step, index) =>
+        index === 0 && step.kind === "skill"
+          ? { ...step, mcp: ["linear"] }
+          : step,
+      ),
+    };
+
+    const launch = expansion.expanded({
+      prompt: "/ship",
+      flows: [flow("ship", { definition })],
+      choices: TOOLBAR,
+      scripts: NO_SCRIPTS,
+      servers: new Map([["linear", linear]]),
+      filled: null,
+    });
+
+    expect(
+      launch?.flow.steps.map((step) =>
+        step.kind === "skill" ? step.mcp : null,
+      ),
+    ).toStrictEqual([[linear], []]);
+  });
+
   it("freezes a script step with the bytes read at the launch, and its id from the file's name", () => {
     const definition: FlowDefinition = {
       ...SHIP,
@@ -453,6 +496,7 @@ describe("FlowExpansionDomainService", () => {
       flows,
       choices: TOOLBAR,
       scripts: new Map([[CHECK.path, CHECK]]),
+      servers: NO_SERVERS,
       filled: null,
     });
 
@@ -478,6 +522,7 @@ describe("FlowExpansionDomainService", () => {
         flows,
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        servers: NO_SERVERS,
         filled: null,
       }),
     ).toThrow(
@@ -535,6 +580,7 @@ describe("FlowExpansionDomainService", () => {
       ],
       choices: TOOLBAR,
       scripts: new Map([[CHECK.path, CHECK]]),
+      servers: NO_SERVERS,
       filled: null,
     });
 
@@ -548,6 +594,7 @@ describe("FlowExpansionDomainService", () => {
       flows: [flow("ship", { definition: SHIP })],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      servers: NO_SERVERS,
       filled: null,
     });
 
@@ -567,6 +614,7 @@ describe("FlowExpansionDomainService", () => {
             kind: "skill",
             notify: null,
             confirm: false,
+            mcp: [],
             foreach: null,
             id: "research",
             skill: "research",
@@ -582,6 +630,7 @@ describe("FlowExpansionDomainService", () => {
             kind: "skill",
             notify: null,
             confirm: false,
+            mcp: [],
             foreach: null,
             id: "build",
             skill: "implement",
@@ -613,6 +662,7 @@ describe("FlowExpansionDomainService", () => {
       flows: [flow("ship", { definition: SHIP })],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      servers: NO_SERVERS,
       filled: null,
     });
 
@@ -629,6 +679,7 @@ describe("FlowExpansionDomainService", () => {
       ],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      servers: NO_SERVERS,
       filled: null,
     });
 
@@ -653,6 +704,7 @@ describe("FlowExpansionDomainService", () => {
             kind: "skill",
             notify: null,
             confirm: false,
+            mcp: [],
             foreach: null,
             id: "implement",
             skill: "implement",
@@ -687,6 +739,7 @@ describe("FlowExpansionDomainService", () => {
           kind: "skill",
           notify: null,
           confirm: false,
+          mcp: [],
           foreach: null,
           id: "implement",
           skill: "implement",
@@ -732,6 +785,7 @@ describe("FlowExpansionDomainService", () => {
       ],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      servers: NO_SERVERS,
       filled: null,
     });
     const auto = expansion.expanded({
@@ -739,6 +793,7 @@ describe("FlowExpansionDomainService", () => {
       flows: [flow("ship", { definition: { ...SHIP, permissions: "auto" } })],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      servers: NO_SERVERS,
       filled: null,
     });
 
@@ -755,6 +810,7 @@ describe("FlowExpansionDomainService", () => {
         flows,
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        servers: NO_SERVERS,
         filled: null,
       }),
     ).toBeNull();
@@ -764,6 +820,7 @@ describe("FlowExpansionDomainService", () => {
         flows,
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        servers: NO_SERVERS,
         filled: null,
       }),
     ).toBeNull();
@@ -773,6 +830,7 @@ describe("FlowExpansionDomainService", () => {
         flows,
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        servers: NO_SERVERS,
         filled: null,
       }),
     ).toBeNull();
@@ -791,6 +849,7 @@ describe("FlowExpansionDomainService", () => {
         ],
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        servers: NO_SERVERS,
         filled: null,
       }),
     ).toBeNull();
@@ -852,6 +911,7 @@ describe("FlowExpansionDomainService", () => {
         ],
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        servers: NO_SERVERS,
         filled: null,
       });
 

@@ -1,5 +1,7 @@
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import type { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { beforeEach, describe, expect, it } from "vitest";
 
 const SHELL: Pick<ShellEnvironmentService, "agentEnvironment"> = {
@@ -12,6 +14,7 @@ describe("SessionEnvironmentService", () => {
   beforeEach(() => {
     environments = new SessionEnvironmentService(
       SHELL as ShellEnvironmentService,
+      new LoggingService(new FakeLoggerAdapter()),
     );
   });
 

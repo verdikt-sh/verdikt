@@ -52,6 +52,7 @@ export default defineConfig({
       ],
       perf: ["test/boot-budget.spec.ts"],
     }),
+    server: { deps: { inline: [/@modelcontextprotocol/, /eventsource/] } },
     hookTimeout: 180_000,
     testTimeout: 60_000,
   },

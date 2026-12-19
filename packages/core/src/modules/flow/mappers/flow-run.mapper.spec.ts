@@ -343,7 +343,7 @@ describe("FlowRunMapper", () => {
     expect(run.stepAt(0)).toMatchObject({ items: ["a"], args: null });
   });
 
-  it("reads a run saved before steps could run a script as it was saved", () => {
+  it("reads a run saved before steps could run a script as it was saved, its skill steps with no MCP server", () => {
     const run = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
 
     expect(run.snapshot.steps).toEqual([
@@ -355,6 +355,7 @@ describe("FlowRunMapper", () => {
         confirm: false,
         foreach: null,
         id: "build",
+        mcp: [],
         outputs: null,
         route: null,
         session: "new",

@@ -1,3 +1,4 @@
+import { isReachedSafely } from "@repo/core/libs/url/safe-origin";
 import { z } from "zod";
 
 const LOG_LEVEL_VALUES = [
@@ -26,8 +27,6 @@ function blankToAbsent(value: unknown): unknown {
 function variable<T extends z.ZodType>(schema: T) {
   return z.preprocess(blankToAbsent, schema);
 }
-
-const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 const SERVER_REQUIRED_KEYS = [
   "DATABASE_URL",
@@ -203,10 +202,7 @@ export function validateServerEnvironment(
     ...SERVER_REQUIRED_KEYS,
   ]);
   const publicUrl = new URL(environment.VERDIKT_PUBLIC_URL ?? "");
-  if (
-    publicUrl.protocol !== "https:" &&
-    !LOCAL_HOSTNAMES.has(publicUrl.hostname)
-  ) {
+  if (!isReachedSafely(publicUrl)) {
     throw new Error(
       `VERDIKT_PUBLIC_URL must use https unless it points at localhost, 127.0.0.1 or [::1]: ${publicUrl.origin} would send passwords and session tokens in clear text.`,
     );

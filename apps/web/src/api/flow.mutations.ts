@@ -8,6 +8,7 @@ import type {
   RestartRunInput,
   RunInput,
   RunStepInput,
+  SignInServerInput,
   TrustFlowInput,
   TrustSuggestInput,
 } from "@repo/sdk";
@@ -43,6 +44,21 @@ export function usePrepareFlow() {
   return useMutation({
     mutationKey: orpc.flow.prepare.mutationKey(),
     mutationFn: (input: PrepareFlowInput) => orpc.flow.prepare.call(input),
+  });
+}
+
+export function useSignInFlowServer() {
+  return useMutation({
+    mutationKey: orpc.mcpServer.signIn.mutationKey(),
+    mutationFn: (input: SignInServerInput) => orpc.mcpServer.signIn.call(input),
+  });
+}
+
+export function useFlowSignInSettled() {
+  return useMutation({
+    mutationKey: orpc.mcpServer.signInSettled.mutationKey(),
+    mutationFn: (input: SignInServerInput) =>
+      orpc.mcpServer.signInSettled.call(input),
   });
 }
 

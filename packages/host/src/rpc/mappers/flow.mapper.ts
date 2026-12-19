@@ -388,6 +388,11 @@ export function toStartCheck(check: StartCheckDto): StartCheck {
       found,
       ready,
     })),
+    signIns: check.signIns.map(({ server, url, signedIn }) => ({
+      server,
+      url,
+      signedIn,
+    })),
     questions: check.questions.map((question) => ({
       level: question.level,
       root: question.root,

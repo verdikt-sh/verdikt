@@ -37,6 +37,7 @@ describe("AskedScriptsDomainService", () => {
       scriptStep({ level: "project", root: "/repo", path: "scripts/check.sh" }),
       {
         kind: "skill",
+        mcp: [],
         notify: null,
         confirm: false,
         foreach: null,

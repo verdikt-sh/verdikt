@@ -1,14 +1,21 @@
 import type { PrepareFlowInput, StartCheck, StepTarget } from "@repo/sdk";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
-import { usePrepareFlow, useTrustFlowScripts } from "~/api/flow.mutations";
+import {
+  useFlowSignInSettled,
+  usePrepareFlow,
+  useSignInFlowServer,
+  useTrustFlowScripts,
+} from "~/api/flow.mutations";
 import {
   FlowScriptsTrustDialog,
   unfoundSecrets,
+  unsignedServers,
 } from "~/components/flow-scripts-trust-dialog";
 import type { MessageCode } from "~/lib/messages";
-import { notifyFailure } from "~/lib/notify";
+import { notify, notifyFailure } from "~/lib/notify";
+import { openOutside } from "~/lib/open-outside";
 
 type SessionArrival = {
   at: { taskId: string; sessionId: string };
@@ -29,6 +36,7 @@ function startsWithQuestion(check: StartCheck): boolean {
     check.refused !== null ||
     check.missing.length > 0 ||
     unfoundSecrets(check).length > 0 ||
+    unsignedServers(check).length > 0 ||
     check.questions.length > 0
   );
 }
@@ -43,7 +51,15 @@ export function useSessionArrival(): Arrive {
   const router = useRouter();
   const prepare = usePrepareFlow();
   const trust = useTrustFlowScripts();
-  const [asked, setAsked] = useState<Asked | null>(null);
+  const signIn = useSignInFlowServer();
+  const settle = useFlowSignInSettled();
+  const [asked, setAskedState] = useState<Asked | null>(null);
+  const [signingIn, setSigningIn] = useState<string | null>(null);
+  const shown = useRef<Asked | null>(null);
+  const setAsked = (next: Asked | null): void => {
+    shown.current = next;
+    setAskedState(next);
+  };
 
   const openLanding = async ({
     at: { taskId, sessionId },
@@ -129,6 +145,35 @@ export function useSessionArrival(): Arrive {
     await sendThenOpen(arrival);
   };
 
+  const signedIn = async (
+    { arrival }: Asked,
+    server: string,
+  ): Promise<void> => {
+    if (arrival.flow === null) {
+      return;
+    }
+    const at = { ...arrival.flow, server };
+    const start = await signIn.mutateAsync(at);
+    if (start.state === "unavailable") {
+      notify("FLOW_START.SIGN_IN_UNAVAILABLE");
+      return;
+    }
+    if (start.url !== null) {
+      openOutside(start.url);
+      await settle.mutateAsync(at);
+    }
+    const check = await prepare.mutateAsync(arrival.flow);
+    if (shown.current?.arrival !== arrival) {
+      return;
+    }
+    if (startsWithQuestion(check)) {
+      setAsked({ check, arrival });
+      return;
+    }
+    setAsked(null);
+    await sendThenOpen(arrival);
+  };
+
   return {
     arrive,
     dialog:
@@ -148,6 +193,17 @@ export function useSessionArrival(): Arrive {
           onAddSecret={() => {
             setAsked(null);
             asked.arrival.refused.restore();
+          }}
+          signingIn={signingIn}
+          onSignIn={(server) => {
+            setSigningIn(server);
+            signedIn(asked, server)
+              .catch((error: unknown) => {
+                notifyFailure(error, "FLOW_START.SIGN_IN_NOT_OPENED");
+              })
+              .finally(() => {
+                setSigningIn(null);
+              });
           }}
         />
       ),

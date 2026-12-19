@@ -1,4 +1,8 @@
 import type {
+  McpDeclarations,
+  McpServer,
+} from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import type {
   SessionEffort,
   SessionPermissionMode,
   StepConversation,
@@ -210,6 +214,7 @@ export interface SkillStep {
   foreach: string | null;
   outputs: OutputDeclaration[] | null;
   confirm: boolean;
+  mcp: string[];
   notify: NotifyScript | null;
   place: ProblemPlace | null;
   route: DefinedRoute | null;
@@ -357,6 +362,7 @@ export interface SnapshotSkillStep {
   route: StepRoute | null;
   confirm: boolean;
   notify: SnapshotNotify | null;
+  mcp: McpServer[];
 }
 
 export interface FrozenScript {
@@ -465,6 +471,7 @@ export type FlowSource = FlowAtBase | FlowInWorkingTree;
 export interface FlowOrigin {
   source: FlowSource | null;
   dir: string;
+  servers: McpDeclarations;
 }
 
 export interface FlowLaunch {

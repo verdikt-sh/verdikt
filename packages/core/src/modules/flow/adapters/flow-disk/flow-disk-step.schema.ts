@@ -18,6 +18,8 @@ import {
 import {
   AGENT_SECRETS_PROBLEM,
   askFieldsSchema,
+  MCP_KEY,
+  mcpSchema,
   outputsSchema,
   SECRETS_KEY,
   secretsSchema,
@@ -56,6 +58,7 @@ const skillStepSchema = z.strictObject({
   session: z.enum(STEP_SESSIONS).default("new"),
   outputs: outputsSchema,
   confirm: z.boolean().default(false),
+  mcp: mcpSchema,
   ...notifySchema,
   ...foreachSchema,
   ...routeSchema,
@@ -258,6 +261,7 @@ const SCRIPT_STEP_REFUSED_KEYS = [
     key: "session",
     problem: "a run: step has no conversation and takes no session:",
   },
+  { key: MCP_KEY, problem: "a run: step has no agent and takes no mcp:" },
 ] as const;
 
 const scriptPaths = new ScriptPathDomainService();

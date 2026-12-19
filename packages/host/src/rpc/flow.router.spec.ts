@@ -423,6 +423,7 @@ describe("the flow routes", () => {
       refused: null,
       missing: [],
       secrets: [],
+      signIns: [],
       questions: [],
     });
     const created = await client.task.create({

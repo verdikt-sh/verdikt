@@ -11,6 +11,7 @@ const ENDED = new Date("2026-12-01T10:09:00.000Z");
 
 const IMPLEMENT: SnapshotStep = {
   kind: "skill",
+  mcp: [],
   notify: null,
   confirm: false,
   foreach: null,
@@ -44,6 +45,7 @@ const IMPLEMENT: SnapshotStep = {
 
 const REVIEW: SnapshotStep = {
   kind: "skill",
+  mcp: [],
   notify: null,
   confirm: false,
   foreach: null,

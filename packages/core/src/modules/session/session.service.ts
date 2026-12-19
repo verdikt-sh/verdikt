@@ -46,13 +46,16 @@ import {
   SessionCommandChannelService,
 } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
-import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
+import {
+  SessionEnvironmentService,
+  type SessionTools,
+} from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import {
   type HookAnswersInput,
   SessionHooksService,
 } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
-import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
+import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
@@ -105,6 +108,10 @@ export {
   type SkillCaller,
 } from "@repo/core/modules/session/domain/session/session.types";
 
+export type {
+  SessionToolGrant,
+  SessionTools,
+} from "@repo/core/modules/session/services/session-environment/session-environment.service";
 export { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/agent-skill.catalog";
 
 export interface SessionStart {
@@ -146,7 +153,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly reports: SessionStatusReportService,
     private readonly screens: SessionScreenService,
     private readonly views: SessionViewService,
-    private readonly plugins: SessionPluginsService,
+    private readonly launches: SessionLaunchService,
     private readonly environments: SessionEnvironmentService,
     private readonly channels: SessionCommandChannelService,
     logging: LoggingService,
@@ -174,6 +181,10 @@ export class SessionService implements OnApplicationBootstrap {
 
   public commandChannel(input: CommandChannelInput): Promise<CommandChannel> {
     return this.channels.open(input);
+  }
+
+  public toolsWith(tools: SessionTools): void {
+    this.environments.toolsWith(tools);
   }
 
   public lockWith(locks: LockedFolders): void {
@@ -365,30 +376,10 @@ export class SessionService implements OnApplicationBootstrap {
       effort: session.effort,
       fastMode: session.fastMode,
     });
-    const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
-    const [hooks, plugins] = await Promise.all([
-      this.hooks.open(sessionId, {
-        taskId: session.taskId,
-        stepIndex: session.stepIndex,
-        model: session.model,
-        effort: accepted.effort,
-        claudeCodeVersion: accepted.version,
-      }),
-      this.plugins.plugins(),
-    ]);
     return {
       taskId: session.taskId,
       command: accepted.command,
-      args: this.sessionStart.argumentsOf(session, {
-        effort: accepted.effort,
-        fastMode: accepted.fastMode,
-        hooksUrl: hooks?.url ?? null,
-        hookEvents: accepted.hookEvents,
-        theme: accepted.theme,
-        lockedFolder,
-        pluginDirs: plugins.folders,
-      }),
-      env: this.environments.give(sessionId, { ...plugins.env, ...hooks?.env }),
+      ...(await this.launches.launchOf(session, { accepted, lock })),
     };
   }
 

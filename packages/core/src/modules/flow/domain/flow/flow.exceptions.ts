@@ -17,6 +17,10 @@ export class FlowSecretsUnavailableException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_START_SECRETS;
 }
 
+export class FlowSignInMissingException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_SIGN_IN;
+}
+
 export class FlowInputsRefusedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_START_REFUSED;
 }

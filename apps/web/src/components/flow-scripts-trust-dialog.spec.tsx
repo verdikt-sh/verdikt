@@ -37,10 +37,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function open(check: StartCheck) {
+type CheckOf = Omit<StartCheck, "signIns"> &
+  Partial<Pick<StartCheck, "signIns">>;
+
+async function open(given: CheckOf, signingIn: string | null = null) {
+  const check: StartCheck = { signIns: [], ...given };
   const onTrust = vi.fn();
   const onCancel = vi.fn();
   const onAddSecret = vi.fn();
+  const onSignIn = vi.fn();
   const router = createRouter({
     routeTree: createRootRoute({
       component: () => (
@@ -49,6 +54,8 @@ async function open(check: StartCheck) {
           onTrust={onTrust}
           onCancel={onCancel}
           onAddSecret={onAddSecret}
+          onSignIn={onSignIn}
+          signingIn={signingIn}
         />
       ),
     }),
@@ -56,7 +63,7 @@ async function open(check: StartCheck) {
   });
   render(<RouterProvider router={router} />);
   await screen.findByRole("dialog");
-  return { onTrust, onCancel, onAddSecret };
+  return { onTrust, onCancel, onAddSecret, onSignIn };
 }
 
 it("lists every script of the flow it has not run yet, with its place and its whole text", async () => {
@@ -257,4 +264,66 @@ it("asks only about the scripts when every secret of the flow is found", async (
   expect(
     screen.getByRole("button", { name: /Trust and start/u }),
   ).toBeInTheDocument();
+});
+
+it("lists the MCP servers to sign in to before the flow starts, and signs in to the one asked", async () => {
+  const { onSignIn } = await open({
+    flow: "triage",
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [
+      { server: "linear", url: "https://mcp.linear.app/mcp", signedIn: false },
+      { server: "notion", url: "https://mcp.notion.com/mcp", signedIn: true },
+    ],
+    questions: [question()],
+  });
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent("/triage needs you to sign in to a server");
+  expect(dialog).toHaveTextContent(MESSAGES["FLOW_START.SIGN_IN"].detail);
+  expect(dialog).toHaveTextContent("mcp.linear.app");
+  expect(dialog).toHaveTextContent("not signed in");
+  expect(
+    screen.queryByRole("button", { name: "Sign in to notion" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Trust and start" }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Sign in to linear" }));
+
+  expect(onSignIn).toHaveBeenCalledWith("linear");
+});
+
+it("waits on the sign-in it opened and offers no other meanwhile", async () => {
+  await open(
+    {
+      flow: "triage",
+      refused: null,
+      missing: [],
+      secrets: [],
+      signIns: [
+        {
+          server: "linear",
+          url: "https://mcp.linear.app/mcp",
+          signedIn: false,
+        },
+        {
+          server: "jira",
+          url: "https://mcp.atlassian.com/v1",
+          signedIn: false,
+        },
+      ],
+      questions: [],
+    },
+    "linear",
+  );
+
+  expect(
+    screen.getByRole("button", { name: "Sign in to linear" }),
+  ).toHaveTextContent("Waiting…");
+  expect(
+    screen.getByRole("button", { name: "Sign in to jira" }),
+  ).toBeDisabled();
 });

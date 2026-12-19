@@ -177,6 +177,7 @@ beforeEach(() => {
     refused: null,
     missing: [],
     secrets: [],
+    signIns: [],
     questions: [],
   });
   Element.prototype.scrollIntoView = vi.fn();

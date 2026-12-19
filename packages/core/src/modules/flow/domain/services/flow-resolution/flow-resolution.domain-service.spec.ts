@@ -4,6 +4,7 @@ import type {
   FlowDefinition,
   Flow,
   FlowFile,
+  FlowLevel,
   LocalFileChange,
   FlowProblem,
   ProblemPlace,
@@ -19,7 +20,13 @@ import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/servi
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
+import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { NO_MCP_SERVERS } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.catalog";
+import type {
+  McpDeclarations,
+  McpServer,
+} from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import { describe, expect, it } from "vitest";
 
 const REPO = "/code/platform";
@@ -37,6 +44,7 @@ function definition(...skills: string[]): FlowDefinition {
       kind: "skill",
       notify: null,
       confirm: false,
+      mcp: [],
       foreach: null,
       id: null,
       skill,
@@ -69,6 +77,7 @@ const resolution = new FlowResolutionDomainService(
   new FlowReferenceDomainService(),
   new FlowRouteDomainService(),
   new LocalCopyDomainService(),
+  new SkillStepDomainService(),
 );
 
 const NO_SCRIPTS: ReadonlyMap<string, ScriptPresence> = new Map();
@@ -93,6 +102,7 @@ function projectWith({
     skills,
     scripts,
     namespace: null,
+    servers: NO_MCP_SERVERS,
   });
 }
 
@@ -128,6 +138,7 @@ function personal(files: FlowFile[], skills: string[]) {
     skills,
     scripts: NO_SCRIPTS,
     namespace: null,
+    servers: NO_MCP_SERVERS,
   });
 }
 
@@ -139,6 +150,7 @@ function organisation(files: FlowFile[], skills: string[]) {
     skills,
     scripts: NO_SCRIPTS,
     namespace: "northwind",
+    servers: NO_MCP_SERVERS,
   });
 }
 
@@ -159,8 +171,12 @@ function atBase({
     level: "project",
     repoPath: REPO,
     namespace: null,
-    base: { ...base, scripts: NO_SCRIPTS },
-    workingTree: { ...workingTree, scripts: NO_SCRIPTS },
+    base: { ...base, scripts: NO_SCRIPTS, servers: NO_MCP_SERVERS },
+    workingTree: {
+      ...workingTree,
+      scripts: NO_SCRIPTS,
+      servers: NO_MCP_SERVERS,
+    },
     changedScripts,
   });
   return {
@@ -242,6 +258,7 @@ function routed(
         kind: "skill",
         notify: null,
         confirm: false,
+        mcp: [],
         foreach: null,
         id,
         skill: "plan",
@@ -302,6 +319,7 @@ function skillAt(
     kind: "skill",
     notify: null,
     confirm: false,
+    mcp: [],
     foreach: null,
     id: null,
     skill,
@@ -350,6 +368,37 @@ function readingAnswer(args: string): FlowProblem | null {
     asked({ line: 2 }),
     { ...skillAt("plan", { line: 3, session: "new" }), args },
   ]);
+}
+
+function withServers(...mcp: string[][]): FlowDefinition {
+  const flow = definition(...mcp.map((_, index) => `s${String(index)}`));
+  return {
+    ...flow,
+    steps: flow.steps.map((step, index) =>
+      step.kind === "skill" ? { ...step, mcp: mcp[index] ?? [] } : step,
+    ),
+  };
+}
+
+function serverProblemAt({
+  level,
+  steps,
+  servers,
+}: {
+  level: FlowLevel;
+  steps: string[][];
+  servers: McpDeclarations;
+}): FlowProblem | null {
+  const [flow] = resolution.inFolder({
+    level,
+    repoPath: level === "project" ? REPO : null,
+    files: [file("ship", withServers(...steps))],
+    skills: steps.map((_, index) => `s${String(index)}`),
+    scripts: NO_SCRIPTS,
+    namespace: null,
+    servers,
+  });
+  return flow?.problem ?? null;
 }
 
 describe("FlowResolutionDomainService", () => {
@@ -689,6 +738,70 @@ describe("FlowResolutionDomainService", () => {
         1,
       ),
     );
+  });
+
+  describe("the MCP servers a skill step gets", () => {
+    const linear: McpServer = {
+      kind: "remote",
+      name: "linear",
+      origin: "project",
+      url: "https://mcp.linear.app/mcp",
+    };
+
+    it("launches a flow whose skill steps name declared servers", () => {
+      expect(
+        serverProblemAt({
+          level: "project",
+          steps: [["linear"], []],
+          servers: { servers: [linear], problem: null },
+        }),
+      ).toBeNull();
+    });
+
+    it("refuses a server no declaration names, at its step, worded for where the flow lives", () => {
+      expect(
+        serverProblemAt({
+          level: "project",
+          steps: [[], ["linear", "sentry"]],
+          servers: { servers: [linear], problem: null },
+        }),
+      ).toEqual(
+        stepReason(
+          "Step 2 gives the agent the MCP server sentry, which neither .verdikt/mcp.yaml nor the organisation plugin's mcp.yaml declares.",
+          1,
+        ),
+      );
+      expect(
+        serverProblemAt({
+          level: "organisation",
+          steps: [["sentry"]],
+          servers: NO_MCP_SERVERS,
+        }),
+      ).toEqual(
+        stepReason(
+          "Step 1 gives the agent the MCP server sentry, which the organisation plugin's mcp.yaml does not declare.",
+          0,
+        ),
+      );
+    });
+
+    it("says why a declaration file could not be read when a server is missing", () => {
+      expect(
+        serverProblemAt({
+          level: "personal",
+          steps: [["linear"]],
+          servers: {
+            servers: [],
+            problem: ".verdikt/mcp.yaml: The YAML is not valid.",
+          },
+        }),
+      ).toEqual(
+        stepReason(
+          "Step 1 gives the agent the MCP server linear, which neither .verdikt/mcp.yaml nor the organisation plugin's mcp.yaml declares. .verdikt/mcp.yaml: The YAML is not valid.",
+          0,
+        ),
+      );
+    });
   });
 
   describe("at a repo's base ref", () => {

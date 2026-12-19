@@ -16,7 +16,7 @@ import { TrustService } from "@repo/core/modules/trust/trust.service";
 
 export interface FrozenScriptsInput {
   flow: Flow;
-  origin: FlowOrigin;
+  origin: Pick<FlowOrigin, "source" | "dir">;
 }
 
 export interface FrozenScriptInput extends FrozenScriptsInput {
@@ -63,7 +63,7 @@ export class FlowScriptReadService {
   }
 
   private async bytesOf(
-    { source, dir }: FlowOrigin,
+    { source, dir }: FrozenScriptsInput["origin"],
     path: string,
   ): Promise<Uint8Array | null> {
     if (source?.kind === "base") {

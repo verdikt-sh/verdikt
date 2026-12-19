@@ -25,6 +25,7 @@ import {
   type OutputValues,
 } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import type {
   SessionPermissionMode,
   StepConversation,
@@ -88,6 +89,19 @@ function outputsOf(
   );
 }
 
+function frozenServerOf(
+  name: string,
+  servers: ReadonlyMap<string, McpServer>,
+): McpServer {
+  const server = servers.get(name) ?? null;
+  if (server === null) {
+    throw new ArgumentInvalidException(
+      `the MCP server ${name} of a flow was not declared at its launch`,
+    );
+  }
+  return server;
+}
+
 export interface StepAt {
   index: number;
   round: number;
@@ -111,6 +125,7 @@ export interface StepAddition {
 export interface FlowExpansionInput extends FlowChoiceInput {
   choices: FlowChoices;
   scripts: ReadonlyMap<string, FrozenScript>;
+  servers: ReadonlyMap<string, McpServer>;
   filled: Readonly<Record<string, string>> | null;
 }
 
@@ -133,6 +148,7 @@ export class FlowExpansionDomainService {
     flows,
     choices,
     scripts,
+    servers,
     filled,
   }: FlowExpansionInput): Omit<FlowLaunch, "source"> | null {
     const flow = this.chosen({ prompt, flows });
@@ -153,7 +169,7 @@ export class FlowExpansionDomainService {
       name: flow.ref.name,
       argument,
       inputs: values,
-      steps: this.stepsOf(definition, { choices, scripts }),
+      steps: this.stepsOf(definition, { choices, scripts, servers }),
       launch: {
         permissionMode,
         fastMode: choices.fastMode,
@@ -379,7 +395,11 @@ export class FlowExpansionDomainService {
 
   private stepsOf(
     definition: FlowDefinition,
-    { choices, scripts }: Pick<FlowExpansionInput, "choices" | "scripts">,
+    {
+      choices,
+      scripts,
+      servers,
+    }: Pick<FlowExpansionInput, "choices" | "scripts" | "servers">,
   ): SnapshotStep[] {
     const steps = definition.steps.flatMap((step) =>
       step.kind === "unknown" ? [] : [step],
@@ -418,6 +438,7 @@ export class FlowExpansionDomainService {
       if (step.kind === "skill") {
         return {
           kind: "skill",
+          mcp: step.mcp.map((name) => frozenServerOf(name, servers)),
           id,
           skill: step.skill,
           args: step.args,

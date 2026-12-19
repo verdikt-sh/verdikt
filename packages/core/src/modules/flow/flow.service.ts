@@ -62,6 +62,7 @@ import {
 } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import {
   FlowStartCheckService,
+  type McpSignInStart,
   type StartCheck,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type {
@@ -69,6 +70,7 @@ import type {
   FlowStart,
   NextStepInput,
   ReplyEndedInput,
+  SignInFlowInput,
   TrustFlowInput,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import {
@@ -145,6 +147,7 @@ export type {
 } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 export type { ScriptStepEndInput } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 export type {
+  McpSignInStart,
   StartCheck,
   StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
@@ -153,6 +156,7 @@ export type {
   FlowStart,
   NextStepInput,
   ReplyEndedInput,
+  SignInFlowInput,
   TrustFlowInput,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 
@@ -253,6 +257,9 @@ export class FlowService implements OnApplicationBootstrap {
       flows,
       choices,
       scripts,
+      servers: new Map(
+        origin.servers.servers.map((server) => [server.name, server]),
+      ),
       filled: inputs,
     });
     return launch === null
@@ -261,10 +268,22 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public async prepare(input: ExpandInput): Promise<StartCheck> {
+    return this.startCheck.prepare(await this.expand(input));
+  }
+
+  public async signIn({
+    server,
+    ...input
+  }: SignInFlowInput): Promise<McpSignInStart> {
+    return this.startCheck.signIn({ launch: await this.expand(input), server });
+  }
+
+  public async signInSettled({
+    server,
+    ...input
+  }: SignInFlowInput): Promise<boolean> {
     const launch = await this.expand(input);
-    return launch === null
-      ? { flow: null, refused: null, missing: [], questions: [], secrets: [] }
-      : this.startCheck.prepare(launch);
+    return this.startCheck.signInSettled({ launch, server });
   }
 
   public async trust({ questions, ...input }: TrustFlowInput): Promise<number> {

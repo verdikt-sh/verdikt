@@ -3,6 +3,7 @@ import type {
   StartCheck,
   StartQuestion,
   StartSecret,
+  StartSignIn,
 } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 
@@ -21,6 +22,8 @@ type FlowScriptsTrustDialogProps = {
   onTrust: () => void;
   onCancel: () => void;
   onAddSecret: () => void;
+  onSignIn: (server: string) => void;
+  signingIn: string | null;
 };
 
 const SECRET_CHIPS = {
@@ -53,6 +56,10 @@ export function unfoundSecrets({ secrets }: StartCheck): StartSecret[] {
   return secrets.filter(({ ready }) => !ready);
 }
 
+export function unsignedServers({ signIns }: StartCheck): StartSignIn[] {
+  return signIns.filter(({ signedIn }) => !signedIn);
+}
+
 function flowLabel(flow: string | null): string {
   return flow === null ? "This flow" : `/${flow}`;
 }
@@ -72,6 +79,12 @@ function titleOf(check: StartCheck): string {
       ? `${flowLabel(flow)} needs a secret`
       : `${flowLabel(flow)} needs ${formatCount(secrets.length)} secrets`;
   }
+  const unsigned = unsignedServers(check).length;
+  if (unsigned > 0) {
+    return unsigned === 1
+      ? `${flowLabel(flow)} needs you to sign in to a server`
+      : `${flowLabel(flow)} needs you to sign in to ${formatCount(unsigned)} servers`;
+  }
   return questions.length === 1
     ? "Run the script of this flow?"
     : `Run the ${formatCount(questions.length)} scripts of this flow?`;
@@ -84,8 +97,11 @@ function descriptionOf(check: StartCheck): string {
   if (check.missing.length > 0) {
     return MESSAGES["FLOW_START.MISSING"].detail;
   }
-  return unfoundSecrets(check).length > 0
-    ? MESSAGES["FLOW_START.SECRETS"].detail
+  if (unfoundSecrets(check).length > 0) {
+    return MESSAGES["FLOW_START.SECRETS"].detail;
+  }
+  return unsignedServers(check).length > 0
+    ? MESSAGES["FLOW_START.SIGN_IN"].detail
     : MESSAGES["FLOW_START.QUESTION"].text;
 }
 
@@ -132,6 +148,60 @@ function SecretRows({
   );
 }
 
+function hostOf(url: string): string {
+  return URL.canParse(url) ? new URL(url).host : url;
+}
+
+function SignInRows({
+  signIns,
+  signingIn,
+  onSignIn,
+}: {
+  signIns: StartSignIn[];
+  signingIn: string | null;
+  onSignIn: (server: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Card size="list" role="list" aria-label="MCP servers of this flow">
+        {signIns.map(({ server, url, signedIn }) => (
+          <div
+            role="listitem"
+            key={server}
+            className="flex min-h-11 items-center gap-3 px-4 py-2"
+          >
+            <span className="min-w-0 flex-1 truncate font-mono text-row">
+              {server}
+              <span className="ml-2 text-note-muted">{hostOf(url)}</span>
+            </span>
+            {signedIn ? (
+              <Badge variant="yours">signed in</Badge>
+            ) : (
+              <Badge variant="destructive">not signed in</Badge>
+            )}
+            {signedIn ? null : (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Sign in to ${server}`}
+                disabled={signingIn !== null}
+                onClick={() => {
+                  onSignIn(server);
+                }}
+              >
+                {signingIn === server ? "Waiting…" : "Sign in"}
+              </Button>
+            )}
+          </div>
+        ))}
+      </Card>
+      <p className="text-note-muted">
+        The sign-in stays on {THIS_DEVICE.device}; no step gets it.
+      </p>
+    </div>
+  );
+}
+
 function QuestionCard({ question }: { question: StartQuestion }) {
   return (
     <Card tone="code" size="list" className="max-h-56 min-h-0 shrink-0">
@@ -154,9 +224,13 @@ export function FlowScriptsTrustDialog({
   onTrust,
   onCancel,
   onAddSecret,
+  onSignIn,
+  signingIn,
 }: FlowScriptsTrustDialogProps) {
   const lacking = unfoundSecrets(check).length > 0;
-  const blocked = check.refused !== null || check.missing.length > 0 || lacking;
+  const unsigned = unsignedServers(check).length > 0;
+  const blocked =
+    check.refused !== null || check.missing.length > 0 || lacking || unsigned;
   return (
     <ScriptQuestionDialog
       title={titleOf(check)}
@@ -177,6 +251,12 @@ export function FlowScriptsTrustDialog({
           </ul>
         ) : lacking ? (
           <SecretRows secrets={check.secrets} onAdd={onAddSecret} />
+        ) : unsigned ? (
+          <SignInRows
+            signIns={check.signIns}
+            signingIn={signingIn}
+            onSignIn={onSignIn}
+          />
         ) : (
           check.questions.map((question) => (
             <QuestionCard

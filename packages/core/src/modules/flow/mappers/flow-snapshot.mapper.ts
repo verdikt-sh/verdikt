@@ -9,10 +9,12 @@ import {
   type SnapshotOutput,
   type SnapshotScriptStep,
   type SnapshotSkillStep,
+  type SnapshotStep,
   TRANSITIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import {
+  frozenMcpServerSchema,
   frozenScriptSchema,
   inputValueSchema,
   outputDeclarationsSchema,
@@ -50,7 +52,7 @@ const snapshotScriptStepSchema = z.object({
   transition: z.literal("goes-on"),
 });
 
-type SkillBeforeNotify = Omit<SnapshotSkillStep, "notify">;
+type SkillBeforeNotify = Omit<SnapshotSkillStep, "notify" | "mcp">;
 
 type ScriptBeforeNotify = Omit<SnapshotScriptStep, "notify">;
 
@@ -115,6 +117,12 @@ interface SnapshotV10 extends Omit<FlowSnapshot, "steps"> {
 
 interface SnapshotV11 extends Omit<FlowSnapshot, "steps"> {
   steps: (SkillBeforeConfirm | ScriptBeforeConfirm)[];
+}
+
+type SkillBeforeMcp = Omit<SnapshotSkillStep, "mcp">;
+
+interface SnapshotV13 extends Omit<FlowSnapshot, "steps"> {
+  steps: (Exclude<SnapshotStep, SnapshotSkillStep> | SkillBeforeMcp)[];
 }
 
 interface SnapshotV12 extends Omit<FlowSnapshot, "steps"> {
@@ -390,7 +398,7 @@ export function flowSnapshotJson(
         steps: snapshot.steps.map((step) => ({ ...step, confirm: false })),
       }),
     )
-    .nextVersion<FlowSnapshot>(
+    .nextVersion<SnapshotV13>(
       z.object({
         name: z.string(),
         argument: z.string(),
@@ -422,6 +430,43 @@ export function flowSnapshotJson(
       (snapshot) => ({
         ...snapshot,
         steps: snapshot.steps.map((step) => ({ ...step, notify: null })),
+      }),
+    )
+    .nextVersion<FlowSnapshot>(
+      z.object({
+        name: z.string(),
+        argument: z.string(),
+        inputs: z.array(inputValueSchema),
+        steps: z.array(
+          z.discriminatedUnion("kind", [
+            snapshotStepV3Schema.extend({
+              outputs: snapshotOutputsSchema,
+              route: stepRouteSchema.nullable(),
+              session: z.enum(STEP_SESSIONS),
+              foreach: z.string().nullable(),
+              confirm: z.boolean(),
+              notify: snapshotNotifySchema,
+              mcp: z.array(frozenMcpServerSchema),
+            }),
+            snapshotScriptStepSchema.extend({
+              outputs: snapshotOutputsSchema,
+              route: stepRouteSchema.nullable(),
+              secrets: z.array(z.string()),
+              foreach: z.string().nullable(),
+              confirm: z.boolean(),
+              notify: snapshotNotifySchema,
+            }),
+            snapshotAskStepSchema.extend({ notify: snapshotNotifySchema }),
+            snapshotChooseStepSchema,
+          ]),
+        ),
+        launch: snapshotLaunchSchema.nullable(),
+      }),
+      (snapshot) => ({
+        ...snapshot,
+        steps: snapshot.steps.map((step) =>
+          step.kind === "skill" ? { ...step, mcp: [] } : step,
+        ),
       }),
     );
 }

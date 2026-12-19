@@ -22,7 +22,8 @@ export interface ProcessOwner {
     | "flow-suggest"
     | "flow-refresh"
     | "flow-notify"
-    | "flow-step-test";
+    | "flow-step-test"
+    | "mcp-server";
   id: string;
 }
 

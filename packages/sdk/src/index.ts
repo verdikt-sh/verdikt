@@ -5,6 +5,7 @@ import { exportContract } from "./export.contract.js";
 import { flowSecretContract } from "./flow-secret.contract.js";
 import { flowContract } from "./flow.contract.js";
 import { insightsContract } from "./insights.contract.js";
+import { mcpServerContract } from "./mcp-server.contract.js";
 import { notificationContract } from "./notification.contract.js";
 import { openInContract } from "./open-in.contract.js";
 import { organisationPluginContract } from "./organisation-plugin.contract.js";
@@ -41,6 +42,7 @@ export const hostContract = {
   skill: skillContract,
   flow: flowContract,
   flowSecret: flowSecretContract,
+  mcpServer: mcpServerContract,
   organisationPlugin: organisationPluginContract,
   comment: commentContract,
   export: exportContract,
@@ -395,55 +397,7 @@ export {
   type TrustedRepos,
 } from "./script.contract.js";
 
-export {
-  checkedPathSchema,
-  checkedPathsSchema,
-  checkPathsInputSchema,
-  documentBytesSchema,
-  documentContract,
-  documentDoneSchema,
-  documentKindSchema,
-  documentListChangeSchema,
-  documentListSchema,
-  documentPathInputSchema,
-  documentSchema,
-  documentSharingInputSchema,
-  documentSharingSchema,
-  fileContentSchema,
-  fileKindSchema,
-  fileReadSchema,
-  listDocumentsInputSchema,
-  listWorktreeFilesInputSchema,
-  notSharedDocumentSchema,
-  readDocumentInputSchema,
-  readWorktreeFileInputSchema,
-  watchDocumentListInputSchema,
-  watchWorktreeFilesInputSchema,
-  worktreeFileListSchema,
-  type CheckedPath,
-  type CheckedPaths,
-  type CheckPathsInput,
-  type Document,
-  type DocumentBytes,
-  type DocumentDone,
-  type DocumentKind,
-  type DocumentList,
-  type DocumentListChange,
-  type DocumentPathInput,
-  type DocumentSharing,
-  type DocumentSharingInput,
-  type NotSharedDocument,
-  type FileContent,
-  type FileKind,
-  type FileRead,
-  type ListDocumentsInput,
-  type ListWorktreeFilesInput,
-  type ReadDocumentInput,
-  type ReadWorktreeFileInput,
-  type WatchDocumentListInput,
-  type WatchWorktreeFilesInput,
-  type WorktreeFileList,
-} from "./document.contract.js";
+export * from "./document.contract.js";
 
 export * from "./export.contract.js";
 
@@ -454,6 +408,7 @@ export * from "./problem-report.contract.js";
 export type * from "./flow-secret.contract.js";
 export type * from "./flow.contract.js";
 export type * from "./insights.contract.js";
+export type * from "./mcp-server.contract.js";
 export type * from "./organisation-plugin.contract.js";
 export type * from "./script.contract.js";
 export type * from "./skill.contract.js";

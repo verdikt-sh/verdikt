@@ -404,4 +404,11 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "update download failed",
   "update downloaded, installs on quit",
   "updates in place are off",
+  "a step's MCP servers wait for its worktree",
+  "MCP server ended",
+  "MCP sign-in did not finish",
+  "MCP sign-in could not be renewed",
+  "renewed MCP sign-in could not be kept",
+  "MCP sign-ins on this device could not be read",
+  "the tools of a session could not be closed",
 ]);

@@ -1,4 +1,5 @@
 import { ValueObject } from "@repo/core/libs/ddd/value-object.base";
+import { isReachedSafely } from "@repo/core/libs/url/safe-origin";
 import { ServerAddressInvalidException } from "@repo/core/modules/server/domain/server/server.exceptions";
 
 export interface ServerOriginProps {
@@ -7,8 +8,6 @@ export interface ServerOriginProps {
 }
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//iu;
-
-const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 export class ServerOriginVO extends ValueObject<ServerOriginProps> {
   public get origin(): string {
@@ -30,9 +29,7 @@ export class ServerOriginVO extends ValueObject<ServerOriginProps> {
         "The server address is not a URL",
       );
     }
-    const secure = url.protocol === "https:";
-    const local = url.protocol === "http:" && LOCAL_HOSTNAMES.has(url.hostname);
-    if (!secure && !local) {
+    if (!isReachedSafely(url)) {
       throw new ServerAddressInvalidException(
         "A server is reached over https, or over http on this device only",
       );

@@ -136,6 +136,7 @@ describe("FlowStartCheckService, through FlowService", () => {
         },
       ],
       secrets: [],
+      signIns: [],
     });
   });
 
@@ -192,6 +193,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       missing: [],
       questions: [],
       secrets: [],
+      signIns: [],
     });
   });
 
@@ -245,6 +247,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       missing: [],
       questions: [],
       secrets: [],
+      signIns: [],
     });
   });
 
@@ -375,6 +378,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       missing: [],
       questions: [],
       secrets: [],
+      signIns: [],
     });
     await expect(prepared("/asking NW-482")).resolves.toMatchObject({
       refused: null,

@@ -129,6 +129,7 @@ import {
   toResizeTerminalCommand,
   toTerminalDone,
 } from "@repo/host/rpc/mappers/terminal.mapper";
+import { mcpServerRouter } from "@repo/host/rpc/mcp-server.router";
 import { notificationRouter } from "@repo/host/rpc/notification.router";
 import { organisationPluginRouter } from "@repo/host/rpc/organisation-plugin.router";
 import { preferenceRouter } from "@repo/host/rpc/preference.router";
@@ -466,6 +467,7 @@ export const hostRouter = os.router({
   insights: insightsRouter,
   flow: flowRouter,
   flowSecret: flowSecretRouter,
+  mcpServer: mcpServerRouter,
   organisationPlugin: organisationPluginRouter,
   team: teamRouter,
   taskPanel: taskPanelRouter,

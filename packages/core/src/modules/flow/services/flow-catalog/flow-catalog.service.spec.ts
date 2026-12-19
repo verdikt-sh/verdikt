@@ -35,13 +35,19 @@ describe("the flow catalog watched on disk", () => {
     return bed.module.get(FlowService).watchCatalog({ signal: stop.signal });
   }
 
-  it("watches the flow folders of the repos, of the user and of the organisation plugin while the catalog is watched", async () => {
+  it("watches the flow folders of the repos, of the user and of the organisation plugin, and the folders of their MCP declarations, while the catalog is watched", async () => {
     const changes = watchCatalog();
     const first = changes.next();
 
     await vi.waitFor(() => {
       expect(bed.watcher.watched.toSorted()).toEqual(
-        [ORGANISATION_FLOWS, PROJECT_FLOWS, PERSONAL_FLOWS].toSorted(),
+        [
+          ORGANISATION_FLOWS,
+          PLUGIN_CLONE,
+          PROJECT_FLOWS,
+          `${FLOW_BED_ROOT}/.verdikt`,
+          PERSONAL_FLOWS,
+        ].toSorted(),
       );
     }, WAIT);
     stop.abort();
@@ -64,7 +70,7 @@ describe("the flow catalog watched on disk", () => {
     const changes = watchCatalog();
     const first = changes.next();
     await vi.waitFor(() => {
-      expect(bed.watcher.watched).toHaveLength(3);
+      expect(bed.watcher.watched).toHaveLength(5);
     }, WAIT);
 
     await bed.addRepo({ root: "/code/billing", userName: "Ada" });
@@ -84,7 +90,7 @@ describe("the flow catalog watched on disk", () => {
     const changes = watchCatalog();
     const first = changes.next();
     await vi.waitFor(() => {
-      expect(bed.watcher.watched).toHaveLength(2);
+      expect(bed.watcher.watched).toHaveLength(4);
     }, WAIT);
 
     bed.watcher.absent.delete(PERSONAL_FLOWS);
@@ -105,7 +111,7 @@ describe("the flow catalog watched on disk", () => {
       told = true;
     });
     await vi.waitFor(() => {
-      expect(bed.watcher.watched).toHaveLength(2);
+      expect(bed.watcher.watched).toHaveLength(4);
     }, WAIT);
     const repos = vi.spyOn(bed.module.get(RepoService), "all");
     const skills = vi.spyOn(bed.skillDisk, "files");
@@ -121,7 +127,7 @@ describe("the flow catalog watched on disk", () => {
     const changes = watchCatalog();
     const first = changes.next();
     await vi.waitFor(() => {
-      expect(bed.watcher.watched).toHaveLength(3);
+      expect(bed.watcher.watched).toHaveLength(5);
     }, WAIT);
 
     stop.abort();

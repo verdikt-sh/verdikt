@@ -164,6 +164,7 @@ describe.each([
               kind: "skill",
               notify: null,
               confirm: false,
+              mcp: [],
               foreach: null,
               id: null,
               skill: "research",
@@ -180,6 +181,7 @@ describe.each([
               kind: "skill",
               notify: null,
               confirm: false,
+              mcp: [],
               foreach: null,
               id: null,
               skill: "implement",
@@ -509,6 +511,71 @@ describe.each([
           "script",
           "The flow is not valid at steps.1.run: a run: step has no conversation and takes no session:.",
           3,
+        ],
+      ]),
+    );
+  });
+
+  it("reads the MCP servers a skill step gets, none by default", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "tools",
+        text: afterPlan(["  - skill: triage", "    mcp: [linear, sentry]"]),
+      },
+    ]);
+
+    const [file] = await disk.port.files(flows);
+
+    expect(file?.problem).toBeNull();
+    expect(
+      file?.definition?.steps.map((step) =>
+        step.kind === "skill" ? step.mcp : null,
+      ),
+    ).toEqual([[], ["linear", "sentry"]]);
+  });
+
+  it("refuses mcp: on a run:, an ask: or a choose: step, and a server named twice, at its line", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "script",
+        text: afterPlan(["  - run: ./check.sh", "    mcp: [linear]"]),
+      },
+      {
+        name: "asked",
+        text: afterPlan(["  - ask: Which issue?", "    mcp: [linear]"]),
+      },
+      {
+        name: "twice",
+        text: afterPlan(["  - skill: triage", "    mcp: [linear, linear]"]),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+
+    expect(
+      files.map(({ name, problem }) => [
+        name,
+        problem?.reason,
+        problem?.place?.line,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "script",
+          "The flow is not valid at steps.1.run: a run: step has no agent and takes no mcp:.",
+          3,
+        ],
+        [
+          "asked",
+          "The flow is not valid at steps.1.mcp: an ask: step takes only id:, fields:, notify:, next: and max:.",
+          4,
+        ],
+        [
+          "twice",
+          "The flow is not valid at steps.1.mcp: an MCP server is named once.",
+          4,
         ],
       ]),
     );

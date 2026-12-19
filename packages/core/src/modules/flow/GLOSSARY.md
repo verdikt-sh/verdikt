@@ -135,7 +135,7 @@ The commands a flow needs on the user's machine before it may start (ADR-0205).
 _Avoid_: dependencies, prerequisites, needs
 
 **Start question**:
-The single question the start of a flow asks before anything is created, about the scripts the user does not trust yet, the commands it requires and the step secrets that are missing (ADR-0205).
+The single question the start of a flow asks before anything is created, about the scripts and local MCP server commands the user does not trust yet, the commands it requires, the step secrets that are missing and the remote MCP servers not signed in yet (ADR-0205, ADR-0222).
 _Avoid_: trust prompt, launch check, preflight
 
 **Step args**:
@@ -239,7 +239,7 @@ One dated fact a flow run records, such as a step that starts, a step's result o
 _Avoid_: run log, run history, audit entry
 
 **Flow snapshot**:
-The flow as it was when its run began, with each step's step id, its args as written, its model and effort resolved, its frozen script and the frozen refresh scripts of its outputs, and the choices its start made. A later edit of the file or of a script changes no run.
+The flow as it was when its run began, with each step's step id, its args as written, its model and effort resolved, its frozen script, the frozen refresh scripts of its outputs and the frozen declarations of the MCP servers a skill step names, and the choices its start made. A later edit of the file or of a script changes no run.
 _Avoid_: flow copy, frozen flow
 
 **Organisation flow**:
@@ -287,7 +287,7 @@ Where a project flow was read: the base ref and its commit, or the working tree 
 _Avoid_: origin, flow location
 
 **Launchable**:
-Said of a flow whose file the format accepts and whose every step is a skill the repo offers or a script its folder holds, so its token starts it; a flow that is not stays listed with its flow problem.
+Said of a flow whose file the format accepts and whose every step is a skill the repo offers or a script its folder holds, and whose every MCP server a skill step names is declared where the flow can see it, so its token starts it; a flow that is not stays listed with its flow problem.
 _Avoid_: runnable, valid, enabled
 
 **Flow problem**:

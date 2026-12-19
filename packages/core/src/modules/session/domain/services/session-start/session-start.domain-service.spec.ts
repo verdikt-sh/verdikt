@@ -55,6 +55,7 @@ describe("SessionStartDomainService", () => {
         theme: null,
         lockedFolder: null,
         pluginDirs: [],
+        mcpConfig: null,
       }),
     ).toEqual([
       "--session-id",
@@ -70,6 +71,25 @@ describe("SessionStartDomainService", () => {
     ]);
   });
 
+  it("hands Claude Code the MCP servers its step was granted, and none otherwise", () => {
+    const config = '{"mcpServers":{"linear":{"type":"http"}}}';
+
+    const args = builder.argumentsOf(session(), {
+      effort: null,
+      fastMode: false,
+      hooksUrl: null,
+      hookEvents: [],
+      theme: null,
+      lockedFolder: null,
+      pluginDirs: [],
+      mcpConfig: config,
+    });
+
+    expect(args).toContain("--mcp-config");
+    expect(args[args.indexOf("--mcp-config") + 1]).toBe(config);
+    expect(args).not.toContain("--strict-mcp-config");
+  });
+
   it("hands Claude Code each plugin folder in order, on a first start and on a resume", () => {
     const options = {
       effort: null,
@@ -82,6 +102,7 @@ describe("SessionStartDomainService", () => {
         "/data/organisation-plugins/northwind/agent-skills",
         "/data/agent-plugin",
       ],
+      mcpConfig: null,
     };
     const started = session();
     started.start(AT);
@@ -127,6 +148,7 @@ describe("SessionStartDomainService", () => {
         theme: null,
         lockedFolder: null,
         pluginDirs: [],
+        mcpConfig: null,
       }),
     ).toEqual([
       "--resume",
@@ -161,6 +183,7 @@ describe("SessionStartDomainService", () => {
         theme: null,
         lockedFolder: null,
         pluginDirs: [],
+        mcpConfig: null,
       });
 
       expect(args.slice(2, -6)).toEqual(flags);
@@ -176,6 +199,7 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
     });
 
     expect(args).not.toContain("--effort");
@@ -200,6 +224,7 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
     });
     const refused = builder.argumentsOf(session({ fastMode: true }), {
       effort: "high",
@@ -209,6 +234,7 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
     });
 
     expect(fast.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -225,6 +251,7 @@ describe("SessionStartDomainService", () => {
       theme: "auto",
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
     });
     const plain = builder.argumentsOf(session(), {
       effort: "high",
@@ -234,6 +261,7 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
     });
 
     expect(themed.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -254,6 +282,7 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: folder,
       pluginDirs: [],
+      mcpConfig: null,
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -284,6 +313,7 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -322,6 +352,7 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
     });
 
     const settings = z
@@ -355,6 +386,7 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
     });
 
     const settings: unknown = JSON.parse(
@@ -373,6 +405,7 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
     } as const;
     const first = builder.argumentsOf(session(), options);
     const started = session();
@@ -408,6 +441,7 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
     });
 
     expect(args.slice(-2)).toEqual(["--", prompt]);
@@ -422,6 +456,7 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
     } as const;
     const step = {
       seq: 1,

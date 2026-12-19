@@ -3,11 +3,12 @@ import { z } from "zod";
 
 import {
   createFlowFileInputSchema,
+  type filledInputsSchema,
   flowFileCreatedSchema,
   flowOpenedSchema,
   flowProblemDetailSchema,
   flowSourceSchema,
-  launchFromSchema,
+  type launchFromSchema,
   localChangesSchema,
   localCopySchema,
   localDiscardedSchema,
@@ -15,6 +16,7 @@ import {
   type newFlowLevelSchema,
   newFlowReadSchema,
   type newFlowSchema,
+  prepareFlowInputSchema,
   type problemPlaceSchema,
   type sourceLineSchema,
 } from "./flow-local.js";
@@ -50,11 +52,8 @@ import {
   type lastFlowChangeSchema,
   flowStepSchema,
 } from "./flow-step.js";
-import {
-  effortSchema,
-  modelSchema,
-  permissionModeSchema,
-} from "./preference.contract.js";
+import { startSignInSchema } from "./mcp-server.contract.js";
+import { effortSchema } from "./preference.contract.js";
 import {
   flowSuggestedSchema,
   scriptDiffSchema,
@@ -64,7 +63,6 @@ import {
   taskOutputSchema,
   trustSuggestInputSchema,
 } from "./script.contract.js";
-import { PROMPT_MAX_LENGTH } from "./task-title.js";
 
 export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
 
@@ -320,22 +318,6 @@ export const flowDetailReadSchema = flowDetailSchema.nullable();
 
 export const flowCatalogChangeSchema = z.strictObject({});
 
-export const filledInputsSchema = z
-  .record(z.string().min(1), z.string().max(PROMPT_MAX_LENGTH))
-  .nullable()
-  .default(null);
-
-export const prepareFlowInputSchema = z.object({
-  repoId: z.uuid(),
-  prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
-  inputs: filledInputsSchema,
-  from: launchFromSchema,
-  model: modelSchema,
-  effort: effortSchema,
-  permissionMode: permissionModeSchema,
-  fastMode: z.boolean(),
-});
-
 export const startQuestionSchema = z.strictObject({
   level: flowLevelSchema.exclude(["personal"]),
   root: z.string(),
@@ -351,6 +333,7 @@ export const startCheckSchema = z.strictObject({
   refused: z.string().nullable(),
   missing: z.array(z.string()),
   secrets: z.array(startSecretSchema),
+  signIns: z.array(startSignInSchema),
   questions: z.array(startQuestionSchema),
 });
 

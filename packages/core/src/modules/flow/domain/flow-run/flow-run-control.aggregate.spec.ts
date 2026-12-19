@@ -13,6 +13,7 @@ const LATER = new Date("2026-12-01T10:12:00.000Z");
 function skill(id: string, args: string | null = null): SnapshotStep {
   return {
     kind: "skill",
+    mcp: [],
     notify: null,
     confirm: false,
     foreach: null,

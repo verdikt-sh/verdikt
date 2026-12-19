@@ -218,6 +218,7 @@ describe("FlowRunAggregate, a choose step whose judge decides alone", () => {
   it("hands the next skill step the session it was given", () => {
     const review: SnapshotStep = {
       kind: "skill",
+      mcp: [],
       confirm: false,
       foreach: null,
       id: "review",

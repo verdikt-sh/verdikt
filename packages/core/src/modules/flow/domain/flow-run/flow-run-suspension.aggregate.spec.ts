@@ -35,6 +35,7 @@ function table(edges: Record<string, RouteTarget>): StepRoute {
 function skill(id: string, confirm = false): SnapshotStep {
   return {
     kind: "skill",
+    mcp: [],
     notify: null,
     confirm,
     foreach: null,

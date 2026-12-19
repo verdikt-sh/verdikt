@@ -28,7 +28,12 @@ import {
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
+import {
+  type SkillStepCheck,
+  SkillStepDomainService,
+} from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import type { McpDeclarations } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 
 const SPACES = /\s+/gu;
 
@@ -81,25 +86,24 @@ function rankOf({ file }: FlowFile): number {
 
 export type ScriptPresences = ReadonlyMap<string, ScriptPresence>;
 
-export interface FolderSources {
-  level: FlowLevel;
-  repoPath: string | null;
-  files: readonly FlowFile[];
-  skills: readonly string[];
-  scripts: ScriptPresences;
-  namespace: string | null;
-}
-
 export interface FlowFolderAt {
   files: readonly FlowFile[];
   skills: readonly string[];
   scripts: ScriptPresences;
+  servers: McpDeclarations;
+}
+
+export interface FolderSources extends FlowFolderAt {
+  level: FlowLevel;
+  repoPath: string | null;
+  namespace: string | null;
 }
 
 interface KnownSources {
   known: ReadonlySet<string>;
   scripts: ScriptPresences;
   level: FlowLevel;
+  servers: McpDeclarations;
 }
 
 export function scriptPathsOf(files: readonly FlowFile[]): string[] {
@@ -160,12 +164,7 @@ export interface FlowsAtBase {
   locals: Map<string, LocalFlow>;
 }
 
-export interface StepCheck {
-  step: Step;
-  index: number;
-  skills: ReadonlySet<string>;
-  level: FlowLevel;
-}
+export type StepCheck = Omit<SkillStepCheck, "step"> & { step: Step };
 
 @Injectable()
 export class FlowResolutionDomainService {
@@ -174,6 +173,7 @@ export class FlowResolutionDomainService {
     private readonly references: FlowReferenceDomainService,
     private readonly routes: FlowRouteDomainService,
     private readonly copies: LocalCopyDomainService,
+    private readonly skillSteps: SkillStepDomainService,
   ) {}
 
   public snapshotLabelOf(step: SnapshotStep): string {
@@ -203,6 +203,7 @@ export class FlowResolutionDomainService {
     skills,
     scripts,
     namespace,
+    servers,
   }: FolderSources): Flow[] {
     const known = new Set(skills);
     return this.oneFileEach(files)
@@ -217,7 +218,7 @@ export class FlowResolutionDomainService {
         problem:
           file.problem ??
           this.nameProblem(file) ??
-          this.problemOf(file.definition, { known, scripts, level }),
+          this.problemOf(file.definition, { known, scripts, level, servers }),
         draft: false,
       }))
       .toSorted((a, b) => a.ref.name.localeCompare(b.ref.name, "en"));
@@ -240,12 +241,14 @@ export class FlowResolutionDomainService {
       files: base.files,
       skills: base.skills,
       scripts: base.scripts,
+      servers: base.servers,
     });
     const local = this.inFolder({
       ...place,
       files: workingTree.files.filter((file) => drafts.has(file.name)),
       skills: [...base.skills, ...workingTree.skills],
       scripts: workingTree.scripts,
+      servers: workingTree.servers,
     }).map((flow) => ({ ...flow, draft: true }));
     const onlyLocal = local.filter(
       (flow) => !shared.has(this.copies.fileNameOf(flow)),
@@ -276,16 +279,14 @@ export class FlowResolutionDomainService {
     };
   }
 
-  public stepProblem({ step, index, skills, level }: StepCheck): string | null {
+  public stepProblem(check: StepCheck): string | null {
+    const { step, index } = check;
     if (step.kind === "unknown") {
       return `Step ${index + 1} has an unknown type, "${step.type}".`;
     }
-    if (step.kind !== "skill" || skills.has(step.skill)) {
-      return null;
-    }
-    return level === "organisation"
-      ? `Step ${index + 1} calls /${step.skill}, a skill the organisation plugin does not have.`
-      : `Step ${index + 1} calls /${step.skill}, a skill this repo does not have.`;
+    return step.kind === "skill"
+      ? this.skillSteps.problemOf({ ...check, step })
+      : null;
   }
 
   private oneFileEach(files: readonly FlowFile[]): FlowFile[] {
@@ -321,7 +322,7 @@ export class FlowResolutionDomainService {
 
   private problemOf(
     definition: FlowDefinition | null,
-    { known, scripts, level }: KnownSources,
+    { known, scripts, level, servers }: KnownSources,
   ): FlowProblem | null {
     if (definition === null) {
       return FlowProblemVO.ofReason(NOT_READ);
@@ -333,7 +334,7 @@ export class FlowResolutionDomainService {
       const problem =
         step.kind === "script"
           ? this.scriptProblem(step, { index, scripts })
-          : this.stepProblem({ step, index, skills: known, level });
+          : this.stepProblem({ step, index, skills: known, level, servers });
       if (problem !== null) {
         return typeof problem === "string"
           ? FlowProblemVO.ofStep(problem, index)

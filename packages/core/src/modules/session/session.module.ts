@@ -56,6 +56,7 @@ import {
 } from "@repo/core/modules/session/services/session-event-log/session-event-log.config";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
 import {
@@ -137,6 +138,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     FrictionSentenceDomainService,
     StepOutputDomainService,
     SessionPluginsService,
+    SessionLaunchService,
     SessionEnvironmentService,
     SessionWriteService,
     SessionEventLogService,

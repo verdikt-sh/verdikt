@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import {
   type FoundSecret,
   FlowSecretService,
@@ -8,6 +9,7 @@ import {
   FlowInputsRefusedException,
   FlowScriptsNotTrustedException,
   FlowSecretsUnavailableException,
+  FlowSignInMissingException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { FlowLaunch } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
@@ -15,6 +17,11 @@ import {
   type AskedScript,
   AskedScriptsDomainService,
 } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
+import {
+  type McpServer,
+  McpServerService,
+  type McpSignInStart,
+} from "@repo/core/modules/mcp-server/mcp-server.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import {
   type ScriptDiff,
@@ -32,6 +39,30 @@ export interface StartQuestion {
 }
 
 export type StartSecret = FoundSecret;
+export type { McpSignInStart };
+
+export interface StartSignIn {
+  server: string;
+  url: string;
+  signedIn: boolean;
+}
+
+export interface StartSignInInput {
+  launch: FlowLaunch | null;
+  server: string;
+}
+
+type RemoteServer = Extract<McpServer, { kind: "remote" }>;
+type LocalServer = Extract<McpServer, { kind: "local" }>;
+
+function commandOf({ command, args, secrets }: LocalServer): string {
+  return [
+    `command: ${JSON.stringify(command)}`,
+    `args: ${JSON.stringify(args)}`,
+    `secrets: ${JSON.stringify(secrets)}`,
+    "",
+  ].join("\n");
+}
 
 export interface StartCheck {
   flow: string | null;
@@ -39,6 +70,7 @@ export interface StartCheck {
   missing: string[];
   questions: StartQuestion[];
   secrets: StartSecret[];
+  signIns: StartSignIn[];
 }
 
 export interface StartTrustInput {
@@ -53,23 +85,39 @@ export class FlowStartCheckService {
     private readonly shell: ShellEnvironmentService,
     private readonly asked: AskedScriptsDomainService,
     private readonly flowSecrets: FlowSecretService,
+    private readonly mcp: McpServerService,
   ) {}
 
-  public async prepare(launch: FlowLaunch): Promise<StartCheck> {
-    const [missing, questions, secrets] = await Promise.all([
+  public async prepare(launch: FlowLaunch | null): Promise<StartCheck> {
+    if (launch === null) {
+      return {
+        flow: null,
+        refused: null,
+        missing: [],
+        questions: [],
+        secrets: [],
+        signIns: [],
+      };
+    }
+    const [missing, questions, secrets, signIns] = await Promise.all([
       this.shell.missing({
         commands: launch.requires,
         path: this.shell.agentEnvironment({}).PATH ?? "",
       }),
       Promise.all(
-        this.asked
-          .scriptsOf(launch.flow.steps)
-          .map((script) => this.questionOf(script)),
+        this.askedOf(launch).map((script) => this.questionOf(script)),
       ),
       this.flowSecrets.lookup({
         flow: launch.flow.name,
         names: this.secretsOf(launch),
       }),
+      Promise.all(
+        this.remotesOf(launch).map(async ({ name, url }) => ({
+          server: name,
+          url,
+          signedIn: await this.mcp.signedIn(url),
+        })),
+      ),
     ]);
     return {
       flow: launch.flow.name,
@@ -77,13 +125,21 @@ export class FlowStartCheckService {
       missing,
       questions: questions.filter((question) => question !== null),
       secrets,
+      signIns,
     };
+  }
+
+  public signIn({ launch, server }: StartSignInInput): Promise<McpSignInStart> {
+    return this.mcp.signIn(this.remoteNamed({ launch, server }).url);
+  }
+
+  public signInSettled({ launch, server }: StartSignInInput): Promise<boolean> {
+    return this.mcp.signInSettled(this.remoteNamed({ launch, server }).url);
   }
 
   public async trust({ launch, questions }: StartTrustInput): Promise<number> {
     const approved = await Promise.all(
-      this.asked
-        .scriptsOf(launch.flow.steps)
+      this.askedOf(launch)
         .filter((script) =>
           questions.some(
             (question) =>
@@ -108,7 +164,7 @@ export class FlowStartCheckService {
     if (launch.refused !== null) {
       throw new FlowInputsRefusedException(launch.refused);
     }
-    const { missing, questions, secrets } = await this.prepare(launch);
+    const { missing, questions, secrets, signIns } = await this.prepare(launch);
     if (questions.length > 0) {
       throw new FlowScriptsNotTrustedException(
         "a script of the flow is not approved",
@@ -128,16 +184,75 @@ export class FlowStartCheckService {
         { metadata: { secrets: unfound.map(({ name }) => name) } },
       );
     }
+    const unsigned = signIns.filter(({ signedIn }) => !signedIn);
+    if (unsigned.length > 0) {
+      throw new FlowSignInMissingException(
+        "an MCP server a step of the flow uses is not signed in",
+        { metadata: { servers: unsigned.map(({ server }) => server) } },
+      );
+    }
+  }
+
+  private askedOf(launch: FlowLaunch): AskedScript[] {
+    const commands = new Map<string, AskedScript>();
+    for (const step of launch.flow.steps) {
+      for (const server of step.kind === "skill" ? step.mcp : []) {
+        if (server.kind === "local") {
+          const content = commandOf(server);
+          commands.set(`${server.root}\n${server.file}\n${server.name}`, {
+            level: server.origin,
+            root: server.root,
+            path: `${server.file}#${server.name}`,
+            content,
+            fingerprint: this.trusts.fingerprintOf(content),
+          });
+        }
+      }
+    }
+    return [...this.asked.scriptsOf(launch.flow.steps), ...commands.values()];
   }
 
   private secretsOf(launch: FlowLaunch): string[] {
     return [
       ...new Set(
-        launch.flow.steps.flatMap((step) =>
-          step.kind === "script" ? step.secrets : [],
-        ),
+        launch.flow.steps.flatMap((step) => {
+          if (step.kind === "script") {
+            return step.secrets;
+          }
+          return step.kind === "skill"
+            ? step.mcp.flatMap((server) =>
+                server.kind === "local" ? server.secrets : [],
+              )
+            : [];
+        }),
       ),
     ];
+  }
+
+  private remotesOf(launch: FlowLaunch): RemoteServer[] {
+    const byUrl = new Map<string, RemoteServer>();
+    for (const step of launch.flow.steps) {
+      for (const server of step.kind === "skill" ? step.mcp : []) {
+        if (server.kind === "remote" && !byUrl.has(server.url)) {
+          byUrl.set(server.url, server);
+        }
+      }
+    }
+    return [...byUrl.values()];
+  }
+
+  private remoteNamed({ launch, server }: StartSignInInput): RemoteServer {
+    const found =
+      launch === null
+        ? null
+        : (this.remotesOf(launch).find(({ name }) => name === server) ?? null);
+    if (found === null) {
+      throw new ArgumentInvalidException(
+        "no step of the flow uses this MCP server",
+        { metadata: { server } },
+      );
+    }
+    return found;
   }
 
   private async questionOf(script: AskedScript): Promise<StartQuestion | null> {

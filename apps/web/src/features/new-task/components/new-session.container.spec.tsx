@@ -203,6 +203,7 @@ beforeEach(() => {
     refused: null,
     missing: [],
     secrets: [],
+    signIns: [],
     questions: [],
   });
   localStorage.clear();

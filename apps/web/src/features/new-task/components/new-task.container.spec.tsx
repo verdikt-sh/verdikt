@@ -47,6 +47,8 @@ const host = vi.hoisted(() => ({
   refreshPlugin: vi.fn<() => Promise<unknown>>(),
   prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
   trust: vi.fn<(input: unknown) => Promise<unknown>>(),
+  signIn: vi.fn<(input: unknown) => Promise<unknown>>(),
+  signInSettled: vi.fn<(input: unknown) => Promise<unknown>>(),
   listFlows: vi.fn<() => Promise<unknown>>(),
 }));
 
@@ -73,6 +75,10 @@ vi.mock("~/lib/host", async () => {
       list: () => host.listFlows(),
       prepare: (input: unknown) => host.prepare(input),
       trust: (input: unknown) => host.trust(input),
+    },
+    mcpServer: {
+      signIn: (input: unknown) => host.signIn(input),
+      signInSettled: (input: unknown) => host.signInSettled(input),
     },
   };
   return fakeHost(client as never);
@@ -162,6 +168,7 @@ beforeEach(() => {
     refused: null,
     missing: [],
     secrets: [],
+    signIns: [],
     questions: [],
   });
   host.listRepos.mockReturnValue(new Promise(() => undefined));
@@ -399,6 +406,7 @@ it("asks once about the scripts of a flow, then approves them, creates the task 
     refused: null,
     missing: [],
     secrets: [],
+    signIns: [],
     questions: [CHECK_QUESTION],
   });
   host.trust.mockResolvedValue({ trusted: 1 });
@@ -456,6 +464,7 @@ it("creates nothing and gives the prompt back when the question of a flow is can
     refused: null,
     missing: ["jq"],
     secrets: [],
+    signIns: [],
     questions: [],
   });
   const { prompt } = await openNewTask({
@@ -478,6 +487,63 @@ it("creates nothing and gives the prompt back when the question of a flow is can
   });
   expect(host.create).not.toHaveBeenCalled();
   expect(host.trust).not.toHaveBeenCalled();
+});
+
+it("opens the sign-in page of an MCP server a flow uses, then creates the task once the server is signed in", async () => {
+  const linear = { server: "linear", url: "https://mcp.linear.app/mcp" };
+  host.prepare
+    .mockResolvedValueOnce({
+      refused: null,
+      missing: [],
+      secrets: [],
+      signIns: [{ ...linear, signedIn: false }],
+      questions: [],
+    })
+    .mockResolvedValueOnce({
+      refused: null,
+      missing: [],
+      secrets: [],
+      signIns: [{ ...linear, signedIn: true }],
+      questions: [],
+    });
+  host.signIn.mockResolvedValue({
+    state: "opened",
+    url: "https://linear.app/oauth/authorize?state=s",
+  });
+  host.signInSettled.mockResolvedValue({ signedIn: true });
+  host.create.mockImplementation((input) =>
+    Promise.resolve({
+      ...(input as object),
+      flowStep: { kind: "step", runId: "run-1", seq: 0 },
+    }),
+  );
+  const opened = vi.spyOn(window, "open").mockReturnValue(null);
+  const { prompt, pathname } = await openNewTask({
+    flows: { flows: [CHECKED] },
+    search: "?flow=none",
+  });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("needs you to sign in to a server");
+  expect(host.create).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in to linear" }));
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/runs\/run-1\/steps\/0$/u);
+  });
+  expect(host.signIn).toHaveBeenCalledWith(
+    expect.objectContaining({
+      server: "linear",
+      prompt: "/checked the logout",
+    }),
+  );
+  expect(opened).toHaveBeenCalledWith(
+    "https://linear.app/oauth/authorize?state=s",
+    "_blank",
+    "noopener",
+  );
 });
 
 it("says it needs Claude Code in place of its form when Claude Code is missing, and launches nothing", async () => {

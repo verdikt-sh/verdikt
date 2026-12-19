@@ -33,6 +33,7 @@ const ownerSchema = z.object({
     "flow-refresh",
     "flow-notify",
     "flow-step-test",
+    "mcp-server",
   ]),
   id: z.string(),
 });

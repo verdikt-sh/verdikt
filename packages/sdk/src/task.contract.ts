@@ -2,11 +2,12 @@ import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
 import {
+  filledInputsSchema,
   flowNameSchema,
   launchFromSchema,
   newFlowLevelSchema,
 } from "./flow-local.js";
-import { filledInputsSchema, stepTargetSchema } from "./flow.contract.js";
+import { stepTargetSchema } from "./flow.contract.js";
 import {
   sessionChoicesSchema,
   sessionPromptSchema,

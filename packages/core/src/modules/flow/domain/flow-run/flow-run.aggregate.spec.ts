@@ -17,6 +17,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
     inputs: [],
     steps: transitions.map((transition, index) => ({
       kind: "skill",
+      mcp: [],
       notify: null,
       confirm: false,
       foreach: null,

@@ -1,0 +1,172 @@
+import { basename, dirname, join } from "node:path";
+
+import { Inject, Injectable } from "@nestjs/common";
+import {
+  FLOW_DISK_PORT,
+  type FlowDiskPort,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import {
+  FLOWS_FOLDER,
+  ORGANISATION_FLOWS_FOLDER,
+  PERSONAL_FLOWS_SHOWN,
+  PERSONAL_LABEL,
+  PROJECT_FLOWS_SHOWN,
+} from "@repo/core/modules/flow/domain/flow/flow.catalog";
+import type { FlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { FlowWatchTarget } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
+import {
+  type McpDeclarations,
+  McpServerService,
+  NO_MCP_SERVERS,
+  ORGANISATION_MCP_FILE,
+  PROJECT_MCP_FILE,
+} from "@repo/core/modules/mcp-server/mcp-server.service";
+import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
+import {
+  type RepoBase,
+  RepoService,
+  type RepoView,
+} from "@repo/core/modules/repo/repo.service";
+import {
+  type Skill,
+  SkillService,
+} from "@repo/core/modules/skill/skill.service";
+
+export interface Place {
+  level: FlowLevel;
+  repoPath: string | null;
+  label: string;
+  folder: string;
+  heading: string;
+  shown: string;
+  skills: Skill[];
+  servers: McpDeclarations;
+  plugin: PlacePlugin | null;
+  base: RepoBase | null;
+}
+
+interface PlacePlugin {
+  namespace: string;
+  repository: string;
+}
+
+@Injectable()
+export class FlowPlaceService {
+  public constructor(
+    @Inject(FLOW_DISK_PORT) private readonly disk: FlowDiskPort,
+    private readonly repos: RepoService,
+    private readonly skills: SkillService,
+    private readonly mcp: McpServerService,
+    private readonly plugins: OrganisationPluginService,
+  ) {}
+
+  public watchTargetsOf({ level, folder, base }: Place): FlowWatchTarget[] {
+    const flows: FlowWatchTarget = { folder, file: null };
+    const servers: FlowWatchTarget[] =
+      level === "personal"
+        ? []
+        : [
+            {
+              folder: dirname(folder),
+              file: basename(
+                level === "project" ? PROJECT_MCP_FILE : ORGANISATION_MCP_FILE,
+              ),
+            },
+          ];
+    return base === null
+      ? [flows, ...servers]
+      : [
+          flows,
+          ...servers,
+          { folder: dirname(base.refFile), file: basename(base.refFile) },
+        ];
+  }
+
+  private async atBaseOf(root: string): Promise<{
+    base: RepoBase | null;
+    skills: Skill[];
+    servers: McpDeclarations;
+  }> {
+    const base = await this.repos.base({ root });
+    const at = { root, commit: base?.commit ?? null };
+    const [skills, servers] = await Promise.all([
+      this.skills.projectAt(at),
+      this.mcp.projectAt(at),
+    ]);
+    return { base, skills, servers };
+  }
+
+  public async all(): Promise<Place[]> {
+    return this.ofRepos(await this.repos.all());
+  }
+
+  public async ofRepos(listed: readonly RepoView[]): Promise<Place[]> {
+    const repos = listed.toSorted((a, b) => a.name.localeCompare(b.name, "en"));
+    const [plugin, organisation, personal, organisationServers, read] =
+      await Promise.all([
+        this.plugins.currentFolder(),
+        this.skills.organisation(),
+        this.skills.personal(),
+        this.mcp.organisation(),
+        Promise.all(repos.map(async (repo) => this.atBaseOf(repo.root))),
+      ]);
+    const bases = read.map(({ base }) => base);
+    const byRepo = read.map(({ skills }) => skills);
+    const serversByRepo = read.map(({ servers }) => servers);
+    const projects = repos.map((repo, index): Place => ({
+      level: "project",
+      repoPath: repo.root,
+      label: repo.name,
+      folder: join(repo.root, FLOWS_FOLDER),
+      heading: PROJECT_FLOWS_SHOWN,
+      shown: PROJECT_FLOWS_SHOWN,
+      skills: this.skills.unique([...(byRepo[index] ?? []), ...organisation]),
+      servers: this.mcp.merged([
+        organisationServers,
+        serversByRepo[index] ?? NO_MCP_SERVERS,
+      ]),
+      plugin: null,
+      base: bases[index] ?? null,
+    }));
+    const organisationPlace: Place[] =
+      plugin === null
+        ? []
+        : [
+            {
+              level: "organisation",
+              repoPath: null,
+              label: plugin.organisation,
+              folder: join(plugin.path, ORGANISATION_FLOWS_FOLDER),
+              heading: plugin.repository,
+              shown: `${ORGANISATION_FLOWS_FOLDER}/`,
+              skills: this.skills.unique(organisation),
+              servers: organisationServers,
+              plugin: {
+                namespace: plugin.namespace,
+                repository: plugin.repository,
+              },
+              base: null,
+            },
+          ];
+    return [
+      ...organisationPlace,
+      ...projects,
+      {
+        level: "personal",
+        repoPath: null,
+        label: PERSONAL_LABEL,
+        folder: join(this.disk.home(), FLOWS_FOLDER),
+        heading: PERSONAL_FLOWS_SHOWN,
+        shown: PERSONAL_FLOWS_SHOWN,
+        skills: this.skills.unique([
+          ...personal,
+          ...organisation,
+          ...byRepo.flat(),
+        ]),
+        servers: this.mcp.merged([organisationServers, ...serversByRepo]),
+        plugin: null,
+        base: null,
+      },
+    ];
+  }
+}

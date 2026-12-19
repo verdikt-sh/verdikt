@@ -23,6 +23,10 @@ import {
 } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import {
+  type McpDeclarations,
+  McpServerService,
+} from "@repo/core/modules/mcp-server/mcp-server.service";
+import {
   type RepoBase,
   RepoService,
 } from "@repo/core/modules/repo/repo.service";
@@ -51,12 +55,19 @@ export interface FlowFolder {
   namespace: string | null;
   folder: string;
   skills: Skill[];
+  servers: McpDeclarations;
   base: RepoBase | null;
 }
 
 interface FlowSkillsInput {
   repoPath: string | null;
   skills: Skill[];
+  flow: Flow;
+}
+
+interface FlowServersInput {
+  repoPath: string | null;
+  servers: McpDeclarations;
   flow: Flow;
 }
 
@@ -77,6 +88,7 @@ export class FlowFolderReadService {
     @Inject(FLOW_DISK_PORT) private readonly disk: FlowDiskPort,
     private readonly repos: RepoService,
     private readonly skills: SkillService,
+    private readonly mcp: McpServerService,
     private readonly resolution: FlowResolutionDomainService,
     private readonly copies: LocalCopyDomainService,
   ) {}
@@ -100,14 +112,16 @@ export class FlowFolderReadService {
           files: workingTree,
           skills,
           scripts: inWorkingTree,
+          servers: input.servers,
         }),
         base: null,
         locals: NO_LOCALS,
       };
     }
     const at = { root: input.repoPath, commit: atBase.base.commit };
-    const [local, inBase, changedScripts] = await Promise.all([
+    const [local, localServers, inBase, changedScripts] = await Promise.all([
       this.skills.projectAt({ root: input.repoPath, commit: null }),
+      this.mcp.projectAt({ root: input.repoPath, commit: null }),
       this.scriptsAtBase(at, atBase.files),
       this.changedScripts({
         input,
@@ -117,11 +131,17 @@ export class FlowFolderReadService {
     ]);
     const { flows, locals } = this.resolution.atBase({
       ...sources,
-      base: { files: atBase.files, skills, scripts: inBase },
+      base: {
+        files: atBase.files,
+        skills,
+        scripts: inBase,
+        servers: input.servers,
+      },
       workingTree: {
         files: workingTree,
         skills: local.map((skill) => skill.name),
         scripts: inWorkingTree,
+        servers: this.mcp.merged([input.servers, localServers]),
       },
       changedScripts,
     });
@@ -139,6 +159,20 @@ export class FlowFolderReadService {
     return this.skills.unique([
       ...skills,
       ...(await this.skills.projectAt({ root: repoPath, commit: null })),
+    ]);
+  }
+
+  public async serversOf({
+    repoPath,
+    servers,
+    flow,
+  }: FlowServersInput): Promise<McpDeclarations> {
+    if (!flow.draft || repoPath === null) {
+      return servers;
+    }
+    return this.mcp.merged([
+      servers,
+      await this.mcp.projectAt({ root: repoPath, commit: null }),
     ]);
   }
 

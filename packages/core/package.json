@@ -37,6 +37,7 @@
     "@nestjs/config": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/cqrs": "catalog:",
+    "@modelcontextprotocol/client": "catalog:",
     "@orpc/client": "catalog:",
     "@orpc/openapi-client": "catalog:",
     "@repo/db": "workspace:*",

@@ -14,6 +14,10 @@ export interface ExpandInput {
   from: FlowLaunchFrom;
 }
 
+export interface SignInFlowInput extends ExpandInput {
+  server: string;
+}
+
 export interface TrustFlowInput extends ExpandInput {
   questions: readonly StartQuestion[];
 }
