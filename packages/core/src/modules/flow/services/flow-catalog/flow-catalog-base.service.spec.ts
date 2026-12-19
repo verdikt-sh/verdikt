@@ -86,7 +86,6 @@ describe("the project flows of a repo read at its base ref", () => {
       ),
     ).resolves.toMatchObject({
       draft: true,
-      editUrl: null,
       source: { kind: "working-tree" },
     });
   });

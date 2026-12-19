@@ -236,6 +236,7 @@ export const flowRunChangeSchema = z.strictObject({
 export const flowFileExtensionSchema = z.enum([".yaml", ".yml"]);
 
 export const flowEntrySchema = flowSummarySchema.extend({
+  inputCount: z.number().int().nonnegative(),
   chain: z.array(z.string()),
   extension: flowFileExtensionSchema,
 });
@@ -343,7 +344,6 @@ export const flowInputSchema = z.strictObject({
 });
 
 export const flowDetailSchema = flowSummarySchema.extend({
-  editUrl: z.url().nullable(),
   source: flowSourceSchema.nullable(),
   label: z.string(),
   path: z.string(),

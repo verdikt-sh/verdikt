@@ -32,16 +32,6 @@ export interface RepoIdentity {
   name: string;
 }
 
-export interface GitHubFileInRepo {
-  root: string;
-  path: string;
-}
-
-export interface GitHubFileInRepository {
-  repository: string;
-  path: string;
-}
-
 export interface RepoBase {
   ref: string;
   commit: string;
@@ -141,26 +131,6 @@ export class RepoService implements OnApplicationBootstrap {
   public async remotesOf({ root }: Pick<RepoView, "root">): Promise<string[]> {
     const urls = await this.git.remoteUrls(root);
     return urls.map((url) => this.remotes.of(url) ?? url);
-  }
-
-  public async gitHubFileUrlOf({
-    root,
-    path,
-  }: GitHubFileInRepo): Promise<string | null> {
-    const [url, base] = await Promise.all([
-      this.git.originUrl(root),
-      this.git.defaultBase(root),
-    ]);
-    const remote = url === null ? null : this.remotes.of(url);
-    const repository =
-      remote === null ? null : this.remotes.gitHubRepositoryOf(remote);
-    return repository === null
-      ? null
-      : this.remotes.gitHubFileUrl({ repository, base, path });
-  }
-
-  public gitHubFileUrl({ repository, path }: GitHubFileInRepository): string {
-    return this.remotes.gitHubFileUrl({ repository, base: null, path });
   }
 
   public async get(id: string): Promise<RepoView> {

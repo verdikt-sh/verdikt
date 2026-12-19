@@ -21,6 +21,12 @@ import {
   toggled,
 } from "~/features/new-task/lib/flow-form";
 import { modelChoicesOf, olderModelChoicesOf } from "~/lib/choices";
+import {
+  asksValue,
+  defaultOf,
+  inputNeedLabel,
+  inputNeedOf,
+} from "~/lib/flow-input";
 
 const SWITCH_ON = "true";
 
@@ -98,7 +104,7 @@ function Control(props: ControlProps) {
     value,
     "aria-describedby": described === "" ? undefined : described,
     "aria-invalid": invalid || undefined,
-    "aria-required": input.required || undefined,
+    "aria-required": asksValue(input) || undefined,
   };
   const control = controlOf(input);
   if (control === "switch") {
@@ -130,7 +136,7 @@ function Control(props: ControlProps) {
       <Textarea
         {...shared}
         text="body"
-        placeholder={input.default ?? undefined}
+        placeholder={defaultOf(input) ?? undefined}
         onChange={(event) => {
           onChange(event.target.value);
         }}
@@ -185,12 +191,14 @@ export function FlowInputRow({ error, note, ...props }: FlowInputRowProps) {
     <Field data-invalid={error !== undefined || undefined}>
       <FieldLabel htmlFor={id}>
         {label}
-        {input.required ? (
+        {asksValue(input) ? (
           <span aria-hidden="true" className="text-destructive">
             *
           </span>
         ) : (
-          <span className="font-normal text-detail-muted">optional</span>
+          <span className="font-normal text-detail-muted">
+            {inputNeedLabel(inputNeedOf(input))}
+          </span>
         )}
       </FieldLabel>
       {input.description !== null && (

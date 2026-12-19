@@ -156,6 +156,7 @@ function entryOf({
 }: Flow): FlowEntryResponseDto {
   const ofFile = problem !== null && new FlowProblemVO(problem).isOfFile();
   const steps = ofFile ? [] : (definition?.steps ?? []);
+  const inputs = ofFile ? [] : (definition?.inputs ?? []);
   return {
     id: flowIdOf(ref),
     token: `/${ref.name}`,
@@ -164,6 +165,7 @@ function entryOf({
     level: ref.level,
     repoPath: ref.repoPath,
     stepCount: steps.length,
+    inputCount: inputs.length,
     chain: steps.map(stepLabelOf),
     extension: new FlowFileNameVO({ file }).extension() ?? ".yaml",
     launchable: problem === null,
@@ -258,14 +260,10 @@ export class FlowCatalogService implements IEventHandler<
     if (found === null) {
       return null;
     }
-    const file = found.flow.file;
     return this.detailOf({
       ...found,
-      file,
+      file: found.flow.file,
       skills: await this.reader.skillsOf({ ...found.place, flow: found.flow }),
-      editUrl: found.flow.draft
-        ? null
-        : await this.editUrlOf(found.place, file),
     });
   }
 
@@ -309,37 +307,25 @@ export class FlowCatalogService implements IEventHandler<
     });
   }
 
-  private async editUrlOf(place: Place, file: string): Promise<string | null> {
-    if (place.plugin !== null) {
-      return this.repos.gitHubFileUrl({
-        repository: place.plugin.repository,
-        path: `${ORGANISATION_FLOWS_FOLDER}/${file}`,
-      });
-    }
-    return place.repoPath === null
-      ? null
-      : this.repos.gitHubFileUrlOf({
-          root: place.repoPath,
-          path: `${FLOWS_FOLDER}/${file}`,
-        });
-  }
-
   private detailOf({
     skills,
     file,
-    editUrl,
     ...found
   }: FoundRead & {
     skills: Skill[];
     file: string;
-    editUrl: string | null;
   }): FlowDetailResponseDto {
     const { place, flow } = found;
     const known = new Set(skills.map((skill) => skill.name));
     const descriptions = new Map(
       skills.map((skill) => [skill.name, skill.description]),
     );
-    const { chain: _chain, extension: _extension, ...summary } = entryOf(flow);
+    const {
+      chain: _chain,
+      extension: _extension,
+      inputCount: _inputCount,
+      ...summary
+    } = entryOf(flow);
     const definition = flow.definition;
     const steps = this.details.stepsOf({
       steps: definition?.steps ?? [],
@@ -356,7 +342,6 @@ export class FlowCatalogService implements IEventHandler<
     });
     return {
       ...summary,
-      editUrl,
       source: sourceOf(found),
       label: place.plugin?.repository ?? place.label,
       path: `${place.shown}${file}`,

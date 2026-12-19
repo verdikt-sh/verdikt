@@ -1,27 +1,12 @@
 import type { FlowDetail, FlowSource } from "@repo/sdk";
-import { ArrowUpRight, SquareArrowOutUpRight } from "lucide-react";
+import { SquareArrowOutUpRight } from "lucide-react";
 
 import { PageHeader } from "~/components/app-shell/page";
 import { LocalDraftBadge } from "~/components/local-draft-badge";
 import { Button } from "~/components/ui/button";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
-import { openOutside } from "~/lib/open-outside";
 
 const SHORT_COMMIT = 7;
-
-function EditOnGitHub({ editUrl }: { editUrl: string }) {
-  return (
-    <Button
-      variant="outline"
-      onClick={() => {
-        openOutside(editUrl);
-      }}
-    >
-      Edit on GitHub
-      <ArrowUpRight aria-hidden="true" data-icon="inline-end" />
-    </Button>
-  );
-}
 
 function OpenInEditor({ id }: { id: string }) {
   const editor = useOpenFlowInEditor();
@@ -65,11 +50,7 @@ export function FlowHeading({ flow }: { flow: FlowDetail }) {
           <p className="font-mono text-note-muted">{sourceOf(flow.source)}</p>
         )}
       </div>
-      {flow.editUrl === null ? (
-        <OpenInEditor id={flow.id} />
-      ) : (
-        <EditOnGitHub editUrl={flow.editUrl} />
-      )}
+      <OpenInEditor id={flow.id} />
     </div>
   );
 }
