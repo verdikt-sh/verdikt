@@ -156,6 +156,8 @@ describe("the scripts of a task over the host router", () => {
         },
         timeoutMs: 60_000,
         argument: "",
+        inputs: [],
+        declared: null,
         steps: {},
       }),
     );

@@ -14,10 +14,6 @@ import {
 } from "@repo/core/modules/process/process.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
-  SCRIPT_DISK_PORT,
-  type ScriptDiskPort,
-} from "@repo/core/modules/script/adapters/script-disk/script-disk.port";
-import {
   STEP_SCRIPT_RUN_REPOSITORY,
   type StepScriptRunRepositoryPort,
 } from "@repo/core/modules/script/database/step-script-run/step-script-run.repository.port";
@@ -30,6 +26,7 @@ import {
   StepScriptRunAggregate,
 } from "@repo/core/modules/script/domain/step-script-run/step-script-run.aggregate";
 import type { StepScriptEnding } from "@repo/core/modules/script/domain/step-script-run/step-script-run.types";
+import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
 import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -83,6 +80,18 @@ const NOT_RUN = {
   outputs: {},
 } as const;
 
+function inputsOf({
+  argument,
+  inputs,
+}: StepStart): Record<string, string | { value: string; type: string }> {
+  return {
+    arguments: argument,
+    ...Object.fromEntries(
+      inputs.map(({ name, value, type }) => [name, { value, type }]),
+    ),
+  };
+}
+
 @EventsHandler(
   FlowScriptStepStartedEvent,
   TaskStateChangedEvent,
@@ -100,7 +109,7 @@ export class StepScriptService
   public constructor(
     @Inject(STEP_SCRIPT_RUN_REPOSITORY)
     private readonly runs: StepScriptRunRepositoryPort,
-    @Inject(SCRIPT_DISK_PORT) private readonly disk: ScriptDiskPort,
+    private readonly gate: FrozenScriptGateService,
     private readonly flows: FlowService,
     private readonly worktrees: WorktreeService,
     private readonly tasks: TaskService,
@@ -273,30 +282,20 @@ export class StepScriptService
     { script }: StepStart,
     place: WorktreePlace,
   ): Promise<StepEnd | null> {
-    const file = await this.disk.read({
+    const verdict = await this.gate.verdict({
+      script,
       worktree: script.level === "project" ? place.path : script.root,
-      path: script.path,
     });
-    const content = file.kind === "found" ? file.content : null;
-    if (
-      content === null ||
-      this.trust.fingerprintOf(content) !== script.fingerprint
-    ) {
+    if (verdict.kind === "changed") {
       return {
         ending: "changed",
         ...NOT_RUN,
-        diff: this.trust.diffBetween(script.content, content ?? ""),
+        diff: this.trust.diffBetween(script.content, verdict.content ?? ""),
       };
     }
-    const input = { root: script.root, script: script.path, content };
-    const answer =
-      script.level === "personal"
-        ? await this.trust.approve({
-            ...input,
-            fingerprint: script.fingerprint,
-          })
-        : await this.trust.check(input);
-    return answer.trusted === null ? { ending: "untrusted", ...NOT_RUN } : null;
+    return verdict.kind === "untrusted"
+      ? { ending: "untrusted", ...NOT_RUN }
+      : null;
   }
 
   private async launched(
@@ -316,6 +315,7 @@ export class StepScriptService
     });
     const outputs: Record<string, string> = {};
     const channel = await this.sessions.commandChannel({
+      declared: step.declared,
       onOutput: ({ key, value }) => {
         outputs[key] = value;
       },
@@ -334,7 +334,7 @@ export class StepScriptService
           VERDIKT_STEP_RUN_ID: run.id,
         },
         input: JSON.stringify({
-          inputs: { arguments: step.argument },
+          inputs: inputsOf(step),
           steps: step.steps,
           task: {
             id: step.taskId,

@@ -76,6 +76,8 @@ export class FlowRunNoticeService {
           script: started.script,
           timeoutMs: started.timeoutMs,
           argument: run.snapshot.argument,
+          inputs: run.snapshot.inputs,
+          declared: started.outputs?.map(({ key }) => key) ?? null,
           steps: run.outputsBefore(step),
         }),
       );

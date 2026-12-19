@@ -14,6 +14,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
   return {
     name: "ship",
     argument: "add a button",
+    inputs: [],
     steps: transitions.map((transition, index) => ({
       kind: "skill",
       id: `step-${String(index)}`,
@@ -22,6 +23,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
       transition,
       model: "opus",
       effort: "high",
+      outputs: null,
     })),
     launch: null,
   };
@@ -51,6 +53,7 @@ const SCRIPT: SnapshotStep = {
   },
   timeoutMs: 600_000,
   transition: "goes-on",
+  outputs: null,
 };
 
 function scripted(...after: Transition[]): FlowRunAggregate {
@@ -63,10 +66,8 @@ function scripted(...after: Transition[]): FlowRunAggregate {
     ref: { level: "project", repoPath: "/code/platform", name: "ship" },
     source: { kind: "working-tree" },
     snapshot: {
-      name: "ship",
-      argument: "add a button",
+      ...snapshotOf(),
       steps: first === undefined ? [SCRIPT] : [first, SCRIPT, ...rest],
-      launch: null,
     },
     at: LAUNCHED,
   });

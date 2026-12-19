@@ -38,7 +38,7 @@ interface SessionOpenInput {
   seq: number;
 }
 
-interface OpenInput {
+export interface OpenInput {
   from: string | null;
   next: StepRunEntity;
   at: Date;
@@ -67,6 +67,10 @@ export class FlowScriptStepService {
       at,
     });
     if (next === null) {
+      if (run.heldFor(seq).length > 0) {
+        await this.runs.save(run);
+        this.notice.changed(from);
+      }
       return false;
     }
     await this.runs.save(run);
@@ -111,11 +115,11 @@ export class FlowScriptStepService {
     return { kind: "step", runId: run.id, seq: 0 };
   }
 
-  private sessionFor(run: FlowRunAggregate, seq: number): string | null {
+  public sessionFor(run: FlowRunAggregate, seq: number): string | null {
     return run.snapshotStep(seq)?.kind === "skill" ? randomUUID() : null;
   }
 
-  private async opened(
+  public async opened(
     run: FlowRunAggregate,
     { from, next, at }: OpenInput,
   ): Promise<void> {
@@ -144,7 +148,11 @@ export class FlowScriptStepService {
     run: FlowRunAggregate,
     { from, sessionId, seq }: SessionOpenInput,
   ): Promise<void> {
-    const step = this.expansion.stepStart(run.snapshot, seq);
+    const step = this.expansion.startOf(run.snapshot, {
+      index: seq,
+      outputs: run.outputsBefore(seq),
+      masked: false,
+    });
     if (from !== null) {
       await this.sessions.startStep(from, { sessionId, step });
       return;

@@ -16,6 +16,7 @@ import type {
   FlowChoices,
   FlowLaunch,
   FlowLevel,
+  FrozenScript,
   RunStatus,
   StepTarget,
   Transition,
@@ -32,6 +33,7 @@ import {
   FlowRunNoticeService,
   type WatchRunsOptions,
 } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
+import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import {
@@ -43,6 +45,15 @@ import {
   type StartCheck,
   type StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
+import {
+  type EnterOutputInput,
+  FlowStepOutputService,
+} from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
+import {
+  FlowSuggestService,
+  type SuggesterInput,
+  type SuggesterTrustInput,
+} from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -57,6 +68,7 @@ export type {
   FlowLaunch,
   FlowLevel,
   FrozenScript,
+  InputValue,
   RunStatus,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -65,6 +77,11 @@ export type {
   WatchRunsOptions,
 } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 export type { OutputsByStep } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+export type { EnterOutputInput } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
+export type {
+  SuggesterInput,
+  SuggesterTrustInput,
+} from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
 export type { ScriptStepEndInput } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 export type {
   StartCheck,
@@ -95,6 +112,7 @@ export interface FlowRunView {
   flowName: string;
   steps: FlowRunStepView[];
   stepIndex: number;
+  missing: string[];
   done: boolean;
   next: StepTarget | null;
 }
@@ -153,7 +171,6 @@ interface ReplyEndedNowInput {
 
 @Injectable()
 export class FlowService implements OnApplicationBootstrap {
-  private readonly queues = new Map<string, Promise<unknown>>();
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -167,6 +184,9 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly scripts: FlowScriptReadService,
     private readonly scriptSteps: FlowScriptStepService,
     private readonly startCheck: FlowStartCheckService,
+    private readonly queue: FlowRunQueueService,
+    private readonly stepOutputs: FlowStepOutputService,
+    private readonly suggesters: FlowSuggestService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -215,7 +235,7 @@ export class FlowService implements OnApplicationBootstrap {
   public async prepare(input: ExpandInput): Promise<StartCheck> {
     const launch = await this.expand(input);
     return launch === null
-      ? { missing: [], questions: [] }
+      ? { refused: null, missing: [], questions: [] }
       : this.startCheck.prepare(launch);
   }
 
@@ -293,6 +313,22 @@ export class FlowService implements OnApplicationBootstrap {
       return null;
     }
     return { run: this.viewOf(run, seq), seq, taskId: run.taskId };
+  }
+
+  public enterOutput(input: EnterOutputInput): Promise<boolean> {
+    return this.stepOutputs.entered(input);
+  }
+
+  public rerunStep(input: RunStepInput): Promise<StepTarget | null> {
+    return this.stepOutputs.rerun(input);
+  }
+
+  public suggester(input: SuggesterInput): Promise<FrozenScript | null> {
+    return this.suggesters.suggester(input);
+  }
+
+  public trustSuggester(input: SuggesterTrustInput): Promise<boolean> {
+    return this.suggesters.trust(input);
   }
 
   public scriptStepEnded(input: ScriptStepEndInput): Promise<void> {
@@ -424,15 +460,7 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   private queued<T>(runId: string, work: () => Promise<T>): Promise<T> {
-    const done = (this.queues.get(runId) ?? Promise.resolve()).then(work, work);
-    const settled = done.catch(() => null);
-    this.queues.set(runId, settled);
-    void settled.then(() => {
-      if (this.queues.get(runId) === settled) {
-        this.queues.delete(runId);
-      }
-    });
-    return done;
+    return this.queue.queued(runId, work);
   }
 
   private viewOf(run: FlowRunAggregate, seq: number): FlowRunView {
@@ -447,7 +475,11 @@ export class FlowService implements OnApplicationBootstrap {
               kind: "skill",
               skill: step.skill,
               args: step.args,
-              prompt: this.expansion.stepStart(run.snapshot, index).prompt,
+              prompt: this.expansion.startOf(run.snapshot, {
+                index,
+                outputs: run.outputsBefore(index),
+                masked: true,
+              }).prompt,
               transition: step.transition,
             }
           : {
@@ -459,18 +491,9 @@ export class FlowService implements OnApplicationBootstrap {
             },
       ),
       stepIndex: seq,
+      missing: run.heldFor(seq),
       done: run.isOnLastStep(seq),
-      next: this.targetOf(run, seq + 1),
+      next: run.targetAt(seq + 1),
     };
-  }
-
-  private targetOf(run: FlowRunAggregate, seq: number): StepTarget | null {
-    const step = run.stepAt(seq);
-    if (step === null) {
-      return null;
-    }
-    return step.sessionId === null
-      ? { kind: "step", runId: run.id, seq }
-      : { kind: "session", sessionId: step.sessionId };
   }
 }

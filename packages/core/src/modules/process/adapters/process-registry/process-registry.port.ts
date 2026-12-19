@@ -18,7 +18,8 @@ export interface ProcessOwner {
     | "account-name"
     | "problem-report"
     | "load"
-    | "flow-step";
+    | "flow-step"
+    | "flow-suggest";
   id: string;
 }
 

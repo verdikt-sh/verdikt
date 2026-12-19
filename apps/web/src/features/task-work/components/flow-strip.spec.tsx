@@ -13,6 +13,7 @@ import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
+import { flowRunQuery } from "~/lib/host-queries";
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
@@ -27,23 +28,47 @@ const host = vi.hoisted(() => ({
     vi.fn<
       (input: { runId: string; seq: number }) => Promise<FlowRunStepRead>
     >(),
+  enterOutput:
+    vi.fn<
+      (input: {
+        runId: string;
+        seq: number;
+        key: string;
+        value: string;
+      }) => Promise<{ handled: boolean }>
+    >(),
+  rerunStep:
+    vi.fn<
+      (input: {
+        runId: string;
+        seq: number;
+      }) => Promise<{ target: StepTarget | null }>
+    >(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
-    flow: { run: host.run, next: host.next, runStep: host.runStep },
+    flow: {
+      run: host.run,
+      next: host.next,
+      runStep: host.runStep,
+      enterOutput: host.enterOutput,
+      rerunStep: host.rerunStep,
+    },
   });
 });
 
 interface RunAt {
   stepIndex: number;
+  missing?: string[];
   transition?: "goes-on" | "waits";
   next?: StepTarget | null;
 }
 
 function runAt({
   stepIndex,
+  missing = [],
   transition = "waits",
   next = null,
 }: RunAt): FlowRun {
@@ -75,6 +100,7 @@ function runAt({
       },
     ],
     stepIndex,
+    missing,
     done: stepIndex === 2,
     next,
   };
@@ -85,6 +111,8 @@ beforeEach(() => {
   host.run.mockReset();
   host.next.mockReset();
   host.runStep.mockReset();
+  host.enterOutput.mockReset();
+  host.rerunStep.mockReset();
   return () => {
     vi.unstubAllGlobals();
   };
@@ -286,6 +314,7 @@ function argsRun(): FlowRun {
       },
     ],
     stepIndex: 1,
+    missing: [],
     done: false,
     next: null,
   };
@@ -323,6 +352,7 @@ it("shows $ARGUMENTS as an ellipsis in a short args", async () => {
   host.run.mockResolvedValue({
     ...run,
     stepIndex: 0,
+    missing: [],
     next: { kind: "session", sessionId: NEXT_ID },
     steps: run.steps.map((step, index) =>
       index === 1 && step.kind === "skill"
@@ -366,6 +396,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
       },
     ],
     stepIndex: 1,
+    missing: [],
     done: false,
     next,
   };
@@ -416,6 +447,7 @@ it("names a script step by its path, and follows the run to a script step that s
   host.run.mockResolvedValue({
     ...scriptRun(null),
     stepIndex: 0,
+    missing: [],
   });
   const { queryClient, router } = renderStrip();
   expect(
@@ -427,6 +459,7 @@ it("names a script step by its path, and follows the run to a script step that s
   host.run.mockResolvedValue({
     ...scriptRun({ kind: "step", runId: "run-1", seq: 1 }),
     stepIndex: 0,
+    missing: [],
   });
   await queryClient.invalidateQueries();
 
@@ -434,5 +467,100 @@ it("names a script step by its path, and follows the run to a script step that s
     expect(router.state.location.pathname).toBe(
       `/tasks/${TASK_ID}/runs/run-1/steps/1`,
     );
+  });
+});
+
+it("says which required output a held step misses, offers no Next step, and enters its value", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0, missing: ["pr_url"] }));
+  host.enterOutput.mockResolvedValue({ handled: true });
+  renderStrip();
+
+  const banner = await screen.findByRole("status");
+  expect(banner).toHaveTextContent("pr_url missing");
+  expect(
+    screen.queryByRole("button", { name: "Next step: /implement" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Enter the value" }));
+  fireEvent.change(screen.getByLabelText("pr_url"), {
+    target: { value: " https://github.com/acme/platform/pull/7 " },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await vi.waitFor(() => {
+    expect(host.enterOutput).toHaveBeenCalledExactlyOnceWith({
+      runId: "run-1",
+      seq: 0,
+      key: "pr_url",
+      value: "https://github.com/acme/platform/pull/7",
+    });
+  });
+  expect(
+    await screen.findByRole("button", { name: "Enter the value" }),
+  ).toBeInTheDocument();
+});
+
+it("says the value could not be entered when the step no longer misses it", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0, missing: ["pr_url"] }));
+  host.enterOutput.mockResolvedValue({ handled: false });
+  renderStrip();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Enter the value" }),
+  );
+  fireEvent.change(screen.getByLabelText("pr_url"), {
+    target: { value: "https://github.com/acme/platform/pull/7" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(
+    await screen.findByText("The value could not be entered."),
+  ).toBeInTheDocument();
+});
+
+it("follows a rerun step to its new session once the old session's strip has left the screen", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0, missing: ["pr_url"] }));
+  const answer = Promise.withResolvers<{ target: StepTarget }>();
+  host.rerunStep.mockReturnValue(answer.promise);
+  const { queryClient, router } = renderStrip();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Rerun the step" }),
+  );
+  act(() => {
+    queryClient.setQueryData(flowRunQuery(SESSION_ID).queryKey, null);
+  });
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByRole("button", { name: "Rerun the step" }),
+    ).not.toBeInTheDocument();
+  });
+  answer.resolve({ target: { kind: "session", sessionId: NEXT_ID } });
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/sessions/${NEXT_ID}`,
+    );
+  });
+});
+
+it("reruns a held step and follows it to its new session", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0, missing: ["pr_url"] }));
+  host.rerunStep.mockResolvedValue({
+    target: { kind: "session", sessionId: NEXT_ID },
+  });
+  const { router } = renderStrip();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Rerun the step" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/sessions/${NEXT_ID}`,
+    );
+  });
+  expect(host.rerunStep).toHaveBeenCalledExactlyOnceWith({
+    runId: "run-1",
+    seq: 0,
   });
 });

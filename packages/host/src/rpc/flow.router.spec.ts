@@ -177,6 +177,7 @@ describe("the flow routes", () => {
       stepIndex: 0,
       done: false,
       next: null,
+      missing: [],
     });
     const ended = await client.flow.next({ sessionId: SESSION, fromStep: 0 });
     expect(ended).toEqual(
@@ -213,6 +214,32 @@ describe("the flow routes", () => {
     await expect(
       client.flow.runStep({ runId: "no-such-run", seq: 0 }),
     ).resolves.toBeNull();
+    await expect(
+      client.flow.enterOutput({
+        runId: ended.runId,
+        seq: 1,
+        key: "pr_url",
+        value: "https://github.com/acme/platform/pull/7",
+      }),
+    ).resolves.toEqual({ handled: false });
+    await expect(
+      client.flow.rerunStep({ runId: ended.runId, seq: 1 }),
+    ).resolves.toEqual({ target: null });
+    await expect(
+      client.flow.enterOutput({
+        runId: ended.runId,
+        seq: 1,
+        key: "notes",
+        value: "x".repeat(64 * 1024 + 1),
+      }),
+    ).rejects.toThrow("FLOW.VALUE_REFUSED");
+    const field = { repoId, flow: "ship", input: "issue" };
+    await expect(
+      client.flow.suggest({ ...field, query: "login" }),
+    ).resolves.toEqual({ answer: null });
+    await expect(
+      client.flow.trustSuggest({ ...field, fingerprint: "sha256:none" }),
+    ).resolves.toEqual({ trusted: false });
     const [task] = (await client.task.list()).tasks;
     expect(task?.sessions.map(({ id }) => id).toSorted()).toEqual(
       [SESSION, nextId].toSorted(),
@@ -274,6 +301,7 @@ describe("the flow routes", () => {
       trusted: 1,
     });
     await expect(client.flow.prepare(launch)).resolves.toEqual({
+      refused: null,
       missing: [],
       questions: [],
     });

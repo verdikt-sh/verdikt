@@ -156,6 +156,7 @@ describe.each([
           model: "opus",
           effort: null,
           permissions: "auto",
+          inputs: [],
           requires: [],
           steps: [
             {
@@ -166,6 +167,7 @@ describe.each([
               transition: "goes-on",
               model: null,
               effort: "high",
+              outputs: null,
             },
             {
               kind: "skill",
@@ -175,6 +177,7 @@ describe.each([
               transition: "waits",
               model: null,
               effort: null,
+              outputs: null,
             },
             { kind: "unknown", type: "bash" },
           ],
@@ -539,6 +542,7 @@ describe.each([
           model: null,
           effort: null,
           permissions: null,
+          inputs: [],
           requires: [],
           steps: [],
         },
@@ -587,6 +591,7 @@ describe.each([
         path: "scripts/check.sh",
         timeoutMs: 90_000,
         place: expect.objectContaining({ line: 4 }),
+        outputs: null,
       },
       {
         kind: "script",
@@ -594,6 +599,7 @@ describe.each([
         path: "scripts/lint.sh",
         timeoutMs: 600_000,
         place: expect.objectContaining({ line: 7 }),
+        outputs: null,
       },
     ]);
   });
@@ -745,6 +751,147 @@ describe.each([
     await expect(
       disk.port.readScript({ place, path: "none.sh" }),
     ).resolves.toEqual({ kind: "missing" });
+  });
+
+  it("reads a flow's inputs, one type or several, their defaults as text, and a step's outputs", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "ship",
+        text: [
+          "inputs:",
+          "  issue: { type: [url, text], required: true }",
+          "  version: { type: number, min: 1, max: 99, default: 3 }",
+          "  kind: { type: choice, options: [minor, patch] }",
+          "  notes: { type: switch, default: true, secret: true }",
+          "  topic: { type: text, suggest: ./scripts/./topics.sh, strict: true }",
+          "steps:",
+          "  - skill: impl",
+          "    args: ${{ inputs.issue }}",
+          "    outputs:",
+          "      pr_url: { type: url, required: true }",
+          "  - run: ./scripts/check.sh",
+          "    outputs:",
+          "      report: { type: summary, secret: true }",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const [file] = await disk.port.files(flows);
+    const inputs = file?.definition?.inputs ?? [];
+    const steps = file?.definition?.steps ?? [];
+
+    expect(file?.problem).toBeNull();
+    expect(
+      inputs.map(({ name, types, required, default: value }) => [
+        name,
+        types,
+        required,
+        value,
+      ]),
+    ).toEqual([
+      ["issue", ["url", "text"], true, null],
+      ["version", ["number"], false, "3"],
+      ["kind", ["choice"], false, null],
+      ["notes", ["switch"], false, "true"],
+      ["topic", ["text"], false, null],
+    ]);
+    expect(inputs[1]).toMatchObject({ min: 1, max: 99 });
+    expect(inputs[2]?.options).toEqual(["minor", "patch"]);
+    expect(inputs[3]?.secret).toBe(true);
+    expect(inputs[4]).toMatchObject({
+      suggest: "scripts/topics.sh",
+      strict: true,
+    });
+    expect(
+      steps.map((step) => ("outputs" in step ? step.outputs : null)),
+    ).toEqual([
+      [{ key: "pr_url", type: "url", required: true, secret: false }],
+      [{ key: "report", type: "summary", required: false, secret: true }],
+    ]);
+  });
+
+  it("reads a flow without inputs: with no input, and a step without outputs: with no declaration", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [{ name: "plain", text: afterPlan([]) }]);
+
+    const [file] = await disk.port.files(flows);
+
+    expect(file?.definition?.inputs).toEqual([]);
+    expect(file?.definition?.steps[0]).toMatchObject({ outputs: null });
+  });
+
+  it("reports an input or an output out of shape, and a ${{ }} on a run: line, with where", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "type",
+        text: [
+          "inputs:",
+          "  goal: { type: colour }",
+          ...afterPlan([]).split("\n"),
+        ].join("\n"),
+      },
+      {
+        name: "choice",
+        text: [
+          "inputs:",
+          "  kind: { type: choice }",
+          ...afterPlan([]).split("\n"),
+        ].join("\n"),
+      },
+      {
+        name: "reserved",
+        text: [
+          "inputs:",
+          "  arguments: { type: text }",
+          ...afterPlan([]).split("\n"),
+        ].join("\n"),
+      },
+      {
+        name: "key",
+        text: [
+          "inputs:",
+          "  goal: { type: text, requird: true }",
+          ...afterPlan([]).split("\n"),
+        ].join("\n"),
+      },
+      {
+        name: "output",
+        text: afterPlan([
+          "  - run: ./check.sh",
+          "    outputs:",
+          "      pr: { type: link }",
+        ]),
+      },
+      {
+        name: "shell",
+        text: afterPlan(["  - run: ./check.sh ${{ inputs.goal }}"]),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+
+    expect(
+      Object.fromEntries(
+        files.map(({ name, problem }) => [name, problem?.reason]),
+      ),
+    ).toEqual({
+      type: expect.stringMatching(
+        /^The flow is not valid at inputs\.goal\.type: /u,
+      ),
+      choice:
+        "The flow is not valid at inputs.kind.options: a choice input lists its options:.",
+      reserved:
+        "The flow is not valid at inputs.arguments: arguments is the text after /name, not an input.",
+      key: "Unknown key `requird`. Did you mean `required`?",
+      output: expect.stringMatching(
+        /^The flow is not valid at steps\.1\.outputs\.pr\.type: /u,
+      ),
+      shell:
+        "The flow is not valid at steps.1.run: a run: line takes no ${{ }}: a script reads its inputs on stdin.",
+    });
   });
 });
 

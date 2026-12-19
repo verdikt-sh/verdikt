@@ -50,7 +50,7 @@ import { SessionConversationService } from "@repo/core/modules/session/services/
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import {
-  type AnswerDiagnostics,
+  type HookAnswersInput,
   SessionHooksService,
 } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
@@ -165,8 +165,12 @@ export class SessionService implements OnApplicationBootstrap {
     }
   }
 
-  public answerDiagnosticsWith(answer: AnswerDiagnostics): void {
-    this.hooks.answerDiagnosticsWith(answer);
+  public answerHooksWith(answers: HookAnswersInput): void {
+    this.hooks.answerHooksWith(answers);
+  }
+
+  public outputRefusal(output: { key: string; value: string }): string | null {
+    return this.hooks.stepOutputRefusal(output);
   }
 
   public commandChannel(input: CommandChannelInput): Promise<CommandChannel> {

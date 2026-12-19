@@ -256,6 +256,7 @@ describe("FlowService", () => {
         stepIndex: 0,
         done: false,
         next: null,
+        missing: [],
       });
     });
     await expect(taskTitles(bed)).resolves.toEqual(["add a button"]);

@@ -1,3 +1,9 @@
+import {
+  INPUT_KEYS,
+  inputsSchema,
+  OUTPUT_KEYS,
+  outputsSchema,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-values.schema";
 import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import {
   EXCERPT_LINES_AROUND,
@@ -52,16 +58,25 @@ const skillStepSchema = z.strictObject({
   transition: z.enum(TRANSITIONS).default("waits"),
   model: z.string().trim().min(1).nullable().default(null),
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
+  outputs: outputsSchema,
 });
 
 const runStepSchema = z.strictObject({
   id: stepIdSchema.nullable().default(null),
-  run: z.string().trim().min(1, "a run: path is not empty"),
+  run: z
+    .string()
+    .trim()
+    .min(1, "a run: path is not empty")
+    .refine(
+      (run) => !run.includes("${{"),
+      "a run: line takes no ${{ }}: a script reads its inputs on stdin",
+    ),
   timeout: z
     .union([z.string(), z.number()])
     .transform(String)
     .nullable()
     .default(null),
+  outputs: outputsSchema,
 });
 
 const STEP_KEYS: readonly string[] = [
@@ -116,7 +131,7 @@ function scriptStepOf(
     addIssueOf(context, parsed.error.issues[0]);
     return z.NEVER;
   }
-  const { id, run, timeout } = parsed.data;
+  const { id, run, timeout, outputs } = parsed.data;
   const { path, problem } = scriptPaths.normalised(run);
   const timeoutMs =
     timeout === null
@@ -131,7 +146,7 @@ function scriptStepOf(
     });
     return z.NEVER;
   }
-  return { kind: "script", id, path, timeoutMs, place: null };
+  return { kind: "script", id, path, timeoutMs, place: null, outputs };
 }
 
 const stepSchema = z
@@ -162,6 +177,7 @@ const stepSchema = z
 
 const flowSchema = z.strictObject({
   description: z.string().nullable().default(null),
+  inputs: inputsSchema,
   model: z.string().trim().min(1).nullable().default(null),
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
   permissions: z.enum(FLOW_PERMISSIONS).nullable().default(null),
@@ -319,6 +335,16 @@ function spotOrNull(source: Source, spot: Spot | null): ProblemPlace | null {
   return spot === null ? null : placeOf(source, { at: spot, column: false });
 }
 
+function knownKeysAt(path: Path): readonly string[] {
+  if (path.length === 0) {
+    return FLOW_KEYS;
+  }
+  if (path[0] === "inputs") {
+    return INPUT_KEYS;
+  }
+  return path.includes("outputs") ? OUTPUT_KEYS : STEP_KEYS;
+}
+
 function shapeProblem(
   error: z.ZodError,
   { document, source }: { document: Document; source: Source },
@@ -327,7 +353,7 @@ function shapeProblem(
   const path = issue?.path ?? [];
   if (issue?.code === "unrecognized_keys") {
     const [key = ""] = issue.keys;
-    const known = path.length === 0 ? FLOW_KEYS : STEP_KEYS;
+    const known = knownKeysAt(path);
     return {
       reason: FlowProblemVO.unknownKeyReason(key, closestKey(key, known)),
       cause: null,

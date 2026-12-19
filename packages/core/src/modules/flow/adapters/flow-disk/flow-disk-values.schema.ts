@@ -1,0 +1,100 @@
+import type {
+  FlowInput,
+  OutputDeclaration,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import {
+  INPUT_TYPES,
+  OUTPUT_TYPES,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import {
+  ARGUMENTS_INPUT,
+  VALUE_NAME,
+} from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { ScriptPathDomainService } from "@repo/core/modules/flow/domain/services/script-path/script-path.domain-service";
+import { z } from "zod";
+
+const scriptPaths = new ScriptPathDomainService();
+
+const outputSchema = z.strictObject({
+  type: z.enum(OUTPUT_TYPES),
+  required: z.boolean().default(false),
+  secret: z.boolean().default(false),
+});
+
+export const outputsSchema = z
+  .record(
+    z.string().regex(VALUE_NAME, "an output name is letters, digits and _"),
+    outputSchema,
+  )
+  .transform((outputs): OutputDeclaration[] =>
+    Object.entries(outputs).map(([key, output]) => ({ key, ...output })),
+  )
+  .nullable()
+  .default(null);
+
+const scalarText = z
+  .union([z.string(), z.number(), z.boolean()])
+  .transform(String);
+
+const inputFields = {
+  type: z.union([
+    z.enum(INPUT_TYPES),
+    z.array(z.enum(INPUT_TYPES)).min(1, "an input has a type"),
+  ]),
+  required: z.boolean().default(false),
+  default: scalarText.nullable().default(null),
+  label: z.string().trim().min(1).nullable().default(null),
+  description: z.string().trim().min(1).nullable().default(null),
+  options: z.array(scalarText).default([]),
+  many: z.boolean().default(false),
+  min: z.number().nullable().default(null),
+  max: z.number().nullable().default(null),
+  suggest: z.string().trim().min(1).nullable().default(null),
+  strict: z.boolean().default(false),
+  secret: z.boolean().default(false),
+};
+
+const inputSchema = z
+  .strictObject(inputFields)
+  .transform(({ type, ...input }, context) => {
+    const types = [...new Set(typeof type === "string" ? [type] : type)];
+    if (types.includes("choice") && input.options.length === 0) {
+      context.addIssue({
+        code: "custom",
+        message: "a choice input lists its options:",
+        path: ["options"],
+      });
+      return z.NEVER;
+    }
+    if (input.suggest === null) {
+      return { ...input, types };
+    }
+    const { path, problem } = scriptPaths.normalised(input.suggest);
+    if (problem !== null) {
+      context.addIssue({ code: "custom", message: problem, path: ["suggest"] });
+      return z.NEVER;
+    }
+    return { ...input, types, suggest: path };
+  });
+
+export const inputsSchema = z
+  .record(
+    z.string().regex(VALUE_NAME, "an input name is letters, digits and _"),
+    inputSchema,
+  )
+  .prefault({})
+  .transform((inputs, context): FlowInput[] => {
+    if (ARGUMENTS_INPUT in inputs) {
+      context.addIssue({
+        code: "custom",
+        message: `${ARGUMENTS_INPUT} is the text after /name, not an input`,
+        path: [ARGUMENTS_INPUT],
+      });
+      return z.NEVER;
+    }
+    return Object.entries(inputs).map(([name, input]) => ({ name, ...input }));
+  });
+
+export const INPUT_KEYS: readonly string[] = Object.keys(inputFields);
+
+export const OUTPUT_KEYS: readonly string[] = outputSchema.keyof().options;

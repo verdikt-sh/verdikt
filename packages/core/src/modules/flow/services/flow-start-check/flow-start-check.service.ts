@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import {
   FlowCommandsMissingException,
+  FlowInputsRefusedException,
   FlowScriptsNotTrustedException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { FlowLaunch } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -26,6 +27,7 @@ export interface StartQuestion {
 }
 
 export interface StartCheck {
+  refused: string | null;
   missing: string[];
   questions: StartQuestion[];
 }
@@ -56,6 +58,7 @@ export class FlowStartCheckService {
       ),
     ]);
     return {
+      refused: launch.refused,
       missing,
       questions: questions.filter((question) => question !== null),
     };
@@ -86,6 +89,9 @@ export class FlowStartCheckService {
   }
 
   public async check(launch: FlowLaunch): Promise<void> {
+    if (launch.refused !== null) {
+      throw new FlowInputsRefusedException(launch.refused);
+    }
     const { missing, questions } = await this.prepare(launch);
     if (questions.length > 0) {
       throw new FlowScriptsNotTrustedException(

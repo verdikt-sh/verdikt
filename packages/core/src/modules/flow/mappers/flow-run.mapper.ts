@@ -17,7 +17,11 @@ import {
   type FlowRef,
   type FlowSnapshot,
   type FlowSource,
+  INPUT_TYPES,
+  OUTPUT_TYPES,
   RUN_STATUSES,
+  type SnapshotScriptStep,
+  type SnapshotSkillStep,
   TRANSITIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
@@ -98,6 +102,31 @@ const snapshotScriptStepSchema = z.object({
   }),
   timeoutMs: z.number().int().positive(),
   transition: z.literal("goes-on"),
+});
+
+interface SnapshotV5 extends Omit<FlowSnapshot, "inputs" | "steps"> {
+  steps: (
+    | Omit<SnapshotSkillStep, "outputs">
+    | Omit<SnapshotScriptStep, "outputs">
+  )[];
+}
+
+const outputDeclarationsSchema = z
+  .array(
+    z.object({
+      key: z.string(),
+      type: z.enum(OUTPUT_TYPES),
+      required: z.boolean(),
+      secret: z.boolean(),
+    }),
+  )
+  .nullable();
+
+const inputValueSchema = z.object({
+  name: z.string(),
+  value: z.string(),
+  type: z.enum(INPUT_TYPES),
+  secret: z.boolean(),
 });
 
 const snapshotLaunchSchema = z.object({
@@ -197,7 +226,7 @@ export class FlowRunMapper implements PersistenceMapper<
           steps: snapshot.steps.map((step) => ({ ...step, args: null })),
         }),
       )
-      .nextVersion<Omit<FlowSnapshot, "launch">>(
+      .nextVersion<Omit<SnapshotV5, "launch">>(
         z.object({
           name: z.string(),
           argument: z.string(),
@@ -217,7 +246,7 @@ export class FlowRunMapper implements PersistenceMapper<
           };
         },
       )
-      .nextVersion<Omit<FlowSnapshot, "launch">>(
+      .nextVersion<Omit<SnapshotV5, "launch">>(
         z.object({
           name: z.string(),
           argument: z.string(),
@@ -230,7 +259,7 @@ export class FlowRunMapper implements PersistenceMapper<
         }),
         (snapshot) => snapshot,
       )
-      .nextVersion<FlowSnapshot>(
+      .nextVersion<SnapshotV5>(
         z.object({
           name: z.string(),
           argument: z.string(),
@@ -243,6 +272,29 @@ export class FlowRunMapper implements PersistenceMapper<
           launch: snapshotLaunchSchema.nullable(),
         }),
         (snapshot) => ({ ...snapshot, launch: null }),
+      )
+      .nextVersion<FlowSnapshot>(
+        z.object({
+          name: z.string(),
+          argument: z.string(),
+          inputs: z.array(inputValueSchema),
+          steps: z.array(
+            z.discriminatedUnion("kind", [
+              snapshotStepV3Schema.extend({
+                outputs: outputDeclarationsSchema,
+              }),
+              snapshotScriptStepSchema.extend({
+                outputs: outputDeclarationsSchema,
+              }),
+            ]),
+          ),
+          launch: snapshotLaunchSchema.nullable(),
+        }),
+        (snapshot) => ({
+          ...snapshot,
+          inputs: [],
+          steps: snapshot.steps.map((step) => ({ ...step, outputs: null })),
+        }),
       );
   }
 

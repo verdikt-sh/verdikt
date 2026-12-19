@@ -128,6 +128,8 @@ export type PageCode =
   | "SESSION.HOOKS_OFF"
   | "SESSION.NO_STATUS"
   | "FLOW.STEP_NOT_STARTED"
+  | "FLOW.STEP_NOT_RERUN"
+  | "FLOW.VALUE_NOT_ENTERED"
   | "SESSIONS.TASK_OFF"
   | "MODELS.NOT_LOADED"
   | "PROMPT.TOO_LONG"
@@ -441,6 +443,8 @@ export const PAGE_MESSAGES = {
   "DOCUMENTS.NOT_LOADED": { text: "Documents could not be loaded." },
   "SESSION.NOT_RESUMED": { text: "The session could not be resumed." },
   "FLOW.STEP_NOT_STARTED": { text: "The next step could not start." },
+  "FLOW.STEP_NOT_RERUN": { text: "The step could not run again." },
+  "FLOW.VALUE_NOT_ENTERED": { text: "The value could not be entered." },
   "SESSION.WAKING": { text: "Waking…" },
   "SESSION.FAILED": {
     text: "Claude Code stopped with an error, so this session is off. Its conversation is kept.",

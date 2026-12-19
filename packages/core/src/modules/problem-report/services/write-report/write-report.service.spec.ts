@@ -396,10 +396,10 @@ describe("WriteReportService", () => {
     await bed.module.get(PreferenceService).set("reportAttachesActions", false);
     const register = vi.spyOn(
       bed.module.get(SessionService),
-      "answerDiagnosticsWith",
+      "answerHooksWith",
     );
     bed.module.get(ProblemReportService).onModuleInit();
-    const text = await register.mock.calls[0]?.[0](
+    const text = await register.mock.calls[0]?.[0].diagnostics?.(
       "0190a3c2-7b1e-7c00-9000-000000000001",
     );
 

@@ -16,6 +16,7 @@ import type {
   ScriptStep,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 
 const SPACES = /\s+/gu;
@@ -109,7 +110,10 @@ export interface StepCheck {
 
 @Injectable()
 export class FlowResolutionDomainService {
-  public constructor(private readonly ids: StepIdDomainService) {}
+  public constructor(
+    private readonly ids: StepIdDomainService,
+    private readonly references: FlowReferenceDomainService,
+  ) {}
 
   public offered(byPlace: readonly (readonly Flow[])[]): Flow[] {
     const byName = new Map<string, Flow>();
@@ -243,12 +247,23 @@ export class FlowResolutionDomainService {
           : problem;
       }
     }
-    const clash = this.ids.clash(
-      definition.steps.map((step) => this.ids.sourceOf(step)),
-    );
-    return clash === null
+    const sources = definition.steps.map((step) => this.ids.sourceOf(step));
+    const clash = this.ids.clash(sources);
+    if (clash !== null) {
+      return FlowProblemVO.ofStep(this.ids.clashReason(clash), clash.step);
+    }
+    const ids = this.ids.idsOf(sources);
+    const wrong = this.references.problem({
+      inputs: definition.inputs,
+      steps: definition.steps.map((step, index) => ({
+        id: ids[index] ?? "",
+        args: step.kind === "skill" ? step.args : null,
+        outputs: step.kind === "unknown" ? null : step.outputs,
+      })),
+    });
+    return wrong === null
       ? null
-      : FlowProblemVO.ofStep(this.ids.clashReason(clash), clash.step);
+      : FlowProblemVO.ofStep(wrong.reason, wrong.step);
   }
 
   private scriptProblem(

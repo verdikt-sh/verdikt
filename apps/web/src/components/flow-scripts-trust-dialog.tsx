@@ -24,7 +24,10 @@ const PLACES = {
   Record<StartQuestion["reason"], string>
 >;
 
-function titleOf({ missing, questions }: StartCheck): string {
+function titleOf({ refused, missing, questions }: StartCheck): string {
+  if (refused !== null) {
+    return MESSAGES["FLOW_START.REFUSED"].text;
+  }
   if (missing.length > 0) {
     return missing.length === 1
       ? "This flow requires a command Verdikt cannot find"
@@ -33,6 +36,15 @@ function titleOf({ missing, questions }: StartCheck): string {
   return questions.length === 1
     ? "Run the script of this flow?"
     : `Run the ${formatCount(questions.length)} scripts of this flow?`;
+}
+
+function descriptionOf({ refused, missing }: StartCheck): string {
+  if (refused !== null) {
+    return MESSAGES["FLOW_START.REFUSED"].detail;
+  }
+  return missing.length > 0
+    ? MESSAGES["FLOW_START.MISSING"].detail
+    : MESSAGES["FLOW_START.QUESTION"].text;
 }
 
 function QuestionCard({ question }: { question: StartQuestion }) {
@@ -57,20 +69,18 @@ export function FlowScriptsTrustDialog({
   onTrust,
   onCancel,
 }: FlowScriptsTrustDialogProps) {
-  const blocked = check.missing.length > 0;
+  const blocked = check.refused !== null || check.missing.length > 0;
   return (
     <ScriptQuestionDialog
       title={titleOf(check)}
-      description={
-        blocked
-          ? MESSAGES["FLOW_START.MISSING"].detail
-          : MESSAGES["FLOW_START.QUESTION"].text
-      }
+      description={descriptionOf(check)}
       safe={{ label: "Cancel", onClick: onCancel }}
       trust={blocked ? null : { label: "Trust and start", onClick: onTrust }}
     >
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-5">
-        {blocked ? (
+        {check.refused !== null ? (
+          <p className="font-mono text-command">{check.refused}</p>
+        ) : blocked ? (
           <ul aria-label="Missing commands" className="flex flex-col gap-1">
             {check.missing.map((command) => (
               <li key={command} className="font-mono text-command">

@@ -12,6 +12,7 @@ import {
 import { DeclineScriptCommandHandler } from "@repo/core/modules/script/commands/decline-script/decline-script.command-handler";
 import { RevokeTrustCommandHandler } from "@repo/core/modules/script/commands/revoke-trust/revoke-trust.command-handler";
 import { RunScriptCommandHandler } from "@repo/core/modules/script/commands/run-script/run-script.command-handler";
+import { SuggestFlowInputCommandHandler } from "@repo/core/modules/script/commands/suggest-flow-input/suggest-flow-input.command-handler";
 import { TrustScriptCommandHandler } from "@repo/core/modules/script/commands/trust-script/trust-script.command-handler";
 import { ScriptRunRepository } from "@repo/core/modules/script/database/script-run/script-run.repository";
 import { SCRIPT_RUN_REPOSITORY } from "@repo/core/modules/script/database/script-run/script-run.repository.port";
@@ -21,11 +22,13 @@ import { STEP_SCRIPT_RUN_REPOSITORY } from "@repo/core/modules/script/database/s
 import { CommandNotFoundDomainService } from "@repo/core/modules/script/domain/services/command-not-found/command-not-found.domain-service";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
 import { ScriptLogDomainService } from "@repo/core/modules/script/domain/services/script-log/script-log.domain-service";
+import { SuggestionListDomainService } from "@repo/core/modules/script/domain/services/suggestion-list/suggestion-list.domain-service";
 import { WorktreeEnvironmentDomainService } from "@repo/core/modules/script/domain/services/worktree-environment/worktree-environment.domain-service";
 import { GetScriptRunQueryHandler } from "@repo/core/modules/script/queries/get-script-run/get-script-run.query-handler";
 import { GetStepScriptRunQueryHandler } from "@repo/core/modules/script/queries/get-step-script-run/get-step-script-run.query-handler";
 import { ListTrustedReposQueryHandler } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.query-handler";
 import { ScriptService } from "@repo/core/modules/script/script.service";
+import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
 import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
 import { ScriptRunnerService } from "@repo/core/modules/script/services/script-runner/script-runner.service";
 import { ScriptRunningService } from "@repo/core/modules/script/services/script-running/script-running.service";
@@ -36,6 +39,7 @@ import { ScriptWatchService } from "@repo/core/modules/script/services/script-wa
 import { StartupTurnOffService } from "@repo/core/modules/script/services/startup-turn-off/startup-turn-off.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
+import { SuggestRunService } from "@repo/core/modules/script/services/suggest-run/suggest-run.service";
 import {
   DEFAULT_TEARDOWN_TIMINGS,
   TEARDOWN_TIMINGS,
@@ -91,6 +95,10 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     StepScriptViewService,
     StepScriptService,
     GetStepScriptRunQueryHandler,
+    SuggestionListDomainService,
+    FrozenScriptGateService,
+    SuggestRunService,
+    SuggestFlowInputCommandHandler,
   ],
   exports: [ScriptService],
 })

@@ -157,6 +157,8 @@ describe("FlowScriptStepService, through FlowService", () => {
       },
       timeoutMs: 90_000,
       argument: "add a button",
+      inputs: [],
+      declared: null,
       steps: { implement: { outputs: {} } },
     });
     await expect(runOf()).resolves.toMatchObject({

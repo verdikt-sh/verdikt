@@ -1,5 +1,8 @@
 import type { OutputsByStep } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
-import type { FrozenScript } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  FrozenScript,
+  InputValue,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 
 export class FlowScriptStepStartedEvent {
   public constructor(
@@ -11,6 +14,8 @@ export class FlowScriptStepStartedEvent {
       script: FrozenScript;
       timeoutMs: number;
       argument: string;
+      inputs: InputValue[];
+      declared: string[] | null;
       steps: OutputsByStep;
     },
   ) {}

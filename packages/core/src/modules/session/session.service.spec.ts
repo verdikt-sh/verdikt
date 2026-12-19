@@ -862,6 +862,7 @@ describe("SessionService", () => {
 
     it("gives a script the command, the receiver and a token of its own, which records its outputs", async () => {
       const channel = await sessions.commandChannel({
+        declared: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -882,6 +883,7 @@ describe("SessionService", () => {
 
     async function opened(): Promise<(text: string) => unknown> {
       const channel = await sessions.commandChannel({
+        declared: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -926,16 +928,16 @@ describe("SessionService", () => {
       expect(outputs).toHaveLength(1);
     });
 
-    it("takes a value of 16 KiB and refuses a larger one", async () => {
+    it("takes a value of 64 KiB and refuses a larger one", async () => {
       const posted = await opened();
 
-      expect(posted(`big=${"é".repeat(8192)}`)).toEqual({
+      expect(posted(`big=${"é".repeat(32_768)}`)).toEqual({
         accepted: true,
         refusal: null,
       });
-      expect(posted(`big=${"é".repeat(8192)}x`)).toEqual({
+      expect(posted(`big=${"é".repeat(32_768)}x`)).toEqual({
         accepted: false,
-        refusal: "An output value holds 16 KiB at most.",
+        refusal: "An output value holds 64 KiB at most.",
         reason: "too-large",
       });
       expect(outputs).toHaveLength(1);
@@ -958,6 +960,109 @@ describe("SessionService", () => {
       expect(outputs.at(-1)).toEqual({ key: "key_0", value: "last" });
     });
 
+    it("refuses a key its step does not declare, naming the ones it does", async () => {
+      const channel = await sessions.commandChannel({
+        declared: ["pr_url", "summary"],
+        onOutput: (output) => {
+          outputs.push(output);
+        },
+      });
+      const token = channel.env.VERDIKT_HOOK_TOKEN ?? "";
+
+      expect(receiver.deliverOutput({ token, text: "branch=main" })).toEqual({
+        accepted: false,
+        refusal:
+          'This step declares no output "branch": it declares pr_url, summary.',
+        reason: "undeclared",
+      });
+      expect(receiver.deliverOutput({ token, text: "pr_url=x" })).toEqual({
+        accepted: true,
+        refusal: null,
+      });
+      expect(outputs).toEqual([{ key: "pr_url", value: "x" }]);
+    });
+
+    it("records the outputs of a step's session where the flow keeps them, refusing a session that runs no step", async () => {
+      const recorded: { sessionId: string; output: StepOutput }[] = [];
+      sessions.answerHooksWith({
+        outputs: {
+          keysOf: (sessionId) =>
+            Promise.resolve(
+              sessionId === SECOND
+                ? {
+                    declared: ["pr_url"],
+                    recorded: recorded.map(({ output }) => output.key),
+                  }
+                : null,
+            ),
+          record: (sessionId, output) => {
+            recorded.push({ sessionId, output });
+            return Promise.resolve();
+          },
+        },
+      });
+      const tokens = new Map<string, string>();
+      const started = (sessionId: string): Promise<unknown> =>
+        sessions.start({ sessionId }, (start) => {
+          tokens.set(sessionId, start.env.VERDIKT_HOOK_TOKEN ?? "");
+          return Promise.resolve(null);
+        });
+      await sessions.create(newSession());
+      await started(FIRST);
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          index: 1,
+          prompt: "/implement add a button",
+          model: "sonnet",
+          effort: "max",
+          instruction: "End with the marker.",
+        },
+      });
+      await started(SECOND);
+
+      await expect(
+        receiver.deliverSessionOutput({
+          token: tokens.get(SECOND) ?? "",
+          text: "pr_url=https://example.test/pr/1",
+        }),
+      ).resolves.toEqual({ accepted: true, refusal: null });
+      await expect(
+        receiver.deliverSessionOutput({
+          token: tokens.get(SECOND) ?? "",
+          text: "branch=main",
+        }),
+      ).resolves.toEqual({
+        accepted: false,
+        refusal: 'This step declares no output "branch": it declares pr_url.',
+        reason: "undeclared",
+      });
+      expect(recorded).toEqual([
+        {
+          sessionId: SECOND,
+          output: { key: "pr_url", value: "https://example.test/pr/1" },
+        },
+      ]);
+    });
+
+    it("refuses the output of a session that runs no step of a flow", async () => {
+      let token = "";
+      await sessions.create(newSession());
+      await sessions.start({ sessionId: FIRST }, (start) => {
+        token = start.env.VERDIKT_HOOK_TOKEN ?? "";
+        return Promise.resolve(null);
+      });
+
+      await expect(
+        receiver.deliverSessionOutput({ token, text: "pr_url=x" }),
+      ).resolves.toEqual({
+        accepted: false,
+        refusal:
+          "Only a step of a flow records outputs: this session runs none.",
+        reason: "undeclared",
+      });
+    });
+
     it("counts the keys of each channel on its own", async () => {
       const first = await opened();
       const second = await opened();
@@ -971,6 +1076,7 @@ describe("SessionService", () => {
 
     it("revokes its token once closed", async () => {
       const channel = await sessions.commandChannel({
+        declared: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -990,6 +1096,7 @@ describe("SessionService", () => {
       receiver.listen = () => Promise.reject(new Error("no port left"));
 
       const channel = await sessions.commandChannel({
+        declared: null,
         onOutput: () => undefined,
       });
 

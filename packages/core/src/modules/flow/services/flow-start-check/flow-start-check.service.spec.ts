@@ -6,6 +6,7 @@ import {
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import {
   FlowCommandsMissingException,
+  FlowInputsRefusedException,
   FlowScriptsNotTrustedException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import {
@@ -40,6 +41,13 @@ const CHECKED_FIRST = `requires: [jq]
 steps:
   - run: ./scripts/check.sh
   - skill: implement
+`;
+
+const ASKING = `inputs:
+  issue: { type: [url, text], required: true }
+steps:
+  - skill: implement
+    args: \${{ inputs.issue }}
 `;
 
 const CHOICES: FlowChoices = {
@@ -96,6 +104,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     shell.runnables.add("/fake/bin/jq");
 
     await expect(prepared("/checked add a button")).resolves.toEqual({
+      refused: null,
       missing: [],
       questions: [
         {
@@ -127,6 +136,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     });
 
     await expect(prepared("/mine")).resolves.toEqual({
+      refused: null,
       missing: [],
       questions: [],
     });
@@ -175,6 +185,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       }),
     ).resolves.toBe(1);
     await expect(prepared("/checked")).resolves.toEqual({
+      refused: null,
       missing: [],
       questions: [],
     });
@@ -279,6 +290,30 @@ describe("FlowStartCheckService, through FlowService", () => {
         session: firstSessionOf(TASK_ID),
       }),
     ).rejects.toThrow(FlowCommandsMissingException);
+    await expect(runsAndTasks()).resolves.toEqual({ runs: [], tasks: [] });
+  });
+
+  it("refuses the start of a flow whose required input has no value, naming it, and creates nothing", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "asking", text: ASKING },
+    ]);
+
+    await expect(prepared("/asking")).resolves.toEqual({
+      refused: "/asking needs its issue: type it after /asking.",
+      missing: [],
+      questions: [],
+    });
+    await expect(prepared("/asking NW-482")).resolves.toMatchObject({
+      refused: null,
+    });
+    await expect(
+      createFlowTask(bed, {
+        orgId: null,
+        id: TASK_ID,
+        prompt: "/asking",
+        session: firstSessionOf(TASK_ID),
+      }),
+    ).rejects.toThrow(FlowInputsRefusedException);
     await expect(runsAndTasks()).resolves.toEqual({ runs: [], tasks: [] });
   });
 

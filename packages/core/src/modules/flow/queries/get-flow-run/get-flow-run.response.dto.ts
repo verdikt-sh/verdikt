@@ -29,6 +29,7 @@ export interface FlowRunResponseDto {
   flowName: string;
   steps: FlowRunStepResponseDto[];
   stepIndex: number;
+  missing: string[];
   done: boolean;
   next: StepTargetResponseDto | null;
 }

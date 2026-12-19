@@ -54,6 +54,51 @@ export const FLOW_EVENT_TYPES = [
 
 export type FlowEventType = (typeof FLOW_EVENT_TYPES)[number];
 
+export const INPUT_TYPES = [
+  "prompt",
+  "text",
+  "number",
+  "choice",
+  "path",
+  "member",
+  "model",
+  "date",
+  "url",
+  "list",
+  "switch",
+  "file",
+  "branch",
+] as const;
+
+export type InputType = (typeof INPUT_TYPES)[number];
+
+export interface FlowInput {
+  name: string;
+  types: InputType[];
+  required: boolean;
+  default: string | null;
+  label: string | null;
+  description: string | null;
+  options: string[];
+  many: boolean;
+  min: number | null;
+  max: number | null;
+  suggest: string | null;
+  strict: boolean;
+  secret: boolean;
+}
+
+export const OUTPUT_TYPES = ["url", "text", "file", "summary"] as const;
+
+export type OutputType = (typeof OUTPUT_TYPES)[number];
+
+export interface OutputDeclaration {
+  key: string;
+  type: OutputType;
+  required: boolean;
+  secret: boolean;
+}
+
 export interface SkillStep {
   kind: "skill";
   id: string | null;
@@ -62,6 +107,7 @@ export interface SkillStep {
   transition: Transition;
   model: string | null;
   effort: SessionEffort | null;
+  outputs: OutputDeclaration[] | null;
 }
 
 export interface ScriptStep {
@@ -70,6 +116,7 @@ export interface ScriptStep {
   path: string;
   timeoutMs: number;
   place: ProblemPlace | null;
+  outputs: OutputDeclaration[] | null;
 }
 
 export interface UnknownStep {
@@ -89,6 +136,7 @@ export interface FlowDefaults {
 
 export interface FlowDefinition extends FlowDefaults {
   description: string | null;
+  inputs: FlowInput[];
   requires: string[];
   steps: Step[];
 }
@@ -154,6 +202,7 @@ export interface SnapshotSkillStep {
   transition: Transition;
   model: string;
   effort: SessionEffort;
+  outputs: OutputDeclaration[] | null;
 }
 
 export interface FrozenScript {
@@ -170,6 +219,7 @@ export interface SnapshotScriptStep {
   script: FrozenScript;
   timeoutMs: number;
   transition: "goes-on";
+  outputs: OutputDeclaration[] | null;
 }
 
 export type SnapshotStep = SnapshotSkillStep | SnapshotScriptStep;
@@ -179,9 +229,17 @@ export interface FlowSnapshotLaunch {
   fastMode: boolean;
 }
 
+export interface InputValue {
+  name: string;
+  value: string;
+  type: InputType;
+  secret: boolean;
+}
+
 export interface FlowSnapshot {
   name: string;
   argument: string;
+  inputs: InputValue[];
   steps: SnapshotStep[];
   launch: FlowSnapshotLaunch | null;
 }
@@ -220,6 +278,7 @@ export interface FlowLaunch {
   permissionMode: SessionPermissionMode;
   requires: string[];
   first: StepStart | null;
+  refused: string | null;
 }
 
 export type StepTarget =

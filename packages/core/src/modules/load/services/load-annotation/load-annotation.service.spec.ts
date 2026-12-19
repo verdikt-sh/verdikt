@@ -134,6 +134,7 @@ describe("LoadAnnotationService", () => {
         },
       ],
       stepIndex: 1,
+      missing: [],
       done: false,
       next: null,
     });
@@ -151,6 +152,7 @@ describe("LoadAnnotationService", () => {
         },
       ],
       stepIndex: 0,
+      missing: [],
       done: false,
       next: null,
     });
@@ -181,6 +183,7 @@ describe("LoadAnnotationService", () => {
         },
       ],
       stepIndex: 0,
+      missing: [],
       done: false,
       next: null,
     });
@@ -216,6 +219,7 @@ describe("LoadAnnotationService", () => {
         },
       ],
       stepIndex: 0,
+      missing: [],
       done: false,
       next: { kind: "session", sessionId: "session-b" },
     });
@@ -240,6 +244,7 @@ describe("LoadAnnotationService", () => {
         },
       ],
       stepIndex: 1,
+      missing: [],
       done: false,
       next: null,
     });
@@ -280,6 +285,7 @@ describe("LoadAnnotationService", () => {
         },
       ],
       stepIndex: 0,
+      missing: [],
       done: false,
       next: null,
     });

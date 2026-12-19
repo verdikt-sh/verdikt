@@ -4,6 +4,8 @@ import {
   RUN_STATUSES,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
 import { flowRunCopiedFromChain } from "@repo/core/test-utils/flow-run-migration-testing";
@@ -58,6 +60,7 @@ const SAVED_BEFORE_ARGS = JSON.stringify({
   value: {
     name: "ship",
     argument: "add a button",
+    inputs: [],
     steps: [
       { ...stepV1("research"), transition: "goes-on", model: "haiku" },
       stepV1("implement"),
@@ -70,6 +73,7 @@ const SAVED_BEFORE_SCRIPTS = JSON.stringify({
   value: {
     name: "ship",
     argument: "add a button",
+    inputs: [],
     steps: [{ ...stepV1("implement"), args: null, kind: "skill", id: "build" }],
   },
 });
@@ -79,6 +83,7 @@ const SAVED_BEFORE_IDS = JSON.stringify({
   value: {
     name: "ship",
     argument: "add a button",
+    inputs: [],
     steps: [
       { ...stepV1("implement"), args: "scope $ARGUMENTS" },
       { ...stepV1("implement-2"), args: null },
@@ -107,10 +112,11 @@ describe("FlowRunMapper", () => {
       ["implement", null],
     ]);
     expect(
-      new FlowExpansionDomainService(new StepIdDomainService()).stepStart(
-        run.snapshot,
-        1,
-      ).prompt,
+      new FlowExpansionDomainService(
+        new StepIdDomainService(),
+        new FlowInputDomainService(),
+        new FlowReferenceDomainService(),
+      ).stepStart(run.snapshot, 1).prompt,
     ).toBe("/implement add a button");
   });
 
@@ -175,6 +181,7 @@ describe("FlowRunMapper", () => {
         args: null,
         kind: "skill",
         id: "build",
+        outputs: null,
       },
     ]);
   });
@@ -183,6 +190,13 @@ describe("FlowRunMapper", () => {
     expect(
       mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS)).snapshot.launch,
     ).toBeNull();
+  });
+
+  it("reads a run saved before flows had inputs with no input, and its steps with no output declared", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
+
+    expect(snapshot.inputs).toEqual([]);
+    expect(snapshot.steps.map((step) => step.outputs)).toEqual([null]);
   });
 
   it("keeps a frozen script and a step without a session through a save and a read", () => {
@@ -197,6 +211,7 @@ describe("FlowRunMapper", () => {
       snapshot: {
         name: "ship",
         argument: "add a button",
+        inputs: [],
         steps: [
           ...(skill === undefined ? [] : [skill]),
           {
@@ -211,6 +226,7 @@ describe("FlowRunMapper", () => {
             },
             timeoutMs: 90_000,
             transition: "goes-on",
+            outputs: null,
           },
         ],
         launch: { permissionMode: "accept-edits", fastMode: true },

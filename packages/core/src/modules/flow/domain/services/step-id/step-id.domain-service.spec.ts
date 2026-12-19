@@ -14,6 +14,7 @@ function script(path: string) {
     path,
     timeoutMs: 1000,
     place: null,
+    outputs: null,
   };
 }
 

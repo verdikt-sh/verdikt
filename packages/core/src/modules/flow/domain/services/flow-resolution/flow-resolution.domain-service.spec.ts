@@ -6,6 +6,7 @@ import type {
   ScriptPresence,
   ScriptStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { describe, expect, it } from "vitest";
@@ -18,6 +19,7 @@ function definition(...skills: string[]): FlowDefinition {
     model: null,
     effort: null,
     permissions: null,
+    inputs: [],
     requires: [],
     steps: skills.map((skill) => ({
       kind: "skill",
@@ -27,6 +29,7 @@ function definition(...skills: string[]): FlowDefinition {
       transition: "waits",
       model: null,
       effort: null,
+      outputs: null,
     })),
   };
 }
@@ -43,7 +46,10 @@ function stepReason(text: string, step: number): FlowProblem {
   return { reason: text, cause: null, place: null, step, files: null };
 }
 
-const resolution = new FlowResolutionDomainService(new StepIdDomainService());
+const resolution = new FlowResolutionDomainService(
+  new StepIdDomainService(),
+  new FlowReferenceDomainService(),
+);
 
 const NO_SCRIPTS: ReadonlyMap<string, ScriptPresence> = new Map();
 
@@ -85,6 +91,7 @@ function script(path: string, line: number): ScriptStep {
     path,
     timeoutMs: 600_000,
     place: runLine(line),
+    outputs: null,
   };
 }
 
@@ -127,6 +134,41 @@ function atBase(
       draft,
       launchable: problem === null,
     }));
+}
+
+function withArgs(argsOf: (string | null)[]): FlowDefinition {
+  const flow = definition(...argsOf.map((_, index) => `s${String(index)}`));
+  return {
+    ...flow,
+    inputs: [
+      {
+        name: "issue",
+        types: ["url", "text"],
+        required: true,
+        default: null,
+        label: null,
+        description: null,
+        options: [],
+        many: false,
+        min: null,
+        max: null,
+        suggest: null,
+        strict: false,
+        secret: false,
+      },
+    ],
+    steps: flow.steps.map((step, index) =>
+      step.kind === "skill"
+        ? {
+            ...step,
+            args: argsOf[index] ?? null,
+            outputs: [
+              { key: "pr_url", type: "url", required: true, secret: false },
+            ],
+          }
+        : step,
+    ),
+  };
 }
 
 describe("FlowResolutionDomainService", () => {
@@ -269,6 +311,57 @@ describe("FlowResolutionDomainService", () => {
     expect(flow?.problem).toEqual(
       stepReason('Step 3 has the id "check" of step 1.', 2),
     );
+  });
+
+  it("makes a flow whose args read an unknown input, an unknown or later step, or an undeclared output not launchable, naming the step", () => {
+    const flows = project(
+      [
+        file(
+          "fine",
+          withArgs([
+            "${{ inputs.issue }} as ${{ inputs.issue.type }}",
+            "review ${{ steps.s0.outputs.pr_url }}",
+          ]),
+        ),
+        file("input", withArgs(["${{ inputs.goal }}"])),
+        file("unknown", withArgs([null, "${{ steps.ship.outputs.pr_url }}"])),
+        file("later", withArgs(["${{ steps.s1.outputs.pr_url }}", null])),
+        file("itself", withArgs(["${{ steps.s0.outputs.pr_url }}"])),
+        file("output", withArgs([null, "${{ steps.s0.outputs.url }}"])),
+        file("form", withArgs(["${{ env.HOME }}"])),
+      ],
+      ["s0", "s1"],
+    );
+
+    expect(
+      Object.fromEntries(flows.map(({ ref, problem }) => [ref.name, problem])),
+    ).toEqual({
+      fine: null,
+      input: stepReason(
+        'Step 1 reads ${{ inputs.goal }}, but the flow has no input "goal".',
+        0,
+      ),
+      unknown: stepReason(
+        'Step 2 reads ${{ steps.ship.outputs.pr_url }}, but the flow has no step "ship".',
+        1,
+      ),
+      later: stepReason(
+        'Step 1 reads ${{ steps.s1.outputs.pr_url }}, but step "s1" runs after this one.',
+        0,
+      ),
+      itself: stepReason(
+        'Step 1 reads ${{ steps.s0.outputs.pr_url }}, but step "s0" runs as this one.',
+        0,
+      ),
+      output: stepReason(
+        'Step 2 reads ${{ steps.s0.outputs.url }}, but step "s0" declares no output "url".',
+        1,
+      ),
+      form: stepReason(
+        "Step 1 reads ${{ env.HOME }}, which is not ${{ inputs.<name> }} nor ${{ steps.<id>.outputs.<key> }}.",
+        0,
+      ),
+    });
   });
 
   it("makes a flow with no step, or a file that could not be read, not launchable", () => {
