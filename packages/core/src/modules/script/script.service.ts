@@ -57,6 +57,7 @@ import {
 import { TaskOffException } from "@repo/core/modules/task/domain/task/task.exceptions";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
+import { CheckoutReadyEvent } from "@repo/core/modules/worktree/domain/worktree/checkout-ready.event";
 import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
 import {
   type WorktreePlace,
@@ -99,9 +100,11 @@ interface ScriptPlace {
   file: ScriptFile;
 }
 
-@EventsHandler(WorktreeReadyEvent)
+@EventsHandler(WorktreeReadyEvent, CheckoutReadyEvent)
 @Injectable()
-export class ScriptService implements IEventHandler<WorktreeReadyEvent> {
+export class ScriptService implements IEventHandler<
+  WorktreeReadyEvent | CheckoutReadyEvent
+> {
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -128,7 +131,9 @@ export class ScriptService implements IEventHandler<WorktreeReadyEvent> {
     this.logger = logging.child({ context: "script" });
   }
 
-  public async handle(event: WorktreeReadyEvent): Promise<void> {
+  public async handle(
+    event: WorktreeReadyEvent | CheckoutReadyEvent,
+  ): Promise<void> {
     try {
       await this.start({ taskId: event.taskId, script: "launch" });
     } catch (error) {

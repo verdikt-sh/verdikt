@@ -35,6 +35,7 @@ import {
   type TaskFolderName,
   WorktreePathDomainService,
 } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
+import { CheckoutReadyEvent } from "@repo/core/modules/worktree/domain/worktree/checkout-ready.event";
 import { WorktreeFailedEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-failed.event";
 import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
 import type {
@@ -255,7 +256,9 @@ export class WorktreeService implements OnApplicationBootstrap {
   }
 
   public async onCheckout(input: CheckoutTaskInput): Promise<WorktreeView> {
-    return this.views.viewOf(await this.creation.onCheckout(input));
+    const view = this.views.viewOf(await this.creation.onCheckout(input));
+    this.events.publish(new CheckoutReadyEvent(input.taskId));
+    return view;
   }
 
   private published(input: CreateWorktreeInput, view: WorktreeView): void {
