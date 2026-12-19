@@ -1,5 +1,9 @@
 import { closestWord } from "@repo/core/libs/spelling/closest-word";
 import {
+  foreachPicked,
+  foreachSchema,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-foreach.schema";
+import {
   routeOf,
   routeSchema,
   versionProblem,
@@ -69,6 +73,7 @@ const skillStepSchema = z.strictObject({
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
   session: z.enum(STEP_SESSIONS).default("new"),
   outputs: outputsSchema,
+  ...foreachSchema,
   ...routeSchema,
 });
 
@@ -89,6 +94,7 @@ const runStepSchema = z.strictObject({
     .default(null),
   outputs: outputsSchema,
   secrets: secretsSchema,
+  ...foreachSchema,
   ...routeSchema,
 });
 
@@ -153,7 +159,8 @@ function scriptStepOf(
     addIssueOf(context, parsed.error.issues[0]);
     return z.NEVER;
   }
-  const { id, run, timeout, outputs, secrets, ...keys } = parsed.data;
+  const { id, run, timeout, outputs, secrets, foreach, ...keys } =
+    foreachPicked(parsed.data, context);
   const { path, problem } = scriptPaths.normalised(run);
   const timeoutMs =
     timeout === null
@@ -178,6 +185,7 @@ function scriptStepOf(
     outputs,
     route: route === null ? null : { ...route, place: null },
     secrets,
+    foreach,
   };
 }
 
@@ -212,7 +220,13 @@ const stepSchema = z
       addIssueOf(context, parsed.error.issues[0]);
       return z.NEVER;
     }
-    const { answer, next, max, on_fail: onFail, ...step } = parsed.data;
+    const {
+      answer,
+      next,
+      max,
+      on_fail: onFail,
+      ...step
+    } = foreachPicked(parsed.data, context);
     const route = routeOf({ answer, next, max, on_fail: onFail }, context);
     return {
       kind: "skill",

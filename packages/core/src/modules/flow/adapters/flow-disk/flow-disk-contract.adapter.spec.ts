@@ -162,6 +162,7 @@ describe.each([
           steps: [
             {
               kind: "skill",
+              foreach: null,
               id: null,
               skill: "research",
               args: null,
@@ -175,6 +176,7 @@ describe.each([
             },
             {
               kind: "skill",
+              foreach: null,
               id: null,
               skill: "implement",
               args: null,
@@ -658,6 +660,7 @@ describe.each([
     expect(steps.slice(1)).toEqual([
       {
         kind: "script",
+        foreach: null,
         id: "gate",
         path: "scripts/check.sh",
         timeoutMs: 90_000,
@@ -668,6 +671,7 @@ describe.each([
       },
       {
         kind: "script",
+        foreach: null,
         id: null,
         path: "scripts/lint.sh",
         timeoutMs: 600_000,
@@ -718,6 +722,7 @@ describe.each([
     expect(notify?.definition?.steps[1]).toEqual(
       expect.objectContaining({
         kind: "script",
+        foreach: null,
         secrets: ["SLACK_BOT_TOKEN", "SLACK_APP_TOKEN"],
       }),
     );
@@ -745,6 +750,73 @@ describe.each([
           "twice",
           "The flow is not valid at steps.1.secrets: a step names each secret once.",
           4,
+        ],
+      ]),
+    );
+  });
+
+  it("reads the foreach: list of a skill or run: step, one item at a time, and refuses max_parallel: other than 1 or without foreach:", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "upgrade",
+        text: afterPlan([
+          "  - skill: upgrade",
+          "    foreach: ${{ steps.plan.outputs.packages }}",
+          "    args: ${{ item }}",
+          "    max_parallel: 1",
+          "  - run: ./bump.sh",
+          "    foreach: ${{ inputs.packages }}",
+        ]),
+      },
+      {
+        name: "parallel",
+        text: afterPlan([
+          "  - skill: upgrade",
+          "    foreach: ${{ inputs.packages }}",
+          "    max_parallel: 3",
+        ]),
+      },
+      {
+        name: "alone",
+        text: afterPlan(["  - run: ./bump.sh", "    max_parallel: 1"]),
+      },
+      {
+        name: "empty",
+        text: afterPlan(["  - skill: upgrade", '    foreach: " "']),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+    const upgrade = files.find(({ name }) => name === "upgrade");
+
+    expect(upgrade?.problem).toBeNull();
+    expect(
+      upgrade?.definition?.steps.map((step) =>
+        step.kind === "unknown" ? null : step.foreach,
+      ),
+    ).toEqual([
+      null,
+      "${{ steps.plan.outputs.packages }}",
+      "${{ inputs.packages }}",
+    ]);
+    expect(
+      files
+        .filter(({ name }) => name !== "upgrade")
+        .map(({ name, problem }) => [name, problem?.reason]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "parallel",
+          "The flow is not valid at steps.1.max_parallel: max_parallel: is 1: the items of a foreach: step run one after the other.",
+        ],
+        [
+          "alone",
+          "The flow is not valid at steps.1.max_parallel: max_parallel: goes with a foreach: list.",
+        ],
+        [
+          "empty",
+          "The flow is not valid at steps.1.foreach: a foreach: list is not empty.",
         ],
       ]),
     );

@@ -17,6 +17,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
     inputs: [],
     steps: transitions.map((transition, index) => ({
       kind: "skill",
+      foreach: null,
       id: `step-${String(index)}`,
       skill: "implement",
       args: null,
@@ -45,6 +46,7 @@ function launched(...transitions: Transition[]): FlowRunAggregate {
 
 const SCRIPT: SnapshotStep = {
   kind: "script",
+  foreach: null,
   id: "check",
   script: {
     level: "project",
@@ -162,8 +164,8 @@ describe("FlowRunAggregate", () => {
         payload: { stepId: "step-1", round: 0, sessionId: "session-1" },
       },
     ]);
-    expect(run.stepOf("session-1")?.seq).toBe(1);
-    expect(run.stepOf("session-0")?.seq).toBe(0);
+    expect(run.runs().stepOf("session-1")?.seq).toBe(1);
+    expect(run.runs().stepOf("session-0")?.seq).toBe(0);
     const ids = run.pendingEvents.map(({ id }) => id);
     expect(ids).toEqual(ids.toSorted());
   });
@@ -498,11 +500,11 @@ describe("FlowRunAggregate", () => {
     expect(run.stepAt(1)?.outputs).toEqual({
       pr_url: "https://example.test/pr/1",
     });
-    expect(run.outputsBefore(2)).toEqual({
+    expect(run.runs().outputsBefore(2)).toEqual({
       "step-0": { outputs: {} },
       check: { outputs: { pr_url: "https://example.test/pr/1" } },
     });
-    expect(run.outputsBefore(1)).toEqual({ "step-0": { outputs: {} } });
+    expect(run.runs().outputsBefore(1)).toEqual({ "step-0": { outputs: {} } });
   });
 
   it("keeps the outputs of a script step that failed", () => {

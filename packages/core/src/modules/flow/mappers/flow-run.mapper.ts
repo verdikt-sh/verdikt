@@ -8,10 +8,7 @@ import type {
   FlowEventVO,
 } from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
-import {
-  type StepOutputs,
-  StepRunEntity,
-} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import {
   FLOW_LEVELS,
   type FlowRef,
@@ -26,6 +23,10 @@ import {
   TRANSITIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import {
+  STEP_INPUT_JSON,
+  STEP_OUTPUTS_JSON,
+} from "@repo/core/modules/flow/mappers/flow-run-step.mapper";
 import {
   SESSION_EFFORTS,
   SESSION_PERMISSION_MODES,
@@ -71,10 +72,6 @@ const FLOW_EVENT_PAYLOAD_JSON = versionedJson<FlowEventPayload>(
   ]),
 );
 
-const STEP_OUTPUTS_JSON = versionedJson<StepOutputs>(
-  z.record(z.string(), z.string()),
-);
-
 const snapshotStepV1Schema = z.object({
   skill: z.string(),
   transition: z.enum(TRANSITIONS),
@@ -105,28 +102,34 @@ const snapshotScriptStepSchema = z.object({
   transition: z.literal("goes-on"),
 });
 
-type SkillStepBeforeSession = Omit<SnapshotSkillStep, "session">;
+type SkillStepBeforeSession = Omit<SnapshotSkillStep, "session" | "foreach">;
+
+type ScriptStepBeforeForeach = Omit<SnapshotScriptStep, "foreach">;
 
 interface SnapshotV5 extends Omit<FlowSnapshot, "inputs" | "steps"> {
   steps: (
     | Omit<SkillStepBeforeSession, "outputs" | "route">
-    | Omit<SnapshotScriptStep, "outputs" | "route" | "secrets">
+    | Omit<ScriptStepBeforeForeach, "outputs" | "route" | "secrets">
   )[];
 }
 
 interface SnapshotV6 extends Omit<FlowSnapshot, "steps"> {
   steps: (
     | Omit<SkillStepBeforeSession, "route">
-    | Omit<SnapshotScriptStep, "route" | "secrets">
+    | Omit<ScriptStepBeforeForeach, "route" | "secrets">
   )[];
 }
 
 interface SnapshotV7 extends Omit<FlowSnapshot, "steps"> {
-  steps: (SkillStepBeforeSession | Omit<SnapshotScriptStep, "secrets">)[];
+  steps: (SkillStepBeforeSession | Omit<ScriptStepBeforeForeach, "secrets">)[];
 }
 
 interface SnapshotV8 extends Omit<FlowSnapshot, "steps"> {
-  steps: (SkillStepBeforeSession | SnapshotScriptStep)[];
+  steps: (SkillStepBeforeSession | ScriptStepBeforeForeach)[];
+}
+
+interface SnapshotV9 extends Omit<FlowSnapshot, "steps"> {
+  steps: (Omit<SnapshotSkillStep, "foreach"> | ScriptStepBeforeForeach)[];
 }
 
 const outputDeclarationsSchema = z
@@ -227,7 +230,10 @@ export class FlowRunMapper implements PersistenceMapper<
         round: step.round,
         parent_seq: step.parentSeq,
         session_id: step.sessionId,
-        input_json: null,
+        input_json:
+          step.items === null && step.item === null
+            ? null
+            : STEP_INPUT_JSON.stringify({ items: step.items, item: step.item }),
         output_json:
           Object.keys(step.outputs).length === 0
             ? null
@@ -383,7 +389,7 @@ export class FlowRunMapper implements PersistenceMapper<
           ),
         }),
       )
-      .nextVersion<FlowSnapshot>(
+      .nextVersion<SnapshotV9>(
         z.object({
           name: z.string(),
           argument: z.string(),
@@ -409,6 +415,34 @@ export class FlowRunMapper implements PersistenceMapper<
           steps: snapshot.steps.map((step) =>
             step.kind === "skill" ? { ...step, session: "new" as const } : step,
           ),
+        }),
+      )
+      .nextVersion<FlowSnapshot>(
+        z.object({
+          name: z.string(),
+          argument: z.string(),
+          inputs: z.array(inputValueSchema),
+          steps: z.array(
+            z.discriminatedUnion("kind", [
+              snapshotStepV3Schema.extend({
+                outputs: outputDeclarationsSchema,
+                route: stepRouteSchema.nullable(),
+                session: z.enum(STEP_SESSIONS),
+                foreach: z.string().nullable(),
+              }),
+              snapshotScriptStepSchema.extend({
+                outputs: outputDeclarationsSchema,
+                route: stepRouteSchema.nullable(),
+                secrets: z.array(z.string()),
+                foreach: z.string().nullable(),
+              }),
+            ]),
+          ),
+          launch: snapshotLaunchSchema.nullable(),
+        }),
+        (snapshot) => ({
+          ...snapshot,
+          steps: snapshot.steps.map((step) => ({ ...step, foreach: null })),
         }),
       );
   }
@@ -442,6 +476,9 @@ export class FlowRunMapper implements PersistenceMapper<
           row.output_json === null
             ? {}
             : STEP_OUTPUTS_JSON.parse(row.output_json),
+        ...(row.input_json === null
+          ? { items: null, item: null }
+          : STEP_INPUT_JSON.parse(row.input_json)),
         startedAt: row.started_at,
         endedAt: row.ended_at,
       },

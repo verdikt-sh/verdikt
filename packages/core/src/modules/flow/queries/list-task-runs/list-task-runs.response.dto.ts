@@ -1,6 +1,12 @@
 import type { RunStatus } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StepTargetResponseDto } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.response.dto";
 
+export interface TaskRunItemResponseDto {
+  index: number;
+  count: number;
+  label: string;
+}
+
 export interface TaskRunStepResponseDto {
   seq: number;
   stepId: string;
@@ -8,6 +14,7 @@ export interface TaskRunStepResponseDto {
   looped: boolean;
   status: RunStatus;
   target: StepTargetResponseDto;
+  item: TaskRunItemResponseDto | null;
 }
 
 export interface TaskRunResponseDto {

@@ -9,6 +9,7 @@ import type {
   FlowLaunch,
   FlowSnapshot,
   FrozenScript,
+  ItemValue,
   SnapshotSkillStep,
   SnapshotStep,
   StepRoute,
@@ -48,6 +49,7 @@ export interface StepAt {
   round: number;
   outputs: OutputValues;
   masked: boolean;
+  item: ItemValue | null;
 }
 
 const OUTPUTS_INTRO =
@@ -112,8 +114,6 @@ export class FlowExpansionDomainService {
       ),
       permissionMode,
       requires: definition.requires,
-      first:
-        snapshot.steps[0]?.kind === "skill" ? this.firstStart(snapshot) : null,
       refused: binding.kind === "refused" ? binding.reason : null,
     };
   }
@@ -125,6 +125,7 @@ export class FlowExpansionDomainService {
       round: 0,
       outputs: {},
       masked: false,
+      item: null,
       sessionBefore: null,
     });
   }
@@ -150,23 +151,26 @@ export class FlowExpansionDomainService {
 
   public promptOf(
     snapshot: FlowSnapshot,
-    { index, round, outputs, masked }: StepAt,
+    { index, round, outputs, masked, item }: StepAt,
   ): string {
     const step = this.skillStep(snapshot, index);
     const { text, data } = this.references.substituted(
       this.textOf(step, snapshot.argument),
-      { inputs: snapshot.inputs, outputs, round, masked },
+      {
+        inputs: snapshot.inputs,
+        outputs,
+        round,
+        masked,
+        item: item === null ? null : { step: step.id, value: item },
+      },
     );
     const line = text === "" ? `/${step.skill}` : `/${step.skill} ${text}`;
-    const secret = ({ step: id, key }: { step: string; key: string }) =>
+    const listsSecret = this.references.listsSecret(step.id, snapshot);
+    const secret = (one: { step: string; key: string }) =>
       masked &&
-      snapshot.steps.some(
-        (one) =>
-          one.id === id &&
-          (one.outputs ?? []).some(
-            (output) => output.key === key && output.secret,
-          ),
-      );
+      (one.step === step.id
+        ? listsSecret
+        : this.references.isSecretOutput(one, snapshot.steps));
     return data.length === 0
       ? line
       : [line, "", DATA_INTRO, this.references.dataBlock(data, secret)].join(
@@ -250,6 +254,7 @@ export class FlowExpansionDomainService {
           model: step.model ?? definition.model ?? choices.model,
           effort: step.effort ?? definition.effort ?? choices.effort,
           session: step.session,
+          foreach: step.foreach,
           outputs: step.outputs,
           route: routeOf(step.route),
         };
@@ -269,6 +274,7 @@ export class FlowExpansionDomainService {
         outputs: step.outputs,
         route: routeOf(step.route),
         secrets: step.secrets,
+        foreach: step.foreach,
       };
     });
   }

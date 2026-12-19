@@ -109,7 +109,7 @@ The path starts with `./`, is relative and holds no `..`: it is read from the re
 
 The script is frozen when the flow starts: Verdikt keeps its bytes, read at the base commit for a project flow. When the run reaches the step, it reads the file again in the task's worktree; if it changed or is gone, the step does not run and shows the diff. A project or organisation script runs only once you trusted that version, as `launch` does: the question at Start asks for it, and a version still untrusted when the step comes fails the step without asking. A personal script is yours and runs at once. The script runs as you, with the network, in the task's worktree, through the interpreter its shebang names. It receives:
 
-- on stdin, one JSON object: `{"inputs": {"arguments": "<text of the flow>", "<input>": {"value", "type"}}, "steps": {"<step id>": {"outputs": {…}}}, "task": {"id", "branch", "worktree", "repo"}}`, where `inputs` holds each input that has a value and `steps` every step of the run before it;
+- on stdin, one JSON object: `{"inputs": {"arguments": "<text of the flow>", "<input>": {"value", "type"}}, "steps": {"<step id>": {"outputs": {…}}}, "task": {"id", "branch", "worktree", "repo"}}`, where `inputs` holds each input that has a value and `steps` every step of the run before it, plus `"item"` when the script plays an item of a [`foreach:` step](#one-step-for-each-item);
 - in its environment, `VERDIKT_INPUT_ARGUMENTS` (the text of the flow), `VERDIKT_FLOW_DIR` (the folder its path is read from), `VERDIKT_PORT` (the base port of the task) and `VERDIKT_STEP_RUN_ID`.
 
 ### Secrets
@@ -164,6 +164,26 @@ Exit code 0 starts the next step, unless a required output is missing. Any other
 ### The question at Start
 
 Before a flow starts, Verdikt asks once, in one dialog, about everything it would refuse later: each project or organisation script you have not trusted yet, with its content, or with its diff when a version you trusted changed, and each command of the flow's `requires:` it cannot find on the `PATH` of your login shell, and each secret its script steps name that it cannot find. **Trust and start** trusts the listed versions and starts the flow; **Cancel** keeps your prompt and starts nothing. While a command or a secret is missing, the dialog offers only Cancel: install the command, or add the secret in Settings › Secrets, then start the flow again. A personal script is never asked about.
+
+## One step for each item
+
+A skill step or a `run:` step with `foreach:` plays once for each item of a list, one item after the other:
+
+```yaml
+steps:
+  - run: scripts/list-packages.sh # records "$VERDIKT_COMMAND" output packages='["auth","billing"]'
+    id: list
+    outputs:
+      - key: packages
+
+  - skill: upgrade
+    foreach: ${{ steps.list.outputs.packages }}
+    args: "Upgrade ${{ item }}"
+```
+
+The list is read when the step starts, from a reference or from text written in the file: a JSON array, or one item per line, blank lines left out. An item may be a JSON object: `${{ item.<field> }}` reads one of its fields, and the task names the item by its `label` field, else by the item itself. In a skill step's `args`, `${{ item }}` is replaced as an output is, by `[item]` with the value in an `<output step="<id>" key="item">` block after the prompt; a script reads it on stdin, in `item`. `${{ item }}` outside a `foreach:` step, or a `foreach:` that reads `${{ item }}` or a later step, keeps the flow listed with its problem. `max_parallel:` may only say `1`: items do not run side by side yet.
+
+Each item is an item run of its own, under the step in the task's sidebar, labelled with its item, with its own session for a skill step and its own log for a script. Every item of a skill step starts from the session of the step before the `foreach:` step, as its `session:` says. Once the last item ends, the step's outputs are, for each key, a JSON list of what each item recorded, in their order (`null` for an item that recorded nothing), so the steps after it read `${{ steps.upgrade.outputs.<key> }}` as one list; an empty list plays no item and gives `[]`. An item that fails fails the step, and its `next:` answers `failed`, with the outputs of the items before it.
 
 ## How a step ends
 

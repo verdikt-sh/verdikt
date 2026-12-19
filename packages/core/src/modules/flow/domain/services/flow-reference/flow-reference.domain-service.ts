@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type {
   FlowInput,
   InputValue,
+  ItemValue,
   OutputDeclaration,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 
@@ -21,14 +22,20 @@ const OUTPUT_EXPRESSION =
 
 const ROUND_EXPRESSION = "loop.round";
 
+const ITEM_EXPRESSION = /^item(?:\.(?<field>[A-Za-z_][A-Za-z0-9_]*))?$/u;
+
+const ITEM_LABEL_FIELD = "label";
+
 export type Reference =
   | { kind: "input"; name: string; part: "value" | "type" }
   | { kind: "output"; step: string; key: string }
-  | { kind: "round" };
+  | { kind: "round" }
+  | { kind: "item"; field: string | null };
 
 export interface ReferringStep {
   id: string;
   args: string | null;
+  foreach: string | null;
   outputs: readonly OutputDeclaration[] | null;
 }
 
@@ -41,12 +48,20 @@ export type OutputValues = Readonly<
   Record<string, { outputs: Readonly<Record<string, string>> }>
 >;
 
+export interface PlayedItem {
+  step: string;
+  value: ItemValue;
+}
+
 export interface ReferenceValues {
   inputs: readonly InputValue[];
   outputs: OutputValues;
   round: number;
   masked: boolean;
+  item: PlayedItem | null;
 }
+
+export type ListValues = Omit<ReferenceValues, "masked" | "item">;
 
 export interface OutputData {
   step: string;
@@ -60,6 +75,10 @@ export interface Substituted {
 }
 
 const DATA_CLOSE = /<\/output/giu;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 @Injectable()
 export class FlowReferenceDomainService {
@@ -81,21 +100,102 @@ export class FlowReferenceDomainService {
   }): ReferenceProblem | null {
     const names = new Set(inputs.map((input) => input.name));
     for (const [index, step] of steps.entries()) {
-      for (const { written, ref } of this.referencesOf(step.args ?? "")) {
-        const reason = this.reasonOf(
-          { written, ref },
-          {
-            index,
-            names,
-            steps,
-          },
-        );
-        if (reason !== null) {
-          return { step: index, reason };
+      for (const [text, inList] of [
+        [step.foreach, true],
+        [step.args, false],
+      ] as const) {
+        for (const { written, ref } of this.referencesOf(text ?? "")) {
+          const reason = this.reasonOf(
+            { written, ref },
+            { index, names, steps, inList },
+          );
+          if (reason !== null) {
+            return { step: index, reason };
+          }
         }
       }
     }
     return null;
+  }
+
+  public listed(text: string, values: ListValues): ItemValue[] {
+    const resolved = text.replace(REFERENCE, (written, expression: string) => {
+      const ref = this.parsed(expression.trim());
+      if (ref === null || ref.kind === "item") {
+        return written;
+      }
+      if (ref.kind === "round") {
+        return String(values.round);
+      }
+      if (ref.kind === "input") {
+        const input = values.inputs.find((one) => one.name === ref.name);
+        return ref.part === "type" ? (input?.type ?? "") : (input?.value ?? "");
+      }
+      return values.outputs[ref.step]?.outputs[ref.key] ?? "";
+    });
+    return this.itemsOf(resolved);
+  }
+
+  private itemText(item: ItemValue, field: string | null): string {
+    if (field === null) {
+      return typeof item === "string" ? item : JSON.stringify(item);
+    }
+    const value = typeof item === "string" ? null : (item[field] ?? null);
+    if (value === null) {
+      return "";
+    }
+    return typeof value === "string" ? value : JSON.stringify(value);
+  }
+
+  public labelOf(item: ItemValue): string {
+    const label = this.itemText(item, ITEM_LABEL_FIELD);
+    return label === "" ? this.itemText(item, null) : label;
+  }
+
+  private readsSecret(
+    text: string,
+    {
+      inputs,
+      steps,
+    }: {
+      inputs: readonly InputValue[];
+      steps: readonly Pick<ReferringStep, "id" | "outputs">[];
+    },
+  ): boolean {
+    return this.referencesOf(text).some(({ ref }) => {
+      if (ref?.kind === "input") {
+        return inputs.some((input) => input.name === ref.name && input.secret);
+      }
+      return (
+        ref?.kind === "output" &&
+        this.isSecretOutput({ step: ref.step, key: ref.key }, steps)
+      );
+    });
+  }
+
+  public isSecretOutput(
+    { step, key }: { step: string; key: string },
+    steps: readonly Pick<ReferringStep, "id" | "outputs">[],
+  ): boolean {
+    return steps.some(
+      (one) =>
+        one.id === step &&
+        (one.outputs ?? []).some(
+          (output) => output.key === key && output.secret,
+        ),
+    );
+  }
+
+  public listsSecret(
+    stepId: string,
+    snapshot: {
+      inputs: readonly InputValue[];
+      steps: readonly Pick<ReferringStep, "id" | "outputs" | "foreach">[];
+    },
+  ): boolean {
+    const foreach =
+      snapshot.steps.find((step) => step.id === stepId)?.foreach ?? null;
+    return foreach !== null && this.readsSecret(foreach, snapshot);
   }
 
   public substituted(text: string, values: ReferenceValues): Substituted {
@@ -107,6 +207,21 @@ export class FlowReferenceDomainService {
       }
       if (ref.kind === "round") {
         return String(values.round);
+      }
+      if (ref.kind === "item") {
+        const key = ref.field === null ? "item" : `item.${ref.field}`;
+        const step = values.item?.step ?? "";
+        if (!data.some((one) => one.step === step && one.key === key)) {
+          data.push({
+            step,
+            key,
+            value:
+              values.item === null
+                ? ""
+                : this.itemText(values.item.value, ref.field),
+          });
+        }
+        return `[${key}]`;
       }
       if (ref.kind === "input") {
         const input =
@@ -142,9 +257,41 @@ export class FlowReferenceDomainService {
       .join("\n");
   }
 
+  private itemsOf(text: string): ItemValue[] {
+    const listed = this.jsonList(text);
+    if (listed !== null) {
+      return listed.map((one): ItemValue => {
+        if (typeof one === "string") {
+          return one;
+        }
+        return isRecord(one) ? one : JSON.stringify(one);
+      });
+    }
+    return text
+      .split(/\r?\n/u)
+      .map((line) => line.trim())
+      .filter((line) => line !== "");
+  }
+
+  private jsonList(text: string): unknown[] | null {
+    if (!text.trim().startsWith("[")) {
+      return null;
+    }
+    try {
+      const parsed: unknown = JSON.parse(text);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
   private parsed(expression: string): Reference | null {
     if (expression === ROUND_EXPRESSION) {
       return { kind: "round" };
+    }
+    const item = ITEM_EXPRESSION.exec(expression);
+    if (item !== null) {
+      return { kind: "item", field: item.groups?.field ?? null };
     }
     const input = INPUT_EXPRESSION.exec(expression)?.groups;
     if (input?.name !== undefined) {
@@ -167,18 +314,28 @@ export class FlowReferenceDomainService {
       index,
       names,
       steps,
+      inList,
     }: {
       index: number;
       names: ReadonlySet<string>;
       steps: readonly ReferringStep[];
+      inList: boolean;
     },
   ): string | null {
-    const at = `Step ${String(index + 1)} reads ${written}`;
+    const at = `Step ${String(index + 1)} reads ${written}${inList ? " in its foreach:" : ""}`;
     if (ref === null) {
-      return `${at}, which is not \${{ inputs.<name> }}, \${{ steps.<id>.outputs.<key> }} nor \${{ loop.round }}.`;
+      return `${at}, which is not \${{ inputs.<name> }}, \${{ steps.<id>.outputs.<key> }}, \${{ item }} nor \${{ loop.round }}.`;
     }
     if (ref.kind === "round") {
       return null;
+    }
+    if (ref.kind === "item") {
+      if (inList) {
+        return `${at}, but the list does not read its own items.`;
+      }
+      return steps[index]?.foreach === null
+        ? `${at}, but the step has no foreach: to take its items from.`
+        : null;
     }
     if (ref.kind === "input") {
       return names.has(ref.name)

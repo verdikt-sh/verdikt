@@ -4,6 +4,7 @@ import {
   FlowService,
   type FrozenScript,
   type InputValue,
+  type ItemValue,
   type OutputsByStep,
   type ScriptStepEndInput,
 } from "@repo/core/modules/flow/flow.service";
@@ -99,12 +100,14 @@ describe("StepScriptService", () => {
       inputs = [],
       declared = null,
       secrets = [],
+      item = null,
     }: {
       timeoutMs?: number;
       steps?: OutputsByStep;
       inputs?: InputValue[];
       declared?: string[] | null;
       secrets?: string[];
+      item?: ItemValue | null;
     } = {},
   ): void {
     bed.events.publish(
@@ -121,6 +124,7 @@ describe("StepScriptService", () => {
         declared,
         secrets,
         steps,
+        item,
       }),
     );
   }
@@ -247,6 +251,22 @@ describe("StepScriptService", () => {
       });
     });
     expect(bed.receiver.admitted()).not.toContain(token);
+  });
+
+  it("gives a script that plays an item of a foreach: step that item on stdin", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script, { item: { label: "auth", path: "src/auth" } });
+    await spawned();
+
+    expect(JSON.parse(bed.processes.written(FIRST_PID)[0] ?? "")).toEqual(
+      expect.objectContaining({
+        item: { label: "auth", path: "src/auth" },
+      }),
+    );
   });
 
   it("gives a script the flow's inputs with their type, and refuses an output its step does not declare", async () => {

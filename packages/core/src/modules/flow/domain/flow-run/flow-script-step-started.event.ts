@@ -2,6 +2,7 @@ import type { OutputsByStep } from "@repo/core/modules/flow/domain/flow-run/flow
 import type {
   FrozenScript,
   InputValue,
+  ItemValue,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 
 export class FlowScriptStepStartedEvent {
@@ -19,6 +20,7 @@ export class FlowScriptStepStartedEvent {
       declared: string[] | null;
       secrets: string[];
       steps: OutputsByStep;
+      item: ItemValue | null;
     },
   ) {}
 }

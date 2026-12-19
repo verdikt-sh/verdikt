@@ -30,6 +30,7 @@ export interface PlayedStep {
   stepId: string;
   seq: number;
   round: number;
+  parentSeq: number | null;
   status: RunStatus;
   outputs: Readonly<Record<string, string>>;
   ended: boolean;
@@ -48,7 +49,7 @@ export class RunPathVO extends ValueObject<RunPathProps> {
   }
 
   public roundOf(stepId: string): number {
-    return this.props.played.filter((step) => step.stepId === stepId).length;
+    return this.plays().filter((step) => step.stepId === stepId).length;
   }
 
   public indexAt(seq: number): number | null {
@@ -97,7 +98,7 @@ export class RunPathVO extends ValueObject<RunPathProps> {
   }
 
   public isHeldOnRoute(): boolean {
-    const current = this.props.played.at(-1);
+    const current = this.plays().at(-1);
     return (
       this.props.runStatus === "waiting" &&
       current !== undefined &&
@@ -107,7 +108,7 @@ export class RunPathVO extends ValueObject<RunPathProps> {
   }
 
   public stop(): RouteStop | null {
-    const current = this.props.played.at(-1);
+    const current = this.plays().at(-1);
     if (current === undefined || !this.isHeldOnRoute()) {
       return null;
     }
@@ -116,24 +117,25 @@ export class RunPathVO extends ValueObject<RunPathProps> {
   }
 
   public routeAfter(seq: number): RouteAfter | null {
-    const after = this.indexAt(seq + 1);
-    if (after !== null) {
-      return { kind: "step", index: after };
+    const play = this.playOf(seq);
+    const after = this.plays().find((step) => step.seq > play.seq);
+    if (after !== undefined) {
+      const index = this.indexOf(after.stepId);
+      return index === null ? null : { kind: "step", index };
     }
-    const current = this.props.played.at(-1);
-    if (current?.seq !== seq) {
+    if (this.plays().at(-1)?.seq !== play.seq) {
       return null;
     }
-    const routed = this.routeOf(seq);
+    const routed = this.routeOf(play.seq);
     return routed.kind === "stop" ? null : routed;
   }
 
   public statuses(): StepStatus[] {
     const { runStatus } = this.props;
-    const current = this.props.played.at(-1);
+    const current = this.plays().at(-1);
     const at = current === undefined ? null : this.indexOf(current.stepId);
     return this.props.steps.map(({ id }, index): StepStatus => {
-      const played = this.props.played.findLast((step) => step.stepId === id);
+      const played = this.plays().findLast((step) => step.stepId === id);
       if (played !== undefined) {
         return played.status;
       }
@@ -146,7 +148,7 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     seq: number,
     { status, beyondLimit = false }: Partial<RouteInput> = {},
   ): Routed {
-    const current = this.playAt(seq);
+    const current = this.playOf(seq);
     status ??= current.status === "failed" ? "failed" : "success";
     const from = this.indexOf(current.stepId);
     if (from === null) {
@@ -180,8 +182,17 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     return { kind: "stop", stop: { kind: "limit", max, target: target.id } };
   }
 
+  public playOf(seq: number): PlayedStep {
+    const played = this.playAt(seq);
+    return played.parentSeq === null ? played : this.playAt(played.parentSeq);
+  }
+
   protected validate(): void {
     return undefined;
+  }
+
+  private plays(): PlayedStep[] {
+    return this.props.played.filter(({ parentSeq }) => parentSeq === null);
   }
 
   private targetOf(
@@ -210,7 +221,7 @@ export class RunPathVO extends ValueObject<RunPathProps> {
   ): string | null {
     if (route.answer !== null) {
       const { step, key } = route.answer;
-      const played = this.props.played.findLast(
+      const played = this.plays().findLast(
         (one) => one.stepId === step && one.seq <= current.seq,
       );
       return played?.outputs[key] ?? null;
@@ -222,7 +233,7 @@ export class RunPathVO extends ValueObject<RunPathProps> {
   }
 
   private timesBack(from: number, to: number): number {
-    const path = this.props.played.map(({ stepId }) => this.indexOf(stepId));
+    const path = this.plays().map(({ stepId }) => this.indexOf(stepId));
     const inLoop = (index: number | null | undefined): boolean =>
       index !== null && index !== undefined && index >= to && index <= from;
     let times = 0;

@@ -148,6 +148,7 @@ describe("FlowRunMapper", () => {
         round: 0,
         outputs: {},
         masked: false,
+        item: null,
       }),
     ).toBe("/implement add a button");
   });
@@ -212,6 +213,7 @@ describe("FlowRunMapper", () => {
         ...stepV1("implement"),
         args: null,
         kind: "skill",
+        foreach: null,
         id: "build",
         outputs: null,
         route: null,
@@ -319,6 +321,7 @@ describe("FlowRunMapper", () => {
           ...(skill === undefined ? [] : [skill]),
           {
             kind: "script",
+            foreach: null,
             id: "check",
             script: {
               level: "project",
@@ -364,6 +367,49 @@ describe("FlowRunMapper", () => {
     expect(rows.steps.map(({ output_json }) => output_json)).toEqual([
       null,
       expect.stringContaining('"pr_url":"https://example.test/pr/1"'),
+    ]);
+  });
+
+  it("reads a step saved before steps had foreach: with no list, and keeps a foreach step's list and each item run through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "working-tree" },
+      snapshot: {
+        ...snapshot,
+        steps: snapshot.steps.map((step) => ({
+          ...step,
+          foreach: '[{"label":"react","version":"19"}, "zod"]',
+        })),
+      },
+      at: AT,
+    });
+
+    const rows = mapper.toPersistence(run);
+    const again = mapper.toDomain(rows);
+
+    expect(snapshot.steps.map((step) => step.foreach)).toEqual([null]);
+    expect(again.snapshot).toEqual(run.snapshot);
+    expect(
+      again.steps.map(({ seq, parentSeq, sessionId, items, item }) => [
+        seq,
+        parentSeq,
+        sessionId,
+        items,
+        item,
+      ]),
+    ).toEqual([
+      [0, null, null, [{ label: "react", version: "19" }, "zod"], null],
+      [
+        1,
+        0,
+        "session-0",
+        null,
+        { index: 0, value: { label: "react", version: "19" } },
+      ],
     ]);
   });
 

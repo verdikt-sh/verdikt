@@ -264,6 +264,7 @@ export function toTaskRuns(read: ListTaskRunsResponseDto): TaskRuns {
           step.target.kind === "session"
             ? toSessionTarget(step.target)
             : toStepRunTarget(step.target),
+        item: step.item,
       })),
     })),
   };

@@ -25,7 +25,7 @@ One link of a flow: a skill it calls, with its own model and effort when they ov
 _Avoid_: stage, phase
 
 **Step session**:
-The choice of conversation a skill step's session starts from: a fresh one, `new`, the default; the one of the step played before it, `reuse`; or a copy of that one, `fork` (ADR-0210).
+The choice of conversation a skill step's session starts from: a fresh one, `new`, the default; the one of the step played before it, or before its foreach step for an item run, `reuse`; or a copy of that one, `fork` (ADR-0210, ADR-0211).
 _Avoid_: session mode, conversation mode
 
 **Script step**:
@@ -45,7 +45,7 @@ A named, typed value a flow takes when it starts; the text after the flow token 
 _Avoid_: argument, field, parameter
 
 **Reference**:
-A pointer in step args to a flow input (`${{ inputs.<name> }}`), to an earlier step's step output (`${{ steps.<id>.outputs.<key> }}`) or to the round of the step (`${{ loop.round }}`), replaced by its value when the step starts; one that points at nothing is a flow problem (ADR-0207, ADR-0208).
+A pointer in step args to a flow input (`${{ inputs.<name> }}`), to an earlier step's step output (`${{ steps.<id>.outputs.<key> }}`), to the round of the step (`${{ loop.round }}`) or to the item a foreach step plays (`${{ item }}`, `${{ item.<field> }}`), replaced by its value when the step starts; one that points at nothing is a flow problem (ADR-0207, ADR-0208, ADR-0211).
 _Avoid_: variable, template, placeholder
 
 **Held step**:
@@ -115,6 +115,18 @@ _Avoid_: handoff, transfer, next link
 **Step run**:
 One step of a flow run as it is played, by a session of the task for a skill step or by its script alone for a script step.
 _Avoid_: step execution, run step, chain link
+
+**Step runs**:
+Every step run of one flow run, item runs included, in the order they were played.
+_Avoid_: step history, step list
+
+**Foreach step**:
+A step played once for each item of the list its `foreach:` reads when it starts (ADR-0211).
+_Avoid_: loop step, map step, fan-out, matrix
+
+**Item run**:
+The step run that plays one item of a foreach step, under the step run of that step (ADR-0211).
+_Avoid_: sub-run, child step
 
 **Step id**:
 The name that sets a step apart from the other steps of its flow, written with `id:` or given from its skill or its script's file, and fixed in the flow snapshot.

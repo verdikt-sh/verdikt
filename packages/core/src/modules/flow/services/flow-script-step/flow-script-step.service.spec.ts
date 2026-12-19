@@ -182,6 +182,7 @@ describe("FlowScriptStepService, through FlowService", () => {
       declared: null,
       secrets: [],
       steps: { implement: { outputs: {} } },
+      item: null,
     });
     await expect(runOf()).resolves.toMatchObject({
       steps: [

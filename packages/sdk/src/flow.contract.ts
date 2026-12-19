@@ -160,6 +160,13 @@ export const taskRunStepSchema = z.strictObject({
   looped: z.boolean(),
   status: runStatusSchema,
   target: stepTargetSchema,
+  item: z
+    .strictObject({
+      index: z.number().int().nonnegative(),
+      count: z.number().int().positive(),
+      label: z.string(),
+    })
+    .nullable(),
 });
 
 export const taskRunSchema = z.strictObject({

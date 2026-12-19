@@ -13,7 +13,10 @@ import type {
   StepOutputs,
   StepRunEntity,
 } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
-import type { StepTarget } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  StepStart,
+  StepTarget,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -91,7 +94,7 @@ export class FlowScriptStepService {
       return;
     }
     const at = this.clock.now();
-    const from = run.sessionIds().at(-1) ?? null;
+    const from = run.runs().sessionIds().at(-1) ?? null;
     const end = run.scriptEnded({
       seq,
       status,
@@ -110,9 +113,24 @@ export class FlowScriptStepService {
   }
 
   public startedHead(run: FlowRunAggregate, at: Date): StepTarget {
+    const seq = run.currentStep()?.seq ?? 0;
     this.notice.runChanged(run);
-    this.notice.stepStarted(run, { step: 0, at });
-    return { kind: "step", runId: run.id, seq: 0 };
+    if (!run.isOver()) {
+      this.notice.stepStarted(run, { step: seq, at });
+    }
+    return { kind: "step", runId: run.id, seq };
+  }
+
+  public startAt(run: FlowRunAggregate, seq: number): StepStart {
+    return this.expansion.startOf(run.snapshot, {
+      index: run.path().placeOf(seq),
+      seq,
+      round: run.path().playAt(seq).round,
+      outputs: run.runs().outputsBefore(seq),
+      masked: false,
+      item: run.stepAt(seq)?.item?.value ?? null,
+      sessionBefore: run.runs().sessionBefore(seq),
+    });
   }
 
   public sessionFor(run: FlowRunAggregate, seq: number): string | null {
@@ -148,14 +166,7 @@ export class FlowScriptStepService {
     run: FlowRunAggregate,
     { from, sessionId, seq }: SessionOpenInput,
   ): Promise<void> {
-    const step = this.expansion.startOf(run.snapshot, {
-      index: run.path().placeOf(seq),
-      seq,
-      round: run.path().playAt(seq).round,
-      outputs: run.outputsBefore(seq),
-      masked: false,
-      sessionBefore: run.stepAt(seq - 1)?.sessionId ?? null,
-    });
+    const step = this.startAt(run, seq);
     if (from !== null) {
       await this.sessions.startStep(from, { sessionId, step });
       return;
@@ -182,9 +193,11 @@ export class FlowScriptStepService {
   }
 
   private async takenBack(run: FlowRunAggregate, seq: number): Promise<void> {
-    const before = run.path().snapshotStep(seq - 1)?.kind;
+    const before = run.runs().stepBefore(seq);
+    const kind =
+      before === null ? null : run.path().snapshotStep(before.seq)?.kind;
     const at = this.clock.now();
-    if (before === "skill" ? run.takeBack(seq, at) : run.interrupt(at)) {
+    if (kind === "skill" ? run.takeBack(seq, at) : run.interrupt(at)) {
       await this.runs.save(run);
     }
   }

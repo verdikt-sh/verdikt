@@ -2,7 +2,6 @@ import type {
   FlowEventContent,
   FlowEventKey,
 } from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
-import type { Routed } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type {
   StepOutput,
   StepOutputs,
@@ -14,6 +13,17 @@ import type {
   FlowSource,
   RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+
+export interface FlowRunProps {
+  taskId: string;
+  ref: FlowRef;
+  source: FlowSource | null;
+  snapshot: FlowSnapshot;
+  status: RunStatus;
+  steps: StepRunEntity[];
+  startedAt: Date;
+  endedAt: Date | null;
+}
 
 export interface StartFlowRunInput {
   id: string;
@@ -63,7 +73,7 @@ export type GoneOn =
 export interface GoOnInput {
   current: StepRunEntity;
   status: "success" | "failed";
-  routed: Routed;
+  beyondLimit?: boolean;
   nextSessionId: string | null;
   at: Date;
 }
@@ -121,5 +131,11 @@ export type Entered =
 export interface RerunInput {
   seq: number;
   sessionId: string | null;
+  at: Date;
+}
+
+export interface MarkInput {
+  step: StepRunEntity;
+  status: RunStatus;
   at: Date;
 }
