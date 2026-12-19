@@ -99,6 +99,6 @@ export class FlowRunRecoveryService {
       return [];
     }
     await this.runs.save(run);
-    return sessionId === null ? run.sessionIds() : [sessionId];
+    return sessionId === null ? run.runs().sessionIds() : [sessionId];
   }
 }

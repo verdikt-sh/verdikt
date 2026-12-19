@@ -154,6 +154,7 @@ export interface SkillStep {
   model: string | null;
   effort: SessionEffort | null;
   session: StepSession;
+  foreach: string | null;
   outputs: OutputDeclaration[] | null;
   place: ProblemPlace | null;
   route: DefinedRoute | null;
@@ -164,6 +165,7 @@ export interface ScriptStep {
   id: string | null;
   path: string;
   timeoutMs: number;
+  foreach: string | null;
   place: ProblemPlace | null;
   outputs: OutputDeclaration[] | null;
   route: DefinedRoute | null;
@@ -255,6 +257,7 @@ export interface SnapshotSkillStep {
   model: string;
   effort: SessionEffort;
   session: StepSession;
+  foreach: string | null;
   outputs: OutputDeclaration[] | null;
   route: StepRoute | null;
 }
@@ -273,10 +276,13 @@ export interface SnapshotScriptStep {
   script: FrozenScript;
   timeoutMs: number;
   transition: "goes-on";
+  foreach: string | null;
   outputs: OutputDeclaration[] | null;
   route: StepRoute | null;
   secrets: string[];
 }
+
+export type ItemValue = string | Readonly<Record<string, unknown>>;
 
 export type SnapshotStep = SnapshotSkillStep | SnapshotScriptStep;
 
@@ -334,7 +340,6 @@ export interface FlowLaunch {
   title: string;
   permissionMode: SessionPermissionMode;
   requires: string[];
-  first: StepStart | null;
   refused: string | null;
 }
 

@@ -1,0 +1,177 @@
+import { Entity } from "@repo/core/libs/ddd/entity.base";
+import { ArgumentOutOfRangeException } from "@repo/core/libs/exceptions/exception";
+import type {
+  OutputsByStep,
+  StepStartInput,
+} from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
+import {
+  type StepOutputs,
+  StepRunEntity,
+} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type {
+  FlowSnapshot,
+  StepTarget,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+
+export interface StepRunsProps {
+  snapshot: FlowSnapshot;
+  steps: readonly StepRunEntity[];
+}
+
+export interface StartedStep {
+  step: StepRunEntity;
+  first: StepRunEntity | null;
+}
+
+export interface NextItemInput {
+  sessionId: string | null;
+  at: Date;
+}
+
+const references = new FlowReferenceDomainService();
+
+export class StepRunsEntity extends Entity<StepRunsProps> {
+  public sessionIds(): string[] {
+    return this.props.steps.flatMap(({ sessionId }) =>
+      sessionId === null ? [] : [sessionId],
+    );
+  }
+
+  public stepOf(sessionId: string): StepRunEntity | null {
+    return (
+      this.props.steps.find((step) => step.sessionId === sessionId) ?? null
+    );
+  }
+
+  public outputsById(): OutputsByStep {
+    return this.outputsBefore(Number.POSITIVE_INFINITY);
+  }
+
+  public outputsBefore(seq: number): OutputsByStep {
+    const play = this.stepAt(seq)?.parentSeq ?? seq;
+    return Object.fromEntries(
+      this.props.steps
+        .filter((step) => step.seq < play && step.parentSeq === null)
+        .map((step) => [step.stepId, { outputs: step.outputs }]),
+    );
+  }
+
+  public stepBefore(seq: number): StepRunEntity | null {
+    const step = this.stepAt(seq);
+    const before =
+      step?.item?.index === 0 && step.parentSeq !== null
+        ? step.parentSeq - 1
+        : seq - 1;
+    return this.stepAt(before);
+  }
+
+  public sessionBefore(seq: number): string | null {
+    const play = this.stepAt(seq)?.parentSeq ?? seq;
+    const before = this.stepAt(play - 1);
+    if (before === null) {
+      return null;
+    }
+    return before.items === null
+      ? before.sessionId
+      : this.sessionBefore(before.seq);
+  }
+
+  public targetAt(seq: number): StepTarget | null {
+    const step = this.stepAt(seq);
+    if (step === null) {
+      return null;
+    }
+    return step.sessionId === null
+      ? { kind: "step", runId: this.id, seq }
+      : { kind: "session", sessionId: step.sessionId };
+  }
+
+  public parentOf(step: StepRunEntity): StepRunEntity | null {
+    return step.parentSeq === null ? null : this.stepAt(step.parentSeq);
+  }
+
+  public isLastOfPlay(step: StepRunEntity): boolean {
+    const parent = this.parentOf(step);
+    if (parent === null || step.item === null) {
+      return true;
+    }
+    return parent.items === null || step.item.index === parent.items.length - 1;
+  }
+
+  public collected(parent: StepRunEntity): StepOutputs {
+    const items = this.props.steps.filter(
+      (step) => step.parentSeq === parent.seq,
+    );
+    const declared =
+      this.props.snapshot.steps.find(({ id }) => id === parent.stepId)
+        ?.outputs ?? null;
+    const keys =
+      declared === null
+        ? [...new Set(items.flatMap((step) => Object.keys(step.outputs)))]
+        : declared.map(({ key }) => key);
+    return Object.fromEntries(
+      keys.map((key) => [
+        key,
+        JSON.stringify(items.map((step) => step.outputs[key] ?? null)),
+      ]),
+    );
+  }
+
+  public started({ index, sessionId, at }: StepStartInput): StartedStep {
+    const { snapshot, steps } = this.props;
+    const runId = this.id;
+    const snapshotStep = snapshot.steps[index] ?? null;
+    if (snapshotStep === null) {
+      throw new ArgumentOutOfRangeException(
+        "a flow run starts no step its flow does not have",
+        { metadata: { runId, index } },
+      );
+    }
+    const { id: stepId, foreach, kind } = snapshotStep;
+    const opened = kind === "skill" ? sessionId : null;
+    const seq = (steps.at(-1)?.seq ?? -1) + 1;
+    const round = steps.filter(
+      (step) => step.parentSeq === null && step.stepId === stepId,
+    ).length;
+    const items =
+      foreach === null
+        ? null
+        : references.listed(foreach, {
+            inputs: snapshot.inputs,
+            outputs: this.outputsBefore(seq),
+            round,
+          });
+    const step = StepRunEntity.start({
+      runId,
+      seq,
+      stepId,
+      round,
+      sessionId: items === null ? opened : null,
+      items,
+      at,
+    });
+    return {
+      step,
+      first: step.itemRun({ runId, index: 0, sessionId: opened, at }),
+    };
+  }
+
+  public nextItem(
+    current: StepRunEntity,
+    { sessionId, at }: NextItemInput,
+  ): StepRunEntity | null {
+    return (
+      this.parentOf(current)?.itemRun({
+        runId: this.id,
+        index: (current.item?.index ?? 0) + 1,
+        sessionId: current.sessionId === null ? null : sessionId,
+        at,
+      }) ?? null
+    );
+  }
+
+  private stepAt(seq: number): StepRunEntity | null {
+    return this.props.steps.find((step) => step.seq === seq) ?? null;
+  }
+}

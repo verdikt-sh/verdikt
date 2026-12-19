@@ -1,6 +1,9 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import type { PlayedStep } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
-import type { RunStatus } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  ItemValue,
+  RunStatus,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 
 export type StepOutputs = Readonly<Record<string, string>>;
 
@@ -9,11 +12,18 @@ export interface StepOutput {
   value: string;
 }
 
+export interface StepItem {
+  index: number;
+  value: ItemValue;
+}
+
 export interface StepRunProps {
   seq: number;
   stepId: string;
   round: number;
   parentSeq: number | null;
+  items: readonly ItemValue[] | null;
+  item: StepItem | null;
   sessionId: string | null;
   status: RunStatus;
   outputs: StepOutputs;
@@ -30,15 +40,35 @@ export interface StartStepRunInput {
   at: Date;
 }
 
+export interface ItemRunInput {
+  runId: string;
+  index: number;
+  sessionId: string | null;
+  at: Date;
+}
+
 export class StepRunEntity extends Entity<StepRunProps> {
-  public static start(input: StartStepRunInput): StepRunEntity {
+  public static start(
+    input: StartStepRunInput & { items: readonly ItemValue[] | null },
+  ): StepRunEntity {
+    return StepRunEntity.started(input, {
+      parentSeq: null,
+      items: input.items,
+      item: null,
+    });
+  }
+
+  private static started(
+    input: StartStepRunInput,
+    place: Pick<StepRunProps, "parentSeq" | "items" | "item">,
+  ): StepRunEntity {
     return new StepRunEntity({
       id: StepRunEntity.idOf(input.runId, input.seq),
       props: {
         seq: input.seq,
         stepId: input.stepId,
         round: input.round,
-        parentSeq: null,
+        ...place,
         sessionId: input.sessionId,
         status: "running",
         outputs: {},
@@ -48,6 +78,23 @@ export class StepRunEntity extends Entity<StepRunProps> {
       createdAt: input.at,
       updatedAt: input.at,
     });
+  }
+
+  public itemRun({
+    runId,
+    index,
+    sessionId,
+    at,
+  }: ItemRunInput): StepRunEntity | null {
+    const value = this.props.items?.[index] ?? null;
+    if (value === null) {
+      return null;
+    }
+    const { seq, stepId, round } = this.props;
+    return StepRunEntity.started(
+      { runId, seq: seq + 1 + index, stepId, round, sessionId, at },
+      { parentSeq: seq, items: null, item: { index, value } },
+    );
   }
 
   public static idOf(runId: string, seq: number): string {
@@ -68,6 +115,14 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public get parentSeq(): number | null {
     return this.props.parentSeq;
+  }
+
+  public get items(): readonly ItemValue[] | null {
+    return this.props.items;
+  }
+
+  public get item(): StepItem | null {
+    return this.props.item;
   }
 
   public get sessionId(): string | null {
@@ -101,8 +156,17 @@ export class StepRunEntity extends Entity<StepRunProps> {
   }
 
   public played(): PlayedStep {
-    const { stepId, seq, round, status, outputs, endedAt } = this.props;
-    return { stepId, seq, round, status, outputs, ended: endedAt !== null };
+    const { stepId, seq, round, parentSeq, status, outputs, endedAt } =
+      this.props;
+    return {
+      stepId,
+      seq,
+      round,
+      parentSeq,
+      status,
+      outputs,
+      ended: endedAt !== null,
+    };
   }
 
   public isHeld(): boolean {

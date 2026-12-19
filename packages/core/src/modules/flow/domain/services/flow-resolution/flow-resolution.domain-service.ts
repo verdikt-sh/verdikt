@@ -261,6 +261,7 @@ export class FlowResolutionDomainService {
       steps: definition.steps.map((step, index) => ({
         id: ids[index] ?? "",
         args: step.kind === "skill" ? step.args : null,
+        foreach: step.kind === "unknown" ? null : step.foreach,
         outputs: step.kind === "unknown" ? null : step.outputs,
       })),
     });

@@ -239,6 +239,7 @@ describe("the flow routes", () => {
               looped: false,
               status: "success",
               target: { kind: "session", sessionId: SESSION },
+              item: null,
             },
             {
               seq: 1,
@@ -247,6 +248,7 @@ describe("the flow routes", () => {
               looped: false,
               status: "running",
               target: { kind: "session", sessionId: nextId },
+              item: null,
             },
           ],
         },

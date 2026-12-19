@@ -17,7 +17,8 @@ export type RunsShown = {
 };
 
 function stepLabel(title: string, step: TaskRunStep): string {
-  return step.looped ? `${title} · ${step.round + 1}` : title;
+  const round = step.looped ? `${title} · ${step.round + 1}` : title;
+  return step.item === null ? round : `${round} · ${step.item.label}`;
 }
 
 export function runIsOn(run: TaskRun): boolean {

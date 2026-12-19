@@ -184,6 +184,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         looped: false,
         status: "success",
         target: { kind: "session", sessionId: "f1" },
+        item: null,
       },
       {
         seq: 1,
@@ -192,6 +193,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         looped: false,
         status: "success",
         target: { kind: "step", runId: "r", seq: 1 },
+        item: null,
       },
       {
         seq: 2,
@@ -200,6 +202,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         looped: true,
         status: "running",
         target: { kind: "session", sessionId: "f2" },
+        item: null,
       },
     ],
     ...options,
@@ -248,6 +251,39 @@ describe("a task that runs a flow", () => {
       setSize: 3,
       posInSet: 2,
     });
+  });
+
+  it("labels each item run of a foreach: step after the item it plays", () => {
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [
+        run({
+          steps: [
+            {
+              seq: 1,
+              stepId: "fix",
+              round: 0,
+              looped: false,
+              status: "success",
+              target: { kind: "session", sessionId: "f1" },
+              item: { index: 0, count: 2, label: "auth" },
+            },
+            {
+              seq: 2,
+              stepId: "fix",
+              round: 1,
+              looped: true,
+              status: "running",
+              target: { kind: "session", sessionId: "f2" },
+              item: { index: 1, count: 2, label: "billing" },
+            },
+          ],
+        }),
+      ],
+    });
+
+    expect(rows[3]).toMatchObject({ label: "Session f1 · auth" });
+    expect(rows[4]).toMatchObject({ label: "Session f2 · 2 · billing" });
   });
 
   it("keeps a run that is over folded, and one the user folded, until it is expanded or holds the open row", () => {

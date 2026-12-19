@@ -11,6 +11,7 @@ const ENDED = new Date("2026-12-01T10:09:00.000Z");
 
 const IMPLEMENT: SnapshotStep = {
   kind: "skill",
+  foreach: null,
   id: "impl",
   skill: "implement",
   args: null,
@@ -27,6 +28,7 @@ const IMPLEMENT: SnapshotStep = {
 
 const REVIEW: SnapshotStep = {
   kind: "skill",
+  foreach: null,
   id: "review",
   skill: "review",
   args: null,
@@ -40,6 +42,7 @@ const REVIEW: SnapshotStep = {
 
 const CHECK: SnapshotStep = {
   kind: "script",
+  foreach: null,
   id: "check",
   script: {
     level: "project",

@@ -68,6 +68,16 @@ const GOES_ON_TOGETHER = `steps:
     session: fork
 `;
 
+const EACH = `steps:
+  - skill: implement
+    foreach: |
+      alpha
+      beta
+    args: "\${{ item }}"
+    then: goes-on
+  - skill: review
+`;
+
 const PAIR = `steps:
   - skill: research
   - skill: implement
@@ -112,6 +122,7 @@ describe("FlowService", () => {
       { name: "pair", text: PAIR },
       { name: "steps-with-args", text: STEPS_WITH_ARGS },
       { name: "together", text: GOES_ON_TOGETHER },
+      { name: "each", text: EACH },
     ]);
   });
 
@@ -378,6 +389,7 @@ describe("FlowService", () => {
             looped: false,
             status: "success",
             target: { kind: "session", sessionId: SESSION_ID },
+            item: null,
           },
           {
             seq: 1,
@@ -386,10 +398,51 @@ describe("FlowService", () => {
             looped: false,
             status: "running",
             target: { kind: "session", sessionId: second },
+            item: null,
           },
         ],
       },
     ]);
+  });
+
+  it("plays each item of a foreach: step in its own session, one after the other, and lists each item run with its place and label", async () => {
+    await createTask("/each add a button");
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.not.toBeNull();
+    });
+    const firstArgs = await started();
+    expect(firstArgs.join(" ")).toContain("alpha");
+
+    replyEnds(DONE_REPLY);
+    const second = await handedOver();
+    const secondArgs = await started(second);
+    expect(secondArgs.join(" ")).toContain("beta");
+    expect(secondArgs.join(" ")).not.toContain("alpha");
+
+    const { runs } = await bed.queries.execute(
+      new ListTaskRunsQuery({ taskIds: [TASK_ID] }),
+    );
+    expect(runs[0]?.steps).toEqual([
+      {
+        seq: 1,
+        stepId: "implement",
+        round: 0,
+        looped: false,
+        status: "success",
+        target: { kind: "session", sessionId: SESSION_ID },
+        item: { index: 0, count: 2, label: "alpha" },
+      },
+      {
+        seq: 2,
+        stepId: "implement",
+        round: 0,
+        looped: false,
+        status: "running",
+        target: { kind: "session", sessionId: second },
+        item: { index: 1, count: 2, label: "beta" },
+      },
+    ]);
+    expect(runs[0]).toMatchObject({ currentSeq: 2, stepIndex: 0 });
   });
 
   it("goes on through every step, each in its own session, until the last one waits", async () => {

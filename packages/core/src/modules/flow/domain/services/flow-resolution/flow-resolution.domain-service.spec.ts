@@ -31,6 +31,7 @@ function definition(...skills: string[]): FlowDefinition {
     requires: [],
     steps: skills.map((skill) => ({
       kind: "skill",
+      foreach: null,
       id: null,
       skill,
       args: null,
@@ -99,6 +100,7 @@ function runLine(line: number): ProblemPlace {
 function script(path: string, line: number): ScriptStep {
   return {
     kind: "script",
+    foreach: null,
     id: null,
     path,
     timeoutMs: 600_000,
@@ -185,6 +187,16 @@ function withArgs(argsOf: (string | null)[]): FlowDefinition {
   };
 }
 
+function listed(foreach: string | null, args: string | null): FlowDefinition {
+  const flow = withArgs([null, args]);
+  return {
+    ...flow,
+    steps: flow.steps.map((step, index) =>
+      index === 1 && step.kind === "skill" ? { ...step, foreach } : step,
+    ),
+  };
+}
+
 const NEXT_LINE: ProblemPlace = runLine(9);
 
 function routed(
@@ -201,6 +213,7 @@ function routed(
     steps: steps.map(
       ({ id, route = null, outputs = [], session = "new" }, index) => ({
         kind: "skill",
+        foreach: null,
         id,
         skill: "plan",
         args: null,
@@ -256,6 +269,7 @@ function skillAt(
 ): SkillStep {
   return {
     kind: "skill",
+    foreach: null,
     id: null,
     skill,
     args: null,
@@ -465,8 +479,41 @@ describe("FlowResolutionDomainService", () => {
         1,
       ),
       form: stepReason(
-        "Step 1 reads ${{ env.HOME }}, which is not ${{ inputs.<name> }}, ${{ steps.<id>.outputs.<key> }} nor ${{ loop.round }}.",
+        "Step 1 reads ${{ env.HOME }}, which is not ${{ inputs.<name> }}, ${{ steps.<id>.outputs.<key> }}, ${{ item }} nor ${{ loop.round }}.",
         0,
+      ),
+    });
+  });
+
+  it("makes a flow that reads ${{ item }} with no foreach:, or whose foreach: reads its own items or a later step, not launchable", () => {
+    const flows = project(
+      [
+        file(
+          "fine",
+          listed("${{ steps.s0.outputs.pr_url }}", "${{ item.label }}"),
+        ),
+        file("bare", listed(null, "${{ item }}")),
+        file("own", listed("${{ item }}", null)),
+        file("later", listed("${{ steps.s1.outputs.pr_url }}", null)),
+      ],
+      ["s0", "s1"],
+    );
+
+    expect(
+      Object.fromEntries(flows.map(({ ref, problem }) => [ref.name, problem])),
+    ).toEqual({
+      fine: null,
+      bare: stepReason(
+        "Step 2 reads ${{ item }}, but the step has no foreach: to take its items from.",
+        1,
+      ),
+      own: stepReason(
+        "Step 2 reads ${{ item }} in its foreach:, but the list does not read its own items.",
+        1,
+      ),
+      later: stepReason(
+        'Step 2 reads ${{ steps.s1.outputs.pr_url }} in its foreach:, but step "s1" runs as this one.',
+        1,
       ),
     });
   });

@@ -216,6 +216,7 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
         looped: false,
         status: "success",
         target: { kind: "session", sessionId: SESSION },
+        item: null,
       },
       {
         seq: 1,
@@ -224,6 +225,7 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
         looped: false,
         status: "running",
         target: { kind: "step", runId: RUN, seq: 1 },
+        item: null,
       },
     ],
   };

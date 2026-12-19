@@ -84,7 +84,7 @@ export class FlowStepOutputService implements OnModuleInit {
       }
       await this.scriptSteps.opened(run, { from, next: step, at });
       this.notice.runChanged(run);
-      return run.targetAt(seq);
+      return run.runs().targetAt(seq);
     });
   }
 
@@ -94,7 +94,7 @@ export class FlowStepOutputService implements OnModuleInit {
   }: StepRunInput): Promise<StepTarget | null> {
     return this.queue.queued(runId, async () => {
       const run = await this.runs.getById(runId);
-      const from = run?.sessionIds().at(-1) ?? null;
+      const from = run?.runs().sessionIds().at(-1) ?? null;
       const at = this.clock.now();
       const step =
         run?.oneMoreRound({ seq, nextSessionId: randomUUID(), at }) ?? null;
@@ -104,13 +104,13 @@ export class FlowStepOutputService implements OnModuleInit {
       await this.runs.save(run);
       await this.scriptSteps.opened(run, { from, next: step, at });
       this.notice.runChanged(run);
-      return run.targetAt(step.seq);
+      return run.runs().targetAt(step.seq);
     });
   }
 
   private async keysOf(sessionId: string): Promise<OutputKeys | null> {
     const run = await this.runs.bySessionId(sessionId);
-    const step = run?.stepOf(sessionId) ?? null;
+    const step = run?.runs().stepOf(sessionId) ?? null;
     if (run === null || step === null) {
       return null;
     }
@@ -131,7 +131,7 @@ export class FlowStepOutputService implements OnModuleInit {
     }
     await this.queue.queued(found.id, async () => {
       const run = await this.runs.bySessionId(sessionId);
-      const seq = run?.stepOf(sessionId)?.seq ?? null;
+      const seq = run?.runs().stepOf(sessionId)?.seq ?? null;
       if (run === null || seq === null) {
         return;
       }
@@ -155,7 +155,7 @@ export class FlowStepOutputService implements OnModuleInit {
       return false;
     }
     const at = this.clock.now();
-    const from = run.sessionIds().at(-1) ?? null;
+    const from = run.runs().sessionIds().at(-1) ?? null;
     const end = run.entered({
       seq,
       output: { key, value },

@@ -11,6 +11,10 @@ import type {
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import {
+  FlowReferenceDomainService,
+  MASK,
+} from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 
 export interface FlowRunSkillStepView {
   kind: "skill";
@@ -49,6 +53,12 @@ export interface FlowRunView {
   next: StepTarget | null;
 }
 
+export interface TaskRunItemView {
+  index: number;
+  count: number;
+  label: string;
+}
+
 export interface TaskRunStepView {
   seq: number;
   stepId: string;
@@ -56,6 +66,7 @@ export interface TaskRunStepView {
   looped: boolean;
   status: RunStatus;
   target: StepTarget;
+  item: TaskRunItemView | null;
 }
 
 export interface TaskRunView {
@@ -72,7 +83,10 @@ export interface TaskRunView {
 
 @Injectable()
 export class FlowRunViewService {
-  public constructor(private readonly expansion: FlowExpansionDomainService) {}
+  public constructor(
+    private readonly expansion: FlowExpansionDomainService,
+    private readonly references: FlowReferenceDomainService,
+  ) {}
 
   public node(run: FlowRunAggregate): TaskRunView {
     const current = run.currentStep();
@@ -86,8 +100,12 @@ export class FlowRunViewService {
       stepIndex: current === null ? 0 : run.path().placeOf(current.seq),
       stepCount: run.snapshot.steps.length,
       steps: run.steps.flatMap((step): TaskRunStepView[] => {
-        const target = run.targetAt(step.seq);
-        return target === null
+        const target = run.runs().targetAt(step.seq);
+        const list =
+          step.parentSeq === null
+            ? null
+            : (run.stepAt(step.parentSeq)?.items ?? null);
+        return target === null || step.items !== null
           ? []
           : [
               {
@@ -100,6 +118,19 @@ export class FlowRunViewService {
                 ),
                 status: step.status,
                 target,
+                item:
+                  step.item === null
+                    ? null
+                    : {
+                        index: step.item.index,
+                        count: list?.length ?? 0,
+                        label: this.references.listsSecret(
+                          step.stepId,
+                          run.snapshot,
+                        )
+                          ? MASK
+                          : this.references.labelOf(step.item.value),
+                      },
               },
             ];
       }),
@@ -107,15 +138,21 @@ export class FlowRunViewService {
   }
 
   public of(run: FlowRunAggregate, seq: number): FlowRunView {
-    const recorded = run.outputsById();
+    const recorded = run.runs().outputsById();
     const statuses = run.path().statuses();
     const after = run.path().routeAfter(seq);
+    const viewed = run.stepAt(seq);
     return {
       runId: run.id,
       status: run.status,
       flowName: run.snapshot.name,
       steps: run.snapshot.steps.map((step, index): FlowRunStepView => {
-        const played = run.steps.findLast((play) => play.stepId === step.id);
+        const played =
+          viewed?.stepId === step.id && viewed.items === null
+            ? viewed
+            : (run.steps.findLast(
+                (play) => play.stepId === step.id && play.items === null,
+              ) ?? null);
         const status = statuses[index] ?? null;
         const round = played?.round ?? 0;
         return step.kind === "skill"
@@ -127,10 +164,11 @@ export class FlowRunViewService {
                 index,
                 round,
                 outputs:
-                  played === undefined
+                  played === null
                     ? recorded
-                    : run.outputsBefore(played.seq),
+                    : run.runs().outputsBefore(played.seq),
                 masked: true,
+                item: played?.item?.value ?? null,
               }),
               transition: step.transition,
               status,
@@ -153,7 +191,7 @@ export class FlowRunViewService {
       stop: run.currentStep()?.seq === seq ? run.path().stop() : null,
       done: after?.kind === "end",
       upcoming: after?.kind === "step" ? after.index : null,
-      next: run.targetAt(seq + 1),
+      next: run.runs().targetAt(seq + 1),
     };
   }
 }

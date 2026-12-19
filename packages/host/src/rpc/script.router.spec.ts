@@ -161,6 +161,7 @@ describe("the scripts of a task over the host router", () => {
         declared: null,
         secrets: [],
         steps: {},
+        item: null,
       }),
     );
     let pid = 0;

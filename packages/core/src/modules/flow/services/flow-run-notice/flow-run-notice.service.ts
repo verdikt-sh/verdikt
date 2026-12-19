@@ -43,7 +43,7 @@ export class FlowRunNoticeService {
 
   public runChanged(run: FlowRunAggregate): void {
     this.events.publish(new TaskRunChangedEvent(run.taskId));
-    const sessionIds = run.sessionIds();
+    const sessionIds = run.runs().sessionIds();
     for (const sessionId of sessionIds) {
       this.changed(sessionId);
     }
@@ -82,7 +82,8 @@ export class FlowRunNoticeService {
           inputs: run.snapshot.inputs,
           declared: started.outputs?.map(({ key }) => key) ?? null,
           secrets: started.secrets,
-          steps: run.outputsBefore(step),
+          steps: run.runs().outputsBefore(step),
+          item: run.stepAt(step)?.item?.value ?? null,
         }),
       );
     }

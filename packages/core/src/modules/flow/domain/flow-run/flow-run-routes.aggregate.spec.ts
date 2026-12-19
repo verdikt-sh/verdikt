@@ -43,6 +43,7 @@ function jump(target: RouteTarget, max: number | null = null): StepRoute {
 function skill(id: string, route: StepRoute | null = null): SnapshotStep {
   return {
     kind: "skill",
+    foreach: null,
     id,
     skill: id,
     args: null,
@@ -58,6 +59,7 @@ function skill(id: string, route: StepRoute | null = null): SnapshotStep {
 function script(id: string, route: StepRoute | null = null): SnapshotStep {
   return {
     kind: "script",
+    foreach: null,
     id,
     script: {
       level: "project",
@@ -432,7 +434,7 @@ describe("FlowRunAggregate, its routes", () => {
     handsOver(run);
     scriptEnds(run, { status: "success", outputs: { outcome: "pass" } });
 
-    expect(run.outputsBefore(current(run))).toEqual({
+    expect(run.runs().outputsBefore(current(run))).toEqual({
       implement: { outputs: {} },
       check: { outputs: { outcome: "pass" } },
     });

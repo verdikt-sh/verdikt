@@ -72,6 +72,7 @@ export type {
   FlowLevel,
   FrozenScript,
   InputValue,
+  ItemValue,
   RunStatus,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -245,20 +246,21 @@ export class FlowService implements OnApplicationBootstrap {
       );
     }
     const at = this.clock.now();
-    const first = launch.first;
     const run = FlowRunAggregate.start({
       id: uuidV7(at),
       taskId: session.taskId,
-      sessionId: first === null ? null : session.id,
+      sessionId: session.id,
       ref: launch.ref,
       source: launch.source,
       snapshot: launch.flow,
       at,
     });
     await this.runs.save(run);
-    if (first === null) {
+    const head = run.currentStep();
+    if (head === null || head.sessionId !== session.id) {
       return { session: null, flowStep: this.scriptSteps.startedHead(run, at) };
     }
+    const first = this.scriptSteps.startAt(run, head.seq);
     let created: SessionView;
     try {
       created = await this.sessions.create(
@@ -279,7 +281,7 @@ export class FlowService implements OnApplicationBootstrap {
       throw error;
     }
     this.notice.changed(session.id);
-    this.notice.stepStarted(run, { step: 0, at });
+    this.notice.stepStarted(run, { step: head.seq, at });
     return { session: created, flowStep: null };
   }
 
@@ -287,7 +289,7 @@ export class FlowService implements OnApplicationBootstrap {
     const run = await this.runs.bySessionId(sessionId);
     return run === null
       ? null
-      : this.views.of(run, run.stepOf(sessionId)?.seq ?? 0);
+      : this.views.of(run, run.runs().stepOf(sessionId)?.seq ?? 0);
   }
 
   public async taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
@@ -393,7 +395,7 @@ export class FlowService implements OnApplicationBootstrap {
     return this.queued(found.id, async () => {
       const run = await this.runs.bySessionId(sessionId);
       if (
-        run?.stepOf(sessionId)?.seq !== stepIndex ||
+        run?.runs().stepOf(sessionId)?.seq !== stepIndex ||
         !run.workStarted({ seq: stepIndex, at: this.clock.now() })
       ) {
         return false;
@@ -414,14 +416,14 @@ export class FlowService implements OnApplicationBootstrap {
         metadata: { sessionId },
       });
     }
-    if (run.stepOf(sessionId)?.seq === fromStep) {
+    if (run.runs().stepOf(sessionId)?.seq === fromStep) {
       await this.scriptSteps.handedOver({
         run,
         from: sessionId,
         seq: fromStep,
       });
     }
-    return this.views.of(run, run.stepOf(sessionId)?.seq ?? 0);
+    return this.views.of(run, run.runs().stepOf(sessionId)?.seq ?? 0);
   }
 
   private async replyEndedNow({
@@ -430,7 +432,7 @@ export class FlowService implements OnApplicationBootstrap {
     marker,
   }: ReplyEndedNowInput): Promise<boolean> {
     const run = await this.runs.bySessionId(sessionId);
-    if (run?.stepOf(sessionId)?.seq !== emittedFor) {
+    if (run?.runs().stepOf(sessionId)?.seq !== emittedFor) {
       return false;
     }
     const goesOn =

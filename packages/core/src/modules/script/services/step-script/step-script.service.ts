@@ -372,6 +372,7 @@ export class StepScriptService
             worktree: place.path,
             repo: repo.name,
           },
+          ...(step.item === null ? {} : { item: step.item }),
         }),
         outputs,
       });
