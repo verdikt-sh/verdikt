@@ -64,6 +64,9 @@ import * as copyFlowRunChains from "@repo/db/sqlite/migrations/0062-copy-flow-ru
 import * as dropFlowRunChain from "@repo/db/sqlite/migrations/0063-drop-flow-run-chain";
 import * as createStepScriptRun from "@repo/db/sqlite/migrations/0064-create-step-script-run";
 import * as createTaskActivity from "@repo/db/sqlite/migrations/0065-create-task-activity";
+import * as createSessionSharedConversation from "@repo/db/sqlite/migrations/0066-create-session-shared-conversation";
+import * as copySessionRows from "@repo/db/sqlite/migrations/0067-copy-session-rows";
+import * as replaceSession from "@repo/db/sqlite/migrations/0068-replace-session";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -132,4 +135,7 @@ export const sqliteMigrations: Migrations = {
   "0063-drop-flow-run-chain": dropFlowRunChain,
   "0064-create-step-script-run": createStepScriptRun,
   "0065-create-task-activity": createTaskActivity,
+  "0066-create-session-shared-conversation": createSessionSharedConversation,
+  "0067-copy-session-rows": copySessionRows,
+  "0068-replace-session": replaceSession,
 };

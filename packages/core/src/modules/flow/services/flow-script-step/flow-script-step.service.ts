@@ -154,6 +154,7 @@ export class FlowScriptStepService {
       round: run.path().playAt(seq).round,
       outputs: run.outputsBefore(seq),
       masked: false,
+      sessionBefore: run.stepAt(seq - 1)?.sessionId ?? null,
     });
     if (from !== null) {
       await this.sessions.startStep(from, { sessionId, step });

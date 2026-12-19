@@ -17,6 +17,7 @@ export class SessionMapper implements PersistenceMapper<
       props: {
         taskId: row.task_id,
         conversationId: row.conversation_id,
+        resumedConversationId: row.resumed_conversation_id ?? null,
         title: row.title,
         prompt: row.prompt,
         state: row.state,
@@ -46,6 +47,7 @@ export class SessionMapper implements PersistenceMapper<
       id: session.id,
       task_id: session.taskId,
       conversation_id: session.conversationId,
+      resumed_conversation_id: session.resumedConversationId,
       title: session.title,
       prompt: session.prompt,
       state: session.state,

@@ -49,6 +49,7 @@ function skill(id: string, route: StepRoute | null = null): SnapshotStep {
     transition: "goes-on",
     model: "opus",
     effort: "high",
+    session: "new",
     outputs: null,
     route,
   };

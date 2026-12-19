@@ -266,6 +266,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           model: "sonnet",
           effort: "low",
           instruction: "End with the marker.",
+          conversation: { kind: "new" },
         },
         LATER,
       );
@@ -333,21 +334,31 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ).rejects.toThrow(/CHECK/u);
     });
 
-    it("refuses a second session on the same conversation and a state it does not know", async () => {
+    it("keeps a second session on the same conversation, the conversation it resumes, and refuses a state it does not know", async () => {
       await sessions.save(session(1));
-      const twin = SessionAggregate.create({
+      const reusing = SessionAggregate.create({
         id: "0190a3c2-7b1e-7c00-9000-000000000009",
         taskId: TASK,
-        conversationId: session(1).conversationId,
-        prompt: "Twin",
+        conversationId: "0190a3c2-7b1e-7c00-9000-0000000000c9",
+        prompt: "/review",
         model: "opus",
         effort: "high",
         permissionMode: "own",
         fastMode: false,
         at: CREATED,
       });
+      reusing.resumeConversation(
+        { kind: "reuse", conversationId: session(1).conversationId },
+        CREATED,
+      );
 
-      await expect(sessions.save(twin)).rejects.toThrow(/UNIQUE/u);
+      await sessions.save(reusing);
+
+      const found = await sessions.getById(reusing.id);
+      expect([found?.conversationId, found?.resumedConversationId]).toEqual([
+        session(1).conversationId,
+        session(1).conversationId,
+      ]);
       await expect(
         db
           .updateTable("session")

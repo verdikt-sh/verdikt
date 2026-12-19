@@ -371,6 +371,7 @@ describe("SessionService", () => {
         model: "haiku",
         effort: "low",
         instruction: null,
+        conversation: { kind: "new" },
       });
 
       const first = await sessions.startOf(FIRST);
@@ -398,6 +399,7 @@ describe("SessionService", () => {
           model: "sonnet",
           effort: "max",
           instruction: "End with the marker.",
+          conversation: { kind: "new" },
         },
       });
 
@@ -439,6 +441,7 @@ describe("SessionService", () => {
           model: "opus",
           effort: "high",
           instruction: null,
+          conversation: { kind: "new" },
         },
       });
 
@@ -465,12 +468,127 @@ describe("SessionService", () => {
           model: "opus",
           effort: "high",
           instruction: null,
+          conversation: { kind: "new" },
         },
       });
 
       await expect(sessions.waitsForStepStart(SECOND)).resolves.toBe(true);
       await sessions.start({ sessionId: SECOND }, () => Promise.resolve(null));
       await expect(sessions.waitsForStepStart(SECOND)).resolves.toBe(false);
+    });
+
+    it("starts a step that reuses the conversation of the session before it by resuming that conversation", async () => {
+      await sessions.create(newSession());
+      const conversation = (await sessions.startOf(FIRST)).args[1];
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          seq: 1,
+          prompt: "/review",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "reuse", sessionId: FIRST },
+        },
+      });
+
+      const step = await sessions.startOf(SECOND);
+      expect(step.args.slice(0, 2)).toEqual(["--resume", conversation]);
+      expect(step.args.slice(-2)).toEqual(["--", "/review"]);
+    });
+
+    it("refuses to start a step that reuses a conversation while the session before it still runs it", async () => {
+      await sessions.create(newSession());
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          seq: 1,
+          prompt: "/review",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "reuse", sessionId: FIRST },
+        },
+      });
+      await sessions.turn(FIRST, "on");
+      await runClaude(FIRST);
+
+      await expect(sessions.startOf(SECOND)).rejects.toBeInstanceOf(
+        SessionAlreadyRunningException,
+      );
+    });
+
+    it("refuses the start of the session before a reusing step while that step's claude runs the conversation", async () => {
+      await sessions.create(newSession());
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          seq: 1,
+          prompt: "/review",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "reuse", sessionId: FIRST },
+        },
+      });
+      await runClaude(SECOND);
+      await sessions.turn(FIRST, "on");
+
+      await expect(sessions.startOf(FIRST)).rejects.toBeInstanceOf(
+        SessionAlreadyRunningException,
+      );
+    });
+
+    it("starts a step that forks the conversation of the session before it under a conversation of its own", async () => {
+      await sessions.create(newSession());
+      const conversation = (await sessions.startOf(FIRST)).args[1];
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          seq: 1,
+          prompt: "/review",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "fork", sessionId: FIRST },
+        },
+      });
+
+      const step = await sessions.startOf(SECOND);
+      expect(step.args.slice(0, 4)).toEqual([
+        "--resume",
+        conversation,
+        "--fork-session",
+        "--session-id",
+      ]);
+      expect(step.args[4]).toMatch(UUID_V4);
+      expect(step.args[4]).not.toBe(conversation);
+    });
+
+    it("refuses a step that reuses the conversation of a session of another task", async () => {
+      await sessions.create(newSession());
+      await sessions.create(newSession({ id: THIRD, taskId: OTHER_TASK }));
+
+      await expect(
+        sessions.startStep(FIRST, {
+          sessionId: SECOND,
+          step: {
+            seq: 1,
+            prompt: "/review",
+            model: "opus",
+            effort: "high",
+            instruction: null,
+            conversation: { kind: "reuse", sessionId: THIRD },
+          },
+        }),
+      ).rejects.toThrow("the conversation a step goes on from");
+      await expect(sessions.titleOf(SECOND)).resolves.toBeNull();
     });
 
     it("creates no step session for a session that does not exist", async () => {
@@ -483,6 +601,7 @@ describe("SessionService", () => {
             model: "opus",
             effort: "high",
             instruction: null,
+            conversation: { kind: "new" },
           },
         }),
       ).rejects.toThrow("no session has this id");
@@ -1017,6 +1136,7 @@ describe("SessionService", () => {
           model: "sonnet",
           effort: "max",
           instruction: "End with the marker.",
+          conversation: { kind: "new" },
         },
       });
       await started(SECOND);

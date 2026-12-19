@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -20,8 +21,14 @@ import {
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
-import { SessionConversationNotFoundException } from "@repo/core/modules/session/domain/session/session.exceptions";
-import type { SessionConversation } from "@repo/core/modules/session/domain/session/session.types";
+import {
+  SessionAlreadyRunningException,
+  SessionConversationNotFoundException,
+} from "@repo/core/modules/session/domain/session/session.exceptions";
+import type {
+  SessionConversation,
+  StepStart,
+} from "@repo/core/modules/session/domain/session/session.types";
 import {
   type QueuedSession,
   SessionWriteService,
@@ -146,6 +153,44 @@ export class SessionConversationService {
       this.processes.isOwnerLive({ kind: "session", id: sessionId })
     ) {
       return;
+    }
+    await this.requireReady(session);
+  }
+
+  public async prepareStep(
+    created: SessionAggregate,
+    step: StepStart,
+  ): Promise<void> {
+    created.prepareStep(step, this.clock.now());
+    const { conversation } = step;
+    if (conversation.kind === "new") {
+      return;
+    }
+    const earlier = await this.sessions.getById(conversation.sessionId);
+    if (earlier === null || earlier.taskId !== created.taskId) {
+      throw new ArgumentInvalidException(
+        "the conversation a step goes on from is not one of a session of its task",
+      );
+    }
+    await this.requireReady(earlier);
+    created.resumeConversation(
+      { kind: conversation.kind, conversationId: earlier.conversationId },
+      this.clock.now(),
+    );
+  }
+
+  public async requireStartable(session: SessionAggregate): Promise<void> {
+    const sharing = await this.sessions.findEveryByTasks([session.taskId]);
+    const running = sharing.find(
+      (other) =>
+        other.conversationId === session.conversationId &&
+        this.processes.isOwnerLive({ kind: "session", id: other.id }),
+    );
+    if (running !== undefined) {
+      throw new SessionAlreadyRunningException(
+        "a claude of this session's conversation is still running",
+        { metadata: { sessionId: session.id, runningSessionId: running.id } },
+      );
     }
     await this.requireReady(session);
   }

@@ -1,6 +1,7 @@
 import type {
   SessionEffort,
   SessionPermissionMode,
+  StepConversation,
 } from "@repo/core/modules/session/domain/session/session.types";
 import {
   SKILL_LEVELS,
@@ -14,6 +15,10 @@ export type FlowLevel = SkillLevel;
 export const TRANSITIONS = ["waits", "goes-on"] as const;
 
 export type Transition = (typeof TRANSITIONS)[number];
+
+export const STEP_SESSIONS = ["new", "reuse", "fork"] as const;
+
+export type StepSession = (typeof STEP_SESSIONS)[number];
 
 export const FLOW_PERMISSIONS = [
   "default",
@@ -148,6 +153,7 @@ export interface SkillStep {
   transition: Transition;
   model: string | null;
   effort: SessionEffort | null;
+  session: StepSession;
   outputs: OutputDeclaration[] | null;
   place: ProblemPlace | null;
   route: DefinedRoute | null;
@@ -248,6 +254,7 @@ export interface SnapshotSkillStep {
   transition: Transition;
   model: string;
   effort: SessionEffort;
+  session: StepSession;
   outputs: OutputDeclaration[] | null;
   route: StepRoute | null;
 }
@@ -299,6 +306,7 @@ export interface StepStart {
   model: string;
   effort: SessionEffort;
   instruction: string | null;
+  conversation: StepConversation;
 }
 
 export interface FlowAtBase {

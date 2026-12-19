@@ -15,6 +15,7 @@ import type {
   ScriptPresence,
   ScriptStep,
   Step,
+  StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
@@ -266,23 +267,63 @@ export class FlowResolutionDomainService {
     if (wrong !== null) {
       return FlowProblemVO.ofStep(wrong.reason, wrong.step);
     }
-    const unrouted = this.routes.problem(
-      definition.steps.map((step, index) => ({
-        id: ids[index] ?? "",
-        place: step.kind === "unknown" ? null : step.place,
-        route: step.kind === "unknown" ? null : step.route,
-        outputs:
-          step.kind === "unknown"
-            ? []
-            : (step.outputs ?? []).map(({ key }) => key),
-      })),
+    const routed = definition.steps.map((step, index) => ({
+      id: ids[index] ?? "",
+      place: step.kind === "unknown" ? null : step.place,
+      route: step.kind === "unknown" ? null : step.route,
+      outputs:
+        step.kind === "unknown"
+          ? []
+          : (step.outputs ?? []).map(({ key }) => key),
+    }));
+    const unrouted = this.routes.problem(routed);
+    if (unrouted !== null) {
+      return {
+        ...FlowProblemVO.ofStep(unrouted.reason, unrouted.step),
+        place: unrouted.place,
+      };
+    }
+    return this.sessionProblem(definition.steps, this.routes.before(routed));
+  }
+
+  private sessionProblem(
+    steps: readonly Step[],
+    before: readonly ReadonlySet<number>[],
+  ): FlowProblem | null {
+    for (const [index, step] of steps.entries()) {
+      if (step.kind !== "skill" || step.session === "new") {
+        continue;
+      }
+      const reason = this.sessionReason(step.session, {
+        index,
+        steps,
+        before: before[index] ?? new Set(),
+      });
+      if (reason !== null) {
+        return { ...FlowProblemVO.ofStep(reason, index), place: step.place };
+      }
+    }
+    return null;
+  }
+
+  private sessionReason(
+    session: Exclude<StepSession, "new">,
+    {
+      index,
+      steps,
+      before,
+    }: { index: number; steps: readonly Step[]; before: ReadonlySet<number> },
+  ): string | null {
+    const at = `Step ${String(index + 1)} has session: ${session}`;
+    if (index === 0) {
+      return `${at}, but no step runs before it to go on from.`;
+    }
+    const runBefore = [...before].find(
+      (earlier) => steps[earlier]?.kind !== "skill",
     );
-    return unrouted === null
+    return runBefore === undefined
       ? null
-      : {
-          ...FlowProblemVO.ofStep(unrouted.reason, unrouted.step),
-          place: unrouted.place,
-        };
+      : `${at}, but step ${String(runBefore + 1)}, a run: step, may run right before it and has no conversation.`;
   }
 
   private scriptProblem(

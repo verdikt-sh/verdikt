@@ -41,12 +41,17 @@ export interface SessionWording {
   title: string;
 }
 
+export type StepConversation =
+  | { kind: "new" }
+  | { kind: "reuse" | "fork"; sessionId: string };
+
 export interface StepStart {
   seq: number;
   prompt: string;
   model: string;
   effort: SessionEffort;
   instruction: string | null;
+  conversation: StepConversation;
 }
 
 export const HOOK_EVENTS = [

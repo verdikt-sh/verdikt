@@ -40,6 +40,7 @@ describe("AskedScriptsDomainService", () => {
         transition: "waits",
         model: "opus",
         effort: "high",
+        session: "new",
         outputs: null,
         route: null,
       },

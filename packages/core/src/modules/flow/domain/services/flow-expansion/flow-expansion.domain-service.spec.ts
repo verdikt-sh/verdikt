@@ -36,6 +36,7 @@ const SHIP: FlowDefinition = {
       transition: "goes-on",
       model: "haiku",
       effort: "high",
+      session: "new",
       outputs: null,
       place: null,
       route: null,
@@ -48,6 +49,7 @@ const SHIP: FlowDefinition = {
       transition: "waits",
       model: null,
       effort: null,
+      session: "new",
       outputs: null,
       place: null,
       route: null,
@@ -104,6 +106,7 @@ function promptOf(args: string | null, argument: string): string {
         transition: "goes-on",
         model: "opus",
         effort: "medium",
+        session: "new",
         outputs: null,
         route: null,
       },
@@ -204,6 +207,7 @@ describe("FlowExpansionDomainService", () => {
         round: 0,
         outputs,
         masked: false,
+        sessionBefore: null,
       }).prompt,
     ).toBe(
       [
@@ -225,6 +229,7 @@ describe("FlowExpansionDomainService", () => {
         round: 0,
         outputs,
         masked: true,
+        sessionBefore: null,
       }).prompt,
     ).toContain('<output step="research" key="token">\n••••\n</output>');
   });
@@ -245,10 +250,42 @@ describe("FlowExpansionDomainService", () => {
       round: 2,
       outputs: {},
       masked: false,
+      sessionBefore: null,
     });
 
     expect(start.prompt).toBe("/implement round 2");
     expect(start.seq).toBe(5);
+    expect(start.conversation).toEqual({ kind: "new" });
+  });
+
+  it("goes on from the session of the play before a step that reuses or forks it, and refuses one with no play before it", () => {
+    const launch = launchWithArgs("/ship NW-482", [null, null]);
+    if (launch === null) {
+      throw new Error("no launch");
+    }
+    const withSession = (session: "reuse" | "fork") => ({
+      ...launch.flow,
+      steps: launch.flow.steps.map((step, index) =>
+        index === 1 && step.kind === "skill" ? { ...step, session } : step,
+      ),
+    });
+    const at = { index: 1, seq: 1, round: 0, outputs: {}, masked: false };
+
+    expect(
+      expansion.startOf(withSession("reuse"), {
+        ...at,
+        sessionBefore: "session-1",
+      }).conversation,
+    ).toEqual({ kind: "reuse", sessionId: "session-1" });
+    expect(
+      expansion.startOf(withSession("fork"), {
+        ...at,
+        sessionBefore: "session-1",
+      }).conversation,
+    ).toEqual({ kind: "fork", sessionId: "session-1" });
+    expect(() =>
+      expansion.startOf(withSession("fork"), { ...at, sessionBefore: null }),
+    ).toThrow("no session before it to go on from");
   });
 
   it("freezes a script step with the bytes read at the launch, and its id from the file's name", () => {
@@ -309,7 +346,14 @@ describe("FlowExpansionDomainService", () => {
           steps: [],
           launch: null,
         },
-        { index: 2, seq: 2, round: 0, outputs: {}, masked: false },
+        {
+          index: 2,
+          seq: 2,
+          round: 0,
+          outputs: {},
+          masked: false,
+          sessionBefore: null,
+        },
       ),
     ).toThrow("flow ship has no skill step 2");
   });
@@ -375,6 +419,7 @@ describe("FlowExpansionDomainService", () => {
             transition: "goes-on",
             model: "haiku",
             effort: "high",
+            session: "new",
             outputs: null,
             route: null,
           },
@@ -386,6 +431,7 @@ describe("FlowExpansionDomainService", () => {
             transition: "waits",
             model: "opus",
             effort: "medium",
+            session: "new",
             outputs: null,
             route: null,
           },
@@ -398,6 +444,7 @@ describe("FlowExpansionDomainService", () => {
         model: "haiku",
         effort: "high",
         instruction: STEP_DONE_INSTRUCTION,
+        conversation: { kind: "new" },
       },
     });
   });
@@ -450,6 +497,7 @@ describe("FlowExpansionDomainService", () => {
             transition: "waits",
             model: "opus",
             effort: "max",
+            session: "new",
             outputs: null,
             route: null,
           },
@@ -462,6 +510,7 @@ describe("FlowExpansionDomainService", () => {
       model: "opus",
       effort: "max",
       instruction: null,
+      conversation: { kind: "new" },
     });
   });
 
@@ -479,6 +528,7 @@ describe("FlowExpansionDomainService", () => {
           transition: "waits",
           model: "opus",
           effort: "max",
+          session: "new",
           outputs: [
             { key: "pr_url", type: "url", required: true, secret: false },
             { key: "notes", type: "text", required: false, secret: false },

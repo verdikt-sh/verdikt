@@ -20,6 +20,7 @@ import {
   INPUT_TYPES,
   OUTPUT_TYPES,
   RUN_STATUSES,
+  STEP_SESSIONS,
   type SnapshotScriptStep,
   type SnapshotSkillStep,
   TRANSITIONS,
@@ -104,22 +105,28 @@ const snapshotScriptStepSchema = z.object({
   transition: z.literal("goes-on"),
 });
 
+type SkillStepBeforeSession = Omit<SnapshotSkillStep, "session">;
+
 interface SnapshotV5 extends Omit<FlowSnapshot, "inputs" | "steps"> {
   steps: (
-    | Omit<SnapshotSkillStep, "outputs" | "route">
+    | Omit<SkillStepBeforeSession, "outputs" | "route">
     | Omit<SnapshotScriptStep, "outputs" | "route" | "secrets">
   )[];
 }
 
 interface SnapshotV6 extends Omit<FlowSnapshot, "steps"> {
   steps: (
-    | Omit<SnapshotSkillStep, "route">
+    | Omit<SkillStepBeforeSession, "route">
     | Omit<SnapshotScriptStep, "route" | "secrets">
   )[];
 }
 
 interface SnapshotV7 extends Omit<FlowSnapshot, "steps"> {
-  steps: (SnapshotSkillStep | Omit<SnapshotScriptStep, "secrets">)[];
+  steps: (SkillStepBeforeSession | Omit<SnapshotScriptStep, "secrets">)[];
+}
+
+interface SnapshotV8 extends Omit<FlowSnapshot, "steps"> {
+  steps: (SkillStepBeforeSession | SnapshotScriptStep)[];
 }
 
 const outputDeclarationsSchema = z
@@ -349,7 +356,7 @@ export class FlowRunMapper implements PersistenceMapper<
           steps: snapshot.steps.map((step) => ({ ...step, route: null })),
         }),
       )
-      .nextVersion<FlowSnapshot>(
+      .nextVersion<SnapshotV8>(
         z.object({
           name: z.string(),
           argument: z.string(),
@@ -373,6 +380,34 @@ export class FlowRunMapper implements PersistenceMapper<
           ...snapshot,
           steps: snapshot.steps.map((step) =>
             step.kind === "script" ? { ...step, secrets: [] } : step,
+          ),
+        }),
+      )
+      .nextVersion<FlowSnapshot>(
+        z.object({
+          name: z.string(),
+          argument: z.string(),
+          inputs: z.array(inputValueSchema),
+          steps: z.array(
+            z.discriminatedUnion("kind", [
+              snapshotStepV3Schema.extend({
+                outputs: outputDeclarationsSchema,
+                route: stepRouteSchema.nullable(),
+                session: z.enum(STEP_SESSIONS),
+              }),
+              snapshotScriptStepSchema.extend({
+                outputs: outputDeclarationsSchema,
+                route: stepRouteSchema.nullable(),
+                secrets: z.array(z.string()),
+              }),
+            ]),
+          ),
+          launch: snapshotLaunchSchema.nullable(),
+        }),
+        (snapshot) => ({
+          ...snapshot,
+          steps: snapshot.steps.map((step) =>
+            step.kind === "skill" ? { ...step, session: "new" as const } : step,
           ),
         }),
       );

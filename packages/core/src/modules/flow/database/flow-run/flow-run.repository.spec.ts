@@ -46,6 +46,7 @@ function step(id: string, skill: string) {
     transition: "waits" as const,
     model: "opus",
     effort: "max" as const,
+    session: "new" as const,
     outputs: null,
     route: null,
   };

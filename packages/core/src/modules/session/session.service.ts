@@ -28,7 +28,6 @@ import {
   type SessionChoices,
 } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
-  SessionAlreadyRunningException,
   SessionConversationNotFoundException,
   SessionOffException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
@@ -201,7 +200,7 @@ export class SessionService implements OnApplicationBootstrap {
       at: this.clock.now(),
     });
     if (step !== null) {
-      created.prepareStep(step, this.clock.now());
+      await this.conversations.prepareStep(created, step);
     }
     await this.sessions.save(created);
     this.titles.ask(created).catch((error: unknown) => {
@@ -360,13 +359,7 @@ export class SessionService implements OnApplicationBootstrap {
         metadata: { sessionId },
       });
     }
-    if (this.isLive(sessionId)) {
-      throw new SessionAlreadyRunningException(
-        "a claude of this session is still running",
-        { metadata: { sessionId } },
-      );
-    }
-    await this.conversations.requireReady(session);
+    await this.conversations.requireStartable(session);
     const accepted = await this.claudeCode.accepted({
       model: session.model,
       effort: session.effort,

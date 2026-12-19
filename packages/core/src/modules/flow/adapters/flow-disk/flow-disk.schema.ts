@@ -1,3 +1,4 @@
+import { closestWord } from "@repo/core/libs/spelling/closest-word";
 import {
   routeOf,
   routeSchema,
@@ -28,6 +29,7 @@ import type {
 import {
   FLOW_PERMISSIONS,
   FLOW_VERSIONS,
+  STEP_SESSIONS,
   TRANSITIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
@@ -45,8 +47,6 @@ import {
   type YAMLError,
 } from "yaml";
 import { z } from "zod";
-
-const MAX_KEY_DISTANCE = 2;
 
 const RESERVED_ID_PREFIX = "__";
 
@@ -67,6 +67,7 @@ const skillStepSchema = z.strictObject({
   transition: z.enum(TRANSITIONS).default("waits"),
   model: z.string().trim().min(1).nullable().default(null),
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
+  session: z.enum(STEP_SESSIONS).default("new"),
   outputs: outputsSchema,
   ...routeSchema,
 });
@@ -106,6 +107,14 @@ const TIMEOUT_PROBLEM = "a timeout is 90s, 10m or 2h, from 1s to 24h";
 
 const RUN_KEY = "run";
 
+const SCRIPT_STEP_REFUSED_KEYS = [
+  { key: "then", problem: "a run: step goes on by itself and has no then:" },
+  {
+    key: "session",
+    problem: "a run: step has no conversation and takes no session:",
+  },
+] as const;
+
 const scriptPaths = new ScriptPathDomainService();
 
 function addIssueOf(
@@ -130,10 +139,11 @@ function scriptStepOf(
   raw: Record<string, unknown>,
   context: z.RefinementCtx,
 ): Step {
-  if ("then" in raw) {
+  const refusedKey = SCRIPT_STEP_REFUSED_KEYS.find(({ key }) => key in raw);
+  if (refusedKey !== undefined) {
     context.addIssue({
       code: "custom",
-      message: "a run: step goes on by itself and has no then:",
+      message: refusedKey.problem,
       path: [RUN_KEY],
     });
     return z.NEVER;
@@ -293,35 +303,6 @@ function definitionOf(
   return { ...parsed, steps };
 }
 
-function distance(from: string, to: string): number {
-  let previous = Array.from({ length: to.length + 1 }, (_, index) => index);
-  for (const [row, letter] of [...from].entries()) {
-    const current = [row + 1];
-    for (const [column, other] of [...to].entries()) {
-      current.push(
-        Math.min(
-          (previous[column + 1] ?? 0) + 1,
-          (current[column] ?? 0) + 1,
-          (previous[column] ?? 0) + (letter === other ? 0 : 1),
-        ),
-      );
-    }
-    previous = current;
-  }
-  return previous[to.length] ?? 0;
-}
-
-function closestKey(key: string, known: readonly string[]): string | null {
-  let best: { key: string; distance: number } | null = null;
-  for (const candidate of known) {
-    const apart = distance(key, candidate);
-    if (apart <= MAX_KEY_DISTANCE && (best === null || apart < best.distance)) {
-      best = { key: candidate, distance: apart };
-    }
-  }
-  return best?.key ?? null;
-}
-
 function sourceLines(text: string): string[] {
   const lines = text.split(/\r?\n/u);
   return lines.at(-1) === "" ? lines.slice(0, -1) : lines;
@@ -429,7 +410,7 @@ function shapeProblem(
     const [key = ""] = issue.keys;
     const known = knownKeysAt(path);
     return {
-      reason: FlowProblemVO.unknownKeyReason(key, closestKey(key, known)),
+      reason: FlowProblemVO.unknownKeyReason(key, closestWord(key, known)),
       cause: null,
       place: spotOrNull(source, keySpot(document, { path, key })),
       step: null,

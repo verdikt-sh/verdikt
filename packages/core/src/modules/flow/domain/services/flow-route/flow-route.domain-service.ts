@@ -54,6 +54,20 @@ export class FlowRouteDomainService {
     };
   }
 
+  public before(steps: readonly RoutedStep[]): Set<number>[] {
+    const order = new StepOrderVO({ ids: steps.map((step) => step.id) });
+    const before = steps.map(() => new Set<number>());
+    for (const [from, step] of steps.entries()) {
+      for (const target of targetsOf(step.route)) {
+        const to = order.indexOf(target, from);
+        if (to !== null) {
+          before[to]?.add(from);
+        }
+      }
+    }
+    return before;
+  }
+
   private reasonOf(
     { route }: RoutedStep,
     {

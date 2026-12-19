@@ -23,6 +23,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
       transition,
       model: "opus",
       effort: "high",
+      session: "new",
       outputs: null,
       route: null,
     })),

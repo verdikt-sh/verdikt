@@ -20,7 +20,10 @@ import {
   type OutputValues,
 } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
-import type { SessionPermissionMode } from "@repo/core/modules/session/domain/session/session.types";
+import type {
+  SessionPermissionMode,
+  StepConversation,
+} from "@repo/core/modules/session/domain/session/session.types";
 
 const FLOW_TOKEN = /^\/(?<name>\S+)(?:\s+(?<argument>[\s\S]*))?$/u;
 
@@ -122,12 +125,17 @@ export class FlowExpansionDomainService {
       round: 0,
       outputs: {},
       masked: false,
+      sessionBefore: null,
     });
   }
 
   public startOf(
     snapshot: FlowSnapshot,
-    { seq, ...at }: StepAt & { seq: number },
+    {
+      seq,
+      sessionBefore,
+      ...at
+    }: StepAt & { seq: number; sessionBefore: string | null },
   ): StepStart {
     const step = this.skillStep(snapshot, at.index);
     return {
@@ -136,6 +144,7 @@ export class FlowExpansionDomainService {
       model: step.model,
       effort: step.effort,
       instruction: this.instructionOf(step),
+      conversation: this.conversationOf(step, sessionBefore),
     };
   }
 
@@ -173,6 +182,21 @@ export class FlowExpansionDomainService {
       );
     }
     return step;
+  }
+
+  private conversationOf(
+    step: SnapshotSkillStep,
+    sessionBefore: string | null,
+  ): StepConversation {
+    if (step.session === "new") {
+      return { kind: "new" };
+    }
+    if (sessionBefore === null) {
+      throw new ArgumentInvalidException(
+        `step ${step.id} has session: ${step.session} but no session before it to go on from`,
+      );
+    }
+    return { kind: step.session, sessionId: sessionBefore };
   }
 
   private instructionOf(step: SnapshotSkillStep): string | null {
@@ -225,6 +249,7 @@ export class FlowExpansionDomainService {
           transition: step.transition,
           model: step.model ?? definition.model ?? choices.model,
           effort: step.effort ?? definition.effort ?? choices.effort,
+          session: step.session,
           outputs: step.outputs,
           route: routeOf(step.route),
         };
