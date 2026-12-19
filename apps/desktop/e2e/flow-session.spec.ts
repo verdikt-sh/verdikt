@@ -9,10 +9,15 @@ import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
   openNewTask,
+  openTaskView,
   prompt,
   submitSession,
 } from "./new-task-screen.js";
-import { documentHeader, taskDocumentRow } from "./reader-screen.js";
+import {
+  documentHeader,
+  taskDocumentList,
+  taskDocumentRow,
+} from "./reader-screen.js";
 import {
   commitAll,
   homeOf,
@@ -221,6 +226,10 @@ function stepSessionRow(page: Page, title: string): Locator {
   return tasksTree(page).getByRole("treeitem", { level: 3, name: title });
 }
 
+function flowRunLine(page: Page): Locator {
+  return page.getByRole("region", { name: "Flow run", exact: true });
+}
+
 function flowStrip(page: Page): Locator {
   return page.getByRole("region", { name: "Flow" });
 }
@@ -332,6 +341,13 @@ test("a flow token starts its task named after the argument and its first step's
     await expect(page).not.toHaveURL(secondUrl);
     await expect(flowStrip(page)).toContainText("Done");
     await expect(flowStrip(page).getByRole("button")).toHaveCount(0);
+
+    await openTaskView(page, taskId);
+    const sessions = page.getByRole("region", { name: "Sessions" });
+    await expect(sessions).toContainText("3 sessions of /demo are in the flow");
+    await expect(
+      sessions.getByRole("link", { name: "New standalone session" }),
+    ).toBeVisible();
   });
 });
 
@@ -346,6 +362,7 @@ test("the line under the flow strip and the line under the open document's heade
     await expectTerminalText(page, "fake claude");
     await expect(flowStrip(page)).toContainText("Step 1 of 3");
 
+    await expect(taskDocumentList(page)).toBeVisible();
     await taskDocumentRow(page, "task.md").getByRole("link").click();
     await expect(documentHeader(page)).toBeVisible();
 
@@ -398,7 +415,7 @@ test("a flow goes from a skill step to a script step that exits 0, then to one t
     await expect(stepArea(page)).toContainText(
       "Read-only log. This step runs a command; there is nothing to answer.",
     );
-    await expect(stepArea(page)).toContainText(/exit 1 · \d+ s/u);
+    await expect(stepArea(page)).toContainText(/exit 1 · \d+s/u);
     await expect(page.getByRole("banner")).toContainText("verify · run 1");
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
@@ -482,13 +499,17 @@ test("a version 2 flow follows the answer of a step past the step it skips, goes
       "Went back to build 1 time, as many as its max: allows",
     );
     await expect(page).toHaveURL(/\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/3$/u);
-    await expect(flowStrip(page)).toContainText("Step 3 of 3, round 2");
+    await expect(flowStrip(page)).toContainText("Step 3 of 3");
+    await expect(flowStrip(page)).not.toContainText("Step 3 of 3, round");
+    await expect(
+      flowStrip(page).getByRole("button", { name: /^test · round 2 of 2/u }),
+    ).toBeVisible();
     await flowStrip(page)
       .getByRole("button", { name: /^Step 3 of 3/u })
       .hover();
     const steps = page.getByRole("list", { name: "Steps of the run" });
-    await expect(steps).toContainText("2. ./scripts/lint.sh: skipped");
-    await expect(steps).toContainText("3. ./scripts/test.sh: failed, round 2");
+    await expect(steps).toContainText("2. ./scripts/lint.sh: Skipped");
+    await expect(steps).toContainText("3. ./scripts/test.sh: Failed");
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await expectNoAccessibilityViolations(page, { electron: true });
@@ -500,11 +521,68 @@ test("a version 2 flow follows the answer of a step past the step it skips, goes
     await expect(page).toHaveURL(
       /\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/[45]$/u,
     );
-    await expect(flowStrip(page)).toContainText("Step 3 of 3, round 3");
+    await expect(flowStrip(page)).toContainText("Step 3 of 3");
     await expect(limit).toContainText(
       "Went back to build 1 time, as many as its max: allows",
     );
+    await flowStrip(page)
+      .getByRole("button", { name: /^test · round 3$/u })
+      .click();
+    const runs = page.getByRole("menu");
+    await expect(runs).toContainText("Runs of test");
+    await expect(runs.getByRole("menuitemradio")).toHaveCount(3);
+    await expect(
+      runs.getByRole("menuitemradio", { name: /^Run 3 ?,/u }),
+    ).toHaveAttribute("aria-checked", "true");
+    await runs.getByRole("menuitemradio", { name: /^Run 2 ?,/u }).click();
+    await expect(page).toHaveURL(/\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/3$/u);
+    await expect(
+      flowStrip(page).getByRole("button", { name: /^test · round 2 of 2/u }),
+    ).toBeVisible();
     expect(claudeStarts()).toHaveLength(0);
+  });
+});
+
+test("the page of a task shows its run folded, unfolds into its steps with the round of the step that went back, and opens the log of an earlier round", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalLoopedFlow(await homeOf(app));
+    await prompt(page).fill(`/looped ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(page).toHaveURL(/\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/3$/u);
+    const [, taskId = ""] = /\/tasks\/([\w-]+)\//u.exec(page.url()) ?? [];
+
+    await openTaskView(page, taskId);
+    const line = flowRunLine(page);
+    const unfold = line.getByRole("button", { name: /\/looped/u });
+    await expect(unfold).toHaveAttribute("aria-expanded", "false");
+    await expect(unfold).toContainText("test · round 2 of 2");
+    await expect(unfold).toContainText("Step 3 of 3");
+
+    await unfold.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(unfold).toHaveAttribute("aria-expanded", "true");
+    const steps = line.getByRole("list", { name: "Steps", exact: true });
+    await expect(line).toContainText("local version");
+    await expect(steps.getByRole("listitem")).toHaveCount(3);
+    await expect(steps).toContainText("Skipped");
+    await expect(steps).toContainText("2 runs");
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectNoAccessibilityViolations(page, { electron: true });
+    }
+
+    const first = steps.getByRole("link", { name: /^Failed Run 1 /u });
+    await expect(first).toContainText(/exit 1 · \d+s/u);
+    await first.click();
+    await expect(page).toHaveURL(
+      new RegExp(`/tasks/${taskId}/runs/[\\w-]+/steps/1$`, "u"),
+    );
+    await expect(stepArea(page)).toContainText("Exited with code 1");
   });
 });
 

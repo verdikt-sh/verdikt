@@ -4,7 +4,7 @@ import { FastForward, Lock, Workflow } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 
 import { useNextStep } from "~/api/flow.mutations";
-import { useFlowRunAt } from "~/api/flow.queries";
+import { useFlowRunAt, useStepsOfRun } from "~/api/flow.queries";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -13,9 +13,11 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
-import { stepLink } from "~/features/task-work/lib/step-link";
+import { RoundsMenu } from "~/features/task-work/components/rounds-menu";
 import { formatCount } from "~/lib/format";
 import { notifyFailure } from "~/lib/notify";
+import { stepLink } from "~/lib/step-link";
+import { stepState } from "~/lib/step-runs";
 
 const ARGS_SHOWN = 40;
 
@@ -26,17 +28,6 @@ type FlowStripProps = {
 };
 
 const RUNS_AS_YOU = "Runs as you, with the network. Trust is its permission.";
-
-const STATUS_LABELS = {
-  running: "running",
-  waiting: "waiting",
-  success: "success",
-  failed: "failed",
-  canceled: "canceled",
-  interrupted: "interrupted",
-  suspended: "suspended",
-  skipped: "skipped",
-} as const satisfies Record<NonNullable<FlowRunStep["status"]>, string>;
 
 function argsShown(args: string): string {
   const shown = args.replaceAll("$ARGUMENTS", "…");
@@ -82,13 +73,9 @@ function WithPrompt({
 }
 
 export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
-  const run = useFlowRunAt(target);
+  const { run, next } = useFlowRunAt(target);
   const nextStep = useNextStep();
-  useFollowsTheNextStep({
-    taskId,
-    here: targetKey(target) ?? "",
-    next: run === null ? undefined : run.next,
-  });
+  useFollowsTheNextStep({ taskId, here: targetKey(target) ?? "", next });
   if (run === null) {
     return null;
   }
@@ -104,6 +91,12 @@ export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
           /{run.flowName}
         </span>
         {current?.kind === "script" ? <LogBadge /> : null}
+        <RoundsMenu
+          taskId={taskId}
+          runId={run.runId}
+          seq={run.seq}
+          round={run.round}
+        />
         <FlowProgress
           taskId={taskId}
           run={run}
@@ -160,6 +153,9 @@ function useFollowsTheNextStep({
   const seen = useRef({ here, next });
   useEffect(() => {
     const before = seen.current;
+    if (before.here === here && next === undefined) {
+      return;
+    }
     seen.current = { here, next };
     if (
       before.here !== here ||
@@ -255,32 +251,25 @@ function FlowProgress({
   );
 }
 
-function roundLabel(round: number): string {
-  return round > 0 ? `, round ${formatCount(round + 1)}` : "";
-}
-
-function statusOf(step: FlowRunStep): string {
-  return step.status === null
-    ? "not run yet"
-    : `${STATUS_LABELS[step.status]}${roundLabel(step.round)}`;
-}
-
 function StepPosition({ run }: { run: FlowRun }) {
-  const { round } = run;
+  const { steps } = useStepsOfRun(run.runId);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button variant="ghost-muted" size="xs" className="shrink-0">
           Step {formatCount(run.stepIndex + 1)} of{" "}
           {formatCount(run.steps.length)}
-          {roundLabel(round)}
         </Button>
       </TooltipTrigger>
       <TooltipContent>
         <ol aria-label="Steps of the run">
           {run.steps.map((step, index) => (
             <li key={`${String(index)}-${stepLabel(step)}`}>
-              {formatCount(index + 1)}. {stepLabel(step)}: {statusOf(step)}
+              {formatCount(index + 1)}. {stepLabel(step)}:{" "}
+              {stepState(
+                { status: step.status, max: steps?.steps[index]?.max ?? null },
+                step,
+              )}
             </li>
           ))}
         </ol>

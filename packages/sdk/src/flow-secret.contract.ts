@@ -1,6 +1,20 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
+export const secretFoundSchema = z.enum([
+  "device",
+  "shell",
+  "limited",
+  "missing",
+  "unreadable",
+]);
+
+export const startSecretSchema = z.strictObject({
+  name: z.string(),
+  found: secretFoundSchema,
+  ready: z.boolean(),
+});
+
 export const secretPlaceSchema = z.enum(["keychain", "file"]);
 
 export const keptSecretSchema = z.strictObject({
@@ -61,6 +75,8 @@ export const flowSecretContract = {
   keepInFile: oc.output(secretsInFileSchema),
 };
 
+export type SecretFound = z.infer<typeof secretFoundSchema>;
+export type StartSecret = z.infer<typeof startSecretSchema>;
 export type SecretPlace = z.infer<typeof secretPlaceSchema>;
 export type KeptSecret = z.infer<typeof keptSecretSchema>;
 export type ShellSecret = z.infer<typeof shellSecretSchema>;

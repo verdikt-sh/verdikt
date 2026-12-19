@@ -22,8 +22,10 @@ import {
   runRows,
 } from "~/features/sidebar/lib/run-rows";
 import { showsOff } from "~/lib/missing-worktree";
+import { startsStandalone } from "~/lib/new-session-label";
 import { isPickedUp, takesNewSessions } from "~/lib/picked-up-task";
 import type { RowTarget } from "~/lib/row-actions";
+import { standaloneSessions } from "~/lib/run-sessions";
 import {
   SIDEBAR_SECTIONS,
   type SidebarSectionKey,
@@ -82,6 +84,7 @@ export type TreeRow =
       kind: "new-session";
       key: NewSessionRowKey;
       taskId: string;
+      standalone: boolean;
       setSize: number;
       posInSet: number;
     };
@@ -221,14 +224,7 @@ function taskRows(
   };
   if (!position.expanded) return [row];
   const startable = takesNewSessions(task);
-  const inRuns = new Set(
-    runs.runs.flatMap(({ steps }) =>
-      steps.flatMap(({ target }) =>
-        target.kind === "session" ? [target.sessionId] : [],
-      ),
-    ),
-  );
-  const sessions = task.sessions.filter(({ id }) => !inRuns.has(id));
+  const sessions = standaloneSessions(task.sessions, runs.runs);
   const setSize = runs.runs.length + sessions.length + (startable ? 1 : 0);
   return [
     row,
@@ -259,6 +255,7 @@ function taskRows(
             kind: "new-session",
             key: newSessionRowKey(task.id),
             taskId: task.id,
+            standalone: startsStandalone(runs.runs),
             setSize,
             posInSet: setSize,
           } satisfies TreeRow,

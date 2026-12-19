@@ -102,7 +102,11 @@ describe("toTreeRows", () => {
     ]);
     expect(rows[4]).toMatchObject({ kind: "task", expanded: true });
     expect(rows[5]).toMatchObject({ kind: "session", taskId: "a" });
-    expect(rows[7]).toMatchObject({ kind: "new-session", taskId: "a" });
+    expect(rows[7]).toMatchObject({
+      kind: "new-session",
+      taskId: "a",
+      standalone: false,
+    });
   });
 
   it("says which sessions sit under a task that is off", () => {
@@ -251,6 +255,7 @@ describe("a task that runs a flow", () => {
       setSize: 3,
       posInSet: 2,
     });
+    expect(rows[7]).toMatchObject({ kind: "new-session", standalone: true });
   });
 
   it("labels each item run of a foreach: step after the item it plays", () => {

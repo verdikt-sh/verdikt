@@ -3,13 +3,13 @@ import { LoaderCircle, Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Banner } from "~/components/ui/banner";
+import { formatDuration } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
 
 const TICK_MS = 1000;
 
-function secondsBetween(from: string, to: number): string {
-  const seconds = Math.max(0, Math.round((to - Date.parse(from)) / 1000));
-  return `${String(seconds)} s`;
+function durationBetween(from: string, to: number): string {
+  return formatDuration(to - Date.parse(from));
 }
 
 function endingWord(step: StepScriptRun): string {
@@ -62,7 +62,7 @@ function StepAside({ step }: { step: StepScriptRun }) {
           aria-hidden="true"
           className="size-3.5 animate-spin motion-reduce:animate-pulse!"
         />
-        running · {secondsBetween(step.startedAt, now)}
+        running · {durationBetween(step.startedAt, now)}
       </span>
     );
   }
@@ -72,7 +72,7 @@ function StepAside({ step }: { step: StepScriptRun }) {
       : Date.parse(step.endedAt);
   return (
     <span className="shrink-0 text-muted-foreground">
-      {endingWord(step)} · {secondsBetween(step.startedAt, endedAt)}
+      {endingWord(step)} · {durationBetween(step.startedAt, endedAt)}
     </span>
   );
 }

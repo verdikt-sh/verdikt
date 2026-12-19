@@ -255,6 +255,50 @@ describe("the flow routes", () => {
       ],
     });
     await expect(
+      client.flow.stepsOfRun({ runId: ended.runId }),
+    ).resolves.toEqual({
+      startedAt: expect.any(String),
+      base: null,
+      steps: [
+        {
+          id: "research",
+          status: "success",
+          session: "new",
+          max: null,
+          stepRuns: [
+            {
+              seq: 0,
+              stepId: "research",
+              round: 0,
+              looped: false,
+              status: "success",
+              target: { kind: "session", sessionId: SESSION },
+              item: null,
+              answer: null,
+              startedAt: expect.any(String),
+              endedAt: expect.any(String),
+            },
+          ],
+        },
+        {
+          id: "implement",
+          status: "running",
+          session: "new",
+          max: null,
+          stepRuns: [
+            expect.objectContaining({
+              seq: 1,
+              target: { kind: "session", sessionId: nextId },
+              endedAt: null,
+            }),
+          ],
+        },
+      ],
+    });
+    await expect(
+      client.flow.stepsOfRun({ runId: "no-such-run" }),
+    ).resolves.toBeNull();
+    await expect(
       client.flow.enterOutput({
         runId: ended.runId,
         seq: 1,

@@ -32,3 +32,12 @@ export interface StepScriptRunResponseDto {
   worktree: string | null;
   port: number | null;
 }
+
+export interface StepScriptRunRowResponseDto {
+  seq: number;
+  round: number;
+  ending: StepScriptEnding | null;
+  exitCode: number | null;
+  startedAt: string;
+  endedAt: string | null;
+}

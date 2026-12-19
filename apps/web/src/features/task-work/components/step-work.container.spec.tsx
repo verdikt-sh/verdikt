@@ -215,7 +215,7 @@ it("reads a script step that failed: its title and round, its log with how it en
       "Read-only log. This step runs a command; there is nothing to answer.",
     ),
   ).toBeInTheDocument();
-  expect(screen.getByText("exit 1 · 48 s")).toBeInTheDocument();
+  expect(screen.getByText("exit 1 · 48s")).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "Flow" })).toHaveTextContent(
     "Step 2 of 3",
   );
@@ -234,9 +234,9 @@ it("reads a script step played again in a later round, whose place in the run is
   expect(
     await screen.findByRole("log", { name: "./scripts/check.sh log" }),
   ).toBeInTheDocument();
-  expect(screen.getByRole("region", { name: "Flow" })).toHaveTextContent(
-    "Step 2 of 3, round 2",
-  );
+  const flow = screen.getByRole("region", { name: "Flow" });
+  expect(flow).toHaveTextContent("Step 2 of 3");
+  expect(flow).not.toHaveTextContent(/, round/u);
   expect(host.step).toHaveBeenCalledWith({ runId: RUN_ID, seq: 4 });
 });
 
@@ -265,7 +265,7 @@ it("shows what changed in a script that changed after the run started, and says 
   ).toBeInTheDocument();
   expect(screen.getByText("pnpm test")).toBeInTheDocument();
   expect(screen.queryByRole("log")).not.toBeInTheDocument();
-  expect(screen.getByText("changed · 48 s")).toBeInTheDocument();
+  expect(screen.getByText("changed · 48s")).toBeInTheDocument();
 });
 
 it("says a step that is still running is running, and follows its log", async () => {
@@ -280,7 +280,7 @@ it("says a step that is still running is running, and follows its log", async ()
   );
   openStep({ tasks: [task()] });
 
-  expect(await screen.findByText(/^running · \d+ s$/u)).toBeInTheDocument();
+  expect(await screen.findByText(/^running · \d+s$/u)).toBeInTheDocument();
   expect(screen.getByRole("img", { name: "Working" })).toBeInTheDocument();
   await vi.waitFor(() => {
     expect(host.watchStep).toHaveBeenCalledWith(

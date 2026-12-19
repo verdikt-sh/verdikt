@@ -1,39 +1,87 @@
-import type { RunStatus, SessionStatus } from "@repo/sdk";
+import type { SessionStatus, StepStatus } from "@repo/sdk";
 
-import { formatCount } from "~/lib/count";
+import { formatCount } from "~/lib/format";
 import type { StatusRole } from "~/lib/session-status";
 
-type RunStatusLook = {
+type StatusLook = {
+  label: string;
   glyph: SessionStatus;
   current: StatusRole;
   over: boolean;
-  stopped: string | null;
+  stopped: boolean;
 };
 
-export const RUN_STATUS_LOOK: Record<RunStatus, RunStatusLook> = {
-  running: { glyph: "working", current: "strong", over: false, stopped: null },
-  suspended: { glyph: "idle", current: "strong", over: false, stopped: null },
+type StatusShown = NonNullable<StepStatus> | "unreached";
+
+const STATUS_LOOK: Record<StatusShown, StatusLook> = {
+  running: {
+    label: "Working",
+    glyph: "working",
+    current: "strong",
+    over: false,
+    stopped: false,
+  },
+  suspended: {
+    label: "Suspended",
+    glyph: "idle",
+    current: "strong",
+    over: false,
+    stopped: false,
+  },
   waiting: {
+    label: "Waiting",
     glyph: "needs-input",
     current: "warning",
     over: false,
-    stopped: null,
+    stopped: false,
   },
-  failed: { glyph: "failed", current: "danger", over: true, stopped: "failed" },
-  success: { glyph: "idle", current: "strong", over: true, stopped: null },
-  canceled: {
+  failed: {
+    label: "Failed",
+    glyph: "failed",
+    current: "danger",
+    over: true,
+    stopped: true,
+  },
+  success: {
+    label: "Done",
     glyph: "idle",
     current: "strong",
     over: true,
-    stopped: "canceled",
+    stopped: false,
+  },
+  canceled: {
+    label: "Canceled",
+    glyph: "idle",
+    current: "strong",
+    over: true,
+    stopped: true,
   },
   interrupted: {
+    label: "Interrupted",
     glyph: "failed",
     current: "danger",
     over: false,
-    stopped: "interrupted",
+    stopped: true,
+  },
+  skipped: {
+    label: "Skipped",
+    glyph: "idle",
+    current: "strong",
+    over: true,
+    stopped: false,
+  },
+  unreached: {
+    label: "Not reached",
+    glyph: "idle",
+    current: "strong",
+    over: false,
+    stopped: false,
   },
 };
+
+export function statusLook(status: StepStatus): StatusLook {
+  return STATUS_LOOK[status ?? "unreached"];
+}
 
 export function stepPlace(index: number, count: number): string {
   return `step ${formatCount(Math.min(index + 1, count))} of ${formatCount(count)}`;

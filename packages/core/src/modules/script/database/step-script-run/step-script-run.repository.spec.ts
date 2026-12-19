@@ -33,10 +33,10 @@ const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const STARTED = new Date("2026-11-15T10:00:01.000Z");
 const ENDED = new Date("2026-11-15T10:00:49.000Z");
 
-function step(round: number): StepScriptRunAggregate {
+function step(round: number, seq = 1): StepScriptRunAggregate {
   return StepScriptRunAggregate.open({
     runId: RUN_ID,
-    seq: 1,
+    seq,
     round,
     taskId: TASK_ID,
     script: "scripts/check.sh",
@@ -141,6 +141,20 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(last?.round).toBe(2);
       expect(running.map((run) => run.id)).toEqual([`${RUN_ID}/1/2`]);
       expect(await runs.lastOf({ runId: RUN_ID, seq: 2 })).toBeNull();
+    });
+
+    it("finds the last round of each step a run played, in the order it played them", async () => {
+      await runs.save([step(1, 4), step(2, 4), step(1, 2), step(3, 2)]);
+
+      const last = await runs.ofRun(RUN_ID);
+
+      expect(last.map((run) => run.id)).toEqual([
+        `${RUN_ID}/2/3`,
+        `${RUN_ID}/4/2`,
+      ]);
+      expect(await runs.ofRun("0190a3c2-7b1e-7c00-8000-00000000ffff")).toEqual(
+        [],
+      );
     });
 
     it("deletes a step script run", async () => {

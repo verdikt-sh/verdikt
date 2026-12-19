@@ -1,4 +1,4 @@
-import type { Task, TaskState, WorktreePresence } from "@repo/sdk";
+import type { Task, TaskRun, TaskState, WorktreePresence } from "@repo/sdk";
 import { TASK_TITLE_LENGTH } from "@repo/sdk/task-title";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
@@ -11,6 +11,7 @@ import {
 } from "~/api/comment.queries";
 import { useNotShared } from "~/api/document-sharing.queries";
 import { useDocumentList } from "~/api/document.queries";
+import { useTaskRuns } from "~/api/flow.queries";
 import { useMemberTask } from "~/api/member-task.queries";
 import { useAnyConnection } from "~/api/server.queries";
 import { useRenameTask } from "~/api/task.mutations";
@@ -22,6 +23,7 @@ import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { DocumentList } from "~/features/task-view/components/document-list";
+import { FlowRunLine } from "~/features/task-view/components/flow-run-line";
 import { MemberDocumentList } from "~/features/task-view/components/member-document-list";
 import { MemberOwner } from "~/features/task-view/components/member-owner";
 import { SessionList } from "~/features/task-view/components/session-list";
@@ -93,6 +95,8 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   const openComments = useOpenCommentCounts(taskId, {
     enabled: task !== null && !pickedUp,
   });
+  const runs = useTaskRuns([taskId]);
+  const shownRun = shownRunOf(runs);
   const turnTask = useTurnTaskWithNotice();
   const agentLaunchBlock = useAgentLaunchBlock();
   const archiveRequest = useArchiveRequestActions();
@@ -190,6 +194,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                 />
               ))}
           </TaskMeta>
+          <LastRunLine run={shownRun} />
           {task.worktree.status === "ready" ? (
             <TaskViewColumns
               main={
@@ -222,6 +227,8 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                   taskOff={showsOff(task, isMissing(presence))}
                   newSessionDisabledReason={agentLaunchBlock}
                   ended={pickedUpEndingOf(task)}
+                  runs={runs}
+                  shown={shownRun}
                   now={new Date(taskList.dataUpdatedAt)}
                 />
               }
@@ -233,6 +240,17 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
         {question}
       </main>
     </>
+  );
+}
+
+function shownRunOf(runs: readonly TaskRun[]): TaskRun | null {
+  return runs.at(-1) ?? null;
+}
+
+function LastRunLine({ run }: { run: TaskRun | null }) {
+  const now = useNow();
+  return run === null ? null : (
+    <FlowRunLine taskId={run.taskId} run={run} now={now} />
   );
 }
 

@@ -4,6 +4,7 @@ import type {
   FlowRun,
   FlowRunStepRead,
   FlowSummary,
+  StepsOfRunRead,
   StepTarget,
   TaskRun,
 } from "@repo/sdk";
@@ -23,10 +24,16 @@ import {
   flowQuery,
   flowRunQuery,
   flowRunStepQuery,
+  stepsOfRunQuery,
   taskListQuery,
   taskRunsQuery,
 } from "~/lib/host-queries";
 import { tellStepStartWaiting } from "~/lib/step-starts";
+
+type FlowRunAt = {
+  run: FlowRun | null;
+  next: StepTarget | null | undefined;
+};
 
 const NO_RUNS: readonly TaskRun[] = [];
 
@@ -92,7 +99,36 @@ export function useTaskRuns(taskIds: readonly string[]): readonly TaskRun[] {
   );
 }
 
-export function useFlowRunAt(target: StepTarget): FlowRun | null {
+export function useStepsOfRun(runId: string): {
+  steps: StepsOfRunRead;
+  loading: boolean;
+  failed: boolean;
+} {
+  const query = useQuery(stepsOfRunQuery(runId));
+  return {
+    steps: query.data ?? null,
+    loading: query.isPending,
+    failed: query.isError,
+  };
+}
+
+function flowRunAt(
+  run: FlowRun | null,
+  query: {
+    isFetching: boolean;
+    isStale: boolean;
+    isFetchedAfterMount: boolean;
+    isError: boolean;
+  },
+): FlowRunAt {
+  const current =
+    !query.isFetching &&
+    !query.isError &&
+    (!query.isStale || query.isFetchedAfterMount);
+  return { run, next: run === null || !current ? undefined : run.next };
+}
+
+export function useFlowRunAt(target: StepTarget): FlowRunAt {
   const bySession = useQuery({
     ...flowRunQuery(target.kind === "session" ? target.sessionId : ""),
     enabled: target.kind === "session",
@@ -104,10 +140,9 @@ export function useFlowRunAt(target: StepTarget): FlowRun | null {
     ),
     enabled: target.kind === "step",
   });
-  if (target.kind === "session") {
-    return bySession.data ?? null;
-  }
-  return byStep.data?.run ?? null;
+  return target.kind === "session"
+    ? flowRunAt(bySession.data ?? null, bySession)
+    : flowRunAt(byStep.data?.run ?? null, byStep);
 }
 
 async function follow(
@@ -131,6 +166,10 @@ async function follow(
     }
     void queryClient.invalidateQueries({ queryKey: orpc.flow.runStep.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.flow.taskRuns.key() });
+    void queryClient.invalidateQueries({
+      queryKey: orpc.flow.stepsOfRun.key(),
+    });
+    void queryClient.invalidateQueries({ queryKey: orpc.script.runs.key() });
     if (sessionId !== null && stepStartWaiting) {
       tellStepStartWaiting(sessionId);
     }

@@ -1,6 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { startSecretSchema } from "./flow-secret.contract.js";
 import {
   effortSchema,
   modelSchema,
@@ -109,9 +110,7 @@ export const runStepInputSchema = z.object({
   seq: z.number().int().min(0),
 });
 
-export const enterOutputInputSchema = z.object({
-  runId: z.string().min(1),
-  seq: z.number().int().min(0),
+export const enterOutputInputSchema = runStepInputSchema.extend({
   key: z.string().min(1),
   value: z.string().min(1),
 });
@@ -153,6 +152,12 @@ export const taskRunsInputSchema = z.object({
   taskIds: z.array(z.uuid()).max(1000),
 });
 
+export const runItemSchema = z.strictObject({
+  index: z.number().int().nonnegative(),
+  count: z.number().int().positive(),
+  label: z.string(),
+});
+
 export const taskRunStepSchema = z.strictObject({
   seq: z.number().int().nonnegative(),
   stepId: z.string(),
@@ -160,13 +165,7 @@ export const taskRunStepSchema = z.strictObject({
   looped: z.boolean(),
   status: runStatusSchema,
   target: stepTargetSchema,
-  item: z
-    .strictObject({
-      index: z.number().int().nonnegative(),
-      count: z.number().int().positive(),
-      label: z.string(),
-    })
-    .nullable(),
+  item: runItemSchema.nullable(),
 });
 
 export const taskRunSchema = z.strictObject({
@@ -182,6 +181,30 @@ export const taskRunSchema = z.strictObject({
 export const taskRunsSchema = z.strictObject({
   runs: z.array(taskRunSchema),
 });
+
+export const stepsOfRunInputSchema = z.object({ runId: z.string().min(1) });
+
+export const stepRunSchema = taskRunStepSchema.extend({
+  answer: z.string().nullable(),
+  startedAt: z.string(),
+  endedAt: z.string().nullable(),
+});
+
+export const stepWithRunsSchema = z.strictObject({
+  id: z.string(),
+  status: stepStatusSchema,
+  session: z.enum(["new", "reuse", "fork"]).nullable(),
+  max: z.number().int().nonnegative().nullable(),
+  stepRuns: z.array(stepRunSchema),
+});
+
+export const stepsOfRunSchema = z.strictObject({
+  startedAt: z.string(),
+  base: z.string().nullable(),
+  steps: z.array(stepWithRunsSchema),
+});
+
+export const stepsOfRunReadSchema = stepsOfRunSchema.nullable();
 
 export const flowRunStepReadSchema = z
   .strictObject({
@@ -303,20 +326,6 @@ export const startQuestionSchema = z.strictObject({
   diff: scriptDiffSchema.nullable(),
 });
 
-export const secretFoundSchema = z.enum([
-  "device",
-  "shell",
-  "limited",
-  "missing",
-  "unreadable",
-]);
-
-export const startSecretSchema = z.strictObject({
-  name: z.string(),
-  found: secretFoundSchema,
-  ready: z.boolean(),
-});
-
 export const startCheckSchema = z.strictObject({
   flow: z.string().nullable(),
   refused: z.string().nullable(),
@@ -406,6 +415,7 @@ export const flowContract = {
   taskRuns: oc.input(taskRunsInputSchema).output(taskRunsSchema),
   next: oc.input(nextStepInputSchema).output(flowRunSchema),
   runStep: oc.input(runStepInputSchema).output(flowRunStepReadSchema),
+  stepsOfRun: oc.input(stepsOfRunInputSchema).output(stepsOfRunReadSchema),
   enterOutput: oc.input(enterOutputInputSchema).output(stepHandledSchema),
   rerunStep: oc.input(runStepInputSchema).output(stepRerunSchema),
   oneMoreRound: oc.input(runStepInputSchema).output(stepRerunSchema),
@@ -438,6 +448,12 @@ export type FlowRunRead = z.infer<typeof flowRunReadSchema>;
 export type TaskRunsInput = z.infer<typeof taskRunsInputSchema>;
 export type TaskRun = z.infer<typeof taskRunSchema>;
 export type TaskRunStep = z.infer<typeof taskRunStepSchema>;
+export type RunItem = z.infer<typeof runItemSchema>;
+export type StepsOfRunInput = z.infer<typeof stepsOfRunInputSchema>;
+export type StepRun = z.infer<typeof stepRunSchema>;
+export type StepWithRuns = z.infer<typeof stepWithRunsSchema>;
+export type StepsOfRun = z.infer<typeof stepsOfRunSchema>;
+export type StepsOfRunRead = z.infer<typeof stepsOfRunReadSchema>;
 export type TaskRuns = z.infer<typeof taskRunsSchema>;
 export type StepTarget = z.infer<typeof stepTargetSchema>;
 export type SessionTarget = z.infer<typeof sessionTargetSchema>;
@@ -465,8 +481,6 @@ export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;
 export type PrepareFlowInput = z.infer<typeof prepareFlowInputSchema>;
 export type StartQuestion = z.infer<typeof startQuestionSchema>;
 export type StartCheck = z.infer<typeof startCheckSchema>;
-export type SecretFound = z.infer<typeof secretFoundSchema>;
-export type StartSecret = z.infer<typeof startSecretSchema>;
 export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type StepHandled = z.infer<typeof stepHandledSchema>;

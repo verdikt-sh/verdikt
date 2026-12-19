@@ -1,7 +1,10 @@
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import type {
+  FlowSource,
   InputValue,
   SnapshotStep,
+  StepRoute,
+  StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
@@ -38,6 +41,101 @@ const UPGRADE: SnapshotStep = {
   outputs: null,
   route: null,
 };
+
+const LATER = new Date("2026-12-01T10:05:00.000Z");
+
+const BACK_TO_BUILD: StepRoute = {
+  answer: null,
+  max: 2,
+  next: {
+    kind: "table",
+    edges: [
+      { answer: "pass", to: { kind: "below" } },
+      { answer: "fail", to: { kind: "step", id: "build" } },
+    ],
+  },
+};
+
+function skill(id: string, session: StepSession): SnapshotStep {
+  return {
+    kind: "skill",
+    id,
+    skill: id,
+    args: null,
+    transition: "goes-on",
+    model: "opus",
+    effort: "high",
+    session,
+    foreach: null,
+    outputs: null,
+    route: null,
+  };
+}
+
+const TEST: SnapshotStep = {
+  kind: "script",
+  foreach: null,
+  id: "test",
+  script: {
+    level: "project",
+    root: "/code/platform",
+    path: "scripts/test.sh",
+    fingerprint: "f1",
+    content: "exit 0\n",
+  },
+  timeoutMs: 600_000,
+  transition: "goes-on",
+  outputs: null,
+  route: BACK_TO_BUILD,
+  secrets: [],
+};
+
+function looped(source: FlowSource): FlowRunAggregate {
+  const run = FlowRunAggregate.start({
+    id: "run-1",
+    taskId: "task-1",
+    sessionId: "session-0",
+    ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+    source,
+    snapshot: {
+      name: "ship",
+      argument: "",
+      inputs: [],
+      steps: [
+        skill("build", "new"),
+        skill("lint", "reuse"),
+        TEST,
+        skill("ship", "fork"),
+        skill("deploy", "new"),
+      ],
+      launch: null,
+    },
+    at: LAUNCHED,
+  });
+  run.saved();
+  return run;
+}
+
+function playRounds(run: FlowRunAggregate, outcomes: string[]): void {
+  for (const outcome of outcomes) {
+    for (const _ of ["build", "lint"]) {
+      const seq = run.currentStep()?.seq ?? -1;
+      run.advance({
+        fromSeq: seq,
+        nextSessionId: `session-${String(seq + 1)}`,
+        at: LATER,
+      });
+    }
+    const seq = run.currentStep()?.seq ?? -1;
+    run.scriptEnded({
+      seq,
+      status: "success",
+      outputs: { outcome },
+      nextSessionId: `session-${String(seq + 1)}`,
+      at: LATER,
+    });
+  }
+}
 
 function launchedWith(hosts: InputValue): FlowRunAggregate {
   const run = FlowRunAggregate.start({
@@ -84,5 +182,81 @@ describe("FlowRunViewService", () => {
     expect(view.node(run).steps.map(({ item }) => item)).toEqual([
       { index: 0, count: 2, label: MASK },
     ]);
+  });
+
+  it("lists every step of the run's flow with its step runs in order, its session mode, its max: and the answer that routed each step run", () => {
+    const run = looped({ kind: "working-tree" });
+    playRounds(run, ["fail", "pass"]);
+
+    const steps = view.steps(run);
+
+    expect(steps).toMatchObject({
+      startedAt: LAUNCHED.toISOString(),
+      base: null,
+    });
+    expect(
+      steps.steps.map(({ id, status, session, max, stepRuns: played }) => ({
+        id,
+        status,
+        session,
+        max,
+        stepRuns: played.map(({ seq, round, answer }) => ({
+          seq,
+          round,
+          answer,
+        })),
+      })),
+    ).toEqual([
+      {
+        id: "build",
+        status: "success",
+        session: "new",
+        max: null,
+        stepRuns: [
+          { seq: 0, round: 0, answer: null },
+          { seq: 3, round: 1, answer: null },
+        ],
+      },
+      {
+        id: "lint",
+        status: "success",
+        session: "reuse",
+        max: null,
+        stepRuns: [
+          { seq: 1, round: 0, answer: null },
+          { seq: 4, round: 1, answer: null },
+        ],
+      },
+      {
+        id: "test",
+        status: "success",
+        session: null,
+        max: 2,
+        stepRuns: [
+          { seq: 2, round: 0, answer: "fail" },
+          { seq: 5, round: 1, answer: "pass" },
+        ],
+      },
+      {
+        id: "ship",
+        status: "running",
+        session: "fork",
+        max: null,
+        stepRuns: [{ seq: 6, round: 0, answer: null }],
+      },
+      { id: "deploy", status: null, session: "new", max: null, stepRuns: [] },
+    ]);
+    expect(steps.steps[0]?.stepRuns[0]).toMatchObject({
+      startedAt: LAUNCHED.toISOString(),
+      endedAt: LATER.toISOString(),
+      target: { kind: "session", sessionId: "session-0" },
+    });
+    expect(steps.steps[3]?.stepRuns[0]?.endedAt).toBeNull();
+  });
+
+  it("names the base a run was launched from, and none for the local version", () => {
+    const run = looped({ kind: "base", ref: "origin/main", commit: "c0ffee" });
+
+    expect(view.steps(run).base).toBe("origin/main");
   });
 });

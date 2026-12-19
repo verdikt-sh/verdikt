@@ -15,6 +15,7 @@ import {
 import { StepScriptRunAggregate } from "@repo/core/modules/script/domain/step-script-run/step-script-run.aggregate";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import type { StepScriptRunResponseDto } from "@repo/core/modules/script/script.service";
+import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
@@ -407,6 +408,32 @@ describe("StepScriptService", () => {
       status: "failed",
       outputs: {},
     });
+  });
+
+  it("lists the last run of each step script of a flow run, with how it ended and when, without its log", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script);
+    await spawned();
+    bed.processes.write(FIRST_PID, { stream: "err", text: "2 failed\n" });
+    bed.processes.exit(FIRST_PID, { code: 1, signal: null, error: null });
+    const step = await settled();
+    const runs = await bed.module.get(StepScriptViewService).runsOf(RUN_ID);
+
+    expect(runs).toEqual([
+      {
+        seq: 1,
+        round: 1,
+        ending: "code",
+        exitCode: 1,
+        startedAt: step.startedAt,
+        endedAt: step.endedAt,
+      },
+    ]);
+    expect(step.endedAt).not.toBeNull();
   });
 
   it("keeps which command was not found, and the PATH it ran with, when the script exits 127, and leaves its log as it wrote it", async () => {

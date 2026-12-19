@@ -439,4 +439,29 @@ describe("FlowRunAggregate, its routes", () => {
       check: { outputs: { outcome: "pass" } },
     });
   });
+
+  it("reads the answer that routed each finished step run, and none for a step without a route or a step run still running", () => {
+    const run = launched(...CHECKED);
+
+    handsOver(run);
+    scriptEnds(run, { status: "success", outputs: { outcome: "fail" } });
+    handsOver(run);
+    scriptEnds(run, { status: "failed" });
+
+    expect(run.steps.map(({ seq }) => run.path().answerAt(seq))).toEqual([
+      null,
+      "fail",
+      null,
+      "failed",
+    ]);
+  });
+
+  it("reads the answer of a jump as none, since no answer chose it", () => {
+    const run = launched(skill("a"), script("b", jump(to("a"), 1)), skill("c"));
+
+    handsOver(run);
+    scriptEnds(run, { status: "success" });
+
+    expect(run.path().answerAt(1)).toBeNull();
+  });
 });

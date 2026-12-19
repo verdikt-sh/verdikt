@@ -1,4 +1,31 @@
+export type Noun = { one: string; other: string };
+
 const COUNT = new Intl.NumberFormat("en");
+
+const PLURAL = new Intl.PluralRules("en");
+
+const SECOND_MS = 1000;
+const MINUTE_MS = 60 * SECOND_MS;
+const HOUR_MS = 60 * MINUTE_MS;
+
+const DURATION = {
+  style: "unit",
+  unitDisplay: "narrow",
+  maximumFractionDigits: 0,
+} as const;
+
+const DURATION_SECONDS = new Intl.NumberFormat("en", {
+  ...DURATION,
+  unit: "second",
+});
+const DURATION_MINUTES = new Intl.NumberFormat("en", {
+  ...DURATION,
+  unit: "minute",
+});
+const DURATION_HOURS = new Intl.NumberFormat("en", {
+  ...DURATION,
+  unit: "hour",
+});
 
 const SECONDS = new Intl.NumberFormat("en", {
   minimumFractionDigits: 1,
@@ -113,6 +140,27 @@ export function formatChange(value: number): string {
 
 export function formatCount(value: number): string {
   return COUNT.format(value);
+}
+
+export function pluralOf(count: number, noun: Noun): string {
+  return PLURAL.select(count) === "one" ? noun.one : noun.other;
+}
+
+export function formatCounted(count: number, noun: Noun): string {
+  return `${COUNT.format(count)} ${pluralOf(count, noun)}`;
+}
+
+export function formatDuration(ms: number): string {
+  const elapsed = Math.max(0, ms);
+  const seconds = Math.round(elapsed / SECOND_MS);
+  if (seconds < 60) {
+    return DURATION_SECONDS.format(seconds);
+  }
+  const minutes = Math.round(elapsed / MINUTE_MS);
+  if (minutes < 60) {
+    return DURATION_MINUTES.format(minutes);
+  }
+  return DURATION_HOURS.format(Math.round(elapsed / HOUR_MS));
 }
 
 export function formatPercentChange(ratio: number): string {

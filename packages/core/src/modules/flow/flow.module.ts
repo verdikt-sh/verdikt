@@ -30,6 +30,7 @@ import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunStepQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.query-handler";
 import { GetFlowRunQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query-handler";
 import { GetFlowQueryHandler } from "@repo/core/modules/flow/queries/get-flow/get-flow.query-handler";
+import { GetStepsOfRunQueryHandler } from "@repo/core/modules/flow/queries/get-steps-of-run/get-steps-of-run.query-handler";
 import { ListFlowGroupsQueryHandler } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query-handler";
 import { ListFlowsQueryHandler } from "@repo/core/modules/flow/queries/list-flows/list-flows.query-handler";
 import { ListSecretsQueryHandler } from "@repo/core/modules/flow/queries/list-secrets/list-secrets.query-handler";
@@ -106,6 +107,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     GetFlowRunQueryHandler,
     ListTaskRunsQueryHandler,
     GetFlowRunStepQueryHandler,
+    GetStepsOfRunQueryHandler,
     NextStepCommandHandler,
     EnterStepOutputCommandHandler,
     RerunStepCommandHandler,

@@ -130,6 +130,25 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     return routed.kind === "stop" ? null : routed;
   }
 
+  public answerAt(seq: number): string | null {
+    const play = this.playAt(seq);
+    const index = this.indexOf(play.stepId);
+    const route =
+      index === null ? null : (this.props.steps[index]?.route ?? null);
+    if (
+      play.parentSeq !== null ||
+      !play.ended ||
+      route === null ||
+      route.next.kind === "jump"
+    ) {
+      return null;
+    }
+    return this.answerOf(play, {
+      route,
+      status: play.status === "failed" ? "failed" : "success",
+    });
+  }
+
   public statuses(): StepStatus[] {
     const { runStatus } = this.props;
     const current = this.plays().at(-1);

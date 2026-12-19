@@ -65,19 +65,6 @@ import {
   toRepoList,
 } from "@repo/host/rpc/mappers/repo.mapper";
 import {
-  toDeclineScriptCommand,
-  toGetScriptRunQuery,
-  toRunScriptCommand,
-  toScriptRun,
-  toTrustScriptCommand,
-  toListTrustedReposQuery,
-  toRevokeTrustCommand,
-  toTrustedRepos,
-  toScriptDone,
-  toGetStepScriptRunQuery,
-  toStepScriptRun,
-} from "@repo/host/rpc/mappers/script.mapper";
-import {
   toAcceptAccessLinkCommand,
   toCheckServerCommand,
   toConnectServerCommand,
@@ -139,6 +126,7 @@ import { notificationRouter } from "@repo/host/rpc/notification.router";
 import { organisationPluginRouter } from "@repo/host/rpc/organisation-plugin.router";
 import { preferenceRouter } from "@repo/host/rpc/preference.router";
 import { problemReportRouter } from "@repo/host/rpc/problem-report.router";
+import { scriptRouter } from "@repo/host/rpc/script.router";
 import { sessionRouter } from "@repo/host/rpc/session.router";
 import { skillRouter } from "@repo/host/rpc/skill.router";
 import { syncRouter } from "@repo/host/rpc/sync.router";
@@ -379,43 +367,7 @@ export const hostRouter = os.router({
         ),
     ),
   },
-  script: {
-    get: os.script.get.handler(async ({ context, input }) =>
-      toScriptRun(await context.queryBus.execute(toGetScriptRunQuery(input))),
-    ),
-    watchRun: os.script.watchRun.handler(({ context, input }) =>
-      context.scripts.watchRun(input),
-    ),
-    run: os.script.run.handler(async ({ context, input }) =>
-      toScriptRun(await context.commandBus.execute(toRunScriptCommand(input))),
-    ),
-    trust: os.script.trust.handler(async ({ context, input }) =>
-      toScriptRun(
-        await context.commandBus.execute(toTrustScriptCommand(input)),
-      ),
-    ),
-    decline: os.script.decline.handler(async ({ context, input }) =>
-      toScriptRun(
-        await context.commandBus.execute(toDeclineScriptCommand(input)),
-      ),
-    ),
-    trusted: os.script.trusted.handler(async ({ context }) =>
-      toTrustedRepos(await context.queryBus.execute(toListTrustedReposQuery())),
-    ),
-    revoke: os.script.revoke.handler(async ({ context, input }) =>
-      toScriptDone(
-        await context.commandBus.execute(toRevokeTrustCommand(input)),
-      ),
-    ),
-    step: os.script.step.handler(async ({ context, input }) =>
-      toStepScriptRun(
-        await context.queryBus.execute(toGetStepScriptRunQuery(input)),
-      ),
-    ),
-    watchStep: os.script.watchStep.handler(({ context, input }) =>
-      context.scripts.watchStep(input),
-    ),
-  },
+  script: scriptRouter,
   document: documentRouter,
   skill: skillRouter,
   comment: {

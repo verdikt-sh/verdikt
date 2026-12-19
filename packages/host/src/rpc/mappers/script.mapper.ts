@@ -6,6 +6,8 @@ import { GetScriptRunQuery } from "@repo/core/modules/script/queries/get-script-
 import type { GetScriptRunResponseDto } from "@repo/core/modules/script/queries/get-script-run/get-script-run.response.dto";
 import { GetStepScriptRunQuery } from "@repo/core/modules/script/queries/get-step-script-run/get-step-script-run.query";
 import type { GetStepScriptRunResponseDto } from "@repo/core/modules/script/queries/get-step-script-run/get-step-script-run.response.dto";
+import { ListStepScriptRunsQuery } from "@repo/core/modules/script/queries/list-step-script-runs/list-step-script-runs.query";
+import type { ListStepScriptRunsResponseDto } from "@repo/core/modules/script/queries/list-step-script-runs/list-step-script-runs.response.dto";
 import { ListTrustedReposQuery } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.query";
 import type { ListTrustedReposResponseDto } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.response.dto";
 import type {
@@ -14,6 +16,8 @@ import type {
   ScriptRun,
   ScriptDone,
   StepScriptRead,
+  StepScriptRuns,
+  StepScriptRunsInput,
   TrustedRepos,
   TrustScriptInput,
 } from "@repo/sdk";
@@ -186,5 +190,26 @@ export function toStepScriptRun(
     endedAt: run.endedAt,
     worktree: run.worktree,
     port: run.port,
+  };
+}
+
+export function toListStepScriptRunsQuery(
+  input: StepScriptRunsInput,
+): ListStepScriptRunsQuery {
+  return new ListStepScriptRunsQuery({ runId: input.runId });
+}
+
+export function toStepScriptRuns(
+  read: ListStepScriptRunsResponseDto,
+): StepScriptRuns {
+  return {
+    runs: read.runs.map((run) => ({
+      seq: run.seq,
+      round: run.round,
+      ending: run.ending,
+      exitCode: run.exitCode,
+      startedAt: run.startedAt,
+      endedAt: run.endedAt,
+    })),
   };
 }

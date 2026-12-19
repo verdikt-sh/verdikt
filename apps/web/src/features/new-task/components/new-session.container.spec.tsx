@@ -7,6 +7,7 @@ import type {
   SkillList,
   Task,
   TaskList,
+  TaskRun,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -35,6 +36,7 @@ import {
   repoListQuery,
   skillListQuery,
   taskListQuery,
+  taskRunsQuery,
 } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
@@ -216,6 +218,7 @@ type Opening = {
   models?: ClaudeModels | null;
   at?: string;
   flows?: FlowSummary[];
+  runs?: TaskRun[];
 };
 
 async function openNewSession({
@@ -224,6 +227,7 @@ async function openNewSession({
   models = MODELS,
   at = TASK_ID,
   flows = [],
+  runs = [],
 }: Opening = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -243,6 +247,7 @@ async function openNewSession({
   }
   queryClient.setQueryData(skillListQuery(WIDGET.id).queryKey, SKILLS);
   queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows });
+  queryClient.setQueryData(taskRunsQuery([at]).queryKey, { runs });
   const router = routerAt(
     () => (
       <TooltipProvider>
@@ -323,6 +328,37 @@ function pressConfirm(): void {
     );
   });
 }
+
+it("asks for a new standalone session in a task that has a flow run, and says it runs outside the flow", async () => {
+  await openNewSession({
+    runs: [
+      {
+        taskId: TASK_ID,
+        runId: "run-1",
+        flowName: "ship",
+        status: "running",
+        stepIndex: 0,
+        stepCount: 2,
+        steps: [],
+      },
+    ],
+  });
+
+  expect(
+    screen.getAllByRole("heading", {
+      level: 1,
+      name: "New standalone session",
+    }),
+  ).toHaveLength(2);
+  expect(
+    screen.getByText("Runs in the worktree of the task, outside the flow."),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText(
+      "Runs in the task's worktree, next to its other sessions.",
+    ),
+  ).not.toBeInTheDocument();
+});
 
 it("asks for a new session in the task, with the prompt focused, and says where it runs", async () => {
   const { prompt } = await openNewSession();

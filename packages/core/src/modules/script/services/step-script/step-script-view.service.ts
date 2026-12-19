@@ -9,7 +9,10 @@ import {
   type StepScriptRunRepositoryPort,
 } from "@repo/core/modules/script/database/step-script-run/step-script-run.repository.port";
 import type { StepScriptRunAggregate } from "@repo/core/modules/script/domain/step-script-run/step-script-run.aggregate";
-import type { StepScriptRunResponseDto } from "@repo/core/modules/script/mappers/step-script-run.response.dto";
+import type {
+  StepScriptRunResponseDto,
+  StepScriptRunRowResponseDto,
+} from "@repo/core/modules/script/mappers/step-script-run.response.dto";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
@@ -38,6 +41,18 @@ export class StepScriptViewService {
   ): Promise<StepScriptRunResponseDto | null> {
     const run = await this.runs.lastOf(input);
     return run === null ? null : this.viewOf(run, 0);
+  }
+
+  public async runsOf(runId: string): Promise<StepScriptRunRowResponseDto[]> {
+    const runs = await this.runs.ofRun(runId);
+    return runs.map((run) => ({
+      seq: run.seq,
+      round: run.round,
+      ending: run.ending,
+      exitCode: run.exitCode,
+      startedAt: run.startedAt.toISOString(),
+      endedAt: run.endedAt?.toISOString() ?? null,
+    }));
   }
 
   public async *watchStep({

@@ -22,6 +22,12 @@ import type { ListFlowsResponseDto } from "@repo/core/modules/flow/queries/list-
 import { ListTaskRunsQuery } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query";
 import type { ListTaskRunsResponseDto } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.response.dto";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
+import {
+  toGetStepsOfRunQuery,
+  toStepsOfRun,
+  toSessionTarget,
+  toStepRunTarget,
+} from "@repo/host/rpc/mappers/flow-steps-of-run.mapper";
 import type {
   EnterOutputInput,
   FlowDefaults,
@@ -46,9 +52,7 @@ import type {
   StepRerun,
   PrepareFlowInput,
   RunStepInput,
-  SessionTarget,
   StartCheck,
-  StepRunTarget,
   TrustFlowInput,
   ListFlowsInput,
   NextStepInput,
@@ -150,18 +154,6 @@ export function toFlowRunScriptStep(
     status: step.status,
     round: step.round,
   };
-}
-
-export function toSessionTarget(
-  next: Extract<StepTargetDto, { kind: "session" }>,
-): SessionTarget {
-  return { kind: "session", sessionId: next.sessionId };
-}
-
-export function toStepRunTarget(
-  next: Extract<StepTargetDto, { kind: "step" }>,
-): StepRunTarget {
-  return { kind: "step", runId: next.runId, seq: next.seq };
 }
 
 export function toAnswerStop(
@@ -477,3 +469,5 @@ export {
   toSuggestTrusted,
   toTrustSuggestScriptCommand,
 } from "@repo/host/rpc/mappers/flow-suggest.mapper";
+
+export { toGetStepsOfRunQuery, toStepsOfRun, toSessionTarget, toStepRunTarget };

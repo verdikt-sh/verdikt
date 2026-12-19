@@ -3,8 +3,8 @@ import { SquareTerminal, Workflow } from "lucide-react";
 
 import { StatusDot, StatusGlyph } from "~/components/status-glyph";
 import { cn } from "~/lib/cn";
-import { formatCount } from "~/lib/count";
-import { RUN_STATUS_LOOK, stepPlace } from "~/lib/run-status";
+import { formatCount } from "~/lib/format";
+import { statusLook, stepPlace } from "~/lib/run-status";
 
 type CardActivityProps = { activity: TaskActivity };
 
@@ -25,15 +25,16 @@ const SESSION_COUNTS: readonly {
 
 function stateOf({ status, step, round }: ActivityFlow): string {
   if (status === "success") return "done";
-  const { stopped } = RUN_STATUS_LOOK[status];
-  if (stopped !== null) {
-    return step === null ? stopped : `${step} ${stopped}`;
+  const look = statusLook(status);
+  const label = look.label.toLocaleLowerCase("en");
+  if (look.stopped) {
+    return step === null ? label : `${step} ${label}`;
   }
   const said =
     status === "waiting"
       ? "waiting for input"
       : status === "suspended"
-        ? "suspended"
+        ? label
         : round > 0
           ? `round ${formatCount(round)}`
           : null;
@@ -53,7 +54,7 @@ function StepDots({ flow }: { flow: ActivityFlow }) {
           <StatusDot
             key={index}
             data-testid="step-dot"
-            tone={RUN_STATUS_LOOK[flow.status].current}
+            tone={statusLook(flow.status).current}
             className="size-1"
           />
         ) : (
@@ -76,7 +77,7 @@ function StepDots({ flow }: { flow: ActivityFlow }) {
 function FlowLine({ flow }: { flow: ActivityFlow }) {
   return (
     <>
-      <StatusGlyph status={RUN_STATUS_LOOK[flow.status].glyph} />
+      <StatusGlyph status={statusLook(flow.status).glyph} />
       <Workflow aria-hidden="true" className="size-3 shrink-0" />
       {flow.name === null ? (
         <span className="min-w-0 truncate">A personal flow</span>

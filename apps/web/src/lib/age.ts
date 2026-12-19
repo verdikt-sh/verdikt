@@ -1,3 +1,4 @@
+import { capitalized } from "~/lib/capitalized";
 import { formatDay } from "~/lib/date-format";
 
 const MINUTE = 60_000;
@@ -20,10 +21,6 @@ const minutes = unitFormat("minute");
 const hours = unitFormat("hour");
 const days = unitFormat("day");
 const weeks = unitFormat("week");
-
-function capitalized(text: string): string {
-  return text.charAt(0).toLocaleUpperCase("en") + text.slice(1);
-}
 
 export function formatAge(at: Date, now: Date): string {
   const elapsed = now.getTime() - at.getTime();

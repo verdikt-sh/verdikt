@@ -1,0 +1,27 @@
+import type { StepTarget } from "@repo/sdk";
+
+import { formatCounted, type Noun } from "~/lib/format";
+
+const SESSION: Noun = { one: "session", other: "sessions" };
+
+export function sessionsOf(
+  stepRuns: readonly { target: StepTarget }[],
+): Set<string> {
+  return new Set(
+    stepRuns.flatMap(({ target }) =>
+      target.kind === "session" ? [target.sessionId] : [],
+    ),
+  );
+}
+
+export function standaloneSessions<Session extends { id: string }>(
+  sessions: readonly Session[],
+  runs: readonly { steps: readonly { target: StepTarget }[] }[],
+): Session[] {
+  const inRuns = sessionsOf(runs.flatMap((run) => run.steps));
+  return sessions.filter(({ id }) => !inRuns.has(id));
+}
+
+export function formatSessions(count: number): string {
+  return formatCounted(count, SESSION);
+}

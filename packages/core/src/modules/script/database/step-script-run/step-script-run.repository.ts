@@ -33,6 +33,18 @@ export class StepScriptRunRepository implements StepScriptRunRepositoryPort {
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 
+  public async ofRun(runId: string): Promise<StepScriptRunAggregate[]> {
+    const rows = await this.db
+      .selectFrom("step_script_run")
+      .selectAll()
+      .where("run_id", "=", runId)
+      .orderBy("seq")
+      .orderBy("round")
+      .execute();
+    const last = new Map(rows.map((row) => [row.seq, row]));
+    return [...last.values()].map((row) => this.#mapper.toDomain(row));
+  }
+
   public async lastOf({
     runId,
     seq,

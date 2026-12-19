@@ -1,0 +1,60 @@
+import type { StepTarget as StepTargetDto } from "@repo/core/modules/flow/flow.service";
+import { GetStepsOfRunQuery } from "@repo/core/modules/flow/queries/get-steps-of-run/get-steps-of-run.query";
+import type { StepsOfRunResponseDto } from "@repo/core/modules/flow/queries/get-steps-of-run/get-steps-of-run.response.dto";
+import type {
+  StepsOfRunInput,
+  StepsOfRunRead,
+  SessionTarget,
+  StepRunTarget,
+} from "@repo/sdk";
+
+export function toGetStepsOfRunQuery(
+  input: StepsOfRunInput,
+): GetStepsOfRunQuery {
+  return new GetStepsOfRunQuery({ runId: input.runId });
+}
+
+export function toSessionTarget(
+  next: Extract<StepTargetDto, { kind: "session" }>,
+): SessionTarget {
+  return { kind: "session", sessionId: next.sessionId };
+}
+
+export function toStepRunTarget(
+  next: Extract<StepTargetDto, { kind: "step" }>,
+): StepRunTarget {
+  return { kind: "step", runId: next.runId, seq: next.seq };
+}
+
+export function toStepsOfRun(
+  read: StepsOfRunResponseDto | null,
+): StepsOfRunRead {
+  if (read === null) {
+    return null;
+  }
+  return {
+    startedAt: read.startedAt,
+    base: read.base,
+    steps: read.steps.map((step) => ({
+      id: step.id,
+      status: step.status,
+      session: step.session,
+      max: step.max,
+      stepRuns: step.stepRuns.map((stepRun) => ({
+        seq: stepRun.seq,
+        stepId: stepRun.stepId,
+        round: stepRun.round,
+        looped: stepRun.looped,
+        status: stepRun.status,
+        target:
+          stepRun.target.kind === "session"
+            ? toSessionTarget(stepRun.target)
+            : toStepRunTarget(stepRun.target),
+        item: stepRun.item,
+        answer: stepRun.answer,
+        startedAt: stepRun.startedAt,
+        endedAt: stepRun.endedAt,
+      })),
+    })),
+  };
+}
