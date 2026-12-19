@@ -16,6 +16,7 @@ import { RowMenu } from "~/features/sidebar/components/row-menu";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
 import type { MoveTarget } from "~/hooks/use-move-to-organisation";
 import type { RunRowAction } from "~/hooks/use-row-actions";
+import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
 import { rowActions, type RowTarget } from "~/lib/row-actions";
 
 vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
@@ -58,6 +59,7 @@ type Aim = {
   target: RowTarget | null;
   status?: SessionStatus;
   moveTargets?: readonly MoveTarget[];
+  flowEntries?: readonly FlowEntry[];
 };
 
 const CLOSED: Aim = { menu: null, target: null };
@@ -71,6 +73,7 @@ type Spies = {
   onRun: RunRowAction<void>;
   onClose: () => void;
   onMoveToOrganisation: (task: Task, target: MoveTarget) => void;
+  onFlowEntry: (id: FlowEntryId) => void;
 };
 
 function Harness({ aim, spies }: { aim: Aim; spies: Spies }) {
@@ -111,6 +114,8 @@ function Harness({ aim, spies }: { aim: Aim; spies: Spies }) {
         }}
         moveTargets={aim.moveTargets ?? []}
         onMoveToOrganisation={spies.onMoveToOrganisation}
+        flowEntries={aim.flowEntries ?? []}
+        onFlowEntry={spies.onFlowEntry}
       />
     </>
   );
@@ -127,6 +132,7 @@ function renderMenu(aim: Aim) {
       ),
     onClose: vi.fn<Spies["onClose"]>(),
     onMoveToOrganisation: vi.fn<Spies["onMoveToOrganisation"]>(),
+    onFlowEntry: vi.fn<Spies["onFlowEntry"]>(),
   };
   const view = render(<Harness aim={aim} spies={spies} />);
   return {
@@ -433,4 +439,73 @@ it("offers no move on a session row", async () => {
   expect(
     screen.queryByRole("menuitem", { name: /^Move to/u }),
   ).not.toBeInTheDocument();
+});
+
+it("puts a task's flow entries after a separator, before Archive, without icons", async () => {
+  const { onFlowEntry, onClose } = renderMenu({
+    ...AT_TASK,
+    flowEntries: [
+      {
+        id: "next-step",
+        label: "Next step: /open-pr",
+        shortcut: "next-flow-step",
+        link: null,
+      },
+      {
+        id: "open-graph",
+        label: "Open flow graph",
+        shortcut: "toggle-flow-graph",
+        link: null,
+      },
+    ],
+  });
+  const menu = await screen.findByRole("menu");
+
+  expect(itemNames()).toEqual([
+    "Turn off",
+    "Pin",
+    "Rename",
+    "Mark comments as read",
+    "Next step: /open-pr⌥⌘↵",
+    "Open flow graph⌥⌘G",
+    "Archive",
+  ]);
+  expect(within(menu).getAllByRole("separator")).toHaveLength(2);
+  expect(
+    screen.getByRole("menuitem", { name: /^Open flow graph/u }).innerHTML,
+  ).not.toContain("lucide");
+
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Next step/u }));
+
+  expect(onFlowEntry).toHaveBeenCalledExactlyOnceWith("next-step");
+  await waitFor(() => {
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
+it("puts a step's entries after a separator, before Archive session", async () => {
+  renderMenu({
+    ...AT_SESSION,
+    flowEntries: [
+      {
+        id: "rerun-step",
+        label: "Run this step again",
+        shortcut: null,
+        link: null,
+      },
+      {
+        id: "show-in-graph",
+        label: "Show in the graph",
+        shortcut: null,
+        link: null,
+      },
+    ],
+  });
+  await screen.findByRole("menu");
+
+  expect(itemNames().slice(-3)).toEqual([
+    "Run this step again",
+    "Show in the graph",
+    "Archive session",
+  ]);
 });

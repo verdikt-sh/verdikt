@@ -1,12 +1,17 @@
 import type { FlowRun, FlowRunStep, StepTarget } from "@repo/sdk";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { FastForward, Lock, Workflow } from "lucide-react";
+import { Ellipsis, FastForward, Lock, Workflow } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 
-import { useNextStep } from "~/api/flow.mutations";
 import { useFlowRunAt, useStepsOfRun } from "~/api/flow.queries";
+import { FlowEntryItems } from "~/components/flow-entry-items";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
 import {
   Tooltip,
   TooltipContent,
@@ -14,12 +19,21 @@ import {
 } from "~/components/ui/tooltip";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
 import { RoundsMenu } from "~/features/task-work/components/rounds-menu";
+import { useAdvanceFlow } from "~/hooks/use-advance-flow";
+import { useShortcut } from "~/hooks/use-shortcut";
+import {
+  type FlowEntry,
+  type FlowEntryId,
+  flowEntriesOf,
+  nextStepLabel,
+  nextStepOffered,
+  stepLabel,
+  upcomingStepOf,
+} from "~/lib/flow-entries";
 import { formatCount } from "~/lib/format";
-import { notifyFailure } from "~/lib/notify";
 import { stepLink } from "~/lib/step-link";
 import { stepState } from "~/lib/step-runs";
-
-const ARGS_SHOWN = 40;
+import { graphLink } from "~/lib/task-view-search";
 
 type FlowStripProps = {
   taskId: string;
@@ -28,22 +42,6 @@ type FlowStripProps = {
 };
 
 const RUNS_AS_YOU = "Runs as you, with the network. Trust is its permission.";
-
-function argsShown(args: string): string {
-  const shown = args.replaceAll("$ARGUMENTS", "…");
-  return shown.length > ARGS_SHOWN
-    ? `${shown.slice(0, ARGS_SHOWN - 1).trimEnd()}…`
-    : shown;
-}
-
-function stepLabel(step: FlowRunStep): string {
-  if (step.kind === "script") {
-    return `./${step.path}`;
-  }
-  return step.args === null
-    ? `/${step.skill}`
-    : `/${step.skill} ${argsShown(step.args)}`;
-}
 
 function targetKey(target: StepTarget | null | undefined): string | null {
   if (target === null || target === undefined) {
@@ -74,8 +72,22 @@ function WithPrompt({
 
 export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
   const { run, next } = useFlowRunAt(target);
-  const nextStep = useNextStep();
+  const { advancing, advance } = useAdvanceFlow();
+  const navigate = useNavigate();
   useFollowsTheNextStep({ taskId, here: targetKey(target) ?? "", next });
+  const canAdvance = offersNextStep && target.kind === "session";
+  const entries = flowEntriesOf({ taskId, flow: run, canAdvance });
+  const onNext = (): void => {
+    if (run !== null && canAdvance && target.kind === "session") {
+      advance(target.sessionId, run);
+    }
+  };
+  useShortcut("next-flow-step", onNext);
+  useShortcut("toggle-flow-graph", () => {
+    if (run !== null) {
+      void navigate(graphLink(taskId, null));
+    }
+  });
   if (run === null) {
     return null;
   }
@@ -100,29 +112,49 @@ export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
         <FlowProgress
           taskId={taskId}
           run={run}
-          offersNextStep={
-            offersNextStep &&
-            target.kind === "session" &&
-            run.missing.length === 0
-          }
-          advancing={nextStep.isPending}
-          onNext={() => {
-            if (target.kind !== "session") {
-              return;
-            }
-            nextStep.mutate(
-              { sessionId: target.sessionId, fromStep: run.seq },
-              {
-                onError: () => {
-                  notifyFailure(null, "FLOW.STEP_NOT_STARTED");
-                },
-              },
-            );
+          offersNextStep={canAdvance}
+          advancing={advancing}
+          onNext={onNext}
+        />
+        <FlowRunMenu
+          entries={entries}
+          onEntry={(id) => {
+            if (id === "next-step") onNext();
           }}
         />
       </section>
       <HeldStepBanner taskId={taskId} run={run} />
     </>
+  );
+}
+
+function FlowRunMenu({
+  entries,
+  onEntry,
+}: {
+  entries: readonly FlowEntry[];
+  onEntry: (id: FlowEntryId) => void;
+}) {
+  return (
+    <DropdownMenu modal={false}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost-muted"
+              size="icon-sm"
+              aria-label="Flow actions"
+            >
+              <Ellipsis aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>Flow actions</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" className="w-56">
+        <FlowEntryItems menu="dropdown" entries={entries} onRun={onEntry} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -191,7 +223,7 @@ function FlowProgress({
   advancing: boolean;
   onNext: () => void;
 }) {
-  const next = run.upcoming === null ? undefined : run.steps[run.upcoming];
+  const next = upcomingStepOf(run);
   const position = <StepPosition run={run} />;
   const goesOn = run.steps[run.stepIndex]?.transition === "goes-on";
   if (run.status === "failed") {
@@ -227,20 +259,16 @@ function FlowProgress({
       size="sm"
       variant="outline"
       aria-disabled={advancing ? true : undefined}
-      onClick={() => {
-        if (!advancing) {
-          onNext();
-        }
-      }}
+      onClick={onNext}
     >
-      {next === undefined ? "Next step" : `Next step: ${stepLabel(next)}`}
+      {nextStepLabel(run)}
     </Button>
   );
   return (
     <>
       {position}
       {goesOn ? <GoesOnByItself /> : null}
-      {offersNextStep ? (
+      {offersNextStep && nextStepOffered(run) ? (
         next === undefined ? (
           nextButton
         ) : (

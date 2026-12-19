@@ -1,5 +1,4 @@
 import type { StepsOfRun } from "@repo/sdk";
-import { useState } from "react";
 
 import { FlowGraphCanvas } from "~/features/task-view/components/flow-graph-canvas";
 import { FlowNodePanel } from "~/features/task-view/components/flow-node-panel";
@@ -13,6 +12,8 @@ type FlowGraphViewProps = {
   current: number | null;
   now: Date;
   focusOnShow: boolean;
+  picked: string | null;
+  onPick: (step: string) => void;
 };
 
 export function FlowGraphView({
@@ -22,21 +23,23 @@ export function FlowGraphView({
   current,
   now,
   focusOnShow,
+  picked: pickedId,
+  onPick,
 }: FlowGraphViewProps) {
   const graph = flowGraph(steps.steps);
-  const [clicked, setClicked] = useState<string | null>(null);
-  const clickedAt = lines.findIndex(({ id }) => id === clicked);
-  const picked = lines[clickedAt === -1 ? (current ?? 0) : clickedAt] ?? null;
+  const pickedAt = lines.findIndex(({ id }) => id === pickedId);
+  const picked = lines[pickedAt === -1 ? (current ?? 0) : pickedAt] ?? null;
   return (
     <div className="flex flex-col border-t md:flex-row">
       <FlowGraphCanvas
         graph={graph}
         nodes={{
+          taskId,
           steps: steps.steps,
           lines,
           current,
           picked: picked?.id ?? null,
-          onPick: setClicked,
+          onPick,
           focusOnShow,
         }}
       />

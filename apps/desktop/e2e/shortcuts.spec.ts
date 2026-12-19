@@ -365,6 +365,7 @@ const ACTED_ON_IN_THE_TERMINAL = [
 ] as const satisfies readonly ShortcutId[];
 
 const ACTED_ON_IN_A_FLOW_RUN = [
+  "next-flow-step",
   "toggle-flow-graph",
 ] as const satisfies readonly ShortcutId[];
 
@@ -523,6 +524,7 @@ test("every fixed shortcut outside the reader does its action", async () => {
     "previous-tab",
     "go-to-tab",
     "switch-view",
+    "next-flow-step",
     "toggle-flow-graph",
     "copy-in-terminal",
     "paste-in-terminal",

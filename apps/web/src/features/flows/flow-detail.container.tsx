@@ -11,6 +11,7 @@ import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { FlowDefaults } from "~/features/flows/components/flow-defaults";
 import { FlowHeading } from "~/features/flows/components/flow-heading";
+import { FlowMenu } from "~/features/flows/components/flow-menu";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
 import { StepCard } from "~/features/flows/components/step-card";
 import { StepTransition } from "~/features/flows/components/step-transition";
@@ -97,6 +98,11 @@ export function FlowDetailContainer() {
       <HeaderPortal slot="title">
         <FlowBreadcrumb name={flow?.name ?? null} />
       </HeaderPortal>
+      {flow !== null && (
+        <HeaderPortal slot="actions">
+          <FlowMenu id={flow.id} />
+        </HeaderPortal>
+      )}
       {flow !== null ? (
         <FlowReader key={flow.id} flow={flow} />
       ) : loading ? (

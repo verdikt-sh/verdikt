@@ -73,8 +73,11 @@ export function useFlow(id: string): {
   };
 }
 
-export function useFlowRun(sessionId: string): FlowRun | null {
-  return useQuery(flowRunQuery(sessionId)).data ?? null;
+export function useFlowRun(sessionId: string | null): FlowRun | null {
+  return (
+    useQuery({ ...flowRunQuery(sessionId ?? ""), enabled: sessionId !== null })
+      .data ?? null
+  );
 }
 
 export function useFlowRunStep({

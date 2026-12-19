@@ -7,16 +7,11 @@ import type {
 } from "@repo/sdk";
 import type { ShortcutId } from "@repo/sdk/electron-bridge";
 import type { NavigateOptions, RegisteredRouter } from "@tanstack/react-router";
-import {
-  Archive,
-  Folder,
-  type LucideIcon,
-  Settings,
-  SquareTerminal,
-} from "lucide-react";
+import { Folder, type LucideIcon, SquareTerminal } from "lucide-react";
 
 import type { SpaceChoices } from "~/features/command-menu/lib/switch-source";
 import type { CopyChoice } from "~/hooks/use-document-copy";
+import type { FlowEntries } from "~/hooks/use-flow-entries";
 import type { RunRowAction } from "~/hooks/use-row-actions";
 import {
   type ListedSession,
@@ -26,12 +21,6 @@ import type { Candidate, Hit, Searchable, Span } from "~/lib/match";
 import { type Place, samePlace } from "~/lib/recent-places";
 import type { RowContext } from "~/lib/row-actions";
 import { askWake } from "~/lib/session-wake";
-import {
-  SETTINGS_SECTION_LABELS,
-  SETTINGS_SECTIONS,
-  type SettingsSection,
-  settingsPath,
-} from "~/lib/settings-section";
 import { actsWhereFocused } from "~/lib/shortcut-keys";
 import { taskLanding } from "~/lib/task-landing";
 
@@ -90,15 +79,7 @@ export type MenuContext = {
   rowContext: RowContext;
   shownDocument: ShownDocument | null;
   spaces: SpaceChoices;
-};
-
-type PageRow = {
-  id: string;
-  title: string;
-  context: string | null;
-  icon: LucideIcon;
-  to: "/archived" | "/settings" | `/settings/${SettingsSection}`;
-  shortcut: ShortcutId | null;
+  flow: FlowEntries | null;
 };
 
 type TaskRow = { kind: "task"; task: Task; activity: number };
@@ -132,37 +113,6 @@ const RECENT_SHOWN = 4;
 const ARCHIVED_SHOWN = 4;
 
 const NO_ROWS: readonly never[] = [];
-
-const ARCHIVED_PAGE: PageRow = {
-  id: "page:archived",
-  title: "Archived",
-  context: null,
-  icon: Archive,
-  to: "/archived",
-  shortcut: null,
-};
-
-const SETTINGS_PAGE: PageRow = {
-  id: "page:settings",
-  title: "Settings",
-  context: null,
-  icon: Settings,
-  to: "/settings",
-  shortcut: "settings",
-};
-
-const PAGE_ROWS: readonly PageRow[] = [
-  ARCHIVED_PAGE,
-  SETTINGS_PAGE,
-  ...SETTINGS_SECTIONS.map((section) => ({
-    id: `page:settings/${section}`,
-    title: SETTINGS_SECTION_LABELS[section],
-    context: "Settings",
-    icon: Settings,
-    to: settingsPath(section),
-    shortcut: null,
-  })),
-];
 
 const sourcesByList = new WeakMap<readonly Task[], TaskSources>();
 
@@ -199,24 +149,6 @@ export function fixedSource<Row extends object>(
 function activityOfRow(row: PlaceRow): number {
   return row.activity;
 }
-
-export const pagesSource: Source<PageRow> = fixedSource({
-  heading: "Go to",
-  cap: 4,
-  rows: PAGE_ROWS,
-  resting: [ARCHIVED_PAGE, SETTINGS_PAGE],
-  candidate: (row) => ({ name: row.title, context: row.context }),
-  present: ({ row, nameMarks }) => ({
-    id: row.id,
-    icon: row.icon,
-    name: { text: row.title, marks: nameMarks },
-    context: row.context === null ? null : { text: row.context, marks: [] },
-    end: shortcutEnd(row.shortcut),
-    disabled: false,
-    faded: false,
-    run: ({ go }) => go({ to: row.to }),
-  }),
-});
 
 function presentTask({ row, nameMarks }: Hit<TaskRow>): MenuItem {
   const { task } = row;

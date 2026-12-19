@@ -340,7 +340,9 @@ test("a flow token starts its task named after the argument and its first step's
     expect(third.args.slice(-2)).toEqual(["--", `/review ${ARGUMENT}`]);
     await expect(page).not.toHaveURL(secondUrl);
     await expect(flowStrip(page)).toContainText("Done");
-    await expect(flowStrip(page).getByRole("button")).toHaveCount(0);
+    await expect(flowStrip(page).getByRole("button")).toHaveAccessibleName(
+      "Flow actions",
+    );
 
     await openTaskView(page, taskId);
     const sessions = page.getByRole("region", { name: "Sessions" });

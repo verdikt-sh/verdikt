@@ -1,6 +1,7 @@
 import { Archive, Copy, Ellipsis, FolderInput, Pencil } from "lucide-react";
 import { useRef } from "react";
 
+import { FlowEntryItems } from "~/components/flow-entry-items";
 import { Button } from "~/components/ui/button";
 import {
   DropdownMenu,
@@ -18,6 +19,7 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import type { MoveTarget } from "~/hooks/use-move-to-organisation";
+import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
 
 type TaskMenuProps = {
   branch: string | null;
@@ -27,6 +29,8 @@ type TaskMenuProps = {
   onArchive: () => void;
   moveTargets: readonly MoveTarget[];
   onMoveToOrganisation: (target: MoveTarget) => void;
+  flowEntries: readonly FlowEntry[];
+  onFlowEntry: (id: FlowEntryId) => void;
 };
 
 function MoveItems({
@@ -82,6 +86,8 @@ export function TaskMenu({
   onArchive,
   moveTargets,
   onMoveToOrganisation,
+  flowEntries,
+  onFlowEntry,
 }: TaskMenuProps) {
   const renaming = useRef(false);
   return (
@@ -102,7 +108,7 @@ export function TaskMenu({
       </Tooltip>
       <DropdownMenuContent
         align="end"
-        className="w-48"
+        className="w-auto min-w-48"
         onCloseAutoFocus={(event) => {
           if (renaming.current) {
             renaming.current = false;
@@ -131,6 +137,12 @@ export function TaskMenu({
           Copy branch name
         </DropdownMenuItem>
         <MoveItems targets={moveTargets} onMove={onMoveToOrganisation} />
+        {flowEntries.length > 0 && <DropdownMenuSeparator />}
+        <FlowEntryItems
+          menu="dropdown"
+          entries={flowEntries}
+          onRun={onFlowEntry}
+        />
         {canArchive && (
           <>
             <DropdownMenuSeparator />

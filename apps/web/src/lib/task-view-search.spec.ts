@@ -153,4 +153,24 @@ describe("the task view's search in the URL", () => {
 
     expect(router.state.location.href).toBe(`/tasks/${TWO}`);
   });
+
+  it("asks to open the flow graph, on a step when told which, and drops a step without the graph", async () => {
+    const router = await openAt(
+      `/tasks/${ONE}?graph=true&graphStep=review&view=list`,
+    );
+
+    expect(router.state.location.search).toEqual({
+      graph: true,
+      graphStep: "review",
+      view: "list",
+    });
+  });
+
+  it("does not carry the open graph to the next task", async () => {
+    const router = await openAt(`/tasks/${ONE}?view=list&graph=true`);
+
+    await router.navigate({ to: "/tasks/$taskId", params: { taskId: TWO } });
+
+    expect(router.state.location.search).toEqual({ view: "list" });
+  });
 });

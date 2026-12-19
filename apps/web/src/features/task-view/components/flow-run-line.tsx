@@ -1,7 +1,7 @@
 import type { StepsOfRun, StepScriptRunRow, TaskRun } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Workflow } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useEffectEvent, useId, useState } from "react";
 
 import { useCommentAuthor } from "~/api/comment.queries";
 import { useStepsOfRun } from "~/api/flow.queries";
@@ -34,8 +34,14 @@ import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
 import { runSummary, stepLines } from "~/lib/step-runs";
+import type { GraphAsk } from "~/lib/task-view-search";
 
-type FlowRunLineProps = {
+export type GraphAskProps = {
+  graphAsk: GraphAsk | null;
+  onGraphAsked: () => void;
+};
+
+type FlowRunLineProps = GraphAskProps & {
   taskId: string;
   run: TaskRun;
   now: Date;
@@ -47,6 +53,8 @@ type Viewing = {
   view: FlowView;
   byKeys: boolean;
   onViewChange: (view: FlowView) => void;
+  picked: string | null;
+  onPick: (step: string) => void;
 };
 
 const VIEWS = [
@@ -180,6 +188,8 @@ function RunPanel({
           current={current}
           now={now}
           focusOnShow={viewing.byKeys}
+          picked={viewing.picked}
+          onPick={viewing.onPick}
         />
       ) : (
         <StepRunList
@@ -207,20 +217,53 @@ function useFlowView(taskId: string) {
     writeFlowView(taskId, view);
     setShown({ taskId, view, byKeys });
   };
-  return { view: current.view, byKeys: current.byKeys, show };
+  const see = (view: FlowView, byKeys: boolean): void => {
+    setShown({ taskId, view, byKeys });
+  };
+  return { view: current.view, byKeys: current.byKeys, show, see };
 }
 
-export function FlowRunLine({ taskId, run, now }: FlowRunLineProps) {
+function askKeyOf(ask: GraphAsk | null): string | null {
+  return ask === null ? null : JSON.stringify(ask.step);
+}
+
+export function FlowRunLine({
+  taskId,
+  run,
+  now,
+  graphAsk,
+  onGraphAsked,
+}: FlowRunLineProps) {
   const [expanded, setExpanded] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   const [area, setArea] = useState<HTMLDivElement | null>(null);
   const listId = useId();
   const flowView = useFlowView(taskId);
+  const askKey = askKeyOf(graphAsk);
+  const [askSeen, setAskSeen] = useState<string | null>(null);
+  if (askSeen !== askKey) {
+    setAskSeen(askKey);
+    if (graphAsk !== null) {
+      setExpanded(true);
+      setPicked(graphAsk.step);
+      flowView.see("graph", true);
+    }
+  }
+  const asked = useEffectEvent(onGraphAsked);
+  useEffect(() => {
+    if (askKey !== null) {
+      writeFlowView(taskId, "graph");
+      asked();
+    }
+  }, [askKey, taskId]);
   const viewing: Viewing = {
     view: flowView.view,
     byKeys: flowView.byKeys,
     onViewChange: (view) => {
       flowView.show(view, false);
     },
+    picked,
+    onPick: setPicked,
   };
   useShortcut("toggle-flow-graph", () => {
     const open = expanded && flowView.view === "graph";

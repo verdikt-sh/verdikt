@@ -98,6 +98,7 @@ function listed(tasks: readonly Task[]): MenuContext {
     rowContext: ROW_CONTEXT,
     shownDocument: null,
     spaces: { organisations: [], current: null, insightsOf: null },
+    flow: null,
   };
 }
 
