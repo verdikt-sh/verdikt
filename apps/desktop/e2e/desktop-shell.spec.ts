@@ -24,7 +24,7 @@ import {
   stringField,
   waitForLine,
 } from "./log-files.js";
-import { heading } from "./new-task-screen.js";
+import { NEW_TASK_URL, heading } from "./new-task-screen.js";
 import { crashRenderer } from "./renderer-crash.js";
 
 type Launched = {
@@ -144,7 +144,7 @@ test.describe("desktop shell with apps/web", () => {
     async ({ launched }) => {
       const { app, page, logsDir } = launched;
 
-      await expect(page).toHaveURL("verdikt-app://app/new-task");
+      await expect(page).toHaveURL(NEW_TASK_URL);
       await expect(heading(page)).toBeVisible();
       const version = await app.evaluate(({ app: electronApp }) =>
         electronApp.getVersion(),
