@@ -28,7 +28,9 @@ const badgeVariants = cva(
           "h-auto max-w-sm gap-1.5 rounded-md bg-muted px-1.5 py-0.5 text-foreground",
         yours: "h-auto rounded-md border-success/40 px-1.5 py-0.5 text-success",
         generated: "h-auto rounded-md border-brand/40 px-1.5 py-0.5 text-brand",
-        edge: "h-auto rounded-sm border-border bg-card px-1 py-0 text-muted-foreground data-[taken=true]:border-foreground/40 data-[taken=true]:font-medium data-[taken=true]:text-foreground",
+        edge: "h-auto rounded-sm border-border bg-card px-1 py-0 text-muted-foreground data-[taken=true]:border-foreground/40 data-[taken=true]:font-medium data-[taken=true]:text-foreground data-[tone=success]:border-success/40 data-[tone=success]:text-success data-[tone=destructive]:border-destructive/40 data-[tone=destructive]:text-destructive data-[change=removed]:line-through",
+        change:
+          "h-auto rounded-md border-border px-1.5 py-0.5 text-muted-foreground data-[tone=success]:border-success/40 data-[tone=success]:text-success data-[tone=warning]:border-warning/25 data-[tone=warning]:bg-warning/8 data-[tone=warning]:text-warning data-[tone=destructive]:border-destructive/25 data-[tone=destructive]:bg-destructive/8 data-[tone=destructive]:text-destructive",
         output:
           "h-auto max-w-72 gap-1.5 rounded-md border-border bg-card px-1.5 py-0.5 text-foreground",
         unread:
@@ -52,6 +54,7 @@ const TEXT_ROLES: Partial<Record<BadgeVariant, string>> = {
   generated: "text-tag",
   source: "text-tag",
   output: "text-tag",
+  change: "text-tag",
   unread: "text-label",
   edge: "text-label",
 };

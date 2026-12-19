@@ -5,6 +5,7 @@ import {
   bootFlows,
   FLOW_BED_ROOT,
   type FlowBed,
+  flowChangesOf,
 } from "@repo/core/test-utils/flow-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -79,6 +80,20 @@ describe("ChangeFlowCommand", () => {
         `You are in ${FLOW_BED_ROOT}, on the branch ada/tidy.`,
       ].join("\n"),
     );
+  });
+
+  it("keeps the flow's file as it was when the change was asked, with the task and its session", async () => {
+    await change(`project:${FLOW_BED_ROOT}:build`);
+
+    const changes = await flowChangesOf(bed, `project:${FLOW_BED_ROOT}:build`);
+
+    expect(changes?.lastChange).toMatchObject({
+      taskId: TASK_ID,
+      sessionId: firstSessionOf(TASK_ID).id,
+      comparison: {
+        count: { added: 0, changed: 0, removed: 0, linksChanged: 0 },
+      },
+    });
   });
 
   it("starts nothing for a flow no repo holds", async () => {

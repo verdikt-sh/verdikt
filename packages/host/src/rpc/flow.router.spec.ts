@@ -673,6 +673,42 @@ describe("the flow routes", () => {
     ]);
   });
 
+  it("compares a project flow's file with its base, step by step", async () => {
+    fakeTaskCreationOf(app).git.addRepository({
+      root: ROOT,
+      userName: "Ada Lovelace",
+      originUrl: "git@github.com:northwind/platform.git",
+      originHead: "origin/main",
+    });
+    fakeTaskCreationOf(app).git.commitBase({
+      root: ROOT,
+      commit: "a1b2c3d4e5f60718",
+      tree: {
+        ".verdikt/flows/ship.yaml":
+          "description: Research then implement\nsteps:\n  - skill: research\n",
+        ".claude/skills/research/SKILL.md": "",
+        ".claude/skills/implement/SKILL.md": "",
+      },
+    });
+
+    const changes = await client.flow.changes({ id: `project:${ROOT}:ship` });
+
+    expect(changes).toEqual({
+      baseRef: "origin/main",
+      base: expect.objectContaining({
+        steps: [
+          expect.objectContaining({ id: "research", change: "same" }),
+          expect.objectContaining({ id: "implement", change: "added" }),
+        ],
+        count: { added: 1, changed: 0, removed: 0, linksChanged: 0 },
+      }),
+      lastChange: null,
+    });
+    await expect(
+      client.flow.changes({ id: "personal::solo" }),
+    ).resolves.toBeNull();
+  });
+
   it("asks for a fetch of the organisation plugin and answers at once", async () => {
     await expect(client.organisationPlugin.refresh()).resolves.toBeNull();
   });

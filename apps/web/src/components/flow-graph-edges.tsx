@@ -2,11 +2,52 @@ import { useId } from "react";
 
 import { PlacedBox } from "~/components/placed-box";
 import { Badge } from "~/components/ui/badge";
+import { CHANGE_TONES, type ChangeTone } from "~/lib/flow-change";
 import type { FlowGraph, GraphEdge } from "~/lib/flow-graph";
 
 type FlowGraphEdgesProps = { graph: FlowGraph };
 
-type Arrows = { taken: string; other: string };
+type Look = "taken" | "other" | Exclude<ChangeTone, "none">;
+
+const LINE_CLASSES = {
+  taken: "stroke-foreground stroke-2",
+  other: "stroke-muted-foreground/50 stroke-1",
+  success: "stroke-success stroke-2",
+  warning: "stroke-warning stroke-2",
+  destructive: "stroke-destructive stroke-2",
+} as const satisfies Record<Look, string>;
+
+const ARROW_CLASSES = {
+  taken: "fill-foreground",
+  other: "fill-muted-foreground/50",
+  success: "fill-success",
+  warning: "fill-warning",
+  destructive: "fill-destructive",
+} as const satisfies Record<Look, string>;
+
+const LOOKS = [
+  "taken",
+  "other",
+  "success",
+  "warning",
+  "destructive",
+] as const satisfies readonly Look[];
+
+function arrowOf(id: string, look: Look): string {
+  return `${id}-${look}`;
+}
+
+function toneOf(edge: GraphEdge): ChangeTone {
+  return edge.change === null ? "none" : CHANGE_TONES[edge.change];
+}
+
+function lookOf(edge: GraphEdge): Look {
+  const tone = toneOf(edge);
+  if (tone !== "none") {
+    return tone;
+  }
+  return edge.taken ? "taken" : "other";
+}
 
 function pathOf(points: GraphEdge["points"]): string {
   return points
@@ -34,25 +75,52 @@ function Arrow({ id, className }: { id: string; className: string }) {
   );
 }
 
-function EdgeLine({ edge, arrows }: { edge: GraphEdge; arrows: Arrows }) {
+function AddedMark({ id }: { id: string }) {
+  return (
+    <marker
+      id={id}
+      viewBox="0 0 8 8"
+      refX="4"
+      refY="4"
+      markerWidth="6"
+      markerHeight="6"
+    >
+      <circle
+        cx="4"
+        cy="4"
+        r="3"
+        className={ARROW_CLASSES[CHANGE_TONES.added]}
+      />
+    </marker>
+  );
+}
+
+function addedMarkOf(id: string): string {
+  return `${id}-added`;
+}
+
+function EdgeLine({ edge, id }: { edge: GraphEdge; id: string }) {
+  const look = lookOf(edge);
   return (
     <path
+      data-testid="flow-edge"
+      data-change={edge.change ?? undefined}
       d={pathOf(edge.points)}
       fill="none"
-      strokeDasharray={edge.back ? "4 3" : undefined}
-      markerEnd={`url(#${edge.taken ? arrows.taken : arrows.other})`}
-      className={
-        edge.taken
-          ? "stroke-foreground stroke-2"
-          : "stroke-muted-foreground/50 stroke-1"
+      strokeDasharray={
+        edge.back || edge.change === "removed" ? "4 3" : undefined
       }
+      markerEnd={`url(#${arrowOf(id, look)})`}
+      markerStart={
+        edge.change === "added" ? `url(#${addedMarkOf(id)})` : undefined
+      }
+      className={LINE_CLASSES[look]}
     />
   );
 }
 
 export function FlowGraphEdges({ graph }: FlowGraphEdgesProps) {
   const id = useId();
-  const arrows = { taken: `${id}-taken`, other: `${id}-other` };
   return (
     <>
       <svg
@@ -62,14 +130,20 @@ export function FlowGraphEdges({ graph }: FlowGraphEdgesProps) {
         className="absolute top-0 left-0 overflow-visible"
       >
         <defs>
-          <Arrow id={arrows.taken} className="fill-foreground" />
-          <Arrow id={arrows.other} className="fill-muted-foreground/50" />
+          {LOOKS.map((look) => (
+            <Arrow
+              key={look}
+              id={arrowOf(id, look)}
+              className={ARROW_CLASSES[look]}
+            />
+          ))}
+          <AddedMark id={addedMarkOf(id)} />
         </defs>
         {graph.edges.map((edge) => (
           <EdgeLine
             key={nameOf(edge) + String(edge.answer)}
             edge={edge}
-            arrows={arrows}
+            id={id}
           />
         ))}
       </svg>
@@ -80,8 +154,13 @@ export function FlowGraphEdges({ graph }: FlowGraphEdgesProps) {
             box={edge.label}
             hidden
           >
-            <Badge variant="edge" data-taken={edge.taken}>
-              {edge.answer}
+            <Badge
+              variant="edge"
+              data-taken={edge.taken}
+              data-change={edge.change ?? undefined}
+              data-tone={toneOf(edge)}
+            >
+              {edge.change === "added" ? `+ ${edge.answer}` : edge.answer}
             </Badge>
           </PlacedBox>
         ),

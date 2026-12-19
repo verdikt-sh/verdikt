@@ -1,4 +1,5 @@
 import type {
+  FlowChangesRead,
   FlowDetail,
   FlowGroup,
   FlowRun,
@@ -24,6 +25,7 @@ import { orpc } from "~/lib/host";
 import {
   flowGroupsQuery,
   flowListQuery,
+  flowChangesQuery,
   flowQuery,
   flowRunQuery,
   flowRunStepQuery,
@@ -77,6 +79,19 @@ export function useFlow(id: string): {
   const query = useQuery(flowQuery(id));
   return {
     flow: query.data ?? null,
+    loading: query.isPending,
+    failed: query.isError,
+  };
+}
+
+export function useFlowChanges(id: string): {
+  changes: FlowChangesRead;
+  loading: boolean;
+  failed: boolean;
+} {
+  const query = useQuery(flowChangesQuery(id));
+  return {
+    changes: query.data ?? null,
     loading: query.isPending,
     failed: query.isError,
   };
@@ -231,6 +246,7 @@ function rereadCatalog(queryClient: QueryClient): void {
   for (const queryKey of [
     orpc.flow.groups.key(),
     orpc.flow.get.key(),
+    orpc.flow.changes.key(),
     orpc.flow.list.key(),
     orpc.skill.list.key(),
   ]) {

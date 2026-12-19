@@ -281,6 +281,7 @@ export function useChangeFlow() {
     mutationKey: orpc.task.changeFlow.mutationKey(),
     mutationFn: (input: ChangeFlowInput) => orpc.task.changeFlow.call(input),
     onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: orpc.flow.changes.key() });
       await queryClient.invalidateQueries({
         queryKey: taskListQuery().queryKey,
       });

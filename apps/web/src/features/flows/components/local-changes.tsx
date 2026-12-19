@@ -2,6 +2,7 @@ import type { FlowDetail, LocalChanges, LocalFile } from "@repo/sdk";
 import { useState } from "react";
 
 import { useDiscardLocal } from "~/api/flow.mutations";
+import { useFlowChanges } from "~/api/flow.queries";
 import { PageSection } from "~/components/app-shell/page";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { ScriptLines } from "~/components/script-lines";
@@ -11,7 +12,15 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "~/components/ui/segmented-control";
+import {
+  ComparisonGraph,
+  FlowChangesState,
+  OpenSessionLink,
+} from "~/features/flows/components/flow-changes";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
+import { useNow } from "~/hooks/use-now";
+import { formatAgo } from "~/lib/date-format";
+import { baseRefLabel } from "~/lib/flow-change";
 import { hasLocalCopy } from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
 import { formatChange } from "~/lib/format";
@@ -22,6 +31,13 @@ const CHANGE_LABELS = {
   new: "new",
   deleted: "deleted",
 } as const satisfies Record<LocalFile["change"], string>;
+
+type View = "graph" | "text";
+
+const VIEWS = [
+  { view: "graph", label: "Graph" },
+  { view: "text", label: "Text diff" },
+] as const satisfies readonly { view: View; label: string }[];
 
 function countsOf(file: LocalFile): string {
   if (file.change !== "changed" || file.diff === null) {
@@ -61,7 +77,66 @@ function FileDiff({ file }: { file: LocalFile }) {
   );
 }
 
-function DiscardButton({ flow }: { flow: FlowDetail }) {
+function ViewTabs({
+  view,
+  onView,
+}: {
+  view: View;
+  onView: (view: View) => void;
+}) {
+  return (
+    <SegmentedControl size="label" aria-label="View" className="self-start">
+      {VIEWS.map((each) => (
+        <SegmentedControlItem
+          key={each.view}
+          type="button"
+          size="label"
+          aria-current={each.view === view ? "page" : undefined}
+          onClick={() => {
+            onView(each.view);
+          }}
+        >
+          {each.label}
+        </SegmentedControlItem>
+      ))}
+    </SegmentedControl>
+  );
+}
+
+function ChangesGraph({ flow }: { flow: FlowDetail }) {
+  return (
+    <div className="px-4 pb-3">
+      <FlowChangesState flowId={flow.id}>
+        {(changes) => <ComparisonGraph changes={changes} side="base" />}
+      </FlowChangesState>
+    </div>
+  );
+}
+
+function LastChangeLine({ flowId }: { flowId: string }) {
+  const now = useNow().getTime();
+  const last = useFlowChanges(flowId).changes?.lastChange ?? null;
+  if (last === null) {
+    return null;
+  }
+  return (
+    <>
+      <p className="mr-auto text-note-muted">
+        From the last Change this flow ·{" "}
+        {formatAgo(now - Date.parse(last.askedAt))}
+      </p>
+      <OpenSessionLink last={last} />
+    </>
+  );
+}
+
+export function DiscardLocalButton({
+  flow,
+  label,
+}: {
+  flow: FlowDetail;
+  label: string;
+}) {
   const discard = useDiscardLocal();
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   return (
@@ -74,7 +149,7 @@ function DiscardButton({ flow }: { flow: FlowDetail }) {
           setOpener(event.currentTarget);
         }}
       >
-        Discard local changes
+        {label}
       </Button>
       {opener !== null && (
         <ConfirmDialog
@@ -104,12 +179,13 @@ function DiscardButton({ flow }: { flow: FlowDetail }) {
 export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
   const changes = flow.localChanges;
   const [chosen, setChosen] = useState<string | null>(null);
+  const [view, setView] = useState<View>("graph");
   if (changes === null || changes.files.length === 0) {
     return null;
   }
   const shown =
     changes.files.find((file) => file.path === chosen) ?? changes.files[0];
-  const base = flow.source?.kind === "base" ? flow.source.ref : "the base ref";
+  const base = baseRefLabel(flow);
   return (
     <PageSection
       title="Local changes"
@@ -132,6 +208,7 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
                 aria-current={file.path === shown?.path ? "page" : undefined}
                 onClick={() => {
                   setChosen(file.path);
+                  setView("text");
                 }}
               >
                 <span className="font-mono">{file.path}</span>
@@ -141,11 +218,18 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
               </SegmentedControlItem>
             ))}
           </SegmentedControl>
-          <p className="text-note-muted">Text diff</p>
+          <ViewTabs view={view} onView={setView} />
         </div>
-        {shown !== undefined && <FileDiff file={shown} />}
+        {view === "graph" ? (
+          <ChangesGraph flow={flow} />
+        ) : (
+          shown !== undefined && <FileDiff file={shown} />
+        )}
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3">
-          {hasLocalCopy(flow) && <DiscardButton flow={flow} />}
+          <LastChangeLine flowId={flow.id} />
+          {hasLocalCopy(flow) && (
+            <DiscardLocalButton flow={flow} label="Discard local changes" />
+          )}
         </div>
       </Card>
       {changes.problemDetail !== null && (

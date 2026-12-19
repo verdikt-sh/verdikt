@@ -27,6 +27,8 @@ import { SkipStepCommandHandler } from "@repo/core/modules/flow/commands/skip-st
 import { StopRunCommandHandler } from "@repo/core/modules/flow/commands/stop-run/stop-run.command-handler";
 import { TrustFlowScriptsCommandHandler } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command-handler";
 import { TrustSuggestScriptCommandHandler } from "@repo/core/modules/flow/commands/trust-suggest-script/trust-suggest-script.command-handler";
+import { FlowChangeRepository } from "@repo/core/modules/flow/database/flow-change/flow-change.repository";
+import { FLOW_CHANGE_REPOSITORY } from "@repo/core/modules/flow/database/flow-change/flow-change.repository.port";
 import { FlowRunRepository } from "@repo/core/modules/flow/database/flow-run/flow-run.repository";
 import { FLOW_RUN_REPOSITORY } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FLOW_DB } from "@repo/core/modules/flow/database/flow.tables";
@@ -39,9 +41,11 @@ import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/servi
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
+import { StepChangeDomainService } from "@repo/core/modules/flow/domain/services/step-change/step-change.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { GetFlowChangesQueryHandler } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query-handler";
 import { GetFlowRunStepQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.query-handler";
 import { GetFlowRunQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query-handler";
 import { GetFlowQueryHandler } from "@repo/core/modules/flow/queries/get-flow/get-flow.query-handler";
@@ -53,6 +57,7 @@ import { ListSecretsQueryHandler } from "@repo/core/modules/flow/queries/list-se
 import { ListTaskRunsQueryHandler } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query-handler";
 import { PrepareFlowQueryHandler } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query-handler";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import { FlowChangesService } from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
 import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
 import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
@@ -94,6 +99,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     CoreDatabaseModule.provideTables(FLOW_DB),
     { provide: FLOW_RUN_REPOSITORY, useClass: FlowRunRepository },
     { provide: NEW_FLOW_REPOSITORY, useClass: NewFlowRepository },
+    { provide: FLOW_CHANGE_REPOSITORY, useClass: FlowChangeRepository },
     {
       provide: FLOW_DISK_PORT,
       useFactory: (
@@ -106,6 +112,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
       inject: [CoreConfigService, LoggingService],
     },
     StepIdDomainService,
+    StepChangeDomainService,
     FlowReferenceDomainService,
     FlowRouteDomainService,
     FlowInputDomainService,
@@ -133,6 +140,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     FlowLocalChangesService,
     FlowNewService,
     FlowNewPlaceService,
+    FlowChangesService,
     FlowDetailService,
     StepAdvanceService,
     StepWorkService,
@@ -160,6 +168,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     ListFlowGroupsQueryHandler,
     GetFlowQueryHandler,
     GetNewFlowQueryHandler,
+    GetFlowChangesQueryHandler,
     PrepareFlowQueryHandler,
     ListSecretsQueryHandler,
     TrustFlowScriptsCommandHandler,

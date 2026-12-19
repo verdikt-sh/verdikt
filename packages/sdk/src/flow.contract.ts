@@ -15,7 +15,7 @@ import {
   type newFlowLevelSchema,
   newFlowReadSchema,
   type newFlowSchema,
-  problemPlaceSchema,
+  type problemPlaceSchema,
   type sourceLineSchema,
 } from "./flow-local.js";
 import {
@@ -38,9 +38,18 @@ import {
   recordedAnswerSchema,
   stepStatusSchema,
   suspensionSchema,
-  transitionSchema,
 } from "./flow-run-step.js";
 import { startSecretSchema } from "./flow-secret.contract.js";
+import {
+  type changedEdgeSchema,
+  type changedStepSchema,
+  type flowComparisonSchema,
+  flowChangesReadSchema,
+  type flowChangesSchema,
+  type flowStepEdgeSchema,
+  type lastFlowChangeSchema,
+  flowStepSchema,
+} from "./flow-step.js";
 import {
   effortSchema,
   modelSchema,
@@ -264,25 +273,6 @@ export const flowDefaultsSchema = z.strictObject({
   permissions: flowPermissionSchema.nullable(),
 });
 
-export const flowStepEdgeSchema = z.strictObject({
-  answer: z.string().nullable(),
-  to: z.string().nullable(),
-});
-
-export const flowStepSchema = z.strictObject({
-  id: z.string(),
-  kind: z.enum(["skill", "script", "ask", "choose", "unknown"]),
-  next: z.array(flowStepEdgeSchema),
-  skill: z.string(),
-  args: z.string().nullable(),
-  description: z.string().nullable(),
-  transition: transitionSchema,
-  model: z.string().nullable(),
-  effort: effortSchema.nullable(),
-  problem: z.string().nullable(),
-  place: problemPlaceSchema.nullable(),
-});
-
 export const inputTypeSchema = z.enum([
   "prompt",
   "text",
@@ -407,6 +397,7 @@ export const flowContract = {
   discardLocal: oc.input(flowIdInputSchema).output(localDiscardedSchema),
   createFile: oc.input(createFlowFileInputSchema).output(flowFileCreatedSchema),
   newFlow: oc.input(flowIdInputSchema).output(newFlowReadSchema),
+  changes: oc.input(flowIdInputSchema).output(flowChangesReadSchema),
   discardNew: oc.input(flowIdInputSchema).output(localDiscardedSchema),
   trust: oc.input(trustFlowInputSchema).output(flowTrustedSchema),
   suggest: oc.input(suggestInputSchema).output(flowSuggestedSchema),
@@ -497,3 +488,9 @@ export type NewFlow = z.infer<typeof newFlowSchema>;
 export type NewFlowRead = z.infer<typeof newFlowReadSchema>;
 export type FlowFileCreated = z.infer<typeof flowFileCreatedSchema>;
 export type CreateFlowFileInput = z.infer<typeof createFlowFileInputSchema>;
+export type FlowChanges = z.infer<typeof flowChangesSchema>;
+export type FlowChangesRead = z.infer<typeof flowChangesReadSchema>;
+export type FlowComparison = z.infer<typeof flowComparisonSchema>;
+export type LastFlowChange = z.infer<typeof lastFlowChangeSchema>;
+export type ChangedStep = z.infer<typeof changedStepSchema>;
+export type ChangedEdge = z.infer<typeof changedEdgeSchema>;

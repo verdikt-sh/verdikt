@@ -5,7 +5,7 @@ import {
   type GraphLabel,
   type NodeLabel,
 } from "@dagrejs/dagre";
-import type { StepEdge } from "@repo/sdk";
+import type { ChangedEdge, StepEdge } from "@repo/sdk";
 
 export type Box = { x: number; y: number; width: number; height: number };
 
@@ -13,11 +13,14 @@ type Point = { x: number; y: number };
 
 export type GraphNode = Box & { id: string };
 
+type EdgeChange = ChangedEdge["change"];
+
 export type GraphEdge = {
   from: string;
   to: string | null;
   answer: string | null;
   taken: boolean;
+  change: EdgeChange | null;
   back: boolean;
   points: Point[];
   label: Box | null;
@@ -33,10 +36,12 @@ export type FlowGraph = {
 
 type Size = { width: number; height: number };
 
-type StepToLay = { id: string; next: readonly StepEdge[] };
+type EdgeOfStep = StepEdge & { change?: EdgeChange };
+
+type StepToLay = { id: string; next: readonly EdgeOfStep[] };
 
 type EdgeToLay = {
-  edge: StepEdge;
+  edge: EdgeOfStep;
   from: string;
   back: boolean;
   name: string;
@@ -149,6 +154,7 @@ export function flowGraph(steps: readonly StepToLay[]): FlowGraph {
         to: edge.to,
         answer: edge.answer,
         taken: edge.taken,
+        change: edge.change ?? null,
         back,
         points: back ? points.toReversed() : points,
         label: label === null ? null : boxAt(laid, label),

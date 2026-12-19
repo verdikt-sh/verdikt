@@ -1,9 +1,10 @@
 import type { FlowDetail } from "@repo/sdk";
+import { Link } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
 
 import { PageHeader } from "~/components/app-shell/page";
 import { LocalCopyBadge } from "~/components/local-copy-badge";
-import { Button } from "~/components/ui/button";
+import { Button, buttonVariants } from "~/components/ui/button";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
 import {
   filesCountOf,
@@ -55,7 +56,18 @@ export function FlowHeading({ flow }: { flow: FlowDetail }) {
           </p>
         )}
       </div>
-      <OpenInEditor id={flow.id} />
+      <div className="flex shrink-0 items-center gap-2">
+        <OpenInEditor id={flow.id} />
+        {flow.level === "project" && (
+          <Link
+            to="/flows/$flowId/edit"
+            params={{ flowId: flow.id }}
+            className={buttonVariants()}
+          >
+            Edit this flow
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

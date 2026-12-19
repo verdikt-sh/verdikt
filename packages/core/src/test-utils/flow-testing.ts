@@ -2,6 +2,8 @@ import type { INestApplicationContext } from "@nestjs/common";
 import { FakeFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import type { FlowStart } from "@repo/core/modules/flow/flow.service";
+import { GetFlowChangesQuery } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query";
+import type { FlowChangesResponseDto } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.response.dto";
 import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
 import type { NewFlowResponseDto } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.response.dto";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
@@ -14,6 +16,10 @@ import {
   AddSessionCommand,
   type AddSessionProps,
 } from "@repo/core/modules/task/commands/add-session/add-session.command";
+import {
+  ChangeFlowCommand,
+  type ChangeFlowProps,
+} from "@repo/core/modules/task/commands/change-flow/change-flow.command";
 import {
   CreateTaskCommand,
   type CreateTaskProps,
@@ -101,6 +107,20 @@ export function newFlowOf(
   id: string,
 ): Promise<NewFlowResponseDto | null> {
   return bed.queries.execute(new GetNewFlowQuery({ id }));
+}
+
+export function flowChangesOf(
+  bed: FlowBed,
+  id: string,
+): Promise<FlowChangesResponseDto | null> {
+  return bed.queries.execute(new GetFlowChangesQuery({ id }));
+}
+
+export function changeFlow(
+  bed: FlowBed,
+  props: ChangeFlowProps,
+): Promise<CreateTaskResponseDto> {
+  return bed.commands.execute(new ChangeFlowCommand(props));
 }
 
 export function addFlowSession(
