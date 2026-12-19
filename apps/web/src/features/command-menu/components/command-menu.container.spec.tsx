@@ -126,6 +126,7 @@ function workOn(tasks: readonly Task[]): number {
     rowContext: ROW_CONTEXT,
     shownDocument: null,
     spaces: { organisations: [], current: null, insightsOf: null },
+    flow: null,
   };
   return (
     search(tasksSource(context), "rate").work +

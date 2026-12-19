@@ -625,3 +625,51 @@ it("shows an organisation flow read-only, with a way to edit it on GitHub", asyn
     "noopener",
   );
 });
+
+it("opens a flow in the editor from the right click on its row, with nothing else offered", async () => {
+  renderAt("/flows");
+
+  const platform = await screen.findByRole("region", { name: /^platform/u });
+  const menu = await vi.waitFor(() => {
+    fireEvent.contextMenu(within(platform).getByRole("link"));
+    return screen.getByRole("menu");
+  });
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Open in editor"]);
+
+  fireEvent.click(within(menu).getByRole("menuitem"));
+
+  await vi.waitFor(() => {
+    expect(host.open).toHaveBeenCalledWith({ id: SHIP_ID });
+  });
+});
+
+it("opens a flow in the editor from the … of its page, even one edited on GitHub", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    editUrl:
+      "https://github.com/northwind/platform/blob/main/.verdikt/flows/ship.yaml",
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  fireEvent.pointerDown(
+    await screen.findByRole("button", { name: "More actions" }),
+    { button: 0, ctrlKey: false },
+  );
+
+  const menu = await screen.findByRole("menu");
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Open in editor"]);
+
+  fireEvent.click(within(menu).getByRole("menuitem"));
+
+  await vi.waitFor(() => {
+    expect(host.open).toHaveBeenCalledWith({ id: SHIP_ID });
+  });
+});

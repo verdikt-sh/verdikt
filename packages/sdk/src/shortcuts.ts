@@ -243,8 +243,15 @@ export const SHORTCUTS = [
     linux: null,
   },
   {
+    id: "next-flow-step",
+    label: "Next step of the flow",
+    ...USUAL,
+    darwin: [{ ...command("Enter", "Enter", "key"), alt: true }],
+    linux: null,
+  },
+  {
     id: "toggle-flow-graph",
-    label: "Show or hide the graph of the task's flow run",
+    label: "Open or close the flow graph",
     ...USUAL,
     darwin: [{ ...command("g", "KeyG", "code"), alt: true }],
     linux: null,

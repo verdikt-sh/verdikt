@@ -135,6 +135,11 @@ const RUN: TaskRun = {
   steps: STEPS.steps.flatMap((step) => step.stepRuns),
 };
 
+const NO_ASK: Component.GraphAskProps = {
+  graphAsk: null,
+  onGraphAsked: () => undefined,
+};
+
 let FlowRunLine: typeof Component.FlowRunLine;
 let TooltipProvider: typeof Tooltips.TooltipProvider;
 
@@ -174,12 +179,17 @@ function press(id: ShortcutFired["id"]): void {
   });
 }
 
-function renderLine(run: TaskRun = RUN) {
+function renderLine(
+  run: TaskRun = RUN,
+  graphAsk: Component.GraphAskProps = NO_ASK,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const rootRoute = createRootRoute({
-    component: () => <FlowRunLine taskId={TASK_ID} run={run} now={NOW} />,
+    component: () => (
+      <FlowRunLine taskId={TASK_ID} run={run} now={NOW} {...graphAsk} />
+    ),
   });
   const router = createRouter({
     routeTree: rootRoute,
@@ -480,4 +490,44 @@ it("opens the graph with ⌥⌘G, closes it with ⌥⌘G again or with esc", asy
   await userEvent.keyboard("{Escape}");
   expect(await screen.findByRole("list", { name: "Steps" })).toBeVisible();
   expect(button).toHaveAttribute("aria-expanded", "true");
+});
+
+it("opens the graph on the step it is asked for, once, then lets the ask go", async () => {
+  const onGraphAsked = vi.fn<() => void>();
+  renderLine(RUN, { graphAsk: { step: "build" }, onGraphAsked });
+
+  const button = await line();
+  expect(button).toHaveAttribute("aria-expanded", "true");
+  const graph = await screen.findByRole("group", { name: "Flow graph" });
+  expect(node(graph, /\/build/)).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("region", { name: "Step build" })).toBeVisible();
+  expect(onGraphAsked).toHaveBeenCalledOnce();
+});
+
+it("opens the graph on the current step when asked for no step", async () => {
+  renderLine(RUN, { graphAsk: { step: null }, onGraphAsked: () => undefined });
+
+  const graph = await screen.findByRole("group", { name: "Flow graph" });
+  expect(node(graph, /test/)).toHaveAttribute("aria-pressed", "true");
+});
+
+it("opens the last session of a node from its right click, and gives a log node no menu", async () => {
+  const graph = await showGraph();
+
+  fireEvent.contextMenu(node(graph, /\/build/));
+
+  const menu = await screen.findByRole("menu");
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Open the last session"]);
+  expect(
+    within(menu).getByRole("menuitem", { name: "Open the last session" }),
+  ).toHaveAttribute("href", `/tasks/${TASK_ID}/sessions/s-build`);
+
+  await userEvent.keyboard("{Escape}");
+  fireEvent.contextMenu(node(graph, /test/));
+
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });

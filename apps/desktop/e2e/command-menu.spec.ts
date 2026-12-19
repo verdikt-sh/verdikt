@@ -324,6 +324,7 @@ test("⌘K goes to the Archived page, and finds an archived session, greyed out,
       await expect(goTo.getByRole("option")).toHaveText([
         "Archived",
         /^Settings/u,
+        "Flows",
       ]);
       await expect(
         commandMenu(page).getByRole("group", { name: "Archived" }),

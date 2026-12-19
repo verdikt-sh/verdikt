@@ -43,6 +43,7 @@ import {
   useSidebarActions,
 } from "~/features/sidebar/stores/sidebar";
 import { useShownSpace } from "~/hooks/use-current-organisation";
+import { type FlowSubject, useFlowEntries } from "~/hooks/use-flow-entries";
 import { useMoveToOrganisation } from "~/hooks/use-move-to-organisation";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { openSessionAgain } from "~/hooks/use-session-statuses";
@@ -51,7 +52,7 @@ import { inSpace } from "~/lib/in-space";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { MESSAGES } from "~/lib/messages";
 import { notifySaveRefused } from "~/lib/notify";
-import { rowActions, rowContextOf } from "~/lib/row-actions";
+import { type RowTarget, rowActions, rowContextOf } from "~/lib/row-actions";
 import { askWake, keepWakeOf } from "~/lib/session-wake";
 import { focusTerminalOf } from "~/lib/terminal-focus";
 
@@ -73,6 +74,16 @@ const RowMenu = loadedComponent(
     "row menu",
   ),
 );
+
+function flowSubjectOf(target: RowTarget | null): FlowSubject | null {
+  if (target === null) {
+    return null;
+  }
+  return {
+    taskId: target.task.id,
+    sessionId: target.kind === "session" ? target.session.id : null,
+  };
+}
 
 function openRowOf({ taskId, sessionId, step, newSession }: OpenPlace) {
   if (taskId === null) return null;
@@ -237,6 +248,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     tasks === undefined ? null : targetOf(tasks, key);
   const menuTarget = menu === null ? null : targetAt(menu.key);
   const moves = useMoveToOrganisation();
+  const flowEntries = useFlowEntries(flowSubjectOf(menuTarget), runs);
 
   const markUnread = (key: string): void => {
     const target = targetAt(key);
@@ -344,6 +356,8 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
           onMoveToOrganisation={(task, target) => {
             moves.move(task.id, target);
           }}
+          flowEntries={flowEntries.entries}
+          onFlowEntry={flowEntries.run}
         />
       )}
       <div className="mt-auto flex shrink-0 flex-col">

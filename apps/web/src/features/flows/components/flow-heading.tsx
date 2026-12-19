@@ -1,12 +1,10 @@
 import type { FlowDetail, FlowSource } from "@repo/sdk";
 import { ArrowUpRight, SquareArrowOutUpRight } from "lucide-react";
 
-import { useOpenFlow } from "~/api/flow.mutations";
 import { PageHeader } from "~/components/app-shell/page";
 import { LocalDraftBadge } from "~/components/local-draft-badge";
 import { Button } from "~/components/ui/button";
-import { useDefaultEditorName } from "~/hooks/use-open-path";
-import { notifyFailure } from "~/lib/notify";
+import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
 import { openOutside } from "~/lib/open-outside";
 
 const SHORT_COMMIT = 7;
@@ -26,26 +24,18 @@ function EditOnGitHub({ editUrl }: { editUrl: string }) {
 }
 
 function OpenInEditor({ id }: { id: string }) {
-  const name = useDefaultEditorName();
-  const open = useOpenFlow();
-  if (name === undefined) {
+  const editor = useOpenFlowInEditor();
+  if (editor === null) {
     return null;
   }
   return (
     <Button
       variant="outline"
       onClick={() => {
-        open.mutate(
-          { id },
-          {
-            onError: (error) => {
-              notifyFailure(error, { code: "UNEXPECTED", values: { name } });
-            },
-          },
-        );
+        editor.open(id);
       }}
     >
-      Open in {name}
+      Open in {editor.editor}
       <SquareArrowOutUpRight aria-hidden="true" data-icon="inline-end" />
     </Button>
   );

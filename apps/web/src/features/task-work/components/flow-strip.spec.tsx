@@ -4,6 +4,7 @@ import type {
   StepsOfRun,
   StepTarget,
 } from "@repo/sdk";
+import type { ShortcutFired } from "@repo/sdk/electron-bridge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -58,22 +59,33 @@ const host = vi.hoisted(() => ({
         seq: number;
       }) => Promise<{ target: StepTarget | null }>
     >(),
+  shortcuts: new Set<(fired: ShortcutFired) => void>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
-  return fakeHost({
-    flow: {
-      run: host.run,
-      stepsOfRun: host.stepsOfRun,
-      next: host.next,
-      runStep: host.runStep,
-      enterOutput: host.enterOutput,
-      rerunStep: host.rerunStep,
-      oneMoreRound: host.oneMoreRound,
+  return fakeHost(
+    {
+      flow: {
+        run: host.run,
+        stepsOfRun: host.stepsOfRun,
+        next: host.next,
+        runStep: host.runStep,
+        enterOutput: host.enterOutput,
+        rerunStep: host.rerunStep,
+        oneMoreRound: host.oneMoreRound,
+      },
+      script: { runs: () => Promise.resolve({ runs: [] }) },
     },
-    script: { runs: () => Promise.resolve({ runs: [] }) },
-  });
+    {
+      onShortcut: (listener: (fired: ShortcutFired) => void) => {
+        host.shortcuts.add(listener);
+        return () => {
+          host.shortcuts.delete(listener);
+        };
+      },
+    },
+  );
 });
 
 interface RunAt {
@@ -143,10 +155,17 @@ beforeEach(() => {
   host.enterOutput.mockReset();
   host.rerunStep.mockReset();
   host.oneMoreRound.mockReset();
+  host.shortcuts.clear();
   return () => {
     vi.unstubAllGlobals();
   };
 });
+
+function press(id: ShortcutFired["id"]): void {
+  act(() => {
+    for (const listener of host.shortcuts) listener({ id, index: 0 });
+  });
+}
 
 function renderStrip(
   target: StepTarget = { kind: "session", sessionId: SESSION_ID },
@@ -835,4 +854,75 @@ it("says one more round could not start when the host refuses it", async () => {
   expect(screen.getByRole("status")).toHaveTextContent(
     "Went back to implement 1 time, as many as its max: allows",
   );
+});
+
+it("offers Next step and Open flow graph, with their shortcuts, in its menu", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  host.next.mockResolvedValue(runAt({ stepIndex: 0 }));
+  renderStrip();
+
+  fireEvent.pointerDown(
+    await screen.findByRole("button", { name: "Flow actions" }),
+    { button: 0, ctrlKey: false },
+  );
+
+  expect(
+    screen.getAllByRole("menuitem").map((item) => item.textContent),
+  ).toEqual(["Next step: /implement⌥⌘↵", "Open flow graph⌥⌘G"]);
+
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Next step/u }));
+
+  await vi.waitFor(() => {
+    expect(host.next).toHaveBeenCalledExactlyOnceWith({
+      sessionId: SESSION_ID,
+      fromStep: 0,
+    });
+  });
+});
+
+it("offers only Open flow graph in its menu while the step is held", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0, missing: ["pr_url"] }));
+  renderStrip();
+
+  fireEvent.pointerDown(
+    await screen.findByRole("button", { name: "Flow actions" }),
+    { button: 0, ctrlKey: false },
+  );
+
+  expect(
+    screen.getAllByRole("menuitem").map((item) => item.textContent),
+  ).toEqual(["Open flow graph⌥⌘G"]);
+});
+
+it("moves the flow on with ⌥⌘↵ and opens the task's graph with ⌥⌘G", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  host.next.mockResolvedValue(runAt({ stepIndex: 0 }));
+  const { router } = renderStrip();
+  await screen.findByRole("button", { name: "Next step: /implement" });
+
+  press("next-flow-step");
+
+  await vi.waitFor(() => {
+    expect(host.next).toHaveBeenCalledExactlyOnceWith({
+      sessionId: SESSION_ID,
+      fromStep: 0,
+    });
+  });
+
+  press("toggle-flow-graph");
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(`/tasks/${TASK_ID}`);
+  });
+  expect(router.state.location.search).toMatchObject({ graph: true });
+});
+
+it("leaves ⌥⌘↵ alone on a step's screen that offers no Next step", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0, missing: ["pr_url"] }));
+  renderStrip();
+  await screen.findByRole("region", { name: "Flow" });
+
+  press("next-flow-step");
+
+  expect(host.next).not.toHaveBeenCalled();
 });
