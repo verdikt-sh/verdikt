@@ -1,10 +1,7 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import {
-  FlowSecretService,
-  type SecretEnvironment,
-} from "@repo/core/modules/flow-secret/flow-secret.service";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -23,6 +20,7 @@ import {
 import { scriptRunIdOf } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
 import { CommandNotFoundDomainService } from "@repo/core/modules/script/domain/services/command-not-found/command-not-found.domain-service";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
+import { StepInputDomainService } from "@repo/core/modules/script/domain/services/step-input/step-input.domain-service";
 import { WorktreeEnvironmentDomainService } from "@repo/core/modules/script/domain/services/worktree-environment/worktree-environment.domain-service";
 import {
   type StepScriptDiff,
@@ -84,30 +82,6 @@ const NOT_RUN = {
   outputs: {},
 } as const;
 
-function missingLine({
-  missing: names,
-  unreadable,
-}: Pick<SecretEnvironment, "missing" | "unreadable">): string {
-  if (unreadable) {
-    return "Verdikt could not read the secrets kept on this device: unlock the keychain or check Settings › Secrets, then run the step again.\n";
-  }
-  const listed = names.join(", ");
-  const noun = names.length === 1 ? "the secret" : "the secrets";
-  return `Verdikt could not find ${noun} ${listed}: add ${names.length === 1 ? "it" : "them"} in Settings › Secrets, then run the step again.\n`;
-}
-
-function inputsOf({
-  argument,
-  inputs,
-}: StepStart): Record<string, string | { value: string; type: string }> {
-  return {
-    arguments: argument,
-    ...Object.fromEntries(
-      inputs.map(({ name, value, type }) => [name, { value, type }]),
-    ),
-  };
-}
-
 @EventsHandler(
   FlowScriptStepStartedEvent,
   FlowRunStoppedEvent,
@@ -136,6 +110,7 @@ export class StepScriptService
     private readonly processes: ProcessService,
     private readonly sessions: SessionService,
     private readonly interpreters: ScriptInterpreterDomainService,
+    private readonly stepInputs: StepInputDomainService,
     private readonly notFound: CommandNotFoundDomainService,
     private readonly environments: WorktreeEnvironmentDomainService,
     private readonly watch: ScriptWatchService,
@@ -333,7 +308,9 @@ export class StepScriptService
       this.watch.run(run.id);
       this.watch.take(run.id, {
         stream: "err",
-        bytes: new TextEncoder().encode(missingLine(secret)),
+        bytes: new TextEncoder().encode(
+          this.stepInputs.secretsLine(secret, "step"),
+        ),
       });
       return { ending: "code", ...NOT_RUN };
     }
@@ -369,7 +346,7 @@ export class StepScriptService
           VERDIKT_STEP_RUN_ID: run.id,
         },
         input: JSON.stringify({
-          inputs: inputsOf(step),
+          inputs: this.stepInputs.inputsOf(step),
           steps: step.steps,
           task: {
             id: step.taskId,

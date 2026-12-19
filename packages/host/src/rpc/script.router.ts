@@ -4,6 +4,7 @@ import {
   toDeclineScriptCommand,
   toGetScriptRunQuery,
   toGetStepScriptRunQuery,
+  toGetStepTestQuery,
   toListStepScriptRunsQuery,
   toListTrustedReposQuery,
   toOutputRefreshed,
@@ -14,6 +15,9 @@ import {
   toScriptRun,
   toStepScriptRun,
   toStepScriptRuns,
+  toStepTest,
+  toStepTestRead,
+  toTestStepCommand,
   toTrustedRepos,
   toTrustScriptCommand,
 } from "@repo/host/rpc/mappers/script.mapper";
@@ -52,6 +56,16 @@ export const scriptRouter = {
   ),
   watchStep: os.script.watchStep.handler(({ context, input }) =>
     context.scripts.watchStep(input),
+  ),
+
+  testStep: os.script.testStep.handler(async ({ context, input }) =>
+    toStepTest(await context.commandBus.execute(toTestStepCommand(input))),
+  ),
+  stepTest: os.script.stepTest.handler(async ({ context, input }) =>
+    toStepTestRead(await context.queryBus.execute(toGetStepTestQuery(input))),
+  ),
+  watchStepTest: os.script.watchStepTest.handler(({ context, input, signal }) =>
+    context.scripts.watchStepTest(input, { signal }),
   ),
 
   runs: os.script.runs.handler(async ({ context, input }) =>

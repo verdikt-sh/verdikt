@@ -7,6 +7,10 @@ import { ScriptLines } from "~/components/script-lines";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
+  StepTestButton,
+  StepTestPanel,
+} from "~/features/flows/components/step-test";
+import {
   CHANGE_TONES,
   countLineOf,
   isDimmed,
@@ -53,7 +57,14 @@ function ChangeLegend({ comparison }: { comparison: FlowComparison }) {
   );
 }
 
-function StepChangePanel({ step }: { step: ChangedStep }) {
+function StepChangePanel({
+  flowId,
+  step,
+}: {
+  flowId: string;
+  step: ChangedStep;
+}) {
+  const testable = step.kind === "script" && step.change !== "removed";
   const hasLines = step.diff.added > 0 || step.diff.removed > 0;
   return (
     <section
@@ -61,7 +72,10 @@ function StepChangePanel({ step }: { step: ChangedStep }) {
       className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l p-4"
     >
       <div className="flex flex-col gap-1">
-        <p className="truncate font-mono text-item">{step.id}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate font-mono text-item">{step.id}</p>
+          {testable && <StepTestButton flowId={flowId} stepId={step.id} />}
+        </div>
         <p className="text-detail-muted">{STEP_KINDS[step.kind]}</p>
         <div className="flex flex-wrap items-center gap-1.5">
           <ChangeBadge change={step.change}>
@@ -85,6 +99,7 @@ function StepChangePanel({ step }: { step: ChangedStep }) {
           <p className="text-note-muted">Its lines are the same.</p>
         )}
       </div>
+      {testable && <StepTestPanel flowId={flowId} stepId={step.id} />}
     </section>
   );
 }
@@ -135,8 +150,10 @@ function ChangeNode({
 }
 
 export function FlowChangeGraph({
+  flowId,
   comparison,
 }: {
+  flowId: string;
   comparison: FlowComparison;
 }) {
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -175,7 +192,7 @@ export function FlowChangeGraph({
               })}
             </FlowGraphFrame>
           </div>
-          {picked !== null && <StepChangePanel step={picked} />}
+          {picked !== null && <StepChangePanel flowId={flowId} step={picked} />}
         </div>
       )}
     </div>

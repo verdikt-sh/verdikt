@@ -5,6 +5,10 @@ import { FlowGraphFrame } from "~/components/flow-graph-frame";
 import { PlacedBox } from "~/components/placed-box";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import {
+  StepTestButton,
+  StepTestPanel,
+} from "~/features/flows/components/step-test";
 import { cn } from "~/lib/cn";
 import { flowGraph } from "~/lib/flow-graph";
 import { STEP_KINDS, stepTitleOf } from "~/lib/flow-step";
@@ -37,14 +41,18 @@ function InTheFile({ place }: { place: ProblemPlace }) {
   );
 }
 
-function StepPanel({ step }: { step: FlowStep }) {
+function StepPanel({ flowId, step }: { flowId: string; step: FlowStep }) {
+  const testable = step.kind === "script";
   return (
     <section
       aria-label={`Step ${stepTitleOf(step)}`}
-      className="flex w-80 shrink-0 flex-col gap-3 border-l p-4"
+      className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l p-4"
     >
       <div className="flex flex-col gap-0.5">
-        <p className="truncate font-mono text-item">{stepTitleOf(step)}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate font-mono text-item">{stepTitleOf(step)}</p>
+          {testable && <StepTestButton flowId={flowId} stepId={step.id} />}
+        </div>
         <p className="text-detail-muted">{STEP_KINDS[step.kind]}</p>
         <Badge variant="yours">New</Badge>
       </div>
@@ -54,14 +62,17 @@ function StepPanel({ step }: { step: FlowStep }) {
           <InTheFile place={step.place} />
         </div>
       )}
+      {testable && <StepTestPanel flowId={flowId} stepId={step.id} />}
     </section>
   );
 }
 
 export function NewFlowGraph({
+  flowId,
   steps,
   writing,
 }: {
+  flowId: string;
   steps: readonly FlowStep[];
   writing: boolean;
 }) {
@@ -115,7 +126,7 @@ export function NewFlowGraph({
           })}
         </FlowGraphFrame>
       </div>
-      {picked !== null && <StepPanel step={picked} />}
+      {picked !== null && <StepPanel flowId={flowId} step={picked} />}
     </div>
   );
 }

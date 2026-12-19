@@ -14,6 +14,7 @@ import {
   filesAt,
 } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 import type {
+  AddDetachedWorktreeInput,
   AddWorktreeInput,
   FindRepositoryInput,
   GitBaseRef,
@@ -204,6 +205,25 @@ export class FakeGitAdapter implements GitPort {
       this.takenPaths.add(input.path);
     }
     return Promise.resolve(failure);
+  }
+
+  public addDetachedWorktree({
+    root,
+    path,
+  }: AddDetachedWorktreeInput): Promise<boolean> {
+    const repository = this.repositories.get(root) ?? null;
+    if (repository === null || this.takenPaths.has(path)) {
+      return Promise.resolve(false);
+    }
+    repository.worktrees.push({
+      path,
+      branch: null,
+      lockReason: null,
+      folder: true,
+      files: [],
+    });
+    this.takenPaths.add(path);
+    return Promise.resolve(true);
   }
 
   public worktrees({

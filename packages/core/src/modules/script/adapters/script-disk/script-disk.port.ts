@@ -16,7 +16,14 @@ export interface ScriptFileInput {
   path: string;
 }
 
+export interface ScriptWriteInput extends ScriptFileInput {
+  content: string;
+}
+
 export interface ScriptDiskPort {
   read(input: ScriptFileInput): Promise<ScriptFile>;
   shown(path: string): string;
+  scratch(): Promise<string>;
+  writeScript(input: ScriptWriteInput): Promise<boolean>;
+  discard(folder: string): Promise<void>;
 }

@@ -129,6 +129,39 @@ describe.each([
     ).resolves.toEqual({ kind: "unreadable", reason: "not-utf8" });
   });
 
+  it("writes a script that reads back as written, and never outside the worktree", async () => {
+    const content = "#!/bin/sh\necho local\n";
+
+    await expect(
+      disk.port.writeScript({ worktree: disk.worktree, path: LAUNCH, content }),
+    ).resolves.toBe(true);
+    await expect(
+      disk.port.writeScript({
+        worktree: disk.worktree,
+        path: "../escaped.sh",
+        content,
+      }),
+    ).resolves.toBe(false);
+
+    await expect(
+      disk.port.read({ worktree: disk.worktree, path: LAUNCH }),
+    ).resolves.toEqual({ kind: "found", content });
+  });
+
+  it("gives a new scratch folder each time, and forgets what it held once discarded", async () => {
+    const first = await disk.port.scratch();
+    const second = await disk.port.scratch();
+    expect(first).not.toBe(second);
+    await disk.port.writeScript({ worktree: first, path: LAUNCH, content: "" });
+
+    await disk.port.discard(first);
+    await disk.port.discard(second);
+
+    await expect(
+      disk.port.read({ worktree: first, path: LAUNCH }),
+    ).resolves.toEqual({ kind: "absent" });
+  });
+
   it("shows a path under the home folder from ~, and any other path as it is", () => {
     expect(
       disk.port.shown(join(disk.home, "Verdikt", "worktrees", "platform", "x")),

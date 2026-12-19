@@ -305,6 +305,40 @@ test("Edit this flow shows the graph of what the working tree changed in a flow 
   });
 });
 
+test("Test on a script step not yet approved refuses it, as a launch would, without running it, and leaves no worktree behind", async () => {
+  const platform = repoWithoutLaunch();
+  scratch.push(platform);
+  const flows = join(platform.root, ".verdikt", "flows");
+  mkdirSync(flows, { recursive: true });
+  mkdirSync(join(platform.root, "scripts"));
+  writeFileSync(
+    join(flows, "check.yaml"),
+    "description: Check the repo\nsteps:\n  - run: ./scripts/check.sh\n",
+  );
+  writeFileSync(
+    join(platform.root, "scripts", "check.sh"),
+    "#!/bin/sh\necho checked\n",
+    { mode: 0o755 },
+  );
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+
+    await openFlows(page);
+    await page.getByRole("link", { name: /^\/check/u }).click();
+    await page.getByRole("button", { name: "Test check" }).click();
+
+    const card = page.getByRole("region", { name: "Test check" });
+    await expect(card.getByRole("alert")).toContainText("is not approved yet");
+    await expect(card).toContainText("Failed");
+    await expect
+      .poll(() => git(platform.root, "worktree", "list").split("\n").length)
+      .toBe(1);
+    await expectNoAccessibilityViolations(page, { electron: true });
+  });
+});
+
 test("a personal flow and a flow of a repo cloned from GitHub both open in the default editor", async () => {
   const platform = repoWithShipFlow();
   scratch.push(platform);

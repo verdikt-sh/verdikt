@@ -66,7 +66,6 @@ import type {
   FlowStart,
   NextStepInput,
   ReplyEndedInput,
-  ReplyEndedNowInput,
   TrustFlowInput,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import {
@@ -74,10 +73,16 @@ import {
   type RelayedAnswerInput,
   type RelayOutcome,
 } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import { FlowStepHandoverService } from "@repo/core/modules/flow/services/flow-step-handover/flow-step-handover.service";
 import {
   type EnterOutputInput,
   FlowStepOutputService,
 } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
+import {
+  FlowStepTestService,
+  type StepTestPlan,
+  type StepTestTarget,
+} from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 import {
   FlowSuggestService,
   type SuggesterInput,
@@ -129,6 +134,11 @@ export type {
   SuggesterInput,
   SuggesterTrustInput,
 } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
+export type {
+  StepTestFrom,
+  StepTestPlan,
+  StepTestTarget,
+} from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 export type { ScriptStepEndInput } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 export type {
   StartCheck,
@@ -164,6 +174,8 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly answers: FlowStepAnswerService,
     private readonly newFlows: FlowNewService,
     private readonly flowChanges: FlowChangesService,
+    private readonly stepTests: FlowStepTestService,
+    private readonly handover: FlowStepHandoverService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -204,6 +216,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public flowChangeAsked(input: FlowChangeAsked): Promise<void> {
     return this.flowChanges.asked(input);
+  }
+
+  public stepTestOf(target: StepTestTarget): Promise<StepTestPlan | null> {
+    return this.stepTests.planOf(target);
   }
 
   public async expand({
@@ -388,7 +404,9 @@ export class FlowService implements OnApplicationBootstrap {
         metadata: { sessionId },
       });
     }
-    return this.queued(found.id, () => this.nextNow({ sessionId, fromStep }));
+    return this.queued(found.id, () =>
+      this.handover.next({ sessionId, fromStep }),
+    );
   }
 
   public async replyEnded({
@@ -405,7 +423,11 @@ export class FlowService implements OnApplicationBootstrap {
       message: lastAssistantMessage,
     }).isSignalled();
     return this.queued(found.id, () =>
-      this.replyEndedNow({ sessionId, emittedFor: stepIndex, marker }),
+      this.handover.replyEnded({
+        sessionId,
+        emittedFor: stepIndex,
+        marker,
+      }),
     );
   }
 
@@ -430,55 +452,6 @@ export class FlowService implements OnApplicationBootstrap {
       this.notice.changed(sessionId);
       return true;
     });
-  }
-
-  private async nextNow({
-    sessionId,
-    fromStep,
-  }: NextStepInput): Promise<FlowRunView> {
-    const run = await this.runs.bySessionId(sessionId);
-    if (run === null) {
-      throw new ArgumentInvalidException("this session runs no flow", {
-        metadata: { sessionId },
-      });
-    }
-    if (run.runs().stepOf(sessionId)?.seq === fromStep) {
-      await this.scriptSteps.handedOver({
-        run,
-        from: sessionId,
-        seq: fromStep,
-      });
-    }
-    return this.views.of(run, run.runs().stepOf(sessionId)?.seq ?? 0);
-  }
-
-  private async replyEndedNow({
-    sessionId,
-    emittedFor,
-    marker,
-  }: ReplyEndedNowInput): Promise<boolean> {
-    const run = await this.runs.bySessionId(sessionId);
-    if (run?.runs().stepOf(sessionId)?.seq !== emittedFor) {
-      return false;
-    }
-    const goesOn =
-      run.path().snapshotStep(emittedFor)?.transition === "goes-on";
-    if (
-      marker &&
-      goesOn &&
-      (await this.scriptSteps.handedOver({
-        run,
-        from: sessionId,
-        seq: emittedFor,
-      }))
-    ) {
-      return true;
-    }
-    if (run.replyEnded({ seq: emittedFor, marker, at: this.clock.now() })) {
-      await this.runs.save(run);
-      this.notice.changed(sessionId);
-    }
-    return false;
   }
 
   public watchRuns(options: WatchRunsOptions): AsyncGenerator<FlowRunChange> {

@@ -6,11 +6,15 @@ import type {
 } from "@repo/core/modules/script/commands/refresh-step-output/refresh-step-output.response.dto";
 import { RevokeTrustCommand } from "@repo/core/modules/script/commands/revoke-trust/revoke-trust.command";
 import { RunScriptCommand } from "@repo/core/modules/script/commands/run-script/run-script.command";
+import { TestStepCommand } from "@repo/core/modules/script/commands/test-step/test-step.command";
+import type { TestStepResponseDto } from "@repo/core/modules/script/commands/test-step/test-step.response.dto";
 import { TrustScriptCommand } from "@repo/core/modules/script/commands/trust-script/trust-script.command";
 import { GetScriptRunQuery } from "@repo/core/modules/script/queries/get-script-run/get-script-run.query";
 import type { GetScriptRunResponseDto } from "@repo/core/modules/script/queries/get-script-run/get-script-run.response.dto";
 import { GetStepScriptRunQuery } from "@repo/core/modules/script/queries/get-step-script-run/get-step-script-run.query";
 import type { GetStepScriptRunResponseDto } from "@repo/core/modules/script/queries/get-step-script-run/get-step-script-run.response.dto";
+import { GetStepTestQuery } from "@repo/core/modules/script/queries/get-step-test/get-step-test.query";
+import type { GetStepTestResponseDto } from "@repo/core/modules/script/queries/get-step-test/get-step-test.response.dto";
 import { ListStepScriptRunsQuery } from "@repo/core/modules/script/queries/list-step-script-runs/list-step-script-runs.query";
 import type { ListStepScriptRunsResponseDto } from "@repo/core/modules/script/queries/list-step-script-runs/list-step-script-runs.response.dto";
 import { ListTrustedReposQuery } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.query";
@@ -29,6 +33,10 @@ import type {
   StepScriptRead,
   StepScriptRuns,
   StepScriptRunsInput,
+  StepTest,
+  StepTestRead,
+  StepTestTarget,
+  TestStepInput,
   TrustedRepos,
   TrustScriptInput,
 } from "@repo/sdk";
@@ -287,4 +295,49 @@ export function toOutputRefreshed(
           ? toStateAnswer(answer)
           : toFailedAnswer(answer),
   };
+}
+
+export function toTestStepCommand(input: TestStepInput): TestStepCommand {
+  return new TestStepCommand({
+    flowId: input.flowId,
+    stepId: input.stepId,
+    inputs: input.inputs,
+  });
+}
+
+export function toGetStepTestQuery(input: StepTestTarget): GetStepTestQuery {
+  return new GetStepTestQuery({ flowId: input.flowId, stepId: input.stepId });
+}
+
+export function toStepTest(test: TestStepResponseDto): StepTest {
+  return {
+    flowId: test.flowId,
+    stepId: test.stepId,
+    script: test.script,
+    status: test.status,
+    failure: test.failure,
+    inputs: test.inputs.map(({ name, value, secret }) => ({
+      name,
+      value,
+      secret,
+    })),
+    argument: test.argument,
+    from: test.from,
+    secrets: test.secrets,
+    startedAt: test.startedAt,
+    durationMs: test.durationMs,
+    exitCode: test.exitCode,
+    signal: test.signal,
+    log: {
+      lines: test.log.lines.map(({ n, stream, text }) => ({ n, stream, text })),
+      dropped: test.log.dropped,
+    },
+    outputs: test.outputs.map(({ key, value }) => ({ key, value })),
+  };
+}
+
+export function toStepTestRead(
+  test: GetStepTestResponseDto | null,
+): StepTestRead {
+  return { test: test === null ? null : toStepTest(test) };
 }

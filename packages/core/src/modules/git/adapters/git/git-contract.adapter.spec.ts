@@ -37,7 +37,7 @@ interface RepositoryOptions {
 }
 
 interface Worktree {
-  branch: string;
+  branch: string | null;
   lockReason: string;
 }
 

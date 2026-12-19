@@ -17,6 +17,7 @@ import { FlowProblem } from "~/features/flows/components/flow-problem";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
 import { LocalChangesCard } from "~/features/flows/components/local-changes";
 import { StepCard } from "~/features/flows/components/step-card";
+import { StepTestPanel } from "~/features/flows/components/step-test";
 import { StepTransition } from "~/features/flows/components/step-transition";
 import { MESSAGES } from "~/lib/messages";
 
@@ -33,11 +34,19 @@ function FlowSteps({ flow, models }: FlowStepsProps) {
           <Fragment key={`${String(index)}-${step.skill}`}>
             <li>
               <StepCard
+                flowId={flow.id}
                 index={index}
                 step={step}
                 defaults={flow.defaults}
                 models={models}
               />
+              {step.kind === "script" && (
+                <StepTestPanel
+                  flowId={flow.id}
+                  stepId={step.id}
+                  className="mt-2"
+                />
+              )}
             </li>
             {index < flow.steps.length - 1 && (
               <li aria-label={`After step ${String(index + 1)}`}>

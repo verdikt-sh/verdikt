@@ -29,6 +29,7 @@ import {
   removalOf,
 } from "@repo/core/modules/git/adapters/git/git-worktree.mapper";
 import type {
+  AddDetachedWorktreeInput,
   AddWorktreeInput,
   FindRepositoryInput,
   GitBranchInput,
@@ -246,6 +247,31 @@ export class CliGitAdapter implements GitPort {
       });
       return "unknown";
     }
+  }
+
+  public async addDetachedWorktree({
+    git,
+    root,
+    path,
+    commit,
+  }: AddDetachedWorktreeInput): Promise<boolean> {
+    const ran = await this.executable.launched(
+      this.executable.user({
+        invocation: {
+          git,
+          args: ["worktree", "add", "--detach", path, commit],
+          cwd: root,
+        },
+        timeoutMs: ADD_TIMEOUT_MS,
+      }),
+    );
+    if (ran !== null && !succeeded(ran)) {
+      this.options.logger.warn("git worktree add --detach failed", {
+        code: ran.exit.code,
+        stderr: text(ran.stderr),
+      });
+    }
+    return ran !== null && succeeded(ran);
   }
 
   public async worktrees({

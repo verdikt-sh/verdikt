@@ -4,6 +4,7 @@ import {
   GitTooOldException,
 } from "@repo/core/libs/exceptions/exception";
 import {
+  type AddDetachedWorktreeInput,
   type AddWorktreeInput,
   GIT_PORT,
   type GitBaseRef,
@@ -45,6 +46,7 @@ export type GitCommitFileInput = Omit<GitTreeFileInput, "git">;
 export type GitFilesRestoreInput = Omit<GitRestoreInput, "git">;
 
 export type GitWorktreeInput = Omit<AddWorktreeInput, "git">;
+export type GitDetachedWorktreeInput = Omit<AddDetachedWorktreeInput, "git">;
 export type GitWorktreeLockInput = Omit<GitLockInput, "git">;
 export type GitWorktreeUnlockInput = Omit<GitWorktreePathInput, "git">;
 export type GitWorktreeRemoveInput = Omit<GitRemoveInput, "git">;
@@ -141,6 +143,12 @@ export class GitService {
     input: GitWorktreeInput,
   ): Promise<GitFailure | null> {
     return this.port.addWorktree({ ...input, git: await this.probe() });
+  }
+
+  public async addDetachedWorktree(
+    input: GitDetachedWorktreeInput,
+  ): Promise<boolean> {
+    return this.port.addDetachedWorktree({ ...input, git: await this.probe() });
   }
 
   public async worktrees(root: string): Promise<GitWorktreeEntry[] | null> {

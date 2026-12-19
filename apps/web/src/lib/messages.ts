@@ -13,6 +13,10 @@ import {
   PAGE_MESSAGES,
   type PageCode,
 } from "~/lib/page-messages";
+import {
+  STEP_TEST_MESSAGES,
+  type StepTestCode,
+} from "~/lib/step-test-messages";
 
 export type { Message };
 
@@ -182,6 +186,7 @@ export type MessageCode =
   | FlowFormCode
   | FlowStepCode
   | FlowRunCode
+  | StepTestCode
   | StorageCode
   | InsightsCode
   | DiagnosticsCode
@@ -442,6 +447,7 @@ export const MESSAGES = {
   ...FLOW_FORM_MESSAGES,
   ...FLOW_STEP_MESSAGES,
   ...FLOW_RUN_MESSAGES,
+  ...STEP_TEST_MESSAGES,
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,
   ...DIAGNOSTICS_MESSAGES,

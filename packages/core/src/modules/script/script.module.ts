@@ -3,6 +3,7 @@ import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
+import { CoreGitModule } from "@repo/core/modules/git/git.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { InMemoryScriptDiskAdapter } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
 import { NodeScriptDiskAdapter } from "@repo/core/modules/script/adapters/script-disk/node-script-disk.adapter";
@@ -15,6 +16,7 @@ import { RefreshStepOutputCommandHandler } from "@repo/core/modules/script/comma
 import { RevokeTrustCommandHandler } from "@repo/core/modules/script/commands/revoke-trust/revoke-trust.command-handler";
 import { RunScriptCommandHandler } from "@repo/core/modules/script/commands/run-script/run-script.command-handler";
 import { SuggestFlowInputCommandHandler } from "@repo/core/modules/script/commands/suggest-flow-input/suggest-flow-input.command-handler";
+import { TestStepCommandHandler } from "@repo/core/modules/script/commands/test-step/test-step.command-handler";
 import { TrustScriptCommandHandler } from "@repo/core/modules/script/commands/trust-script/trust-script.command-handler";
 import { ScriptRunRepository } from "@repo/core/modules/script/database/script-run/script-run.repository";
 import { SCRIPT_RUN_REPOSITORY } from "@repo/core/modules/script/database/script-run/script-run.repository.port";
@@ -25,10 +27,12 @@ import { CommandNotFoundDomainService } from "@repo/core/modules/script/domain/s
 import { OutputStateDomainService } from "@repo/core/modules/script/domain/services/output-state/output-state.domain-service";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
 import { ScriptLogDomainService } from "@repo/core/modules/script/domain/services/script-log/script-log.domain-service";
+import { StepInputDomainService } from "@repo/core/modules/script/domain/services/step-input/step-input.domain-service";
 import { SuggestionListDomainService } from "@repo/core/modules/script/domain/services/suggestion-list/suggestion-list.domain-service";
 import { WorktreeEnvironmentDomainService } from "@repo/core/modules/script/domain/services/worktree-environment/worktree-environment.domain-service";
 import { GetScriptRunQueryHandler } from "@repo/core/modules/script/queries/get-script-run/get-script-run.query-handler";
 import { GetStepScriptRunQueryHandler } from "@repo/core/modules/script/queries/get-step-script-run/get-step-script-run.query-handler";
+import { GetStepTestQueryHandler } from "@repo/core/modules/script/queries/get-step-test/get-step-test.query-handler";
 import { ListStepScriptRunsQueryHandler } from "@repo/core/modules/script/queries/list-step-script-runs/list-step-script-runs.query-handler";
 import { ListTrustedReposQueryHandler } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.query-handler";
 import { ScriptService } from "@repo/core/modules/script/script.service";
@@ -45,6 +49,7 @@ import { ScriptWatchService } from "@repo/core/modules/script/services/script-wa
 import { StartupTurnOffService } from "@repo/core/modules/script/services/startup-turn-off/startup-turn-off.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
+import { StepTestService } from "@repo/core/modules/script/services/step-test/step-test.service";
 import { SuggestRunService } from "@repo/core/modules/script/services/suggest-run/suggest-run.service";
 import {
   DEFAULT_TEARDOWN_TIMINGS,
@@ -65,6 +70,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreFlowModule,
     CoreFlowSecretModule,
     CoreSessionModule,
+    CoreGitModule,
   ],
   providers: [
     CoreDatabaseModule.provideTables(SCRIPT_DB),
@@ -80,6 +86,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     },
     CommandNotFoundDomainService,
     ScriptInterpreterDomainService,
+    StepInputDomainService,
     ScriptLogDomainService,
     WorktreeEnvironmentDomainService,
     ScriptWatchService,
@@ -111,6 +118,9 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     OutputRefreshService,
     NotifyScriptService,
     RefreshStepOutputCommandHandler,
+    StepTestService,
+    TestStepCommandHandler,
+    GetStepTestQueryHandler,
   ],
   exports: [ScriptService],
 })
