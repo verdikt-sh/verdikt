@@ -117,6 +117,15 @@ export class StepScriptRunAggregate extends Entity<StepScriptRunProps> {
     return this.props.status;
   }
 
+  public result(): "success" | "failed" | "error" {
+    if (this.props.status === "success") {
+      return "success";
+    }
+    return this.props.ending === "code" && this.props.exitCode !== null
+      ? "failed"
+      : "error";
+  }
+
   public get ending(): StepScriptEnding | null {
     return this.props.ending;
   }

@@ -8,6 +8,7 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import type { ScriptEndStatus } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import type {
   StepOutputs,
   StepRunEntity,
@@ -28,7 +29,7 @@ export interface HandOverInput {
 export interface ScriptStepEndInput {
   runId: string;
   seq: number;
-  status: "success" | "failed";
+  status: ScriptEndStatus;
   outputs: StepOutputs;
 }
 
@@ -63,11 +64,11 @@ export class FlowScriptStepService {
     const at = this.clock.now();
     const next = run.advance({
       fromSeq: seq,
-      nextSessionId: this.sessionFor(run, seq + 1),
+      nextSessionId: randomUUID(),
       at,
     });
     if (next === null) {
-      if (run.heldFor(seq).length > 0) {
+      if (run.heldFor(seq).length > 0 || run.path().stop() !== null) {
         await this.runs.save(run);
         this.notice.changed(from);
       }
@@ -95,8 +96,7 @@ export class FlowScriptStepService {
       seq,
       status,
       outputs,
-      nextSessionId:
-        status === "success" ? this.sessionFor(run, seq + 1) : null,
+      nextSessionId: randomUUID(),
       at,
     });
     if (end.kind === "ignored") {
@@ -116,7 +116,7 @@ export class FlowScriptStepService {
   }
 
   public sessionFor(run: FlowRunAggregate, seq: number): string | null {
-    return run.snapshotStep(seq)?.kind === "skill" ? randomUUID() : null;
+    return run.path().snapshotStep(seq)?.kind === "skill" ? randomUUID() : null;
   }
 
   public async opened(
@@ -149,7 +149,9 @@ export class FlowScriptStepService {
     { from, sessionId, seq }: SessionOpenInput,
   ): Promise<void> {
     const step = this.expansion.startOf(run.snapshot, {
-      index: seq,
+      index: run.path().placeOf(seq),
+      seq,
+      round: run.path().playAt(seq).round,
       outputs: run.outputsBefore(seq),
       masked: false,
     });
@@ -179,7 +181,7 @@ export class FlowScriptStepService {
   }
 
   private async takenBack(run: FlowRunAggregate, seq: number): Promise<void> {
-    const before = run.snapshotStep(seq - 1)?.kind;
+    const before = run.path().snapshotStep(seq - 1)?.kind;
     const at = this.clock.now();
     if (before === "skill" ? run.takeBack(seq, at) : run.interrupt(at)) {
       await this.runs.save(run);

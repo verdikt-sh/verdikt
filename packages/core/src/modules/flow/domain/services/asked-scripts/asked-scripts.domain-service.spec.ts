@@ -21,6 +21,7 @@ function scriptStep({
     timeoutMs: 1000,
     transition: "goes-on",
     outputs: null,
+    route: null,
   };
 }
 
@@ -39,6 +40,7 @@ describe("AskedScriptsDomainService", () => {
         model: "opus",
         effort: "high",
         outputs: null,
+        route: null,
       },
       scriptStep({ level: "project", root: "/repo", path: "scripts/check.sh" }),
       scriptStep({

@@ -24,6 +24,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
       model: "opus",
       effort: "high",
       outputs: null,
+      route: null,
     })),
     launch: null,
   };
@@ -54,6 +55,7 @@ const SCRIPT: SnapshotStep = {
   timeoutMs: 600_000,
   transition: "goes-on",
   outputs: null,
+  route: null,
 };
 
 function scripted(...after: Transition[]): FlowRunAggregate {
@@ -174,7 +176,7 @@ describe("FlowRunAggregate", () => {
     expect(
       run.advance({ fromSeq: 1, nextSessionId: "session-2", at: ENDED }),
     ).toBeNull();
-    expect(run.isOnLastStep(1)).toBe(true);
+    expect(run.path().routeAfter(1)).toEqual({ kind: "end" });
     expect(run.steps).toHaveLength(2);
   });
 

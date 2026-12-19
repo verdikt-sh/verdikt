@@ -55,6 +55,8 @@ const RUN = {
       args: null,
       prompt: "/implement",
       transition: "goes-on",
+      status: null,
+      round: 0,
     },
     {
       kind: "script",
@@ -62,6 +64,8 @@ const RUN = {
       path: "scripts/check.sh",
       transition: "goes-on",
       outputs: {},
+      status: null,
+      round: 0,
     },
     {
       kind: "skill",
@@ -69,11 +73,17 @@ const RUN = {
       args: null,
       prompt: "/fix",
       transition: "waits",
+      status: null,
+      round: 0,
     },
   ],
+  seq: 1,
   stepIndex: 1,
+  round: 0,
   missing: [],
+  stop: null,
   done: false,
+  upcoming: 2,
   next: null,
 } satisfies FlowRun;
 
@@ -141,7 +151,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function openStep(list: TaskList) {
+function openStep(list: TaskList, seq = 1) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -174,7 +184,7 @@ function openStep(list: TaskList) {
       ]),
     ]),
     history: createMemoryHistory({
-      initialEntries: [`/tasks/${TASK_ID}/runs/${RUN_ID}/steps/1`],
+      initialEntries: [`/tasks/${TASK_ID}/runs/${RUN_ID}/steps/${String(seq)}`],
     }),
   });
   render(
@@ -210,6 +220,24 @@ it("reads a script step that failed: its title and round, its log with how it en
     "Step 2 of 3",
   );
   expect(host.step).toHaveBeenCalledWith({ runId: RUN_ID, seq: 1 });
+});
+
+it("reads a script step played again in a later round, whose place in the run is past the steps of its flow", async () => {
+  host.runStep.mockResolvedValue({
+    run: { ...RUN, seq: 4, round: 1 },
+    seq: 4,
+    taskId: TASK_ID,
+  });
+  host.step.mockResolvedValue(stepRun({ seq: 4 }));
+  openStep({ tasks: [task()] }, 4);
+
+  expect(
+    await screen.findByRole("log", { name: "./scripts/check.sh log" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Flow" })).toHaveTextContent(
+    "Step 2 of 3, round 2",
+  );
+  expect(host.step).toHaveBeenCalledWith({ runId: RUN_ID, seq: 4 });
 });
 
 it("shows what changed in a script that changed after the run started, and says it did not run", async () => {

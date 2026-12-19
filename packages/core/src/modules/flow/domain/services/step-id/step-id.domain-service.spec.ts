@@ -15,6 +15,7 @@ function script(path: string) {
     timeoutMs: 1000,
     place: null,
     outputs: null,
+    route: null,
   };
 }
 

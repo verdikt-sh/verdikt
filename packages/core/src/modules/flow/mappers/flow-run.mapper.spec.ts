@@ -116,7 +116,12 @@ describe("FlowRunMapper", () => {
         new StepIdDomainService(),
         new FlowInputDomainService(),
         new FlowReferenceDomainService(),
-      ).stepStart(run.snapshot, 1).prompt,
+      ).promptOf(run.snapshot, {
+        index: 1,
+        round: 0,
+        outputs: {},
+        masked: false,
+      }),
     ).toBe("/implement add a button");
   });
 
@@ -182,6 +187,7 @@ describe("FlowRunMapper", () => {
         kind: "skill",
         id: "build",
         outputs: null,
+        route: null,
       },
     ]);
   });
@@ -197,6 +203,40 @@ describe("FlowRunMapper", () => {
 
     expect(snapshot.inputs).toEqual([]);
     expect(snapshot.steps.map((step) => step.outputs)).toEqual([null]);
+  });
+
+  it("reads a run saved before steps had a next: with no route, and keeps a route through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
+    const [skill] = snapshot.steps;
+    const route = {
+      answer: { step: "build", key: "outcome" },
+      next: {
+        kind: "table" as const,
+        edges: [
+          { answer: "fail", to: { kind: "step" as const, id: "build" } },
+          { answer: "pass", to: { kind: "end" as const } },
+          { answer: "ok", to: { kind: "below" as const } },
+        ],
+      },
+      max: 3,
+    };
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "working-tree" },
+      snapshot: {
+        ...snapshot,
+        steps: skill === undefined ? [] : [{ ...skill, route }],
+      },
+      at: new Date("2026-12-01T10:00:00.000Z"),
+    });
+
+    expect(snapshot.steps.map((step) => step.route)).toEqual([null]);
+    expect(
+      mapper.toDomain(mapper.toPersistence(run)).snapshot.steps[0]?.route,
+    ).toEqual(route);
   });
 
   it("keeps a frozen script and a step without a session through a save and a read", () => {
@@ -227,6 +267,7 @@ describe("FlowRunMapper", () => {
             timeoutMs: 90_000,
             transition: "goes-on",
             outputs: null,
+            route: null,
           },
         ],
         launch: { permissionMode: "accept-edits", fastMode: true },

@@ -61,7 +61,8 @@ export function StepWorkContainer() {
   const task = taskList.data.tasks.find(
     (candidate) => candidate.id === params.taskId,
   );
-  const step = read.step?.run.steps[seq];
+  const run = read.step?.run;
+  const step = run?.steps[run.stepIndex];
   if (task === undefined || step?.kind !== "script") {
     return <NotFound />;
   }

@@ -1,4 +1,5 @@
 import { ValueObject } from "@repo/core/libs/ddd/value-object.base";
+import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import type {
   FlowEventType,
   RunStatus,
@@ -40,7 +41,45 @@ export interface FlowEventProps {
   at: Date;
 }
 
+const MILLISECOND_PREFIX = 13;
+const UUID_GROUPS = [8, 4, 4, 4, 12] as const;
+
 export class FlowEventVO extends ValueObject<FlowEventProps> {
+  public static after(
+    last: FlowEventVO | null,
+    props: Omit<FlowEventProps, "id">,
+  ): FlowEventVO {
+    return new FlowEventVO({
+      ...props,
+      id: FlowEventVO.idAfter(last?.id ?? null, props.at),
+    });
+  }
+
+  private static idAfter(last: string | null, at: Date): string {
+    const id = uuidV7(at);
+    if (
+      last === null ||
+      id > last ||
+      id.slice(0, MILLISECOND_PREFIX) !== last.slice(0, MILLISECOND_PREFIX)
+    ) {
+      return id;
+    }
+    return FlowEventVO.successor(last);
+  }
+
+  private static successor(last: string): string {
+    const hex = last.replaceAll("-", "");
+    const next = (BigInt(`0x${hex}`) + 1n)
+      .toString(16)
+      .padStart(hex.length, "0");
+    let start = 0;
+    return UUID_GROUPS.map((length) => {
+      const group = next.slice(start, start + length);
+      start += length;
+      return group;
+    }).join("-");
+  }
+
   public get id(): string {
     return this.props.id;
   }

@@ -45,6 +45,16 @@ const PIPED = `steps:
     id: comment
 `;
 
+const LOOPED = `version: 2
+steps:
+  - skill: implement
+    then: goes-on
+  - run: ./scripts/check.sh
+    id: check
+    on_fail: { goto: implement, max: 1 }
+  - skill: review
+`;
+
 describe("FlowScriptStepService, through FlowService", () => {
   let bed: FlowBed;
   let flows: FlowService;
@@ -67,6 +77,7 @@ describe("FlowScriptStepService, through FlowService", () => {
       { name: "checked", text: CHECKED },
       { name: "checked-last", text: CHECKED_LAST },
       { name: "piped", text: PIPED },
+      { name: "looped", text: LOOPED },
     ]);
     bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/check.sh": CHECK });
     const trust = bed.module.get(TrustService);
@@ -104,14 +115,23 @@ describe("FlowScriptStepService, through FlowService", () => {
       });
   }
 
-  async function onScript(): Promise<string> {
+  async function tokenOf(sessionId: string): Promise<string> {
+    let token = "";
+    await bed.module.get(SessionService).start({ sessionId }, (start) => {
+      token = start.env.VERDIKT_HOOK_TOKEN ?? "";
+      return Promise.resolve(null);
+    });
+    return token;
+  }
+
+  async function onScript(token = hookToken, count = 1): Promise<string> {
     bed.receiver.deliver({
-      token: hookToken,
+      token,
       event: "Stop",
       body: { last_assistant_message: DONE_REPLY },
     });
     await vi.waitFor(() => {
-      expect(scriptSteps).toHaveLength(1);
+      expect(scriptSteps).toHaveLength(count);
     });
     const runId = scriptSteps[0]?.props.runId;
     if (runId === undefined) {
@@ -200,7 +220,7 @@ describe("FlowScriptStepService, through FlowService", () => {
     expect(steps).toHaveBeenCalledWith(SESSION_ID, {
       sessionId: rows[2]?.session_id,
       step: expect.objectContaining({
-        index: 2,
+        seq: 2,
         prompt: "/review add a button",
       }),
     });
@@ -277,6 +297,79 @@ describe("FlowScriptStepService, through FlowService", () => {
     const [run, rows] = await statusesOf(runId);
     expect(run.status).toBe("failed");
     expect(rows.map(({ status }) => status)).toEqual(["success", "failed"]);
+  });
+
+  it("follows on_fail: back to its goto step in a new session, then holds the run at the loop limit until one more round", async () => {
+    await launch("/looped add a button");
+    const runId = await onScript();
+
+    await flows.scriptStepEnded({
+      runId,
+      seq: 1,
+      status: "failed",
+      outputs: {},
+    });
+
+    const [looped, back] = await statusesOf(runId);
+    expect(looped.status).toBe("running");
+    expect(back.map(({ status }) => status)).toEqual([
+      "success",
+      "failed",
+      "running",
+    ]);
+    const again = back[2]?.session_id ?? "";
+    await expect(runOf(again)).resolves.toMatchObject({
+      seq: 2,
+      stepIndex: 0,
+      upcoming: 1,
+      steps: [
+        { status: "running", round: 1 },
+        { status: "failed", round: 0 },
+        { status: null, round: 0 },
+      ],
+    });
+
+    await onScript(await tokenOf(again), 2);
+    expect(scriptSteps[1]?.props).toMatchObject({ seq: 3, round: 1 });
+    await flows.scriptStepEnded({
+      runId,
+      seq: 3,
+      status: "failed",
+      outputs: {},
+    });
+
+    const [held] = await statusesOf(runId);
+    expect(held.status).toBe("waiting");
+    await expect(runOf(again)).resolves.toMatchObject({
+      seq: 2,
+      stop: null,
+    });
+    await expect(flows.runStep({ runId, seq: 3 })).resolves.toMatchObject({
+      run: {
+        seq: 3,
+        stepIndex: 1,
+        stop: { kind: "limit", max: 1, target: "implement" },
+        done: false,
+        upcoming: null,
+      },
+    });
+
+    const target = await flows.oneMoreRound({ runId, seq: 3 });
+
+    const [rounded, rows] = await statusesOf(runId);
+    expect(rounded.status).toBe("running");
+    expect(rows.map(({ status }) => status)).toEqual([
+      "success",
+      "failed",
+      "success",
+      "failed",
+      "running",
+    ]);
+    expect(target).toEqual({
+      kind: "session",
+      sessionId: rows[4]?.session_id,
+    });
+    await expect(flows.oneMoreRound({ runId, seq: 3 })).resolves.toBeNull();
   });
 
   it("fails at start-up a run whose script step was left running", async () => {

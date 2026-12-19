@@ -74,7 +74,7 @@ export class FlowRunRecoveryService {
     if (
       current !== null &&
       current.seq > 0 &&
-      run.snapshotStep(current.seq)?.kind === "skill" &&
+      run.path().snapshotStep(current.seq)?.kind === "skill" &&
       (current.sessionId === null ||
         (await this.sessions.titleOf(current.sessionId)) === null)
     ) {
@@ -88,7 +88,8 @@ export class FlowRunRecoveryService {
     const current = run.currentStep();
     const sessionId = current?.sessionId ?? null;
     const orphan =
-      current !== null && run.snapshotStep(current.seq)?.kind === "script";
+      current !== null &&
+      run.path().snapshotStep(current.seq)?.kind === "script";
     if (
       (sessionId === null && !orphan) ||
       run.status !== "running" ||

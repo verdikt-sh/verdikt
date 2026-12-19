@@ -1,4 +1,9 @@
 import {
+  routeOf,
+  routeSchema,
+  versionProblem,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-route.schema";
+import {
   INPUT_KEYS,
   inputsSchema,
   OUTPUT_KEYS,
@@ -19,6 +24,7 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   FLOW_PERMISSIONS,
+  FLOW_VERSIONS,
   TRANSITIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
@@ -59,6 +65,7 @@ const skillStepSchema = z.strictObject({
   model: z.string().trim().min(1).nullable().default(null),
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
   outputs: outputsSchema,
+  ...routeSchema,
 });
 
 const runStepSchema = z.strictObject({
@@ -77,6 +84,7 @@ const runStepSchema = z.strictObject({
     .nullable()
     .default(null),
   outputs: outputsSchema,
+  ...routeSchema,
 });
 
 const STEP_KEYS: readonly string[] = [
@@ -131,7 +139,7 @@ function scriptStepOf(
     addIssueOf(context, parsed.error.issues[0]);
     return z.NEVER;
   }
-  const { id, run, timeout, outputs } = parsed.data;
+  const { id, run, timeout, outputs, ...keys } = parsed.data;
   const { path, problem } = scriptPaths.normalised(run);
   const timeoutMs =
     timeout === null
@@ -146,7 +154,16 @@ function scriptStepOf(
     });
     return z.NEVER;
   }
-  return { kind: "script", id, path, timeoutMs, place: null, outputs };
+  const route = routeOf(keys, context);
+  return {
+    kind: "script",
+    id,
+    path,
+    timeoutMs,
+    place: null,
+    outputs,
+    route: route === null ? null : { ...route, place: null },
+  };
 }
 
 const stepSchema = z
@@ -172,10 +189,23 @@ const stepSchema = z
       addIssueOf(context, parsed.error.issues[0]);
       return z.NEVER;
     }
-    return { kind: "skill", ...parsed.data };
+    const { answer, next, max, on_fail: onFail, ...step } = parsed.data;
+    const route = routeOf({ answer, next, max, on_fail: onFail }, context);
+    return {
+      kind: "skill",
+      ...step,
+      place: null,
+      route: route === null ? null : { ...route, place: null },
+    };
   });
 
 const flowSchema = z.strictObject({
+  version: z
+    .union(
+      FLOW_VERSIONS.map((version) => z.literal(version)),
+      "version: is 1 or 2",
+    )
+    .default(1),
   description: z.string().nullable().default(null),
   inputs: inputsSchema,
   model: z.string().trim().min(1).nullable().default(null),
@@ -201,20 +231,51 @@ interface Source {
   lines: LineCounter;
 }
 
+const ROUTE_KEYS = ["next", "on_fail"] as const;
+
+function routeSpot(document: Document, index: number): Spot | null {
+  for (const key of ROUTE_KEYS) {
+    const spot = keySpot(document, { path: ["steps", index], key });
+    if (spot !== null) {
+      return spot;
+    }
+  }
+  return null;
+}
+
+function placedStep(
+  step: Step,
+  { index, document, source }: { index: number } & Placing,
+): Step {
+  if (step.kind === "unknown") {
+    return step;
+  }
+  const route =
+    step.route === null
+      ? null
+      : {
+          ...step.route,
+          place: spotOrNull(source, routeSpot(document, index)),
+        };
+  const key = step.kind === "script" ? RUN_KEY : "skill";
+  return {
+    ...step,
+    place: spotOrNull(source, nodeSpot(document, ["steps", index, key])),
+    route,
+  };
+}
+
+interface Placing {
+  document: Document;
+  source: Source;
+}
+
 function definitionOf(
   parsed: z.infer<typeof flowSchema>,
-  { document, source }: { document: Document; source: Source },
+  { document, source }: Placing,
 ): FlowDefinition {
   const steps = (parsed.steps ?? []).map((step, index) =>
-    step.kind === "script"
-      ? {
-          ...step,
-          place: spotOrNull(
-            source,
-            nodeSpot(document, ["steps", index, RUN_KEY]),
-          ),
-        }
-      : step,
+    placedStep(step, { index, document, source }),
   );
   return { ...parsed, steps };
 }
@@ -407,17 +468,19 @@ export function flowFileOf(
     };
   }
   const parsed = flowSchema.safeParse(document.toJS() ?? {});
-  return parsed.success
-    ? {
-        name,
-        file,
-        definition: definitionOf(parsed.data, { document, source }),
-        problem: null,
-      }
-    : {
-        name,
-        file,
-        definition: null,
-        problem: shapeProblem(parsed.error, { document, source }),
-      };
+  if (!parsed.success) {
+    return {
+      name,
+      file,
+      definition: null,
+      problem: shapeProblem(parsed.error, { document, source }),
+    };
+  }
+  const definition = definitionOf(parsed.data, { document, source });
+  const problem = versionProblem(definition, (index) =>
+    spotOrNull(source, routeSpot(document, index)),
+  );
+  return problem === null
+    ? { name, file, definition, problem: null }
+    : { name, file, definition: null, problem };
 }

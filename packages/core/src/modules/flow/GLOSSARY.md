@@ -1,6 +1,6 @@
 # Flow
 
-A flow runs its steps one after another in a task: a skill of Claude Code, each in its own session of the task, or a script with no session (ADR-0204). It is a YAML file, `.yaml` or `.yml`, under `.verdikt/flows/` of a repo or of the user's home (ADR-0164, ADR-0165), or under `flows/` of the organisation plugin (ADR-0162), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, or on its first step when that step is a script step, after `FlowStartCheckService` checked the start question was answered, and it records the flow run with it (ADR-0160), then each step run and the flow events of the run in one transaction (ADR-0202), each step with its step args or the text the flow was launched with (ADR-0178). Each next skill step runs in a new session of the task, with a fresh conversation, and the previous session turns off (ADR-0175): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0161), and `NextStepCommand` when the user asks for it; a script step is announced with `FlowScriptStepStartedEvent`, for the script module to run its frozen script, and `FlowService.scriptStepEnded` takes back how it ended (ADR-0204); at start-up, `FlowRunRecoveryService` sets right the flow runs the app left unfinished. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0163). A project flow is read at the base ref of its repo, which `RepoService.baseFiles` gives, and a working-tree file missing from it or different is a local draft; the catalog reads again when the base moves, on `RepoBaseMovedEvent` or a change of the ref's file (ADR-0190). Every flow is read-only in Verdikt (ADR-0164): the detail of a flow whose file GitHub serves links to it there, and `OpenFlowCommand` opens any other flow's file in the user's default editor. `FlowInputDomainService` binds the flow inputs a launch gives, refusing it when one is missing or of no type it takes, and `FlowReferenceDomainService` checks and replaces the references of step args, a step output standing for a labelled data block after the prompt (ADR-0207). `FlowStepOutputService` records the step outputs a skill step's session writes, and a step run that ends without a required one is a held step, which `EnterStepOutputCommand` and `RerunStepCommand` end. `FlowSuggestService` freezes the suggest script of a flow input at the base ref for the script module and trusts it.
+A flow runs its steps in a task, one after another unless a step's next: picks another (ADR-0208): a skill of Claude Code, each in its own session of the task, or a script with no session (ADR-0204). It is a YAML file, `.yaml` or `.yml`, under `.verdikt/flows/` of a repo or of the user's home (ADR-0164, ADR-0165), or under `flows/` of the organisation plugin (ADR-0162), read through `FlowDiskPort`. `FlowResolutionDomainService` lists the flows a repo offers and tells whether each can run, and `FlowExpansionDomainService` turns a prompt that starts with a flow's token into the launch of its first step. `FlowService` is what the task module calls to start a flow in a new session, or on its first step when that step is a script step, after `FlowStartCheckService` checked the start question was answered, and it records the flow run with it (ADR-0160), then each step run and the flow events of the run in one transaction (ADR-0202), each step with its step args or the text the flow was launched with (ADR-0178). Each next skill step runs in a new session of the task, with a fresh conversation, and the previous session turns off (ADR-0175): `StepAdvanceService` starts it when a step that goes on by itself ends its reply with the step-done marker (ADR-0161), and `NextStepCommand` when the user asks for it; a script step is announced with `FlowScriptStepStartedEvent`, for the script module to run its frozen script, and `FlowService.scriptStepEnded` takes back how it ended (ADR-0204); at start-up, `FlowRunRecoveryService` sets right the flow runs the app left unfinished. The Flows tab lists and reads the flow files through `FlowCatalogService`, which watches the flow folders through the file-watcher module (ADR-0163). A project flow is read at the base ref of its repo, which `RepoService.baseFiles` gives, and a working-tree file missing from it or different is a local draft; the catalog reads again when the base moves, on `RepoBaseMovedEvent` or a change of the ref's file (ADR-0190). Every flow is read-only in Verdikt (ADR-0164): the detail of a flow whose file GitHub serves links to it there, and `OpenFlowCommand` opens any other flow's file in the user's default editor. `FlowInputDomainService` binds the flow inputs a launch gives, refusing it when one is missing or of no type it takes, and `FlowReferenceDomainService` checks and replaces the references of step args, a step output standing for a labelled data block after the prompt (ADR-0207). `FlowStepOutputService` records the step outputs a skill step's session writes, and a step run that ends without a required one is a held step, which `EnterStepOutputCommand` and `RerunStepCommand` end. In a version 2 flow, a step's next: picks the step that follows it, which may be an earlier one: `FlowRouteDomainService` checks every next: when the flow is read, and the flow run follows it after each step, waiting on a route stop that `RerunStepCommand` or `OneMoreRoundCommand` ends (ADR-0208). `FlowSuggestService` freezes the suggest script of a flow input at the base ref for the script module and trusts it.
 
 ## Language
 
@@ -41,7 +41,7 @@ A named, typed value a flow takes when it starts; the text after the flow token 
 _Avoid_: argument, field, parameter
 
 **Reference**:
-A pointer in step args to a flow input (`${{ inputs.<name> }}`) or to an earlier step's step output (`${{ steps.<id>.outputs.<key> }}`), replaced by its value when the step starts; one that points at nothing is a flow problem (ADR-0207).
+A pointer in step args to a flow input (`${{ inputs.<name> }}`), to an earlier step's step output (`${{ steps.<id>.outputs.<key> }}`) or to the round of the step (`${{ loop.round }}`), replaced by its value when the step starts; one that points at nothing is a flow problem (ADR-0207, ADR-0208).
 _Avoid_: variable, template, placeholder
 
 **Held step**:
@@ -117,8 +117,36 @@ The name that sets a step apart from the other steps of its flow, written with `
 _Avoid_: step key, step name, step slug
 
 **Round**:
-How many times a step run was played again within its flow run; it stays 0 while a flow cannot loop.
+How many times the step of a step run was played before it within its flow run, 0 the first time; a loop plays a step again in a new round (ADR-0208).
 _Avoid_: iteration, attempt, retry
+
+**Flow version**:
+The `version:` a flow file opens with, 1 when it has none; only a version 2 flow may say where its run goes after a step (ADR-0208).
+_Avoid_: schema version, format version
+
+**Next**:
+The step a flow run plays once a step ends: the step below, or the one the step names for its answer (ADR-0208).
+_Avoid_: goto, branch
+
+**Answer**:
+The word a step ends with that picks its next step (ADR-0208).
+_Avoid_: verdict, decision, result
+
+**Skipped**:
+Said of a step its flow run passed over (ADR-0208).
+_Avoid_: bypassed, omitted, not taken
+
+**Loop limit**:
+How many times in a row a flow run may go back to an earlier step before it stops (ADR-0208).
+_Avoid_: retry limit, max retries, budget
+
+**Route stop**:
+Why a flow run waits after a step that is done: its answer is missing from its next: table, or its loop limit is reached (ADR-0208).
+_Avoid_: blocked run, stuck run
+
+**One more round**:
+Going back once more, at the user's request, from a flow run whose loop limit stopped it (ADR-0208).
+_Avoid_: extend the loop, extra round
 
 **Flow event**:
 One dated fact a flow run records, such as a step that starts, a step's result or the run's finish, kept in the order it happened.

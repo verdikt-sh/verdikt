@@ -42,7 +42,7 @@ export interface SessionWording {
 }
 
 export interface StepStart {
-  index: number;
+  seq: number;
   prompt: string;
   model: string;
   effort: SessionEffort;

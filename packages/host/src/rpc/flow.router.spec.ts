@@ -165,6 +165,8 @@ describe("the flow routes", () => {
           args: null,
           prompt: "/research add a button",
           transition: "waits",
+          status: "running",
+          round: 0,
         },
         {
           kind: "skill",
@@ -172,10 +174,16 @@ describe("the flow routes", () => {
           args: null,
           prompt: "/implement add a button",
           transition: "waits",
+          status: null,
+          round: 0,
         },
       ],
+      seq: 0,
       stepIndex: 0,
+      round: 0,
+      stop: null,
       done: false,
+      upcoming: 1,
       next: null,
       missing: [],
     });
@@ -224,6 +232,9 @@ describe("the flow routes", () => {
     ).resolves.toEqual({ handled: false });
     await expect(
       client.flow.rerunStep({ runId: ended.runId, seq: 1 }),
+    ).resolves.toEqual({ target: null });
+    await expect(
+      client.flow.oneMoreRound({ runId: ended.runId, seq: 1 }),
     ).resolves.toEqual({ target: null });
     await expect(
       client.flow.enterOutput({

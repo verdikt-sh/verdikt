@@ -366,7 +366,7 @@ describe("SessionService", () => {
 
     it("starts a session made for a step on the step's prompt and choices, titles it by that prompt, then forgets the prompt once started", async () => {
       await sessions.create(newSession({ prompt: "add a button" }), {
-        index: 0,
+        seq: 0,
         prompt: "/research add a button",
         model: "haiku",
         effort: "low",
@@ -393,7 +393,7 @@ describe("SessionService", () => {
       const created = await sessions.startStep(FIRST, {
         sessionId: SECOND,
         step: {
-          index: 1,
+          seq: 1,
           prompt: "/implement add a button",
           model: "sonnet",
           effort: "max",
@@ -434,7 +434,7 @@ describe("SessionService", () => {
       await sessions.startStep(FIRST, {
         sessionId: SECOND,
         step: {
-          index: 1,
+          seq: 1,
           prompt: "/implement",
           model: "opus",
           effort: "high",
@@ -460,7 +460,7 @@ describe("SessionService", () => {
       await sessions.startStep(FIRST, {
         sessionId: SECOND,
         step: {
-          index: 1,
+          seq: 1,
           prompt: "/implement",
           model: "opus",
           effort: "high",
@@ -478,7 +478,7 @@ describe("SessionService", () => {
         sessions.startStep(FIRST, {
           sessionId: SECOND,
           step: {
-            index: 1,
+            seq: 1,
             prompt: "/implement",
             model: "opus",
             effort: "high",
@@ -1012,7 +1012,7 @@ describe("SessionService", () => {
       await sessions.startStep(FIRST, {
         sessionId: SECOND,
         step: {
-          index: 1,
+          seq: 1,
           prompt: "/implement add a button",
           model: "sonnet",
           effort: "max",

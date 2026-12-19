@@ -10,6 +10,7 @@ import {
 import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
 import { EnterStepOutputCommandHandler } from "@repo/core/modules/flow/commands/enter-step-output/enter-step-output.command-handler";
 import { NextStepCommandHandler } from "@repo/core/modules/flow/commands/next-step/next-step.command-handler";
+import { OneMoreRoundCommandHandler } from "@repo/core/modules/flow/commands/one-more-round/one-more-round.command-handler";
 import { OpenFlowCommandHandler } from "@repo/core/modules/flow/commands/open-flow/open-flow.command-handler";
 import { RerunStepCommandHandler } from "@repo/core/modules/flow/commands/rerun-step/rerun-step.command-handler";
 import { TrustFlowScriptsCommandHandler } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command-handler";
@@ -22,6 +23,7 @@ import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/servi
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunStepQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.query-handler";
@@ -36,6 +38,7 @@ import { FlowFolderWatchService } from "@repo/core/modules/flow/services/flow-fo
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
+import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
@@ -75,6 +78,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     },
     StepIdDomainService,
     FlowReferenceDomainService,
+    FlowRouteDomainService,
     FlowInputDomainService,
     FlowResolutionDomainService,
     FlowExpansionDomainService,
@@ -86,6 +90,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     FlowStartCheckService,
     FlowRunRecoveryService,
     FlowRunQueueService,
+    FlowRunViewService,
     FlowStepOutputService,
     FlowSuggestService,
     FlowFolderWatchService,
@@ -99,6 +104,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     NextStepCommandHandler,
     EnterStepOutputCommandHandler,
     RerunStepCommandHandler,
+    OneMoreRoundCommandHandler,
     OpenFlowCommandHandler,
     ListFlowGroupsQueryHandler,
     GetFlowQueryHandler,

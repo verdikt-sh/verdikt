@@ -1,13 +1,17 @@
 import type {
+  DefinedRoute,
   FlowDefinition,
   FlowFile,
   FlowProblem,
   ProblemPlace,
+  RouteTarget,
   ScriptPresence,
   ScriptStep,
+  StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { describe, expect, it } from "vitest";
 
@@ -15,6 +19,7 @@ const REPO = "/code/platform";
 
 function definition(...skills: string[]): FlowDefinition {
   return {
+    version: 1,
     description: null,
     model: null,
     effort: null,
@@ -30,6 +35,8 @@ function definition(...skills: string[]): FlowDefinition {
       model: null,
       effort: null,
       outputs: null,
+      place: null,
+      route: null,
     })),
   };
 }
@@ -49,6 +56,7 @@ function stepReason(text: string, step: number): FlowProblem {
 const resolution = new FlowResolutionDomainService(
   new StepIdDomainService(),
   new FlowReferenceDomainService(),
+  new FlowRouteDomainService(),
 );
 
 const NO_SCRIPTS: ReadonlyMap<string, ScriptPresence> = new Map();
@@ -92,6 +100,7 @@ function script(path: string, line: number): ScriptStep {
     timeoutMs: 600_000,
     place: runLine(line),
     outputs: null,
+    route: null,
   };
 }
 
@@ -169,6 +178,63 @@ function withArgs(argsOf: (string | null)[]): FlowDefinition {
         : step,
     ),
   };
+}
+
+const NEXT_LINE: ProblemPlace = runLine(9);
+
+function routed(
+  ...steps: { id: string; route?: DefinedRoute; outputs?: string[] }[]
+): FlowDefinition {
+  return {
+    ...definition(),
+    version: 2,
+    steps: steps.map(({ id, route = null, outputs = [] }, index) => ({
+      kind: "skill",
+      id,
+      skill: "plan",
+      args: null,
+      transition: "waits",
+      model: null,
+      effort: null,
+      outputs:
+        outputs.length === 0
+          ? null
+          : outputs.map((key) => ({
+              key,
+              type: "text",
+              required: false,
+              secret: false,
+            })),
+      place: runLine(index + 3),
+      route,
+    })),
+  };
+}
+
+function to(id: string): RouteTarget {
+  return id === "end" ? { kind: "end" } : { kind: "step", id };
+}
+
+function table(
+  edges: Record<string, string>,
+  { max = null, answer = null }: Partial<StepRoute> = {},
+): DefinedRoute {
+  return {
+    answer,
+    next: {
+      kind: "table",
+      edges: Object.entries(edges).map(([key, id]) => ({
+        answer: key,
+        to: to(id),
+      })),
+    },
+    max,
+    place: NEXT_LINE,
+  };
+}
+
+function problemOf(flow: FlowDefinition): FlowProblem | null {
+  return project([file("loop", flow)], ["plan"])[0]?.problem ?? null;
 }
 
 describe("FlowResolutionDomainService", () => {
@@ -320,7 +386,7 @@ describe("FlowResolutionDomainService", () => {
           "fine",
           withArgs([
             "${{ inputs.issue }} as ${{ inputs.issue.type }}",
-            "review ${{ steps.s0.outputs.pr_url }}",
+            "review ${{ steps.s0.outputs.pr_url }} round ${{ loop.round }}",
           ]),
         ),
         file("input", withArgs(["${{ inputs.goal }}"])),
@@ -358,7 +424,7 @@ describe("FlowResolutionDomainService", () => {
         1,
       ),
       form: stepReason(
-        "Step 1 reads ${{ env.HOME }}, which is not ${{ inputs.<name> }} nor ${{ steps.<id>.outputs.<key> }}.",
+        "Step 1 reads ${{ env.HOME }}, which is not ${{ inputs.<name> }}, ${{ steps.<id>.outputs.<key> }} nor ${{ loop.round }}.",
         0,
       ),
     });
@@ -526,6 +592,102 @@ describe("FlowResolutionDomainService", () => {
           { files: [ship, shipYml], skills: [] },
         ),
       ).toEqual([{ name: "ship", draft: true, launchable: false }]);
+    });
+  });
+
+  describe("the routes of a version 2 flow", () => {
+    it("launches a flow whose steps go back with a max:, forward, or to the end", () => {
+      expect(
+        problemOf(
+          routed(
+            { id: "build" },
+            {
+              id: "review",
+              outputs: ["kind"],
+              route: table(
+                { fail: "build", pass: "ship" },
+                { max: 3, answer: { step: "review", key: "kind" } },
+              ),
+            },
+            {
+              id: "ship",
+              route: { ...table({}), next: { kind: "jump", to: to("end") } },
+            },
+          ),
+        ),
+      ).toBeNull();
+    });
+
+    it("refuses a next: to a step the flow does not have, at the next: line", () => {
+      expect(
+        problemOf(routed({ id: "build", route: table({ pass: "shp" }) })),
+      ).toEqual({
+        ...stepReason(
+          'Step 1 goes to "shp", a step the flow does not have.',
+          0,
+        ),
+        place: NEXT_LINE,
+      });
+    });
+
+    it("refuses a step that goes back with no max:, and a max: with no step to go back to", () => {
+      expect(
+        problemOf(
+          routed(
+            { id: "build" },
+            { id: "review", route: table({ fail: "build" }) },
+          ),
+        )?.reason,
+      ).toBe(
+        "Step 2 goes back to an earlier step with no max:; a step that goes back says how many rounds it may.",
+      );
+      expect(
+        problemOf(
+          routed(
+            { id: "build", route: table({ pass: "ship" }, { max: 2 }) },
+            { id: "ship" },
+          ),
+        )?.reason,
+      ).toBe("Step 1 has max: but goes back to no step.");
+    });
+
+    it("refuses a step no route reaches, at its own line", () => {
+      expect(
+        problemOf(
+          routed(
+            { id: "build", route: table({ pass: "ship", fail: "end" }) },
+            { id: "lint" },
+            { id: "ship" },
+          ),
+        ),
+      ).toEqual({
+        ...stepReason("Step 2 is never reached: no step goes to it.", 1),
+        place: runLine(4),
+      });
+    });
+
+    it("refuses an answer: from a step that runs later or an output no step declares", () => {
+      const answer = { step: "review", key: "kind" };
+      expect(
+        problemOf(
+          routed(
+            { id: "build", route: table({ pass: "review" }, { answer }) },
+            { id: "review", outputs: ["kind"] },
+          ),
+        )?.reason,
+      ).toBe(
+        'Step 1 answers with ${{ steps.review.outputs.kind }}, but step "review" runs after this one.',
+      );
+      expect(
+        problemOf(
+          routed(
+            { id: "build" },
+            { id: "review", route: table({ pass: "end" }, { answer }) },
+          ),
+        )?.reason,
+      ).toBe(
+        'Step 2 answers with ${{ steps.review.outputs.kind }}, but step "review" declares no output "kind".',
+      );
     });
   });
 });

@@ -1,0 +1,240 @@
+import { ValueObject } from "@repo/core/libs/ddd/value-object.base";
+import { ArgumentOutOfRangeException } from "@repo/core/libs/exceptions/exception";
+import {
+  FAILED_ANSWER,
+  OK_ANSWER,
+  OUTCOME_OUTPUT,
+  type RouteTarget,
+  type RunStatus,
+  type SnapshotStep,
+  type StepRoute,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
+
+export type RouteStop =
+  | { kind: "answer"; answer: string | null }
+  | { kind: "limit"; max: number; target: string };
+
+export type RouteAfter = { kind: "end" } | { kind: "step"; index: number };
+
+export type Routed = RouteAfter | { kind: "stop"; stop: RouteStop };
+
+export type StepStatus = RunStatus | "skipped" | null;
+
+export interface RouteInput {
+  status: "success" | "failed";
+  beyondLimit: boolean;
+}
+
+export interface PlayedStep {
+  stepId: string;
+  seq: number;
+  round: number;
+  status: RunStatus;
+  outputs: Readonly<Record<string, string>>;
+  ended: boolean;
+}
+
+export interface RunPathProps {
+  steps: readonly SnapshotStep[];
+  played: readonly PlayedStep[];
+  runStatus: RunStatus;
+}
+
+export class RunPathVO extends ValueObject<RunPathProps> {
+  public indexOf(stepId: string): number | null {
+    const index = this.props.steps.findIndex(({ id }) => id === stepId);
+    return index === -1 ? null : index;
+  }
+
+  public roundOf(stepId: string): number {
+    return this.props.played.filter((step) => step.stepId === stepId).length;
+  }
+
+  public indexAt(seq: number): number | null {
+    const played = this.props.played.find((step) => step.seq === seq);
+    return played === undefined ? null : this.indexOf(played.stepId);
+  }
+
+  public playAt(seq: number): PlayedStep {
+    const played = this.props.played.find((step) => step.seq === seq);
+    if (played === undefined) {
+      throw new ArgumentOutOfRangeException(
+        "this flow run played no such step",
+        { metadata: { seq } },
+      );
+    }
+    return played;
+  }
+
+  public placeOf(seq: number): number {
+    const index = this.indexOf(this.playAt(seq).stepId);
+    if (index === null) {
+      throw new ArgumentOutOfRangeException(
+        "a played step is a step of its flow",
+        { metadata: { seq } },
+      );
+    }
+    return index;
+  }
+
+  public snapshotStep(seq: number): SnapshotStep | null {
+    const index = this.indexAt(seq);
+    return index === null ? null : (this.props.steps[index] ?? null);
+  }
+
+  public missingOf(seq: number): string[] {
+    const recorded =
+      this.props.played.find((step) => step.seq === seq)?.outputs ?? {};
+    return (this.snapshotStep(seq)?.outputs ?? []).flatMap(
+      ({ key, required }) =>
+        required && !Object.hasOwn(recorded, key) ? [key] : [],
+    );
+  }
+
+  public decides(seq: number): boolean {
+    return this.snapshotStep(seq)?.route?.next.kind === "table";
+  }
+
+  public isHeldOnRoute(): boolean {
+    const current = this.props.played.at(-1);
+    return (
+      this.props.runStatus === "waiting" &&
+      current !== undefined &&
+      current.ended &&
+      current.status !== "waiting"
+    );
+  }
+
+  public stop(): RouteStop | null {
+    const current = this.props.played.at(-1);
+    if (current === undefined || !this.isHeldOnRoute()) {
+      return null;
+    }
+    const routed = this.routeOf(current.seq);
+    return routed.kind === "stop" ? routed.stop : null;
+  }
+
+  public routeAfter(seq: number): RouteAfter | null {
+    const after = this.indexAt(seq + 1);
+    if (after !== null) {
+      return { kind: "step", index: after };
+    }
+    const current = this.props.played.at(-1);
+    if (current?.seq !== seq) {
+      return null;
+    }
+    const routed = this.routeOf(seq);
+    return routed.kind === "stop" ? null : routed;
+  }
+
+  public statuses(): StepStatus[] {
+    const { runStatus } = this.props;
+    const current = this.props.played.at(-1);
+    const at = current === undefined ? null : this.indexOf(current.stepId);
+    return this.props.steps.map(({ id }, index): StepStatus => {
+      const played = this.props.played.findLast((step) => step.stepId === id);
+      if (played !== undefined) {
+        return played.status;
+      }
+      const passed = at !== null && index < at;
+      return passed || runStatus === "success" ? "skipped" : null;
+    });
+  }
+
+  public routeOf(
+    seq: number,
+    { status, beyondLimit = false }: Partial<RouteInput> = {},
+  ): Routed {
+    const current = this.playAt(seq);
+    status ??= current.status === "failed" ? "failed" : "success";
+    const from = this.indexOf(current.stepId);
+    if (from === null) {
+      throw new ArgumentOutOfRangeException(
+        "a played step is a step of its flow",
+        { metadata: { stepId: current.stepId, seq } },
+      );
+    }
+    const route = this.props.steps[from]?.route ?? null;
+    const target = this.targetOf(current, { route, status });
+    if (target.kind === "stop") {
+      return target;
+    }
+    const order = new StepOrderVO({
+      ids: this.props.steps.map(({ id }) => id),
+    });
+    const index = order.indexOf(target, from);
+    if (index === null) {
+      return { kind: "end" };
+    }
+    const max = route?.max ?? null;
+    if (
+      target.kind !== "step" ||
+      index > from ||
+      max === null ||
+      beyondLimit ||
+      this.timesBack(from, index) < max
+    ) {
+      return { kind: "step", index };
+    }
+    return { kind: "stop", stop: { kind: "limit", max, target: target.id } };
+  }
+
+  protected validate(): void {
+    return undefined;
+  }
+
+  private targetOf(
+    current: PlayedStep,
+    {
+      route,
+      status,
+    }: { route: StepRoute | null; status: "success" | "failed" },
+  ): RouteTarget | Extract<Routed, { kind: "stop" }> {
+    if (route === null) {
+      return { kind: "below" };
+    }
+    if (route.next.kind === "jump") {
+      return route.next.to;
+    }
+    const answer = this.answerOf(current, { route, status });
+    const edge = route.next.edges.find((one) => one.answer === answer);
+    return edge === undefined
+      ? { kind: "stop", stop: { kind: "answer", answer } }
+      : edge.to;
+  }
+
+  private answerOf(
+    current: PlayedStep,
+    { route, status }: { route: StepRoute; status: "success" | "failed" },
+  ): string | null {
+    if (route.answer !== null) {
+      const { step, key } = route.answer;
+      const played = this.props.played.findLast(
+        (one) => one.stepId === step && one.seq <= current.seq,
+      );
+      return played?.outputs[key] ?? null;
+    }
+    if (Object.hasOwn(current.outputs, OUTCOME_OUTPUT)) {
+      return current.outputs[OUTCOME_OUTPUT] ?? null;
+    }
+    return status === "success" ? OK_ANSWER : FAILED_ANSWER;
+  }
+
+  private timesBack(from: number, to: number): number {
+    const path = this.props.played.map(({ stepId }) => this.indexOf(stepId));
+    const inLoop = (index: number | null | undefined): boolean =>
+      index !== null && index !== undefined && index >= to && index <= from;
+    let times = 0;
+    for (let k = path.length - 2; k >= 0; k -= 1) {
+      const left = path[k];
+      const reached = path[k + 1];
+      if (left === from && reached === to) {
+        times += 1;
+      } else if (reached === to && !inLoop(left)) {
+        break;
+      }
+    }
+    return times;
+  }
+}

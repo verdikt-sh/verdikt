@@ -1,0 +1,125 @@
+import type {
+  FlowEventContent,
+  FlowEventKey,
+} from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
+import type { Routed } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import type {
+  StepOutput,
+  StepOutputs,
+  StepRunEntity,
+} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type {
+  FlowRef,
+  FlowSnapshot,
+  FlowSource,
+  RunStatus,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+
+export interface StartFlowRunInput {
+  id: string;
+  taskId: string;
+  sessionId: string | null;
+  ref: FlowRef;
+  source: FlowSource | null;
+  snapshot: FlowSnapshot;
+  at: Date;
+}
+
+export interface AdvanceInput {
+  fromSeq: number;
+  nextSessionId: string | null;
+  at: Date;
+}
+
+export type ScriptEndStatus = "success" | "failed" | "error";
+
+export interface ScriptEndInput {
+  seq: number;
+  status: ScriptEndStatus;
+  nextSessionId: string | null;
+  outputs: StepOutputs;
+  at: Date;
+}
+
+export type OutputsByStep = Record<string, { outputs: StepOutputs }>;
+
+export type ScriptEnd =
+  | { kind: "ignored" }
+  | { kind: "held" }
+  | { kind: "over"; status: RunStatus }
+  | { kind: "next"; step: StepRunEntity };
+
+export interface OneMoreRoundInput {
+  seq: number;
+  nextSessionId: string | null;
+  at: Date;
+}
+
+export type GoneOn =
+  | { kind: "held" }
+  | { kind: "over"; status: RunStatus }
+  | { kind: "next"; step: StepRunEntity };
+
+export interface GoOnInput {
+  current: StepRunEntity;
+  status: "success" | "failed";
+  routed: Routed;
+  nextSessionId: string | null;
+  at: Date;
+}
+
+export interface ReplyEndInput {
+  seq: number;
+  marker: boolean;
+  at: Date;
+}
+
+export interface WorkStartInput {
+  seq: number;
+  at: Date;
+}
+
+export interface StepStartInput {
+  index: number;
+  sessionId: string | null;
+  at: Date;
+}
+
+export interface FinishInput {
+  current: StepRunEntity;
+  status: "success" | "failed";
+  at: Date;
+}
+
+export interface RecordInput {
+  content: FlowEventContent;
+  seq: number | null;
+  at: Date;
+}
+
+export interface TakenBackStep {
+  seq: number;
+  events: readonly FlowEventKey[];
+}
+
+export interface OutputInput {
+  seq: number;
+  output: StepOutput;
+  at: Date;
+}
+
+export interface EnterInput extends OutputInput {
+  nextSessionId: string | null;
+}
+
+export type Entered =
+  | { kind: "ignored" }
+  | { kind: "recorded" }
+  | { kind: "over"; status: RunStatus }
+  | { kind: "next"; step: StepRunEntity };
+
+export interface RerunInput {
+  seq: number;
+  sessionId: string | null;
+  at: Date;
+}

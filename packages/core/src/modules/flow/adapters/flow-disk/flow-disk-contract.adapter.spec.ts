@@ -152,6 +152,7 @@ describe.each([
         file: "ship-feature.yaml",
         problem: null,
         definition: {
+          version: 1,
           description: "From research to a reviewed change",
           model: "opus",
           effort: null,
@@ -168,6 +169,8 @@ describe.each([
               model: null,
               effort: "high",
               outputs: null,
+              place: expect.objectContaining({ line: 5 }),
+              route: null,
             },
             {
               kind: "skill",
@@ -178,6 +181,8 @@ describe.each([
               model: null,
               effort: null,
               outputs: null,
+              place: expect.objectContaining({ line: 8 }),
+              route: null,
             },
             { kind: "unknown", type: "bash" },
           ],
@@ -538,6 +543,7 @@ describe.each([
         file: "empty.yaml",
         problem: null,
         definition: {
+          version: 1,
           description: null,
           model: null,
           effort: null,
@@ -592,6 +598,7 @@ describe.each([
         timeoutMs: 90_000,
         place: expect.objectContaining({ line: 4 }),
         outputs: null,
+        route: null,
       },
       {
         kind: "script",
@@ -600,6 +607,7 @@ describe.each([
         timeoutMs: 600_000,
         place: expect.objectContaining({ line: 7 }),
         outputs: null,
+        route: null,
       },
     ]);
   });
@@ -751,6 +759,115 @@ describe.each([
     await expect(
       disk.port.readScript({ place, path: "none.sh" }),
     ).resolves.toEqual({ kind: "missing" });
+  });
+
+  it("reads a version 2 flow's next: tables, jumps, answer:, max: and on_fail:, the route placed at its key", async () => {
+    const text = [
+      "version: 2",
+      "steps:",
+      "  - skill: implement",
+      "  - run: ./review.sh",
+      "    id: review",
+      "    outputs:",
+      "      kind: { type: text }",
+      "    answer: ${{ steps.review.outputs.kind }}",
+      "    next: { pass: ship, fail: implement }",
+      "    max: 3",
+      "  - run: ./check.sh",
+      "    on_fail: { goto: implement, max: 2 }",
+      "  - skill: ship",
+      "    next: end",
+      "",
+    ].join("\n");
+
+    const file = disk.port.parsed({ file: "loop.yaml", text });
+    const steps = file?.definition?.steps ?? [];
+
+    expect(file?.problem).toBeNull();
+    expect(file?.definition?.version).toBe(2);
+    expect(
+      steps.map((step) => (step.kind === "unknown" ? null : step.route)),
+    ).toEqual([
+      null,
+      {
+        answer: { step: "review", key: "kind" },
+        next: {
+          kind: "table",
+          edges: [
+            { answer: "pass", to: { kind: "step", id: "ship" } },
+            { answer: "fail", to: { kind: "step", id: "implement" } },
+          ],
+        },
+        max: 3,
+        place: expect.objectContaining({ line: 9 }),
+      },
+      {
+        answer: null,
+        next: {
+          kind: "table",
+          edges: [
+            { answer: "ok", to: { kind: "below" } },
+            { answer: "failed", to: { kind: "step", id: "implement" } },
+          ],
+        },
+        max: 2,
+        place: expect.objectContaining({ line: 12 }),
+      },
+      {
+        answer: null,
+        next: { kind: "jump", to: { kind: "end" } },
+        max: null,
+        place: expect.objectContaining({ line: 14 }),
+      },
+    ]);
+  });
+
+  it("reports a next: in a flow without version: 2, at the next: line", () => {
+    const file = disk.port.parsed({
+      file: "old.yaml",
+      text: afterPlan(["  - skill: build", "    next: end"]),
+    });
+
+    expect(file?.definition).toBeNull();
+    expect(file?.problem).toMatchObject({
+      reason:
+        "Step 2 has next:, which needs version: 2 at the top of the flow.",
+      place: expect.objectContaining({ line: 4 }),
+    });
+  });
+
+  it("reports a route out of shape: next: with on_fail:, answer: or max: alone, max: beside on_fail:, a bad answer:, an unknown version", () => {
+    const reasons = Object.fromEntries(
+      Object.entries({
+        both: ["    next: end", "    on_fail: { goto: plan }"],
+        answer: ["    answer: ${{ steps.plan.outputs.kind }}"],
+        max: ["    max: 2"],
+        beside: ["    on_fail: { goto: plan }", "    max: 2"],
+        written: ["    answer: kind", "    next: { a: end }"],
+        empty: ["    next: {}"],
+      }).map(([name, lines]) => [
+        name,
+        disk.port.parsed({
+          file: `${name}.yaml`,
+          text: ["version: 2", ...afterPlan(lines).split("\n")].join("\n"),
+        })?.problem?.reason,
+      ]),
+    );
+
+    expect(reasons).toEqual({
+      both: expect.stringContaining("a step has next: or on_fail:, not both"),
+      answer: expect.stringContaining("answer: goes with next:"),
+      max: expect.stringContaining("max: goes with next:"),
+      beside: expect.stringContaining("the max: of on_fail: goes inside it"),
+      written: expect.stringContaining(
+        "answer: is one ${{ steps.<id>.outputs.<key> }}",
+      ),
+      empty: expect.stringContaining("a next: table lists at least one answer"),
+    });
+    expect(
+      disk.port.parsed({ file: "v3.yaml", text: "version: 3\nsteps: []\n" })
+        ?.problem?.reason,
+    ).toContain("version: is 1 or 2");
   });
 
   it("reads a flow's inputs, one type or several, their defaults as text, and a step's outputs", async () => {

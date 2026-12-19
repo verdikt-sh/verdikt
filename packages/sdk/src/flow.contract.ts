@@ -47,12 +47,30 @@ export const nextStepInputSchema = z.object({
   fromStep: z.number().int().min(0),
 });
 
+export const runStatusSchema = z.enum([
+  "running",
+  "suspended",
+  "waiting",
+  "failed",
+  "success",
+  "canceled",
+  "interrupted",
+]);
+
+export const stepStatusSchema = z.union([
+  runStatusSchema,
+  z.literal("skipped"),
+  z.null(),
+]);
+
 export const flowRunSkillStepSchema = z.strictObject({
   kind: z.literal("skill"),
   skill: z.string(),
   args: z.string().nullable(),
   prompt: z.string(),
   transition: transitionSchema,
+  status: stepStatusSchema,
+  round: z.number().int().nonnegative(),
 });
 
 export const flowRunScriptStepSchema = z.strictObject({
@@ -61,6 +79,8 @@ export const flowRunScriptStepSchema = z.strictObject({
   path: z.string(),
   transition: z.literal("goes-on"),
   outputs: z.record(z.string(), z.string()),
+  status: stepStatusSchema,
+  round: z.number().int().nonnegative(),
 });
 
 export const flowRunStepSchema = z.discriminatedUnion("kind", [
@@ -96,14 +116,20 @@ export const enterOutputInputSchema = z.object({
   value: z.string().min(1),
 });
 
-export const runStatusSchema = z.enum([
-  "running",
-  "suspended",
-  "waiting",
-  "failed",
-  "success",
-  "canceled",
-  "interrupted",
+export const answerStopSchema = z.strictObject({
+  kind: z.literal("answer"),
+  answer: z.string().nullable(),
+});
+
+export const limitStopSchema = z.strictObject({
+  kind: z.literal("limit"),
+  max: z.number().int().nonnegative(),
+  target: z.string(),
+});
+
+export const routeStopSchema = z.discriminatedUnion("kind", [
+  answerStopSchema,
+  limitStopSchema,
 ]);
 
 export const flowRunSchema = z.strictObject({
@@ -111,9 +137,13 @@ export const flowRunSchema = z.strictObject({
   status: runStatusSchema,
   flowName: z.string(),
   steps: z.array(flowRunStepSchema),
+  seq: z.number().int().nonnegative(),
   stepIndex: z.number().int().nonnegative(),
+  round: z.number().int().nonnegative(),
   missing: z.array(z.string()),
+  stop: routeStopSchema.nullable(),
   done: z.boolean(),
+  upcoming: z.number().int().nonnegative().nullable(),
   next: stepTargetSchema.nullable(),
 });
 
@@ -327,6 +357,7 @@ export const flowContract = {
   runStep: oc.input(runStepInputSchema).output(flowRunStepReadSchema),
   enterOutput: oc.input(enterOutputInputSchema).output(stepHandledSchema),
   rerunStep: oc.input(runStepInputSchema).output(stepRerunSchema),
+  oneMoreRound: oc.input(runStepInputSchema).output(stepRerunSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
   groups: oc.output(flowGroupsSchema),
   get: oc.input(flowIdInputSchema).output(flowDetailReadSchema),
@@ -346,6 +377,10 @@ export type NextStepInput = z.infer<typeof nextStepInputSchema>;
 export type RunStatus = z.infer<typeof runStatusSchema>;
 export type FlowRun = z.infer<typeof flowRunSchema>;
 export type FlowRunStep = z.infer<typeof flowRunStepSchema>;
+export type StepStatus = z.infer<typeof stepStatusSchema>;
+export type RouteStop = z.infer<typeof routeStopSchema>;
+export type AnswerStop = z.infer<typeof answerStopSchema>;
+export type LimitStop = z.infer<typeof limitStopSchema>;
 export type FlowRunSkillStep = z.infer<typeof flowRunSkillStepSchema>;
 export type FlowRunScriptStep = z.infer<typeof flowRunScriptStepSchema>;
 export type FlowRunRead = z.infer<typeof flowRunReadSchema>;

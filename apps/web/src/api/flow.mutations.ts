@@ -55,6 +55,21 @@ export function useEnterOutput() {
   });
 }
 
+export function useOneMoreRound() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.oneMoreRound.mutationKey(),
+    mutationFn: (input: RunStepInput) => orpc.flow.oneMoreRound.call(input),
+    onSuccess: async ({ target }) => {
+      if (target?.kind === "session") {
+        await queryClient.invalidateQueries({
+          queryKey: taskListQuery().queryKey,
+        });
+      }
+    },
+  });
+}
+
 export function useRerunStep() {
   const queryClient = useQueryClient();
   return useMutation({

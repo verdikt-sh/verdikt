@@ -218,6 +218,9 @@ describe("SkillUseService", () => {
 
   it("keeps an agent as the caller inside a flow step, with the step filled", async () => {
     await createTask("/ship the login");
+    await bed.module
+      .get(FlowService)
+      .next({ sessionId: SESSION_ID, fromStep: 0 });
 
     called({ skill: "personal-notes", caller: "agent", stepIndex: 1 });
 

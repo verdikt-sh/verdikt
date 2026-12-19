@@ -517,7 +517,7 @@ describe("SessionHooksService, with the real receiver", () => {
       await sessions.startStep(SESSION, {
         sessionId: STEP_SESSION,
         step: {
-          index: 1,
+          seq: 1,
           prompt: "/review",
           model: "sonnet",
           effort: "low",
@@ -692,7 +692,7 @@ describe("SessionHooksService, with the real receiver", () => {
       await sessions.startStep(SESSION, {
         sessionId: STEP_SESSION,
         step: {
-          index: 1,
+          seq: 1,
           prompt: "/review",
           model: "sonnet",
           effort: "low",
