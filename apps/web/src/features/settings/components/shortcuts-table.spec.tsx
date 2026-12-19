@@ -25,9 +25,9 @@ function keysOn(label: string): string[] {
 it("lists every shortcut of the registry, in its order", () => {
   render(<ShortcutsTable shortcuts={SHORTCUTS} platform="darwin" />);
 
-  expect(rows()).toHaveLength(24);
+  expect(rows()).toHaveLength(25);
   expect(rows()[0]).toHaveTextContent(/^Command menu/);
-  expect(rows()[23]).toHaveTextContent(/^Mark as unread/);
+  expect(rows()[24]).toHaveTextContent(/^Mark as unread/);
 });
 
 it("shows each chord one key per key cap, and a run of digits as a range", () => {

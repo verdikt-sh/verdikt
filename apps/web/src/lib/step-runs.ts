@@ -42,6 +42,7 @@ export type StepLine = {
   live: boolean;
   at: string | null;
   stepRuns: StepRunLine[];
+  listsRuns: boolean;
 };
 
 export type StepRunsAt = {
@@ -195,13 +196,14 @@ function stepRunLabel(placed: Placed): string {
   return placeLabel(placed);
 }
 
+function listsRuns(step: StepWithRuns): boolean {
+  return (
+    step.stepRuns.length > 1 ||
+    step.stepRuns.some((stepRun) => stepRun.item !== null)
+  );
+}
+
 function stepRunLines(step: StepWithRuns, joined: Joined): StepRunLine[] {
-  if (
-    step.stepRuns.length < 2 &&
-    step.stepRuns.every((stepRun) => stepRun.item === null)
-  ) {
-    return [];
-  }
   return step.stepRuns.map((stepRun, place) => ({
     seq: stepRun.seq,
     label: stepRunLabel({ step, stepRun, place }),
@@ -248,6 +250,7 @@ export function stepLines(
             ? last.startedAt
             : (last.endedAt ?? last.startedAt),
       stepRuns: stepRunLines(step, joined),
+      listsRuns: listsRuns(step),
     };
   });
 }

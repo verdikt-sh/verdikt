@@ -10,13 +10,13 @@ import type {
 } from "~/features/reader/lib/html/frame-agent";
 import { withFrameAgent } from "~/features/reader/lib/html/frame-document";
 import { framePoint, type Point } from "~/features/reader/lib/html/page-zoom";
-import { wheelFactor } from "~/features/reader/lib/mermaid/zoom";
 import {
   documentZoom,
   useDocumentZoom,
 } from "~/features/reader/stores/document-zoom";
 import { htmlScroll } from "~/features/reader/stores/html-scroll";
 import { documentFrameUrl } from "~/lib/host";
+import { wheelFactor } from "~/lib/zoom";
 
 type HtmlReaderProps = {
   title: string;

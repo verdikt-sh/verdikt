@@ -31,5 +31,9 @@ declare module "react" {
     "--banner-layer"?: StandardProperties["zIndex"];
     "--countdown-duration"?: StandardProperties["animationDuration"];
     "--stack-height"?: StandardProperties["height"];
+    "--box-x"?: StandardProperties["left"];
+    "--box-y"?: StandardProperties["top"];
+    "--box-width"?: StandardProperties["width"];
+    "--box-height"?: StandardProperties["height"];
   }
 }

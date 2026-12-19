@@ -28,10 +28,14 @@ function bounded(k: number, fitK: number): number {
   return Math.min(MAX_SCALE, Math.max(Math.min(MIN_SCALE, fitK), k));
 }
 
-export function fit(canvas: Size, drawing: Size): View {
+export function fit(
+  canvas: Size,
+  drawing: Size & { largest?: number | undefined },
+): View {
   const natural = Math.min(
     room(canvas.width) / drawing.width,
     room(canvas.height) / drawing.height,
+    drawing.largest ?? MAX_SCALE,
   );
   const k = bounded(natural, natural);
   return {

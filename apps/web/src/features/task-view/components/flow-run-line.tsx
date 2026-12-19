@@ -7,11 +7,29 @@ import { useCommentAuthor } from "~/api/comment.queries";
 import { useStepsOfRun } from "~/api/flow.queries";
 import { useScriptRuns } from "~/api/script.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { ShortcutHint } from "~/components/shortcut-hint";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Button } from "~/components/ui/button";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "~/components/ui/segmented-control";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip";
 import { RunSegments } from "~/features/task-view/components/run-segments";
 import { StepRunList } from "~/features/task-view/components/step-run-list";
+import { useCloseWithin } from "~/hooks/use-close";
+import { useShortcut } from "~/hooks/use-shortcut";
 import { formatAge } from "~/lib/age";
+import {
+  type FlowView,
+  readFlowView,
+  writeFlowView,
+} from "~/lib/flow-view-storage";
+import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
@@ -24,6 +42,28 @@ type FlowRunLineProps = {
 };
 
 type Loaded = { loading: boolean; failed: boolean };
+
+type Viewing = {
+  view: FlowView;
+  byKeys: boolean;
+  onViewChange: (view: FlowView) => void;
+};
+
+const VIEWS = [
+  { view: "list", label: "List", tooltip: "Show the steps as a list" },
+  { view: "graph", label: "Graph", tooltip: "Show the flow as a graph" },
+] as const;
+
+const FlowGraphView = loadedComponent(
+  loadedCode(
+    () =>
+      import("~/features/task-view/components/flow-graph-view").then(
+        (module) => module.FlowGraphView,
+      ),
+    "flow graph",
+  ),
+  <LoadingIndicator />,
+);
 
 const NAMELESS_AUTHOR = "You";
 
@@ -48,15 +88,54 @@ function byText(name: string | null): string {
     : `by ${name} (you)`;
 }
 
-function RunHeader({ steps, now }: { steps: StepsOfRun; now: Date }) {
+function ViewSwitch({ viewing }: { viewing: Viewing }) {
+  return (
+    <SegmentedControl size="label" aria-label="View" className="shrink-0">
+      {VIEWS.map((item) => (
+        <Tooltip key={item.view}>
+          <TooltipTrigger asChild>
+            <SegmentedControlItem
+              size="label"
+              aria-current={item.view === viewing.view ? "page" : undefined}
+              onClick={() => {
+                viewing.onViewChange(item.view);
+              }}
+            >
+              {item.label}
+            </SegmentedControlItem>
+          </TooltipTrigger>
+          <TooltipContent>
+            {item.tooltip}{" "}
+            {item.view !== viewing.view && (
+              <ShortcutHint id="toggle-flow-graph" />
+            )}
+          </TooltipContent>
+        </Tooltip>
+      ))}
+    </SegmentedControl>
+  );
+}
+
+function RunHeader({
+  steps,
+  now,
+  viewing,
+}: {
+  steps: StepsOfRun;
+  now: Date;
+  viewing: Viewing;
+}) {
   const author = useCommentAuthor();
   return (
-    <p className="flex h-10 items-center justify-end border-t px-3 text-detail-muted">
-      {[
-        `${startedText(new Date(steps.startedAt), now)} ${byText(author?.name ?? null)}`,
-        steps.base === null ? "local version" : `base ${steps.base}`,
-      ].join(" · ")}
-    </p>
+    <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-3 py-1.5">
+      <ViewSwitch viewing={viewing} />
+      <p className="min-w-0 text-detail-muted">
+        {[
+          `${startedText(new Date(steps.startedAt), now)} ${byText(author?.name ?? null)}`,
+          steps.base === null ? "local version" : `base ${steps.base}`,
+        ].join(" · ")}
+      </p>
+    </div>
   );
 }
 
@@ -66,12 +145,14 @@ function RunPanel({
   read,
   scripts,
   now,
+  viewing,
 }: {
   taskId: string;
   run: TaskRun;
   read: Loaded & { steps: StepsOfRun | null };
   scripts: Loaded & { runs: readonly StepScriptRunRow[] };
   now: Date;
+  viewing: Viewing;
 }) {
   if (read.loading || scripts.loading) {
     return <LoadingIndicator />;
@@ -86,22 +167,73 @@ function RunPanel({
   if (read.steps === null) {
     return null;
   }
+  const lines = stepLines(read.steps, scripts.runs);
+  const current = statusLook(run.status).over ? null : run.stepIndex;
   return (
     <>
-      <RunHeader steps={read.steps} now={now} />
-      <StepRunList
-        taskId={taskId}
-        lines={stepLines(read.steps, scripts.runs)}
-        current={statusLook(run.status).over ? null : run.stepIndex}
-        now={now}
-      />
+      <RunHeader steps={read.steps} now={now} viewing={viewing} />
+      {viewing.view === "graph" ? (
+        <FlowGraphView
+          taskId={taskId}
+          steps={read.steps}
+          lines={lines}
+          current={current}
+          now={now}
+          focusOnShow={viewing.byKeys}
+        />
+      ) : (
+        <StepRunList
+          taskId={taskId}
+          lines={lines}
+          current={current}
+          now={now}
+        />
+      )}
     </>
   );
 }
 
+function useFlowView(taskId: string) {
+  const [shown, setShown] = useState(() => ({
+    taskId,
+    view: readFlowView(taskId),
+    byKeys: false,
+  }));
+  const current =
+    shown.taskId === taskId
+      ? shown
+      : { taskId, view: readFlowView(taskId), byKeys: false };
+  const show = (view: FlowView, byKeys: boolean): void => {
+    writeFlowView(taskId, view);
+    setShown({ taskId, view, byKeys });
+  };
+  return { view: current.view, byKeys: current.byKeys, show };
+}
+
 export function FlowRunLine({ taskId, run, now }: FlowRunLineProps) {
   const [expanded, setExpanded] = useState(false);
+  const [area, setArea] = useState<HTMLDivElement | null>(null);
   const listId = useId();
+  const flowView = useFlowView(taskId);
+  const viewing: Viewing = {
+    view: flowView.view,
+    byKeys: flowView.byKeys,
+    onViewChange: (view) => {
+      flowView.show(view, false);
+    },
+  };
+  useShortcut("toggle-flow-graph", () => {
+    const open = expanded && flowView.view === "graph";
+    setExpanded(true);
+    flowView.show(open ? "list" : "graph", !open);
+  });
+  useCloseWithin(
+    expanded && flowView.view === "graph" ? area : null,
+    (event) => {
+      event.preventDefault();
+      flowView.show("list", false);
+    },
+  );
   const read = useStepsOfRun(run.runId);
   const scripts = useScriptRuns(run.runId);
   const { steps } = read;
@@ -157,7 +289,7 @@ export function FlowRunLine({ taskId, run, now }: FlowRunLineProps) {
           </Button>
         )}
       </div>
-      <div id={listId} hidden={!expanded}>
+      <div ref={setArea} id={listId} hidden={!expanded}>
         {expanded && (
           <RunPanel
             taskId={taskId}
@@ -165,6 +297,7 @@ export function FlowRunLine({ taskId, run, now }: FlowRunLineProps) {
             read={read}
             scripts={scripts}
             now={now}
+            viewing={viewing}
           />
         )}
       </div>

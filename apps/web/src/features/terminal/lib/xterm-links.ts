@@ -17,6 +17,7 @@ import {
 } from "~/features/terminal/lib/web-link";
 import type { OpenPath, PathTarget } from "~/hooks/use-open-path";
 import { openOutside } from "~/lib/open-outside";
+import { commandKeyOn } from "~/lib/shortcut-keys";
 
 type CellPlace = { left: number; top: number; height: number };
 
@@ -57,10 +58,6 @@ const WEB_ADDRESS =
 
 function opensLink(click: MouseEvent, platform: string | null): boolean {
   return platform === "darwin" ? click.metaKey : click.ctrlKey;
-}
-
-function openingKeyOn(platform: string | null): string {
-  return platform === "darwin" ? "⌘" : "Ctrl";
 }
 
 function placeOf(term: Terminal, start: IBufferCellPosition): CellPlace {
@@ -104,7 +101,7 @@ function linkRule(
         callbacks.onLinkHover({
           ...shown,
           place: placeOf(term, range.start),
-          opensWith: openingKeyOn(platform),
+          opensWith: commandKeyOn(platform),
         });
       },
       leave,

@@ -57,6 +57,8 @@ function stepRun(
 function row(step: Partial<StepWithRuns> & { id: string }): StepWithRuns {
   return {
     id: step.id,
+    does: step.does ?? step.id,
+    next: step.next ?? [],
     status: step.status ?? "success",
     session: step.session === undefined ? "new" : step.session,
     max: step.max ?? null,

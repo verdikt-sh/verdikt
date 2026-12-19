@@ -144,6 +144,10 @@ _Avoid_: schema version, format version
 The step a flow run plays once a step ends: the step below, or the one the step names for its answer (ADR-0208).
 _Avoid_: goto, branch
 
+**Next taken**:
+The next a step's run went to in a flow run; the end is a next taken once the run succeeds. The nexts taken of a run are the path it took.
+_Avoid_: taken edge, followed branch, path
+
 **Answer**:
 The word a step ends with that picks its next step (ADR-0208).
 _Avoid_: verdict, decision, result

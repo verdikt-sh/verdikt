@@ -586,6 +586,56 @@ test("the page of a task shows its run folded, unfolds into its steps with the r
   });
 });
 
+test("the run of a task shows as a read-only graph of the flow it started with, a node fills the panel with its runs, and esc goes back to the list", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    const home = await homeOf(app);
+    writePersonalLoopedFlow(home);
+    await prompt(page).fill(`/looped ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(page).toHaveURL(/\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/3$/u);
+    const [, taskId = ""] = /\/tasks\/([\w-]+)\//u.exec(page.url()) ?? [];
+    writeFileSync(
+      join(home, ".verdikt", "flows", "looped.yaml"),
+      "description: Changed during the run\nversion: 2\nsteps:\n  - run: ./scripts/lint.sh\n    id: other\n",
+    );
+
+    await openTaskView(page, taskId);
+    const line = flowRunLine(page);
+    await line.getByRole("button", { name: /\/looped/u }).click();
+    await line.getByRole("button", { name: "Graph", exact: true }).click();
+    const graph = line.getByRole("group", { name: "Flow graph" });
+    await expect(graph).toContainText("Read only");
+    for (const script of ["build", "lint", "test"]) {
+      await expect(
+        graph.getByRole("button", { name: new RegExp(`${script}\\.sh`, "u") }),
+      ).toBeVisible();
+    }
+    await expect(graph.locator("[data-step]")).toHaveCount(3);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectNoAccessibilityViolations(page, { electron: true });
+    }
+
+    await graph.getByRole("button", { name: /test\.sh/u }).click();
+    const panel = line.getByRole("region", { name: "Step test" });
+    await expect(panel).toContainText("Runs · 2");
+    await expect(
+      panel.getByRole("list", { name: "Runs" }).getByRole("listitem"),
+    ).toHaveCount(2);
+
+    await page.keyboard.press("Escape");
+    await expect(graph).toHaveCount(0);
+    await expect(
+      line.getByRole("list", { name: "Steps", exact: true }),
+    ).toBeVisible();
+  });
+});
+
 test("a command a flow requires that this machine lacks blocks its Start with its message, and Cancel keeps the prompt", async () => {
   const platform = repoWithProjectScriptFlow("needy", NEEDY);
   scratch.push(platform);

@@ -696,6 +696,8 @@ const RESEARCH_ROUNDS: StepsOfRun = {
   steps: [
     {
       id: "research",
+      does: "research",
+      next: [{ answer: null, to: "research", taken: true }],
       status: "running",
       session: "new",
       max: 3,

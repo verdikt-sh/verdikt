@@ -133,6 +133,7 @@ vi.mock("~/lib/host", async () => {
     hostPlatform: "darwin",
     hostConnectionStatus: () => "connected",
     onHostConnectionChange: () => () => undefined,
+    onShortcut: () => () => undefined,
     orpc: createTanstackQueryUtils(client as never),
   };
 });

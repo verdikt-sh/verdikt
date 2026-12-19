@@ -1,0 +1,22 @@
+import { expect, it } from "vitest";
+
+import { nextText, nodeTitle } from "~/features/task-view/lib/flow-node";
+
+it("titles a skill step by its slash command and a script step by its path", () => {
+  expect(nodeTitle({ does: "plan", session: "new" })).toBe("/plan");
+  expect(nodeTitle({ does: "scripts/test.sh", session: null })).toBe(
+    "scripts/test.sh",
+  );
+});
+
+it("says where a step goes, on which answer, and which way the run took", () => {
+  expect(
+    nextText([
+      { answer: "pass", to: "ship", taken: false },
+      { answer: "fail", to: "test", taken: true },
+    ]),
+  ).toBe("Goes to ship on pass, to test on fail (taken)");
+  expect(nextText([{ answer: null, to: null, taken: false }])).toBe(
+    "Goes to the end",
+  );
+});

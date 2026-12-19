@@ -37,6 +37,12 @@ export function toStepsOfRun(
     base: read.base,
     steps: read.steps.map((step) => ({
       id: step.id,
+      does: step.does,
+      next: step.next.map((edge) => ({
+        answer: edge.answer,
+        to: edge.to,
+        taken: edge.taken,
+      })),
       status: step.status,
       session: step.session,
       max: step.max,

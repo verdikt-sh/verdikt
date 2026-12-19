@@ -1,4 +1,4 @@
-import { Minus, Plus, Scan, X } from "lucide-react";
+import { X } from "lucide-react";
 import { type RefObject, useRef } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -9,13 +9,14 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Separator } from "~/components/ui/separator";
+import { ZoomControls } from "~/components/zoom-controls";
 import { DiagramSource } from "~/features/reader/components/mermaid/diagram-source";
 import { DiagramSvg } from "~/features/reader/components/mermaid/diagram-svg";
 import { SourceToggle } from "~/features/reader/components/mermaid/source-toggle";
-import { useZoomPan } from "~/features/reader/hooks/use-zoom-pan";
 import type { ColouredPart } from "~/features/reader/lib/engine/engine-protocol";
 import type { Drawing } from "~/features/reader/lib/mermaid/diagram-engine";
 import { useDiagramFace } from "~/features/reader/stores/diagram-faces";
+import { useZoomPan } from "~/hooks/use-zoom-pan";
 
 type DiagramOverlayProps = {
   open: boolean;
@@ -50,39 +51,7 @@ function OverlayFrame({ drawing, code, label, part, name, keys }: FrameProps) {
         <DialogTitle size="canvas">
           <span>{label}</span> <span data-diagram-file="">{name}</span>
         </DialogTitle>
-        <div role="group" aria-label="Zoom" data-diagram-zoom="">
-          <Button
-            variant="ghost-muted"
-            size="icon-sm"
-            aria-label="Zoom out"
-            title="Zoom out (−)"
-            disabled={source}
-            onClick={zoom.zoomOut}
-          >
-            <Minus aria-hidden="true" />
-          </Button>
-          <span ref={level} data-zoom-level="" />
-          <Button
-            variant="ghost-muted"
-            size="icon-sm"
-            aria-label="Zoom in"
-            title="Zoom in (+)"
-            disabled={source}
-            onClick={zoom.zoomIn}
-          >
-            <Plus aria-hidden="true" />
-          </Button>
-          <Button
-            variant="ghost-muted"
-            size="sm"
-            title="Fit (0)"
-            disabled={source}
-            onClick={zoom.fit}
-          >
-            <Scan aria-hidden="true" />
-            Fit
-          </Button>
-        </div>
+        <ZoomControls zoom={zoom} level={level} disabled={source} />
         <div data-diagram-rule="">
           <Separator orientation="vertical" />
         </div>
@@ -103,8 +72,8 @@ function OverlayFrame({ drawing, code, label, part, name, keys }: FrameProps) {
           <DiagramSource code={code} part={part} badLine={null} />
         </div>
       ) : (
-        <div ref={canvas} data-diagram-canvas="">
-          <div ref={layer} data-diagram-layer="">
+        <div ref={canvas} data-zoom-canvas="">
+          <div ref={layer} data-zoom-layer="">
             <DiagramSvg drawing={drawing} label={label} />
           </div>
         </div>
