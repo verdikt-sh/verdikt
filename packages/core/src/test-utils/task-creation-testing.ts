@@ -17,6 +17,7 @@ import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adap
 import { FakeFileWatcherAdapter } from "@repo/core/modules/file-watcher/adapters/file-watcher/fake-file-watcher.adapter";
 import { FILE_WATCHER_PORT } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
 import { CliGitAdapter } from "@repo/core/modules/git/adapters/git/cli-git.adapter";
+import { FAKE_HEAD } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 import {
   FAKE_GIT,
   FakeGitAdapter,
@@ -74,7 +75,7 @@ import {
 import { soloServerModules } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 
-export { FAKE_GIT };
+export { FAKE_GIT, FAKE_HEAD };
 
 export const FAKE_CLAUDE: FakeClaudeCodeFile = {
   path: "/fake/bin/claude",

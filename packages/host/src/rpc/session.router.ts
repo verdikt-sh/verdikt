@@ -2,9 +2,11 @@ import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
   toAgentInstruction,
+  toSessionAdditions,
   toAddSessionCommand,
   toArchiveSessionCommand,
   toGetAgentInstructionQuery,
+  toGetSessionAdditionsQuery,
   toGetSessionScreenQuery,
   toMarkSessionUnreadCommand,
   toRenameSessionCommand,
@@ -63,6 +65,11 @@ export const sessionRouter = {
   agentInstruction: os.session.agentInstruction.handler(async ({ context }) =>
     toAgentInstruction(
       await context.queryBus.execute(toGetAgentInstructionQuery()),
+    ),
+  ),
+  additions: os.session.additions.handler(async ({ context }) =>
+    toSessionAdditions(
+      await context.queryBus.execute(toGetSessionAdditionsQuery()),
     ),
   ),
   lastScreen: os.session.lastScreen.handler(async ({ context, input }) =>

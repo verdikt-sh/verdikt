@@ -17,7 +17,10 @@ import type {
   FrozenScript,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import {
+  FlowExpansionDomainService,
+  type StepAddition,
+} from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
 import {
   FlowCatalogService,
@@ -124,6 +127,7 @@ export type {
   TaskRunStepView,
   TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+export type { StepAddition } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 export type { OutputsByStep } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 export type {
   RouteStop,
@@ -216,6 +220,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public flowChangeAsked(input: FlowChangeAsked): Promise<void> {
     return this.flowChanges.asked(input);
+  }
+
+  public stepAddition(): StepAddition {
+    return this.expansion.addition();
   }
 
   public stepTestOf(target: StepTestTarget): Promise<StepTestPlan | null> {

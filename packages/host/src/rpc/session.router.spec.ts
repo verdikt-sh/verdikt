@@ -260,6 +260,7 @@ describe("the status of sessions over the host router", () => {
 
     expect(instruction).toEqual({
       text: args[args.indexOf("--append-system-prompt") + 1],
+      lines: expect.any(Number),
     });
     expect(instruction.text).toMatch(/^You are running inside Verdikt/u);
   });

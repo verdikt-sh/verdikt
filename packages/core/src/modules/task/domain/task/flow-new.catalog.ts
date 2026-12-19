@@ -38,6 +38,35 @@ function copyLines(copy: FlowNewCopy | null): string[] {
 }
 
 export function flowNewPrompt(text: FlowNewText): string {
+  return promptWith(text, copyLines(text.copy));
+}
+
+export function flowNewAddition(): string {
+  return promptWith(
+    {
+      flow: "{flow}",
+      request: "{request}",
+      file: "{flow_file}",
+      shown: "{place}",
+      dir: "{flow_folder}",
+      checkout: "{checkout}",
+      branch: "{branch}",
+    },
+    [
+      "{only when the flow starts from a copy}",
+      ...copyLines({
+        file: "{copied_file}",
+        shown: "{copied_flow}",
+        scripts: ["{copied_scripts}"],
+      }),
+    ],
+  );
+}
+
+function promptWith(
+  text: Omit<FlowNewText, "copy">,
+  copy: readonly string[],
+): string {
   const branch =
     text.branch === null ? "a detached HEAD" : `the branch ${text.branch}`;
   return [
@@ -47,7 +76,7 @@ export function flowNewPrompt(text: FlowNewText): string {
     "",
     `Write it in ${text.shown}, at ${text.file}. A script it runs`,
     `lives beside it, its path relative to ${text.dir}.`,
-    ...copyLines(text.copy),
+    ...copy,
     `You are in ${text.checkout}, on ${branch}. Write only the flow`,
     "and its scripts. Commit and push nothing: the user tries the",
     "flow, then shares it.",

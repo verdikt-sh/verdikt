@@ -28,6 +28,7 @@ import {
   type TaskRepositoryPort,
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import { TaskOrderDomainService } from "@repo/core/modules/task/domain/services/task-order/task-order.domain-service";
+import { GetSessionAdditionsQueryHandler } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.query-handler";
 import { ListArchivedQueryHandler } from "@repo/core/modules/task/queries/list-archived/list-archived.query-handler";
 import { ListTasksQueryHandler } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query-handler";
 import { TaskCreationService } from "@repo/core/modules/task/services/task-creation/task-creation.service";
@@ -102,6 +103,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     TaskService,
     ListTasksQueryHandler,
     ListArchivedQueryHandler,
+    GetSessionAdditionsQueryHandler,
     MoveTaskCommandHandler,
     CreateTaskCommandHandler,
     ChangeFlowCommandHandler,

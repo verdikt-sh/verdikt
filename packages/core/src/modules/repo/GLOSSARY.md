@@ -1,6 +1,6 @@
 # Repo
 
-A repo is a git repository of this device that the user added to Verdikt, so that its tasks can get worktrees. `AddRepoCommand` asks the folder picker for a folder, checks with git that it is inside a repository and keeps its root, and announces a repo it had not yet with `RepoAddedEvent`; `ListReposQuery` lists the repos with the first name their branches start with; `RepoService` hands a repo to the task, skill and flow modules. `RepoService.base` names the base ref of a repo and its commit, and `RepoService.baseFiles` reads the files of a folder in that commit for the skill and flow modules; `RepoService.fetchBase` fetches `origin` in the background as the host starts and once a task's worktree is made, at most once every five minutes per repo, and `RepoBaseMovedEvent` announces a base commit that moved (ADR-0190). Each repo is one row of a table only the host has (ADR-0025).
+A repo is a git repository of this device that the user added to Verdikt, so that its tasks can get worktrees. `AddRepoCommand` asks the folder picker for a folder, checks with git that it is inside a repository and keeps its root, and announces a repo it had not yet with `RepoAddedEvent`; `ListReposQuery` lists the repos with the first name their branches start with; `RepoService` hands a repo to the task, skill and flow modules. `RepoService.base` names the base ref of a repo and its commit, and `RepoService.baseFiles` reads the files of a folder in that commit for the skill and flow modules; `RepoService.fetchBase` fetches `origin` in the background as the host starts and once a task's worktree is made, at most once every five minutes per repo, and `RepoBaseMovedEvent` announces a base commit that moved (ADR-0190). `ListAgentFilesQuery` lists the agent files of a repo, `AGENTS.md`, `CLAUDE.md` and `.claude/CLAUDE.md` at its root, with their line counts, read in its base commit, or in the commit its checkout is on when it has no base ref, and fails when git cannot read them; Verdikt never reads their text into a session. `OpenAgentFileCommand` opens one of them in the default editor, as the repo's checkout holds it, which may differ from the base commit. Each repo is one row of a table only the host has (ADR-0025).
 
 ## Language
 
@@ -23,6 +23,10 @@ _Avoid_: remote URL, origin URL, upstream
 **Base ref**:
 The remote branch `origin/HEAD` of a repo points to, such as `origin/main`, which a task's new worktree branches from and whose commit the project flows and project skills are read at (ADR-0190).
 _Avoid_: default branch, main branch
+
+**Agent file**:
+A file at a repo's root that the agent reads by itself as each of its sessions starts, kept apart from the text Verdikt adds to a session.
+_Avoid_: instructions file, memory file, project prompt
 
 **Folder picker**:
 The system dialog in which the user picks the folder of a repo to add, opened by the main process for the host.

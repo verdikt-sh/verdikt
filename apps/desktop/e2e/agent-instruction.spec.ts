@@ -1,3 +1,6 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect, test } from "@playwright/test";
 import { alive, hardKill, reportedArgv } from "@repo/host/test/process-probe";
 
@@ -8,7 +11,11 @@ import {
   openNewTask,
   submitSession,
 } from "./new-task-screen.js";
-import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
+import {
+  commitAll,
+  repoWithoutLaunch,
+  type ScriptRepo,
+} from "./script-tasks.js";
 import { openApp } from "./server-screen.js";
 import {
   argumentAfter,
@@ -51,9 +58,16 @@ function instructionIn(args: readonly string[]): string {
   return argumentAfter(args, FLAG);
 }
 
-test("claude starts and resumes with the agent instruction, and Settings shows that same text, read only", async () => {
+function withAgentFiles(root: string): void {
+  writeFileSync(join(root, "AGENTS.md"), "# Platform\n\nRun pnpm check.\n");
+  writeFileSync(join(root, "CLAUDE.md"), "@AGENTS.md\n");
+  commitAll(root, "add agent files");
+}
+
+test("claude starts and resumes with the agent instruction, and Settings shows that same text and the files the project gives its agents", async () => {
   const platform = repoWithoutLaunch();
   scratch.push(platform);
+  withAgentFiles(platform.root);
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
     await openNewTask(app, page);
@@ -91,48 +105,88 @@ test("claude starts and resumes with the agent instruction, and Settings shows t
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Text given to agents",
     );
+    const settings = page.getByRole("region", { name: "Settings" });
     await expect(
-      page.getByText(
-        "Verdikt adds this text to every session. It survives compaction, and your skills and settings stay untouched.",
+      settings.getByText(
+        "Verdikt adds text to the sessions it starts. It survives compaction, and your skills and settings stay untouched.",
       ),
     ).toBeVisible();
-    const shown = page.getByRole("region", { name: "Settings" }).locator("pre");
+    const common = settings.getByRole("region", {
+      name: "Common to every session",
+    });
+    await expect(
+      common.getByText(
+        `from Verdikt · ${instruction.split("\n").length} lines`,
+      ),
+    ).toBeVisible();
+    await common.getByRole("button", { name: "Show" }).click();
+    const shown = settings.getByRole("region", {
+      name: "Text given to agents",
+    });
     await expect(shown).toBeVisible();
     expect(await shown.textContent()).toBe(instruction);
-    await expect(page.getByText("Read only.", { exact: true })).toBeVisible();
+
+    const project = settings.getByRole("region", { name: "From the project" });
+    await expect(project.getByRole("combobox", { name: "Repo" })).toHaveText(
+      "platform",
+    );
+    await expect(project.getByRole("listitem")).toHaveText([
+      /^AGENTS\.md3 lines/u,
+      /^CLAUDE\.md1 line/u,
+    ]);
+    await expect(
+      project.getByText(
+        "Read only. To change what agents read in this project, edit these files.",
+      ),
+    ).toBeVisible();
   });
 });
 
-test("Settings keeps the agent instruction's title and note in the window and scrolls the text inside its box", async () => {
+test("Settings shows the addition of each type of session, and scrolls a long text inside its box", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app, "light");
     await page.setViewportSize(SHORT_WINDOW);
     await page.goto(`${APP_URL}settings/agents`);
     const settings = page.getByRole("region", { name: "Settings" });
-    const title = settings.getByRole("heading", { level: 1 });
+    const additions = settings.getByRole("region", {
+      name: "Added for one type of session",
+    });
+    await expect(additions.getByRole("tab")).toHaveText([
+      "Flow step",
+      "Change this flow",
+      "New flow",
+    ]);
+    await expect(
+      additions.getByRole("region", {
+        name: "Flow step, appended to the system prompt",
+      }),
+    ).toContainText("{outputs}");
+
+    await additions.getByRole("tab", { name: "Change this flow" }).click();
+    const change = additions.getByRole("region", {
+      name: "Change this flow, sent as the first message",
+    });
+    await expect(change).toContainText("{flow}");
+    await expect(
+      change.locator("mark").filter({ hasText: "{request}" }),
+    ).toHaveCount(1);
+
+    await settings
+      .getByRole("region", { name: "Common to every session" })
+      .getByRole("button", { name: "Show" })
+      .click();
     const shown = settings.getByRole("region", {
       name: "Text given to agents",
     });
-    const note = settings.getByText("Read only.", { exact: true });
-    await expect(note).toBeVisible();
-
     await expect
       .poll(() =>
         shown.evaluate((text) => text.scrollHeight > text.clientHeight),
       )
       .toBe(true);
-    await expect
-      .poll(() =>
-        settings.evaluate(
-          (region) => region.scrollHeight <= region.clientHeight,
-        ),
-      )
-      .toBe(true);
     await shown.evaluate((text) => {
       text.scrollTop = text.scrollHeight;
     });
-    await expect(title).toBeInViewport();
-    await expect(note).toBeInViewport();
+    await shown.scrollIntoViewIfNeeded();
     await expect(shown.getByText(LAST_LINE)).toBeInViewport();
   });
 });

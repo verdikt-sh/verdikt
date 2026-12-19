@@ -38,3 +38,14 @@ export function flowChangePrompt(text: FlowChangeText): string {
     "files, never through conversations.",
   ].join("\n");
 }
+
+export function flowChangeAddition(): string {
+  return flowChangePrompt({
+    flow: "{flow}",
+    request: "{request}",
+    flowPath: "{flow_file}",
+    scripts: ["{scripts}"],
+    checkout: "{checkout}",
+    branch: "{branch}",
+  });
+}

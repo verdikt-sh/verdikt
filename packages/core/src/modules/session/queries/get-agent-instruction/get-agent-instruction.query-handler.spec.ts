@@ -1,3 +1,4 @@
+import { lineCount } from "@repo/core/libs/text/line-count";
 import { CreateSessionCommand } from "@repo/core/modules/session/commands/create-session/create-session.command";
 import { GetAgentInstructionQuery } from "@repo/core/modules/session/queries/get-agent-instruction/get-agent-instruction.query";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -39,8 +40,10 @@ describe("GetAgentInstructionQueryHandler", () => {
       new GetAgentInstructionQuery(),
     );
 
+    const text = args[args.indexOf("--append-system-prompt") + 1] ?? "";
     expect(instruction).toEqual({
-      text: args[args.indexOf("--append-system-prompt") + 1],
+      text,
+      lines: lineCount(text),
     });
     expect(instruction.text).toMatch(
       /^You are running inside Verdikt, in the worktree of one task\.\n/u,

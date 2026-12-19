@@ -273,18 +273,26 @@ describe("sessionTitleChangeSchema", () => {
 });
 
 describe("agentInstructionSchema", () => {
-  it("carries the text, line breaks kept", () => {
+  it("carries the text, line breaks kept, with its line count", () => {
     const instruction = {
       text: "You are running inside Verdikt.\n\n- One rule.",
+      lines: 3,
     };
 
     expect(agentInstructionSchema.parse(instruction)).toEqual(instruction);
   });
 
-  it("refuses a missing text and a field it does not name", () => {
-    expect(agentInstructionSchema.safeParse({}).success).toBe(false);
+  it("refuses a missing text, a missing or negative line count and a field it does not name", () => {
+    expect(agentInstructionSchema.safeParse({ lines: 1 }).success).toBe(false);
+    expect(agentInstructionSchema.safeParse({ text: "Hi" }).success).toBe(
+      false,
+    );
     expect(
-      agentInstructionSchema.safeParse({ text: "Hi", readOnly: true }).success,
+      agentInstructionSchema.safeParse({ text: "Hi", lines: -1 }).success,
+    ).toBe(false);
+    expect(
+      agentInstructionSchema.safeParse({ text: "Hi", lines: 1, readOnly: true })
+        .success,
     ).toBe(false);
   });
 });

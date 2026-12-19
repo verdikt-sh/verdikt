@@ -11,6 +11,8 @@ import { GetSessionScreenQuery } from "@repo/core/modules/session/queries/get-se
 import type { GetSessionScreenResponseDto } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.response.dto";
 import { AddSessionCommand } from "@repo/core/modules/task/commands/add-session/add-session.command";
 import type { AddSessionResponseDto } from "@repo/core/modules/task/commands/add-session/add-session.response.dto";
+import { GetSessionAdditionsQuery } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.query";
+import type { GetSessionAdditionsResponseDto } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.response.dto";
 import {
   toSessionTarget,
   toStepRunTarget,
@@ -30,6 +32,7 @@ import type {
   TurnSessionInput,
   ViewSessionInput,
 } from "@repo/sdk";
+import type { SessionAdditions } from "@repo/sdk/session";
 
 export function toAddSessionCommand(
   input: CreateSessionInput,
@@ -134,7 +137,22 @@ export function toGetAgentInstructionQuery(): GetAgentInstructionQuery {
 export function toAgentInstruction(
   instruction: GetAgentInstructionResponseDto,
 ): AgentInstruction {
-  return { text: instruction.text };
+  return { text: instruction.text, lines: instruction.lines };
+}
+
+export function toGetSessionAdditionsQuery(): GetSessionAdditionsQuery {
+  return new GetSessionAdditionsQuery();
+}
+
+export function toSessionAdditions(
+  read: GetSessionAdditionsResponseDto,
+): SessionAdditions {
+  return {
+    additions: read.additions.map(({ kind, parts }) => ({
+      kind,
+      parts: parts.map(({ place, text }) => ({ place, text })),
+    })),
+  };
 }
 
 export function toGetSessionScreenQuery(

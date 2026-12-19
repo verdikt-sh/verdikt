@@ -16,6 +16,8 @@
     "./electron-client": "./src/electron-client.ts",
     "./exception-codes": "./src/exception-codes.ts",
     "./notification": "./src/notification.contract.ts",
+    "./repo": "./src/repo.contract.ts",
+    "./session": "./src/session.contract.ts",
     "./storage-alert-words": "./src/storage-alert-words.ts",
     "./terminal-channel": "./src/terminal-channel.ts",
     "./task": "./src/task.contract.ts",
