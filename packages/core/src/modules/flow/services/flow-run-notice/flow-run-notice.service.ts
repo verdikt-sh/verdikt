@@ -5,7 +5,9 @@ import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flo
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
+import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import { TaskRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/task-run-changed.event";
+import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 export interface FlowRunChange {
@@ -34,6 +36,7 @@ export class FlowRunNoticeService {
   public constructor(
     private readonly sessions: SessionService,
     private readonly events: EventBus,
+    private readonly views: FlowRunViewService,
   ) {}
 
   public changed(sessionId: string): void {
@@ -67,26 +70,35 @@ export class FlowRunNoticeService {
         at,
       }),
     );
-    const started = run.path().snapshotStep(step);
-    if (started?.kind === "script") {
-      this.events.publish(
-        new FlowScriptStepStartedEvent({
-          runId: run.id,
-          seq: step,
-          round: run.path().playAt(step).round,
-          taskId: run.taskId,
-          flow: run.snapshot.name,
-          script: started.script,
-          timeoutMs: started.timeoutMs,
-          argument: run.snapshot.argument,
-          inputs: run.snapshot.inputs,
-          declared: started.outputs?.map(({ key }) => key) ?? null,
-          secrets: started.secrets,
-          steps: run.runs().outputsBefore(step),
-          item: run.stepAt(step)?.item?.value ?? null,
-        }),
-      );
+    if (run.stepAt(step)?.isIn("suspended") === true) {
+      this.suspended(run, step);
+    } else {
+      this.scriptStarted(run, step);
     }
+  }
+
+  public scriptStarted(run: FlowRunAggregate, seq: number): void {
+    const started = run.path().snapshotStep(seq);
+    if (started?.kind !== "script") {
+      return;
+    }
+    this.events.publish(
+      new FlowScriptStepStartedEvent({
+        runId: run.id,
+        seq,
+        round: run.path().playAt(seq).round,
+        taskId: run.taskId,
+        flow: run.snapshot.name,
+        script: started.script,
+        timeoutMs: started.timeoutMs,
+        argument: run.snapshot.argument,
+        inputs: run.snapshot.inputs,
+        declared: started.outputs?.map(({ key }) => key) ?? null,
+        secrets: started.secrets,
+        steps: run.runs().outputsBefore(seq),
+        item: run.stepAt(seq)?.item?.value ?? null,
+      }),
+    );
   }
 
   public async *watch({
@@ -113,6 +125,24 @@ export class FlowRunNoticeService {
       }
       await Promise.race([woken, left]);
     }
+  }
+
+  private suspended(run: FlowRunAggregate, seq: number): void {
+    const suspension = this.views.suspensionOf(run, seq);
+    if (suspension === null) {
+      return;
+    }
+    this.events.publish(
+      new FlowStepSuspendedEvent({
+        runId: run.id,
+        taskId: run.taskId,
+        seq,
+        flow: run.snapshot.name,
+        waitsFor: suspension.kind === "ask" ? "answer" : "approval",
+        text:
+          suspension.kind === "ask" ? suspension.question : suspension.payload,
+      }),
+    );
   }
 
   private noted(key: string, sessionId: string | null): void {

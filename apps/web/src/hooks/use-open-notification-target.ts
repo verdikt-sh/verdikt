@@ -9,6 +9,7 @@ import { useCurrentOrganisation } from "~/hooks/use-current-organisation";
 import { serverQuery, taskListQuery } from "~/lib/host-queries";
 import type { Space } from "~/lib/in-space";
 import { cleared, PANEL_KEYS, type PanelSearch } from "~/lib/panel-search";
+import { stepLink } from "~/lib/step-link";
 import { awaitArrival, linkedPanel } from "~/lib/task-panels";
 
 type TaskNotificationTarget = Exclude<NotificationTarget, { kind: "storage" }>;
@@ -61,6 +62,16 @@ export function useOpenNotificationTarget(): (
         to: "/tasks/$taskId/sessions/$sessionId",
         params: { taskId: target.taskId, sessionId: target.sessionId },
       });
+      return;
+    }
+    if (target.kind === "step") {
+      await router.navigate(
+        stepLink(target.taskId, {
+          kind: "step",
+          runId: target.runId,
+          seq: target.seq,
+        }),
+      );
       return;
     }
     request({

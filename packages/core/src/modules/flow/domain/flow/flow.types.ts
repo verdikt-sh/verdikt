@@ -147,6 +147,18 @@ export interface DefinedRoute extends StepRoute {
   place: ProblemPlace | null;
 }
 
+export const ASK_FIELD_TYPES = ["text", "choice"] as const;
+
+export type AskFieldType = (typeof ASK_FIELD_TYPES)[number];
+
+export interface AskField {
+  name: string;
+  type: AskFieldType;
+  label: string | null;
+  required: boolean;
+  options: string[];
+}
+
 export interface SkillStep {
   kind: "skill";
   id: string | null;
@@ -158,6 +170,7 @@ export interface SkillStep {
   session: StepSession;
   foreach: string | null;
   outputs: OutputDeclaration[] | null;
+  confirm: boolean;
   place: ProblemPlace | null;
   route: DefinedRoute | null;
 }
@@ -172,6 +185,16 @@ export interface ScriptStep {
   outputs: OutputDeclaration[] | null;
   route: DefinedRoute | null;
   secrets: string[];
+  confirm: boolean;
+}
+
+export interface AskStep {
+  kind: "ask";
+  id: string | null;
+  question: string;
+  fields: AskField[];
+  place: ProblemPlace | null;
+  route: DefinedRoute | null;
 }
 
 export interface UnknownStep {
@@ -179,7 +202,7 @@ export interface UnknownStep {
   type: string;
 }
 
-export type Step = SkillStep | ScriptStep | UnknownStep;
+export type Step = SkillStep | ScriptStep | AskStep | UnknownStep;
 
 export type ScriptPresence = "file" | "link" | "missing" | "other";
 
@@ -266,6 +289,7 @@ export interface SnapshotSkillStep {
   foreach: string | null;
   outputs: SnapshotOutput[] | null;
   route: StepRoute | null;
+  confirm: boolean;
 }
 
 export interface FrozenScript {
@@ -286,11 +310,26 @@ export interface SnapshotScriptStep {
   outputs: SnapshotOutput[] | null;
   route: StepRoute | null;
   secrets: string[];
+  confirm: boolean;
+}
+
+export interface SnapshotAskStep {
+  kind: "ask";
+  id: string;
+  question: string;
+  fields: AskField[];
+  transition: "goes-on";
+  foreach: null;
+  outputs: null;
+  route: StepRoute | null;
 }
 
 export type ItemValue = string | Readonly<Record<string, unknown>>;
 
-export type SnapshotStep = SnapshotSkillStep | SnapshotScriptStep;
+export type SnapshotStep =
+  | SnapshotSkillStep
+  | SnapshotScriptStep
+  | SnapshotAskStep;
 
 export interface FlowSnapshotLaunch {
   permissionMode: SessionPermissionMode;

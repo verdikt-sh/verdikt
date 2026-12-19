@@ -97,7 +97,28 @@ export interface StepStartInput {
 
 export interface FinishInput {
   current: StepRunEntity;
-  status: "success" | "failed";
+  status: "success" | "failed" | "canceled";
+  at: Date;
+}
+
+export interface AnswerInput {
+  seq: number;
+  answer: string;
+  fields: Readonly<Record<string, string>>;
+  nextSessionId: string | null;
+  at: Date;
+}
+
+export type Answered = GoneOn | { kind: "ignored" };
+
+export interface ApproveInput {
+  seq: number;
+  sessionId: string | null;
+  at: Date;
+}
+
+export interface RejectInput {
+  seq: number;
   at: Date;
 }
 

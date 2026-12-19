@@ -6,6 +6,7 @@ import type {
 } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
+  AskField,
   FlowLevel,
   FrozenScript,
   OutputType,
@@ -20,6 +21,8 @@ import {
   FlowReferenceDomainService,
   MASK,
 } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
 
 export interface FlowRunSkillStepView {
@@ -42,7 +45,34 @@ export interface FlowRunScriptStepView {
   round: number;
 }
 
-export type FlowRunStepView = FlowRunSkillStepView | FlowRunScriptStepView;
+export interface FlowRunAskStepView {
+  kind: "ask";
+  id: string;
+  question: string;
+  transition: "goes-on";
+  status: StepStatus;
+  round: number;
+}
+
+export type FlowRunStepView =
+  | FlowRunSkillStepView
+  | FlowRunScriptStepView
+  | FlowRunAskStepView;
+
+export interface AskSuspensionView {
+  kind: "ask";
+  question: string;
+  fields: AskField[];
+  buttons: string[];
+  continues: boolean;
+}
+
+export interface ApprovalSuspensionView {
+  kind: "approval";
+  payload: string;
+}
+
+export type SuspensionView = AskSuspensionView | ApprovalSuspensionView;
 
 export interface FlowRunView {
   runId: string;
@@ -54,6 +84,7 @@ export interface FlowRunView {
   round: number;
   missing: string[];
   stop: RouteStop | null;
+  suspension: SuspensionView | null;
   done: boolean;
   upcoming: number | null;
   next: StepTarget | null;
@@ -137,11 +168,22 @@ export interface StepsOfRunView {
   steps: StepWithRunsView[];
 }
 
+export interface FlowStepOf {
+  flow: string;
+  level: FlowLevel;
+  run: string;
+  step: number;
+  steps: number;
+  skill: string;
+}
+
 @Injectable()
 export class FlowRunViewService {
   public constructor(
     private readonly expansion: FlowExpansionDomainService,
     private readonly references: FlowReferenceDomainService,
+    private readonly suspension: StepSuspensionDomainService,
+    private readonly resolution: FlowResolutionDomainService,
   ) {}
 
   public node(run: FlowRunAggregate): TaskRunView {
@@ -167,7 +209,10 @@ export class FlowRunViewService {
       base: run.source?.kind === "base" ? run.source.ref : null,
       steps: run.snapshot.steps.map((step, index): StepWithRunsView => ({
         id: step.id,
-        does: step.kind === "skill" ? step.skill : step.script.path,
+        does:
+          step.kind === "script"
+            ? step.script.path
+            : this.resolution.snapshotLabelOf(step),
         next: this.edgesOf(run, index),
         status: statuses[index] ?? null,
         session: step.kind === "skill" ? step.session : null,
@@ -191,6 +236,21 @@ export class FlowRunViewService {
     };
   }
 
+  public stepOf(run: FlowRunAggregate, seq: number): FlowStepOf | null {
+    const index = run.path().indexAt(seq);
+    const step = run.path().snapshotStep(seq);
+    return index === null || step === null
+      ? null
+      : {
+          flow: run.snapshot.name,
+          level: run.ref.level,
+          run: run.id,
+          step: index,
+          steps: run.snapshot.steps.length,
+          skill: this.resolution.snapshotLabelOf(step),
+        };
+  }
+
   public of(run: FlowRunAggregate, seq: number): FlowRunView {
     const recorded = run.runs().outputsById();
     const statuses = run.path().statuses();
@@ -209,6 +269,22 @@ export class FlowRunViewService {
               ) ?? null);
         const status = statuses[index] ?? null;
         const round = played?.round ?? 0;
+        const outputs =
+          played === null ? recorded : run.runs().outputsBefore(played.seq);
+        if (step.kind === "ask") {
+          return {
+            kind: "ask",
+            id: step.id,
+            question: this.expansion.questionOf(run.snapshot, {
+              index,
+              round,
+              outputs,
+            }),
+            transition: "goes-on",
+            status,
+            round,
+          };
+        }
         return step.kind === "skill"
           ? {
               kind: "skill",
@@ -217,10 +293,7 @@ export class FlowRunViewService {
               prompt: this.expansion.promptOf(run.snapshot, {
                 index,
                 round,
-                outputs:
-                  played === null
-                    ? recorded
-                    : run.runs().outputsBefore(played.seq),
+                outputs,
                 masked: true,
                 item: played?.item?.value ?? null,
               }),
@@ -243,10 +316,48 @@ export class FlowRunViewService {
       round: run.path().playAt(seq).round,
       missing: run.heldFor(seq),
       stop: run.currentStep()?.seq === seq ? run.path().stop() : null,
+      suspension: this.suspensionOf(run, seq),
       done: after?.kind === "end",
       upcoming: after?.kind === "step" ? after.index : null,
       next: run.runs().targetAt(seq + 1),
     };
+  }
+
+  public suspensionOf(
+    run: FlowRunAggregate,
+    seq: number,
+  ): SuspensionView | null {
+    const played = run.stepAt(seq);
+    if (played === null || !played.isIn("suspended") || run.isOver()) {
+      return null;
+    }
+    const path = run.path();
+    const index = path.indexAt(seq);
+    const step = path.snapshotStep(seq);
+    if (index === null || step === null) {
+      return null;
+    }
+    const at = {
+      index,
+      round: played.round,
+      outputs: run.runs().outputsBefore(seq),
+    };
+    return step.kind === "ask"
+      ? {
+          kind: "ask",
+          question: this.expansion.questionOf(run.snapshot, at),
+          fields: step.fields,
+          buttons: this.suspension.buttonsOf(step),
+          continues: this.suspension.continues(step),
+        }
+      : {
+          kind: "approval",
+          payload: this.expansion.payloadOf(run.snapshot, {
+            ...at,
+            masked: true,
+            item: null,
+          }),
+        };
   }
 
   private edgesOf(run: FlowRunAggregate, index: number): StepEdgeView[] {

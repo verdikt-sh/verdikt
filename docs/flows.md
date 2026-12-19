@@ -250,3 +250,37 @@ A step's answer is, in this order: the output named by `answer: ${{ steps.<id>.o
 A step whose `next:` goes back to an earlier step must say with `max:` how many times in a row it may: from 1 to 99. The count starts again when the run comes into the loop from outside it. Once the limit is reached the run stops, the task shows `Went back to build 3 times, as many as its max: allows`, and **One more round** goes back once more. In a step's `args`, `${{ loop.round }}` stands for how many times the run played that step before (0 the first time); the flow strip shows `round 2` and on, and a step played again replaces the outputs of its earlier round.
 
 `on_fail: { goto: build, max: 3 }` is short for `next: { ok: <the step below>, failed: build }` with `max: 3`. A step has `next:` or `on_fail:`, not both. A step the run did not take shows `skipped` in the flow strip. A `next:` to a step the flow does not have, a way back with no `max:`, a step no other step leads to, or an `answer:` that reads a later step or an output the step does not declare keeps the flow listed with its problem, at its line in the file.
+
+## Ask, or wait for your approval
+
+A step can stop the run until you answer it. An `ask:` step asks a question and runs nothing:
+
+```yaml
+version: 2
+steps:
+  - skill: implement
+    id: build
+    outputs: { pr_url: { type: url } }
+
+  - ask: Open ${{ steps.build.outputs.pr_url }} for review now?
+    id: review
+    fields: # optional values asked with the answer
+      reviewer: { label: Reviewer, required: true }
+      scope: { type: choice, options: [api, web] }
+      note: {} # free text, optional
+    next: # its keys are the buttons
+      open: open-pr
+      later: end
+
+  - run: ./scripts/open-pr.sh
+    id: open-pr
+    confirm: true # shows what it will run, and runs only once approved
+```
+
+When the run reaches the step, it is suspended: the task shows the question and its fields in a banner above the flow strip, the sidebar counts the step among those that need you, and a notification says `Has a question` (behind **A session needs you** in the notification settings). A field is text unless it says `type: choice` with its `options:`; `required: true` keeps the buttons off until it is filled. The keys of `next:` are the buttons, and the one you pick is the step's answer, which chooses where the run goes; without `next:`, the step has one button, **Continue**, and the run goes on below. An `ask:` step takes only `id:`, `fields:`, `next:` and `max:`, and no field is named `outcome`.
+
+The answer is recorded with the step run: a later step reads a field as `${{ steps.review.answer.reviewer }}` and the button picked as `${{ steps.review.answer.outcome }}`; a field left empty is not recorded. A step right after an `ask:` step has no conversation to go on from, so it cannot say `session: reuse` or `fork`.
+
+`confirm: true` on a skill or `run:` step suspends the run before the step starts: the banner shows the prompt the session will get, or the script it will run with the values it reads, and **Approve** starts it while **Reject** ends the run. A step with `confirm: true` has no `foreach:`.
+
+A suspended run stays suspended when you quit Verdikt and open it again, with no time limit; you answer from the task on this device.

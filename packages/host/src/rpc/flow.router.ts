@@ -1,6 +1,9 @@
 import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
+  toAnswerStepCommand,
+  toApproveStepCommand,
+  toRejectStepCommand,
   toFlowDetailRead,
   toFlowGroups,
   toFlowList,
@@ -68,6 +71,15 @@ export const flowRouter = {
   ),
   oneMoreRound: os.flow.oneMoreRound.handler(async ({ context, input }) =>
     toStepRerun(await context.commandBus.execute(toOneMoreRoundCommand(input))),
+  ),
+  answerStep: os.flow.answerStep.handler(async ({ context, input }) =>
+    toStepHandled(await context.commandBus.execute(toAnswerStepCommand(input))),
+  ),
+  approveStep: os.flow.approveStep.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toApproveStepCommand(input))),
+  ),
+  rejectStep: os.flow.rejectStep.handler(async ({ context, input }) =>
+    toStepHandled(await context.commandBus.execute(toRejectStepCommand(input))),
   ),
   watchRuns: os.flow.watchRuns.handler(({ context, signal }) =>
     context.flows.watchRuns({ signal }),

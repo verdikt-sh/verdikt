@@ -12,6 +12,7 @@ const ENDED = new Date("2026-12-01T10:09:00.000Z");
 
 const PLAN: SnapshotStep = {
   kind: "script",
+  confirm: false,
   id: "plan",
   script: {
     level: "project",
@@ -39,6 +40,7 @@ const PLAN: SnapshotStep = {
 
 const UPGRADE: SnapshotStep = {
   kind: "skill",
+  confirm: false,
   id: "upgrade",
   skill: "upgrade",
   args: "${{ item }}",

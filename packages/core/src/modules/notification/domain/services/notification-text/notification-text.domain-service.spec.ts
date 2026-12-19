@@ -224,6 +224,35 @@ describe("NotificationTextDomainService", () => {
     ).toBe("Needs your permission · in Auth rework");
   });
 
+  it("names the flow of a suspended step, says what it waits for, in which task, and opens that step", () => {
+    const RUN = "0190a3c2-7b1e-7c00-d000-000000000001";
+    const suspended = (waitsFor: "answer" | "approval", text: string) =>
+      texts.stepSuspended({
+        taskId: TASK,
+        runId: RUN,
+        seq: 2,
+        task: "Fix the login",
+        flow: "ship",
+        waitsFor,
+        text,
+        sound: true,
+      });
+
+    expect(suspended("answer", "Merge **now**?")).toEqual({
+      id: `needs-you:${RUN}:2`,
+      kind: "needs-you",
+      title: "/ship",
+      subtitle: "Has a question · in Fix the login",
+      body: "Merge now?",
+      target: { kind: "step", taskId: TASK, runId: RUN, seq: 2 },
+      sound: true,
+    });
+    expect(suspended("approval", "./scripts/deploy.sh **x**")).toMatchObject({
+      subtitle: "Needs your approval · in Fix the login",
+      body: "./scripts/deploy.sh **x**",
+    });
+  });
+
   it("says who commented or replied on which document, in which task, and opens the thread", () => {
     const written = (isReply: boolean, task = "Fix the login") =>
       texts.comment({

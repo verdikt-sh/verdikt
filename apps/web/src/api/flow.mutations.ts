@@ -1,4 +1,5 @@
 import type {
+  AnswerStepInput,
   EnterOutputInput,
   FlowIdInput,
   NextStepInput,
@@ -92,6 +93,51 @@ export function useRerunStep() {
     mutationFn: (input: RunStepInput) => orpc.flow.rerunStep.call(input),
     onSuccess: async ({ target }) => {
       if (target?.kind === "session") {
+        await queryClient.invalidateQueries({
+          queryKey: taskListQuery().queryKey,
+        });
+      }
+    },
+  });
+}
+
+export function useAnswerStep() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.answerStep.mutationKey(),
+    mutationFn: (input: AnswerStepInput) => orpc.flow.answerStep.call(input),
+    onSuccess: async ({ handled }) => {
+      if (handled) {
+        await queryClient.invalidateQueries({
+          queryKey: taskListQuery().queryKey,
+        });
+      }
+    },
+  });
+}
+
+export function useApproveStep() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.approveStep.mutationKey(),
+    mutationFn: (input: RunStepInput) => orpc.flow.approveStep.call(input),
+    onSuccess: async ({ target }) => {
+      if (target !== null) {
+        await queryClient.invalidateQueries({
+          queryKey: taskListQuery().queryKey,
+        });
+      }
+    },
+  });
+}
+
+export function useRejectStep() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.rejectStep.mutationKey(),
+    mutationFn: (input: RunStepInput) => orpc.flow.rejectStep.call(input),
+    onSuccess: async ({ handled }) => {
+      if (handled) {
         await queryClient.invalidateQueries({
           queryKey: taskListQuery().queryKey,
         });

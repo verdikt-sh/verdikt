@@ -3,6 +3,7 @@ import {
   versionedJson,
 } from "@repo/core/libs/json/versioned-json";
 import {
+  ASK_FIELD_TYPES,
   FLOW_LEVELS,
   type FlowSnapshot,
   INPUT_TYPES,
@@ -52,6 +53,10 @@ const snapshotScriptStepSchema = z.object({
   transition: z.literal("goes-on"),
 });
 
+type SkillBeforeConfirm = Omit<SnapshotSkillStep, "confirm">;
+
+type ScriptBeforeConfirm = Omit<SnapshotScriptStep, "confirm">;
+
 type OutputBeforeRefresh = Omit<SnapshotOutput, "refresh" | "show">;
 
 type BeforeRefresh<Step extends { outputs: unknown }> = Omit<
@@ -62,12 +67,12 @@ type BeforeRefresh<Step extends { outputs: unknown }> = Omit<
 };
 
 type SkillStepBeforeSession = Omit<
-  BeforeRefresh<SnapshotSkillStep>,
+  BeforeRefresh<SkillBeforeConfirm>,
   "session" | "foreach"
 >;
 
 type ScriptStepBeforeForeach = Omit<
-  BeforeRefresh<SnapshotScriptStep>,
+  BeforeRefresh<ScriptBeforeConfirm>,
   "foreach"
 >;
 
@@ -95,16 +100,20 @@ interface SnapshotV8 extends Omit<FlowSnapshot, "steps"> {
 
 interface SnapshotV9 extends Omit<FlowSnapshot, "steps"> {
   steps: (
-    | Omit<BeforeRefresh<SnapshotSkillStep>, "foreach">
+    | Omit<BeforeRefresh<SkillBeforeConfirm>, "foreach">
     | ScriptStepBeforeForeach
   )[];
 }
 
 interface SnapshotV10 extends Omit<FlowSnapshot, "steps"> {
   steps: (
-    | BeforeRefresh<SnapshotSkillStep>
-    | BeforeRefresh<SnapshotScriptStep>
+    | BeforeRefresh<SkillBeforeConfirm>
+    | BeforeRefresh<ScriptBeforeConfirm>
   )[];
+}
+
+interface SnapshotV11 extends Omit<FlowSnapshot, "steps"> {
+  steps: (SkillBeforeConfirm | ScriptBeforeConfirm)[];
 }
 
 const outputDeclarationsSchema = z
@@ -154,6 +163,25 @@ const stepRouteSchema = z.object({
     }),
   ]),
   max: z.number().int().positive().nullable(),
+});
+
+const snapshotAskStepSchema = z.object({
+  kind: z.literal("ask"),
+  id: z.string(),
+  question: z.string(),
+  fields: z.array(
+    z.object({
+      name: z.string(),
+      type: z.enum(ASK_FIELD_TYPES),
+      label: z.string().nullable(),
+      required: z.boolean(),
+      options: z.array(z.string()),
+    }),
+  ),
+  transition: z.literal("goes-on"),
+  foreach: z.null(),
+  outputs: z.null(),
+  route: stepRouteSchema.nullable(),
 });
 
 const snapshotLaunchSchema = z.object({
@@ -359,7 +387,7 @@ export function flowSnapshotJson(
         steps: snapshot.steps.map((step) => ({ ...step, foreach: null })),
       }),
     )
-    .nextVersion<FlowSnapshot>(
+    .nextVersion<SnapshotV11>(
       z.object({
         name: z.string(),
         argument: z.string(),
@@ -393,6 +421,37 @@ export function flowSnapshotJson(
               show: true,
             })) ?? null,
         })),
+      }),
+    )
+    .nextVersion<FlowSnapshot>(
+      z.object({
+        name: z.string(),
+        argument: z.string(),
+        inputs: z.array(inputValueSchema),
+        steps: z.array(
+          z.discriminatedUnion("kind", [
+            snapshotStepV3Schema.extend({
+              outputs: snapshotOutputsSchema,
+              route: stepRouteSchema.nullable(),
+              session: z.enum(STEP_SESSIONS),
+              foreach: z.string().nullable(),
+              confirm: z.boolean(),
+            }),
+            snapshotScriptStepSchema.extend({
+              outputs: snapshotOutputsSchema,
+              route: stepRouteSchema.nullable(),
+              secrets: z.array(z.string()),
+              foreach: z.string().nullable(),
+              confirm: z.boolean(),
+            }),
+            snapshotAskStepSchema,
+          ]),
+        ),
+        launch: snapshotLaunchSchema.nullable(),
+      }),
+      (snapshot) => ({
+        ...snapshot,
+        steps: snapshot.steps.map((step) => ({ ...step, confirm: false })),
       }),
     );
 }

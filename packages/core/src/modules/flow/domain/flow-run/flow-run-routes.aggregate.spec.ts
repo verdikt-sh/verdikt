@@ -43,6 +43,7 @@ function jump(target: RouteTarget, max: number | null = null): StepRoute {
 function skill(id: string, route: StepRoute | null = null): SnapshotStep {
   return {
     kind: "skill",
+    confirm: false,
     foreach: null,
     id,
     skill: id,
@@ -59,6 +60,7 @@ function skill(id: string, route: StepRoute | null = null): SnapshotStep {
 function script(id: string, route: StepRoute | null = null): SnapshotStep {
   return {
     kind: "script",
+    confirm: false,
     foreach: null,
     id,
     script: {

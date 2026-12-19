@@ -1,20 +1,19 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
-import {
-  type FlowEventKey,
-  FlowEventVO,
-} from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
+import type { FlowEventVO } from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
 import type {
   AdvanceInput,
+  Answered,
+  AnswerInput,
+  ApproveInput,
+  RejectInput,
   Entered,
   EnterInput,
   FinishInput,
   FlowRunProps,
   GoneOn,
   GoOnInput,
-  MarkInput,
   OneMoreRoundInput,
   OutputInput,
-  RecordInput,
   ReplyEndInput,
   RerunInput,
   ScriptEnd,
@@ -24,6 +23,7 @@ import type {
   TakenBackStep,
   WorkStartInput,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
+import { PendingEventsVO } from "@repo/core/modules/flow/domain/flow-run/pending-events/pending-events.vo";
 import { RunPathVO } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { StepRunsEntity } from "@repo/core/modules/flow/domain/flow-run/step-runs/step-runs.entity";
@@ -34,12 +34,14 @@ import {
   OVER_RUN_STATUSES,
   type RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 
 const OVER: ReadonlySet<RunStatus> = new Set(OVER_RUN_STATUSES);
 
+const suspension = new StepSuspensionDomainService();
+
 export class FlowRunAggregate extends Entity<FlowRunProps> {
-  #pendingEvents: FlowEventVO[] = [];
-  #takenBack: TakenBackStep[] = [];
+  #pending = PendingEventsVO.none();
 
   public static start(input: StartFlowRunInput): FlowRunAggregate {
     const run = new FlowRunAggregate({
@@ -129,16 +131,15 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   }
 
   public get pendingEvents(): readonly FlowEventVO[] {
-    return this.#pendingEvents;
+    return this.#pending.events;
   }
 
   public get takenBack(): readonly TakenBackStep[] {
-    return this.#takenBack;
+    return this.#pending.takenBack;
   }
 
   public saved(): void {
-    this.#pendingEvents = [];
-    this.#takenBack = [];
+    this.#pending = PendingEventsVO.none();
   }
 
   public advance({
@@ -149,6 +150,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     const current = this.currentStep();
     if (
       current?.seq !== fromSeq ||
+      current.isIn("suspended") ||
       this.isOver() ||
       this.path().isHeldOnRoute()
     ) {
@@ -164,12 +166,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       this.holds(current, at);
       return null;
     }
-    const gone = this.goesOn({
-      current,
-      status: "success",
-      nextSessionId,
-      at,
-    });
+    const gone = this.goesOn({ current, status: "success", nextSessionId, at });
     return gone.kind === "next" ? gone.step : null;
   }
 
@@ -231,9 +228,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     if (this.props.status === "waiting" && current.isIn("waiting")) {
       return false;
     }
-    this.marks({ step: current, status: "waiting", at });
-    this.props.status = "waiting";
-    this.touch(at);
+    this.runs().marks({ step: current, status: "waiting", at });
+    this.settles("waiting", at);
     return true;
   }
 
@@ -303,16 +299,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     }
     current.reruns(sessionId, at);
     this.runs().parentOf(current)?.becomes("running", at);
-    this.props.status = "running";
-    this.record({
-      content: {
-        type: "step-start",
-        payload: { stepId: current.stepId, round: current.round, sessionId },
-      },
-      seq,
-      at,
-    });
-    this.touch(at);
+    this.#pending = this.#pending.started(current, at);
+    this.settles("running", at);
     return current;
   }
 
@@ -325,9 +313,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     ) {
       return false;
     }
-    this.marks({ step: current, status: "running", at });
-    this.props.status = "running";
-    this.touch(at);
+    this.runs().marks({ step: current, status: "running", at });
+    this.settles("running", at);
     return true;
   }
 
@@ -340,37 +327,70 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       this.finish({ current, status: "failed", at });
       return true;
     }
-    this.marks({ step: current, status: "interrupted", at });
-    this.props.status = "interrupted";
-    this.touch(at);
+    this.runs().marks({ step: current, status: "interrupted", at });
+    this.settles("interrupted", at);
+    return true;
+  }
+
+  public answered(input: AnswerInput): Answered {
+    const { seq, nextSessionId, at } = input;
+    const current = this.runs().lastIn(seq, "suspended");
+    const outputs = suspension.outputsOf(this.path().snapshotStep(seq), input);
+    if (current === null || outputs === null) {
+      return { kind: "ignored" };
+    }
+    current.records(outputs, at);
+    this.#pending = this.#pending.resumed(seq, at);
+    this.settles("running", at);
+    return this.goesOn({ current, status: "success", nextSessionId, at });
+  }
+
+  public approved({ seq, sessionId, at }: ApproveInput): boolean {
+    const current = this.runs().lastIn(seq, "suspended");
+    const step = this.path().snapshotStep(seq);
+    if (current === null || !suspension.asksApproval(step)) {
+      return false;
+    }
+    current.reruns(step?.kind === "skill" ? sessionId : null, at);
+    this.#pending = this.#pending.resumed(seq, at);
+    this.settles("running", at);
+    return true;
+  }
+
+  public approvalFailed(seq: number, at: Date): boolean {
+    const current = this.runs().lastIn(seq, "running");
+    const step = this.path().snapshotStep(seq);
+    if (current === null || !suspension.asksApproval(step)) {
+      return false;
+    }
+    current.suspendsAgain(at);
+    this.#pending = this.#pending.suspended(seq, at);
+    this.settles("suspended", at);
+    return true;
+  }
+
+  public rejected({ seq, at }: RejectInput): boolean {
+    const current = this.runs().lastIn(seq, "suspended");
+    const step = this.path().snapshotStep(seq);
+    if (current === null || !suspension.asksApproval(step)) {
+      return false;
+    }
+    this.finish({ current, status: "canceled", at });
     return true;
   }
 
   public takeBack(seq: number, at: Date): boolean {
     const current = this.currentStep();
     const before = this.runs().stepBefore(seq);
-    if (current?.seq !== seq || before === null) {
+    if (current?.seq !== seq || current.isIn("suspended") || before === null) {
       return false;
     }
-    const parent =
-      current.item?.index === 0 ? this.runs().parentOf(current) : null;
-    const removed = parent === null ? [current] : [parent, current];
-    for (const step of removed) {
-      const events: FlowEventKey[] = [
-        { type: "step-start", seq: step.seq },
-        ...(step === current
-          ? [{ type: "step-result" as const, seq: before.seq }]
-          : []),
-      ];
-      this.props.steps = this.props.steps.filter((one) => one !== step);
-      this.#pendingEvents = this.#pendingEvents.filter(
-        (event) => !events.some((key) => event.isOf(key)),
-      );
-      this.#takenBack = [...this.#takenBack, { seq: step.seq, events }];
+    for (const step of this.runs().takenBack(current, before)) {
+      this.props.steps = this.props.steps.filter((one) => one.seq !== step.seq);
+      this.#pending = this.#pending.without(step);
     }
-    this.marks({ step: before, status: "waiting", at });
-    this.props.status = "waiting";
-    this.touch(at);
+    this.runs().marks({ step: before, status: "waiting", at });
+    this.settles("waiting", at);
     return true;
   }
 
@@ -378,6 +398,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     const { sessionId, at } = input;
     const { step, first } = this.runs().started(input);
     this.added(step, at);
+    if (step.isIn("suspended")) {
+      this.props.status = "suspended";
+      this.#pending = this.#pending.suspended(step.seq, at);
+      return { kind: "next", step };
+    }
     if (step.items === null || step.items.length > 0) {
       return {
         kind: "next",
@@ -394,23 +419,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   }
 
   private added(step: StepRunEntity, at: Date): StepRunEntity {
-    const { stepId, round, sessionId, seq } = step;
     this.props.steps = [...this.props.steps, step];
-    this.record({
-      content: { type: "step-start", payload: { stepId, round, sessionId } },
-      seq,
-      at,
-    });
+    this.#pending = this.#pending.started(step, at);
     this.touch(at);
     return step;
-  }
-
-  private marks({ step, status, at }: MarkInput): void {
-    step.becomes(status, at);
-    const parent = this.runs().parentOf(step);
-    if (parent?.endedAt === null) {
-      parent.becomes(status, at);
-    }
   }
 
   private goesOn({
@@ -443,8 +455,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       this.ends({ current: play, status, at });
     }
     if (routed.kind === "stop") {
-      this.props.status = "waiting";
-      this.touch(at);
+      this.settles("waiting", at);
       return { kind: "held" };
     }
     const next = this.props.snapshot.steps[routed.index];
@@ -459,17 +470,12 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   private holds(current: StepRunEntity, at: Date): void {
     current.holds(at);
     this.runs().parentOf(current)?.becomes("waiting", at);
-    this.props.status = "waiting";
-    this.touch(at);
+    this.settles("waiting", at);
   }
 
   private ends({ current, status, at }: FinishInput): void {
     current.ends(status, at);
-    this.record({
-      content: { type: "step-result", payload: { status } },
-      seq: current.seq,
-      at,
-    });
+    this.#pending = this.#pending.ended({ seq: current.seq, status, at });
   }
 
   private finish({ current, status, at }: FinishInput): void {
@@ -479,21 +485,13 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       parent.records(this.runs().collected(parent), at);
       this.ends({ current: parent, status, at });
     }
-    this.props.status = status;
     this.props.endedAt = at;
-    this.record({
-      content: { type: "finish", payload: { status } },
-      seq: null,
-      at,
-    });
-    this.touch(at);
+    this.#pending = this.#pending.finished(status, at);
+    this.settles(status, at);
   }
 
-  private record(input: RecordInput): void {
-    const last = this.#pendingEvents.at(-1) ?? null;
-    this.#pendingEvents = [
-      ...this.#pendingEvents,
-      FlowEventVO.after(last, input),
-    ];
+  private settles(status: RunStatus, at: Date): void {
+    this.props.status = status;
+    this.touch(at);
   }
 }

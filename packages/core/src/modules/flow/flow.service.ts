@@ -16,7 +16,6 @@ import type {
   Flow,
   FlowChoices,
   FlowLaunch,
-  FlowLevel,
   FrozenScript,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -37,6 +36,7 @@ import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-ru
 import {
   type FlowRunView,
   FlowRunViewService,
+  type FlowStepOf,
   type OutputRefresher,
   type StepsOfRunView,
   type TaskRunView,
@@ -88,6 +88,7 @@ export type {
   FlowRunSkillStepView,
   FlowRunStepView,
   FlowRunView,
+  FlowStepOf,
   OutputRefresher,
   TaskRunStepView,
   TaskRunView,
@@ -117,15 +118,6 @@ export interface FlowRunStepRead {
 export interface RunStepInput {
   runId: string;
   seq: number;
-}
-
-export interface FlowStepOf {
-  flow: string;
-  level: FlowLevel;
-  run: string;
-  step: number;
-  steps: number;
-  skill: string;
 }
 
 export interface ExpandInput {
@@ -364,18 +356,7 @@ export class FlowService implements OnApplicationBootstrap {
     seq: number,
   ): Promise<FlowStepOf | null> {
     const run = await this.runs.bySessionId(sessionId);
-    const index = run?.path().indexAt(seq) ?? null;
-    const step = run?.path().snapshotStep(seq) ?? null;
-    return run === null || index === null || step === null
-      ? null
-      : {
-          flow: run.snapshot.name,
-          level: run.ref.level,
-          run: run.id,
-          step: index,
-          steps: run.snapshot.steps.length,
-          skill: step.kind === "skill" ? step.skill : `./${step.script.path}`,
-        };
+    return run === null ? null : this.views.stepOf(run, seq);
   }
 
   public async next({

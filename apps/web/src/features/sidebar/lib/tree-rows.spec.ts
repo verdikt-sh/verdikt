@@ -877,3 +877,25 @@ describe("targetOf", () => {
     expect(targetOf(TASKS, "new-session:p")).toBeNull();
   });
 });
+
+describe("a task whose flow waits on a suspended step", () => {
+  it("counts its suspended steps on its row, and nothing for a task with none", () => {
+    const suspended = run({
+      status: "suspended",
+      steps: run().steps.map((step, index) =>
+        index === 1 ? { ...step, status: "suspended" } : step,
+      ),
+    });
+    const [, waiting] = toTreeRows([task("f", { sessions: [] })], {
+      expanded: new Set(),
+      runs: [suspended],
+    });
+    const [, quiet] = toTreeRows([task("f", { sessions: [] })], {
+      expanded: new Set(),
+      runs: [run()],
+    });
+
+    expect(waiting).toMatchObject({ stepsWaiting: 1 });
+    expect(quiet).toMatchObject({ stepsWaiting: 0 });
+  });
+});

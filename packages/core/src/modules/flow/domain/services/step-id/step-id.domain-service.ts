@@ -16,6 +16,8 @@ export interface StepIdClash {
 
 const FIRST_SUFFIX = 2;
 
+const ASK_STEP_ID = "ask";
+
 @Injectable()
 export class StepIdDomainService {
   public sourceOf(step: Step): StepIdSource {
@@ -24,6 +26,9 @@ export class StepIdDomainService {
     }
     if (step.kind === "unknown") {
       return { id: null, skill: step.type };
+    }
+    if (step.kind === "ask") {
+      return { id: step.id, skill: ASK_STEP_ID };
     }
     const name = posix.basename(step.path);
     const dot = name.lastIndexOf(".");

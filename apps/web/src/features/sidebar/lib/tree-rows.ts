@@ -42,6 +42,7 @@ export type TreeRow =
       task: Task;
       expanded: boolean;
       worktreeFailed: boolean;
+      stepsWaiting: number;
       off: boolean;
       setSize: number;
       posInSet: number;
@@ -143,6 +144,12 @@ export function isArrowKey(key: string): key is ArrowKey {
   return ARROW_KEYS.has(key);
 }
 
+function stepsWaiting(runs: readonly TaskRun[]): number {
+  return runs
+    .flatMap((run) => run.steps)
+    .filter((step) => step.status === "suspended").length;
+}
+
 function worktreeFailed(task: Task): boolean {
   return task.worktree.status === "failed";
 }
@@ -219,6 +226,7 @@ function taskRows(
     key: taskRowKey(task.id),
     task,
     worktreeFailed: worktreeFailed(task),
+    stepsWaiting: stepsWaiting(runs.runs),
     off,
     ...position,
   };

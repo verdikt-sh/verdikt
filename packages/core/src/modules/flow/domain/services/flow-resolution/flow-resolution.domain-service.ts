@@ -14,14 +14,25 @@ import type {
   FlowProblem,
   ScriptPresence,
   ScriptStep,
+  SnapshotStep,
   Step,
   StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { OUTCOME_OUTPUT } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 
 const SPACES = /\s+/gu;
+
+const ASK_LABEL = "ask";
+
+function argsOf(step: Step): string | null {
+  if (step.kind === "skill") {
+    return step.args;
+  }
+  return step.kind === "ask" ? step.question : null;
+}
 
 function rankOf({ file }: FlowFile): number {
   const extension = new FlowFileNameVO({ file }).extension();
@@ -73,6 +84,9 @@ export function stepLabelOf(step: Step): string {
   if (step.kind === "skill") {
     return step.skill;
   }
+  if (step.kind === "ask") {
+    return ASK_LABEL;
+  }
   return step.kind === "script" ? `./${step.path}` : step.type;
 }
 
@@ -117,6 +131,13 @@ export class FlowResolutionDomainService {
     private readonly references: FlowReferenceDomainService,
     private readonly routes: FlowRouteDomainService,
   ) {}
+
+  public snapshotLabelOf(step: SnapshotStep): string {
+    if (step.kind === "skill") {
+      return step.skill;
+    }
+    return step.kind === "script" ? `./${step.script.path}` : ASK_LABEL;
+  }
 
   public offered(byPlace: readonly (readonly Flow[])[]): Flow[] {
     const byName = new Map<string, Flow>();
@@ -178,7 +199,7 @@ export class FlowResolutionDomainService {
     if (step.kind === "unknown") {
       return `Step ${index + 1} has an unknown type, "${step.type}".`;
     }
-    if (step.kind === "script" || skills.has(step.skill)) {
+    if (step.kind !== "skill" || skills.has(step.skill)) {
       return null;
     }
     return level === "organisation"
@@ -260,9 +281,15 @@ export class FlowResolutionDomainService {
       inputs: definition.inputs,
       steps: definition.steps.map((step, index) => ({
         id: ids[index] ?? "",
-        args: step.kind === "skill" ? step.args : null,
-        foreach: step.kind === "unknown" ? null : step.foreach,
-        outputs: step.kind === "unknown" ? null : step.outputs,
+        args: argsOf(step),
+        foreach:
+          step.kind === "skill" || step.kind === "script" ? step.foreach : null,
+        outputs:
+          step.kind === "skill" || step.kind === "script" ? step.outputs : null,
+        answers:
+          step.kind === "ask"
+            ? [...step.fields.map(({ name }) => name), OUTCOME_OUTPUT]
+            : null,
       })),
     });
     if (wrong !== null) {
@@ -273,9 +300,9 @@ export class FlowResolutionDomainService {
       place: step.kind === "unknown" ? null : step.place,
       route: step.kind === "unknown" ? null : step.route,
       outputs:
-        step.kind === "unknown"
-          ? []
-          : (step.outputs ?? []).map(({ key }) => key),
+        step.kind === "skill" || step.kind === "script"
+          ? (step.outputs ?? []).map(({ key }) => key)
+          : [],
     }));
     const unrouted = this.routes.problem(routed);
     if (unrouted !== null) {
@@ -322,9 +349,11 @@ export class FlowResolutionDomainService {
     const runBefore = [...before].find(
       (earlier) => steps[earlier]?.kind !== "skill",
     );
-    return runBefore === undefined
-      ? null
-      : `${at}, but step ${String(runBefore + 1)}, a run: step, may run right before it and has no conversation.`;
+    if (runBefore === undefined) {
+      return null;
+    }
+    const kind = steps[runBefore]?.kind === "ask" ? "an ask:" : "a run:";
+    return `${at}, but step ${String(runBefore + 1)}, ${kind} step, may run right before it and has no conversation.`;
   }
 
   private scriptProblem(

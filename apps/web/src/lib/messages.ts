@@ -5,6 +5,10 @@ import {
   type FlowFormCode,
 } from "~/lib/flow-form-messages";
 import {
+  FLOW_STEP_MESSAGES,
+  type FlowStepCode,
+} from "~/lib/flow-step-messages";
+import {
   type Message,
   PAGE_MESSAGES,
   type PageCode,
@@ -84,63 +88,6 @@ const FLOW_MESSAGES = {
   },
   "FLOW_START.QUESTION": {
     text: "Each script runs as you, with the network.",
-  },
-} as const;
-
-type FlowStepCode =
-  | "FLOW_STEP.CODE"
-  | "FLOW_STEP.NOT_STARTED"
-  | "FLOW_STEP.SIGNAL"
-  | "FLOW_STEP.TIMEOUT"
-  | "FLOW_STEP.CHANGED"
-  | "FLOW_STEP.UNTRUSTED"
-  | "FLOW_STEP.WORKTREE_FAILED"
-  | "FLOW_STEP.COMMAND_NOT_FOUND"
-  | "FLOW_STEP.INTERRUPTED"
-  | "FLOW_STEP.STOPPED"
-  | "FLOW_STEP.READ_ONLY"
-  | "FLOW_STEP.NOT_LOADED"
-  | "FLOW_STEP.RUNS_NOT_LOADED"
-  | "FLOW_STEP.LIMIT_ONCE"
-  | "FLOW_STEP.LIMIT"
-  | "FLOW_STEP.NO_ANSWER"
-  | "FLOW_STEP.UNLISTED_ANSWER";
-
-const FLOW_STEP_MESSAGES = {
-  "FLOW_STEP.CODE": { text: "Exited with code {code}" },
-  "FLOW_STEP.NOT_STARTED": { text: "The script could not start." },
-  "FLOW_STEP.SIGNAL": { text: "Stopped by {signal}" },
-  "FLOW_STEP.TIMEOUT": { text: "Stopped when it reached its time limit." },
-  "FLOW_STEP.CHANGED": {
-    text: "{path} changed after the run started; it did not run.",
-  },
-  "FLOW_STEP.UNTRUSTED": {
-    text: "{path} is not trusted in this repo; it did not run.",
-  },
-  "FLOW_STEP.WORKTREE_FAILED": {
-    text: "The worktree of this task could not be created; the script did not run.",
-  },
-  "FLOW_STEP.COMMAND_NOT_FOUND": { text: "`{command}` not found" },
-  "FLOW_STEP.INTERRUPTED": {
-    text: "Verdikt stopped while this step ran.",
-  },
-  "FLOW_STEP.STOPPED": { text: "Stopped when the task turned off." },
-  "FLOW_STEP.READ_ONLY": {
-    text: "Read-only log. This step runs a command; there is nothing to answer.",
-  },
-  "FLOW_STEP.NOT_LOADED": { text: "This step could not be loaded." },
-  "FLOW_STEP.RUNS_NOT_LOADED": {
-    text: "The other runs of this step could not be loaded.",
-  },
-  "FLOW_STEP.LIMIT_ONCE": {
-    text: "Went back to {target} 1 time, as many as its max: allows",
-  },
-  "FLOW_STEP.LIMIT": {
-    text: "Went back to {target} {max} times, as many as its max: allows",
-  },
-  "FLOW_STEP.NO_ANSWER": { text: "Step {step} gave no answer" },
-  "FLOW_STEP.UNLISTED_ANSWER": {
-    text: 'Step {step} answered "{answer}", which its next: does not list',
   },
 } as const;
 

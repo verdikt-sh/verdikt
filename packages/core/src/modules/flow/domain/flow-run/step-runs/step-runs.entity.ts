@@ -1,8 +1,10 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import { ArgumentOutOfRangeException } from "@repo/core/libs/exceptions/exception";
 import type {
+  MarkInput,
   OutputsByStep,
   StepStartInput,
+  TakenBackStep,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import {
   type StepOutputs,
@@ -10,9 +12,11 @@ import {
 } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
   FlowSnapshot,
+  RunStatus,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 
 export interface StepRunsProps {
   snapshot: FlowSnapshot;
@@ -30,6 +34,8 @@ export interface NextItemInput {
 }
 
 const references = new FlowReferenceDomainService();
+
+const suspension = new StepSuspensionDomainService();
 
 export class StepRunsEntity extends Entity<StepRunsProps> {
   public sessionIds(): string[] {
@@ -91,6 +97,35 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     return step.parentSeq === null ? null : this.stepAt(step.parentSeq);
   }
 
+  public marks({ step, status, at }: MarkInput): void {
+    step.becomes(status, at);
+    const parent = this.parentOf(step);
+    if (parent?.endedAt === null) {
+      parent.becomes(status, at);
+    }
+  }
+
+  public takenBack(
+    current: StepRunEntity,
+    before: StepRunEntity,
+  ): TakenBackStep[] {
+    const parent = current.item?.index === 0 ? this.parentOf(current) : null;
+    return (parent === null ? [current] : [parent, current]).map((step) => ({
+      seq: step.seq,
+      events: [
+        { type: "step-start", seq: step.seq },
+        ...(step === current
+          ? [{ type: "step-result" as const, seq: before.seq }]
+          : []),
+      ],
+    }));
+  }
+
+  public lastIn(seq: number, status: RunStatus): StepRunEntity | null {
+    const current = this.props.steps.at(-1) ?? null;
+    return current?.seq === seq && current.isIn(status) ? current : null;
+  }
+
   public isLastOfPlay(step: StepRunEntity): boolean {
     const parent = this.parentOf(step);
     if (parent === null || step.item === null) {
@@ -129,7 +164,8 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
       );
     }
     const { id: stepId, foreach, kind } = snapshotStep;
-    const opened = kind === "skill" ? sessionId : null;
+    const suspended = suspension.suspends(snapshotStep);
+    const opened = kind === "skill" && !suspended ? sessionId : null;
     const seq = (steps.at(-1)?.seq ?? -1) + 1;
     const round = steps.filter(
       (step) => step.parentSeq === null && step.stepId === stepId,
@@ -149,6 +185,7 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
       round,
       sessionId: items === null ? opened : null,
       items,
+      suspended,
       at,
     });
     return {

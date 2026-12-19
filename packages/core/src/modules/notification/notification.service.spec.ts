@@ -5,9 +5,11 @@ import { join } from "node:path";
 import { EventBus } from "@nestjs/cqrs";
 import type { CommentArrival } from "@repo/core/modules/comment/comment.service";
 import { CommentsPulledEvent } from "@repo/core/modules/comment/domain/comment-thread/comments-pulled.event";
+import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import type { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
 import { CommentNotificationService } from "@repo/core/modules/notification/services/comment-notification/comment-notification.service";
 import { SessionNotificationService } from "@repo/core/modules/notification/services/session-notification/session-notification.service";
+import { StepNotificationService } from "@repo/core/modules/notification/services/step-notification/step-notification.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
@@ -244,6 +246,54 @@ describe("the notifications", () => {
       await vi.waitFor(() => {
         expect(notifier.notified).toHaveLength(1);
       });
+    });
+  });
+
+  describe("a flow step", () => {
+    const RUN = "0190a3c2-7b1e-7c00-8000-0000000000e1";
+
+    function suspended(taskId: string): Promise<void> {
+      return bed.module.get(StepNotificationService).handle(
+        new FlowStepSuspendedEvent({
+          runId: RUN,
+          taskId,
+          seq: 2,
+          flow: "ship",
+          waitsFor: "answer",
+          text: "Open the PR as a draft?",
+        }),
+      );
+    }
+
+    it("says the step of a flow waits for the user, in its task, and opens that step", async () => {
+      await bed.createTask({ index: 1, title: "Ship the sync" });
+
+      await suspended(documentTaskId(1));
+
+      expect(notifier.notified).toEqual([
+        {
+          id: `needs-you:${RUN}:2`,
+          kind: "needs-you",
+          title: "/ship",
+          subtitle: "Has a question · in Ship the sync",
+          body: "Open the PR as a draft?",
+          target: {
+            kind: "step",
+            taskId: documentTaskId(1),
+            runId: RUN,
+            seq: 2,
+          },
+          sound: true,
+        },
+      ]);
+    });
+
+    it("says nothing when the user needs no one to tell them a step needs them", async () => {
+      await turnOff("notifyNeedsYou");
+
+      await suspended(documentTaskId(1));
+
+      expect(notifier.notified).toEqual([]);
     });
   });
 

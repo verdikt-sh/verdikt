@@ -1,4 +1,4 @@
-import type { FlowRunStep, StepScriptRun } from "@repo/sdk";
+import type { FlowRunStep, StepScriptRun, Suspension } from "@repo/sdk";
 import { useParams } from "@tanstack/react-router";
 
 import { useFlowRunStep } from "~/api/flow.queries";
@@ -19,6 +19,7 @@ import { WorkLine } from "~/features/task-work/components/work-switch";
 import { stepScriptEnding } from "~/features/task-work/lib/script-end";
 import { formatCount } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
+import { statusLook } from "~/lib/run-status";
 
 type ScriptStep = Extract<FlowRunStep, { kind: "script" }>;
 
@@ -63,7 +64,22 @@ export function StepWorkContainer() {
   );
   const run = read.step?.run;
   const step = run?.steps[run.stepIndex];
-  if (task === undefined || step?.kind !== "script") {
+  if (task === undefined || run === undefined || step === undefined) {
+    return <NotFound />;
+  }
+  if (run.suspension !== null || step.kind === "ask") {
+    return (
+      <SuspendedStepWork
+        taskId={task.id}
+        taskTitle={task.title}
+        runId={params.runId}
+        seq={seq}
+        step={step}
+        suspension={run.suspension}
+      />
+    );
+  }
+  if (step.kind !== "script") {
     return <NotFound />;
   }
   return (
@@ -90,7 +106,7 @@ function StepWork({
   seq: number;
   step: ScriptStep;
 }) {
-  const { script, failed } = useStepScriptRun(runId, seq);
+  const { script, loading, failed } = useStepScriptRun(runId, seq);
   return (
     <>
       <HeaderPortal slot="title">
@@ -118,7 +134,70 @@ function StepWork({
         offersNextStep={false}
       />
       <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
-        <StepScriptBody script={script} failed={failed} />
+        <StepScriptBody
+          script={script}
+          loading={loading}
+          failed={failed}
+          neverRan={step.status !== null && step.status !== "running"}
+        />
+      </section>
+    </>
+  );
+}
+
+function suspendedTitleOf(step: FlowRunStep): string {
+  return step.kind === "skill" ? `/${step.skill}` : step.id;
+}
+
+function suspendedMessageOf(suspension: Suspension | null): string {
+  if (suspension === null) {
+    return MESSAGES["FLOW_STEP.ASKED"].text;
+  }
+  return suspension.kind === "ask"
+    ? MESSAGES["FLOW_STEP.ASKS"].text
+    : MESSAGES["FLOW_STEP.AWAITS_APPROVAL"].text;
+}
+
+function SuspendedStepWork({
+  taskId,
+  taskTitle,
+  runId,
+  seq,
+  step,
+  suspension,
+}: {
+  taskId: string;
+  taskTitle: string;
+  runId: string;
+  seq: number;
+  step: FlowRunStep;
+  suspension: Suspension | null;
+}) {
+  return (
+    <>
+      <HeaderPortal slot="title">
+        <span className="flex min-w-0 items-center gap-2">
+          <WorkTitle taskId={taskId} title={taskTitle} />
+          <span
+            aria-hidden="true"
+            className="shrink-0 text-intro-muted text-muted-foreground/50"
+          >
+            /
+          </span>
+          <HeaderTitle>{suspendedTitleOf(step)}</HeaderTitle>
+          <StatusGlyph status={statusLook(step.status).glyph} />
+        </span>
+      </HeaderPortal>
+      <HeaderPortal slot="actions">
+        <TaskOpenIn taskId={taskId} />
+      </HeaderPortal>
+      <FlowStrip
+        taskId={taskId}
+        target={{ kind: "step", runId, seq }}
+        offersNextStep={false}
+      />
+      <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
+        <WorkLine>{suspendedMessageOf(suspension)}</WorkLine>
       </section>
     </>
   );
@@ -126,16 +205,23 @@ function StepWork({
 
 function StepScriptBody({
   script,
+  loading,
   failed,
+  neverRan,
 }: {
   script: StepScriptRun | null;
+  loading: boolean;
   failed: boolean;
+  neverRan: boolean;
 }) {
   if (script !== null) {
     return <StepScriptArea script={script} />;
   }
-  return failed ? (
-    <WorkLine>{MESSAGES["FLOW_STEP.NOT_LOADED"].text}</WorkLine>
+  if (failed) {
+    return <WorkLine>{MESSAGES["FLOW_STEP.NOT_LOADED"].text}</WorkLine>;
+  }
+  return !loading && neverRan ? (
+    <WorkLine>{MESSAGES["FLOW_STEP.NEVER_RAN"].text}</WorkLine>
   ) : (
     <LoadingIndicator />
   );

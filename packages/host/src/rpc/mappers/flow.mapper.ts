@@ -23,6 +23,16 @@ import type { ListTaskRunsResponseDto } from "@repo/core/modules/flow/queries/li
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import { toTaskOutput } from "@repo/host/rpc/mappers/flow-output.mapper";
 import {
+  toAnswerStepCommand,
+  toApproveStepCommand,
+  toAskSuspension,
+  toApprovalSuspension,
+  toFlowRunAskStep,
+  toFlowRunScriptStep,
+  toFlowRunSkillStep,
+  toRejectStepCommand,
+} from "@repo/host/rpc/mappers/flow-run-step.mapper";
+import {
   toGetStepsOfRunQuery,
   toStepsOfRun,
   toSessionTarget,
@@ -40,8 +50,6 @@ import type {
   FlowRun,
   FlowRunInput,
   FlowRunRead,
-  FlowRunScriptStep,
-  FlowRunSkillStep,
   FlowRunStepRead,
   FlowInput,
   FlowStep,
@@ -112,34 +120,6 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
   };
 }
 
-export function toFlowRunSkillStep(
-  step: Extract<FlowRunResponseDto["steps"][number], { kind: "skill" }>,
-): FlowRunSkillStep {
-  return {
-    kind: "skill",
-    skill: step.skill,
-    args: step.args,
-    prompt: step.prompt,
-    transition: step.transition,
-    status: step.status,
-    round: step.round,
-  };
-}
-
-export function toFlowRunScriptStep(
-  step: Extract<FlowRunResponseDto["steps"][number], { kind: "script" }>,
-): FlowRunScriptStep {
-  return {
-    kind: "script",
-    id: step.id,
-    path: step.path,
-    transition: step.transition,
-    outputs: step.outputs,
-    status: step.status,
-    round: step.round,
-  };
-}
-
 export function toAnswerStop(
   stop: Extract<NonNullable<FlowRunResponseDto["stop"]>, { kind: "answer" }>,
 ): AnswerStop {
@@ -160,7 +140,9 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
     steps: run.steps.map((step) =>
       step.kind === "script"
         ? toFlowRunScriptStep(step)
-        : toFlowRunSkillStep(step),
+        : step.kind === "ask"
+          ? toFlowRunAskStep(step)
+          : toFlowRunSkillStep(step),
     ),
     seq: run.seq,
     stepIndex: run.stepIndex,
@@ -172,6 +154,12 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
         : run.stop.kind === "answer"
           ? toAnswerStop(run.stop)
           : toLimitStop(run.stop),
+    suspension:
+      run.suspension === null
+        ? null
+        : run.suspension.kind === "ask"
+          ? toAskSuspension(run.suspension)
+          : toApprovalSuspension(run.suspension),
     done: run.done,
     upcoming: run.upcoming,
     next:
@@ -194,7 +182,9 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
     steps: run.steps.map((step) =>
       step.kind === "script"
         ? toFlowRunScriptStep(step)
-        : toFlowRunSkillStep(step),
+        : step.kind === "ask"
+          ? toFlowRunAskStep(step)
+          : toFlowRunSkillStep(step),
     ),
     seq: run.seq,
     stepIndex: run.stepIndex,
@@ -206,6 +196,12 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
         : run.stop.kind === "answer"
           ? toAnswerStop(run.stop)
           : toLimitStop(run.stop),
+    suspension:
+      run.suspension === null
+        ? null
+        : run.suspension.kind === "ask"
+          ? toAskSuspension(run.suspension)
+          : toApprovalSuspension(run.suspension),
     done: run.done,
     upcoming: run.upcoming,
     next:
@@ -486,4 +482,12 @@ export {
   toStepHandled,
 } from "@repo/host/rpc/mappers/flow-output.mapper";
 
-export { toGetStepsOfRunQuery, toStepsOfRun, toSessionTarget, toStepRunTarget };
+export {
+  toAnswerStepCommand,
+  toApproveStepCommand,
+  toGetStepsOfRunQuery,
+  toRejectStepCommand,
+  toStepsOfRun,
+  toSessionTarget,
+  toStepRunTarget,
+};

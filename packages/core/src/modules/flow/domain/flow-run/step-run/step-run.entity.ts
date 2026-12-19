@@ -49,13 +49,20 @@ export interface ItemRunInput {
 
 export class StepRunEntity extends Entity<StepRunProps> {
   public static start(
-    input: StartStepRunInput & { items: readonly ItemValue[] | null },
+    input: StartStepRunInput & {
+      items: readonly ItemValue[] | null;
+      suspended: boolean;
+    },
   ): StepRunEntity {
-    return StepRunEntity.started(input, {
+    const step = StepRunEntity.started(input, {
       parentSeq: null,
       items: input.items,
       item: null,
     });
+    if (input.suspended) {
+      step.props.status = "suspended";
+    }
+    return step;
   }
 
   private static started(
@@ -192,6 +199,11 @@ export class StepRunEntity extends Entity<StepRunProps> {
   public reruns(sessionId: string | null, at: Date): void {
     this.props.sessionId = sessionId;
     this.becomes("running", at);
+  }
+
+  public suspendsAgain(at: Date): void {
+    this.props.sessionId = null;
+    this.becomes("suspended", at);
   }
 
   public ends(status: RunStatus, at: Date): void {

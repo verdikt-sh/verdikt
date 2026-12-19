@@ -1,4 +1,5 @@
 import type {
+  AskStep,
   DefinedRoute,
   FlowDefinition,
   FlowFile,
@@ -31,6 +32,7 @@ function definition(...skills: string[]): FlowDefinition {
     requires: [],
     steps: skills.map((skill) => ({
       kind: "skill",
+      confirm: false,
       foreach: null,
       id: null,
       skill,
@@ -100,6 +102,7 @@ function runLine(line: number): ProblemPlace {
 function script(path: string, line: number): ScriptStep {
   return {
     kind: "script",
+    confirm: false,
     foreach: null,
     id: null,
     path,
@@ -220,6 +223,7 @@ function routed(
     steps: steps.map(
       ({ id, route = null, outputs = [], session = "new" }, index) => ({
         kind: "skill",
+        confirm: false,
         foreach: null,
         id,
         skill: "plan",
@@ -278,6 +282,7 @@ function skillAt(
 ): SkillStep {
   return {
     kind: "skill",
+    confirm: false,
     foreach: null,
     id: null,
     skill,
@@ -292,6 +297,25 @@ function skillAt(
   };
 }
 
+function asked({ line }: { line: number }): AskStep {
+  return {
+    kind: "ask",
+    id: "decide",
+    question: "Which scope?",
+    fields: [
+      {
+        name: "scope",
+        type: "choice",
+        label: null,
+        required: true,
+        options: ["api", "web"],
+      },
+    ],
+    place: runLine(line),
+    route: null,
+  };
+}
+
 function withScript(steps: Step[]): FlowProblem | null {
   const [flow] = projectWith({
     files: [file("ship", { ...definition(), steps })],
@@ -299,6 +323,13 @@ function withScript(steps: Step[]): FlowProblem | null {
     scripts: new Map([["scripts/check.sh", "file"]]),
   });
   return flow?.problem ?? null;
+}
+
+function readingAnswer(args: string): FlowProblem | null {
+  return withScript([
+    asked({ line: 2 }),
+    { ...skillAt("plan", { line: 3, session: "new" }), args },
+  ]);
 }
 
 describe("FlowResolutionDomainService", () => {
@@ -488,7 +519,7 @@ describe("FlowResolutionDomainService", () => {
         1,
       ),
       form: stepReason(
-        "Step 1 reads ${{ env.HOME }}, which is not ${{ inputs.<name> }}, ${{ steps.<id>.outputs.<key> }}, ${{ item }} nor ${{ loop.round }}.",
+        "Step 1 reads ${{ env.HOME }}, which is not ${{ inputs.<name> }}, ${{ steps.<id>.outputs.<key> }}, ${{ steps.<id>.answer.<field> }}, ${{ item }} nor ${{ loop.round }}.",
         0,
       ),
     });
@@ -841,6 +872,37 @@ describe("FlowResolutionDomainService", () => {
         ])?.reason,
       ).toBe(
         "Step 3 has session: reuse, but step 1, a run: step, may run right before it and has no conversation.",
+      );
+    });
+
+    it("refuses a step that reuses right after an ask: step, which has no conversation", () => {
+      expect(
+        withScript([
+          skillAt("plan", { line: 2, session: "new" }),
+          asked({ line: 3 }),
+          skillAt("review", { line: 4, session: "reuse" }),
+        ])?.reason,
+      ).toBe(
+        "Step 3 has session: reuse, but step 2, an ask: step, may run right before it and has no conversation.",
+      );
+    });
+  });
+
+  describe("the answer of an ask: step", () => {
+    it("launches a flow whose later step reads a field of the answer, or the button chosen", () => {
+      expect(
+        readingAnswer(
+          "${{ steps.decide.answer.scope }} ${{ steps.decide.answer.outcome }}",
+        ),
+      ).toBeNull();
+    });
+
+    it("refuses a field the question does not ask, and its answer read as outputs", () => {
+      expect(readingAnswer("${{ steps.decide.answer.size }}")?.reason).toBe(
+        'Step 2 reads ${{ steps.decide.answer.size }}, but the answer of step "decide" has no field "size".',
+      );
+      expect(readingAnswer("${{ steps.decide.outputs.scope }}")?.reason).toBe(
+        'Step 2 reads ${{ steps.decide.outputs.scope }}, but step "decide" is an ask: step: read its answer as ${{ steps.decide.answer.<field> }}.',
       );
     });
   });

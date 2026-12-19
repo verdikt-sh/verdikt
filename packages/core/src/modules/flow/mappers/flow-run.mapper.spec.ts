@@ -137,6 +137,28 @@ const SAVED_BEFORE_REFRESH = JSON.stringify({
   },
 });
 
+const SAVED_BEFORE_CONFIRM = JSON.stringify({
+  v: 11,
+  value: {
+    name: "ship",
+    argument: "add a button",
+    inputs: [],
+    steps: [
+      {
+        ...stepV1("implement"),
+        args: null,
+        kind: "skill",
+        id: "build",
+        session: "new",
+        foreach: null,
+        route: null,
+        outputs: null,
+      },
+    ],
+    launch: null,
+  },
+});
+
 const SAVED_BEFORE_IDS = JSON.stringify({
   v: 2,
   value: {
@@ -245,6 +267,7 @@ describe("FlowRunMapper", () => {
         ...stepV1("implement"),
         args: null,
         kind: "skill",
+        confirm: false,
         foreach: null,
         id: "build",
         outputs: null,
@@ -353,6 +376,7 @@ describe("FlowRunMapper", () => {
           ...(skill === undefined ? [] : [skill]),
           {
             kind: "script",
+            confirm: false,
             foreach: null,
             id: "check",
             script: {
@@ -412,10 +436,11 @@ describe("FlowRunMapper", () => {
       source: { kind: "working-tree" },
       snapshot: {
         ...snapshot,
-        steps: snapshot.steps.map((step) => ({
-          ...step,
-          foreach: '[{"label":"react","version":"19"}, "zod"]',
-        })),
+        steps: snapshot.steps.map((step) =>
+          step.kind === "ask"
+            ? step
+            : { ...step, foreach: '[{"label":"react","version":"19"}, "zod"]' },
+        ),
       },
       at: AT,
     });
@@ -455,19 +480,23 @@ describe("FlowRunMapper", () => {
       source: { kind: "working-tree" },
       snapshot: {
         ...snapshot,
-        steps: snapshot.steps.map((step) => ({
-          ...step,
-          outputs: [
-            {
-              key: "pr_url",
-              type: "url" as const,
-              required: true,
-              secret: false,
-              refresh: PR_STATUS,
-              show: false,
-            },
-          ],
-        })),
+        steps: snapshot.steps.map((step) =>
+          step.kind === "ask"
+            ? step
+            : {
+                ...step,
+                outputs: [
+                  {
+                    key: "pr_url",
+                    type: "url" as const,
+                    required: true,
+                    secret: false,
+                    refresh: PR_STATUS,
+                    show: false,
+                  },
+                ],
+              },
+        ),
       },
       at: AT,
     });
@@ -486,6 +515,51 @@ describe("FlowRunMapper", () => {
         },
       ],
     ]);
+    expect(again.snapshot).toEqual(run.snapshot);
+  });
+
+  it("reads a step saved before steps could wait for approval as one that runs at once, and keeps a question and an approval through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_CONFIRM));
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "working-tree" },
+      snapshot: {
+        ...snapshot,
+        steps: [
+          ...snapshot.steps.map((step) =>
+            step.kind === "ask" ? step : { ...step, confirm: true },
+          ),
+          {
+            kind: "ask",
+            id: "decide",
+            question: "Which scope?",
+            fields: [
+              {
+                name: "scope",
+                type: "choice",
+                label: "Scope",
+                required: true,
+                options: ["api", "web"],
+              },
+            ],
+            transition: "goes-on",
+            foreach: null,
+            outputs: null,
+            route: null,
+          },
+        ],
+      },
+      at: AT,
+    });
+
+    const again = mapper.toDomain(mapper.toPersistence(run));
+
+    expect(
+      snapshot.steps.map((step) => step.kind !== "ask" && step.confirm),
+    ).toEqual([false]);
     expect(again.snapshot).toEqual(run.snapshot);
   });
 
