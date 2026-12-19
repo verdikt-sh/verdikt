@@ -74,7 +74,9 @@ import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-scr
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import { FlowStepHandoverService } from "@repo/core/modules/flow/services/flow-step-handover/flow-step-handover.service";
 import { FlowStepOutputService } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
+import { FlowStepTestService } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 import { FlowSuggestService } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
 import { StepAdvanceService } from "@repo/core/modules/flow/services/step-advance/step-advance.service";
 import { StepWorkService } from "@repo/core/modules/flow/services/step-work/step-work.service";
@@ -141,6 +143,8 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     FlowNewService,
     FlowNewPlaceService,
     FlowChangesService,
+    FlowStepTestService,
+    FlowStepHandoverService,
     FlowDetailService,
     StepAdvanceService,
     StepWorkService,

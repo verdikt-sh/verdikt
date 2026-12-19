@@ -6,12 +6,17 @@ import {
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
-import { OVER_RUN_STATUSES } from "@repo/core/modules/flow/domain/flow/flow.types";
+import {
+  type FlowRef,
+  OVER_RUN_STATUSES,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import {
   FlowRunMapper,
   type StoredFlowRun,
 } from "@repo/core/modules/flow/mappers/flow-run.mapper";
+
+const LATEST_SCAN = 50;
 
 @Injectable()
 export class FlowRunRepository implements FlowRunRepositoryPort {
@@ -59,6 +64,24 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
       .orderBy("id")
       .execute();
     return this.withSteps(runs);
+  }
+
+  public async latestOf(ref: FlowRef): Promise<FlowRunAggregate | null> {
+    const runs = await this.db
+      .selectFrom("flow_run")
+      .selectAll()
+      .where("flow_name", "=", ref.name)
+      .orderBy("started_at", "desc")
+      .orderBy("id", "desc")
+      .limit(LATEST_SCAN)
+      .execute();
+    const found = (await this.withSteps(runs)).find(
+      (run) =>
+        run.ref.level === ref.level &&
+        run.ref.repoPath === ref.repoPath &&
+        run.ref.name === ref.name,
+    );
+    return found ?? null;
   }
 
   public async getById(id: AggregateID): Promise<FlowRunAggregate | null> {

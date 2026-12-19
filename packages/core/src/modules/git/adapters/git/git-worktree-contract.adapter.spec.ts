@@ -226,6 +226,23 @@ describe.each([
     expect(entries?.[1]?.locked).toBe("mine");
   });
 
+  it("adds a detached worktree at a commit, with no branch, and removes it forced", async () => {
+    await begin();
+    const path = world.place("throwaway");
+
+    await expect(
+      world.port.addDetachedWorktree({ ...repository, path, commit: "HEAD" }),
+    ).resolves.toBe(true);
+    const entries = await world.port.worktrees(repository);
+    expect(entries?.[1]).toMatchObject({ path, branch: null, locked: null });
+
+    await expect(
+      world.port.removeWorktree({ ...repository, path, force: true }),
+    ).resolves.toBe("removed");
+    const left = await world.port.worktrees(repository);
+    expect(left?.map((entry) => entry.path)).toEqual([repository.root]);
+  });
+
   it("removes a clean unlocked worktree, and forgets it", async () => {
     await begin();
     const path = await added("clean");

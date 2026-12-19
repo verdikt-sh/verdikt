@@ -44,15 +44,17 @@ function comparisonOf(
 }
 
 export function ComparisonGraph({
+  flowId,
   changes,
   side,
 }: {
+  flowId: string;
   changes: FlowChanges;
   side: ComparedSide;
 }) {
   const comparison = comparisonOf(changes, side);
   if (comparison !== null) {
-    return <FlowChangeGraph comparison={comparison} />;
+    return <FlowChangeGraph flowId={flowId} comparison={comparison} />;
   }
   const noBaseRef = side === "base" && changes.baseRef === null;
   return (

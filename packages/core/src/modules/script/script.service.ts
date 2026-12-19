@@ -51,6 +51,12 @@ import {
   type WatchStepScriptInput,
 } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import {
+  StepTestService,
+  type StepTestTarget,
+  type StepTestView,
+  type WatchStepTestOptions,
+} from "@repo/core/modules/script/services/step-test/step-test.service";
+import {
   type TeardownEnd,
   TeardownWaitService,
 } from "@repo/core/modules/script/services/teardown-wait/teardown-wait.service";
@@ -126,6 +132,7 @@ export class ScriptService implements IEventHandler<
     private readonly teardowns: TeardownWaitService,
     private readonly running: ScriptRunningService,
     private readonly steps: StepScriptViewService,
+    private readonly tests: StepTestService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "script" });
@@ -285,6 +292,13 @@ export class ScriptService implements IEventHandler<
     input: WatchStepScriptInput,
   ): AsyncGenerator<StepScriptRunResponseDto> {
     return this.steps.watchStep(input);
+  }
+
+  public watchStepTest(
+    target: StepTestTarget,
+    options: WatchStepTestOptions = {},
+  ): AsyncGenerator<StepTestView> {
+    return this.tests.watch(target, options);
   }
 
   private async decide({

@@ -239,6 +239,25 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ]);
     });
 
+    it("finds the latest run of a flow by its level, its repository and its name, and none for another", async () => {
+      const elsewhere = FlowRunAggregate.start({
+        id: idOf(9),
+        taskId: "task-9",
+        sessionId: idOf(109),
+        ref: { level: "project", repoPath: "/code/other", name: "ship" },
+        source: null,
+        snapshot: run(9).snapshot,
+        at: new Date("2026-12-04T10:00:00.000Z"),
+      });
+      await runs.save([run(1), run(2, LATER), elsewhere]);
+
+      const ref = run(1).ref;
+      await expect(runs.latestOf(ref)).resolves.toMatchObject({ id: idOf(2) });
+      await expect(
+        runs.latestOf({ ...ref, name: "review" }),
+      ).resolves.toBeNull();
+    });
+
     it("reads back the rows the mapper writes", async () => {
       const saved = run(3);
       await runs.save(saved);

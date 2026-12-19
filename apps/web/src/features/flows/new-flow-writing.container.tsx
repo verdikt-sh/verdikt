@@ -222,10 +222,14 @@ function NewFlowView({ flowId, newFlow }: Writing) {
         shown={shown}
         newFlow={newFlow}
       />
-      <NewFlowGraph steps={shown?.steps ?? []} writing={writing} />
+      <NewFlowGraph
+        flowId={flowId}
+        steps={shown?.steps ?? []}
+        writing={writing}
+      />
       <p className="text-note-muted">
         The graph follows the file: it redraws each time the file is saved.
-        Click a step to read its definition. Nothing runs.
+        Click a step to read its definition. Nothing runs until you test a step.
       </p>
       {!writing && flow !== null && flow.problemDetail !== null && (
         <FlowProblem problem={flow.problemDetail} />

@@ -2,6 +2,7 @@ import type {
   MemberDocumentPathInput,
   RefreshOutputInput,
   ScriptName,
+  StepTestTarget,
   SuggestInput,
   WorktreePresence,
 } from "@repo/sdk";
@@ -350,6 +351,13 @@ export function flowGroupsQuery() {
 
 export function flowQuery(id: string) {
   return orpc.flow.get.queryOptions({ input: { id }, staleTime: Infinity });
+}
+
+export function stepTestQuery(target: StepTestTarget) {
+  return orpc.script.stepTest.queryOptions({
+    input: target,
+    staleTime: Infinity,
+  });
 }
 
 export function flowChangesQuery(id: string) {

@@ -580,7 +580,7 @@ it("names a script step by its script, as a script, with no model", async () => 
 
   const steps = await screen.findByRole("list", { name: "Steps" });
   expect(within(steps).getAllByRole("listitem").at(-1)).toHaveTextContent(
-    /^2\.\/scripts\/test\.shScript$/u,
+    /^2\.\/scripts\/test\.shScriptTest$/u,
   );
 });
 

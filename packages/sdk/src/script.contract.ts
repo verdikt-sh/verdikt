@@ -320,6 +320,63 @@ export const outputRefreshedSchema = z.strictObject({
   answer: outputRefreshAnswerSchema.nullable(),
 });
 
+export const stepTestTargetSchema = z.object({
+  flowId: z.string().min(1),
+  stepId: z.string().min(1),
+});
+
+export const testStepInputSchema = stepTestTargetSchema.extend({
+  inputs: z.record(z.string(), z.string()).nullable(),
+});
+
+export const stepTestFailureSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("untrusted") }),
+  z.strictObject({ kind: z.literal("changed") }),
+  z.strictObject({
+    kind: z.literal("secrets"),
+    missing: z.array(z.string()),
+    unreadable: z.boolean(),
+  }),
+  z.strictObject({ kind: z.literal("worktree") }),
+  z.strictObject({ kind: z.literal("timeout") }),
+]);
+
+export const stepTestFromSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("run"), at: z.string() }),
+  z.strictObject({ kind: z.literal("example") }),
+]);
+
+export const stepTestInputValueSchema = z.strictObject({
+  name: z.string(),
+  value: z.string(),
+  secret: z.boolean(),
+});
+
+export const stepTestSchema = z.strictObject({
+  flowId: z.string(),
+  stepId: z.string(),
+  script: z.string(),
+  status: z.enum(["running", "passed", "failed"]),
+  failure: stepTestFailureSchema.nullable(),
+  inputs: z.array(stepTestInputValueSchema),
+  argument: z.string(),
+  from: stepTestFromSchema,
+  secrets: z.array(z.string()),
+  startedAt: z.string(),
+  durationMs: z.number().int().nonnegative().nullable(),
+  exitCode: z.number().int().nullable(),
+  signal: z.string().nullable(),
+  log: z.strictObject({
+    lines: z.array(scriptLogLineSchema),
+    dropped: z.number().int(),
+  }),
+  outputs: z.array(z.strictObject({ key: z.string(), value: z.string() })),
+});
+
+export const stepTestReadSchema = z.strictObject({
+  test: stepTestSchema.nullable(),
+});
+
 export const scriptContract = {
   get: oc.input(scriptInputSchema).output(scriptRunSchema),
   watchRun: oc
@@ -335,6 +392,11 @@ export const scriptContract = {
   watchStep: oc
     .input(watchStepScriptInputSchema)
     .output(eventIterator(stepScriptRunSchema)),
+  testStep: oc.input(testStepInputSchema).output(stepTestSchema),
+  stepTest: oc.input(stepTestTargetSchema).output(stepTestReadSchema),
+  watchStepTest: oc
+    .input(stepTestTargetSchema)
+    .output(eventIterator(stepTestSchema)),
   refreshOutput: oc
     .input(refreshOutputInputSchema)
     .output(outputRefreshedSchema),
@@ -381,3 +443,10 @@ export type OutputTone = z.infer<typeof outputToneSchema>;
 export type OutputState = z.infer<typeof outputStateSchema>;
 export type OutputRefreshAnswer = z.infer<typeof outputRefreshAnswerSchema>;
 export type OutputRefreshed = z.infer<typeof outputRefreshedSchema>;
+export type StepTestTarget = z.infer<typeof stepTestTargetSchema>;
+export type TestStepInput = z.infer<typeof testStepInputSchema>;
+export type StepTestFailure = z.infer<typeof stepTestFailureSchema>;
+export type StepTestFrom = z.infer<typeof stepTestFromSchema>;
+export type StepTestInputValue = z.infer<typeof stepTestInputValueSchema>;
+export type StepTest = z.infer<typeof stepTestSchema>;
+export type StepTestRead = z.infer<typeof stepTestReadSchema>;

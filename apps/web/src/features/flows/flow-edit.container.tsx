@@ -150,7 +150,7 @@ function ComparedChanges({
         side={side}
         onSide={setChosen}
       />
-      <ComparisonGraph changes={changes} side={side} />
+      <ComparisonGraph flowId={flow.id} changes={changes} side={side} />
     </div>
   );
 }

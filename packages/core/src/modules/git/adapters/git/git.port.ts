@@ -31,6 +31,11 @@ export interface AddWorktreeInput extends GitRepositoryInput {
   force: boolean;
 }
 
+export interface AddDetachedWorktreeInput extends GitRepositoryInput {
+  path: string;
+  commit: string;
+}
+
 export interface UncommittedFile {
   path: string;
   status: "modified" | "untracked" | "added" | "deleted";
@@ -128,6 +133,7 @@ export interface GitPort {
   defaultBase(input: GitRepositoryInput): Promise<string | null>;
   branches(input: GitRepositoryInput): Promise<string[]>;
   addWorktree(input: AddWorktreeInput): Promise<GitFailure | null>;
+  addDetachedWorktree(input: AddDetachedWorktreeInput): Promise<boolean>;
   worktrees(input: GitRepositoryInput): Promise<GitWorktreeEntry[] | null>;
   lockWorktree(input: GitLockInput): Promise<boolean>;
   unlockWorktree(input: GitWorktreePathInput): Promise<boolean>;

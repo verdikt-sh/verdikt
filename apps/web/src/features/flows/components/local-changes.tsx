@@ -107,7 +107,9 @@ function ChangesGraph({ flow }: { flow: FlowDetail }) {
   return (
     <div className="px-4 pb-3">
       <FlowChangesState flowId={flow.id}>
-        {(changes) => <ComparisonGraph changes={changes} side="base" />}
+        {(changes) => (
+          <ComparisonGraph flowId={flow.id} changes={changes} side="base" />
+        )}
       </FlowChangesState>
     </div>
   );

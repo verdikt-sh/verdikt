@@ -14,7 +14,7 @@ export interface FakeGitRepositoryInput {
 
 export interface FakeWorktree {
   path: string;
-  branch: string;
+  branch: string | null;
   lockReason: string | null;
 }
 

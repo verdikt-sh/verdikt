@@ -25,7 +25,8 @@ export type LoadOwnerKind =
   | "flow-step"
   | "flow-suggest"
   | "flow-refresh"
-  | "flow-notify";
+  | "flow-notify"
+  | "flow-step-test";
 
 export interface LoadOwnedProcesses {
   owner: { kind: LoadOwnerKind; id: string };
@@ -94,6 +95,7 @@ const OWNER_RULE: Record<LoadOwnerKind, OwnerRule> = {
   "flow-suggest": "app",
   "flow-refresh": "by-cwd",
   "flow-notify": "by-cwd",
+  "flow-step-test": "app",
 };
 
 const RULE_ORDER: Record<OwnerRule, number> = {
