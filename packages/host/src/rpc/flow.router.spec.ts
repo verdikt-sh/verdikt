@@ -131,7 +131,7 @@ describe("the flow routes", () => {
           stepCount: 2,
           launchable: true,
           problem: null,
-          draft: false,
+          local: null,
         },
         {
           id: "personal::solo",
@@ -143,7 +143,7 @@ describe("the flow routes", () => {
           stepCount: 1,
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
-          draft: false,
+          local: null,
         },
       ],
     });
@@ -172,6 +172,7 @@ describe("the flow routes", () => {
       runId: expect.any(String),
       status: "running",
       flowName: "ship",
+      source: { kind: "working-tree" },
       steps: [
         {
           kind: "skill",
@@ -639,7 +640,7 @@ describe("the flow routes", () => {
       client.flow.get({ id: `project:${ROOT}:ship` }),
     ).resolves.toEqual(
       expect.objectContaining({
-        draft: false,
+        local: null,
         launchable: true,
         source: {
           kind: "base",

@@ -8,6 +8,7 @@ import { PreferenceService } from "@repo/core/modules/preference/preference.serv
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { AddSessionCommandHandler } from "@repo/core/modules/task/commands/add-session/add-session.command-handler";
+import { ChangeFlowCommandHandler } from "@repo/core/modules/task/commands/change-flow/change-flow.command-handler";
 import { CreateTaskCommandHandler } from "@repo/core/modules/task/commands/create-task/create-task.command-handler";
 import { MoveTaskCommandHandler } from "@repo/core/modules/task/commands/move-task/move-task.command-handler";
 import { PinTaskCommandHandler } from "@repo/core/modules/task/commands/pin-task/pin-task.command-handler";
@@ -102,6 +103,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     ListArchivedQueryHandler,
     MoveTaskCommandHandler,
     CreateTaskCommandHandler,
+    ChangeFlowCommandHandler,
     AddSessionCommandHandler,
     RenameTaskCommandHandler,
     TurnTaskCommandHandler,

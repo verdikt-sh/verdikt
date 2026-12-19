@@ -1,0 +1,158 @@
+import type { FlowDetail, LocalChanges, LocalFile } from "@repo/sdk";
+import { useState } from "react";
+
+import { useDiscardLocal } from "~/api/flow.mutations";
+import { PageSection } from "~/components/app-shell/page";
+import { ConfirmDialog } from "~/components/confirm-dialog";
+import { ScriptLines } from "~/components/script-lines";
+import { Button } from "~/components/ui/button";
+import { Card } from "~/components/ui/card";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "~/components/ui/segmented-control";
+import { FlowProblem } from "~/features/flows/components/flow-problem";
+import { hasLocalCopy } from "~/lib/flow-launch-from";
+import { stepCountOf } from "~/lib/flow-node";
+import { formatChange } from "~/lib/format";
+import { notifyFailure } from "~/lib/notify";
+
+const CHANGE_LABELS = {
+  changed: "changed",
+  new: "new",
+  deleted: "deleted",
+} as const satisfies Record<LocalFile["change"], string>;
+
+function countsOf(file: LocalFile): string {
+  if (file.change !== "changed" || file.diff === null) {
+    return CHANGE_LABELS[file.change];
+  }
+  const counts = [
+    file.diff.added > 0 ? formatChange(file.diff.added) : null,
+    file.diff.removed > 0 ? formatChange(-file.diff.removed) : null,
+  ].filter((count) => count !== null);
+  return counts.length > 0 ? counts.join(" ") : CHANGE_LABELS.changed;
+}
+
+function CheckResult({ changes }: { changes: LocalChanges }) {
+  return changes.problem === null ? (
+    <span className="text-note-muted">
+      Flow check passed · {stepCountOf(changes.stepCount)}
+    </span>
+  ) : (
+    <span className="text-note-muted text-destructive">Flow check failed</span>
+  );
+}
+
+function FileDiff({ file }: { file: LocalFile }) {
+  if (file.diff === null) {
+    return (
+      <p className="px-4 py-3 text-note-muted">
+        {file.change === "deleted"
+          ? `${file.path} is deleted in your working tree.`
+          : `${file.path} has no text to show.`}
+      </p>
+    );
+  }
+  return (
+    <div className="flex max-h-96 min-h-0 flex-col">
+      <ScriptLines label={file.path} content="" diff={file.diff} />
+    </div>
+  );
+}
+
+function DiscardButton({ flow }: { flow: FlowDetail }) {
+  const discard = useDiscardLocal();
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={discard.isPending}
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+        }}
+      >
+        Discard local changes
+      </Button>
+      {opener !== null && (
+        <ConfirmDialog
+          title={`Discard the local changes to ${flow.token}?`}
+          description="The flow file and its scripts go back to the base ref; new files are deleted. This can't be undone."
+          confirmLabel="Discard"
+          focus={{ opener, moveOn: () => undefined }}
+          onClose={() => {
+            setOpener(null);
+          }}
+          onConfirm={() => {
+            discard.mutate(
+              { id: flow.id },
+              {
+                onError: (error) => {
+                  notifyFailure(error, "FLOW.LOCAL_NOT_DISCARDED");
+                },
+              },
+            );
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
+  const changes = flow.localChanges;
+  const [chosen, setChosen] = useState<string | null>(null);
+  if (changes === null || changes.files.length === 0) {
+    return null;
+  }
+  const shown =
+    changes.files.find((file) => file.path === chosen) ?? changes.files[0];
+  const base = flow.source?.kind === "base" ? flow.source.ref : "the base ref";
+  return (
+    <PageSection
+      title="Local changes"
+      titleRole="heading"
+      description={`not pushed · differs from ${base}`}
+      action={<CheckResult changes={changes} />}
+    >
+      <Card edge="border" size="list">
+        <div className="flex flex-col gap-3 px-4 py-3">
+          <SegmentedControl
+            size="label"
+            aria-label="Files"
+            className="self-start"
+          >
+            {changes.files.map((file) => (
+              <SegmentedControlItem
+                key={file.path}
+                type="button"
+                size="label"
+                aria-current={file.path === shown?.path ? "page" : undefined}
+                onClick={() => {
+                  setChosen(file.path);
+                }}
+              >
+                <span className="font-mono">{file.path}</span>
+                <span className="ml-1.5 text-detail-muted">
+                  {countsOf(file)}
+                </span>
+              </SegmentedControlItem>
+            ))}
+          </SegmentedControl>
+          <p className="text-note-muted">Text diff</p>
+        </div>
+        {shown !== undefined && <FileDiff file={shown} />}
+        <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3">
+          {hasLocalCopy(flow) && <DiscardButton flow={flow} />}
+        </div>
+      </Card>
+      {changes.problemDetail !== null && (
+        <div className="mt-4">
+          <FlowProblem problem={changes.problemDetail} />
+        </div>
+      )}
+    </PageSection>
+  );
+}

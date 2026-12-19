@@ -28,6 +28,7 @@ describe("TaskSessionTurnService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId: null,
         id: ID,
         prompt: "Fix the login",

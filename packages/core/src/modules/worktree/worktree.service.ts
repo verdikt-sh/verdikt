@@ -40,9 +40,9 @@ import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/
 import type {
   WorktreeAggregate,
   WorktreeFailure,
-  WorktreeStatus,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 import {
+  type CheckoutTaskInput,
   type CreateWorktreeInput,
   WorktreeCreationService,
 } from "@repo/core/modules/worktree/services/worktree-creation/worktree-creation.service";
@@ -83,6 +83,13 @@ import {
   type WorktreeRemoval,
   WorktreeRemovalService,
 } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
+import {
+  BEING_MADE,
+  NEVER_STARTED,
+  NOT_WRITTEN_DOWN,
+  type WorktreeView,
+  WorktreeViewService,
+} from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
 
 export type {
   FolderPresence,
@@ -139,6 +146,7 @@ export type {
   FileWatchSignal,
 } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
 
+export type { WorktreeView } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
 export type { TaskFolderName } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 export type { WorktreeFileListing } from "@repo/core/modules/worktree/adapters/worktree-files/worktree-files.port";
 
@@ -153,43 +161,12 @@ export type {
   WorktreeProbeRequest,
 } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
 
-export interface WorktreeView {
-  status: WorktreeStatus;
-  path: string | null;
-  branch: string | null;
-  failure: WorktreeFailure | null;
-}
-
 export interface WorktreePlace {
   path: string;
   repoId: string;
 }
 
 const FIRST_NAME_WAIT_MS = 1000;
-const BEING_MADE: WorktreeView = {
-  status: "creating",
-  path: null,
-  branch: null,
-  failure: null,
-};
-const NEVER_STARTED: WorktreeView = {
-  status: "failed",
-  path: null,
-  branch: null,
-  failure: "interrupted",
-};
-const NOT_WRITTEN_DOWN: WorktreeView = {
-  status: "failed",
-  path: null,
-  branch: null,
-  failure: "unknown",
-};
-
-function failureIn(view: WorktreeView): WorktreeFailure | null {
-  return view.status === "failed"
-    ? (view.failure ?? NOT_WRITTEN_DOWN.failure)
-    : null;
-}
 
 @Injectable()
 export class WorktreeService implements OnApplicationBootstrap {
@@ -213,6 +190,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly documents: WorktreeDocumentsService,
     private readonly lockedCopies: WorktreeLockedCopiesService,
     private readonly events: EventBus,
+    private readonly views: WorktreeViewService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -255,7 +233,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     const folder = join(this.disk.worktreesFolder(), input.repoName);
     return this.line
       .run(folder, () => this.creation.build(input, folder))
-      .then((worktree) => this.view(worktree))
+      .then((worktree) => this.views.viewOf(worktree))
       .catch((error: unknown) => {
         this.logger.error("a worktree could not be written down", {
           err: error,
@@ -272,6 +250,14 @@ export class WorktreeService implements OnApplicationBootstrap {
       });
   }
 
+  public async ownsFolder(taskId: string): Promise<boolean> {
+    return (await this.worktrees.getById(taskId))?.ownsFolder() === true;
+  }
+
+  public async onCheckout(input: CheckoutTaskInput): Promise<WorktreeView> {
+    return this.views.viewOf(await this.creation.onCheckout(input));
+  }
+
   private published(input: CreateWorktreeInput, view: WorktreeView): void {
     if (view.status === "ready" && view.path !== null) {
       this.events.publish(
@@ -279,7 +265,7 @@ export class WorktreeService implements OnApplicationBootstrap {
       );
       return;
     }
-    const failure = failureIn(view);
+    const failure = this.views.failureIn(view);
     if (failure !== null) {
       this.events.publish(new WorktreeFailedEvent(input.taskId, failure));
     }
@@ -290,7 +276,7 @@ export class WorktreeService implements OnApplicationBootstrap {
       taskId,
       (await this.worktrees.getById(taskId)) ?? undefined,
     );
-    return view === null ? null : failureIn(view);
+    return view === null ? null : this.views.failureIn(view);
   }
 
   private writtenViewOf(
@@ -300,7 +286,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     if (this.unwritten.has(taskId)) {
       return NOT_WRITTEN_DOWN;
     }
-    return worktree === undefined ? null : this.view(worktree);
+    return worktree === undefined ? null : this.views.viewOf(worktree);
   }
 
   public async forTasks(
@@ -390,16 +376,6 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.paths.taskFolderFileOf(path);
   }
 
-  private view(worktree: WorktreeAggregate): WorktreeView {
-    const ready = worktree.isReady();
-    return {
-      status: worktree.status,
-      path: ready ? worktree.path : null,
-      branch: ready ? worktree.branch : null,
-      failure: worktree.failure,
-    };
-  }
-
   public remove(input: RemoveWorktreeInput): Promise<WorktreeRemoval> {
     return this.removal.remove(input);
   }
@@ -486,7 +462,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     folder: string | null = null,
   ): Promise<string | null> {
     const worktree = await this.worktrees.getById(taskId);
-    return worktree?.isReady() === true
+    return worktree?.ownsFolder() === true
       ? this.lockedCopies.folderOf(worktree.path, folder)
       : null;
   }

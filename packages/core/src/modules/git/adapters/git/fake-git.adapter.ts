@@ -1,6 +1,13 @@
 import { join } from "node:path";
 
 import {
+  type FakeGitRepositoryInput,
+  type FakeRepository,
+  type FakeWorktree,
+  fakeRepositoryOf,
+  type RegisteredWorktree,
+} from "@repo/core/modules/git/adapters/git/fake-git-repository.mapper";
+import {
   type FakeCommitInput,
   blobAt,
   FAKE_HEAD,
@@ -22,6 +29,7 @@ import type {
   GitTreeBlob,
   GitTreeFile,
   GitTreeFileInput,
+  GitRestoreInput,
   GitTreeFilesInput,
   GitUncommitted,
   GitUncommittedInput,
@@ -30,44 +38,10 @@ import type {
   UncommittedFile,
 } from "@repo/core/modules/git/adapters/git/git.port";
 
-export interface FakeGitRepositoryInput {
-  root: string;
-  folders?: string[];
-  userName?: string | null;
-  originUrl?: string | null;
-  originHead?: string | null;
-  current?: string | null;
-  branches?: string[];
-  remotes?: Record<string, string[]>;
-}
-
-export interface FakeWorktree {
-  path: string;
-  branch: string;
-  lockReason: string | null;
-}
-
-interface RegisteredWorktree extends FakeWorktree {
-  folder: boolean;
-  files: UncommittedFile[];
-}
-
-interface FakeRepository {
-  root: string;
-  folders: string[];
-  userName: string | null;
-  originUrl: string | null;
-  originHead: string | null;
-  current: string | null;
-  branches: string[];
-  remotes: Record<string, string[]>;
-  worktrees: RegisteredWorktree[];
-  base: FakeCommit | null;
-  fetched: FakeCommit | null;
-}
-
-type FakeCommit = Omit<FakeCommitInput, "root">;
-
+export type {
+  FakeGitRepositoryInput,
+  FakeWorktree,
+} from "@repo/core/modules/git/adapters/git/fake-git-repository.mapper";
 export type { FakeTree } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 
 export const FAKE_GIT = "/fake/bin/git";
@@ -90,22 +64,10 @@ export class FakeGitAdapter implements GitPort {
   private readonly repositories = new Map<string, FakeRepository>();
   private readonly heads = new Map<string, string>();
   private readonly fetches = new Map<string, number>();
+  public readonly restored: Omit<GitRestoreInput, "git">[] = [];
 
   public addRepository(input: FakeGitRepositoryInput): void {
-    const current = input.current === undefined ? "main" : input.current;
-    this.repositories.set(input.root, {
-      root: input.root,
-      folders: input.folders ?? [],
-      userName: input.userName ?? null,
-      originUrl: input.originUrl ?? null,
-      originHead: input.originHead ?? null,
-      current,
-      branches: input.branches ?? (current === null ? [] : [current]),
-      remotes: input.remotes ?? {},
-      worktrees: [],
-      base: null,
-      fetched: null,
-    });
+    this.repositories.set(input.root, fakeRepositoryOf(input));
   }
 
   public commitBase({ root, commit, tree }: FakeCommitInput): void {
@@ -331,6 +293,22 @@ export class FakeGitAdapter implements GitPort {
 
   public head({ root }: GitRepositoryInput): Promise<string | null> {
     return Promise.resolve(this.headOf(root));
+  }
+
+  public currentBranch({ root }: GitRepositoryInput): Promise<string | null> {
+    return Promise.resolve(this.repositories.get(root)?.current ?? null);
+  }
+
+  public restoreFiles({
+    root,
+    commit,
+    paths,
+  }: GitRestoreInput): Promise<boolean> {
+    if (!this.repositories.has(root)) {
+      return Promise.resolve(false);
+    }
+    this.restored.push({ root, commit, paths });
+    return Promise.resolve(true);
   }
 
   public baseRef({ root }: GitRepositoryInput): Promise<GitBaseRef | null> {

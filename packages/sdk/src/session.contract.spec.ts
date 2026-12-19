@@ -75,6 +75,7 @@ describe("createTaskInputSchema", () => {
     expect(createTaskInputSchema.parse(task)).toEqual({
       ...task,
       inputs: null,
+      from: "base",
     });
     expect(
       createTaskInputSchema.parse({ ...task, inputs: { issue: "NW-482" } })

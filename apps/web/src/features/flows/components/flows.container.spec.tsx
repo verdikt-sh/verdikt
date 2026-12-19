@@ -1,10 +1,15 @@
 import type {
+  ClaudeModels,
+  CreatedTask,
   FlowDetail,
   FlowEntry,
   FlowGroups,
   FlowOpened,
+  LocalDiscarded,
   OpenInList,
+  Preferences,
 } from "@repo/sdk";
+import type { ChangeFlowInput } from "@repo/sdk/task";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -32,6 +37,8 @@ const host = vi.hoisted(() => ({
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail | null>>(),
   open: vi.fn<(input: { id: string }) => Promise<FlowOpened>>(),
   refresh: vi.fn<() => Promise<null>>(),
+  discardLocal: vi.fn<(input: { id: string }) => Promise<LocalDiscarded>>(),
+  changeFlow: vi.fn<(input: ChangeFlowInput) => Promise<CreatedTask>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -41,7 +48,11 @@ vi.mock("~/lib/host", async () => {
       groups: () => host.groups(),
       get: (input) => host.get(input),
       open: (input) => host.open(input),
+      discardLocal: (input) => host.discardLocal(input),
     },
+    task: { changeFlow: (input) => host.changeFlow(input) },
+    preference: { get: () => Promise.resolve(PREFERENCES) },
+    claudeCode: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
     organisationPlugin: { refresh: () => host.refresh() },
   });
@@ -53,6 +64,44 @@ const OPEN_IN: OpenInList = {
     { id: "finder", kind: "finder", name: "Finder", hidden: false },
   ],
   detected: true,
+};
+
+const PREFERENCES: Preferences = {
+  theme: "system",
+  firstLaunch: "done",
+  lastRepo: null,
+  model: "opus",
+  effort: "high",
+  permissionMode: "own",
+  fastMode: false,
+  notifyReplyFinished: true,
+  notifyNeedsYou: true,
+  notifyComments: true,
+  notifyStorage: true,
+  notificationSound: true,
+  reportWriter: "claude",
+  reportPostsWithGh: true,
+  reportAttachesActions: true,
+  currentOrganisation: null,
+};
+
+const MODELS: ClaudeModels = {
+  source: "aliases",
+  hooksOff: false,
+  models: [
+    {
+      value: "opus",
+      displayName: "Opus",
+      description: null,
+      effortLevels: ["low", "medium", "high"],
+      supportsFastMode: false,
+      isDefault: true,
+      disabled: false,
+      version: null,
+      older: false,
+      resolvedModel: null,
+    },
+  ],
 };
 
 const ROOT = "/code/platform";
@@ -79,7 +128,7 @@ const ORGANISATION_GROUP: FlowGroups["groups"][number] = {
       extension: ".yaml",
       launchable: true,
       problem: null,
-      draft: false,
+      local: null,
     },
   ],
 };
@@ -97,7 +146,7 @@ const SHIP_ENTRY: FlowEntry = {
   extension: ".yaml",
   launchable: true,
   problem: null,
-  draft: false,
+  local: null,
 };
 
 const GROUPS: FlowGroups = {
@@ -128,7 +177,7 @@ const GROUPS: FlowGroups = {
           extension: ".yaml",
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
-          draft: false,
+          local: null,
         },
       ],
     },
@@ -145,12 +194,13 @@ const SHIP: FlowDetail = {
   stepCount: 2,
   launchable: true,
   problem: null,
-  draft: false,
+  local: null,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
   defaults: { model: null, effort: "high", permissions: "default" },
   problemDetail: null,
+  localChanges: null,
   inputs: [],
   steps: [
     {
@@ -313,6 +363,11 @@ function renderAt(path: string) {
           path: "/new-task",
           component: () => null,
         }),
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/tasks/$taskId/sessions/$sessionId",
+          component: () => null,
+        }),
       ]),
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
@@ -434,12 +489,14 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
   expect(
     await screen.findByRole("button", { name: "Open in Zed" }),
   ).toBeVisible();
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(screen.getAllByRole("textbox")).toEqual([
+    screen.getByLabelText("What to change in /ship"),
+  ]);
   expect(
     within(screen.getByRole("main", { name: "Flow" }))
       .getAllByRole("button")
       .map((button) => button.textContent),
-  ).toEqual(["Open in Zed"]);
+  ).toEqual(["Open in Zed", "Ask Claude"]);
 });
 
 it("lists the inputs a flow asks at launch, with their types and whether each is required, optional or has a default", async () => {
@@ -557,7 +614,7 @@ it("marks a flow only the working tree has as a local draft, in the list and on 
         repoPath: ROOT,
         label: "platform",
         path: ".verdikt/flows/",
-        flows: [{ ...SHIP_ENTRY, draft: true }],
+        flows: [{ ...SHIP_ENTRY, local: { files: 1, only: true } }],
       },
     ],
   });
@@ -570,11 +627,143 @@ it("marks a flow only the working tree has as a local draft, in the list and on 
 });
 
 it("marks a local draft on its page", async () => {
-  host.get.mockResolvedValue({ ...SHIP, draft: true });
+  host.get.mockResolvedValue({ ...SHIP, local: { files: 1, only: true } });
   renderAt(detailOf(SHIP_ID));
 
   await screen.findByRole("heading", { level: 1, name: "/ship" });
   expect(screen.getByText("Local draft")).toBeInTheDocument();
+});
+
+const LOCAL_SHIP: FlowDetail = {
+  ...SHIP,
+  local: { files: 2, only: false },
+  localChanges: {
+    files: [
+      {
+        path: ".verdikt/flows/ship.yaml",
+        change: "changed",
+        diff: {
+          added: 1,
+          removed: 1,
+          lines: [
+            { change: "same", before: 1, after: 1, text: "steps:" },
+            { change: "removed", before: 2, after: null, text: "  - research" },
+            { change: "added", before: null, after: 2, text: "  - plan" },
+          ],
+        },
+      },
+      { path: "scripts/judge.sh", change: "new", diff: null },
+    ],
+    stepCount: 3,
+    problem: null,
+    problemDetail: null,
+  },
+};
+
+it("shows the local changes of a flow beside its base: the files that differ, the diff of each and the check result", async () => {
+  host.get.mockResolvedValue(LOCAL_SHIP);
+  renderAt(detailOf(SHIP_ID));
+
+  const section = await screen.findByRole("region", { name: "Local changes" });
+  expect(section).toHaveTextContent("not pushed · differs from origin/main");
+  expect(section).toHaveTextContent("Flow check passed · 3 steps");
+  const files = within(section).getByRole("group", { name: "Files" });
+  expect(files).toHaveTextContent(".verdikt/flows/ship.yaml+1 −1");
+  expect(files).toHaveTextContent("scripts/judge.shnew");
+  expect(screen.getByText("origin/main · a1b2c3d")).toHaveTextContent(
+    /^origin\/main · a1b2c3d · local changes in 2 files$/u,
+  );
+
+  await userEvent.click(within(files).getByRole("button", { name: /judge/ }));
+  expect(section).toHaveTextContent("scripts/judge.sh has no text to show.");
+});
+
+it("discards a flow's local changes once the dialog is confirmed", async () => {
+  host.get.mockResolvedValue(LOCAL_SHIP);
+  host.discardLocal.mockResolvedValue({ restored: 1, deleted: 1 });
+  renderAt(detailOf(SHIP_ID));
+
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Discard local changes" }),
+  );
+  expect(
+    await screen.findByText("Discard the local changes to /ship?"),
+  ).toBeVisible();
+  expect(host.discardLocal).not.toHaveBeenCalled();
+  await userEvent.click(
+    screen.getByRole("button", { name: /^Discard(?! local)/ }),
+  );
+
+  expect(host.discardLocal).toHaveBeenCalledWith({ id: SHIP_ID });
+});
+
+it("offers no discard for a local draft, which the base ref lacks", async () => {
+  host.get.mockResolvedValue({
+    ...LOCAL_SHIP,
+    local: { files: 2, only: true },
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  await screen.findByRole("region", { name: "Local changes" });
+  expect(
+    screen.queryByRole("button", { name: "Discard local changes" }),
+  ).not.toBeInTheDocument();
+});
+
+it("shows no local changes for a flow its working tree does not change", async () => {
+  renderAt(detailOf(SHIP_ID));
+
+  await screen.findByRole("heading", { level: 1, name: "/ship" });
+  expect(
+    screen.queryByRole("region", { name: "Local changes" }),
+  ).not.toBeInTheDocument();
+});
+
+it("asks Claude to change a project flow in a new task on the checkout, and opens its session", async () => {
+  host.changeFlow.mockResolvedValue({
+    id: "t1",
+    sessionId: "s1",
+  } as unknown as CreatedTask);
+  const view = renderAt(detailOf(SHIP_ID));
+
+  const field = await screen.findByLabelText("What to change in /ship");
+  const ask = screen.getByRole("button", { name: "Ask Claude" });
+  expect(ask).toBeDisabled();
+  await userEvent.type(field, "Add a judge step after review");
+  await vi.waitFor(() => {
+    expect(ask).toBeEnabled();
+  });
+  await userEvent.click(ask);
+
+  expect(host.changeFlow).toHaveBeenCalledWith(
+    expect.objectContaining({
+      flowId: SHIP_ID,
+      request: "Add a judge step after review",
+      orgId: null,
+      session: expect.objectContaining({ model: "opus", effort: "high" }),
+    }),
+  );
+  const [input] = host.changeFlow.mock.calls[0] ?? [];
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe(
+      `/tasks/${input?.id ?? ""}/sessions/${input?.session.id ?? ""}`,
+    );
+  });
+});
+
+it("offers no change to an organisation flow", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    id: ORGANISATION_ID,
+    level: "organisation",
+    repoPath: null,
+  });
+  renderAt(detailOf(ORGANISATION_ID));
+
+  await screen.findByRole("heading", { level: 1 });
+  expect(
+    screen.queryByRole("button", { name: "Ask Claude" }),
+  ).not.toBeInTheDocument();
 });
 
 it("says which base ref and commit a project flow was read from, or that it was read from the working tree", async () => {

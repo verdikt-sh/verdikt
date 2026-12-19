@@ -89,6 +89,7 @@ describe("FlowRunControlService", () => {
   async function onScript(): Promise<string> {
     await createFlowTask(bed, {
       inputs: null,
+      from: "base",
       orgId: null,
       id: TASK_ID,
       prompt: "/checked add a button",
@@ -154,6 +155,7 @@ describe("FlowRunControlService", () => {
       .subscribe((event) => suspended.push(event));
     await createFlowTask(bed, {
       inputs: null,
+      from: "base",
       orgId: null,
       id: TASK_ID,
       prompt: "/asked add a button",

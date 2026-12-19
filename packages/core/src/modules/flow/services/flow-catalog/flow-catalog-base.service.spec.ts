@@ -1,3 +1,8 @@
+import { DiscardLocalCommand } from "@repo/core/modules/flow/commands/discard-local/discard-local.command";
+import {
+  FlowLocalNotDiscardedException,
+  FlowNotFoundException,
+} from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowQuery } from "@repo/core/modules/flow/queries/get-flow/get-flow.query";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
@@ -16,6 +21,13 @@ const PROJECT_SKILLS = `${FLOW_BED_ROOT}/.claude/skills`;
 const BASE_COMMIT = "abc1234def5678abc1234def5678abc1234def56";
 const SHIP = "steps:\n  - skill: review\n";
 const WAIT = { timeout: 1000, interval: 5 };
+const BUILD = "steps:\n  - run: ./scripts/build.sh\n";
+const CHOICES = {
+  model: "opus",
+  effort: "high",
+  permissionMode: "ask",
+  fastMode: false,
+} as const;
 
 const MERGED: FakeTree = {
   ".verdikt/flows/ship.yaml": SHIP,
@@ -44,16 +56,16 @@ describe("the project flows of a repo read at its base ref", () => {
     const { flows } = await bed.queries.execute(
       new ListFlowsQuery({ repoId: bed.repoId }),
     );
-    return flows.map(({ name, launchable, draft }) => ({
+    return flows.map(({ name, launchable, local }) => ({
       name,
       launchable,
-      draft,
+      local,
     }));
   }
 
   it("offers a flow merged on the base ref, and checks its steps against the base ref's skills, while the clone sits on a branch without either", async () => {
     await expect(offered()).resolves.toEqual([
-      { name: "ship", launchable: true, draft: false },
+      { name: "ship", launchable: true, local: null },
     ]);
   });
 
@@ -63,7 +75,8 @@ describe("the project flows of a repo read at its base ref", () => {
     );
 
     expect(detail).toMatchObject({
-      draft: false,
+      local: null,
+      localChanges: null,
       source: { kind: "base", ref: "origin/main", commit: BASE_COMMIT },
       steps: [{ skill: "review", description: "Reviews", problem: null }],
     });
@@ -77,20 +90,23 @@ describe("the project flows of a repo read at its base ref", () => {
     ]);
 
     await expect(offered()).resolves.toEqual([
-      { name: "ship", launchable: true, draft: false },
-      { name: "tidy", launchable: true, draft: true },
+      { name: "ship", launchable: true, local: null },
+      { name: "tidy", launchable: true, local: { files: 1, only: true } },
     ]);
     await expect(
       bed.queries.execute(
         new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy` }),
       ),
     ).resolves.toMatchObject({
-      draft: true,
+      local: { files: 1, only: true },
       source: { kind: "working-tree" },
+      localChanges: {
+        files: [{ path: ".verdikt/flows/tidy.yaml", change: "new" }],
+      },
     });
   });
 
-  it("shows a flow edited in the working tree as a local draft, read from the working tree", async () => {
+  it("keeps a flow edited in the working tree as merged, read from the base ref, beside its local copy and the lines that differ", async () => {
     bed.flowDisk.put(PROJECT_FLOWS, [
       {
         name: "ship",
@@ -101,8 +117,115 @@ describe("the project flows of a repo read at its base ref", () => {
     const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
 
     expect(groups.flatMap((group) => group.flows)).toMatchObject([
-      { name: "ship", description: "Edited", draft: true },
+      { name: "ship", description: null, local: { files: 1, only: false } },
     ]);
+    await expect(
+      bed.queries.execute(
+        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship` }),
+      ),
+    ).resolves.toMatchObject({
+      source: { kind: "base", ref: "origin/main" },
+      localChanges: {
+        stepCount: 1,
+        problem: null,
+        files: [
+          {
+            path: ".verdikt/flows/ship.yaml",
+            change: "changed",
+            diff: {
+              added: 1,
+              removed: 0,
+              lines: expect.arrayContaining([
+                expect.objectContaining({
+                  change: "added",
+                  text: "description: Edited",
+                }),
+              ]),
+            },
+          },
+        ],
+      },
+    });
+  });
+
+  it("launches the base flow by default, and the local copy when asked", async () => {
+    bed.flowDisk.put(PROJECT_FLOWS, [
+      {
+        name: "ship",
+        text: "description: Edited\nsteps:\n  - skill: review\n",
+      },
+    ]);
+    const flows = bed.module.get(FlowService);
+
+    const fromBase = await flows.expand({
+      repoId: bed.repoId,
+      prompt: "/ship",
+      choices: CHOICES,
+      inputs: null,
+      from: "base",
+    });
+    const fromLocal = await flows.expand({
+      repoId: bed.repoId,
+      prompt: "/ship",
+      choices: CHOICES,
+      inputs: null,
+      from: "local",
+    });
+
+    expect(fromBase?.source).toEqual({
+      kind: "base",
+      ref: "origin/main",
+      commit: BASE_COMMIT,
+    });
+    expect(fromLocal?.source).toEqual({ kind: "working-tree" });
+  });
+
+  it("makes a local copy of a flow whose script differs from the base ref, and puts it back on discard", async () => {
+    bed.git.commitBase({
+      root: FLOW_BED_ROOT,
+      commit: BASE_COMMIT,
+      tree: {
+        ".verdikt/flows/build.yaml": BUILD,
+        "scripts/build.sh": "echo base\n",
+      },
+    });
+    bed.flowDisk.put(PROJECT_FLOWS, [{ name: "build", text: BUILD }]);
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, {
+      "scripts/build.sh": "echo local\n",
+      "scripts/new.sh": "echo new\n",
+    });
+    const id = `project:${FLOW_BED_ROOT}:build`;
+
+    await expect(offered()).resolves.toEqual([
+      { name: "build", launchable: true, local: { files: 1, only: false } },
+    ]);
+    await expect(
+      bed.commands.execute(new DiscardLocalCommand({ id })),
+    ).resolves.toEqual({ restored: 1, deleted: 0 });
+    expect(bed.git.restored).toEqual([
+      { root: FLOW_BED_ROOT, commit: BASE_COMMIT, paths: ["scripts/build.sh"] },
+    ]);
+  });
+
+  it("refuses to discard a local draft, which has no base to put back, and keeps its file", async () => {
+    bed.flowDisk.put(PROJECT_FLOWS, [
+      { name: "ship", text: SHIP },
+      { name: "tidy", text: "steps:\n  - skill: review\n" },
+    ]);
+    const id = `project:${FLOW_BED_ROOT}:tidy`;
+
+    await expect(
+      bed.commands.execute(new DiscardLocalCommand({ id })),
+    ).rejects.toThrow(FlowLocalNotDiscardedException);
+    expect((await offered()).map(({ name }) => name)).toEqual(["ship", "tidy"]);
+  });
+
+  it("refuses to discard a flow with no local copy", async () => {
+    await expect(
+      bed.commands.execute(
+        new DiscardLocalCommand({ id: `project:${FLOW_BED_ROOT}:ship` }),
+      ),
+    ).rejects.toThrow(FlowNotFoundException);
   });
 
   it("checks a flow merged on the base ref against the base ref's skills only, not the working tree's", async () => {
@@ -114,7 +237,7 @@ describe("the project flows of a repo read at its base ref", () => {
     bed.skillDisk.put(PROJECT_SKILLS, [{ folder: "review", text: "" }]);
 
     await expect(offered()).resolves.toEqual([
-      { name: "ship", launchable: false, draft: false },
+      { name: "ship", launchable: false, local: null },
     ]);
   });
 
@@ -127,7 +250,8 @@ describe("the project flows of a repo read at its base ref", () => {
     );
 
     expect(detail).toMatchObject({
-      draft: false,
+      local: null,
+      localChanges: null,
       source: { kind: "working-tree" },
     });
   });

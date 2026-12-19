@@ -12,6 +12,7 @@ const fixedFiles = new Set([
   "storage-alert-words.ts",
   "shortcuts.ts",
   "flow-run-step.ts",
+  "flow-local.ts",
 ]);
 const specEnding = ".spec.ts";
 
@@ -39,7 +40,7 @@ function describeUnknownFile(place) {
     return `\`${[...place.folders, place.fileName].join("/")}\` sits in a subfolder of \`packages/sdk/src\`, which stays flat so the whole host contract reads at a glance. Move it to \`src/\` as a \`<module>.contract.ts\`, or out of the sdk if it is not part of the contract or the Electron client.`;
   }
   if (isKnownFile(place.fileName)) return null;
-  return `\`${place.fileName}\` is not a file \`packages/sdk/src\` accepts: only \`<module>.contract.ts\`, \`index.ts\`, \`electron-bridge.ts\`, \`electron-client.ts\`, \`exception-codes.ts\`, \`terminal-channel.ts\`, \`uuid-v7.ts\`, \`task-title.ts\`, \`storage-alert-words.ts\`, \`shortcuts.ts\`, \`flow-run-step.ts\` and a \`*.spec.ts\` beside one of them, because everything here ships to the UI bundle. Fold it into one of those files or move it out of the sdk.`;
+  return `\`${place.fileName}\` is not a file \`packages/sdk/src\` accepts: only \`<module>.contract.ts\`, \`index.ts\`, \`electron-bridge.ts\`, \`electron-client.ts\`, \`exception-codes.ts\`, \`terminal-channel.ts\`, \`uuid-v7.ts\`, \`task-title.ts\`, \`storage-alert-words.ts\`, \`shortcuts.ts\`, \`flow-run-step.ts\`, \`flow-local.ts\` and a \`*.spec.ts\` beside one of them, because everything here ships to the UI bundle. Fold it into one of those files or move it out of the sdk.`;
 }
 
 function isKnownFile(fileName) {

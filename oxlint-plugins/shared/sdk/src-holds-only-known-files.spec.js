@@ -25,6 +25,7 @@ suite(rule, {
       "storage-alert-words.spec.ts",
       "shortcuts.ts",
       "flow-run-step.ts",
+      "flow-local.ts",
       "system.contract.ts",
       "feature-flags.contract.ts",
       "electron-client.spec.ts",

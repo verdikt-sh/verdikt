@@ -81,7 +81,7 @@ export class WorktreeFileService {
     taskId: string,
     request: TaskFolderRequest,
   ): Promise<TaskFolderEntry[]> {
-    const worktree = await this.readyPath(taskId);
+    const worktree = await this.ownedPath(taskId);
     if (worktree === null) {
       return [];
     }
@@ -103,7 +103,7 @@ export class WorktreeFileService {
     taskId,
     keep,
   }: TaskFolderNamesRequest): Promise<string[]> {
-    const worktree = await this.readyPath(taskId);
+    const worktree = await this.ownedPath(taskId);
     if (worktree === null) {
       return [];
     }
@@ -118,7 +118,7 @@ export class WorktreeFileService {
     taskId: string,
     name: string,
   ): Promise<TaskFileDeletion> {
-    const worktree = await this.readyPath(taskId);
+    const worktree = await this.ownedPath(taskId);
     if (
       worktree === null ||
       !this.paths.isSegment(name) ||
@@ -150,7 +150,7 @@ export class WorktreeFileService {
     taskId: string,
     request: TaskFolderWatchRequest,
   ): Promise<FileWatch | null> {
-    const worktree = await this.readyPath(taskId);
+    const worktree = await this.ownedPath(taskId);
     if (worktree === null) {
       return null;
     }
@@ -222,12 +222,12 @@ export class WorktreeFileService {
   }
 
   public async taskFolderOf(taskId: string): Promise<string | null> {
-    const worktree = await this.readyPath(taskId);
+    const worktree = await this.ownedPath(taskId);
     return worktree === null ? null : this.paths.taskFolder(basename(worktree));
   }
 
   public async taskFolderPresence(taskId: string): Promise<FolderPresence> {
-    const worktree = await this.readyPath(taskId);
+    const worktree = await this.ownedPath(taskId);
     return worktree === null
       ? "missing"
       : this.disk.presence(
@@ -238,5 +238,10 @@ export class WorktreeFileService {
   private async readyPath(taskId: string): Promise<string | null> {
     const worktree = await this.worktrees.getById(taskId);
     return worktree?.isReady() === true ? worktree.path : null;
+  }
+
+  private async ownedPath(taskId: string): Promise<string | null> {
+    const worktree = await this.worktrees.getById(taskId);
+    return worktree?.ownsFolder() === true ? worktree.path : null;
   }
 }

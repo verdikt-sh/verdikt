@@ -1,4 +1,5 @@
 import { Command } from "@nestjs/cqrs";
+import type { FlowLaunchFrom } from "@repo/core/modules/flow/flow.service";
 import type {
   SessionEffort,
   SessionPermissionMode,
@@ -20,6 +21,7 @@ export interface CreateTaskProps {
   repoId: string;
   orgId: string | null;
   session: CreateTaskSession;
+  from: FlowLaunchFrom;
 }
 
 export class CreateTaskCommand extends Command<CreateTaskResponseDto> {

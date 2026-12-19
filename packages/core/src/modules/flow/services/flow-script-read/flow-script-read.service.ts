@@ -10,6 +10,7 @@ import type {
   FlowOrigin,
   FrozenScript,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 
@@ -28,30 +29,17 @@ export class FlowScriptReadService {
     @Inject(FLOW_DISK_PORT) private readonly disk: FlowDiskPort,
     private readonly repos: RepoService,
     private readonly trust: TrustService,
+    private readonly copies: LocalCopyDomainService,
   ) {}
 
   public async frozen({
     flow,
     origin,
   }: FrozenScriptsInput): Promise<Map<string, FrozenScript>> {
-    const paths = new Set(
-      (flow.definition?.steps ?? []).flatMap((step) =>
-        step.kind === "unknown"
-          ? []
-          : [
-              ...(step.kind === "script" ? [step.path] : []),
-              ...(step.notify === null ? [] : [step.notify.path]),
-              ...(step.kind === "ask" || step.kind === "choose"
-                ? []
-                : (step.outputs ?? []).flatMap(({ refresh }) =>
-                    refresh === null ? [] : [refresh],
-                  )),
-            ],
-      ),
-    );
+    const paths = this.copies.scriptsRunBy(flow.definition);
     return new Map(
       await Promise.all(
-        [...paths].map(async (path): Promise<[string, FrozenScript]> => [
+        paths.map(async (path): Promise<[string, FrozenScript]> => [
           path,
           await this.one({ flow, origin, path }),
         ]),

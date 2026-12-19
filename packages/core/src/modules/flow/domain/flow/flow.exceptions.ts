@@ -21,6 +21,10 @@ export class FlowInputsRefusedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_START_REFUSED;
 }
 
+export class FlowLocalNotDiscardedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_LOCAL_NOT_DISCARDED;
+}
+
 export class FlowValueRefusedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_VALUE_REFUSED;
 }

@@ -33,6 +33,7 @@ describe("ListArchivedQueryHandler", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId: null,
         id,
         prompt,

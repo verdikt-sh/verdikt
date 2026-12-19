@@ -68,6 +68,7 @@ export function useComposer({
       id: createUuidV7(),
       prompt,
       inputs: null,
+      from: "base",
       repoId: repo.id,
       repoName: repo.name,
       orgId: preferences.data?.currentOrganisation ?? null,

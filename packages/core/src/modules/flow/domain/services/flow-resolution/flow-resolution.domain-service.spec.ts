@@ -2,7 +2,9 @@ import type {
   AskStep,
   DefinedRoute,
   FlowDefinition,
+  Flow,
   FlowFile,
+  LocalFileChange,
   FlowProblem,
   ProblemPlace,
   RouteTarget,
@@ -16,6 +18,7 @@ import type {
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
+import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { describe, expect, it } from "vitest";
 
@@ -65,6 +68,7 @@ const resolution = new FlowResolutionDomainService(
   new StepIdDomainService(),
   new FlowReferenceDomainService(),
   new FlowRouteDomainService(),
+  new LocalCopyDomainService(),
 );
 
 const NO_SCRIPTS: ReadonlyMap<string, ScriptPresence> = new Map();
@@ -138,23 +142,34 @@ function organisation(files: FlowFile[], skills: string[]) {
   });
 }
 
-function atBase(
-  base: { files: FlowFile[]; skills: string[] },
-  workingTree: { files: FlowFile[]; skills: string[] },
-) {
-  return resolution
-    .atBase({
-      level: "project",
-      repoPath: REPO,
-      namespace: null,
-      base: { ...base, scripts: NO_SCRIPTS },
-      workingTree: { ...workingTree, scripts: NO_SCRIPTS },
-    })
-    .map(({ ref, draft, problem }) => ({
-      name: ref.name,
-      draft,
-      launchable: problem === null,
-    }));
+function summaryOf({ ref, draft, problem }: Flow) {
+  return { name: ref.name, draft, launchable: problem === null };
+}
+
+function atBase({
+  base,
+  workingTree,
+  changedScripts = new Map(),
+}: {
+  base: { files: FlowFile[]; skills: string[] };
+  workingTree: { files: FlowFile[]; skills: string[] };
+  changedScripts?: ReadonlyMap<string, LocalFileChange["change"]>;
+}) {
+  const { flows, locals } = resolution.atBase({
+    level: "project",
+    repoPath: REPO,
+    namespace: null,
+    base: { ...base, scripts: NO_SCRIPTS },
+    workingTree: { ...workingTree, scripts: NO_SCRIPTS },
+    changedScripts,
+  });
+  return {
+    flows: flows.map(summaryOf),
+    locals: [...locals.values()].map(({ flow, files }) => ({
+      ...summaryOf(flow),
+      files,
+    })),
+  };
 }
 
 function withArgs(argsOf: (string | null)[]): FlowDefinition {
@@ -677,54 +692,119 @@ describe("FlowResolutionDomainService", () => {
   });
 
   describe("at a repo's base ref", () => {
-    it("keeps a flow the working tree holds unchanged as merged, checked against the base ref's skills only", () => {
+    it("keeps a flow the working tree holds unchanged as merged, checked against the base ref's skills only, with no local copy", () => {
       const ship = file("ship", definition("review"));
 
       expect(
-        atBase(
-          { files: [ship], skills: [] },
-          { files: [ship], skills: ["review"] },
-        ),
-      ).toEqual([{ name: "ship", draft: false, launchable: false }]);
+        atBase({
+          base: { files: [ship], skills: [] },
+          workingTree: { files: [ship], skills: ["review"] },
+        }),
+      ).toEqual({
+        flows: [{ name: "ship", draft: false, launchable: false }],
+        locals: [],
+      });
     });
 
-    it("makes a flow the base ref lacks, or holds otherwise, a local draft checked against the skills of both", () => {
+    it("keeps the base flow of a name the working tree holds otherwise, beside a local copy that names its changed file", () => {
       expect(
-        atBase(
-          { files: [file("ship", definition("review"))], skills: ["review"] },
-          {
-            files: [
-              file("ship", definition("review", "polish")),
-              file("tidy", definition("polish")),
-            ],
+        atBase({
+          base: {
+            files: [file("ship", definition("review"))],
+            skills: ["review"],
+          },
+          workingTree: {
+            files: [file("ship", definition("review", "polish"))],
             skills: ["polish"],
           },
-        ),
+        }),
+      ).toEqual({
+        flows: [{ name: "ship", draft: false, launchable: true }],
+        locals: [
+          {
+            name: "ship",
+            draft: true,
+            launchable: true,
+            files: [{ path: ".verdikt/flows/ship.yaml", change: "changed" }],
+          },
+        ],
+      });
+    });
+
+    it("lists a flow the base ref lacks as a local draft only, its file new", () => {
+      expect(
+        atBase({
+          base: { files: [], skills: [] },
+          workingTree: {
+            files: [file("tidy", definition("polish"))],
+            skills: ["polish"],
+          },
+        }),
+      ).toEqual({
+        flows: [{ name: "tidy", draft: true, launchable: true }],
+        locals: [
+          {
+            name: "tidy",
+            draft: true,
+            launchable: true,
+            files: [{ path: ".verdikt/flows/tidy.yaml", change: "new" }],
+          },
+        ],
+      });
+    });
+
+    it("makes a local copy of a flow whose file is unchanged but whose script differs from the base ref", () => {
+      const ship = file("ship", {
+        ...definition(),
+        steps: [script("scripts/build.sh", 3)],
+      });
+
+      expect(
+        atBase({
+          base: { files: [ship], skills: [] },
+          workingTree: { files: [ship], skills: [] },
+          changedScripts: new Map([["scripts/build.sh", "changed"]]),
+        }).locals,
       ).toEqual([
-        { name: "ship", draft: true, launchable: true },
-        { name: "tidy", draft: true, launchable: true },
+        expect.objectContaining({
+          name: "ship",
+          files: [{ path: "scripts/build.sh", change: "changed" }],
+        }),
       ]);
     });
 
-    it("keeps a merged flow the working tree deleted", () => {
+    it("keeps a merged flow the working tree deleted, with no local copy to launch", () => {
       expect(
-        atBase(
-          { files: [file("ship", definition("review"))], skills: ["review"] },
-          { files: [], skills: [] },
-        ),
-      ).toEqual([{ name: "ship", draft: false, launchable: true }]);
+        atBase({
+          base: {
+            files: [file("ship", definition("review"))],
+            skills: ["review"],
+          },
+          workingTree: { files: [], skills: [] },
+        }),
+      ).toEqual({
+        flows: [{ name: "ship", draft: false, launchable: true }],
+        locals: [],
+      });
     });
 
-    it("makes every file of a name a draft once one of them differs, so a second file left only in the working tree is still caught", () => {
+    it("makes every file of a name local once one of them differs, so a second file left only in the working tree is still caught", () => {
       const ship = file("ship", definition("review"));
       const shipYml = { ...ship, file: "ship.yml" };
 
       expect(
-        atBase(
-          { files: [ship], skills: ["review"] },
-          { files: [ship, shipYml], skills: [] },
-        ),
-      ).toEqual([{ name: "ship", draft: true, launchable: false }]);
+        atBase({
+          base: { files: [ship], skills: ["review"] },
+          workingTree: { files: [ship, shipYml], skills: [] },
+        }).locals,
+      ).toEqual([
+        {
+          name: "ship",
+          draft: true,
+          launchable: false,
+          files: [{ path: ".verdikt/flows/ship.yml", change: "new" }],
+        },
+      ]);
     });
   });
 

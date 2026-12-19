@@ -4,27 +4,36 @@ import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
 import type { ListFlowsResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
+import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
 
 @QueryHandler(ListFlowsQuery)
 @Injectable()
 export class ListFlowsQueryHandler implements IQueryHandler<ListFlowsQuery> {
-  public constructor(private readonly flows: FlowService) {}
+  public constructor(
+    private readonly flows: FlowService,
+    private readonly entries: FlowEntryService,
+  ) {}
 
   public async execute(query: ListFlowsQuery): Promise<ListFlowsResponseDto> {
-    const flows = await this.flows.list(query.props.repoId);
+    const { flows, locals } = await this.flows.list(query.props.repoId);
     return {
-      flows: flows.map(({ ref, definition, problem, draft }) => ({
-        id: `${ref.level}:${ref.repoPath ?? ""}:${ref.name}`,
-        token: `/${ref.name}`,
-        name: ref.name,
-        description: definition?.description ?? null,
-        level: ref.level,
-        repoPath: ref.repoPath,
-        stepCount: definition?.steps.length ?? 0,
-        launchable: problem === null,
-        problem: problem === null ? null : new FlowProblemVO(problem).summary(),
-        draft,
-      })),
+      flows: flows.map((flow) => {
+        const { ref, definition, problem } = flow;
+        const id = this.entries.idOf(ref);
+        return {
+          id,
+          token: `/${ref.name}`,
+          name: ref.name,
+          description: definition?.description ?? null,
+          level: ref.level,
+          repoPath: ref.repoPath,
+          stepCount: definition?.steps.length ?? 0,
+          launchable: problem === null,
+          problem:
+            problem === null ? null : new FlowProblemVO(problem).summary(),
+          local: this.entries.localCopyOf(flow, locals.get(id) ?? null),
+        };
+      }),
     };
   }
 }

@@ -34,7 +34,7 @@ import {
 } from "@repo/core/test-utils/task-creation-testing";
 import { expect, vi } from "vitest";
 
-const SCRIPT_TEST_ROOT = "/code/platform";
+export const SCRIPT_TEST_ROOT = "/code/platform";
 export const SCRIPT_TEST_WORKTREES = "/fake/home/Verdikt/worktrees/platform";
 
 export interface ScriptBed extends TaskCreationBed {
@@ -91,6 +91,7 @@ export async function bootScripts({
       bed.commands.execute(
         new CreateTaskCommand({
           inputs: null,
+          from: "base",
           orgId: null,
           id: scriptTaskId(index),
           prompt: title,

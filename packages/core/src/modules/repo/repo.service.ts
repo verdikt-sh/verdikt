@@ -8,6 +8,7 @@ import { GitMissingException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   type GitCommitFileInput,
+  type GitFilesRestoreInput,
   GitService,
   type GitTreeBlob,
 } from "@repo/core/modules/git/git.service";
@@ -92,6 +93,24 @@ export class RepoService implements OnApplicationBootstrap {
     return this.unlessGitFails(
       "a file of a repo's base ref could not be read",
       () => this.git.treeFile(input),
+    );
+  }
+
+  public currentBranch({
+    root,
+  }: Pick<RepoView, "root">): Promise<string | null> {
+    return this.unlessGitFails(
+      "the branch a repo's checkout is on could not be read",
+      () => this.git.currentBranch(root),
+    );
+  }
+
+  public async restoreFiles(input: GitFilesRestoreInput): Promise<boolean> {
+    return (
+      (await this.unlessGitFails(
+        "files of a repo could not be restored from its base ref",
+        () => this.git.restoreFiles(input),
+      )) ?? false
     );
   }
 

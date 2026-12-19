@@ -1,6 +1,7 @@
 import type {
   FlowDefaults,
   InputType,
+  LocalFileChange,
   ProblemPlace,
   Step,
   Transition,
@@ -8,6 +9,7 @@ import type {
 import type { StepEdge } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
 import type { FlowSummaryResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
 import type { SessionEffort } from "@repo/core/modules/session/session.service";
+import type { ScriptDiff } from "@repo/core/modules/trust/trust.service";
 
 export interface FlowStepResponseDto {
   id: string;
@@ -58,8 +60,22 @@ export type FlowSourceResponseDto =
   | FlowAtBaseResponseDto
   | FlowInWorkingTreeResponseDto;
 
+export interface LocalFileResponseDto {
+  path: string;
+  change: LocalFileChange["change"];
+  diff: ScriptDiff | null;
+}
+
+export interface LocalChangesResponseDto {
+  files: LocalFileResponseDto[];
+  stepCount: number;
+  problem: string | null;
+  problemDetail: FlowProblemDetailResponseDto | null;
+}
+
 export interface FlowDetailResponseDto extends FlowSummaryResponseDto {
   source: FlowSourceResponseDto | null;
+  localChanges: LocalChangesResponseDto | null;
   label: string;
   path: string;
   defaults: FlowDefaults;

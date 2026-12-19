@@ -63,6 +63,7 @@ describe("CreateTaskCommandHandler", () => {
     return bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId: null,
         id,
         prompt,
@@ -128,6 +129,7 @@ describe("CreateTaskCommandHandler", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId: null,
         id: OTHER_ID,
         prompt: PROMPT,
@@ -155,6 +157,7 @@ describe("CreateTaskCommandHandler", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: PROMPT,
@@ -205,6 +208,7 @@ describe("CreateTaskCommandHandler", () => {
       bed.commands.execute(
         new CreateTaskCommand({
           inputs: null,
+          from: "base",
           orgId: null,
           id: OTHER_ID,
           prompt: PROMPT,
@@ -309,6 +313,7 @@ describe("CreateTaskCommandHandler", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId: organisation.orgId,
         id: TASK_ID,
         prompt: PROMPT,
@@ -384,6 +389,7 @@ describe("CreateTaskCommandHandler", () => {
       bed.commands.execute(
         new CreateTaskCommand({
           inputs: null,
+          from: "base",
           orgId: null,
           id: TASK_ID,
           prompt: PROMPT,
@@ -418,6 +424,7 @@ describe("CreateTaskCommandHandler", () => {
       bed.commands.execute(
         new CreateTaskCommand({
           inputs: null,
+          from: "base",
           orgId: null,
           id: TASK_ID,
           prompt: "Another",

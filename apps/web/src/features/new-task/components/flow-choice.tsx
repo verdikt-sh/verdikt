@@ -1,9 +1,10 @@
-import type { FlowDetail, FlowSummary } from "@repo/sdk";
+import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { useFlow } from "~/api/flow.queries";
 import { PageSection } from "~/components/app-shell/page";
+import { LocalCopyBadge } from "~/components/local-copy-badge";
 import { Button } from "~/components/ui/button";
 import {
   Command,
@@ -19,6 +20,8 @@ import {
   FlowNotLoaded,
   FlowPreview,
 } from "~/features/new-task/components/flow-preview";
+import { RunFrom } from "~/features/new-task/components/run-from";
+import { continueLabelOf, launchFromOf } from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
 import { NO_FLOW } from "~/lib/new-task-search";
 
@@ -28,7 +31,7 @@ type FlowChoiceProps = {
   repoName: string;
   flows: readonly FlowSummary[];
   pick: string;
-  onContinue: (flowId: string) => void;
+  onContinue: (flowId: string, from: LaunchFrom) => void;
 };
 
 const LEVELS = [
@@ -67,7 +70,8 @@ function FlowCard({
         <span className="min-w-0 truncate font-mono text-item">
           {flow.token}
         </span>
-        <span className="ml-auto shrink-0 text-detail-muted">
+        <span className="ml-auto flex shrink-0 items-center gap-2 text-detail-muted">
+          <LocalCopyBadge local={flow.local} />
           {stepCountOf(flow.stepCount)}
         </span>
       </span>
@@ -86,10 +90,10 @@ function FlowCard({
   );
 }
 
-function ContinueWith({ flow }: { flow: FlowDetail }) {
+function ContinueWith({ flow, from }: { flow: FlowDetail; from: LaunchFrom }) {
   const label = (
     <>
-      Continue with {flow.token}
+      {continueLabelOf(flow, from)}
       <Kbd tone="on-primary">↵</Kbd>
     </>
   );
@@ -102,24 +106,35 @@ function ContinueWith({ flow }: { flow: FlowDetail }) {
   }
   return (
     <Button size="sm" asChild>
-      <Link to="/new-task" search={{ flow: flow.id }}>
+      <Link to="/new-task" search={{ flow: flow.id, from }}>
         {label}
       </Link>
     </Button>
   );
 }
 
-function PickedFlow({ id }: { id: string }) {
+function PickedFlow({
+  id,
+  from,
+  onFromChange,
+}: {
+  id: string;
+  from: LaunchFrom;
+  onFromChange: (from: LaunchFrom) => void;
+}) {
   const { flow, loading, failed } = useFlow(id);
   if (flow === null) {
     return loading ? null : <FlowNotLoaded failed={failed} />;
   }
   return (
     <>
-      <FlowPreview flow={flow} />
+      <FlowPreview
+        flow={flow}
+        runFrom={<RunFrom flow={flow} from={from} onChange={onFromChange} />}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
         <AsksFor flow={flow} />
-        <ContinueWith flow={flow} />
+        <ContinueWith flow={flow} from={launchFromOf(flow, from)} />
       </div>
     </>
   );
@@ -152,6 +167,11 @@ export function FlowChoice({
   const [picked, setPicked] = useState(() =>
     flows.some((flow) => flow.id === pick) ? pick : NO_FLOW,
   );
+  const [chosen, setChosen] = useState<{ id: string; from: LaunchFrom }>({
+    id: picked,
+    from: "base",
+  });
+  const from = chosen.id === picked ? chosen.from : "base";
   const continueOnEnter = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) {
       return;
@@ -159,7 +179,10 @@ export function FlowChoice({
     const flow = flows.find((candidate) => candidate.id === picked);
     if (picked === NO_FLOW || flow?.launchable === true) {
       event.preventDefault();
-      onContinue(picked);
+      onContinue(
+        picked,
+        flow === undefined ? "base" : launchFromOf(flow, from),
+      );
     }
   };
   return (
@@ -204,7 +227,17 @@ export function FlowChoice({
         aria-label="Preview"
         className="flex min-w-0 flex-col gap-4 rounded-xl border p-4"
       >
-        {picked === NO_FLOW ? <NoFlowPicked /> : <PickedFlow id={picked} />}
+        {picked === NO_FLOW ? (
+          <NoFlowPicked />
+        ) : (
+          <PickedFlow
+            id={picked}
+            from={from}
+            onFromChange={(next) => {
+              setChosen({ id: picked, from: next });
+            }}
+          />
+        )}
       </section>
     </div>
   );

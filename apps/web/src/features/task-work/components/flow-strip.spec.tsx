@@ -155,6 +155,7 @@ function runAt({
     runId: "run-1",
     status: "running",
     flowName: "ship",
+    source: null,
     steps: [
       {
         kind: "skill",
@@ -280,6 +281,28 @@ it("shows the flow, the current step and the next skill on a step that waits", a
   expect(
     screen.getByRole("button", { name: "Next step: /implement" }),
   ).toBeInTheDocument();
+});
+
+it("shows where the run's flow was read: its base ref and commit, or local", async () => {
+  host.run.mockResolvedValue({
+    ...runAt({ stepIndex: 0 }),
+    source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
+  });
+  renderStrip();
+
+  const strip = await screen.findByRole("region", { name: "Flow" });
+  expect(strip).toHaveTextContent("/shiporigin/main · a1b2c3d");
+});
+
+it("says local for a run read from the working tree", async () => {
+  host.run.mockResolvedValue({
+    ...runAt({ stepIndex: 0 }),
+    source: { kind: "working-tree" },
+  });
+  renderStrip();
+
+  const strip = await screen.findByRole("region", { name: "Flow" });
+  expect(strip).toHaveTextContent("/shiplocal");
 });
 
 it("says a step goes on by itself, and still offers Next step", async () => {
@@ -424,6 +447,7 @@ function argsRun(): FlowRun {
     runId: "run-1",
     status: "running",
     flowName: "rpi-flow",
+    source: null,
     steps: [
       {
         kind: "skill",
@@ -523,6 +547,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
     runId: "run-1",
     status: "running",
     flowName: "ship",
+    source: null,
     steps: [
       {
         kind: "skill",

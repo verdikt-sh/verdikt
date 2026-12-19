@@ -206,3 +206,14 @@ export function useRejectStep() {
     },
   });
 }
+
+export function useDiscardLocal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.discardLocal.mutationKey(),
+    mutationFn: (input: FlowIdInput) => orpc.flow.discardLocal.call(input),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: orpc.flow.key() });
+    },
+  });
+}

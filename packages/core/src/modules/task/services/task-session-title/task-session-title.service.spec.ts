@@ -26,6 +26,7 @@ async function createTask(bed: TaskCreationBed): Promise<void> {
   await bed.commands.execute(
     new CreateTaskCommand({
       inputs: null,
+      from: "base",
       orgId: null,
       id: ID,
       prompt: PROMPT,

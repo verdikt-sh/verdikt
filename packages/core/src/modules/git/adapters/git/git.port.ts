@@ -112,6 +112,11 @@ export interface GitTreeBlob {
   bytes: Uint8Array | null;
 }
 
+export interface GitRestoreInput extends GitRepositoryInput {
+  commit: string;
+  paths: string[];
+}
+
 export interface GitPort {
   locate(searchPath: string): Promise<string | null>;
   developerToolsInstalled(): Promise<boolean>;
@@ -130,6 +135,8 @@ export interface GitPort {
   uncommitted(input: GitUncommittedInput): Promise<GitUncommitted>;
   branchPlace(input: GitBranchInput): Promise<GitBranchPlace | null>;
   head(input: GitRepositoryInput): Promise<string | null>;
+  currentBranch(input: GitRepositoryInput): Promise<string | null>;
+  restoreFiles(input: GitRestoreInput): Promise<boolean>;
   baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null>;
   treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null>;
   treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null>;

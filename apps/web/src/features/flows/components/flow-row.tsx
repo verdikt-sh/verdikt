@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
 import { Fragment } from "react";
 
-import { LocalDraftBadge } from "~/components/local-draft-badge";
+import { LocalCopyBadge } from "~/components/local-copy-badge";
 import { Badge } from "~/components/ui/badge";
 import { buttonVariants } from "~/components/ui/button";
 import {
@@ -36,7 +36,7 @@ export function FlowRow({ flow }: { flow: FlowEntry }) {
       <span className="flex min-w-0 items-center gap-1.5">
         <span className="truncate font-mono">{flow.token}</span>
         {flow.extension === ".yml" && <Badge variant="file">.yml</Badge>}
-        {flow.draft && <LocalDraftBadge />}
+        <LocalCopyBadge local={flow.local} />
       </span>
       <span
         className={

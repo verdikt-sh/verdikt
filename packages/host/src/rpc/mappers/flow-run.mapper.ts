@@ -30,6 +30,7 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
     runId: run.runId,
     status: run.status,
     flowName: run.flowName,
+    source: run.source === null ? null : { ...run.source },
     steps: run.steps.map((step) =>
       step.kind === "script"
         ? toFlowRunScriptStep(step)
@@ -84,6 +85,7 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
     runId: run.runId,
     status: run.status,
     flowName: run.flowName,
+    source: run.source === null ? null : { ...run.source },
     steps: run.steps.map((step) =>
       step.kind === "script"
         ? toFlowRunScriptStep(step)

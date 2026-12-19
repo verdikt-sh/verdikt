@@ -18,6 +18,7 @@ import {
   type GitTreeBlob,
   type GitTreeFile,
   type GitTreeFileInput,
+  type GitRestoreInput,
   type GitTreeFilesInput,
   type GitUncommitted,
   type GitUncommittedInput,
@@ -41,6 +42,7 @@ export type {
 };
 export type GitCommitFilesInput = Omit<GitTreeFilesInput, "git">;
 export type GitCommitFileInput = Omit<GitTreeFileInput, "git">;
+export type GitFilesRestoreInput = Omit<GitRestoreInput, "git">;
 
 export type GitWorktreeInput = Omit<AddWorktreeInput, "git">;
 export type GitWorktreeLockInput = Omit<GitLockInput, "git">;
@@ -97,6 +99,14 @@ export class GitService {
 
   public async head(path: string): Promise<string | null> {
     return this.port.head({ git: await this.probe(), root: path });
+  }
+
+  public async currentBranch(root: string): Promise<string | null> {
+    return this.port.currentBranch({ git: await this.probe(), root });
+  }
+
+  public async restoreFiles(input: GitFilesRestoreInput): Promise<boolean> {
+    return this.port.restoreFiles({ ...input, git: await this.probe() });
   }
 
   public async baseRef(root: string): Promise<GitBaseRef | null> {

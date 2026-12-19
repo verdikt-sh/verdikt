@@ -43,6 +43,13 @@ export interface CreateWorktreeInput {
   lockedFolder?: string | null;
 }
 
+export interface CheckoutTaskInput extends Pick<
+  CreateWorktreeInput,
+  "taskId" | "repoId" | "repoRoot"
+> {
+  branch: string | null;
+}
+
 interface RepositoryFacts {
   userName: string | null;
   branches: string[];
@@ -61,6 +68,8 @@ const NO_FACTS: RepositoryFacts = {
   base: "HEAD",
   entries: [],
 };
+
+const DETACHED = "HEAD";
 
 @Injectable()
 export class WorktreeCreationService {
@@ -126,6 +135,20 @@ export class WorktreeCreationService {
     } else {
       worktree.fail(failure, this.clock.now());
     }
+    await this.worktrees.save(worktree);
+    return worktree;
+  }
+
+  public async onCheckout(
+    input: CheckoutTaskInput,
+  ): Promise<WorktreeAggregate> {
+    const worktree = WorktreeAggregate.onCheckout({
+      taskId: input.taskId,
+      repoId: input.repoId,
+      path: input.repoRoot,
+      branch: input.branch ?? DETACHED,
+      at: this.clock.now(),
+    });
     await this.worktrees.save(worktree);
     return worktree;
   }

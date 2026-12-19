@@ -270,6 +270,7 @@ export async function bootUploads({
     await commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId,
         id: taskId,
         prompt: "Fix the login",

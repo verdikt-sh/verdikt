@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { SCRIPT_MAX_BYTES } from "@repo/core/libs/fs/script-file";
 import {
@@ -91,11 +91,24 @@ export class FakeFlowDiskAdapter implements FlowDiskPort {
     );
   }
 
+  public removeFile(input: ScriptAtInput): Promise<boolean> {
+    const at = join(input.place, input.path);
+    if (this.scripts.delete(at)) {
+      return Promise.resolve(true);
+    }
+    const files = this.folders.get(dirname(at));
+    return Promise.resolve(files?.delete(basename(at)) ?? false);
+  }
+
   private entryAt({ place, path }: ScriptAtInput): FakeScriptEntry | null {
     const at = join(place, path);
     const entry = this.scripts.get(at);
     if (entry !== undefined) {
       return entry;
+    }
+    const flowFile = this.folders.get(dirname(at))?.get(basename(at));
+    if (flowFile !== undefined) {
+      return flowFile.text;
     }
     const inside = [...this.scripts.keys()].some((key) =>
       key.startsWith(`${at}/`),

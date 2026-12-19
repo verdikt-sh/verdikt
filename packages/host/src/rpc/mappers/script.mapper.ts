@@ -15,12 +15,14 @@ import { ListStepScriptRunsQuery } from "@repo/core/modules/script/queries/list-
 import type { ListStepScriptRunsResponseDto } from "@repo/core/modules/script/queries/list-step-script-runs/list-step-script-runs.response.dto";
 import { ListTrustedReposQuery } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.query";
 import type { ListTrustedReposResponseDto } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.response.dto";
+import type { ScriptDiff as TrustScriptDiff } from "@repo/core/modules/trust/trust.service";
 import type {
   OutputRefreshAnswer,
   OutputRefreshed,
   OutputState,
   RefreshOutputInput,
   RevokeTrustInput,
+  ScriptDiff,
   ScriptInput,
   ScriptRun,
   ScriptDone,
@@ -30,6 +32,19 @@ import type {
   TrustedRepos,
   TrustScriptInput,
 } from "@repo/sdk";
+
+export function toScriptDiff(diff: TrustScriptDiff): ScriptDiff {
+  return {
+    added: diff.added,
+    removed: diff.removed,
+    lines: diff.lines.map((line) => ({
+      change: line.change,
+      before: line.before,
+      after: line.after,
+      text: line.text,
+    })),
+  };
+}
 
 type StateAnswerDto = Extract<RefreshStepOutputResponseDto, { kind: "state" }>;
 type FailedAnswerDto = Extract<
@@ -188,19 +203,7 @@ export function toStepScriptRun(
       dropped: run.log.dropped,
       next: run.log.next,
     },
-    diff:
-      run.diff === null
-        ? null
-        : {
-            added: run.diff.added,
-            removed: run.diff.removed,
-            lines: run.diff.lines.map((line) => ({
-              change: line.change,
-              before: line.before,
-              after: line.after,
-              text: line.text,
-            })),
-          },
+    diff: run.diff === null ? null : toScriptDiff(run.diff),
     startedAt: run.startedAt,
     endedAt: run.endedAt,
     worktree: run.worktree,

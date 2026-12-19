@@ -117,6 +117,7 @@ describe("LoadAnnotationService", () => {
       runId: "run-1",
       status: "running",
       flowName: "rpi",
+      source: null,
       steps: [
         {
           kind: "skill",
@@ -153,6 +154,7 @@ describe("LoadAnnotationService", () => {
       runId: "run-1",
       status: "running",
       flowName: "review",
+      source: null,
       steps: [
         {
           kind: "skill",
@@ -193,6 +195,7 @@ describe("LoadAnnotationService", () => {
       runId: "run-1",
       status: "running",
       flowName: "fix, then ship",
+      source: null,
       steps: [
         {
           kind: "skill",
@@ -231,6 +234,7 @@ describe("LoadAnnotationService", () => {
       runId: "run-1",
       status: "running",
       flowName: "rpi",
+      source: null,
       steps: [
         {
           kind: "skill",
@@ -267,6 +271,7 @@ describe("LoadAnnotationService", () => {
       runId: "run-1",
       status: "running",
       flowName: "rpi",
+      source: null,
       steps: [
         {
           kind: "skill",
@@ -326,6 +331,7 @@ describe("LoadAnnotationService", () => {
       runId: "run-1",
       status: "running",
       flowName: "rpi",
+      source: null,
       steps: [
         {
           kind: "skill",

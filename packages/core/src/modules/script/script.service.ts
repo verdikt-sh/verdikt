@@ -457,10 +457,12 @@ export class ScriptService implements IEventHandler<WorktreeReadyEvent> {
   private async read({ taskId, script }: ScriptInput): Promise<ScriptPlace> {
     const place = await this.views.placeOf(taskId);
     const repo = await this.repos.get(place.repoId);
-    const file = await this.disk.read({
-      worktree: place.path,
-      path: this.interpreters.pathOf(script),
-    });
+    const file: ScriptFile = (await this.worktrees.ownsFolder(taskId))
+      ? await this.disk.read({
+          worktree: place.path,
+          path: this.interpreters.pathOf(script),
+        })
+      : { kind: "absent" };
     return { place, root: repo.root, file };
   }
 

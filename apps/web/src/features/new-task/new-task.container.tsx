@@ -1,3 +1,4 @@
+import type { LaunchFrom } from "@repo/sdk";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect } from "react";
 
@@ -53,6 +54,7 @@ function useLaunch(back: () => void): Launch {
               repoId: start.repoId,
               prompt: start.prompt,
               inputs: start.inputs,
+              from: start.from,
               model: start.session.model,
               effort: start.session.effort,
               permissionMode: start.session.permissionMode,
@@ -67,7 +69,7 @@ function useLaunch(back: () => void): Launch {
 }
 
 function NewTaskScreen() {
-  const { flow, pick } = useSearch({ from: "/_app/new-task" });
+  const { flow, pick, from } = useSearch({ from: "/_app/new-task" });
   const { repo, flows } = useChosenRepo();
   const offersFlows = repo !== null && flows.flows.length > 0;
   if (flow === "") {
@@ -87,7 +89,7 @@ function NewTaskScreen() {
   if (flow === "" || flow === NO_FLOW) {
     return <NewTaskForm chip={offersFlows} settle={flow === ""} />;
   }
-  return <FlowFormScreen id={flow} />;
+  return <FlowFormScreen id={flow} from={from} />;
 }
 
 function ChoiceScreen({
@@ -120,15 +122,15 @@ function ChoiceScreen({
         repoName={repoName}
         flows={flows}
         pick={pick}
-        onContinue={(id) => {
-          void navigate({ to: "/new-task", search: { flow: id } });
+        onContinue={(id, from) => {
+          void navigate({ to: "/new-task", search: { flow: id, from } });
         }}
       />
     </PromptStage>
   );
 }
 
-function FlowFormScreen({ id }: { id: string }) {
+function FlowFormScreen({ id, from }: { id: string; from: LaunchFrom }) {
   const navigate = useNavigate();
   const { launch, dialog } = useLaunch(() => {
     void navigate({ to: "/new-task", search: { flow: id }, replace: true });
@@ -137,6 +139,7 @@ function FlowFormScreen({ id }: { id: string }) {
     <PromptStage header={null}>
       <FlowForm
         id={id}
+        from={from}
         onLaunch={(start) => {
           launch({ start, flow: true, restore: () => undefined });
         }}

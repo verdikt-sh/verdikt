@@ -18,6 +18,7 @@
     "./notification": "./src/notification.contract.ts",
     "./storage-alert-words": "./src/storage-alert-words.ts",
     "./terminal-channel": "./src/terminal-channel.ts",
+    "./task": "./src/task.contract.ts",
     "./task-panel": "./src/task-panel.contract.ts",
     "./task-title": "./src/task-title.ts",
     "./uuid-v7": "./src/uuid-v7.ts"

@@ -40,6 +40,7 @@ import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktr
 import { WorktreeLockedCopiesService } from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
 import { WorktreeRecreationService } from "@repo/core/modules/worktree/services/worktree-recreation/worktree-recreation.service";
 import { WorktreeRemovalService } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
+import { WorktreeViewService } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 @Module({
@@ -105,6 +106,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     },
     LockedCopiesPathService,
     WorktreeLockedCopiesService,
+    WorktreeViewService,
   ],
   exports: [WorktreeService],
 })

@@ -42,6 +42,7 @@ describe("ListTasksQueryHandler", () => {
         await bed.commands.execute(
           new CreateTaskCommand({
             inputs: null,
+            from: "base",
             orgId: null,
             id,
             prompt,
@@ -92,6 +93,7 @@ describe("ListTasksQueryHandler", () => {
       await bed.commands.execute(
         new CreateTaskCommand({
           inputs: null,
+          from: "base",
           orgId: null,
           id: taskId,
           prompt: "Fix the login",
@@ -129,6 +131,7 @@ describe("ListTasksQueryHandler", () => {
         await bed.commands.execute(
           new CreateTaskCommand({
             inputs: null,
+            from: "base",
             orgId: null,
             id,
             prompt: `Task ${id}`,
@@ -161,6 +164,7 @@ describe("ListTasksQueryHandler", () => {
         await bed.commands.execute(
           new CreateTaskCommand({
             inputs: null,
+            from: "base",
             orgId: null,
             id,
             prompt: `Task ${id}`,
