@@ -7,6 +7,8 @@ import type {
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
   FlowLevel,
+  FrozenScript,
+  OutputType,
   RunStatus,
   SnapshotStep,
   StepSession,
@@ -73,6 +75,26 @@ export interface TaskRunStepView {
   item: TaskRunItemView | null;
 }
 
+export interface StepOutputView {
+  key: string;
+  value: string;
+  type: OutputType;
+  refresh: string | null;
+  show: boolean;
+}
+
+export interface TaskOutputView extends StepOutputView {
+  seq: number;
+  stepId: string;
+  stepIndex: number;
+}
+
+export interface OutputRefresher {
+  taskId: string;
+  script: FrozenScript;
+  value: string;
+}
+
 export interface TaskRunView {
   taskId: string;
   runId: string;
@@ -83,9 +105,11 @@ export interface TaskRunView {
   stepIndex: number;
   stepCount: number;
   steps: TaskRunStepView[];
+  outputs: TaskOutputView[];
 }
 
 export interface StepRunView extends TaskRunStepView {
+  outputs: StepOutputView[];
   answer: string | null;
   startedAt: string;
   endedAt: string | null;
@@ -132,6 +156,7 @@ export class FlowRunViewService {
       stepIndex: current === null ? 0 : run.path().placeOf(current.seq),
       stepCount: run.snapshot.steps.length,
       steps: run.steps.flatMap((step) => this.stepRunOf(run, step) ?? []),
+      outputs: this.lastOutputsOf(run),
     };
   }
 
@@ -155,6 +180,7 @@ export class FlowRunViewService {
             : [
                 {
                   ...stepRun,
+                  outputs: this.outputsOf(step, played),
                   answer: run.path().answerAt(played.seq),
                   startedAt: played.startedAt.toISOString(),
                   endedAt: played.endedAt?.toISOString() ?? null,
@@ -260,6 +286,67 @@ export class FlowRunViewService {
           answer: run.path().answerAt(play.seq),
         },
       ];
+    });
+  }
+
+  public refresher(
+    run: FlowRunAggregate,
+    { seq, key }: { seq: number; key: string },
+  ): OutputRefresher | null {
+    const play = run.steps.find((step) => step.seq === seq) ?? null;
+    const step =
+      run.snapshot.steps.find(({ id }) => id === play?.stepId) ?? null;
+    if (play === null || step === null) {
+      return null;
+    }
+    const shown =
+      this.outputsOf(step, play).find((output) => output.key === key) ?? null;
+    const refresh =
+      step.outputs?.find((output) => output.key === key)?.refresh ?? null;
+    if (shown === null || refresh === null) {
+      return null;
+    }
+    return { taskId: run.taskId, script: refresh, value: shown.value };
+  }
+
+  private lastOutputsOf(run: FlowRunAggregate): TaskOutputView[] {
+    return run.snapshot.steps.flatMap((step, stepIndex) => {
+      const last =
+        run.steps.findLast(
+          (play) => play.stepId === step.id && play.parentSeq === null,
+        ) ?? null;
+      if (last === null) {
+        return [];
+      }
+      const plays =
+        last.items === null
+          ? [last]
+          : run.steps.filter((play) => play.parentSeq === last.seq);
+      return plays.flatMap((play) =>
+        this.outputsOf(step, play).map((output) => ({
+          ...output,
+          seq: play.seq,
+          stepId: step.id,
+          stepIndex,
+        })),
+      );
+    });
+  }
+
+  private outputsOf(step: SnapshotStep, play: StepRunEntity): StepOutputView[] {
+    return (step.outputs ?? []).flatMap((declared) => {
+      const value = play.outputs[declared.key] ?? null;
+      return declared.secret || value === null || value === ""
+        ? []
+        : [
+            {
+              key: declared.key,
+              value,
+              type: declared.type,
+              refresh: declared.refresh?.path ?? null,
+              show: declared.show,
+            },
+          ];
     });
   }
 

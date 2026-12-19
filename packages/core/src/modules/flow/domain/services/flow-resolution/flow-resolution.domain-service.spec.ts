@@ -179,7 +179,14 @@ function withArgs(argsOf: (string | null)[]): FlowDefinition {
             ...step,
             args: argsOf[index] ?? null,
             outputs: [
-              { key: "pr_url", type: "url", required: true, secret: false },
+              {
+                key: "pr_url",
+                type: "url",
+                required: true,
+                secret: false,
+                refresh: null,
+                show: true,
+              },
             ],
           }
         : step,
@@ -229,6 +236,8 @@ function routed(
                 type: "text",
                 required: false,
                 secret: false,
+                refresh: null,
+                show: true,
               })),
         place: runLine(index + 3),
         route,

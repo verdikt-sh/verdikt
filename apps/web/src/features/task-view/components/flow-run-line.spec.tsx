@@ -70,6 +70,7 @@ const STEPS: StepsOfRun = {
           status: "success",
           target: { kind: "session", sessionId: "s-build" },
           item: null,
+          outputs: [],
           answer: null,
           startedAt: "2026-12-18T10:15:00.000Z",
           endedAt: "2026-12-18T10:20:00.000Z",
@@ -95,6 +96,7 @@ const STEPS: StepsOfRun = {
           status: "failed",
           target: { kind: "step", runId: "run-1", seq: 1 },
           item: null,
+          outputs: [],
           answer: "fail",
           startedAt: "2026-12-18T10:20:00.000Z",
           endedAt: "2026-12-18T10:21:00.000Z",
@@ -107,6 +109,7 @@ const STEPS: StepsOfRun = {
           status: "running",
           target: { kind: "step", runId: "run-1", seq: 2 },
           item: null,
+          outputs: [],
           answer: null,
           startedAt: "2026-12-18T10:59:00.000Z",
           endedAt: null,
@@ -132,6 +135,7 @@ const RUN: TaskRun = {
   status: "running",
   stepIndex: 1,
   stepCount: 3,
+  outputs: [],
   steps: STEPS.steps.flatMap((step) => step.stepRuns),
 };
 
@@ -530,4 +534,61 @@ it("opens the last session of a node from its right click, and gives a log node 
   fireEvent.contextMenu(node(graph, /test/));
 
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+});
+
+const WITH_OUTPUT: StepsOfRun = {
+  ...STEPS,
+  steps: STEPS.steps.map((step) =>
+    step.id === "build"
+      ? {
+          ...step,
+          stepRuns: step.stepRuns.map((stepRun) => ({
+            ...stepRun,
+            outputs: [
+              {
+                key: "report",
+                value: "out/run.html",
+                type: "file" as const,
+                refresh: null,
+                show: false,
+              },
+            ],
+          })),
+        }
+      : step,
+  ),
+};
+
+it("shows a step's outputs under its runs, hidden from the header or not", async () => {
+  host.stepsOfRun.mockResolvedValue(WITH_OUTPUT);
+  renderLine();
+  await userEvent.click(await line());
+
+  const outputs = await screen.findByRole("list", { name: "Outputs of build" });
+  expect(
+    within(outputs).getByRole("button", { name: /^report:\s?run\.html/u }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("list", { name: "Outputs of test" }),
+  ).not.toBeInTheDocument();
+});
+
+it("lists the picked node's outputs in the panel", async () => {
+  host.stepsOfRun.mockResolvedValue(WITH_OUTPUT);
+  const graph = await showGraph();
+
+  expect(
+    within(screen.getByRole("region", { name: "Step test" })).queryByRole(
+      "definition",
+    ),
+  ).not.toBeInTheDocument();
+
+  await userEvent.click(node(graph, /\/build/));
+
+  const build = screen.getByRole("region", { name: "Step build" });
+  const outputs = within(build).getByLabelText("Outputs");
+  expect(within(outputs).getByText("report")).toBeVisible();
+  expect(
+    within(outputs).getByRole("button", { name: /^report:\s?run\.html/u }),
+  ).toBeVisible();
 });

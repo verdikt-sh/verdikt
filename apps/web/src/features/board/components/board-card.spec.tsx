@@ -18,7 +18,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { BoardCard } from "~/features/board/components/board-card";
 import { useBoardWrites } from "~/features/board/stores/board";
-import { taskListQuery } from "~/lib/host-queries";
+import { outputStateQuery, taskListQuery } from "~/lib/host-queries";
+import type { OutputChipEntry } from "~/lib/output-chips";
 import { rememberLastSession } from "~/lib/task-panels";
 
 vi.mock("~/lib/host", async () =>
@@ -81,15 +82,21 @@ function lay(laid: Card): void {
 async function renderCard({
   mine = false,
   taskId = "t-1",
-}: { mine?: boolean; taskId?: string } = {}) {
+  outputs = [],
+  queryClient = new QueryClient(),
+}: {
+  mine?: boolean;
+  taskId?: string;
+  outputs?: OutputChipEntry[];
+  queryClient?: QueryClient;
+} = {}) {
   const rootRoute = createRootRoute({
     component: () => (
       <main aria-label="Board">
-        <BoardCard taskId={taskId} mine={mine} />
+        <BoardCard taskId={taskId} mine={mine} outputs={outputs} />
       </main>
     ),
   });
-  const queryClient = new QueryClient();
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [myTask(taskId)],
   });
@@ -123,6 +130,56 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+function prOutput(key: string): OutputChipEntry {
+  return {
+    runId: "run",
+    seq: 3,
+    stepId: "open-pr",
+    stepIndex: 2,
+    output: {
+      key,
+      value: "https://github.com/acme/app/pull/482",
+      type: "url",
+      refresh: "./scripts/pr-status.sh",
+      show: true,
+    },
+  };
+}
+
+it("shows two outputs of my task with their last known state, and counts the rest", async () => {
+  lay(card({}));
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(
+    outputStateQuery({ runId: "run", seq: 3, key: "pr_url" }).queryKey,
+    {
+      answer: {
+        kind: "state",
+        state: {
+          label: "#482",
+          state: "Open",
+          tone: "ok",
+          checks: null,
+          rows: [],
+        },
+        at: "2026-11-25T11:59:40.000Z",
+      },
+    },
+  );
+  await renderCard({
+    mine: true,
+    queryClient,
+    outputs: [prOutput("pr_url"), prOutput("preview"), prOutput("docs")],
+  });
+
+  const link = screen.getByRole("link");
+  expect(link).toHaveTextContent("pr_url: #482Good: Open");
+  expect(link).toHaveTextContent("preview: github.com/acme/app/pull/482");
+  expect(
+    within(link).getByRole("img", { name: "1 more output" }),
+  ).toHaveTextContent("+1");
+  expect(link).not.toHaveTextContent("docs:");
 });
 
 it("shows the title, the documents and the age of a card", async () => {

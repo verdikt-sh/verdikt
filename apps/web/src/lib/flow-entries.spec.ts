@@ -40,6 +40,7 @@ function taskRun(overrides: Partial<TaskRun> = {}): TaskRun {
     status: "running",
     stepIndex: 1,
     stepCount: 3,
+    outputs: [],
     steps: [
       stepOf({
         seq: 0,

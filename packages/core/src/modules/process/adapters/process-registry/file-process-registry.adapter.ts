@@ -30,6 +30,7 @@ const ownerSchema = z.object({
     "load",
     "flow-step",
     "flow-suggest",
+    "flow-refresh",
   ]),
   id: z.string(),
 });

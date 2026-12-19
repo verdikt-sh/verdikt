@@ -728,6 +728,7 @@ const RESEARCH_ROUNDS: StepsOfRun = {
         status: seq === 4 ? "running" : "success",
         target: { kind: "session", sessionId: `research-${String(seq)}` },
         item: null,
+        outputs: [],
         answer: null,
         startedAt: "2026-12-18T10:00:00.000Z",
         endedAt: seq === 4 ? null : "2026-12-18T10:00:30.000Z",

@@ -402,6 +402,7 @@ describe("FlowService", () => {
             item: null,
           },
         ],
+        outputs: [],
       },
     ]);
   });

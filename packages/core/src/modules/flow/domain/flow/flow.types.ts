@@ -102,6 +102,8 @@ export interface OutputDeclaration {
   type: OutputType;
   required: boolean;
   secret: boolean;
+  refresh: string | null;
+  show: boolean;
 }
 
 export const FLOW_VERSIONS = [1, 2] as const;
@@ -248,6 +250,10 @@ export interface FlowChoices {
   fastMode: boolean;
 }
 
+export interface SnapshotOutput extends Omit<OutputDeclaration, "refresh"> {
+  refresh: FrozenScript | null;
+}
+
 export interface SnapshotSkillStep {
   kind: "skill";
   id: string;
@@ -258,7 +264,7 @@ export interface SnapshotSkillStep {
   effort: SessionEffort;
   session: StepSession;
   foreach: string | null;
-  outputs: OutputDeclaration[] | null;
+  outputs: SnapshotOutput[] | null;
   route: StepRoute | null;
 }
 
@@ -277,7 +283,7 @@ export interface SnapshotScriptStep {
   timeoutMs: number;
   transition: "goes-on";
   foreach: string | null;
-  outputs: OutputDeclaration[] | null;
+  outputs: SnapshotOutput[] | null;
   route: StepRoute | null;
   secrets: string[];
 }

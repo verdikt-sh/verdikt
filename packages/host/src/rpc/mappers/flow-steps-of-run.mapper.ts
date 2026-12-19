@@ -1,6 +1,7 @@
 import type { StepTarget as StepTargetDto } from "@repo/core/modules/flow/flow.service";
 import { GetStepsOfRunQuery } from "@repo/core/modules/flow/queries/get-steps-of-run/get-steps-of-run.query";
 import type { StepsOfRunResponseDto } from "@repo/core/modules/flow/queries/get-steps-of-run/get-steps-of-run.response.dto";
+import { toStepOutput } from "@repo/host/rpc/mappers/flow-output.mapper";
 import type {
   StepsOfRunInput,
   StepsOfRunRead,
@@ -57,6 +58,7 @@ export function toStepsOfRun(
             ? toSessionTarget(stepRun.target)
             : toStepRunTarget(stepRun.target),
         item: stepRun.item,
+        outputs: stepRun.outputs.map(toStepOutput),
         answer: stepRun.answer,
         startedAt: stepRun.startedAt,
         endedAt: stepRun.endedAt,

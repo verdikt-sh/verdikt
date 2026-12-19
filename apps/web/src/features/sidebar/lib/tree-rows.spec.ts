@@ -180,6 +180,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
     status: "running",
     stepIndex: 2,
     stepCount: 4,
+    outputs: [],
     steps: [
       {
         seq: 0,

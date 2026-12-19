@@ -118,6 +118,7 @@ vi.mock("~/lib/host", async () => {
     script: {
       get: () => new Promise(() => undefined),
       runs: () => new Promise(() => undefined),
+      refreshOutput: () => new Promise(() => undefined),
     },
     flow: {
       taskRuns: (input: unknown) => host.taskRuns(input),
@@ -409,6 +410,7 @@ it("shows the last run of the task as a folded line", async () => {
     status: "running",
     stepIndex: 0,
     stepCount: 2,
+    outputs: [],
     steps: [],
   };
   host.taskRuns.mockResolvedValue({
@@ -422,6 +424,63 @@ it("shows the last run of the task as a folded line", async () => {
     "false",
   );
   expect(within(line).queryByText("/old")).not.toBeInTheDocument();
+});
+
+it("heads the view with the last run's shown outputs as chips", async () => {
+  const output = {
+    seq: 3,
+    stepId: "open-pr",
+    stepIndex: 1,
+    refresh: null,
+  } as const;
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        taskId: TASK_ID,
+        runId: "run-1",
+        flowName: "ship",
+        status: "running",
+        stepIndex: 1,
+        stepCount: 2,
+        outputs: [
+          {
+            ...output,
+            key: "pr_url",
+            value: "https://github.com/acme/app/pull/482",
+            type: "url",
+            show: true,
+          },
+          {
+            ...output,
+            key: "notes",
+            value: "Ready for review\nsecond line",
+            type: "text",
+            show: true,
+          },
+          {
+            ...output,
+            key: "log",
+            value: "out/run.log",
+            type: "file",
+            show: false,
+          },
+        ],
+        steps: [],
+      },
+    ],
+  });
+  openView({ tasks: [task(READY)] });
+
+  const outputs = await screen.findByRole("list", { name: "Outputs" });
+  expect(
+    within(outputs)
+      .getAllByRole("listitem")
+      .map((chip) => chip.textContent),
+  ).toEqual([
+    expect.stringContaining("github.com/acme/app/pull/482"),
+    expect.stringContaining("Ready for review"),
+  ]);
+  expect(within(outputs).queryByText(/run\.log/u)).not.toBeInTheDocument();
 });
 
 it("keeps the cards of a flow task plain, with no location label, no plan chip and no token count, and lists only its standalone sessions", async () => {
@@ -449,6 +508,7 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
         status: "running",
         stepIndex: 0,
         stepCount: 2,
+        outputs: [],
         steps: [
           {
             seq: 0,
@@ -1461,6 +1521,7 @@ const FLOW_TASK_RUN: TaskRun = {
   status: "running",
   stepIndex: 0,
   stepCount: 2,
+  outputs: [],
   steps: [
     {
       seq: 0,

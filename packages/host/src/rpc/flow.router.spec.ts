@@ -251,6 +251,7 @@ describe("the flow routes", () => {
               item: null,
             },
           ],
+          outputs: [],
         },
       ],
     });
@@ -276,6 +277,7 @@ describe("the flow routes", () => {
               status: "success",
               target: { kind: "session", sessionId: SESSION },
               item: null,
+              outputs: [],
               answer: null,
               startedAt: expect.any(String),
               endedAt: expect.any(String),
@@ -310,6 +312,13 @@ describe("the flow routes", () => {
         value: "https://github.com/acme/platform/pull/7",
       }),
     ).resolves.toEqual({ handled: false });
+    await expect(
+      client.script.refreshOutput({
+        runId: ended.runId,
+        seq: 0,
+        key: "pr_url",
+      }),
+    ).resolves.toEqual({ answer: null });
     await expect(
       client.flow.rerunStep({ runId: ended.runId, seq: 1 }),
     ).resolves.toEqual({ target: null });

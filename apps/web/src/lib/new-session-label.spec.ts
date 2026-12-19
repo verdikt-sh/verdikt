@@ -21,6 +21,7 @@ it("starts a session standalone in a task that has a flow run, never in one with
         status: "success",
         stepIndex: 0,
         stepCount: 1,
+        outputs: [],
         steps: [],
       },
     ]),

@@ -1,9 +1,44 @@
 import type { Message } from "~/lib/page-messages";
 
+type OutputCode =
+  | "OUTPUT.CHANGED"
+  | "OUTPUT.UNTRUSTED"
+  | "OUTPUT.NO_WORKTREE"
+  | "OUTPUT.TIMED_OUT"
+  | "OUTPUT.TOO_BIG"
+  | "OUTPUT.EXITED"
+  | "OUTPUT.INVALID"
+  | "OUTPUT.NOT_COPIED";
+
+const OUTPUT_MESSAGES = {
+  "OUTPUT.CHANGED": {
+    text: "{path} changed after the run started; it did not run.",
+  },
+  "OUTPUT.UNTRUSTED": {
+    text: "{path} is not trusted in this repo; it did not run.",
+  },
+  "OUTPUT.NO_WORKTREE": {
+    text: "This task has no worktree; {path} did not run.",
+  },
+  "OUTPUT.TIMED_OUT": {
+    text: "{path} was stopped when it reached 10 seconds.",
+  },
+  "OUTPUT.TOO_BIG": { text: "{path} printed more than 16 KB." },
+  "OUTPUT.EXITED": { text: "{path} failed." },
+  "OUTPUT.INVALID": {
+    text: "{path} printed no state Verdikt can read.",
+  },
+  "OUTPUT.NOT_COPIED": {
+    text: "Couldn't copy it",
+    detail: "Try again in a moment.",
+  },
+} as const satisfies Record<OutputCode, Message>;
+
 export type FlowFormCode =
   | "FLOW_FORM.MISSING"
   | "FLOW_FORM.OTHER_REPO"
-  | "FLOW_SUGGEST.FAILED";
+  | "FLOW_SUGGEST.FAILED"
+  | OutputCode;
 
 export const FLOW_FORM_MESSAGES = {
   "FLOW_FORM.MISSING": { text: "{flow} needs its {input}." },
@@ -11,4 +46,5 @@ export const FLOW_FORM_MESSAGES = {
     text: "{flow} is not in {repo}. Choose the repository it lives in.",
   },
   "FLOW_SUGGEST.FAILED": { text: "No suggestions: its script failed." },
+  ...OUTPUT_MESSAGES,
 } as const satisfies Record<FlowFormCode, Message>;

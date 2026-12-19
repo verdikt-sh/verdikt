@@ -14,23 +14,14 @@ import {
   type FlowRef,
   type FlowSnapshot,
   type FlowSource,
-  INPUT_TYPES,
-  OUTPUT_TYPES,
   RUN_STATUSES,
-  STEP_SESSIONS,
-  type SnapshotScriptStep,
-  type SnapshotSkillStep,
-  TRANSITIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import {
   STEP_INPUT_JSON,
   STEP_OUTPUTS_JSON,
 } from "@repo/core/modules/flow/mappers/flow-run-step.mapper";
-import {
-  SESSION_EFFORTS,
-  SESSION_PERMISSION_MODES,
-} from "@repo/core/modules/session/session.service";
+import { flowSnapshotJson } from "@repo/core/modules/flow/mappers/flow-snapshot.mapper";
 import type { FlowEventTable } from "@repo/db/sqlite/tables/flow-event.table";
 import type { FlowRunStepTable } from "@repo/db/sqlite/tables/flow-run-step.table";
 import type { FlowRunTable } from "@repo/db/sqlite/tables/flow-run.table";
@@ -72,107 +63,6 @@ const FLOW_EVENT_PAYLOAD_JSON = versionedJson<FlowEventPayload>(
   ]),
 );
 
-const snapshotStepV1Schema = z.object({
-  skill: z.string(),
-  transition: z.enum(TRANSITIONS),
-  model: z.string(),
-  effort: z.enum(SESSION_EFFORTS),
-});
-
-const snapshotStepV2Schema = snapshotStepV1Schema.extend({
-  args: z.string().nullable(),
-});
-
-const snapshotStepV3Schema = snapshotStepV2Schema.extend({
-  kind: z.literal("skill"),
-  id: z.string(),
-});
-
-const snapshotScriptStepSchema = z.object({
-  kind: z.literal("script"),
-  id: z.string(),
-  script: z.object({
-    level: z.enum(FLOW_LEVELS),
-    root: z.string(),
-    path: z.string(),
-    fingerprint: z.string(),
-    content: z.string(),
-  }),
-  timeoutMs: z.number().int().positive(),
-  transition: z.literal("goes-on"),
-});
-
-type SkillStepBeforeSession = Omit<SnapshotSkillStep, "session" | "foreach">;
-
-type ScriptStepBeforeForeach = Omit<SnapshotScriptStep, "foreach">;
-
-interface SnapshotV5 extends Omit<FlowSnapshot, "inputs" | "steps"> {
-  steps: (
-    | Omit<SkillStepBeforeSession, "outputs" | "route">
-    | Omit<ScriptStepBeforeForeach, "outputs" | "route" | "secrets">
-  )[];
-}
-
-interface SnapshotV6 extends Omit<FlowSnapshot, "steps"> {
-  steps: (
-    | Omit<SkillStepBeforeSession, "route">
-    | Omit<ScriptStepBeforeForeach, "route" | "secrets">
-  )[];
-}
-
-interface SnapshotV7 extends Omit<FlowSnapshot, "steps"> {
-  steps: (SkillStepBeforeSession | Omit<ScriptStepBeforeForeach, "secrets">)[];
-}
-
-interface SnapshotV8 extends Omit<FlowSnapshot, "steps"> {
-  steps: (SkillStepBeforeSession | ScriptStepBeforeForeach)[];
-}
-
-interface SnapshotV9 extends Omit<FlowSnapshot, "steps"> {
-  steps: (Omit<SnapshotSkillStep, "foreach"> | ScriptStepBeforeForeach)[];
-}
-
-const outputDeclarationsSchema = z
-  .array(
-    z.object({
-      key: z.string(),
-      type: z.enum(OUTPUT_TYPES),
-      required: z.boolean(),
-      secret: z.boolean(),
-    }),
-  )
-  .nullable();
-
-const inputValueSchema = z.object({
-  name: z.string(),
-  value: z.string(),
-  type: z.enum(INPUT_TYPES),
-  secret: z.boolean(),
-});
-
-const routeTargetSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("step"), id: z.string() }),
-  z.object({ kind: z.literal("end") }),
-  z.object({ kind: z.literal("below") }),
-]);
-
-const stepRouteSchema = z.object({
-  answer: z.object({ step: z.string(), key: z.string() }).nullable(),
-  next: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("jump"), to: routeTargetSchema }),
-    z.object({
-      kind: z.literal("table"),
-      edges: z.array(z.object({ answer: z.string(), to: routeTargetSchema })),
-    }),
-  ]),
-  max: z.number().int().positive().nullable(),
-});
-
-const snapshotLaunchSchema = z.object({
-  permissionMode: z.enum(SESSION_PERMISSION_MODES),
-  fastMode: z.boolean(),
-});
-
 export class FlowRunMapper implements PersistenceMapper<
   FlowRunAggregate,
   StoredFlowRun
@@ -180,7 +70,7 @@ export class FlowRunMapper implements PersistenceMapper<
   readonly #snapshotJson: VersionedJson<FlowSnapshot>;
 
   public constructor(private readonly stepIds: StepIdDomainService) {
-    this.#snapshotJson = this.snapshotJsonOf();
+    this.#snapshotJson = flowSnapshotJson(this.stepIds);
   }
 
   public toDomain(stored: StoredFlowRun): FlowRunAggregate {
@@ -247,204 +137,6 @@ export class FlowRunMapper implements PersistenceMapper<
 
   public eventRowsOf(run: FlowRunAggregate): Insertable<FlowEventTable>[] {
     return run.pendingEvents.map((event) => this.eventRowOf(run.id, event));
-  }
-
-  private snapshotJsonOf(): VersionedJson<FlowSnapshot> {
-    return versionedJson(
-      z.object({
-        name: z.string(),
-        argument: z.string(),
-        steps: z.array(snapshotStepV1Schema),
-      }),
-    )
-      .nextVersion(
-        z.object({
-          name: z.string(),
-          argument: z.string(),
-          steps: z.array(snapshotStepV2Schema),
-        }),
-        (snapshot) => ({
-          ...snapshot,
-          steps: snapshot.steps.map((step) => ({ ...step, args: null })),
-        }),
-      )
-      .nextVersion<Omit<SnapshotV5, "launch">>(
-        z.object({
-          name: z.string(),
-          argument: z.string(),
-          steps: z.array(snapshotStepV3Schema),
-        }),
-        (snapshot) => {
-          const ids = this.stepIds.idsOf(
-            snapshot.steps.map(({ skill }) => ({ id: null, skill })),
-          );
-          return {
-            ...snapshot,
-            steps: snapshot.steps.map((step, index) => ({
-              ...step,
-              kind: "skill" as const,
-              id: ids[index] ?? step.skill,
-            })),
-          };
-        },
-      )
-      .nextVersion<Omit<SnapshotV5, "launch">>(
-        z.object({
-          name: z.string(),
-          argument: z.string(),
-          steps: z.array(
-            z.discriminatedUnion("kind", [
-              snapshotStepV3Schema,
-              snapshotScriptStepSchema,
-            ]),
-          ),
-        }),
-        (snapshot) => snapshot,
-      )
-      .nextVersion<SnapshotV5>(
-        z.object({
-          name: z.string(),
-          argument: z.string(),
-          steps: z.array(
-            z.discriminatedUnion("kind", [
-              snapshotStepV3Schema,
-              snapshotScriptStepSchema,
-            ]),
-          ),
-          launch: snapshotLaunchSchema.nullable(),
-        }),
-        (snapshot) => ({ ...snapshot, launch: null }),
-      )
-      .nextVersion<SnapshotV6>(
-        z.object({
-          name: z.string(),
-          argument: z.string(),
-          inputs: z.array(inputValueSchema),
-          steps: z.array(
-            z.discriminatedUnion("kind", [
-              snapshotStepV3Schema.extend({
-                outputs: outputDeclarationsSchema,
-              }),
-              snapshotScriptStepSchema.extend({
-                outputs: outputDeclarationsSchema,
-              }),
-            ]),
-          ),
-          launch: snapshotLaunchSchema.nullable(),
-        }),
-        (snapshot) => ({
-          ...snapshot,
-          inputs: [],
-          steps: snapshot.steps.map((step) => ({ ...step, outputs: null })),
-        }),
-      )
-      .nextVersion<SnapshotV7>(
-        z.object({
-          name: z.string(),
-          argument: z.string(),
-          inputs: z.array(inputValueSchema),
-          steps: z.array(
-            z.discriminatedUnion("kind", [
-              snapshotStepV3Schema.extend({
-                outputs: outputDeclarationsSchema,
-                route: stepRouteSchema.nullable(),
-              }),
-              snapshotScriptStepSchema.extend({
-                outputs: outputDeclarationsSchema,
-                route: stepRouteSchema.nullable(),
-              }),
-            ]),
-          ),
-          launch: snapshotLaunchSchema.nullable(),
-        }),
-        (snapshot) => ({
-          ...snapshot,
-          steps: snapshot.steps.map((step) => ({ ...step, route: null })),
-        }),
-      )
-      .nextVersion<SnapshotV8>(
-        z.object({
-          name: z.string(),
-          argument: z.string(),
-          inputs: z.array(inputValueSchema),
-          steps: z.array(
-            z.discriminatedUnion("kind", [
-              snapshotStepV3Schema.extend({
-                outputs: outputDeclarationsSchema,
-                route: stepRouteSchema.nullable(),
-              }),
-              snapshotScriptStepSchema.extend({
-                outputs: outputDeclarationsSchema,
-                route: stepRouteSchema.nullable(),
-                secrets: z.array(z.string()),
-              }),
-            ]),
-          ),
-          launch: snapshotLaunchSchema.nullable(),
-        }),
-        (snapshot) => ({
-          ...snapshot,
-          steps: snapshot.steps.map((step) =>
-            step.kind === "script" ? { ...step, secrets: [] } : step,
-          ),
-        }),
-      )
-      .nextVersion<SnapshotV9>(
-        z.object({
-          name: z.string(),
-          argument: z.string(),
-          inputs: z.array(inputValueSchema),
-          steps: z.array(
-            z.discriminatedUnion("kind", [
-              snapshotStepV3Schema.extend({
-                outputs: outputDeclarationsSchema,
-                route: stepRouteSchema.nullable(),
-                session: z.enum(STEP_SESSIONS),
-              }),
-              snapshotScriptStepSchema.extend({
-                outputs: outputDeclarationsSchema,
-                route: stepRouteSchema.nullable(),
-                secrets: z.array(z.string()),
-              }),
-            ]),
-          ),
-          launch: snapshotLaunchSchema.nullable(),
-        }),
-        (snapshot) => ({
-          ...snapshot,
-          steps: snapshot.steps.map((step) =>
-            step.kind === "skill" ? { ...step, session: "new" as const } : step,
-          ),
-        }),
-      )
-      .nextVersion<FlowSnapshot>(
-        z.object({
-          name: z.string(),
-          argument: z.string(),
-          inputs: z.array(inputValueSchema),
-          steps: z.array(
-            z.discriminatedUnion("kind", [
-              snapshotStepV3Schema.extend({
-                outputs: outputDeclarationsSchema,
-                route: stepRouteSchema.nullable(),
-                session: z.enum(STEP_SESSIONS),
-                foreach: z.string().nullable(),
-              }),
-              snapshotScriptStepSchema.extend({
-                outputs: outputDeclarationsSchema,
-                route: stepRouteSchema.nullable(),
-                secrets: z.array(z.string()),
-                foreach: z.string().nullable(),
-              }),
-            ]),
-          ),
-          launch: snapshotLaunchSchema.nullable(),
-        }),
-        (snapshot) => ({
-          ...snapshot,
-          steps: snapshot.steps.map((step) => ({ ...step, foreach: null })),
-        }),
-      );
   }
 
   private eventRowOf(

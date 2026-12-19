@@ -20,8 +20,22 @@ const IMPLEMENT: SnapshotStep = {
   effort: "high",
   session: "new",
   outputs: [
-    { key: "pr_url", type: "url", required: true, secret: false },
-    { key: "notes", type: "text", required: false, secret: false },
+    {
+      key: "pr_url",
+      type: "url",
+      required: true,
+      secret: false,
+      refresh: null,
+      show: true,
+    },
+    {
+      key: "notes",
+      type: "text",
+      required: false,
+      secret: false,
+      refresh: null,
+      show: true,
+    },
   ],
   route: null,
 };
@@ -53,7 +67,16 @@ const CHECK: SnapshotStep = {
   },
   timeoutMs: 600_000,
   transition: "goes-on",
-  outputs: [{ key: "outcome", type: "text", required: true, secret: false }],
+  outputs: [
+    {
+      key: "outcome",
+      type: "text",
+      required: true,
+      secret: false,
+      refresh: null,
+      show: true,
+    },
+  ],
   route: null,
   secrets: [],
 };

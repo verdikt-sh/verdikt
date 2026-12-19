@@ -27,6 +27,7 @@ function sessionStepRun(
     status: stepRun.status ?? "success",
     target: { kind: "session", sessionId: stepRun.sessionId },
     item: stepRun.item ?? null,
+    outputs: [],
     answer: stepRun.answer ?? null,
     startedAt: stepRun.startedAt ?? `2026-12-18T10:0${seq}:00.000Z`,
     endedAt:
@@ -289,6 +290,7 @@ describe("runSummary", () => {
     status: "running",
     stepIndex: 3,
     stepCount: 5,
+    outputs: [],
     steps: LOOPED.steps.flatMap((step) => step.stepRuns),
   };
 

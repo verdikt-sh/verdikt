@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { Inject, Injectable } from "@nestjs/common";
 import type { FrozenScript } from "@repo/core/modules/flow/flow.service";
 import {
@@ -14,6 +16,11 @@ export interface GateInput {
   worktree: string;
 }
 
+export interface PlacedGateInput {
+  script: FrozenScript;
+  place: string;
+}
+
 export type GateVerdict =
   | { kind: "open" }
   | { kind: "changed"; content: string | null }
@@ -25,6 +32,23 @@ export class FrozenScriptGateService {
     @Inject(SCRIPT_DISK_PORT) private readonly disk: ScriptDiskPort,
     private readonly trust: TrustService,
   ) {}
+
+  public folderOf({ script, place }: PlacedGateInput): string {
+    return script.level === "project" ? place : script.root;
+  }
+
+  public verdictIn(input: PlacedGateInput): Promise<GateVerdict> {
+    return this.verdict({
+      script: input.script,
+      worktree: this.folderOf(input),
+    });
+  }
+
+  public pathOf(script: FrozenScript): string {
+    return script.level === "project"
+      ? script.path
+      : join(script.root, script.path);
+  }
 
   public async verdict({ script, worktree }: GateInput): Promise<GateVerdict> {
     const file = await this.disk.read({ worktree, path: script.path });

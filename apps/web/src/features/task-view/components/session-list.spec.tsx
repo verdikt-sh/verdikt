@@ -126,6 +126,7 @@ function runOf(steps: TaskRunStep[], runId = "run-1"): TaskRun {
     status: "running",
     stepIndex: steps.length - 1,
     stepCount: 4,
+    outputs: [],
     steps,
   };
 }

@@ -36,7 +36,7 @@ export interface ReferringStep {
   id: string;
   args: string | null;
   foreach: string | null;
-  outputs: readonly OutputDeclaration[] | null;
+  outputs: readonly Pick<OutputDeclaration, "key" | "secret">[] | null;
 }
 
 export interface ReferenceProblem {

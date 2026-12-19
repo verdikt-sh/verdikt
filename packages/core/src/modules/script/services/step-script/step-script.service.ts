@@ -1,5 +1,3 @@
-import { join } from "node:path";
-
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
@@ -299,10 +297,7 @@ export class StepScriptService
     { script }: StepStart,
     place: WorktreePlace,
   ): Promise<StepEnd | null> {
-    const verdict = await this.gate.verdict({
-      script,
-      worktree: script.level === "project" ? place.path : script.root,
-    });
+    const verdict = await this.gate.verdictIn({ script, place: place.path });
     if (verdict.kind === "changed") {
       return {
         ending: "changed",
@@ -320,7 +315,6 @@ export class StepScriptService
     { step, place }: { step: StepStart; place: WorktreePlace },
   ): Promise<StepEnd> {
     const { script } = step;
-    const project = script.level === "project";
     const secret = await this.secrets.environmentFor({
       flow: step.flow,
       names: step.secrets,
@@ -340,7 +334,7 @@ export class StepScriptService
     ]);
     const { command, args } = this.interpreters.interpreterOf({
       content: script.content,
-      path: project ? script.path : join(script.root, script.path),
+      path: this.gate.pathOf(script),
     });
     const outputs: Record<string, string> = {};
     const channel = await this.sessions.commandChannel({
@@ -360,7 +354,7 @@ export class StepScriptService
           ...secret.env,
           ...channel.env,
           VERDIKT_INPUT_ARGUMENTS: step.argument,
-          VERDIKT_FLOW_DIR: project ? place.path : script.root,
+          VERDIKT_FLOW_DIR: this.gate.folderOf({ script, place: place.path }),
           VERDIKT_STEP_RUN_ID: run.id,
         },
         input: JSON.stringify({

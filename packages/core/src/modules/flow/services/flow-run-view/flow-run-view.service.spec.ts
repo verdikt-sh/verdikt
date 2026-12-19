@@ -157,6 +157,24 @@ function launchedWith(hosts: InputValue): FlowRunAggregate {
   return run;
 }
 
+function playBuild(
+  run: FlowRunAggregate,
+  { outputs, outcome }: { outputs: Record<string, string>; outcome: string },
+): void {
+  const seq = run.currentStep()?.seq ?? -1;
+  for (const [key, value] of Object.entries(outputs)) {
+    run.recordOutput({ seq, output: { key, value }, at: LATER });
+  }
+  run.advance({ fromSeq: seq, nextSessionId: null, at: LATER });
+  run.scriptEnded({
+    seq: seq + 1,
+    status: "success",
+    outputs: { outcome },
+    nextSessionId: `session-${String(seq + 2)}`,
+    at: LATER,
+  });
+}
+
 describe("FlowRunViewService", () => {
   it("labels each item run of a task's run with its item", () => {
     const run = launchedWith({
@@ -321,5 +339,226 @@ describe("FlowRunViewService", () => {
     const run = looped({ kind: "base", ref: "origin/main", commit: "c0ffee" });
 
     expect(view.steps(run).base).toBe("origin/main");
+  });
+
+  describe("with outputs", () => {
+    const PR_STATUS = {
+      level: "project" as const,
+      root: "/code/platform",
+      path: "scripts/pr-status.sh",
+      fingerprint: "f2",
+      content: "echo '{}'\n",
+    };
+
+    function shipped(): FlowRunAggregate {
+      const run = FlowRunAggregate.start({
+        id: "run-1",
+        taskId: "task-1",
+        sessionId: "session-0",
+        ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+        source: { kind: "working-tree" },
+        snapshot: {
+          name: "ship",
+          argument: "",
+          inputs: [],
+          steps: [
+            {
+              ...skill("build", "new"),
+              outputs: [
+                {
+                  key: "pr_url",
+                  type: "url",
+                  required: true,
+                  secret: false,
+                  refresh: PR_STATUS,
+                  show: true,
+                },
+                {
+                  key: "notes",
+                  type: "text",
+                  required: false,
+                  secret: false,
+                  refresh: null,
+                  show: false,
+                },
+                {
+                  key: "token",
+                  type: "text",
+                  required: false,
+                  secret: true,
+                  refresh: null,
+                  show: true,
+                },
+              ],
+            },
+            TEST,
+            skill("ship", "new"),
+          ],
+          launch: null,
+        },
+        at: LAUNCHED,
+      });
+      run.saved();
+      return run;
+    }
+
+    it("lists each declared output a step run recorded under it, never a secret one nor an undeclared one", () => {
+      const run = shipped();
+      playBuild(run, {
+        outputs: {
+          pr_url: "https://example.test/pr/1",
+          notes: "draft",
+          token: "hunter2",
+        },
+        outcome: "fail",
+      });
+      playBuild(run, {
+        outputs: { pr_url: "https://example.test/pr/2" },
+        outcome: "pass",
+      });
+
+      const build = view.steps(run).steps[0];
+
+      expect(
+        build?.stepRuns.map(({ round, outputs }) => [round, outputs]),
+      ).toEqual([
+        [
+          0,
+          [
+            {
+              key: "pr_url",
+              value: "https://example.test/pr/1",
+              type: "url",
+              refresh: "scripts/pr-status.sh",
+              show: true,
+            },
+            {
+              key: "notes",
+              value: "draft",
+              type: "text",
+              refresh: null,
+              show: false,
+            },
+          ],
+        ],
+        [
+          1,
+          [
+            {
+              key: "pr_url",
+              value: "https://example.test/pr/2",
+              type: "url",
+              refresh: "scripts/pr-status.sh",
+              show: true,
+            },
+          ],
+        ],
+      ]);
+      expect(
+        view.steps(run).steps[1]?.stepRuns.map(({ outputs }) => outputs),
+      ).toEqual([[], []]);
+    });
+
+    it("gives the task the outputs of each step's last play, in the flow's order, with the step run they came from", () => {
+      const run = shipped();
+      playBuild(run, {
+        outputs: { pr_url: "https://example.test/pr/1", notes: "draft" },
+        outcome: "fail",
+      });
+      playBuild(run, {
+        outputs: { pr_url: "https://example.test/pr/2" },
+        outcome: "pass",
+      });
+
+      expect(view.node(run).outputs).toEqual([
+        {
+          seq: 2,
+          stepId: "build",
+          stepIndex: 0,
+          key: "pr_url",
+          value: "https://example.test/pr/2",
+          type: "url",
+          refresh: "scripts/pr-status.sh",
+          show: true,
+        },
+      ]);
+    });
+
+    it("finds the frozen refresh: script and the value of one output of a step run, never for an output without one", () => {
+      const run = shipped();
+      playBuild(run, {
+        outputs: {
+          pr_url: "https://example.test/pr/1",
+          notes: "draft",
+          token: "x",
+        },
+        outcome: "fail",
+      });
+
+      expect(view.refresher(run, { seq: 0, key: "pr_url" })).toEqual({
+        taskId: "task-1",
+        script: PR_STATUS,
+        value: "https://example.test/pr/1",
+      });
+      expect(view.refresher(run, { seq: 0, key: "notes" })).toBeNull();
+      expect(view.refresher(run, { seq: 0, key: "token" })).toBeNull();
+      expect(view.refresher(run, { seq: 1, key: "pr_url" })).toBeNull();
+      expect(view.refresher(run, { seq: 9, key: "pr_url" })).toBeNull();
+    });
+
+    it("gives the task the outputs of every item run of a foreach step's last play", () => {
+      const run = launchedWith({
+        name: "hosts",
+        value: "alpha\nbeta",
+        type: "text",
+        secret: false,
+      });
+      const upgraded = FlowRunAggregate.start({
+        id: run.id,
+        taskId: run.taskId,
+        sessionId: "session-0",
+        ref: run.ref,
+        source: { kind: "working-tree" },
+        snapshot: {
+          ...run.snapshot,
+          steps: [
+            {
+              ...UPGRADE,
+              outputs: [
+                {
+                  key: "report",
+                  type: "url",
+                  required: false,
+                  secret: false,
+                  refresh: null,
+                  show: true,
+                },
+              ],
+            },
+          ],
+        },
+        at: LAUNCHED,
+      });
+      for (const host of ["alpha", "beta"]) {
+        const seq = upgraded.currentStep()?.seq ?? -1;
+        upgraded.recordOutput({
+          seq,
+          output: { key: "report", value: `https://example.test/${host}` },
+          at: LATER,
+        });
+        upgraded.advance({
+          fromSeq: seq,
+          nextSessionId: `session-${host}`,
+          at: LATER,
+        });
+      }
+
+      expect(
+        view.node(upgraded).outputs.map(({ seq, value }) => [seq, value]),
+      ).toEqual([
+        [1, "https://example.test/alpha"],
+        [2, "https://example.test/beta"],
+      ]);
+    });
   });
 });

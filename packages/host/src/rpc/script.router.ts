@@ -6,6 +6,8 @@ import {
   toGetStepScriptRunQuery,
   toListStepScriptRunsQuery,
   toListTrustedReposQuery,
+  toOutputRefreshed,
+  toRefreshStepOutputCommand,
   toRevokeTrustCommand,
   toRunScriptCommand,
   toScriptDone,
@@ -55,6 +57,11 @@ export const scriptRouter = {
   runs: os.script.runs.handler(async ({ context, input }) =>
     toStepScriptRuns(
       await context.queryBus.execute(toListStepScriptRunsQuery(input)),
+    ),
+  ),
+  refreshOutput: os.script.refreshOutput.handler(async ({ context, input }) =>
+    toOutputRefreshed(
+      await context.commandBus.execute(toRefreshStepOutputCommand(input)),
     ),
   ),
 };

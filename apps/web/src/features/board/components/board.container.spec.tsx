@@ -60,6 +60,7 @@ vi.mock("~/lib/host", async () => {
     },
     sync: { mode: () => Promise.resolve({ mode: host.mode }) },
     task: { list: () => new Promise(() => undefined) },
+    flow: { taskRuns: () => new Promise(() => undefined) },
     team: {
       board: () => Promise.resolve({ members: [], cards: [], next: 0 }),
       watchBoard: (

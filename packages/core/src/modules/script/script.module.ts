@@ -11,6 +11,7 @@ import {
   type ScriptDiskPort,
 } from "@repo/core/modules/script/adapters/script-disk/script-disk.port";
 import { DeclineScriptCommandHandler } from "@repo/core/modules/script/commands/decline-script/decline-script.command-handler";
+import { RefreshStepOutputCommandHandler } from "@repo/core/modules/script/commands/refresh-step-output/refresh-step-output.command-handler";
 import { RevokeTrustCommandHandler } from "@repo/core/modules/script/commands/revoke-trust/revoke-trust.command-handler";
 import { RunScriptCommandHandler } from "@repo/core/modules/script/commands/run-script/run-script.command-handler";
 import { SuggestFlowInputCommandHandler } from "@repo/core/modules/script/commands/suggest-flow-input/suggest-flow-input.command-handler";
@@ -21,6 +22,7 @@ import { SCRIPT_DB } from "@repo/core/modules/script/database/script.tables";
 import { StepScriptRunRepository } from "@repo/core/modules/script/database/step-script-run/step-script-run.repository";
 import { STEP_SCRIPT_RUN_REPOSITORY } from "@repo/core/modules/script/database/step-script-run/step-script-run.repository.port";
 import { CommandNotFoundDomainService } from "@repo/core/modules/script/domain/services/command-not-found/command-not-found.domain-service";
+import { OutputStateDomainService } from "@repo/core/modules/script/domain/services/output-state/output-state.domain-service";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
 import { ScriptLogDomainService } from "@repo/core/modules/script/domain/services/script-log/script-log.domain-service";
 import { SuggestionListDomainService } from "@repo/core/modules/script/domain/services/suggestion-list/suggestion-list.domain-service";
@@ -32,6 +34,7 @@ import { ListTrustedReposQueryHandler } from "@repo/core/modules/script/queries/
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
 import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
+import { OutputRefreshService } from "@repo/core/modules/script/services/output-refresh/output-refresh.service";
 import { ScriptRunnerService } from "@repo/core/modules/script/services/script-runner/script-runner.service";
 import { ScriptRunningService } from "@repo/core/modules/script/services/script-running/script-running.service";
 import { ScriptTrustService } from "@repo/core/modules/script/services/script-trust/script-trust.service";
@@ -103,6 +106,9 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FrozenScriptGateService,
     SuggestRunService,
     SuggestFlowInputCommandHandler,
+    OutputStateDomainService,
+    OutputRefreshService,
+    RefreshStepOutputCommandHandler,
   ],
   exports: [ScriptService],
 })
