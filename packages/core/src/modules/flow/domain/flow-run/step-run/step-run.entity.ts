@@ -1,6 +1,7 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import type { PlayedStep } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type {
+  Answerer,
   ItemValue,
   RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -10,6 +11,10 @@ export type StepOutputs = Readonly<Record<string, string>>;
 export interface StepOutput {
   key: string;
   value: string;
+}
+
+export interface RecordedAnswer extends Answerer {
+  at: Date;
 }
 
 export interface StepItem {
@@ -28,6 +33,8 @@ export interface StepRunProps {
   sessionId: string | null;
   status: RunStatus;
   outputs: StepOutputs;
+  answer: RecordedAnswer | null;
+  notifyFailedAt: Date | null;
   startedAt: Date;
   endedAt: Date | null;
 }
@@ -82,6 +89,8 @@ export class StepRunEntity extends Entity<StepRunProps> {
         sessionId: input.sessionId,
         status: "running",
         outputs: {},
+        answer: null,
+        notifyFailedAt: null,
         startedAt: input.at,
         endedAt: null,
       },
@@ -151,6 +160,14 @@ export class StepRunEntity extends Entity<StepRunProps> {
     return this.props.outputs;
   }
 
+  public get answer(): RecordedAnswer | null {
+    return this.props.answer;
+  }
+
+  public get notifyFailedAt(): Date | null {
+    return this.props.notifyFailedAt;
+  }
+
   public get startedAt(): Date {
     return this.props.startedAt;
   }
@@ -195,6 +212,16 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public records(outputs: StepOutputs, at: Date): void {
     this.props.outputs = { ...outputs };
+    this.touch(at);
+  }
+
+  public recordsAnswerer(answerer: Answerer, at: Date): void {
+    this.props.answer = { ...answerer, at };
+    this.touch(at);
+  }
+
+  public notifyFails(at: Date): void {
+    this.props.notifyFailedAt = at;
     this.touch(at);
   }
 

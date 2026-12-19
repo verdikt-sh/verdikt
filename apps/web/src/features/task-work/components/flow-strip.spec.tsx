@@ -190,6 +190,7 @@ function runAt({
     missing,
     stop: null,
     suspension: null,
+    answer: null,
     paused: false,
     done: stepIndex === 2,
     upcoming: stepIndex === 2 ? null : stepIndex + 1,
@@ -460,6 +461,7 @@ function argsRun(): FlowRun {
     missing: [],
     stop: null,
     suspension: null,
+    answer: null,
     paused: false,
     done: false,
     upcoming: 2,
@@ -556,6 +558,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
     missing: [],
     stop: null,
     suspension: null,
+    answer: null,
     paused: false,
     done: false,
     upcoming: 2,
@@ -1043,6 +1046,7 @@ it("asks the question of a suspended step above the strip, and answers it with a
     ],
     buttons: ["Open as draft", "End the run"],
     continues: false,
+    notify: null,
   });
 
   const form = await screen.findByRole("form", { name: "Answer the step" });
@@ -1079,6 +1083,7 @@ it("keeps the answer buttons off until every required field is filled, and shows
     ],
     buttons: ["ok"],
     continues: true,
+    notify: null,
   });
 
   const send = await screen.findByRole("button", { name: "Continue" });
@@ -1107,6 +1112,7 @@ it("shows what a step waiting for approval will send, and follows it to its sess
   const { router } = renderSuspended({
     kind: "approval",
     payload: "/open-pr https://github.com/acme/platform/pull/7",
+    notify: null,
   });
 
   const group = await screen.findByRole("group", { name: "Approve the step" });
@@ -1128,7 +1134,11 @@ it("shows what a step waiting for approval will send, and follows it to its sess
 
 it("rejects a step waiting for approval, and says so when the step no longer waits", async () => {
   host.rejectStep.mockResolvedValue({ handled: false });
-  renderSuspended({ kind: "approval", payload: "./scripts/deploy.sh" });
+  renderSuspended({
+    kind: "approval",
+    payload: "./scripts/deploy.sh",
+    notify: null,
+  });
 
   fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
 
@@ -1141,10 +1151,208 @@ it("rejects a step waiting for approval, and says so when the step no longer wai
   });
 });
 
+const CHOICE = {
+  kind: "choice",
+  question: "Which one ships?",
+  variants: [
+    {
+      label: "careful",
+      kind: "skill",
+      minutes: 12,
+      rank: 1,
+      score: 0.82,
+      why: ["Smallest diff"],
+    },
+    {
+      label: "fast",
+      kind: "skill",
+      minutes: null,
+      rank: 2,
+      score: 0.4,
+      why: [],
+    },
+  ],
+  suggested: "careful",
+  reasons: ["Both pass the tests."],
+  notify: { script: "scripts/ask-slack.sh", failed: false },
+} as const satisfies FlowRun["suspension"];
+
+function choiceRun(suspension: FlowRun["suspension"]): FlowRun {
+  const run = suspendedRun(suspension);
+  return {
+    ...run,
+    steps: run.steps.map((step, index) =>
+      index === 1
+        ? {
+            kind: "choose",
+            id: "pick",
+            question: "Which one ships?",
+            transition: "goes-on",
+            status: "suspended",
+            round: 0,
+          }
+        : step,
+    ),
+  };
+}
+
+it("lists the variants of a choose: step in the judge's order, the suggested one preselected, and keeps the one picked", async () => {
+  host.answerStep.mockResolvedValue({ handled: true });
+  host.runStep.mockResolvedValue({
+    run: choiceRun(CHOICE),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const card = await screen.findByRole("group", { name: "Choose a variant" });
+  expect(card).toHaveTextContent("Which one ships?");
+  expect(card).toHaveTextContent("Step pick of /ship, run 1");
+  const rows = within(card).getAllByRole("radio");
+  expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
+    "careful",
+    "fast",
+  ]);
+  expect(rows[0]).toBeChecked();
+  expect(card).toHaveTextContent("#1 careful");
+  expect(card).toHaveTextContent("Session · 12m");
+  expect(card).toHaveTextContent("suggested");
+  expect(card).toHaveTextContent("0.82");
+  expect(card).toHaveTextContent("Smallest diff");
+  expect(card).toHaveTextContent("Both pass the tests.");
+  expect(card).toHaveTextContent(
+    "Also asked through scripts/ask-slack.sh: the first answer wins.",
+  );
+  fireEvent.click(within(card).getByRole("radio", { name: "fast" }));
+  fireEvent.click(within(card).getByRole("button", { name: "Keep fast" }));
+
+  await vi.waitFor(() => {
+    expect(host.answerStep).toHaveBeenCalledExactlyOnceWith({
+      runId: "run-1",
+      seq: 1,
+      answer: "fast",
+      fields: {},
+    });
+  });
+});
+
+it("preselects no variant of a choose: step without a suggest:, so Keep waits for a pick", async () => {
+  host.runStep.mockResolvedValue({
+    run: choiceRun({ ...CHOICE, suggested: null, notify: null }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const card = await screen.findByRole("group", { name: "Choose a variant" });
+  for (const row of within(card).getAllByRole("radio")) {
+    expect(row).not.toBeChecked();
+  }
+  expect(within(card).getByRole("button", { name: "Keep" })).toBeDisabled();
+  expect(card).not.toHaveTextContent("suggested");
+});
+
+it("says when the notify script of a choice failed, and ends the run from the card once confirmed", async () => {
+  host.stopRun.mockResolvedValue({ handled: true });
+  host.runStep.mockResolvedValue({
+    run: choiceRun({
+      ...CHOICE,
+      notify: { script: "scripts/ask-slack.sh", failed: true },
+    }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const card = await screen.findByRole("group", { name: "Choose a variant" });
+  expect(card).toHaveTextContent("Notify failed: scripts/ask-slack.sh");
+  fireEvent.click(within(card).getByRole("button", { name: "End the run" }));
+  const dialog = await screen.findByRole("dialog", { name: "Stop /ship?" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Stop flow" }));
+
+  await vi.waitFor(() => {
+    expect(host.stopRun).toHaveBeenCalledExactlyOnceWith({ runId: "run-1" });
+  });
+});
+
+it("shows who answered a step, through what, when, and their note", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...choiceRun(null),
+      status: "running",
+      answer: {
+        kind: "script",
+        by: "Ada",
+        via: "Slack",
+        note: "ship the careful one",
+        script: "scripts/ask-slack.sh",
+        choice: "careful",
+        at: "2026-12-19T10:00:00.000Z",
+      },
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const line = await screen.findByLabelText("Answered");
+  expect(line).toHaveTextContent("Kept careful");
+  expect(line).toHaveTextContent("by Ada");
+  expect(line).toHaveTextContent("through Slack");
+  expect(line).toHaveTextContent("“ship the careful one”");
+  expect(within(line).getByText(/19 Dec/)).toBeInTheDocument();
+});
+
+const ANSWERED_IN_APP = {
+  kind: "person",
+  by: null,
+  via: null,
+  note: null,
+  script: null,
+  at: "2026-12-19T10:00:00.000Z",
+} as const;
+
+it("says which button answered an ask step, rather than that a variant was kept", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...suspendedRun(null),
+      status: "running",
+      answer: { ...ANSWERED_IN_APP, choice: "draft" },
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  expect(await screen.findByLabelText("Answered")).toHaveTextContent(
+    "Answered draft",
+  );
+});
+
+it("says a step waiting for approval was rejected, rather than that a variant was kept", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...runAt({ stepIndex: 1 }),
+      answer: { ...ANSWERED_IN_APP, choice: "rejected" },
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  expect(await screen.findByLabelText("Answered")).toHaveTextContent(
+    "Rejected",
+  );
+});
+
 it("shows the place of a suspended last step instead of Done, since the run has not ended", async () => {
   host.runStep.mockResolvedValue({
     run: {
-      ...suspendedRun({ kind: "approval", payload: "./scripts/deploy.sh" }),
+      ...suspendedRun({
+        kind: "approval",
+        payload: "./scripts/deploy.sh",
+        notify: null,
+      }),
       done: true,
     },
     seq: 1,

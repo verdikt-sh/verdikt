@@ -36,13 +36,16 @@ export class FlowScriptReadService {
   }: FrozenScriptsInput): Promise<Map<string, FrozenScript>> {
     const paths = new Set(
       (flow.definition?.steps ?? []).flatMap((step) =>
-        step.kind === "unknown" || step.kind === "ask"
+        step.kind === "unknown"
           ? []
           : [
               ...(step.kind === "script" ? [step.path] : []),
-              ...(step.outputs ?? []).flatMap(({ refresh }) =>
-                refresh === null ? [] : [refresh],
-              ),
+              ...(step.notify === null ? [] : [step.notify.path]),
+              ...(step.kind === "ask" || step.kind === "choose"
+                ? []
+                : (step.outputs ?? []).flatMap(({ refresh }) =>
+                    refresh === null ? [] : [refresh],
+                  )),
             ],
       ),
     );

@@ -40,6 +40,7 @@ function idOf(index: number): string {
 function step(id: string, skill: string) {
   return {
     kind: "skill" as const,
+    notify: null,
     confirm: false,
     foreach: null,
     id,
@@ -151,6 +152,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           steps: [
             {
               kind: "script",
+              notify: null,
               confirm: false,
               foreach: null,
               id: "check",

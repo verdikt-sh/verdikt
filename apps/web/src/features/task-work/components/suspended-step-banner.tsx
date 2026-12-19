@@ -30,6 +30,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import {
+  AnsweredLine,
+  ChoiceCard,
+  NotifyLine,
+} from "~/features/task-work/components/choice-card";
 import { notifyFailure } from "~/lib/notify";
 import { stepLink } from "~/lib/step-link";
 
@@ -45,7 +50,21 @@ export function SuspendedStepBanner({
   run: FlowRun;
 }) {
   if (run.suspension === null) {
-    return null;
+    return run.answer === null ? null : (
+      <AnsweredLine
+        answer={run.answer}
+        asked={run.steps[run.stepIndex]?.kind ?? null}
+      />
+    );
+  }
+  if (run.suspension.kind === "choice") {
+    return (
+      <ChoiceCard
+        key={`${run.runId}:${String(run.seq)}`}
+        run={run}
+        choice={run.suspension}
+      />
+    );
   }
   return run.suspension.kind === "ask" ? (
     <AskBanner
@@ -127,6 +146,7 @@ function AskBanner({
         </TooltipTrigger>
         <TooltipContent className="max-w-md">{ask.question}</TooltipContent>
       </Tooltip>
+      <NotifyLine choice={ask} />
       {ask.fields.map((field) => (
         <FieldInput
           key={field.name}
@@ -235,6 +255,7 @@ function ApprovalBanner({
           <span className="font-mono">{approval.payload}</span>
         </TooltipContent>
       </Tooltip>
+      <NotifyLine choice={approval} />
       <div className="flex shrink-0 items-center gap-1.5">
         <Button
           size="xs"

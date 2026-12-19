@@ -14,6 +14,7 @@ import { promisify } from "node:util";
 
 import {
   AGENT_COMMAND_USAGE,
+  ANSWERED_MESSAGE,
   ENDED_SESSION_MESSAGE,
   OUTSIDE_SESSION_MESSAGE,
   REPORTED_MESSAGE,
@@ -24,7 +25,10 @@ import {
   AGENT_COMMAND_SCRIPT_PATH,
 } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
 import { FileAgentPluginAdapter } from "@repo/core/modules/session/adapters/agent-plugin/file-agent-plugin.adapter";
-import type { FrictionArrival } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import type {
+  FrictionArrival,
+  OnAnswerArrival,
+} from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { NodeHttpHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -291,15 +295,34 @@ describe("FileAgentPluginAdapter", () => {
       const CHANNEL = "a-token-of-a-script-step";
       const REFUSAL = "Write an output as key=value.";
       let outputs: string[];
+      let answers: OnAnswerArrival;
+      let answered: unknown[];
 
       beforeEach(() => {
         outputs = [];
-        receiver.admitChannel(CHANNEL, (text) => {
-          if (text.startsWith("1st")) {
-            return { accepted: false, refusal: REFUSAL, reason: "invalid" };
-          }
-          outputs.push(text);
-          return { accepted: true, refusal: null };
+        answered = [];
+        answers = (text) => {
+          const answer: unknown = JSON.parse(text);
+          answered.push(answer);
+          return Promise.resolve(
+            text.includes('"choice":"late"')
+              ? {
+                  accepted: false,
+                  refusal: "This ask is already answered.",
+                  reason: "closed",
+                }
+              : { accepted: true, refusal: null },
+          );
+        };
+        receiver.admitChannel(CHANNEL, {
+          onOutput: (text) => {
+            if (text.startsWith("1st")) {
+              return { accepted: false, refusal: REFUSAL, reason: "invalid" };
+            }
+            outputs.push(text);
+            return { accepted: true, refusal: null };
+          },
+          onAnswer: answers,
         });
       });
 
@@ -344,6 +367,65 @@ describe("FileAgentPluginAdapter", () => {
           stdout: "",
           stderr:
             "Only a step of a flow records outputs: this session runs none.\n",
+        });
+      });
+
+      it("sends a flow answer as JSON, with who answered, through what and their note", async () => {
+        await expect(
+          run(command, {
+            args: [
+              "flow",
+              "answer",
+              "--ask",
+              "run-1/3",
+              "--choice",
+              "careful",
+              "--by",
+              "Ada",
+              "--via",
+              "Slack",
+              "--note",
+              "ship it",
+            ],
+            env: step(),
+          }),
+        ).resolves.toEqual({
+          code: 0,
+          stdout: `${ANSWERED_MESSAGE}\n`,
+          stderr: "",
+        });
+
+        expect(answered).toEqual([
+          {
+            ask: "run-1/3",
+            choice: "careful",
+            by: "Ada",
+            via: "Slack",
+            note: "ship it",
+          },
+        ]);
+      });
+
+      it("prints why a flow answer was refused, and its usage without --ask or --choice", async () => {
+        await expect(
+          run(command, {
+            args: ["flow", "answer", "--ask", "run-1/3", "--choice", "late"],
+            env: step(),
+          }),
+        ).resolves.toEqual({
+          code: 1,
+          stdout: "",
+          stderr: "This ask is already answered.\n",
+        });
+        await expect(
+          run(command, {
+            args: ["flow", "answer", "--choice", "careful"],
+            env: step(),
+          }),
+        ).resolves.toEqual({
+          code: 2,
+          stdout: "",
+          stderr: `${AGENT_COMMAND_USAGE}\n`,
         });
       });
 

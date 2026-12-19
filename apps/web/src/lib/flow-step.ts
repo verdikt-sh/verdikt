@@ -4,6 +4,7 @@ export const STEP_KINDS = {
   skill: "Session",
   script: "Script",
   ask: "Question",
+  choose: "Choice",
   unknown: "Unknown",
 } as const satisfies Record<FlowStep["kind"], string>;
 

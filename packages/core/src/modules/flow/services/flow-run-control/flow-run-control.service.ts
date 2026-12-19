@@ -86,12 +86,20 @@ export class FlowRunControlService {
         return null;
       }
       const from = run.runs().sessionIds().at(-1) ?? null;
+      const asked = run.currentStep();
+      const askedSeq = asked?.isIn("suspended") === true ? asked.seq : null;
       const at = this.clock.now();
       const gone = move(run, at);
       if (gone === null) {
         return null;
       }
       await this.runs.save(run);
+      if (
+        askedSeq !== null &&
+        run.stepAt(askedSeq)?.isIn("suspended") !== true
+      ) {
+        this.notice.askClosed(run, askedSeq);
+      }
       if (gone.kind === "next") {
         await this.scriptSteps.opened(run, { from, next: gone.step, at });
       }

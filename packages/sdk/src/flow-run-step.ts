@@ -47,10 +47,20 @@ export const flowRunAskStepSchema = z.strictObject({
   round: z.number().int().nonnegative(),
 });
 
+export const flowRunChooseStepSchema = z.strictObject({
+  kind: z.literal("choose"),
+  id: z.string(),
+  question: z.string().nullable(),
+  transition: z.literal("goes-on"),
+  status: stepStatusSchema,
+  round: z.number().int().nonnegative(),
+});
+
 export const flowRunStepSchema = z.discriminatedUnion("kind", [
   flowRunSkillStepSchema,
   flowRunScriptStepSchema,
   flowRunAskStepSchema,
+  flowRunChooseStepSchema,
 ]);
 
 export const askFieldSchema = z.strictObject({
@@ -61,23 +71,61 @@ export const askFieldSchema = z.strictObject({
   options: z.array(z.string()),
 });
 
+const notifySchema = z.strictObject({
+  script: z.string(),
+  failed: z.boolean(),
+});
+
 export const askSuspensionSchema = z.strictObject({
   kind: z.literal("ask"),
   question: z.string(),
   fields: z.array(askFieldSchema),
   buttons: z.array(z.string()),
   continues: z.boolean(),
+  notify: notifySchema.nullable(),
 });
 
 export const approvalSuspensionSchema = z.strictObject({
   kind: z.literal("approval"),
   payload: z.string(),
+  notify: notifySchema.nullable(),
+});
+
+const variantSchema = z.strictObject({
+  label: z.string(),
+  kind: z.enum(["skill", "script"]),
+  minutes: z.number().int().nonnegative().nullable(),
+  rank: z.number().int().positive().nullable(),
+  score: z.number().nullable(),
+  why: z.array(z.string()),
+});
+
+export const choiceSuspensionSchema = z.strictObject({
+  kind: z.literal("choice"),
+  question: z.string().nullable(),
+  variants: z.array(variantSchema),
+  suggested: z.string().nullable(),
+  reasons: z.array(z.string()),
+  notify: notifySchema.nullable(),
 });
 
 export const suspensionSchema = z.discriminatedUnion("kind", [
   askSuspensionSchema,
   approvalSuspensionSchema,
+  choiceSuspensionSchema,
 ]);
+
+const answererKindSchema = z.enum(["person", "step", "script"]);
+
+export const recordedAnswerSchema = z.strictObject({
+  kind: answererKindSchema,
+  by: z.string().nullable(),
+  via: z.string().nullable(),
+  note: z.string().nullable(),
+  script: z.string().nullable(),
+  choice: z.string().nullable(),
+  at: z.iso.datetime(),
+});
 
 export const answerStopSchema = z.strictObject({
   kind: z.literal("answer"),

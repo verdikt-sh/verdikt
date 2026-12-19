@@ -83,6 +83,7 @@ const RUN = {
   missing: [],
   stop: null,
   suspension: null,
+  answer: null,
   paused: false,
   done: false,
   upcoming: 2,
@@ -336,6 +337,7 @@ it("shows a suspended ask step with its question above, and says the run waits f
         fields: [],
         buttons: ["ok"],
         continues: true,
+        notify: null,
       },
     },
     seq: 1,
@@ -355,12 +357,55 @@ it("shows a suspended ask step with its question above, and says the run waits f
   expect(host.step).not.toHaveBeenCalled();
 });
 
+it("shows a choose step already answered with who kept which variant, rather than a page that is not found", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "running",
+      steps: RUN.steps.map((step, index) =>
+        index === 1
+          ? {
+              kind: "choose",
+              id: "pick",
+              question: "Which build goes on?",
+              transition: "goes-on",
+              status: "success",
+              round: 0,
+            }
+          : step,
+      ),
+      answer: {
+        kind: "person",
+        by: null,
+        via: null,
+        note: null,
+        script: null,
+        choice: "fancy",
+        at: "2026-12-19T10:00:00.000Z",
+      },
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  openStep({ tasks: [task()] });
+
+  expect(await screen.findByLabelText("Answered")).toHaveTextContent(
+    "Kept fancy",
+  );
+  expect(screen.getByRole("banner")).toHaveTextContent("pick");
+  expect(host.step).not.toHaveBeenCalled();
+});
+
 it("shows a script step waiting for approval without reading a script run it has not started", async () => {
   host.runStep.mockResolvedValue({
     run: {
       ...RUN,
       status: "suspended",
-      suspension: { kind: "approval", payload: "./scripts/check.sh" },
+      suspension: {
+        kind: "approval",
+        payload: "./scripts/check.sh",
+        notify: null,
+      },
     },
     seq: 1,
     taskId: TASK_ID,

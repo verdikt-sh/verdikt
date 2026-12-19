@@ -1,20 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
-import type {
-  RouteStop,
-  StepStatus,
-} from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
-import type {
-  AskField,
-  FlowLevel,
-  FrozenScript,
-  OutputType,
-  RunStatus,
-  SnapshotStep,
-  StepSession,
-  StepTarget,
-  Transition,
+import {
+  OUTCOME_OUTPUT,
+  type SnapshotNotify,
+  type SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import {
@@ -24,159 +14,23 @@ import {
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
-
-export interface FlowRunSkillStepView {
-  kind: "skill";
-  skill: string;
-  args: string | null;
-  prompt: string;
-  transition: Transition;
-  status: StepStatus;
-  round: number;
-}
-
-export interface FlowRunScriptStepView {
-  kind: "script";
-  id: string;
-  path: string;
-  transition: "goes-on";
-  outputs: Record<string, string>;
-  status: StepStatus;
-  round: number;
-}
-
-export interface FlowRunAskStepView {
-  kind: "ask";
-  id: string;
-  question: string;
-  transition: "goes-on";
-  status: StepStatus;
-  round: number;
-}
-
-export type FlowRunStepView =
-  | FlowRunSkillStepView
-  | FlowRunScriptStepView
-  | FlowRunAskStepView;
-
-export interface AskSuspensionView {
-  kind: "ask";
-  question: string;
-  fields: AskField[];
-  buttons: string[];
-  continues: boolean;
-}
-
-export interface ApprovalSuspensionView {
-  kind: "approval";
-  payload: string;
-}
-
-export type SuspensionView = AskSuspensionView | ApprovalSuspensionView;
-
-export interface FlowRunView {
-  runId: string;
-  status: RunStatus;
-  flowName: string;
-  steps: FlowRunStepView[];
-  seq: number;
-  stepIndex: number;
-  round: number;
-  missing: string[];
-  stop: RouteStop | null;
-  paused: boolean;
-  suspension: SuspensionView | null;
-  done: boolean;
-  upcoming: number | null;
-  next: StepTarget | null;
-}
-
-export interface TaskRunItemView {
-  index: number;
-  count: number;
-  label: string;
-}
-
-export interface TaskRunStepView {
-  seq: number;
-  stepId: string;
-  round: number;
-  looped: boolean;
-  status: RunStatus;
-  target: StepTarget;
-  item: TaskRunItemView | null;
-}
-
-export interface StepOutputView {
-  key: string;
-  value: string;
-  type: OutputType;
-  refresh: string | null;
-  show: boolean;
-}
-
-export interface TaskOutputView extends StepOutputView {
-  seq: number;
-  stepId: string;
-  stepIndex: number;
-}
-
-export interface OutputRefresher {
-  taskId: string;
-  script: FrozenScript;
-  value: string;
-}
-
-export interface TaskRunView {
-  taskId: string;
-  runId: string;
-  flowName: string;
-  level: FlowLevel;
-  status: RunStatus;
-  currentSeq: number | null;
-  stepIndex: number;
-  stepCount: number;
-  steps: TaskRunStepView[];
-  outputs: TaskOutputView[];
-}
-
-export interface StepRunView extends TaskRunStepView {
-  outputs: StepOutputView[];
-  answer: string | null;
-  startedAt: string;
-  endedAt: string | null;
-}
-
-export interface StepEdgeView {
-  answer: string | null;
-  to: string | null;
-  taken: boolean;
-}
-
-export interface StepWithRunsView {
-  id: string;
-  does: string;
-  next: StepEdgeView[];
-  status: StepStatus;
-  session: StepSession | null;
-  max: number | null;
-  stepRuns: StepRunView[];
-}
-
-export interface StepsOfRunView {
-  startedAt: string;
-  base: string | null;
-  steps: StepWithRunsView[];
-}
-
-export interface FlowStepOf {
-  flow: string;
-  level: FlowLevel;
-  run: string;
-  step: number;
-  steps: number;
-  skill: string;
-}
+import type {
+  FlowRunStepView,
+  NotifyView,
+  SuspensionView,
+  RecordedAnswerView,
+  FlowRunView,
+  TaskRunStepView,
+  StepOutputView,
+  TaskOutputView,
+  OutputRefresher,
+  TaskRunView,
+  StepRunView,
+  StepEdgeView,
+  StepWithRunsView,
+  StepsOfRunView,
+  FlowStepOf,
+} from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 
 @Injectable()
 export class FlowRunViewService {
@@ -272,6 +126,16 @@ export class FlowRunViewService {
         const round = played?.round ?? 0;
         const outputs =
           played === null ? recorded : run.runs().outputsBefore(played.seq);
+        if (step.kind === "choose") {
+          return {
+            kind: "choose",
+            id: step.id,
+            question: step.question,
+            transition: "goes-on",
+            status,
+            round,
+          };
+        }
         if (step.kind === "ask") {
           return {
             kind: "ask",
@@ -320,6 +184,7 @@ export class FlowRunViewService {
       stop: run.currentStep()?.seq === seq ? run.path().stop() : null,
       paused: run.isPaused(),
       suspension: this.suspensionOf(run, seq),
+      answer: this.answerOf(run, seq),
       done: after?.kind === "end",
       upcoming: after?.kind === "step" ? after.index : null,
       next: run.runs().targetAt(seq + 1),
@@ -344,6 +209,27 @@ export class FlowRunViewService {
       round: played.round,
       outputs: run.runs().outputsBefore(seq),
     };
+    const notify = this.notifyOf(step.notify, played);
+    if (step.kind === "choose") {
+      const choice = run.choiceAt(seq);
+      return {
+        kind: "choice",
+        question: step.question,
+        variants: (choice?.variants ?? []).map(
+          ({ label, kind, minutes, rank, score, why }) => ({
+            label,
+            kind,
+            minutes,
+            rank,
+            score,
+            why,
+          }),
+        ),
+        suggested: choice?.suggested ?? null,
+        reasons: choice?.reasons ?? [],
+        notify,
+      };
+    }
     return step.kind === "ask"
       ? {
           kind: "ask",
@@ -351,6 +237,7 @@ export class FlowRunViewService {
           fields: step.fields,
           buttons: this.suspension.buttonsOf(step),
           continues: this.suspension.continues(step),
+          notify,
         }
       : {
           kind: "approval",
@@ -360,7 +247,42 @@ export class FlowRunViewService {
             item: null,
             args: played.args,
           }),
+          notify,
         };
+  }
+
+  private notifyOf(
+    notify: SnapshotNotify | null,
+    played: StepRunEntity,
+  ): NotifyView | null {
+    return notify === null
+      ? null
+      : { script: notify.script.path, failed: played.notifyFailedAt !== null };
+  }
+
+  public answerOf(
+    run: FlowRunAggregate,
+    seq: number,
+  ): RecordedAnswerView | null {
+    const played = run.stepAt(seq);
+    const answer = played?.answer ?? null;
+    const step = run.path().snapshotStep(seq);
+    if (played === null || answer === null || step === null) {
+      return null;
+    }
+    const { at, ...answerer } = answer;
+    return {
+      ...answerer,
+      choice:
+        step.kind === "choose"
+          ? (played.outputs[OUTCOME_OUTPUT] ?? null)
+          : step.kind === "ask"
+            ? run.path().answerAt(seq)
+            : played.isIn("canceled")
+              ? "rejected"
+              : "approved",
+      at,
+    };
   }
 
   private edgesOf(run: FlowRunAggregate, index: number): StepEdgeView[] {

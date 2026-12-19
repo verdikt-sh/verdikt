@@ -32,6 +32,7 @@ const SHIP: FlowDefinition = {
   steps: [
     {
       kind: "skill",
+      notify: null,
       confirm: false,
       foreach: null,
       id: null,
@@ -47,6 +48,7 @@ const SHIP: FlowDefinition = {
     },
     {
       kind: "skill",
+      notify: null,
       confirm: false,
       foreach: null,
       id: "build",
@@ -113,6 +115,7 @@ function promptOf(args: string | null, argument: string): string {
     steps: [
       {
         kind: "skill",
+        notify: null,
         confirm: false,
         foreach: null,
         id: "rpi",
@@ -312,7 +315,9 @@ describe("FlowExpansionDomainService", () => {
     const listed = (foreach: string) => ({
       ...snapshot,
       steps: snapshot.steps.map((step, index) =>
-        index === 1 && step.kind !== "ask" ? { ...step, foreach } : step,
+        index === 1 && step.kind !== "ask" && step.kind !== "choose"
+          ? { ...step, foreach }
+          : step,
       ),
     });
     const at = {
@@ -428,6 +433,7 @@ describe("FlowExpansionDomainService", () => {
         ...SHIP.steps,
         {
           kind: "script",
+          notify: null,
           confirm: false,
           foreach: null,
           id: null,
@@ -455,6 +461,7 @@ describe("FlowExpansionDomainService", () => {
     );
     expect(launch?.flow.steps.at(-1)).toEqual({
       kind: "script",
+      notify: null,
       confirm: false,
       foreach: null,
       id: "check",
@@ -510,6 +517,7 @@ describe("FlowExpansionDomainService", () => {
             steps: [
               {
                 kind: "script",
+                notify: null,
                 confirm: false,
                 foreach: null,
                 id: null,
@@ -557,6 +565,7 @@ describe("FlowExpansionDomainService", () => {
         steps: [
           {
             kind: "skill",
+            notify: null,
             confirm: false,
             foreach: null,
             id: "research",
@@ -571,6 +580,7 @@ describe("FlowExpansionDomainService", () => {
           },
           {
             kind: "skill",
+            notify: null,
             confirm: false,
             foreach: null,
             id: "build",
@@ -641,6 +651,7 @@ describe("FlowExpansionDomainService", () => {
         steps: [
           {
             kind: "skill",
+            notify: null,
             confirm: false,
             foreach: null,
             id: "implement",
@@ -674,6 +685,7 @@ describe("FlowExpansionDomainService", () => {
       steps: [
         {
           kind: "skill",
+          notify: null,
           confirm: false,
           foreach: null,
           id: "implement",
@@ -863,6 +875,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
     steps: [
       {
         kind: "ask",
+        notify: null,
         id: "decide",
         question:
           "Round ${{ loop.round }}: open ${{ steps.impl.outputs.pr_url }}?",
@@ -874,6 +887,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
       },
       {
         kind: "script",
+        notify: null,
         confirm: true,
         foreach: null,
         id: "deploy",

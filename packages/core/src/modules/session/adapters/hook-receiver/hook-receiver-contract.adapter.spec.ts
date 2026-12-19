@@ -137,15 +137,18 @@ describe.each([
 
   function channel(token: string): string[] {
     const arrivals: string[] = [];
-    receiver.port.admitChannel(token, (text): OutputVerdict => {
-      arrivals.push(text);
-      return text.startsWith("refuse")
-        ? {
-            accepted: false,
-            refusal: "A step records 100 outputs at most.",
-            reason: "too-many",
-          }
-        : { accepted: true, refusal: null };
+    receiver.port.admitChannel(token, {
+      onOutput: (text): OutputVerdict => {
+        arrivals.push(text);
+        return text.startsWith("refuse")
+          ? {
+              accepted: false,
+              refusal: "A step records 100 outputs at most.",
+              reason: "too-many",
+            }
+          : { accepted: true, refusal: null };
+      },
+      onAnswer: null,
     });
     return arrivals;
   }

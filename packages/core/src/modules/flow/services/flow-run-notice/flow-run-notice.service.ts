@@ -1,15 +1,25 @@
 import { Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { leftOf } from "@repo/core/libs/async/versioned-stream";
+import { FlowAskClosedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-closed.event";
+import {
+  FlowAskOpenedEvent,
+  type NotifyAskInput,
+  type NotifyVariant,
+} from "@repo/core/modules/flow/domain/flow-run/flow-ask-opened.event";
 import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-changed.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
+import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { TaskRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/task-run-changed.event";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
+import type { SuspensionView } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import { SessionService } from "@repo/core/modules/session/session.service";
+
+export const CONFIRM_CHOICES = ["approve", "reject"] as const;
 
 export interface FlowRunChange {
   sessionId: string | null;
@@ -59,6 +69,16 @@ export class FlowRunNoticeService {
   public stopped(run: FlowRunAggregate): void {
     this.events.publish(
       new FlowRunStoppedEvent({ runId: run.id, taskId: run.taskId }),
+    );
+  }
+
+  public askClosed(run: FlowRunAggregate, seq: number): void {
+    this.events.publish(
+      new FlowAskClosedEvent({
+        runId: run.id,
+        seq,
+        askId: StepRunEntity.idOf(run.id, seq),
+      }),
     );
   }
 
@@ -145,11 +165,73 @@ export class FlowRunNoticeService {
         taskId: run.taskId,
         seq,
         flow: run.snapshot.name,
-        waitsFor: suspension.kind === "ask" ? "answer" : "approval",
+        waitsFor: suspension.kind === "approval" ? "approval" : "answer",
         text:
-          suspension.kind === "ask" ? suspension.question : suspension.payload,
+          suspension.kind === "ask"
+            ? suspension.question
+            : suspension.kind === "choice"
+              ? (suspension.question ??
+                suspension.variants.map(({ label }) => label).join(", "))
+              : suspension.payload,
       }),
     );
+    this.askOpened(run, { seq, suspension });
+  }
+
+  private askOpened(
+    run: FlowRunAggregate,
+    { seq, suspension }: { seq: number; suspension: SuspensionView },
+  ): void {
+    const step = run.path().snapshotStep(seq);
+    const notify = step?.notify ?? null;
+    if (step === null || notify === null) {
+      return;
+    }
+    const { script, secrets } = notify;
+    this.events.publish(
+      new FlowAskOpenedEvent({
+        runId: run.id,
+        taskId: run.taskId,
+        seq,
+        askId: StepRunEntity.idOf(run.id, seq),
+        flow: run.snapshot.name,
+        script,
+        secrets,
+        input: {
+          ...this.askOf(suspension),
+          flow: run.snapshot.name,
+          run: run.id,
+          step: step.id,
+          with: notify.with,
+        },
+      }),
+    );
+  }
+
+  private askOf(
+    suspension: SuspensionView,
+  ): Pick<NotifyAskInput, "ask" | "question" | "variants"> {
+    if (suspension.kind === "choice") {
+      return {
+        ask: "choose",
+        question: suspension.question,
+        variants: suspension.variants.map((variant) => ({
+          ...plainVariant(variant.label),
+          ...variant,
+        })),
+      };
+    }
+    return suspension.kind === "ask"
+      ? {
+          ask: "ask",
+          question: suspension.question,
+          variants: suspension.buttons.map(plainVariant),
+        }
+      : {
+          ask: "confirm",
+          question: suspension.payload,
+          variants: CONFIRM_CHOICES.map(plainVariant),
+        };
   }
 
   private noted(key: string, sessionId: string | null): void {
@@ -159,4 +241,16 @@ export class FlowRunNoticeService {
     this.wake = Promise.withResolvers<void>();
     woken.resolve();
   }
+}
+
+function plainVariant(label: string): NotifyVariant {
+  return {
+    label,
+    rank: null,
+    score: null,
+    why: [],
+    kind: null,
+    minutes: null,
+    artifacts: [],
+  };
 }

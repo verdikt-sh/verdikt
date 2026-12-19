@@ -2,9 +2,12 @@ import type { FlowRunResponseDto } from "@repo/core/modules/flow/queries/get-flo
 import {
   toAskSuspension,
   toApprovalSuspension,
+  toChoiceSuspension,
   toFlowRunAskStep,
+  toFlowRunChooseStep,
   toFlowRunScriptStep,
   toFlowRunSkillStep,
+  toRecordedAnswer,
 } from "@repo/host/rpc/mappers/flow-run-step.mapper";
 import {
   toSessionTarget,
@@ -32,7 +35,9 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
         ? toFlowRunScriptStep(step)
         : step.kind === "ask"
           ? toFlowRunAskStep(step)
-          : toFlowRunSkillStep(step),
+          : step.kind === "choose"
+            ? toFlowRunChooseStep(step)
+            : toFlowRunSkillStep(step),
     ),
     seq: run.seq,
     stepIndex: run.stepIndex,
@@ -56,7 +61,10 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
         ? null
         : run.suspension.kind === "ask"
           ? toAskSuspension(run.suspension)
-          : toApprovalSuspension(run.suspension),
+          : run.suspension.kind === "choice"
+            ? toChoiceSuspension(run.suspension)
+            : toApprovalSuspension(run.suspension),
+    answer: run.answer === null ? null : toRecordedAnswer(run.answer),
     done: run.done,
     upcoming: run.upcoming,
     next:
@@ -81,7 +89,9 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
         ? toFlowRunScriptStep(step)
         : step.kind === "ask"
           ? toFlowRunAskStep(step)
-          : toFlowRunSkillStep(step),
+          : step.kind === "choose"
+            ? toFlowRunChooseStep(step)
+            : toFlowRunSkillStep(step),
     ),
     seq: run.seq,
     stepIndex: run.stepIndex,
@@ -105,7 +115,10 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
         ? null
         : run.suspension.kind === "ask"
           ? toAskSuspension(run.suspension)
-          : toApprovalSuspension(run.suspension),
+          : run.suspension.kind === "choice"
+            ? toChoiceSuspension(run.suspension)
+            : toApprovalSuspension(run.suspension),
+    answer: run.answer === null ? null : toRecordedAnswer(run.answer),
     done: run.done,
     upcoming: run.upcoming,
     next:

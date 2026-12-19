@@ -9,6 +9,7 @@ import {
   formatDuration,
   formatPercent,
   formatPercentChange,
+  formatScore,
   formatSeconds,
   formatStoredBytes,
   pluralOf,
@@ -73,6 +74,11 @@ it.each([
 it("writes an average with one decimal at most", () => {
   expect(formatAverage(2.1666)).toBe("2.2");
   expect(formatAverage(3)).toBe("3");
+});
+
+it("writes a score with two decimals", () => {
+  expect(formatScore(0.8)).toBe("0.80");
+  expect(formatScore(0.8251)).toBe("0.83");
 });
 
 it("signs a change of a figure as a whole percentage", () => {

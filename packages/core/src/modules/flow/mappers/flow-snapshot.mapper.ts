@@ -3,12 +3,9 @@ import {
   versionedJson,
 } from "@repo/core/libs/json/versioned-json";
 import {
-  ASK_FIELD_TYPES,
-  FLOW_LEVELS,
   type FlowSnapshot,
-  INPUT_TYPES,
-  OUTPUT_TYPES,
   STEP_SESSIONS,
+  type SnapshotAskStep,
   type SnapshotOutput,
   type SnapshotScriptStep,
   type SnapshotSkillStep,
@@ -16,9 +13,17 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import {
-  SESSION_EFFORTS,
-  SESSION_PERMISSION_MODES,
-} from "@repo/core/modules/session/session.service";
+  frozenScriptSchema,
+  inputValueSchema,
+  outputDeclarationsSchema,
+  snapshotAskStepSchema,
+  snapshotChooseStepSchema,
+  snapshotLaunchSchema,
+  snapshotNotifySchema,
+  snapshotOutputsSchema,
+  stepRouteSchema,
+} from "@repo/core/modules/flow/mappers/flow-snapshot-step.mapper";
+import { SESSION_EFFORTS } from "@repo/core/modules/session/session.service";
 import { z } from "zod";
 
 const snapshotStepV1Schema = z.object({
@@ -37,14 +42,6 @@ const snapshotStepV3Schema = snapshotStepV2Schema.extend({
   id: z.string(),
 });
 
-const frozenScriptSchema = z.object({
-  level: z.enum(FLOW_LEVELS),
-  root: z.string(),
-  path: z.string(),
-  fingerprint: z.string(),
-  content: z.string(),
-});
-
 const snapshotScriptStepSchema = z.object({
   kind: z.literal("script"),
   id: z.string(),
@@ -53,9 +50,13 @@ const snapshotScriptStepSchema = z.object({
   transition: z.literal("goes-on"),
 });
 
-type SkillBeforeConfirm = Omit<SnapshotSkillStep, "confirm">;
+type SkillBeforeNotify = Omit<SnapshotSkillStep, "notify">;
 
-type ScriptBeforeConfirm = Omit<SnapshotScriptStep, "confirm">;
+type ScriptBeforeNotify = Omit<SnapshotScriptStep, "notify">;
+
+type SkillBeforeConfirm = Omit<SkillBeforeNotify, "confirm">;
+
+type ScriptBeforeConfirm = Omit<ScriptBeforeNotify, "confirm">;
 
 type OutputBeforeRefresh = Omit<SnapshotOutput, "refresh" | "show">;
 
@@ -116,78 +117,13 @@ interface SnapshotV11 extends Omit<FlowSnapshot, "steps"> {
   steps: (SkillBeforeConfirm | ScriptBeforeConfirm)[];
 }
 
-const outputDeclarationsSchema = z
-  .array(
-    z.object({
-      key: z.string(),
-      type: z.enum(OUTPUT_TYPES),
-      required: z.boolean(),
-      secret: z.boolean(),
-    }),
-  )
-  .nullable();
-
-const snapshotOutputsSchema = z
-  .array(
-    z.object({
-      key: z.string(),
-      type: z.enum(OUTPUT_TYPES),
-      required: z.boolean(),
-      secret: z.boolean(),
-      refresh: frozenScriptSchema.nullable(),
-      show: z.boolean(),
-    }),
-  )
-  .nullable();
-
-const inputValueSchema = z.object({
-  name: z.string(),
-  value: z.string(),
-  type: z.enum(INPUT_TYPES),
-  secret: z.boolean(),
-});
-
-const routeTargetSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("step"), id: z.string() }),
-  z.object({ kind: z.literal("end") }),
-  z.object({ kind: z.literal("below") }),
-]);
-
-const stepRouteSchema = z.object({
-  answer: z.object({ step: z.string(), key: z.string() }).nullable(),
-  next: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("jump"), to: routeTargetSchema }),
-    z.object({
-      kind: z.literal("table"),
-      edges: z.array(z.object({ answer: z.string(), to: routeTargetSchema })),
-    }),
-  ]),
-  max: z.number().int().positive().nullable(),
-});
-
-const snapshotAskStepSchema = z.object({
-  kind: z.literal("ask"),
-  id: z.string(),
-  question: z.string(),
-  fields: z.array(
-    z.object({
-      name: z.string(),
-      type: z.enum(ASK_FIELD_TYPES),
-      label: z.string().nullable(),
-      required: z.boolean(),
-      options: z.array(z.string()),
-    }),
-  ),
-  transition: z.literal("goes-on"),
-  foreach: z.null(),
-  outputs: z.null(),
-  route: stepRouteSchema.nullable(),
-});
-
-const snapshotLaunchSchema = z.object({
-  permissionMode: z.enum(SESSION_PERMISSION_MODES),
-  fastMode: z.boolean(),
-});
+interface SnapshotV12 extends Omit<FlowSnapshot, "steps"> {
+  steps: (
+    | SkillBeforeNotify
+    | ScriptBeforeNotify
+    | Omit<SnapshotAskStep, "notify">
+  )[];
+}
 
 export function flowSnapshotJson(
   stepIds: StepIdDomainService,
@@ -423,7 +359,7 @@ export function flowSnapshotJson(
         })),
       }),
     )
-    .nextVersion<FlowSnapshot>(
+    .nextVersion<SnapshotV12>(
       z.object({
         name: z.string(),
         argument: z.string(),
@@ -452,6 +388,40 @@ export function flowSnapshotJson(
       (snapshot) => ({
         ...snapshot,
         steps: snapshot.steps.map((step) => ({ ...step, confirm: false })),
+      }),
+    )
+    .nextVersion<FlowSnapshot>(
+      z.object({
+        name: z.string(),
+        argument: z.string(),
+        inputs: z.array(inputValueSchema),
+        steps: z.array(
+          z.discriminatedUnion("kind", [
+            snapshotStepV3Schema.extend({
+              outputs: snapshotOutputsSchema,
+              route: stepRouteSchema.nullable(),
+              session: z.enum(STEP_SESSIONS),
+              foreach: z.string().nullable(),
+              confirm: z.boolean(),
+              notify: snapshotNotifySchema,
+            }),
+            snapshotScriptStepSchema.extend({
+              outputs: snapshotOutputsSchema,
+              route: stepRouteSchema.nullable(),
+              secrets: z.array(z.string()),
+              foreach: z.string().nullable(),
+              confirm: z.boolean(),
+              notify: snapshotNotifySchema,
+            }),
+            snapshotAskStepSchema.extend({ notify: snapshotNotifySchema }),
+            snapshotChooseStepSchema,
+          ]),
+        ),
+        launch: snapshotLaunchSchema.nullable(),
+      }),
+      (snapshot) => ({
+        ...snapshot,
+        steps: snapshot.steps.map((step) => ({ ...step, notify: null })),
       }),
     );
 }

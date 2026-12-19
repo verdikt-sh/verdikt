@@ -49,6 +49,11 @@ const BYTES = new Intl.NumberFormat("en", {
 
 const AVERAGE = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 
+const SCORE = new Intl.NumberFormat("en", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 const PERCENT_CHANGE = new Intl.NumberFormat("en", {
   style: "percent",
   maximumFractionDigits: 0,
@@ -107,6 +112,10 @@ function withTypographicMinus(
 
 export function formatAverage(value: number): string {
   return AVERAGE.format(value);
+}
+
+export function formatScore(value: number): string {
+  return SCORE.format(value);
 }
 
 export function formatStoredBytes(bytes: number): string {

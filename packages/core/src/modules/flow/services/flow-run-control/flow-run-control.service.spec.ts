@@ -3,8 +3,10 @@ import {
   FLOW_DB,
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
+import { FlowAskClosedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-closed.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
@@ -28,6 +30,12 @@ const CHECKED = `steps:
   - skill: implement
     then: goes-on
   - run: ./scripts/check.sh
+  - skill: review
+`;
+
+const ASKED = `version: 2
+steps:
+  - ask: Which scope?
   - skill: review
 `;
 
@@ -58,6 +66,7 @@ describe("FlowRunControlService", () => {
     ]);
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "checked", text: CHECKED },
+      { name: "asked", text: ASKED },
     ]);
     bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/check.sh": CHECK });
     const trust = bed.module.get(TrustService);
@@ -132,6 +141,33 @@ describe("FlowRunControlService", () => {
         .execute(),
     ]);
   }
+
+  it("closes the ask of a suspended step when the run restarts, so its notify script is stopped", async () => {
+    const closed: FlowAskClosedEvent[] = [];
+    const suspended: FlowStepSuspendedEvent[] = [];
+    const events = bed.module.get(EventBus);
+    events
+      .pipe(ofType(FlowAskClosedEvent))
+      .subscribe((event) => closed.push(event));
+    events
+      .pipe(ofType(FlowStepSuspendedEvent))
+      .subscribe((event) => suspended.push(event));
+    await createFlowTask(bed, {
+      inputs: null,
+      orgId: null,
+      id: TASK_ID,
+      prompt: "/asked add a button",
+      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+    });
+    await vi.waitFor(() => {
+      expect(suspended).toHaveLength(1);
+    });
+    const runId = suspended[0]?.props.runId ?? "";
+
+    await control.restart({ runId, index: 0, args: null });
+
+    expect(closed.map((event) => event.props.seq)).toEqual([0]);
+  });
 
   it("skips a failed script step: it reads as skipped, and the step after it starts in a new session", async () => {
     const runId = await failedOnScript();

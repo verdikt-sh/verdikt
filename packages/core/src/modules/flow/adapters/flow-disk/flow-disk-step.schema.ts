@@ -1,7 +1,16 @@
 import {
+  CHOOSE_KEY,
+  chooseKeys,
+  chooseProblem,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-choose.schema";
+import {
   foreachPicked,
   foreachSchema,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-foreach.schema";
+import {
+  notifyOf,
+  notifySchema,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-notify.schema";
 import {
   routeOf,
   routeSchema,
@@ -47,6 +56,7 @@ const skillStepSchema = z.strictObject({
   session: z.enum(STEP_SESSIONS).default("new"),
   outputs: outputsSchema,
   confirm: z.boolean().default(false),
+  ...notifySchema,
   ...foreachSchema,
   ...routeSchema,
 });
@@ -69,6 +79,7 @@ const runStepSchema = z.strictObject({
   outputs: outputsSchema,
   secrets: secretsSchema,
   confirm: z.boolean().default(false),
+  ...notifySchema,
   ...foreachSchema,
   ...routeSchema,
 });
@@ -77,8 +88,14 @@ const askStepSchema = z.strictObject({
   id: stepIdSchema.nullable().default(null),
   ask: z.string().trim().min(1, "an ask: question is not empty"),
   fields: askFieldsSchema,
+  ...notifySchema,
   next: routeSchema.next,
   max: routeSchema.max,
+});
+
+const chooseStepSchema = z.strictObject({
+  id: stepIdSchema.nullable().default(null),
+  ...chooseKeys,
 });
 
 export const STEP_KEYS: readonly string[] = [
@@ -88,6 +105,7 @@ export const STEP_KEYS: readonly string[] = [
       .options.map((key) => (key === "transition" ? "then" : key)),
     ...runStepSchema.keyof().options,
     ...askStepSchema.keyof().options,
+    ...chooseStepSchema.keyof().options,
   ]),
 ];
 
@@ -99,11 +117,26 @@ export const RUN_KEY = "run";
 
 export const ASK_KEY = "ask";
 
+export const STEP_KIND_KEYS: Readonly<
+  Record<Exclude<Step["kind"], "unknown">, string>
+> = {
+  skill: "skill",
+  script: RUN_KEY,
+  ask: ASK_KEY,
+  choose: CHOOSE_KEY,
+};
+
 const ASK_STEP_KEYS: readonly string[] = askStepSchema.keyof().options;
 
-const ASK_KEYS_PROBLEM = "an ask: step takes only id:, fields:, next: and max:";
+const ASK_KEYS_PROBLEM =
+  "an ask: step takes only id:, fields:, notify:, next: and max:";
 
-const ONE_KIND_PROBLEM = "a step is one of skill:, run: or ask:";
+const CHOOSE_STEP_KEYS: readonly string[] = chooseStepSchema.keyof().options;
+
+const CHOOSE_KEYS_PROBLEM =
+  "a choose: step takes only id:, ask:, suggest:, answer:, notify:, next: and max:";
+
+const ONE_KIND_PROBLEM = "a step is one of skill:, run:, ask: or choose:";
 
 const CONFIRM_FOREACH_PROBLEM =
   "confirm: asks once before the step runs, so the step has no foreach:";
@@ -158,6 +191,62 @@ function askStepOf(
     id,
     question: ask,
     fields,
+    notify: notifyOf(
+      { ...parsed.data, fills: fields.some(({ required }) => required) },
+      context,
+    ),
+    place: null,
+    route: route === null ? null : { ...route, place: null },
+  };
+}
+
+function chooseStepOf(
+  raw: Record<string, unknown>,
+  context: z.RefinementCtx,
+): Step {
+  if ("skill" in raw || RUN_KEY in raw) {
+    context.addIssue({
+      code: "custom",
+      message: ONE_KIND_PROBLEM,
+      path: [CHOOSE_KEY],
+    });
+    return z.NEVER;
+  }
+  const otherKey = Object.keys(raw).find(
+    (key) => STEP_KEYS.includes(key) && !CHOOSE_STEP_KEYS.includes(key),
+  );
+  if (otherKey !== undefined) {
+    context.addIssue({
+      code: "custom",
+      message: CHOOSE_KEYS_PROBLEM,
+      path: [otherKey],
+    });
+    return z.NEVER;
+  }
+  const parsed = chooseStepSchema.safeParse(raw);
+  if (!parsed.success) {
+    addIssueOf(context, parsed.error.issues[0]);
+    return z.NEVER;
+  }
+  const problem = chooseProblem(parsed.data);
+  if (problem !== null) {
+    context.addIssue({
+      code: "custom",
+      message: problem.message,
+      path: [problem.key],
+    });
+    return z.NEVER;
+  }
+  const { id, choose, ask, suggest, answer, next, max } = parsed.data;
+  const route = routeOf({ answer: null, next, max, on_fail: null }, context);
+  return {
+    kind: "choose",
+    id,
+    variants: choose,
+    question: ask,
+    judge: answer ?? suggest,
+    decides: answer !== null,
+    notify: notifyOf(parsed.data, context),
     place: null,
     route: route === null ? null : { ...route, place: null },
   };
@@ -209,8 +298,17 @@ function scriptStepOf(
     addIssueOf(context, parsed.error.issues[0]);
     return z.NEVER;
   }
-  const { id, run, timeout, outputs, secrets, confirm, foreach, ...keys } =
-    foreachPicked(parsed.data, context);
+  const {
+    id,
+    run,
+    timeout,
+    outputs,
+    secrets,
+    confirm,
+    notify,
+    foreach,
+    ...keys
+  } = foreachPicked(parsed.data, context);
   if (confirmProblem({ confirm, foreach }, context)) {
     return z.NEVER;
   }
@@ -239,6 +337,7 @@ function scriptStepOf(
     route: route === null ? null : { ...route, place: null },
     secrets,
     confirm,
+    notify: notifyOf({ notify, asks: confirm }, context),
     foreach,
   };
 }
@@ -246,6 +345,9 @@ function scriptStepOf(
 export const stepSchema = z
   .record(z.string(), z.unknown())
   .transform((raw, context): Step => {
+    if (CHOOSE_KEY in raw) {
+      return chooseStepOf(raw, context);
+    }
     if (ASK_KEY in raw) {
       return askStepOf(raw, context);
     }
@@ -282,6 +384,7 @@ export const stepSchema = z
       next,
       max,
       on_fail: onFail,
+      notify,
       ...step
     } = foreachPicked(parsed.data, context);
     if (confirmProblem(step, context)) {
@@ -291,6 +394,7 @@ export const stepSchema = z
     return {
       kind: "skill",
       ...step,
+      notify: notifyOf({ notify, asks: step.confirm }, context),
       place: null,
       route: route === null ? null : { ...route, place: null },
     };

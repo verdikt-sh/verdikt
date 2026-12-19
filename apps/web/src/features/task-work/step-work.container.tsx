@@ -67,7 +67,11 @@ export function StepWorkContainer() {
   if (task === undefined || run === undefined || step === undefined) {
     return <NotFound />;
   }
-  if (run.suspension !== null || step.kind === "ask") {
+  if (
+    run.suspension !== null ||
+    step.kind === "ask" ||
+    step.kind === "choose"
+  ) {
     return (
       <SuspendedStepWork
         taskId={task.id}

@@ -8,6 +8,7 @@ import type {
   StepRunEntity,
 } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
+  Answerer,
   FlowRef,
   FlowSnapshot,
   FlowSource,
@@ -125,6 +126,7 @@ export interface AnswerInput {
   seq: number;
   answer: string;
   fields: Readonly<Record<string, string>>;
+  answerer: Answerer;
   nextSessionId: string | null;
   at: Date;
 }
@@ -134,11 +136,13 @@ export type Answered = GoneOn | { kind: "ignored" };
 export interface ApproveInput {
   seq: number;
   sessionId: string | null;
+  answerer: Answerer;
   at: Date;
 }
 
 export interface RejectInput {
   seq: number;
+  answerer: Answerer;
   at: Date;
 }
 

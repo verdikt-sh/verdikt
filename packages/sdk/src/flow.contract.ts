@@ -1,23 +1,24 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import type {
-  answerStopSchema,
-  approvalSuspensionSchema,
-  askFieldSchema,
-  askSuspensionSchema,
-  failedStopSchema,
-  flowRunAskStepSchema,
-  flowRunScriptStepSchema,
-  flowRunSkillStepSchema,
-  limitStopSchema,
-  needsStopSchema,
-  pausedStopSchema,
-} from "./flow-run-step.js";
 import {
+  type answerStopSchema,
+  type approvalSuspensionSchema,
+  type askFieldSchema,
+  type askSuspensionSchema,
+  type choiceSuspensionSchema,
+  type failedStopSchema,
+  type flowRunAskStepSchema,
+  type flowRunChooseStepSchema,
+  type flowRunScriptStepSchema,
+  type flowRunSkillStepSchema,
   flowRunStepSchema,
+  type limitStopSchema,
+  type needsStopSchema,
+  type pausedStopSchema,
   routeStopSchema,
   runStatusSchema,
+  recordedAnswerSchema,
   stepStatusSchema,
   suspensionSchema,
   transitionSchema,
@@ -127,6 +128,7 @@ export const flowRunSchema = z.strictObject({
   stop: routeStopSchema.nullable(),
   paused: z.boolean(),
   suspension: suspensionSchema.nullable(),
+  answer: recordedAnswerSchema.nullable(),
   done: z.boolean(),
   upcoming: z.number().int().nonnegative().nullable(),
   next: stepTargetSchema.nullable(),
@@ -250,7 +252,7 @@ export const flowStepEdgeSchema = z.strictObject({
 
 export const flowStepSchema = z.strictObject({
   id: z.string(),
-  kind: z.enum(["skill", "script", "ask", "unknown"]),
+  kind: z.enum(["skill", "script", "ask", "choose", "unknown"]),
   next: z.array(flowStepEdgeSchema),
   skill: z.string(),
   args: z.string().nullable(),
@@ -432,6 +434,9 @@ export type AskField = z.infer<typeof askFieldSchema>;
 export type Suspension = z.infer<typeof suspensionSchema>;
 export type AskSuspension = z.infer<typeof askSuspensionSchema>;
 export type ApprovalSuspension = z.infer<typeof approvalSuspensionSchema>;
+export type ChoiceSuspension = z.infer<typeof choiceSuspensionSchema>;
+export type FlowRunChooseStep = z.infer<typeof flowRunChooseStepSchema>;
+export type RecordedAnswer = z.infer<typeof recordedAnswerSchema>;
 export type ListFlowsInput = z.infer<typeof listFlowsInputSchema>;
 export type FlowSummary = z.infer<typeof flowSummarySchema>;
 export type FlowList = z.infer<typeof flowListSchema>;

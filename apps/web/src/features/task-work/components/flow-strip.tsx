@@ -87,7 +87,11 @@ function WithPrompt({
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent>
-        {step.kind === "ask" ? step.question : step.prompt}
+        {step.kind === "ask"
+          ? step.question
+          : step.kind === "choose"
+            ? (step.question ?? step.id)
+            : step.prompt}
       </TooltipContent>
     </Tooltip>
   );

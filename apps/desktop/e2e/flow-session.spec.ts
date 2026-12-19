@@ -148,6 +148,39 @@ echo
 echo "greeted"
 `;
 
+const CHOSEN = `description: Build two ways, then keep one
+version: 2
+steps:
+  - run: ./scripts/build-way.sh
+    id: build
+    foreach: |
+      plain
+      fancy
+  - choose: \${{ steps.build.outputs }}
+    id: pick
+    ask: Which build goes on?
+  - run: ./scripts/ship.sh
+`;
+
+const NOTIFIED = CHOSEN.replace(
+  "    ask: Which build goes on?\n",
+  "    ask: Which build goes on?\n    notify: ./scripts/answer.sh\n",
+);
+
+const BUILD_WAY = `#!/bin/sh
+"$VERDIKT_COMMAND" output note=built
+`;
+
+const SHIP = `#!/bin/sh
+cat
+echo
+echo "shipped"
+`;
+
+const ANSWER = `#!/bin/sh
+"$VERDIKT_COMMAND" flow answer --ask "$VERDIKT_ASK_ID" --choice fancy --by "@bot"
+`;
+
 const NEEDY = `description: Check with a tool this machine lacks
 requires: [verdikt-e2e-missing-tool]
 steps:
@@ -225,6 +258,24 @@ function writePersonalAskedFlow(home: string): void {
   writeFileSync(join(verdikt, "scripts", "greet.sh"), GREET, { mode: 0o755 });
 }
 
+function writePersonalChosenFlow(home: string, flow: string): void {
+  const verdikt = join(home, ".verdikt");
+  mkdirSync(join(verdikt, "flows"), { recursive: true });
+  mkdirSync(join(verdikt, "scripts"), { recursive: true });
+  writeFileSync(join(verdikt, "flows", "chosen.yaml"), flow);
+  for (const [name, body] of [
+    ["build-way.sh", BUILD_WAY],
+    ["ship.sh", SHIP],
+    ["answer.sh", ANSWER],
+  ] as const) {
+    writeFileSync(join(verdikt, "scripts", name), body, { mode: 0o755 });
+  }
+}
+
+function choiceCard(page: Page): Locator {
+  return page.getByRole("group", { name: "Choose a variant" });
+}
+
 function askBanner(page: Page): Locator {
   return page.getByRole("form", { name: "Answer the step" });
 }
@@ -257,7 +308,7 @@ function tasksTree(page: Page): Locator {
   return page.getByRole("tree", { name: "Tasks" });
 }
 
-function stepSessionRow(page: Page, title: string): Locator {
+function stepSessionRow(page: Page, title: string | RegExp): Locator {
   return tasksTree(page).getByRole("treeitem", { level: 3, name: title });
 }
 
@@ -617,6 +668,54 @@ test("an ask: step suspends the run until its question is answered in the banner
     await expect(stepArea(page)).toContainText("greeted");
     await expect(stepArea(page)).toContainText('"reviewer":"ana"');
     expect(claudeStarts()).toHaveLength(0);
+  });
+});
+
+test("a choose: step suspends the run on a card that lists the variants of the foreach: step before it, and the variant kept goes on as the outcome of the step", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalChosenFlow(await homeOf(app), CHOSEN);
+    await prompt(page).fill(`/chosen ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+
+    await expect(choiceCard(page)).toContainText("Which build goes on?");
+    await expect(choiceCard(page)).toContainText("Step pick of /chosen, run 1");
+    const keep = choiceCard(page).getByRole("button", { name: /^Keep/u });
+    await expect(keep).toBeDisabled();
+    await choiceCard(page).getByRole("radio", { name: "fancy" }).check();
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectNoAccessibilityViolations(page, { electron: true });
+    }
+    await choiceCard(page).getByRole("button", { name: "Keep fancy" }).click();
+
+    await expect(choiceCard(page)).toBeHidden();
+    await stepSessionRow(page, /ship/u).getByRole("link").click();
+    await expect(stepArea(page)).toContainText("shipped");
+    await expect(stepArea(page)).toContainText('"outcome":"fancy"');
+    expect(claudeStarts()).toHaveLength(0);
+  });
+});
+
+test("a notify: script answers a choose: step with the agent command, and the run goes on without anyone answering in the app", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalChosenFlow(await homeOf(app), NOTIFIED);
+    await prompt(page).fill(`/chosen ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+
+    await stepSessionRow(page, /ship/u).getByRole("link").click();
+    await expect(stepArea(page)).toContainText("shipped");
+    await expect(stepArea(page)).toContainText('"outcome":"fancy"');
+    await expect(choiceCard(page)).toBeHidden();
   });
 });
 

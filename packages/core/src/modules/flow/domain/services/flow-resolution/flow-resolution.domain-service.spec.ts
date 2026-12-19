@@ -32,6 +32,7 @@ function definition(...skills: string[]): FlowDefinition {
     requires: [],
     steps: skills.map((skill) => ({
       kind: "skill",
+      notify: null,
       confirm: false,
       foreach: null,
       id: null,
@@ -102,6 +103,7 @@ function runLine(line: number): ProblemPlace {
 function script(path: string, line: number): ScriptStep {
   return {
     kind: "script",
+    notify: null,
     confirm: false,
     foreach: null,
     id: null,
@@ -223,6 +225,7 @@ function routed(
     steps: steps.map(
       ({ id, route = null, outputs = [], session = "new" }, index) => ({
         kind: "skill",
+        notify: null,
         confirm: false,
         foreach: null,
         id,
@@ -282,6 +285,7 @@ function skillAt(
 ): SkillStep {
   return {
     kind: "skill",
+    notify: null,
     confirm: false,
     foreach: null,
     id: null,
@@ -300,6 +304,7 @@ function skillAt(
 function asked({ line }: { line: number }): AskStep {
   return {
     kind: "ask",
+    notify: null,
     id: "decide",
     question: "Which scope?",
     fields: [

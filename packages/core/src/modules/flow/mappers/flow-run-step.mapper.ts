@@ -1,9 +1,13 @@
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
 import type {
+  RecordedAnswer,
   StepItem,
   StepOutputs,
 } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
-import type { ItemValue } from "@repo/core/modules/flow/domain/flow/flow.types";
+import {
+  ANSWERER_KINDS,
+  type ItemValue,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import { z } from "zod";
 
 export const STEP_OUTPUTS_JSON = versionedJson<StepOutputs>(
@@ -33,4 +37,15 @@ export const STEP_INPUT_JSON = versionedJson<Omit<StepInput, "args">>(
 ).nextVersion<StepInput>(
   z.object({ ...stepItemsSchema, args: z.string().nullable() }),
   (previous) => ({ ...previous, args: null }),
+);
+
+export const RECORDED_ANSWER_JSON = versionedJson<RecordedAnswer>(
+  z.object({
+    kind: z.enum(ANSWERER_KINDS),
+    by: z.string().nullable(),
+    via: z.string().nullable(),
+    note: z.string().nullable(),
+    script: z.string().nullable(),
+    at: z.coerce.date(),
+  }),
 );

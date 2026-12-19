@@ -3,7 +3,8 @@ import {
   type FrictionVerdict,
   type HookHandlers,
   type HookReceiverPort,
-  type OnOutputArrival,
+  type AnswerAcceptance,
+  type ChannelArrivals,
   type OutputVerdict,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 
@@ -24,7 +25,7 @@ type FakeOutputAnswer = OutputVerdict | "unknown token";
 
 export class FakeHookReceiverAdapter implements HookReceiverPort {
   private readonly numbers = new Map<string, number>();
-  private readonly channels = new Map<string, OnOutputArrival>();
+  private readonly channels = new Map<string, ChannelArrivals>();
   private handlers: HookHandlers | null = null;
 
   public listens = 0;
@@ -42,9 +43,9 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
     this.numbers.set(token, 0);
   }
 
-  public admitChannel(token: string, onArrival: OnOutputArrival): void {
+  public admitChannel(token: string, arrivals: ChannelArrivals): void {
     this.numbers.delete(token);
-    this.channels.set(token, onArrival);
+    this.channels.set(token, arrivals);
   }
 
   public revoke(token: string): void {
@@ -89,11 +90,22 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
   }
 
   public deliverOutput({ token, text }: FakeOutputArrival): FakeOutputAnswer {
-    const onArrival = this.channels.get(token) ?? null;
-    if (onArrival === null || this.handlers === null) {
+    const arrivals = this.channels.get(token) ?? null;
+    if (arrivals === null || this.handlers === null) {
       return "unknown token";
     }
-    return onArrival(text);
+    return arrivals.onOutput(text);
+  }
+
+  public async deliverAnswer({
+    token,
+    text,
+  }: FakeOutputArrival): Promise<AnswerAcceptance | "unknown token"> {
+    const onAnswer = this.channels.get(token)?.onAnswer ?? null;
+    if (onAnswer === null || this.handlers === null) {
+      return "unknown token";
+    }
+    return onAnswer(text);
   }
 
   public async deliverSessionOutput({

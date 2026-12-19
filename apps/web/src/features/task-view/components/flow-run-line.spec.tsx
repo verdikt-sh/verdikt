@@ -581,6 +581,7 @@ const WAITING_FLOW: FlowRun = {
   missing: [],
   stop: { kind: "failed" },
   suspension: null,
+  answer: null,
   paused: false,
   done: false,
   upcoming: null,

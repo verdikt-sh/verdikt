@@ -982,6 +982,7 @@ describe("SessionService", () => {
     it("gives a script the command, the receiver and a token of its own, which records its outputs", async () => {
       const channel = await sessions.commandChannel({
         declared: null,
+        onAnswer: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -1003,6 +1004,7 @@ describe("SessionService", () => {
     async function opened(): Promise<(text: string) => unknown> {
       const channel = await sessions.commandChannel({
         declared: null,
+        onAnswer: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -1082,6 +1084,7 @@ describe("SessionService", () => {
     it("refuses a key its step does not declare, naming the ones it does", async () => {
       const channel = await sessions.commandChannel({
         declared: ["pr_url", "summary"],
+        onAnswer: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -1197,6 +1200,7 @@ describe("SessionService", () => {
     it("revokes its token once closed", async () => {
       const channel = await sessions.commandChannel({
         declared: null,
+        onAnswer: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -1217,6 +1221,7 @@ describe("SessionService", () => {
 
       const channel = await sessions.commandChannel({
         declared: null,
+        onAnswer: null,
         onOutput: () => undefined,
       });
 

@@ -18,6 +18,7 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import {
+  RECORDED_ANSWER_JSON,
   STEP_INPUT_JSON,
   STEP_OUTPUTS_JSON,
 } from "@repo/core/modules/flow/mappers/flow-run-step.mapper";
@@ -134,9 +135,14 @@ export class FlowRunMapper implements PersistenceMapper<
           Object.keys(step.outputs).length === 0
             ? null
             : STEP_OUTPUTS_JSON.stringify(step.outputs),
+        answer_json:
+          step.answer === null
+            ? null
+            : RECORDED_ANSWER_JSON.stringify(step.answer),
         status: step.status,
         started_at: step.startedAt,
         ended_at: step.endedAt,
+        notify_failed_at: step.notifyFailedAt,
       })),
     };
   }
@@ -177,6 +183,11 @@ export class FlowRunMapper implements PersistenceMapper<
         ...(row.input_json === null
           ? { items: null, item: null, args: null }
           : STEP_INPUT_JSON.parse(row.input_json)),
+        answer:
+          row.answer_json === null
+            ? null
+            : RECORDED_ANSWER_JSON.parse(row.answer_json),
+        notifyFailedAt: row.notify_failed_at,
         startedAt: row.started_at,
         endedAt: row.ended_at,
       },

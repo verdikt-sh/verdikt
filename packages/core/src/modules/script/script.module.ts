@@ -34,6 +34,7 @@ import { ListTrustedReposQueryHandler } from "@repo/core/modules/script/queries/
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
 import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
+import { NotifyScriptService } from "@repo/core/modules/script/services/notify-script/notify-script.service";
 import { OutputRefreshService } from "@repo/core/modules/script/services/output-refresh/output-refresh.service";
 import { ScriptRunnerService } from "@repo/core/modules/script/services/script-runner/script-runner.service";
 import { ScriptRunningService } from "@repo/core/modules/script/services/script-running/script-running.service";
@@ -108,6 +109,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     SuggestFlowInputCommandHandler,
     OutputStateDomainService,
     OutputRefreshService,
+    NotifyScriptService,
     RefreshStepOutputCommandHandler,
   ],
   exports: [ScriptService],

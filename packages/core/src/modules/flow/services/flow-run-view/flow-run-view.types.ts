@@ -1,0 +1,218 @@
+import type {
+  RouteStop,
+  StepStatus,
+} from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import type {
+  AnswererKind,
+  AskField,
+  FlowLevel,
+  FrozenScript,
+  OutputType,
+  RunStatus,
+  StepSession,
+  StepTarget,
+  Transition,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { VariantKind } from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
+
+export interface FlowRunSkillStepView {
+  kind: "skill";
+  skill: string;
+  args: string | null;
+  prompt: string;
+  transition: Transition;
+  status: StepStatus;
+  round: number;
+}
+
+export interface FlowRunScriptStepView {
+  kind: "script";
+  id: string;
+  path: string;
+  transition: "goes-on";
+  outputs: Record<string, string>;
+  status: StepStatus;
+  round: number;
+}
+
+export interface FlowRunAskStepView {
+  kind: "ask";
+  id: string;
+  question: string;
+  transition: "goes-on";
+  status: StepStatus;
+  round: number;
+}
+
+export interface FlowRunChooseStepView {
+  kind: "choose";
+  id: string;
+  question: string | null;
+  transition: "goes-on";
+  status: StepStatus;
+  round: number;
+}
+
+export type FlowRunStepView =
+  | FlowRunSkillStepView
+  | FlowRunScriptStepView
+  | FlowRunAskStepView
+  | FlowRunChooseStepView;
+
+export interface NotifyView {
+  script: string;
+  failed: boolean;
+}
+
+export interface AskSuspensionView {
+  kind: "ask";
+  question: string;
+  fields: AskField[];
+  buttons: string[];
+  continues: boolean;
+  notify: NotifyView | null;
+}
+
+export interface ApprovalSuspensionView {
+  kind: "approval";
+  payload: string;
+  notify: NotifyView | null;
+}
+
+export interface VariantView {
+  label: string;
+  kind: VariantKind;
+  minutes: number | null;
+  rank: number | null;
+  score: number | null;
+  why: string[];
+}
+
+export interface ChoiceSuspensionView {
+  kind: "choice";
+  question: string | null;
+  variants: VariantView[];
+  suggested: string | null;
+  reasons: string[];
+  notify: NotifyView | null;
+}
+
+export type SuspensionView =
+  | AskSuspensionView
+  | ApprovalSuspensionView
+  | ChoiceSuspensionView;
+
+export interface RecordedAnswerView {
+  kind: AnswererKind;
+  by: string | null;
+  via: string | null;
+  note: string | null;
+  script: string | null;
+  choice: string | null;
+  at: Date;
+}
+
+export interface FlowRunView {
+  runId: string;
+  status: RunStatus;
+  flowName: string;
+  steps: FlowRunStepView[];
+  seq: number;
+  stepIndex: number;
+  round: number;
+  missing: string[];
+  stop: RouteStop | null;
+  paused: boolean;
+  suspension: SuspensionView | null;
+  answer: RecordedAnswerView | null;
+  done: boolean;
+  upcoming: number | null;
+  next: StepTarget | null;
+}
+
+export interface TaskRunItemView {
+  index: number;
+  count: number;
+  label: string;
+}
+
+export interface TaskRunStepView {
+  seq: number;
+  stepId: string;
+  round: number;
+  looped: boolean;
+  status: RunStatus;
+  target: StepTarget;
+  item: TaskRunItemView | null;
+}
+
+export interface StepOutputView {
+  key: string;
+  value: string;
+  type: OutputType;
+  refresh: string | null;
+  show: boolean;
+}
+
+export interface TaskOutputView extends StepOutputView {
+  seq: number;
+  stepId: string;
+  stepIndex: number;
+}
+
+export interface OutputRefresher {
+  taskId: string;
+  script: FrozenScript;
+  value: string;
+}
+
+export interface TaskRunView {
+  taskId: string;
+  runId: string;
+  flowName: string;
+  level: FlowLevel;
+  status: RunStatus;
+  currentSeq: number | null;
+  stepIndex: number;
+  stepCount: number;
+  steps: TaskRunStepView[];
+  outputs: TaskOutputView[];
+}
+
+export interface StepRunView extends TaskRunStepView {
+  outputs: StepOutputView[];
+  answer: string | null;
+  startedAt: string;
+  endedAt: string | null;
+}
+
+export interface StepEdgeView {
+  answer: string | null;
+  to: string | null;
+  taken: boolean;
+}
+
+export interface StepWithRunsView {
+  id: string;
+  does: string;
+  next: StepEdgeView[];
+  status: StepStatus;
+  session: StepSession | null;
+  max: number | null;
+  stepRuns: StepRunView[];
+}
+
+export interface StepsOfRunView {
+  startedAt: string;
+  base: string | null;
+  steps: StepWithRunsView[];
+}
+
+export interface FlowStepOf {
+  flow: string;
+  level: FlowLevel;
+  run: string;
+  step: number;
+  steps: number;
+  skill: string;
+}

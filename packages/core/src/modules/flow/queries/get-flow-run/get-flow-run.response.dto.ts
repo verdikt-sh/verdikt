@@ -3,6 +3,7 @@ import type {
   StepStatus,
 } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type {
+  AnswererKind,
   AskField,
   RunStatus,
   Transition,
@@ -34,7 +35,20 @@ export type FlowRunStepResponseDto =
       transition: "goes-on";
       status: StepStatus;
       round: number;
+    }
+  | {
+      kind: "choose";
+      id: string;
+      question: string | null;
+      transition: "goes-on";
+      status: StepStatus;
+      round: number;
     };
+
+export interface NotifyResponseDto {
+  script: string;
+  failed: boolean;
+}
 
 export type SuspensionResponseDto =
   | {
@@ -43,8 +57,34 @@ export type SuspensionResponseDto =
       fields: AskField[];
       buttons: string[];
       continues: boolean;
+      notify: NotifyResponseDto | null;
     }
-  | { kind: "approval"; payload: string };
+  | { kind: "approval"; payload: string; notify: NotifyResponseDto | null }
+  | {
+      kind: "choice";
+      question: string | null;
+      variants: {
+        label: string;
+        kind: "skill" | "script";
+        minutes: number | null;
+        rank: number | null;
+        score: number | null;
+        why: string[];
+      }[];
+      suggested: string | null;
+      reasons: string[];
+      notify: NotifyResponseDto | null;
+    };
+
+export interface RecordedAnswerResponseDto {
+  kind: AnswererKind;
+  by: string | null;
+  via: string | null;
+  note: string | null;
+  script: string | null;
+  choice: string | null;
+  at: Date;
+}
 
 export type StepTargetResponseDto =
   | { kind: "session"; sessionId: string }
@@ -62,6 +102,7 @@ export interface FlowRunResponseDto {
   stop: RouteStop | null;
   paused: boolean;
   suspension: SuspensionResponseDto | null;
+  answer: RecordedAnswerResponseDto | null;
   done: boolean;
   upcoming: number | null;
   next: StepTargetResponseDto | null;

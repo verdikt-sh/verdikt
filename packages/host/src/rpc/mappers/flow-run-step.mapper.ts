@@ -6,10 +6,13 @@ import type {
   AnswerStepInput,
   ApprovalSuspension,
   AskSuspension,
+  ChoiceSuspension,
   FlowRunAskStep,
   FlowRunScriptStep,
   FlowRunSkillStep,
+  FlowRunChooseStep,
   RunStepInput,
+  RecordedAnswer,
 } from "@repo/sdk";
 
 type SuspensionDto = NonNullable<FlowRunResponseDto["suspension"]>;
@@ -72,6 +75,19 @@ export function toFlowRunAskStep(
   };
 }
 
+export function toFlowRunChooseStep(
+  step: Extract<FlowRunResponseDto["steps"][number], { kind: "choose" }>,
+): FlowRunChooseStep {
+  return {
+    kind: "choose",
+    id: step.id,
+    question: step.question,
+    transition: step.transition,
+    status: step.status,
+    round: step.round,
+  };
+}
+
 export function toAskSuspension(
   suspension: Extract<SuspensionDto, { kind: "ask" }>,
 ): AskSuspension {
@@ -87,11 +103,68 @@ export function toAskSuspension(
     })),
     buttons: [...suspension.buttons],
     continues: suspension.continues,
+    notify:
+      suspension.notify === null
+        ? null
+        : {
+            script: suspension.notify.script,
+            failed: suspension.notify.failed,
+          },
   };
 }
 
 export function toApprovalSuspension(
   suspension: Extract<SuspensionDto, { kind: "approval" }>,
 ): ApprovalSuspension {
-  return { kind: "approval", payload: suspension.payload };
+  return {
+    kind: "approval",
+    payload: suspension.payload,
+    notify:
+      suspension.notify === null
+        ? null
+        : {
+            script: suspension.notify.script,
+            failed: suspension.notify.failed,
+          },
+  };
+}
+
+export function toChoiceSuspension(
+  suspension: Extract<SuspensionDto, { kind: "choice" }>,
+): ChoiceSuspension {
+  return {
+    kind: "choice",
+    question: suspension.question,
+    variants: suspension.variants.map((variant) => ({
+      label: variant.label,
+      kind: variant.kind,
+      minutes: variant.minutes,
+      rank: variant.rank,
+      score: variant.score,
+      why: [...variant.why],
+    })),
+    suggested: suspension.suggested,
+    reasons: [...suspension.reasons],
+    notify:
+      suspension.notify === null
+        ? null
+        : {
+            script: suspension.notify.script,
+            failed: suspension.notify.failed,
+          },
+  };
+}
+
+export function toRecordedAnswer(
+  answer: NonNullable<FlowRunResponseDto["answer"]>,
+): RecordedAnswer {
+  return {
+    kind: answer.kind,
+    by: answer.by,
+    via: answer.via,
+    note: answer.note,
+    script: answer.script,
+    choice: answer.choice,
+    at: answer.at.toISOString(),
+  };
 }

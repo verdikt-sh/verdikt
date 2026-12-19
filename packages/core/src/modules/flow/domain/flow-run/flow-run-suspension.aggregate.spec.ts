@@ -7,6 +7,14 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { describe, expect, it } from "vitest";
 
+const PERSON = {
+  kind: "person" as const,
+  by: null,
+  via: null,
+  note: null,
+  script: null,
+};
+
 const LAUNCHED = new Date("2026-12-01T10:00:00.000Z");
 const HANDED = new Date("2026-12-01T10:05:00.000Z");
 const ANSWERED = new Date("2026-12-01T10:09:00.000Z");
@@ -27,6 +35,7 @@ function table(edges: Record<string, RouteTarget>): StepRoute {
 function skill(id: string, confirm = false): SnapshotStep {
   return {
     kind: "skill",
+    notify: null,
     confirm,
     foreach: null,
     id,
@@ -44,6 +53,7 @@ function skill(id: string, confirm = false): SnapshotStep {
 function script(id: string): SnapshotStep {
   return {
     kind: "script",
+    notify: null,
     confirm: true,
     foreach: null,
     id,
@@ -64,6 +74,7 @@ function script(id: string): SnapshotStep {
 
 const ASK: SnapshotStep = {
   kind: "ask",
+  notify: null,
   id: "ask",
   question: "Open the PR as a draft?",
   fields: [
@@ -145,6 +156,7 @@ describe("FlowRunAggregate, an ask step", () => {
     for (const { answer, fields } of answers) {
       expect(
         run.answered({
+          answerer: PERSON,
           seq: 1,
           answer,
           fields,
@@ -161,6 +173,7 @@ describe("FlowRunAggregate, an ask step", () => {
     run.saved();
 
     const gone = run.answered({
+      answerer: PERSON,
       seq: 1,
       answer: "go",
       fields: { note: " ", scope: " web " },
@@ -183,6 +196,7 @@ describe("FlowRunAggregate, an ask step", () => {
     const run = suspendedOn(skill("plan"), ASK, skill("ship"));
 
     const gone = run.answered({
+      answerer: PERSON,
       seq: 1,
       answer: "stop",
       fields: { scope: "api" },
@@ -197,10 +211,17 @@ describe("FlowRunAggregate, an ask step", () => {
   it("is neither approved nor rejected: it waits for an answer", () => {
     const run = suspendedOn(skill("plan"), ASK, skill("ship"));
 
-    expect(run.approved({ seq: 1, sessionId: "session-2", at: ANSWERED })).toBe(
+    expect(
+      run.approved({
+        answerer: PERSON,
+        seq: 1,
+        sessionId: "session-2",
+        at: ANSWERED,
+      }),
+    ).toBe(false);
+    expect(run.rejected({ answerer: PERSON, seq: 1, at: ANSWERED })).toBe(
       false,
     );
-    expect(run.rejected({ seq: 1, at: ANSWERED })).toBe(false);
     expect(run.status).toBe("suspended");
   });
 });
@@ -218,24 +239,39 @@ describe("FlowRunAggregate, a step with confirm: true", () => {
     const run = suspendedOn(skill("plan"), skill("open-pr", true));
     run.saved();
 
-    expect(run.approved({ seq: 1, sessionId: "session-2", at: ANSWERED })).toBe(
-      true,
-    );
+    expect(
+      run.approved({
+        answerer: PERSON,
+        seq: 1,
+        sessionId: "session-2",
+        at: ANSWERED,
+      }),
+    ).toBe(true);
     expect(run.status).toBe("running");
     expect(run.stepAt(1)?.status).toBe("running");
     expect(run.stepAt(1)?.sessionId).toBe("session-2");
     expect(typesOf(run)).toContainEqual({ seq: 1, type: "resumed" });
-    expect(run.approved({ seq: 1, sessionId: "session-3", at: ANSWERED })).toBe(
-      false,
-    );
+    expect(
+      run.approved({
+        answerer: PERSON,
+        seq: 1,
+        sessionId: "session-3",
+        at: ANSWERED,
+      }),
+    ).toBe(false);
   });
 
   it("runs a script step with no session once approved", () => {
     const run = suspendedOn(skill("plan"), script("deploy"));
 
-    expect(run.approved({ seq: 1, sessionId: "session-2", at: ANSWERED })).toBe(
-      true,
-    );
+    expect(
+      run.approved({
+        answerer: PERSON,
+        seq: 1,
+        sessionId: "session-2",
+        at: ANSWERED,
+      }),
+    ).toBe(true);
     expect(run.stepAt(1)?.status).toBe("running");
     expect(run.stepAt(1)?.sessionId).toBeNull();
   });
@@ -243,15 +279,22 @@ describe("FlowRunAggregate, a step with confirm: true", () => {
   it("ends the run canceled at the step once rejected", () => {
     const run = suspendedOn(skill("plan"), skill("open-pr", true));
 
-    expect(run.rejected({ seq: 1, at: ANSWERED })).toBe(true);
+    expect(run.rejected({ answerer: PERSON, seq: 1, at: ANSWERED })).toBe(true);
     expect(run.status).toBe("canceled");
     expect(run.stepAt(1)?.status).toBe("canceled");
-    expect(run.rejected({ seq: 1, at: ANSWERED })).toBe(false);
+    expect(run.rejected({ answerer: PERSON, seq: 1, at: ANSWERED })).toBe(
+      false,
+    );
   });
 
   it("suspends again, with no session, when its approved session fails to open", () => {
     const run = suspendedOn(skill("plan"), skill("open-pr", true));
-    run.approved({ seq: 1, sessionId: "session-2", at: ANSWERED });
+    run.approved({
+      answerer: PERSON,
+      seq: 1,
+      sessionId: "session-2",
+      at: ANSWERED,
+    });
     run.saved();
 
     expect(run.approvalFailed(1, ANSWERED)).toBe(true);
@@ -276,6 +319,7 @@ describe("FlowRunAggregate, a step with confirm: true", () => {
 
     expect(
       run.answered({
+        answerer: PERSON,
         seq: 1,
         answer: "ok",
         fields: {},

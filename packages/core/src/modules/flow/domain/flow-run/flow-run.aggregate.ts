@@ -38,11 +38,17 @@ import {
   OVER_RUN_STATUSES,
   type RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import {
+  type Choice,
+  StepChoiceDomainService,
+} from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 
 const OVER: ReadonlySet<RunStatus> = new Set(OVER_RUN_STATUSES);
 
 const suspension = new StepSuspensionDomainService();
+
+const choices = new StepChoiceDomainService();
 
 export class FlowRunAggregate extends Entity<FlowRunProps> {
   #pending = PendingEventsVO.none();
@@ -136,6 +142,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   public isOver(): boolean {
     return OVER.has(this.props.status);
+  }
+
+  public choiceAt(seq: number): Choice | null {
+    const step = this.path().snapshotStep(seq);
+    return step?.kind === "choose" ? this.runs().choiceOf(step, seq) : null;
   }
 
   public heldFor(seq: number): string[] {
@@ -438,24 +449,26 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   }
 
   public answered(input: AnswerInput): Answered {
-    const { seq, nextSessionId, at } = input;
+    const { seq, answerer, nextSessionId, at } = input;
     const current = this.runs().lastIn(seq, "suspended");
-    const outputs = suspension.outputsOf(this.path().snapshotStep(seq), input);
+    const outputs = this.answerOutputs(input);
     if (current === null || outputs === null) {
       return { kind: "ignored" };
     }
     current.records(outputs, at);
+    current.recordsAnswerer(answerer, at);
     this.#pending = this.#pending.resumed(seq, at);
     this.settles("running", at);
     return this.goesOn({ current, status: "success", nextSessionId, at });
   }
 
-  public approved({ seq, sessionId, at }: ApproveInput): boolean {
+  public approved({ seq, sessionId, answerer, at }: ApproveInput): boolean {
     const current = this.runs().lastIn(seq, "suspended");
     const step = this.path().snapshotStep(seq);
     if (current === null || !suspension.asksApproval(step)) {
       return false;
     }
+    current.recordsAnswerer(answerer, at);
     current.reruns(step?.kind === "skill" ? sessionId : null, at);
     this.#pending = this.#pending.resumed(seq, at);
     this.settles("running", at);
@@ -474,13 +487,24 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return true;
   }
 
-  public rejected({ seq, at }: RejectInput): boolean {
+  public rejected({ seq, answerer, at }: RejectInput): boolean {
     const current = this.runs().lastIn(seq, "suspended");
     const step = this.path().snapshotStep(seq);
     if (current === null || !suspension.asksApproval(step)) {
       return false;
     }
+    current.recordsAnswerer(answerer, at);
     this.finish({ current, status: "canceled", at });
+    return true;
+  }
+
+  public notifyFailed(seq: number, at: Date): boolean {
+    const current = this.runs().lastIn(seq, "suspended");
+    if (current === null) {
+      return false;
+    }
+    current.notifyFails(at);
+    this.touch(at);
     return true;
   }
 
@@ -509,6 +533,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     }
     const { step, first } = this.runs().started(input);
     this.added(step, at);
+    const snapshotStep = this.props.snapshot.steps[input.index];
+    if (snapshotStep?.kind === "choose" && snapshotStep.decides) {
+      return this.judgeDecides(step, { nextSessionId: sessionId, at });
+    }
     if (step.isIn("suspended")) {
       this.props.status = "suspended";
       this.#pending = this.#pending.suspended(step.seq, at);
@@ -527,6 +555,46 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       nextSessionId: sessionId,
       at,
     });
+  }
+
+  private judgeDecides(
+    step: StepRunEntity,
+    { nextSessionId, at }: { nextSessionId: string | null; at: Date },
+  ): GoneOn {
+    const choice = this.choiceAt(step.seq);
+    const judge = this.path().snapshotStep(step.seq);
+    const suggested = choice?.suggested ?? null;
+    const outputs =
+      choice === null || suggested === null
+        ? null
+        : choices.outputsOf(choice, suggested);
+    if (outputs === null || judge?.kind !== "choose" || judge.judge === null) {
+      this.ends({ current: step, status: "failed", at });
+      this.settles("waiting", at);
+      return { kind: "held" };
+    }
+    step.records(outputs, at);
+    step.recordsAnswerer(
+      {
+        kind: "step",
+        by: judge.judge.step,
+        via: null,
+        note: null,
+        script: null,
+      },
+      at,
+    );
+    return this.goesOn({ current: step, status: "success", nextSessionId, at });
+  }
+
+  private answerOutputs(input: AnswerInput): Record<string, string> | null {
+    const choice = this.choiceAt(input.seq);
+    if (choice === null) {
+      return suspension.outputsOf(this.path().snapshotStep(input.seq), input);
+    }
+    return Object.keys(input.fields).length > 0
+      ? null
+      : choices.outputsOf(choice, input.answer);
   }
 
   private added(step: StepRunEntity, at: Date): StepRunEntity {
@@ -578,7 +646,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   }
 
   private sessionFor(index: number, sessionId: string | null): string | null {
-    return this.props.snapshot.steps[index]?.kind === "skill"
+    const step = this.props.snapshot.steps[index];
+    return step?.kind === "skill" || (step?.kind === "choose" && step.decides)
       ? sessionId
       : null;
   }

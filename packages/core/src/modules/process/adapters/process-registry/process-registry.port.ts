@@ -20,7 +20,8 @@ export interface ProcessOwner {
     | "load"
     | "flow-step"
     | "flow-suggest"
-    | "flow-refresh";
+    | "flow-refresh"
+    | "flow-notify";
   id: string;
 }
 
