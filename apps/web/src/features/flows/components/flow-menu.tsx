@@ -1,3 +1,5 @@
+import type { FlowSummary } from "@repo/sdk";
+import { Link } from "@tanstack/react-router";
 import { Ellipsis } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -14,11 +16,17 @@ import {
 } from "~/components/ui/tooltip";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
 
+type MenuFlow = Pick<FlowSummary, "id" | "token" | "launchable">;
+
 export const OPEN_IN_EDITOR = "Open in editor";
 
-export function FlowMenu({ id }: { id: string }) {
+export function newTaskWith(token: string): string {
+  return `New task with ${token}`;
+}
+
+export function FlowMenu({ flow }: { flow: MenuFlow }) {
   const editor = useOpenFlowInEditor();
-  if (editor === null) {
+  if (editor === null && !flow.launchable) {
     return null;
   }
   return (
@@ -38,13 +46,22 @@ export function FlowMenu({ id }: { id: string }) {
         <TooltipContent>More actions</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuItem
-          onSelect={() => {
-            editor.open(id);
-          }}
-        >
-          {OPEN_IN_EDITOR}
-        </DropdownMenuItem>
+        {flow.launchable && (
+          <DropdownMenuItem asChild>
+            <Link to="/new-task" search={{ flow: flow.id }}>
+              {newTaskWith(flow.token)}
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {editor !== null && (
+          <DropdownMenuItem
+            onSelect={() => {
+              editor.open(flow.id);
+            }}
+          >
+            {OPEN_IN_EDITOR}
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

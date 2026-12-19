@@ -269,6 +269,7 @@ export async function bootUploads({
     const repoId = await repo;
     await commands.execute(
       new CreateTaskCommand({
+        inputs: null,
         orgId,
         id: taskId,
         prompt: "Fix the login",

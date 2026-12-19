@@ -7,7 +7,13 @@ import {
   modelSchema,
   permissionModeSchema,
 } from "./preference.contract.js";
-import { scriptDiffSchema, suggestAnswerSchema } from "./script.contract.js";
+import {
+  flowSuggestedSchema,
+  scriptDiffSchema,
+  suggestInputSchema,
+  suggestTrustedSchema,
+  trustSuggestInputSchema,
+} from "./script.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
 
 export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
@@ -254,7 +260,15 @@ export const flowDefaultsSchema = z.strictObject({
   permissions: flowPermissionSchema.nullable(),
 });
 
+export const flowStepEdgeSchema = z.strictObject({
+  answer: z.string().nullable(),
+  to: z.string().nullable(),
+});
+
 export const flowStepSchema = z.strictObject({
+  id: z.string(),
+  kind: z.enum(["skill", "script", "unknown"]),
+  next: z.array(flowStepEdgeSchema),
   skill: z.string(),
   args: z.string().nullable(),
   description: z.string().nullable(),
@@ -296,12 +310,45 @@ export const flowSourceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("working-tree") }),
 ]);
 
+export const inputTypeSchema = z.enum([
+  "prompt",
+  "text",
+  "number",
+  "choice",
+  "path",
+  "member",
+  "model",
+  "date",
+  "url",
+  "list",
+  "switch",
+  "file",
+  "branch",
+]);
+
+export const flowInputSchema = z.strictObject({
+  name: z.string(),
+  types: z.array(inputTypeSchema),
+  required: z.boolean(),
+  default: z.string().nullable(),
+  label: z.string().nullable(),
+  description: z.string().nullable(),
+  options: z.array(z.string()),
+  many: z.boolean(),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+  suggests: z.boolean(),
+  strict: z.boolean(),
+  secret: z.boolean(),
+});
+
 export const flowDetailSchema = flowSummarySchema.extend({
   editUrl: z.url().nullable(),
   source: flowSourceSchema.nullable(),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,
+  inputs: z.array(flowInputSchema),
   steps: z.array(flowStepSchema),
   problemDetail: flowProblemDetailSchema.nullable(),
 });
@@ -315,9 +362,15 @@ export const flowOpenedSchema = z.strictObject({
 
 export const flowCatalogChangeSchema = z.strictObject({});
 
+export const filledInputsSchema = z
+  .record(z.string().min(1), z.string().max(PROMPT_MAX_LENGTH))
+  .nullable()
+  .default(null);
+
 export const prepareFlowInputSchema = z.object({
   repoId: z.uuid(),
   prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
+  inputs: filledInputsSchema,
   model: modelSchema,
   effort: effortSchema,
   permissionMode: permissionModeSchema,
@@ -356,28 +409,6 @@ export const stepRerunSchema = z.strictObject({
 
 export const flowTrustedSchema = z.strictObject({
   trusted: z.number().int().nonnegative(),
-});
-
-export const suggestInputSchema = z.object({
-  repoId: z.uuid(),
-  flow: z.string().min(1),
-  input: z.string().min(1),
-  query: z.string().max(1024),
-});
-
-export const trustSuggestInputSchema = z.object({
-  repoId: z.uuid(),
-  flow: z.string().min(1),
-  input: z.string().min(1),
-  fingerprint: z.string().min(1),
-});
-
-export const flowSuggestedSchema = z.strictObject({
-  answer: suggestAnswerSchema.nullable(),
-});
-
-export const suggestTrustedSchema = z.strictObject({
-  trusted: z.boolean(),
 });
 
 export const flowContract = {
@@ -444,6 +475,10 @@ export type FlowDetail = z.infer<typeof flowDetailSchema>;
 export type FlowSource = z.infer<typeof flowSourceSchema>;
 export type FlowDetailRead = z.infer<typeof flowDetailReadSchema>;
 export type FlowStep = z.infer<typeof flowStepSchema>;
+export type FlowStepEdge = z.infer<typeof flowStepEdgeSchema>;
+export type FlowInput = z.infer<typeof flowInputSchema>;
+export type InputType = z.infer<typeof inputTypeSchema>;
+export type FilledInputs = z.infer<typeof filledInputsSchema>;
 export type FlowFileExtension = z.infer<typeof flowFileExtensionSchema>;
 export type SourceLine = z.infer<typeof sourceLineSchema>;
 export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
@@ -457,7 +492,3 @@ export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type StepHandled = z.infer<typeof stepHandledSchema>;
 export type StepRerun = z.infer<typeof stepRerunSchema>;
-export type SuggestInput = z.infer<typeof suggestInputSchema>;
-export type TrustSuggestInput = z.infer<typeof trustSuggestInputSchema>;
-export type FlowSuggested = z.infer<typeof flowSuggestedSchema>;
-export type SuggestTrusted = z.infer<typeof suggestTrustedSchema>;

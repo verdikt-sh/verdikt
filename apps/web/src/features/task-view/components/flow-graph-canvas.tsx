@@ -1,10 +1,10 @@
 import type { StepTarget, StepWithRuns } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useId } from "react";
 
-import { ReadOnlyBadge } from "~/components/read-only-badge";
+import { FlowGraphFrame } from "~/components/flow-graph-frame";
+import { PlacedBox } from "~/components/placed-box";
 import { StatusGlyph } from "~/components/status-glyph";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
   ContextMenu,
@@ -12,15 +12,9 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "~/components/ui/context-menu";
-import { ZoomControls } from "~/components/zoom-controls";
-import { FlowGraphEdges } from "~/features/task-view/components/flow-graph-edges";
-import { PlacedBox } from "~/features/task-view/components/placed-box";
-import type { FlowGraph, GraphNode } from "~/features/task-view/lib/flow-graph";
-import { nextText, nodeTitle } from "~/features/task-view/lib/flow-node";
-import { useZoomPan } from "~/hooks/use-zoom-pan";
-import { hostPlatform } from "~/lib/host";
+import type { FlowGraph, GraphNode } from "~/lib/flow-graph";
+import { nextText, nodeTitle } from "~/lib/flow-node";
 import { statusLook } from "~/lib/run-status";
-import { commandKeyOn } from "~/lib/shortcut-keys";
 import { stepLink } from "~/lib/step-link";
 import type { StepLine } from "~/lib/step-runs";
 
@@ -45,8 +39,6 @@ type NodeProps = {
   picked: boolean;
   onPick: (stepId: string) => void;
 };
-
-const LARGEST_FIT = 1;
 
 function subtitleOf(line: StepLine): string {
   return [line.state, line.note].filter((part) => part !== null).join(" · ");
@@ -151,64 +143,14 @@ function GraphNodes({ graph, nodes }: FlowGraphCanvasProps) {
           />
         );
       })}
-      {graph.end !== null && (
-        <PlacedBox box={graph.end}>
-          <Badge variant="hint">end</Badge>
-        </PlacedBox>
-      )}
     </>
   );
 }
 
 export function FlowGraphCanvas({ graph, nodes }: FlowGraphCanvasProps) {
-  const canvas = useRef<HTMLDivElement>(null);
-  const layer = useRef<HTMLDivElement>(null);
-  const level = useRef<HTMLSpanElement>(null);
-  const zoom = useZoomPan(
-    { canvas, layer, keys: canvas, level },
-    {
-      drawing: graph,
-      enabled: true,
-      wheel: "zooms-with-a-modifier",
-      largestFit: LARGEST_FIT,
-    },
-  );
-  const { focusOnShow } = nodes;
-  useEffect(() => {
-    if (focusOnShow) canvas.current?.focus();
-  }, [focusOnShow]);
   return (
-    <div
-      role="group"
-      aria-label="Flow graph"
-      className="flex h-105 min-w-0 flex-1 flex-col"
-    >
-      <div className="flex items-center justify-between gap-2 border-b px-2 py-1">
-        <ReadOnlyBadge />
-        <p className="hidden text-detail-muted sm:block">
-          {`Drag to move · ${commandKeyOn(hostPlatform)} + scroll to zoom`}
-        </p>
-        <ZoomControls zoom={zoom} level={level} />
-      </div>
-      <div
-        ref={canvas}
-        tabIndex={-1}
-        data-zoom-canvas=""
-        className="outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
-      >
-        <div
-          ref={layer}
-          data-zoom-layer=""
-          style={{
-            "--box-width": `${graph.width}px`,
-            "--box-height": `${graph.height}px`,
-          }}
-          className="h-(--box-height) w-(--box-width)"
-        >
-          <FlowGraphEdges graph={graph} />
-          <GraphNodes graph={graph} nodes={nodes} />
-        </div>
-      </div>
-    </div>
+    <FlowGraphFrame graph={graph} focusOnShow={nodes.focusOnShow}>
+      <GraphNodes graph={graph} nodes={nodes} />
+    </FlowGraphFrame>
   );
 }

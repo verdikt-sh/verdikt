@@ -61,6 +61,7 @@ const DATA_INTRO =
 export interface FlowExpansionInput extends FlowChoiceInput {
   choices: FlowChoices;
   scripts: ReadonlyMap<string, FrozenScript>;
+  filled: Readonly<Record<string, string>> | null;
 }
 
 @Injectable()
@@ -82,6 +83,7 @@ export class FlowExpansionDomainService {
     flows,
     choices,
     scripts,
+    filled,
   }: FlowExpansionInput): Omit<FlowLaunch, "source"> | null {
     const flow = this.chosen({ prompt, flows });
     const definition = flow?.definition ?? null;
@@ -91,7 +93,10 @@ export class FlowExpansionDomainService {
     const groups = FLOW_TOKEN.exec(prompt.trim())?.groups ?? null;
     const argument = (groups?.argument ?? "").trim();
     const named = { flow: flow.ref.name, argument };
-    const binding = this.inputs.bound(definition.inputs, named);
+    const binding = this.inputs.bound(definition.inputs, {
+      ...named,
+      filled,
+    });
     const values = binding.kind === "bound" ? binding.values : [];
     const permissionMode = this.permissionOf(definition, choices);
     const snapshot: FlowSnapshot = {

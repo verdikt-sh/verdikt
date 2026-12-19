@@ -19,6 +19,7 @@ import {
   fakeClaude,
   heading,
   menuButton,
+  NEW_TASK_URL,
   openNewTask,
   outsideAnyRepo,
   pressNewTask,
@@ -303,7 +304,7 @@ test("a known skill is marked in the prompt, a path or an unknown name is not, a
         page.getByRole("navigation", { name: "Settings" }),
       ).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(page).toHaveURL(/\/new-task$/u);
+      await expect(page).toHaveURL(NEW_TASK_URL);
       await expect(
         page.getByRole("navigation", { name: "Settings" }),
       ).toHaveCount(0);

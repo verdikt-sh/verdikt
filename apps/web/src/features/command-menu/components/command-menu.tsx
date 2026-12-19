@@ -36,6 +36,7 @@ import type {
   ShownDocument,
 } from "~/features/command-menu/lib/sources";
 import type { SpaceChoices } from "~/features/command-menu/lib/switch-source";
+import { useChosenRepo } from "~/hooks/use-chosen-repo";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useShownSpace, useShowSpace } from "~/hooks/use-current-organisation";
 import { useDocumentCopy } from "~/hooks/use-document-copy";
@@ -303,6 +304,7 @@ function CommandMenuBody({
   const searchable = prepared?.archived ?? null;
   const spaces = useSpaceChoices();
   const tasks = useCachedTasksIn(spaces.current);
+  const { flows } = useChosenRepo();
   const listed = useDeferredValue(true, false);
   const pasted = parseDocUrl(query);
   const target = useDocLinkTarget(pasted);
@@ -319,6 +321,7 @@ function CommandMenuBody({
     shownDocument,
     spaces,
     flow,
+    flows: flows.flows,
   };
   const shown = listed && link === null && indexed;
   const groups = shown

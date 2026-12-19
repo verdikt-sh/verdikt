@@ -82,7 +82,14 @@ vi.mock("~/lib/host", async () => {
     },
     openIn: { list: never, openTask: never },
     claudeCode: { find: never },
-    flow: { taskRuns: never, run: never, next: never, rerunStep: never },
+    repo: { list: never },
+    flow: {
+      list: never,
+      taskRuns: never,
+      run: never,
+      next: never,
+      rerunStep: never,
+    },
   };
   return {
     orpc: createTanstackQueryUtils(client as never),

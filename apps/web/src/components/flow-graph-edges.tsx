@@ -1,8 +1,8 @@
 import { useId } from "react";
 
+import { PlacedBox } from "~/components/placed-box";
 import { Badge } from "~/components/ui/badge";
-import { PlacedBox } from "~/features/task-view/components/placed-box";
-import type { FlowGraph, GraphEdge } from "~/features/task-view/lib/flow-graph";
+import type { FlowGraph, GraphEdge } from "~/lib/flow-graph";
 
 type FlowGraphEdgesProps = { graph: FlowGraph };
 

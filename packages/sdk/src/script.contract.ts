@@ -1,6 +1,8 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { SUGGEST_QUERY_MAX_LENGTH } from "./task-title.js";
+
 export const scriptNameSchema = z.enum(["launch", "teardown"]);
 
 export const scriptRunStatusSchema = z.enum([
@@ -226,6 +228,28 @@ export const suggestAnswerSchema = z.discriminatedUnion("kind", [
   failedAnswerSchema,
 ]);
 
+export const suggestInputSchema = z.object({
+  repoId: z.uuid(),
+  flow: z.string().min(1),
+  input: z.string().min(1),
+  query: z.string().max(SUGGEST_QUERY_MAX_LENGTH),
+});
+
+export const trustSuggestInputSchema = z.object({
+  repoId: z.uuid(),
+  flow: z.string().min(1),
+  input: z.string().min(1),
+  fingerprint: z.string().min(1),
+});
+
+export const flowSuggestedSchema = z.strictObject({
+  answer: suggestAnswerSchema.nullable(),
+});
+
+export const suggestTrustedSchema = z.strictObject({
+  trusted: z.boolean(),
+});
+
 export const scriptContract = {
   get: oc.input(scriptInputSchema).output(scriptRunSchema),
   watchRun: oc
@@ -272,3 +296,7 @@ export type SuggestAnswer = z.infer<typeof suggestAnswerSchema>;
 export type SuggestedAnswer = z.infer<typeof suggestedAnswerSchema>;
 export type UntrustedAnswer = z.infer<typeof untrustedAnswerSchema>;
 export type FailedAnswer = z.infer<typeof failedAnswerSchema>;
+export type SuggestInput = z.infer<typeof suggestInputSchema>;
+export type TrustSuggestInput = z.infer<typeof trustSuggestInputSchema>;
+export type FlowSuggested = z.infer<typeof flowSuggestedSchema>;
+export type SuggestTrusted = z.infer<typeof suggestTrustedSchema>;

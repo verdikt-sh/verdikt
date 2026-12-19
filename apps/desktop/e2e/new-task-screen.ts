@@ -14,6 +14,10 @@ import { sendKeys, shortcut } from "./key-events.js";
 
 export { fakeClaude } from "./fake-claude.js";
 
+export const NEW_TASK_URL = /\/new-task(?:\?flow=none)?$/u;
+
+export const NO_FLOW_URL = /\/new-task\?flow=none$/u;
+
 const SESSION_URL =
   /\/tasks\/([0-9a-f-]{36})\/sessions\/([0-9a-f-]{36})(?:\?.*)?$/u;
 
@@ -62,6 +66,10 @@ export function prompt(page: Page): Locator {
   return page.getByRole("textbox", { name: "Prompt" });
 }
 
+export function continueWithoutFlow(page: Page): Locator {
+  return page.getByRole("link", { name: /^Continue without a flow/u });
+}
+
 export function menuButton(page: Page, label: string): Locator {
   return page.getByRole("button", { name: new RegExp(`^${label}: `, "u") });
 }
@@ -73,6 +81,11 @@ export async function openNewTask(
   await expect(page.getByRole("link", { name: "New task" })).toBeVisible();
   await pressNewTask(app);
   await expect(heading(page)).toBeVisible();
+  await expect(prompt(page).or(continueWithoutFlow(page))).toBeVisible();
+  if (await continueWithoutFlow(page).isVisible()) {
+    await continueWithoutFlow(page).click();
+    await expect(prompt(page)).toBeVisible();
+  }
 }
 
 export async function addRepository(

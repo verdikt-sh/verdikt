@@ -4,6 +4,7 @@ import { type ElectronApplication, expect, test } from "@playwright/test";
 
 import { MACOS_TAG, runSecondInstance, withApp } from "./launch-app.js";
 import { readLog, waitForLine } from "./log-files.js";
+import { NEW_TASK_URL } from "./new-task-screen.js";
 import {
   APP_URL,
   appLink,
@@ -75,7 +76,7 @@ test.describe("a deep link", () => {
       ).length;
     await withApp(userData, async (app) => {
       const page = await app.firstWindow();
-      await expect(page).toHaveURL(/\/new-task$/);
+      await expect(page).toHaveURL(NEW_TASK_URL);
       const url = page.url();
       const scheme = await publicScheme(app);
       const links = [
@@ -165,7 +166,7 @@ test.describe("a deep link", () => {
       userData,
       async (app) => {
         const page = await app.firstWindow();
-        await expect(page).toHaveURL(/\/new-task$/);
+        await expect(page).toHaveURL(NEW_TASK_URL);
         const link = appLink({ scheme: await publicScheme(app), token: TOKEN });
 
         const exitCode = await runSecondInstance(userData, {
@@ -196,7 +197,7 @@ test.describe("a deep link", () => {
       userData,
       async (app) => {
         const page = await app.firstWindow();
-        await expect(page).toHaveURL(/\/new-task$/);
+        await expect(page).toHaveURL(NEW_TASK_URL);
 
         expect(
           await followLink(

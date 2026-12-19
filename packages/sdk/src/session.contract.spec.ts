@@ -63,7 +63,7 @@ describe("createSessionInputSchema", () => {
 });
 
 describe("createTaskInputSchema", () => {
-  it("takes the first session with its choices, and the same bound on the prompt", () => {
+  it("takes the first session with its choices, the same bound on the prompt, and the flow inputs a form filled by name", () => {
     const task = {
       id: "01890a5d-ac96-774b-bcce-b302099a8059",
       prompt: "Fix the login",
@@ -72,7 +72,14 @@ describe("createTaskInputSchema", () => {
       session: { ...CHOICES, id: CREATE.id },
     };
 
-    expect(createTaskInputSchema.parse(task)).toEqual(task);
+    expect(createTaskInputSchema.parse(task)).toEqual({
+      ...task,
+      inputs: null,
+    });
+    expect(
+      createTaskInputSchema.parse({ ...task, inputs: { issue: "NW-482" } })
+        .inputs,
+    ).toEqual({ issue: "NW-482" });
     expect(
       createTaskInputSchema.safeParse({
         ...task,

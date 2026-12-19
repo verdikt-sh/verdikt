@@ -2,6 +2,7 @@ import type {
   ArchivedList,
   ArchivedSession,
   ArchivedTask,
+  FlowSummary,
   Session,
   Task,
 } from "@repo/sdk";
@@ -80,6 +81,7 @@ export type MenuContext = {
   shownDocument: ShownDocument | null;
   spaces: SpaceChoices;
   flow: FlowEntries | null;
+  flows: readonly FlowSummary[];
 };
 
 type TaskRow = { kind: "task"; task: Task; activity: number };

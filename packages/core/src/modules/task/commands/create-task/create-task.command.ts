@@ -16,6 +16,7 @@ export interface CreateTaskSession {
 export interface CreateTaskProps {
   id: string;
   prompt: string;
+  inputs: Readonly<Record<string, string>> | null;
   repoId: string;
   orgId: string | null;
   session: CreateTaskSession;

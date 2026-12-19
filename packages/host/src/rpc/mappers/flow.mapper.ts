@@ -44,6 +44,7 @@ import type {
   FlowRunScriptStep,
   FlowRunSkillStep,
   FlowRunStepRead,
+  FlowInput,
   FlowStep,
   FlowTrusted,
   StepHandled,
@@ -328,10 +329,33 @@ export function toFlowDefaults(
   };
 }
 
+export function toFlowInput(
+  input: FlowDetailResponseDto["inputs"][number],
+): FlowInput {
+  return {
+    name: input.name,
+    types: [...input.types],
+    required: input.required,
+    default: input.default,
+    label: input.label,
+    description: input.description,
+    options: [...input.options],
+    many: input.many,
+    min: input.min,
+    max: input.max,
+    suggests: input.suggests,
+    strict: input.strict,
+    secret: input.secret,
+  };
+}
+
 export function toFlowStep(
   step: FlowDetailResponseDto["steps"][number],
 ): FlowStep {
   return {
+    id: step.id,
+    kind: step.kind,
+    next: step.next.map(({ answer, to }) => ({ answer, to })),
     skill: step.skill,
     args: step.args,
     description: step.description,
@@ -388,6 +412,7 @@ export function toFlowDetailRead(
     label: flow.label,
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),
+    inputs: flow.inputs.map(toFlowInput),
     steps: flow.steps.map(toFlowStep),
     problemDetail:
       flow.problemDetail === null
@@ -400,6 +425,7 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
   return new PrepareFlowQuery({
     repoId: input.repoId,
     prompt: input.prompt,
+    inputs: input.inputs === null ? null : { ...input.inputs },
     choices: {
       model: input.model,
       effort: input.effort,
@@ -449,6 +475,7 @@ export function toTrustFlowScriptsCommand(
   return new TrustFlowScriptsCommand({
     repoId: input.repoId,
     prompt: input.prompt,
+    inputs: input.inputs === null ? null : { ...input.inputs },
     choices: {
       model: input.model,
       effort: input.effort,

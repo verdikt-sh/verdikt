@@ -99,6 +99,7 @@ function listed(tasks: readonly Task[]): MenuContext {
     shownDocument: null,
     spaces: { organisations: [], current: null, insightsOf: null },
     flow: null,
+    flows: [],
   };
 }
 

@@ -1,5 +1,9 @@
 import type { StepEdge, StepWithRuns } from "@repo/sdk";
 
+import { formatCounted, type Noun } from "~/lib/format";
+
+const STEP: Noun = { one: "step", other: "steps" };
+
 export function nodeTitle(
   step: Pick<StepWithRuns, "does" | "session">,
 ): string {
@@ -15,4 +19,8 @@ function edgeText(edge: StepEdge, first: boolean): string {
 
 export function nextText(next: readonly StepEdge[]): string {
   return next.map((edge, at) => edgeText(edge, at === 0)).join(", ");
+}
+
+export function stepCountOf(count: number): string {
+  return formatCounted(count, STEP);
 }

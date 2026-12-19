@@ -100,7 +100,7 @@ export function FlowDetailContainer() {
       </HeaderPortal>
       {flow !== null && (
         <HeaderPortal slot="actions">
-          <FlowMenu id={flow.id} />
+          <FlowMenu flow={flow} />
         </HeaderPortal>
       )}
       {flow !== null ? (

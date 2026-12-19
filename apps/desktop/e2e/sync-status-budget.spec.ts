@@ -17,6 +17,7 @@ import {
   recordLongTasks,
   watchLongTasks,
 } from "./long-tasks.js";
+import { NEW_TASK_URL } from "./new-task-screen.js";
 import {
   startRecordingRenders,
   stopRecordingRenders,
@@ -24,7 +25,6 @@ import {
 } from "./render-budget.js";
 import { rest, windowCountingCallbacks } from "./rest-budget.js";
 import {
-  APP_URL,
   connect,
   openApp,
   openOrganization,
@@ -87,7 +87,7 @@ async function stepShown(
 
 async function leaveSettings(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(`${APP_URL}new-task`);
+  await expect(page).toHaveURL(NEW_TASK_URL);
 }
 
 async function probedOnceHomeThenConnected(

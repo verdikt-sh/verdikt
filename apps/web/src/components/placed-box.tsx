@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { Box } from "~/features/task-view/lib/flow-graph";
+import type { Box } from "~/lib/flow-graph";
 
 type PlacedBoxProps = { box: Box; children: ReactNode; hidden?: boolean };
 

@@ -1,6 +1,10 @@
 import type { ExceptionCode } from "@repo/sdk/exception-codes";
 
 import {
+  FLOW_FORM_MESSAGES,
+  type FlowFormCode,
+} from "~/lib/flow-form-messages";
+import {
   type Message,
   PAGE_MESSAGES,
   type PageCode,
@@ -209,6 +213,7 @@ export type MessageCode =
   | PageCode
   | PickedUpCode
   | FlowCode
+  | FlowFormCode
   | FlowStepCode
   | FlowRunCode
   | StorageCode
@@ -454,6 +459,7 @@ export const MESSAGES = {
   ...PAGE_MESSAGES,
   ...PICKED_UP_MESSAGES,
   ...FLOW_MESSAGES,
+  ...FLOW_FORM_MESSAGES,
   ...FLOW_STEP_MESSAGES,
   ...FLOW_RUN_MESSAGES,
   ...STORAGE_MESSAGES,

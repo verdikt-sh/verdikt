@@ -2,8 +2,8 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { withApp } from "./launch-app.js";
+import { NEW_TASK_URL } from "./new-task-screen.js";
 import {
-  APP_URL,
   comeToTheFront,
   connectedApp,
   openApp,
@@ -168,7 +168,7 @@ for (const theme of ["light", "dark"] as const) {
       async (app) => {
         const page = await connectedApp(app, theme);
         await page.keyboard.press("Escape");
-        await expect(page).toHaveURL(`${APP_URL}new-task`);
+        await expect(page).toHaveURL(NEW_TASK_URL);
 
         server.write({ ...withMacMini(), answers: "unreachable" });
         const lostAt = Date.now();
@@ -234,7 +234,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(row.getByRole("button")).toHaveCount(0);
 
         await page.keyboard.press("Escape");
-        await expect(page).toHaveURL(`${APP_URL}new-task`);
+        await expect(page).toHaveURL(NEW_TASK_URL);
         await expect(serverBanner(page)).toHaveCount(0);
         await expect(sidebar(page).locator("footer")).toContainText("Synced");
         await expect(sidebar(page).locator("footer")).not.toContainText(

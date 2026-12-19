@@ -11,6 +11,7 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
   Flow,
   FlowChoices,
@@ -129,6 +130,7 @@ export interface ExpandInput {
   repoId: string;
   prompt: string;
   choices: FlowChoices;
+  inputs: Readonly<Record<string, string>> | null;
 }
 
 export interface TrustFlowInput extends ExpandInput {
@@ -206,19 +208,28 @@ export class FlowService implements OnApplicationBootstrap {
     repoId,
     prompt,
     choices,
+    inputs,
   }: ExpandInput): Promise<FlowLaunch | null> {
     if (!prompt.trimStart().startsWith("/")) {
-      return null;
+      return this.refuseFilledInputs(inputs);
     }
     const { flows, origins } = await this.catalog.launchable(repoId);
     const flow = this.expansion.chosen({ prompt, flows });
     const origin = flow === null ? null : origins.get(flowIdOf(flow.ref));
     if (flow === null || origin === undefined || origin === null) {
-      return null;
+      return this.refuseFilledInputs(inputs);
     }
     const scripts = await this.scripts.frozen({ flow, origin });
-    const launch = this.expansion.expanded({ prompt, flows, choices, scripts });
-    return launch === null ? null : { ...launch, source: origin.source };
+    const launch = this.expansion.expanded({
+      prompt,
+      flows,
+      choices,
+      scripts,
+      filled: inputs,
+    });
+    return launch === null
+      ? this.refuseFilledInputs(inputs)
+      : { ...launch, source: origin.source };
   }
 
   public async prepare(input: ExpandInput): Promise<StartCheck> {
@@ -467,5 +478,14 @@ export class FlowService implements OnApplicationBootstrap {
 
   private queued<T>(runId: string, work: () => Promise<T>): Promise<T> {
     return this.queue.queued(runId, work);
+  }
+
+  private refuseFilledInputs(inputs: ExpandInput["inputs"]): null {
+    if (inputs !== null) {
+      throw new FlowNotFoundException(
+        "the flow these inputs fill cannot be launched in this repository",
+      );
+    }
+    return null;
   }
 }

@@ -7,7 +7,6 @@ import type {
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
   FlowLevel,
-  RouteEdge,
   RunStatus,
   SnapshotStep,
   StepSession,
@@ -231,37 +230,15 @@ export class FlowRunViewService {
       return [];
     }
     const order = new StepOrderVO({ ids: steps.map(({ id }) => id) });
-    const toward = (
-      edge: Omit<RouteEdge, "answer"> & { answer: string | null },
-    ) => {
-      const to = order.indexOf(edge.to, index);
-      return {
-        answer: edge.answer,
-        to: to === null ? null : (steps[to]?.id ?? null),
-      };
-    };
     const taken = this.takenFrom(run, step);
-    return this.routeEdges(step).map((edge) => {
-      const shown = toward(edge);
-      return {
-        ...shown,
-        taken: taken.some(
-          (one) =>
-            one.to === shown.to &&
-            (shown.answer === null || one.answer === shown.answer),
-        ),
-      };
-    });
-  }
-
-  private routeEdges(
-    step: SnapshotStep,
-  ): (Omit<RouteEdge, "answer"> & { answer: string | null })[] {
-    const next = step.route?.next ?? null;
-    if (next === null) {
-      return [{ answer: null, to: { kind: "below" } }];
-    }
-    return next.kind === "jump" ? [{ answer: null, to: next.to }] : next.edges;
+    return order.edgesFrom(index, step.route).map((shown) => ({
+      ...shown,
+      taken: taken.some(
+        (one) =>
+          one.to === shown.to &&
+          (shown.answer === null || one.answer === shown.answer),
+      ),
+    }));
   }
 
   private takenFrom(

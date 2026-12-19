@@ -2,8 +2,8 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { withApp } from "./launch-app.js";
+import { NEW_TASK_URL } from "./new-task-screen.js";
 import {
-  APP_URL,
   comeToTheFront,
   connectedApp,
   openApp,
@@ -46,7 +46,7 @@ function toast(page: Page, text: string): Locator {
 
 async function leaveSettings(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(`${APP_URL}new-task`);
+  await expect(page).toHaveURL(NEW_TASK_URL);
 }
 
 function scripted(): { server: TestServer; sync: TestSync } {
