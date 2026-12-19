@@ -5,6 +5,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { withApp } from "./launch-app.js";
+import { NEW_TASK_URL } from "./new-task-screen.js";
 import {
   ADDRESS,
   APP_URL,
@@ -188,7 +189,7 @@ for (const theme of ["light", "dark"] as const) {
         await expectNoAccessibilityViolations(page, { electron: true });
 
         await page.keyboard.press("Escape");
-        await expect(page).toHaveURL(`${APP_URL}new-task`);
+        await expect(page).toHaveURL(NEW_TASK_URL);
         await page.mouse.move(0, 0);
         const foot = sidebar(page).locator("footer");
         await expect(foot.getByText("Northwind")).toBeVisible();
