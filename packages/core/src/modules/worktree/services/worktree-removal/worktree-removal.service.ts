@@ -91,7 +91,7 @@ export class WorktreeRemovalService {
 
   public async remove(input: RemoveWorktreeInput): Promise<WorktreeRemoval> {
     const queued = await this.worktrees.getById(input.taskId);
-    if (queued === null || !queued.isReady()) {
+    if (queued?.ownsFolder() !== true) {
       return NO_WORKTREE;
     }
     return this.line.run(dirname(queued.path), async () => {

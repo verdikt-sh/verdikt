@@ -102,6 +102,7 @@ describe("FlowStartCheckService, through FlowService", () => {
   function prepared(prompt: string) {
     return flows.prepare({
       inputs: null,
+      from: "base",
       repoId: bed.repoId,
       prompt,
       choices: CHOICES,
@@ -231,6 +232,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     await expect(
       flows.trust({
         inputs: null,
+        from: "base",
         repoId: bed.repoId,
         prompt: "/checked",
         choices: CHOICES,
@@ -256,6 +258,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     await expect(
       flows.trust({
         inputs: null,
+        from: "base",
         repoId: bed.repoId,
         prompt: "/checked",
         choices: CHOICES,
@@ -269,6 +272,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     const { questions } = await prepared("/checked");
     await flows.trust({
       inputs: null,
+      from: "base",
       repoId: bed.repoId,
       prompt: "/checked",
       choices: CHOICES,
@@ -277,6 +281,7 @@ describe("FlowStartCheckService, through FlowService", () => {
 
     const created = await createFlowTask(bed, {
       inputs: null,
+      from: "base",
       orgId: null,
       id: TASK_ID,
       prompt: "/checked",
@@ -294,6 +299,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     shell.runnables.add("/fake/bin/jq");
     await createFlowTask(bed, {
       inputs: null,
+      from: "base",
       orgId: null,
       id: TASK_ID,
       prompt: "plain",
@@ -302,6 +308,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     const { questions } = await prepared("/checked");
     await flows.trust({
       inputs: null,
+      from: "base",
       repoId: bed.repoId,
       prompt: "/checked",
       choices: CHOICES,
@@ -325,6 +332,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     await expect(
       createFlowTask(bed, {
         inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "/checked",
@@ -346,6 +354,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     await expect(
       createFlowTask(bed, {
         inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "/checked",
@@ -373,6 +382,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     await expect(
       createFlowTask(bed, {
         inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "/asking",
@@ -392,6 +402,7 @@ describe("FlowStartCheckService, through FlowService", () => {
         repoId: bed.repoId,
         prompt: "/asking",
         inputs: { issue: "" },
+        from: "base",
         choices: CHOICES,
       }),
     ).resolves.toMatchObject({ refused: "/asking needs its issue." });
@@ -400,6 +411,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       id: TASK_ID,
       prompt: "/asking",
       inputs: { issue: "NW-482" },
+      from: "base",
       session: firstSessionOf(TASK_ID),
     });
 
@@ -413,6 +425,7 @@ describe("FlowStartCheckService, through FlowService", () => {
         id: TASK_ID,
         prompt: "/gone",
         inputs: { issue: "NW-482" },
+        from: "base",
         session: firstSessionOf(TASK_ID),
       }),
     ).rejects.toThrow(FlowNotFoundException);
@@ -473,6 +486,7 @@ describe("FlowStartCheckService, through FlowService", () => {
 
       const refused = await createFlowTask(bed, {
         inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "/secreted",
@@ -495,6 +509,7 @@ describe("FlowStartCheckService, through FlowService", () => {
 
       const created = await createFlowTask(bed, {
         inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "/secreted",
@@ -509,6 +524,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     shell.runnables.add("/fake/bin/jq");
     await createFlowTask(bed, {
       inputs: null,
+      from: "base",
       orgId: null,
       id: TASK_ID,
       prompt: "plain",
@@ -517,6 +533,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     const { questions } = await prepared("/checked");
     await flows.trust({
       inputs: null,
+      from: "base",
       repoId: bed.repoId,
       prompt: "/checked",
       choices: CHOICES,
@@ -524,6 +541,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     });
     const launch = await flows.expand({
       inputs: null,
+      from: "base",
       repoId: bed.repoId,
       prompt: "/checked",
       choices: { ...CHOICES, fastMode: true },

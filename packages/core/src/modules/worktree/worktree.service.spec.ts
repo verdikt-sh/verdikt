@@ -147,6 +147,37 @@ describe("WorktreeService", () => {
     expect(bed.git.worktreesOf(ROOT)).toEqual([]);
   });
 
+  it("sets a checkout task on the repo's own folder and branch, ready at once and readable, with no task folder, and never removes nor remakes that folder", async () => {
+    bed = await bootTaskCreation();
+    const repoId = await addRepo(bed);
+    const service = bed.module.get(WorktreeService);
+    const { taskId } = input({ repoId, index: 1 });
+
+    const view = await service.onCheckout({
+      taskId,
+      repoId,
+      repoRoot: ROOT,
+      branch: "main",
+    });
+    const removal = await service.remove({
+      taskId,
+      repoRoot: ROOT,
+      discardUncommitted: true,
+    });
+
+    expect(view).toMatchObject({ status: "ready", path: ROOT, branch: "main" });
+    expect((await bed.worktreeRows.getById(taskId))?.kind).toBe("checkout");
+    expect(removal.stopped).toBe("no-worktree");
+    expect(await service.placeOf(taskId)).toEqual({ path: ROOT, repoId });
+    expect(await service.ownsFolder(taskId)).toBe(false);
+    bed.files.plant(ROOT, ["README.md"]);
+    expect((await service.listFiles(taskId))?.files).toEqual(["README.md"]);
+    expect(await service.taskFolderOf(taskId)).toBeNull();
+    await expect(
+      service.recreate({ taskId, repoRoot: ROOT, branch: "kept" }),
+    ).resolves.toEqual({ kind: "already-registered", branch: "main" });
+  });
+
   it("names a worktree around a path git still holds, whose folder was deleted by hand, and leaves that entry locked", async () => {
     bed = await bootTaskCreation();
     const repoId = await addRepo(bed);

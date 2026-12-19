@@ -175,6 +175,7 @@ describe("FlowService", () => {
   async function createTask(prompt: string): Promise<void> {
     await createFlowTask(bed, {
       inputs: null,
+      from: "base",
       orgId: null,
       id: TASK_ID,
       prompt,
@@ -296,6 +297,7 @@ describe("FlowService", () => {
         runId: expect.any(String),
         status: "running",
         flowName: "ship",
+        source: { kind: "working-tree" },
         steps: [
           {
             kind: "skill",
@@ -1456,6 +1458,7 @@ describe("FlowService with the organisation plugin", () => {
   it("names an organisation flow by its namespace and name in the step a session is in", async () => {
     await createFlowTask(bed, {
       inputs: null,
+      from: "base",
       id: TASK_ID,
       orgId: null,
       prompt: "/northwind:check the login",
@@ -1480,6 +1483,7 @@ describe("FlowService with the organisation plugin", () => {
     const sessions = bed.module.get(SessionService);
     await createFlowTask(bed, {
       inputs: null,
+      from: "base",
       orgId: null,
       id: TASK_ID,
       prompt: "/northwind:check the login",

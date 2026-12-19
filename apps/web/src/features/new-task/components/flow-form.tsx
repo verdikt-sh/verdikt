@@ -1,4 +1,4 @@
-import type { FlowDetail, FlowInput } from "@repo/sdk";
+import type { FlowDetail, FlowInput, LaunchFrom } from "@repo/sdk";
 import { createUuidV7 } from "@repo/sdk/uuid-v7";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Info } from "lucide-react";
@@ -31,6 +31,11 @@ import { useChosenRepo } from "~/hooks/use-chosen-repo";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
 import { startChoiceOf } from "~/lib/choices";
+import {
+  hasLocalCopy,
+  launchFromOf,
+  localNoteOf,
+} from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
 import { messageOf } from "~/lib/messages";
 import { notifySaveRefused } from "~/lib/notify";
@@ -38,6 +43,7 @@ import type { NewTask } from "~/lib/task-cache";
 
 type FlowFormProps = {
   id: string;
+  from: LaunchFrom;
   onLaunch: (start: NewTask) => void;
   onClose: () => void;
 };
@@ -141,7 +147,14 @@ function RepositoryLine({ flow }: { flow: FlowDetail }) {
   );
 }
 
-function LoadedForm({ flow, onLaunch, onClose }: LoadedFormProps) {
+function LoadedForm({
+  flow,
+  from: chosenFrom,
+  onLaunch,
+  onClose,
+}: LoadedFormProps) {
+  const from = launchFromOf(flow, chosenFrom);
+  const note = localNoteOf(flow, from);
   const chosen = useChosenRepo();
   const { repo, preferences } = chosen;
   const models = useClaudeModels();
@@ -165,6 +178,7 @@ function LoadedForm({ flow, onLaunch, onClose }: LoadedFormProps) {
       id: createUuidV7(),
       prompt: flow.token,
       inputs: filledOf(flow.inputs, values),
+      from,
       repoId: repo.id,
       repoName: repo.name,
       orgId: preferences.data?.currentOrganisation ?? null,
@@ -220,6 +234,11 @@ function LoadedForm({ flow, onLaunch, onClose }: LoadedFormProps) {
         {flow.description !== null && (
           <p className="text-body">{flow.description}</p>
         )}
+        {note !== null && (
+          <p role="status" className="text-note-muted">
+            {note}
+          </p>
+        )}
       </div>
       {flow.inputs.length === 0 ? (
         <p className="text-note-muted">This flow asks for nothing.</p>
@@ -256,7 +275,9 @@ function LoadedForm({ flow, onLaunch, onClose }: LoadedFormProps) {
           </span>
         </p>
         <Button type="submit" size="sm" disabled={!ready || !complete}>
-          Launch
+          {from === "local" && hasLocalCopy(flow)
+            ? "Launch local copy"
+            : "Launch"}
           <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
         </Button>
       </div>
@@ -270,7 +291,7 @@ function LoadedForm({ flow, onLaunch, onClose }: LoadedFormProps) {
   );
 }
 
-export function FlowForm({ id, onLaunch, onClose }: FlowFormProps) {
+export function FlowForm({ id, from, onLaunch, onClose }: FlowFormProps) {
   const { flow, loading, failed } = useFlow(id);
   if (flow === null) {
     return loading ? null : <FlowNotLoaded failed={failed} />;
@@ -279,6 +300,7 @@ export function FlowForm({ id, onLaunch, onClose }: FlowFormProps) {
     <LoadedForm
       key={flow.id}
       flow={flow}
+      from={from}
       onLaunch={onLaunch}
       onClose={onClose}
     />

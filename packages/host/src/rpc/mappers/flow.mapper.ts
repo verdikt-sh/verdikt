@@ -1,3 +1,5 @@
+import { DiscardLocalCommand } from "@repo/core/modules/flow/commands/discard-local/discard-local.command";
+import type { DiscardLocalResponseDto } from "@repo/core/modules/flow/commands/discard-local/discard-local.response.dto";
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
 import { OneMoreRoundCommand } from "@repo/core/modules/flow/commands/one-more-round/one-more-round.command";
 import { OpenFlowCommand } from "@repo/core/modules/flow/commands/open-flow/open-flow.command";
@@ -12,7 +14,10 @@ import { GetFlowRunStepQuery } from "@repo/core/modules/flow/queries/get-flow-ru
 import type { FlowRunStepResponseDto } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.response.dto";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { GetFlowQuery } from "@repo/core/modules/flow/queries/get-flow/get-flow.query";
-import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import type {
+  FlowDetailResponseDto,
+  LocalChangesResponseDto,
+} from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import type { ListFlowGroupsResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
@@ -36,6 +41,7 @@ import {
   toSessionTarget,
   toStepRunTarget,
 } from "@repo/host/rpc/mappers/flow-steps-of-run.mapper";
+import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import type {
   FlowDefaults,
   FlowDetailRead,
@@ -56,6 +62,8 @@ import type {
   StartCheck,
   TrustFlowInput,
   ListFlowsInput,
+  LocalChanges,
+  LocalDiscarded,
   NextStepInput,
   TaskRuns,
   TaskRunsInput,
@@ -109,7 +117,10 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
       stepCount: flow.stepCount,
       launchable: flow.launchable,
       problem: flow.problem,
-      draft: flow.draft,
+      local:
+        flow.local === null
+          ? null
+          : { files: flow.local.files, only: flow.local.only },
     })),
   };
 }
@@ -195,7 +206,10 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         extension: flow.extension,
         launchable: flow.launchable,
         problem: flow.problem,
-        draft: flow.draft,
+        local:
+          flow.local === null
+            ? null
+            : { files: flow.local.files, only: flow.local.only },
       })),
     })),
   };
@@ -274,6 +288,32 @@ export function toFlowProblemDetail(
   };
 }
 
+function toLocalChanges(changes: LocalChangesResponseDto): LocalChanges {
+  return {
+    files: changes.files.map((file) => ({
+      path: file.path,
+      change: file.change,
+      diff: file.diff === null ? null : toScriptDiff(file.diff),
+    })),
+    stepCount: changes.stepCount,
+    problem: changes.problem,
+    problemDetail:
+      changes.problemDetail === null
+        ? null
+        : toFlowProblemDetail(changes.problemDetail),
+  };
+}
+
+export function toDiscardLocalCommand(input: FlowIdInput): DiscardLocalCommand {
+  return new DiscardLocalCommand({ id: input.id });
+}
+
+export function toLocalDiscarded(
+  discarded: DiscardLocalResponseDto,
+): LocalDiscarded {
+  return { restored: discarded.restored, deleted: discarded.deleted };
+}
+
 export function toFlowDetailRead(
   flow: FlowDetailResponseDto | null,
 ): FlowDetailRead {
@@ -288,8 +328,13 @@ export function toFlowDetailRead(
     stepCount: flow.stepCount,
     launchable: flow.launchable,
     problem: flow.problem,
-    draft: flow.draft,
+    local:
+      flow.local === null
+        ? null
+        : { files: flow.local.files, only: flow.local.only },
     source: flow.source === null ? null : { ...flow.source },
+    localChanges:
+      flow.localChanges === null ? null : toLocalChanges(flow.localChanges),
     label: flow.label,
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),
@@ -307,6 +352,7 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
     repoId: input.repoId,
     prompt: input.prompt,
     inputs: input.inputs === null ? null : { ...input.inputs },
+    from: input.from,
     choices: {
       model: input.model,
       effort: input.effort,
@@ -357,6 +403,7 @@ export function toTrustFlowScriptsCommand(
     repoId: input.repoId,
     prompt: input.prompt,
     inputs: input.inputs === null ? null : { ...input.inputs },
+    from: input.from,
     choices: {
       model: input.model,
       effort: input.effort,

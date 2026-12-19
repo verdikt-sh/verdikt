@@ -41,6 +41,7 @@ import {
   stepLabel,
   upcomingStepOf,
 } from "~/lib/flow-entries";
+import { runSourceOf } from "~/lib/flow-launch-from";
 import { formatCount } from "~/lib/format";
 import { notifyFailure } from "~/lib/notify";
 import {
@@ -127,8 +128,13 @@ export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
         className="flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
       >
         <Workflow aria-hidden="true" className="size-4 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate font-mono">
-          /{run.flowName}
+        <span className="flex min-w-0 flex-1 items-baseline gap-2">
+          <span className="min-w-0 truncate font-mono">/{run.flowName}</span>
+          {run.source !== null && (
+            <span className="shrink-0 font-mono text-note-muted">
+              {runSourceOf(run.source)}
+            </span>
+          )}
         </span>
         {current?.kind === "script" ? <LogBadge /> : null}
         <RoundsMenu

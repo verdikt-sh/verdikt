@@ -31,4 +31,5 @@ export interface FlowDiskPort {
   parsed(flow: FlowText): FlowFile | null;
   scriptAt(input: ScriptAtInput): Promise<ScriptFound>;
   readScript(input: ScriptAtInput): Promise<ScriptBytes>;
+  removeFile(input: ScriptAtInput): Promise<boolean>;
 }

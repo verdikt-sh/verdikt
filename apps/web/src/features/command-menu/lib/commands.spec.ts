@@ -805,7 +805,7 @@ function flowSummary(name: string, launchable = true): FlowSummary {
     stepCount: 3,
     launchable,
     problem: launchable ? null : "Its step 2 is missing",
-    draft: false,
+    local: null,
   };
 }
 
@@ -839,5 +839,45 @@ it("lists the repository's flows only once something is typed, first, and opens 
   });
   expect(went).toEqual([
     { to: "/new-task", search: { flow: "project:/repo:ship" } },
+  ]);
+});
+
+it("offers a flow whose working tree differs from its base twice, the base first, and runs the local one from the working tree", async () => {
+  const went: unknown[] = [];
+  const context: MenuContext = {
+    ...TASKS_ONLY,
+    flows: [
+      { ...flowSummary("ship"), local: { files: 2, only: false } },
+      { ...flowSummary("spike"), local: { files: 1, only: true } },
+    ],
+  };
+
+  const [flows] = menuGroups("s", context);
+  expect(flows?.heading).toBe("Flows");
+  expect(
+    flows?.items.map(({ name, end }) => [
+      name.text,
+      end?.kind === "note" ? end.text : null,
+    ]),
+  ).toEqual([
+    ["/ship", null],
+    ["/ship · local", "Local · 2 files differ"],
+    ["/spike", null],
+  ]);
+
+  await flows?.items[1]?.run({
+    go: (destination) => {
+      went.push(destination);
+      return Promise.resolve("navigated");
+    },
+    runRowAction: () => ({ kind: "refused" }),
+    switchTo: () => Promise.resolve("stayed"),
+    opener: null,
+  });
+  expect(went).toEqual([
+    {
+      to: "/new-task",
+      search: { flow: "project:/repo:ship", from: "local" },
+    },
   ]);
 });

@@ -29,6 +29,7 @@ const RUN: FlowRun = {
   runId: "run-1",
   status: "running",
   flowName: "ship",
+  source: null,
   steps: [
     {
       kind: "skill",

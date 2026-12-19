@@ -8,6 +8,7 @@ import type {
   TaskList,
   TurnTaskInput,
 } from "@repo/sdk";
+import type { ChangeFlowInput } from "@repo/sdk/task";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
@@ -43,8 +44,16 @@ export function useCreateTask() {
     optimisticMutation(queryClient, {
       queryKey: taskListQuery().queryKey,
       mutationKey: orpc.task.create.mutationKey(),
-      call: ({ id, prompt, inputs, repoId, orgId, session }: NewTask) =>
-        orpc.task.create.call({ id, prompt, inputs, repoId, orgId, session }),
+      call: ({ id, prompt, inputs, from, repoId, orgId, session }: NewTask) =>
+        orpc.task.create.call({
+          id,
+          prompt,
+          inputs,
+          from,
+          repoId,
+          orgId,
+          session,
+        }),
       apply: (list: TaskList, task) => ({
         tasks: [creatingTask(task), ...list.tasks],
       }),
@@ -249,5 +258,18 @@ export function useRestoreSettled() {
       orpc.task.restoreSettled.call({ taskId }),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey }),
+  });
+}
+
+export function useChangeFlow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.task.changeFlow.mutationKey(),
+    mutationFn: (input: ChangeFlowInput) => orpc.task.changeFlow.call(input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: taskListQuery().queryKey,
+      });
+    },
   });
 }

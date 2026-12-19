@@ -546,6 +546,7 @@ const WAITING_FLOW: FlowRun = {
   runId: "run-1",
   status: "waiting",
   flowName: "ship",
+  source: null,
   steps: [
     {
       kind: "skill",

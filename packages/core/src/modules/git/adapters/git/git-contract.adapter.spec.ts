@@ -561,6 +561,36 @@ describe.each([
     ).resolves.toBeNull();
   });
 
+  it("names the branch the checkout is on, and null in a plain folder", async () => {
+    const root = await repository();
+    const plain = await world.plainFolder();
+
+    await expect(
+      world.port.currentBranch({ git: world.git, root }),
+    ).resolves.toBe("main");
+    await expect(
+      world.port.currentBranch({ git: world.git, root: plain }),
+    ).resolves.toBeNull();
+  });
+
+  it("restores nothing when given no paths, and refuses a plain folder", async () => {
+    const root = await repository();
+    const plain = await world.plainFolder();
+    const commit = world.commitOf(root);
+
+    await expect(
+      world.port.restoreFiles({ git: world.git, root, commit, paths: [] }),
+    ).resolves.toBe(true);
+    await expect(
+      world.port.restoreFiles({
+        git: world.git,
+        root: plain,
+        commit,
+        paths: ["a.sh"],
+      }),
+    ).resolves.toBe(false);
+  });
+
   it("takes origin/HEAD as the base, else the current branch", async () => {
     const withOrigin = await repository({ origin: true });
     const local = await world.repository({ userName: null, origin: false });

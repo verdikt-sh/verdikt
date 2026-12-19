@@ -371,6 +371,7 @@ export async function createTaskInRepo(
   await bed.commands.execute(
     new CreateTaskCommand({
       inputs: null,
+      from: "base",
       id: taskId,
       prompt,
       repoId: repo.id,

@@ -12,6 +12,8 @@ import type {
   Flow,
   FlowFile,
   FlowLevel,
+  LocalFileChange,
+  LocalFlow,
   ScriptPresence,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
@@ -19,6 +21,7 @@ import {
   type ScriptPresences,
   scriptPathsOf,
 } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import {
   type RepoBase,
   RepoService,
@@ -31,6 +34,15 @@ import {
 export interface FlowsRead {
   flows: Flow[];
   base: RepoBase | null;
+  locals: ReadonlyMap<string, LocalFlow>;
+}
+
+type ScriptChanges = ReadonlyMap<string, LocalFileChange["change"]>;
+
+const NO_LOCALS: ReadonlyMap<string, LocalFlow> = new Map();
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((byte, index) => byte === b[index]);
 }
 
 export interface FlowFolder {
@@ -66,6 +78,7 @@ export class FlowFolderReadService {
     private readonly repos: RepoService,
     private readonly skills: SkillService,
     private readonly resolution: FlowResolutionDomainService,
+    private readonly copies: LocalCopyDomainService,
   ) {}
 
   public async read(input: FlowFolder): Promise<FlowsRead> {
@@ -89,27 +102,30 @@ export class FlowFolderReadService {
           scripts: inWorkingTree,
         }),
         base: null,
+        locals: NO_LOCALS,
       };
     }
-    const [local, inBase] = await Promise.all([
+    const at = { root: input.repoPath, commit: atBase.base.commit };
+    const [local, inBase, changedScripts] = await Promise.all([
       this.skills.projectAt({ root: input.repoPath, commit: null }),
-      this.scriptsAtBase(
-        { root: input.repoPath, commit: atBase.base.commit },
-        atBase.files,
-      ),
-    ]);
-    return {
-      flows: this.resolution.atBase({
-        ...sources,
-        base: { files: atBase.files, skills, scripts: inBase },
-        workingTree: {
-          files: workingTree,
-          skills: local.map((skill) => skill.name),
-          scripts: inWorkingTree,
-        },
+      this.scriptsAtBase(at, atBase.files),
+      this.changedScripts({
+        input,
+        at,
+        files: [...atBase.files, ...workingTree],
       }),
-      base: atBase.base,
-    };
+    ]);
+    const { flows, locals } = this.resolution.atBase({
+      ...sources,
+      base: { files: atBase.files, skills, scripts: inBase },
+      workingTree: {
+        files: workingTree,
+        skills: local.map((skill) => skill.name),
+        scripts: inWorkingTree,
+      },
+      changedScripts,
+    });
+    return { flows, base: atBase.base, locals };
   }
 
   public async skillsOf({
@@ -141,6 +157,47 @@ export class FlowFolderReadService {
         ),
       ),
     );
+  }
+
+  private async changedScripts({
+    input,
+    at,
+    files,
+  }: {
+    input: FlowFolder;
+    at: { root: string; commit: string };
+    files: readonly FlowFile[];
+  }): Promise<ScriptChanges> {
+    const place = flowDirOf(input);
+    const paths = [
+      ...new Set(
+        files.flatMap((file) => this.copies.scriptsRunBy(file.definition)),
+      ),
+    ];
+    const changes = await Promise.all(
+      paths.map(
+        async (path): Promise<[string, LocalFileChange["change"]][]> => {
+          const [onDisk, atBase] = await Promise.all([
+            this.disk.readScript({ place, path }),
+            this.repos.baseFile({ ...at, path, maxBytes: SCRIPT_MAX_BYTES }),
+          ]);
+          if (atBase === null) {
+            return onDisk.kind === "missing" ? [] : [[path, "new"]];
+          }
+          if (onDisk.kind === "missing") {
+            return [[path, "deleted"]];
+          }
+          const same =
+            onDisk.kind === "file"
+              ? atBase.mode === "file" &&
+                atBase.bytes !== null &&
+                sameBytes(onDisk.bytes, atBase.bytes)
+              : onDisk.kind === atBase.mode;
+          return same ? [] : [[path, "changed"]];
+        },
+      ),
+    );
+    return new Map(changes.flat());
   }
 
   private async scriptsAtBase(

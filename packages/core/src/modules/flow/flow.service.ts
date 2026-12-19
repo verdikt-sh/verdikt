@@ -13,9 +13,9 @@ import {
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
-  Flow,
   FlowChoices,
   FlowLaunch,
+  FlowLaunchFrom,
   FrozenScript,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -23,7 +23,8 @@ import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/servi
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
 import {
   FlowCatalogService,
-  flowIdOf,
+  type FlowChangeTarget,
+  type LaunchableFlows,
   type WatchCatalogOptions,
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import {
@@ -35,9 +36,11 @@ import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-q
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import type {
+  FlowRunStepRead,
   FlowRunView,
   FlowStepOf,
   OutputRefresher,
+  RunStepInput,
   StepsOfRunView,
   TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
@@ -77,6 +80,7 @@ export type {
   Flow,
   FlowChoices,
   FlowLaunch,
+  FlowLaunchFrom,
   FlowLevel,
   FrozenScript,
   InputValue,
@@ -89,6 +93,7 @@ export type {
   WatchRunsOptions,
 } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 export type {
+  FlowRunStepRead,
   FlowRunScriptStepView,
   FlowRunSkillStepView,
   FlowRunStepView,
@@ -114,22 +119,12 @@ export type {
   StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 
-export interface FlowRunStepRead {
-  run: FlowRunView;
-  seq: number;
-  taskId: string;
-}
-
-export interface RunStepInput {
-  runId: string;
-  seq: number;
-}
-
 export interface ExpandInput {
   repoId: string;
   prompt: string;
   choices: FlowChoices;
   inputs: Readonly<Record<string, string>> | null;
+  from: FlowLaunchFrom;
 }
 
 export interface TrustFlowInput extends ExpandInput {
@@ -200,8 +195,16 @@ export class FlowService implements OnApplicationBootstrap {
     return this.catalog.watch(options);
   }
 
-  public list(repoId: string): Promise<Flow[]> {
-    return this.catalog.offered(repoId);
+  public list(repoId: string): Promise<LaunchableFlows> {
+    return this.catalog.launchable(repoId, "base");
+  }
+
+  public async changeTargetOf(id: string): Promise<FlowChangeTarget> {
+    const target = await this.catalog.changeTargetOf(id);
+    if (target === null) {
+      throw new FlowNotFoundException("no flow of a repo has this id");
+    }
+    return target;
   }
 
   public async expand({
@@ -209,13 +212,15 @@ export class FlowService implements OnApplicationBootstrap {
     prompt,
     choices,
     inputs,
+    from,
   }: ExpandInput): Promise<FlowLaunch | null> {
     if (!prompt.trimStart().startsWith("/")) {
       return this.refuseFilledInputs(inputs);
     }
-    const { flows, origins } = await this.catalog.launchable(repoId);
+    const { flows, origins } = await this.catalog.launchable(repoId, from);
     const flow = this.expansion.chosen({ prompt, flows });
-    const origin = flow === null ? null : origins.get(flowIdOf(flow.ref));
+    const origin =
+      flow === null ? null : origins.get(this.catalog.idOf(flow.ref));
     if (flow === null || origin === undefined || origin === null) {
       return this.refuseFilledInputs(inputs);
     }

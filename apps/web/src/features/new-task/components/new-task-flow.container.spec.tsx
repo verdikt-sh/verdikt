@@ -111,7 +111,7 @@ const SHIP_SUMMARY: FlowSummary = {
   stepCount: 2,
   launchable: true,
   problem: null,
-  draft: false,
+  local: null,
 };
 const SHIP: FlowDetail = {
   ...SHIP_SUMMARY,
@@ -120,6 +120,7 @@ const SHIP: FlowDetail = {
   path: ".verdikt/flows/ship.yaml",
   defaults: { model: null, effort: null, permissions: null },
   problemDetail: null,
+  localChanges: null,
   inputs: [
     {
       name: "goal",
@@ -188,10 +189,12 @@ function openNewTask({
   flows = [SHIP_SUMMARY],
   lastRepo = null,
   at = "/new-task",
+  detail = SHIP,
 }: {
   flows?: FlowSummary[];
   lastRepo?: string | null;
   at?: string;
+  detail?: FlowDetail;
 } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -209,7 +212,7 @@ function openNewTask({
   queryClient.setQueryData(claudeModelsQuery().queryKey, MODELS);
   queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, { flows });
   queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows: [] });
-  queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, SHIP);
+  queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, detail);
   queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
   const rootRoute = createRootRoute({
     component: () => (
@@ -332,6 +335,92 @@ it("previews a flow card on a click, and continues to its form only on ↵", asy
     await screen.findByRole("form", { name: "Inputs of /ship" }),
   ).toBeInTheDocument();
   expect(view.search()).toMatchObject({ flow: SHIP_ID });
+});
+
+const LOCAL = { files: 2, only: false };
+const LOCAL_SHIP: FlowDetail = {
+  ...SHIP,
+  local: LOCAL,
+  source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
+  localChanges: {
+    files: [
+      { path: ".verdikt/flows/ship.yaml", change: "changed", diff: null },
+      { path: "scripts/judge.sh", change: "new", diff: null },
+    ],
+    stepCount: 2,
+    problem: null,
+    problemDetail: null,
+  },
+};
+
+it("runs a flow from its base ref unless Local is picked, then continues to launch its working-tree copy", async () => {
+  const view = openNewTask({
+    flows: [{ ...SHIP_SUMMARY, local: LOCAL }],
+    detail: LOCAL_SHIP,
+    at: `/new-task?pick=${encodeURIComponent(SHIP_ID)}`,
+  });
+
+  const runFrom = await screen.findByRole("group", { name: "Run from" });
+  const base = within(runFrom).getByRole("button", {
+    name: "origin/main · a1b2c3d",
+  });
+  expect(base).toHaveAttribute("aria-current", "page");
+  expect(
+    screen.getByRole("link", { name: /^Continue with \/ship/u }),
+  ).toBeVisible();
+
+  fireEvent.click(
+    within(runFrom).getByRole("button", { name: /^Local · 2 files differ/u }),
+  );
+  expect(
+    screen.getByText(
+      "/ship runs from your working tree, not pushed yet: .verdikt/flows/ship.yaml, scripts/judge.sh.",
+    ),
+  ).toBeVisible();
+  fireEvent.click(
+    screen.getByRole("link", { name: /^Continue with local \/ship/u }),
+  );
+
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+  expect(view.search()).toMatchObject({ flow: SHIP_ID, from: "local" });
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+  fireEvent.click(
+    within(form).getByRole("button", { name: /^Launch local copy/u }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({ prompt: "/ship", from: "local" }),
+  );
+  expect(host.create).toHaveBeenCalledWith(
+    expect.objectContaining({ prompt: "/ship", from: "local" }),
+  );
+});
+
+it("launches a flow from its base ref by default", async () => {
+  openNewTask({
+    flows: [{ ...SHIP_SUMMARY, local: LOCAL }],
+    detail: LOCAL_SHIP,
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+  fireEvent.click(
+    within(form).getByRole("button", { name: /^Launch(?! local)/u }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+  expect(host.create).toHaveBeenCalledWith(
+    expect.objectContaining({ from: "base" }),
+  );
 });
 
 function pressConfirm(): void {

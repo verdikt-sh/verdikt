@@ -6,6 +6,7 @@ import type {
   AnswererKind,
   AskField,
   FlowLevel,
+  FlowSource,
   FrozenScript,
   OutputType,
   RunStatus,
@@ -116,6 +117,7 @@ export interface FlowRunView {
   runId: string;
   status: RunStatus;
   flowName: string;
+  source: FlowSource | null;
   steps: FlowRunStepView[];
   seq: number;
   stepIndex: number;
@@ -215,4 +217,15 @@ export interface FlowStepOf {
   step: number;
   steps: number;
   skill: string;
+}
+
+export interface FlowRunStepRead {
+  run: FlowRunView;
+  seq: number;
+  taskId: string;
+}
+
+export interface RunStepInput {
+  runId: string;
+  seq: number;
 }

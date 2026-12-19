@@ -13,12 +13,14 @@ import { ScriptTrustService } from "@repo/core/modules/script/services/script-tr
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
 } from "@repo/core/test-utils/fake-adapters";
 import {
   bootScripts,
+  SCRIPT_TEST_ROOT,
   SCRIPT_TEST_WORKTREES,
   type ScriptBed,
   scriptTaskId,
@@ -91,6 +93,41 @@ describe("ScriptService", () => {
     await bed.createTask({ index: 1, title: "Fix the login" });
 
     expect(seen).toEqual(["starting"]);
+  });
+
+  it("reads no script in the repo's own checkout, so a checkout task never runs launch there", async () => {
+    bed = await bootScripts();
+    bed.scripts.write(bed.launchOf(SCRIPT_TEST_ROOT), LAUNCH);
+    const [repo] = await bed.module.get(RepoService).all();
+    await bed.module.get(WorktreeService).onCheckout({
+      taskId: scriptTaskId(1),
+      repoId: repo?.id ?? "",
+      repoRoot: SCRIPT_TEST_ROOT,
+      branch: "main",
+    });
+    await settled(1, ["absent"]);
+
+    const view = await bed.service.run(scriptTaskId(1), "launch");
+
+    expect(view.state.status).toBe("absent");
+    expect(bed.processes.spawned).toEqual([]);
+  });
+
+  it("keeps launch absent as soon as a checkout task opens, so its agent and shell start in the checkout", async () => {
+    bed = await bootScripts();
+    bed.scripts.write(bed.launchOf(SCRIPT_TEST_ROOT), LAUNCH);
+    const [repo] = await bed.module.get(RepoService).all();
+    await bed.module.get(WorktreeService).onCheckout({
+      taskId: scriptTaskId(1),
+      repoId: repo?.id ?? "",
+      repoRoot: SCRIPT_TEST_ROOT,
+      branch: "main",
+    });
+
+    await settled(1, ["absent"]);
+
+    expect(await shellPlaceOf(1)).toMatchObject({ cwd: SCRIPT_TEST_ROOT });
+    expect(bed.processes.spawned).toEqual([]);
   });
 
   it("has nothing to run in a worktree without launch.sh, and claims no ports for it", async () => {

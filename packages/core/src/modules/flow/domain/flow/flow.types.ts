@@ -316,6 +316,18 @@ export interface Flow {
   draft: boolean;
 }
 
+export interface LocalFileChange {
+  path: string;
+  change: "changed" | "new" | "deleted";
+}
+
+export interface LocalFlow {
+  flow: Flow;
+  files: LocalFileChange[];
+}
+
+export type FlowLaunchFrom = "base" | "local";
+
 export interface FlowChoices {
   model: string;
   effort: SessionEffort;

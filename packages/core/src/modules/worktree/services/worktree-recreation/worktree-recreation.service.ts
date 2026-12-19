@@ -102,8 +102,11 @@ export class WorktreeRecreationService {
     input: RecreateWorktreeInput,
   ): Promise<WorktreeRecreation> {
     const queued = await this.worktrees.getById(input.taskId);
-    if (queued === null || !queued.isReady()) {
+    if (queued?.isReady() !== true) {
       return NO_WORKTREE;
+    }
+    if (!queued.ownsFolder()) {
+      return { kind: "already-registered", branch: queued.branch };
     }
     return this.line.run(dirname(queued.path), async () => {
       const worktree = await this.worktrees.getById(input.taskId);
@@ -122,7 +125,7 @@ export class WorktreeRecreationService {
     repoRoot,
   }: WorktreeBranchInput): Promise<WorktreeBranch | null> {
     const worktree = await this.worktrees.getById(taskId);
-    if (worktree === null || !worktree.isReady()) {
+    if (worktree?.ownsFolder() !== true) {
       return null;
     }
     try {

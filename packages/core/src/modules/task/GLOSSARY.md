@@ -4,6 +4,8 @@ A task is one piece of work the user hands to coding agents, listed in the sideb
 
 A task or a session whose prompt starts with a flow's token is created through `FlowService.expand` (ADR-0160): the task and its first session take the flow's title in place of the prompt, its first session the flow's permissions and its first step, whose prompt titles that session (ADR-0187), and the task module creates that session through `FlowService.createSession`, which records the flow run before the session.
 
+`ChangeFlowCommand` creates a **Checkout task** for a project flow: a task whose worktree is the repo's own checkout, whose first session asks Claude Code to change that flow (ADR-0218).
+
 `TaskService.pickUp` keeps a **Picked-up task** in the host's `picked_up_task` table, never in `task`, under the id of the member task it comes from, then has the worktree module make its worktree with the [Locked copies](../team/GLOSSARY.md) the team module reads (ADR-0133). `ListTasksQuery` lists it with `pickedUp: { memberName }`, in its own state and not pinned, for the sidebar's "Picked up" group, and offers no rename, pin, archive or move for it; `TaskService.pickedUp` lists the picked-up tasks, `TaskService.isPickedUp` tells whether a task is one, so a [Scan](../shareable-document/GLOSSARY.md) leaves it alone and nothing of it reaches the server, `TaskService.retitlePickedUp` gives it the member task's new title, and `TaskService.lockedFolderOf` gives the terminal the absolute path of its locked task folder, the member task's own task folder, `null` for any other task. `TaskService.putDown` puts a picked-up task down: it turns off with its sessions and its row, kept with its worktree and sessions, leaves the task list until `TaskService.pickUp` takes it up again, turned on. A picked-up task keeps a state of its own on this device, which `TurnTaskCommand` turns on or off as for a task of mine and a session turning on turns back on, and which `TaskService.stateOf` and `TaskService.turnedOnIds` read (ADR-0184). `TaskService.followMemberTask` keeps the state of the member task a picked-up task comes from; once it is archived or gone, the picked-up task is an **Ended picked-up task** and turns off (ADR-0145, ADR-0184).
 
 ## Language
@@ -47,6 +49,10 @@ _Avoid_: pending task, queued change, mutation
 **Outbox target**:
 The organisation an **Outbox entry** waits for, while this device is attached to one (ADR-0096).
 _Avoid_: sync flag, online switch
+
+**Checkout task**:
+A task whose worktree is the repo's own checkout, on the branch it is on, made to change a project flow (ADR-0218).
+_Avoid_: in-place task, local task
 
 **Picked-up task**:
 A member task this device picked up to work on, under the member task's id, kept only on this device with a state of its own and never sent to the server (ADR-0133, ADR-0184).

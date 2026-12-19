@@ -1,0 +1,60 @@
+import { z } from "zod";
+
+import { scriptDiffSchema } from "./script.contract.js";
+
+export const sourceLineSchema = z.strictObject({
+  number: z.number().int().positive(),
+  text: z.string(),
+  mark: z
+    .strictObject({
+      start: z.number().int().nonnegative(),
+      end: z.number().int().nonnegative(),
+    })
+    .nullable(),
+});
+
+export const problemPlaceSchema = z.strictObject({
+  line: z.number().int().positive(),
+  column: z.number().int().positive().nullable(),
+  excerpt: z.array(sourceLineSchema),
+});
+
+export const flowProblemDetailSchema = z.strictObject({
+  reason: z.string(),
+  files: z.array(z.string()).min(1),
+  place: problemPlaceSchema.nullable(),
+});
+
+export const flowSourceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("base"),
+    ref: z.string(),
+    commit: z.string(),
+  }),
+  z.strictObject({ kind: z.literal("working-tree") }),
+]);
+
+export const launchFromSchema = z.enum(["base", "local"]).default("base");
+
+export const localCopySchema = z.strictObject({
+  files: z.number().int().positive(),
+  only: z.boolean(),
+});
+
+export const localFileSchema = z.strictObject({
+  path: z.string(),
+  change: z.enum(["changed", "new", "deleted"]),
+  diff: scriptDiffSchema.nullable(),
+});
+
+export const localChangesSchema = z.strictObject({
+  files: z.array(localFileSchema),
+  stepCount: z.number().int().nonnegative(),
+  problem: z.string().nullable(),
+  problemDetail: flowProblemDetailSchema.nullable(),
+});
+
+export const localDiscardedSchema = z.strictObject({
+  restored: z.number().int().nonnegative(),
+  deleted: z.number().int().nonnegative(),
+});

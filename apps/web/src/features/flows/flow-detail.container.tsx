@@ -9,11 +9,13 @@ import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { ChangeFlowCard } from "~/features/flows/components/change-flow";
 import { FlowDefaults } from "~/features/flows/components/flow-defaults";
 import { FlowHeading } from "~/features/flows/components/flow-heading";
 import { FlowInputs } from "~/features/flows/components/flow-inputs";
 import { FlowMenu } from "~/features/flows/components/flow-menu";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
+import { LocalChangesCard } from "~/features/flows/components/local-changes";
 import { StepCard } from "~/features/flows/components/step-card";
 import { StepTransition } from "~/features/flows/components/step-transition";
 import { MESSAGES } from "~/lib/messages";
@@ -73,6 +75,8 @@ function FlowReader({ flow }: { flow: FlowDetail }) {
   return (
     <div className="mx-auto flex w-full max-w-156 flex-col gap-6 px-6 pt-10 pb-16">
       <FlowHeading flow={flow} />
+      <ChangeFlowCard flow={flow} />
+      <LocalChangesCard flow={flow} />
       {flow.problemDetail === null ? (
         <>
           {flow.inputs.length > 0 && <FlowInputs inputs={flow.inputs} />}

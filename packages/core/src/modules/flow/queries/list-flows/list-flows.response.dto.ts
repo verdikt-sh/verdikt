@@ -10,7 +10,12 @@ export interface FlowSummaryResponseDto {
   stepCount: number;
   launchable: boolean;
   problem: string | null;
-  draft: boolean;
+  local: LocalCopyResponseDto | null;
+}
+
+export interface LocalCopyResponseDto {
+  files: number;
+  only: boolean;
 }
 
 export interface ListFlowsResponseDto {

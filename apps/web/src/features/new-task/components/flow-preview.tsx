@@ -1,4 +1,5 @@
 import type { FlowDetail, FlowStep } from "@repo/sdk";
+import type { ReactNode } from "react";
 
 import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
@@ -95,7 +96,13 @@ export function AsksFor({ flow }: { flow: FlowDetail }) {
   );
 }
 
-export function FlowPreview({ flow }: { flow: FlowDetail }) {
+export function FlowPreview({
+  flow,
+  runFrom = null,
+}: {
+  flow: FlowDetail;
+  runFrom?: ReactNode;
+}) {
   return (
     <PageSection
       title={flow.token}
@@ -107,6 +114,7 @@ export function FlowPreview({ flow }: { flow: FlowDetail }) {
         {flow.description !== null && (
           <p className="text-body">{flow.description}</p>
         )}
+        {runFrom}
         <StepList steps={flow.steps} />
         <div className="overflow-hidden rounded-lg border">
           <PreviewGraph steps={flow.steps} />

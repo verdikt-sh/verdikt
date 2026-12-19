@@ -15,6 +15,7 @@ import {
 function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
   return {
     runId: "run-1",
+    source: null,
     status: "waiting",
     flowName: "ship",
     steps: [

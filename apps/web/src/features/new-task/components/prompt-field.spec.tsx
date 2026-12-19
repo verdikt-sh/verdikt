@@ -139,21 +139,21 @@ const FLOWS: MenuFlow[] = [
     description: "Plan, build, review.",
     stepCount: 3,
     launchable: true,
-    draft: false,
+    local: null,
   },
   {
     name: "pair",
     description: null,
     stepCount: 1,
     launchable: true,
-    draft: true,
+    local: { files: 1, only: true },
   },
   {
     name: "broken",
     description: null,
     stepCount: 2,
     launchable: false,
-    draft: false,
+    local: null,
   },
 ];
 

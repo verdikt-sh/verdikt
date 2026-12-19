@@ -2,6 +2,17 @@ import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
 import {
+  flowProblemDetailSchema,
+  flowSourceSchema,
+  launchFromSchema,
+  localChangesSchema,
+  localCopySchema,
+  localDiscardedSchema,
+  type localFileSchema,
+  type problemPlaceSchema,
+  type sourceLineSchema,
+} from "./flow-local.js";
+import {
   type answerStopSchema,
   type approvalSuspensionSchema,
   type askFieldSchema,
@@ -62,7 +73,7 @@ export const flowSummarySchema = z.strictObject({
   stepCount: z.number().int().nonnegative(),
   launchable: z.boolean(),
   problem: z.string().nullable(),
-  draft: z.boolean(),
+  local: localCopySchema.nullable(),
 });
 
 export const flowListSchema = z.strictObject({
@@ -120,6 +131,7 @@ export const flowRunSchema = z.strictObject({
   runId: z.string(),
   status: runStatusSchema,
   flowName: z.string(),
+  source: flowSourceSchema.nullable(),
   steps: z.array(flowRunStepSchema),
   seq: z.number().int().nonnegative(),
   stepIndex: z.number().int().nonnegative(),
@@ -263,38 +275,6 @@ export const flowStepSchema = z.strictObject({
   problem: z.string().nullable(),
 });
 
-export const sourceLineSchema = z.strictObject({
-  number: z.number().int().positive(),
-  text: z.string(),
-  mark: z
-    .strictObject({
-      start: z.number().int().nonnegative(),
-      end: z.number().int().nonnegative(),
-    })
-    .nullable(),
-});
-
-export const problemPlaceSchema = z.strictObject({
-  line: z.number().int().positive(),
-  column: z.number().int().positive().nullable(),
-  excerpt: z.array(sourceLineSchema),
-});
-
-export const flowProblemDetailSchema = z.strictObject({
-  reason: z.string(),
-  files: z.array(z.string()).min(1),
-  place: problemPlaceSchema.nullable(),
-});
-
-export const flowSourceSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("base"),
-    ref: z.string(),
-    commit: z.string(),
-  }),
-  z.strictObject({ kind: z.literal("working-tree") }),
-]);
-
 export const inputTypeSchema = z.enum([
   "prompt",
   "text",
@@ -329,6 +309,7 @@ export const flowInputSchema = z.strictObject({
 
 export const flowDetailSchema = flowSummarySchema.extend({
   source: flowSourceSchema.nullable(),
+  localChanges: localChangesSchema.nullable(),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,
@@ -355,6 +336,7 @@ export const prepareFlowInputSchema = z.object({
   repoId: z.uuid(),
   prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
   inputs: filledInputsSchema,
+  from: launchFromSchema,
   model: modelSchema,
   effort: effortSchema,
   permissionMode: permissionModeSchema,
@@ -419,6 +401,7 @@ export const flowContract = {
   open: oc.input(flowIdInputSchema).output(flowOpenedSchema),
   watchCatalog: oc.output(eventIterator(flowCatalogChangeSchema)),
   prepare: oc.input(prepareFlowInputSchema).output(startCheckSchema),
+  discardLocal: oc.input(flowIdInputSchema).output(localDiscardedSchema),
   trust: oc.input(trustFlowInputSchema).output(flowTrustedSchema),
   suggest: oc.input(suggestInputSchema).output(flowSuggestedSchema),
   trustSuggest: oc.input(trustSuggestInputSchema).output(suggestTrustedSchema),
@@ -478,7 +461,6 @@ export type FlowIdInput = z.infer<typeof flowIdInputSchema>;
 export type FlowPermission = z.infer<typeof flowPermissionSchema>;
 export type FlowDefaults = z.infer<typeof flowDefaultsSchema>;
 export type FlowDetail = z.infer<typeof flowDetailSchema>;
-export type FlowSource = z.infer<typeof flowSourceSchema>;
 export type FlowDetailRead = z.infer<typeof flowDetailReadSchema>;
 export type FlowStep = z.infer<typeof flowStepSchema>;
 export type FlowStepEdge = z.infer<typeof flowStepEdgeSchema>;
@@ -486,9 +468,6 @@ export type FlowInput = z.infer<typeof flowInputSchema>;
 export type InputType = z.infer<typeof inputTypeSchema>;
 export type FilledInputs = z.infer<typeof filledInputsSchema>;
 export type FlowFileExtension = z.infer<typeof flowFileExtensionSchema>;
-export type SourceLine = z.infer<typeof sourceLineSchema>;
-export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
-export type FlowProblemDetail = z.infer<typeof flowProblemDetailSchema>;
 export type FlowOpened = z.infer<typeof flowOpenedSchema>;
 export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;
 export type PrepareFlowInput = z.infer<typeof prepareFlowInputSchema>;
@@ -498,3 +477,12 @@ export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type StepHandled = z.infer<typeof stepHandledSchema>;
 export type StepRerun = z.infer<typeof stepRerunSchema>;
+export type FlowSource = z.infer<typeof flowSourceSchema>;
+export type LaunchFrom = z.infer<typeof launchFromSchema>;
+export type LocalCopy = z.infer<typeof localCopySchema>;
+export type LocalFile = z.infer<typeof localFileSchema>;
+export type LocalChanges = z.infer<typeof localChangesSchema>;
+export type LocalDiscarded = z.infer<typeof localDiscardedSchema>;
+export type SourceLine = z.infer<typeof sourceLineSchema>;
+export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
+export type FlowProblemDetail = z.infer<typeof flowProblemDetailSchema>;

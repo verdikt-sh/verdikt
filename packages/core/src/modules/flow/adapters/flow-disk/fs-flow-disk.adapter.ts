@@ -1,4 +1,4 @@
-import { open, readdir } from "node:fs/promises";
+import { open, readdir, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -92,6 +92,19 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
       return read;
     }
     return { kind: readableKindOf(read.kind) };
+  }
+
+  public async removeFile({ place, path }: ScriptAtInput): Promise<boolean> {
+    if ((await scriptPresenceAt({ root: place, path })) !== "file") {
+      return false;
+    }
+    try {
+      await unlink(join(place, path));
+      return true;
+    } catch (error) {
+      this.warn("a flow file could not be removed", { path, error });
+      return false;
+    }
   }
 
   private async namedIn(flowsFolder: string): Promise<Named[]> {

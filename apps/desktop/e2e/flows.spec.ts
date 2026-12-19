@@ -172,7 +172,9 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
           .getByRole("link", { name: "Flows" }),
       ).toHaveAttribute("aria-current", "page");
       await expect(page.getByText("Goes on by itself")).toBeVisible();
-      await expect(page.getByRole("textbox")).toHaveCount(0);
+      await expect(page.getByRole("textbox")).toHaveAccessibleName(
+        "What to change in /ship",
+      );
       await expect(
         page.getByRole("button", { name: "Edit on GitHub" }),
       ).toHaveCount(0);

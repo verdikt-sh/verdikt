@@ -88,6 +88,7 @@ const RUN = {
   done: false,
   upcoming: 2,
   next: null,
+  source: null,
 } satisfies FlowRun;
 
 function task(): Task {

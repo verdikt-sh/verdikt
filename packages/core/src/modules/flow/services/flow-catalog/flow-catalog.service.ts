@@ -7,8 +7,6 @@ import {
   FLOW_DISK_PORT,
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
-import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
-import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import {
   FLOWS_FOLDER,
   ORGANISATION_FLOWS_FOLDER,
@@ -21,21 +19,16 @@ import type {
   FlowLevel,
   FlowOrigin,
   FlowRef,
+  FlowLaunchFrom,
   FlowSource,
+  LocalFlow,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import {
-  FlowResolutionDomainService,
-  stepLabelOf,
-} from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
-import type {
-  FlowDetailResponseDto,
-  FlowProblemDetailResponseDto,
-} from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
-import type {
-  FlowEntryResponseDto,
-  FlowGroupResponseDto,
-} from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
+import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
+import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import type { FlowGroupResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
+import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
 import {
   FlowFolderReadService,
   type FlowsRead,
@@ -45,6 +38,7 @@ import {
   FlowFolderWatchService,
   type FlowWatchTarget,
 } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
+import { FlowLocalChangesService } from "@repo/core/modules/flow/services/flow-local-changes/flow-local-changes.service";
 import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { RepoAddedEvent } from "@repo/core/modules/repo/domain/repo/repo-added.event";
 import { RepoBaseMovedEvent } from "@repo/core/modules/repo/domain/repo/repo-base-moved.event";
@@ -75,8 +69,6 @@ interface PlacePlugin {
   repository: string;
 }
 
-const ORGANISATION_ID_PREFIX = "organisation::";
-
 interface Found {
   place: Place;
   flow: Flow;
@@ -84,9 +76,14 @@ interface Found {
 
 interface FoundRead extends Found {
   base: RepoBase | null;
+  locals: ReadonlyMap<string, LocalFlow>;
 }
 
-function sourceOf({ place, flow, base }: FoundRead): FlowSource | null {
+function sourceOf({
+  place,
+  flow,
+  base,
+}: Pick<FoundRead, "place" | "flow" | "base">): FlowSource | null {
   if (place.level !== "project") {
     return null;
   }
@@ -98,80 +95,25 @@ function sourceOf({ place, flow, base }: FoundRead): FlowSource | null {
 export interface LaunchableFlows {
   flows: Flow[];
   origins: ReadonlyMap<string, FlowOrigin>;
+  locals: ReadonlyMap<string, LocalFlow>;
+}
+
+export interface LocalFlowAt {
+  root: string;
+  base: RepoBase;
+  local: LocalFlow;
+  draft: boolean;
+}
+
+export interface FlowChangeTarget {
+  repoId: string;
+  name: string;
+  file: string;
+  scripts: string[];
 }
 
 export interface WatchCatalogOptions {
   signal?: AbortSignal | undefined;
-}
-
-export function flowIdOf({ level, repoPath, name }: FlowRef): string {
-  return `${level}:${repoPath ?? ""}:${name}`;
-}
-
-function flowRefOf(id: string): FlowRef | null {
-  if (id.startsWith(ORGANISATION_ID_PREFIX)) {
-    return {
-      level: "organisation",
-      repoPath: null,
-      name: id.slice(ORGANISATION_ID_PREFIX.length),
-    };
-  }
-  const first = id.indexOf(":");
-  const last = id.lastIndexOf(":");
-  const level = id.slice(0, first);
-  if (first === last || (level !== "project" && level !== "personal")) {
-    return null;
-  }
-  const repoPath = id.slice(first + 1, last);
-  return {
-    level,
-    repoPath: level === "personal" || repoPath === "" ? null : repoPath,
-    name: id.slice(last + 1),
-  };
-}
-
-function problemDetailOf({
-  file,
-  problem,
-}: Flow): FlowProblemDetailResponseDto | null {
-  if (problem === null) {
-    return null;
-  }
-  const shown = new FlowProblemVO(problem);
-  return shown.isOfFile()
-    ? {
-        reason: shown.fullReason(),
-        files: shown.filesOr(file),
-        place: problem.place,
-      }
-    : null;
-}
-
-function entryOf({
-  ref,
-  file,
-  definition,
-  problem,
-  draft,
-}: Flow): FlowEntryResponseDto {
-  const ofFile = problem !== null && new FlowProblemVO(problem).isOfFile();
-  const steps = ofFile ? [] : (definition?.steps ?? []);
-  const inputs = ofFile ? [] : (definition?.inputs ?? []);
-  return {
-    id: flowIdOf(ref),
-    token: `/${ref.name}`,
-    name: ref.name,
-    description: definition?.description ?? null,
-    level: ref.level,
-    repoPath: ref.repoPath,
-    stepCount: steps.length,
-    inputCount: inputs.length,
-    chain: steps.map(stepLabelOf),
-    extension: new FlowFileNameVO({ file }).extension() ?? ".yaml",
-    launchable: problem === null,
-    problem: problem === null ? null : new FlowProblemVO(problem).summary(),
-    draft,
-  };
 }
 
 function watchTargetsOf({ folder, base }: Place): FlowWatchTarget[] {
@@ -199,6 +141,9 @@ export class FlowCatalogService implements IEventHandler<
     private readonly plugins: OrganisationPluginService,
     private readonly folders: FlowFolderWatchService,
     private readonly details: FlowDetailService,
+    private readonly localChanges: FlowLocalChangesService,
+    private readonly copies: LocalCopyDomainService,
+    private readonly entries: FlowEntryService,
   ) {
     this.folders.onChanged(() => {
       this.changed();
@@ -220,7 +165,7 @@ export class FlowCatalogService implements IEventHandler<
         repoPath: place.repoPath,
         label: place.label,
         path: place.heading,
-        flows: (await this.read(place)).flows.map(entryOf),
+        flows: this.entries.entriesOf(await this.read(place)),
       })),
     );
     return groups.filter((group) => group.flows.length > 0);
@@ -233,26 +178,79 @@ export class FlowCatalogService implements IEventHandler<
     return read.flatMap(({ flows }) => flows);
   }
 
-  public async offered(repoId: string): Promise<Flow[]> {
-    return (await this.launchable(repoId)).flows;
-  }
-
-  public async launchable(repoId: string): Promise<LaunchableFlows> {
+  public async launchable(
+    repoId: string,
+    from: FlowLaunchFrom,
+  ): Promise<LaunchableFlows> {
     const places = await this.placesOf([await this.repos.get(repoId)]);
     const read = await Promise.all(
-      places.map(async (place) => ({ place, ...(await this.read(place)) })),
+      places.map(async (place) => {
+        const { flows, base, locals } = await this.read(place);
+        return {
+          place,
+          base,
+          locals,
+          flows:
+            from === "local"
+              ? flows.map((flow) => locals.get(flow.ref.name)?.flow ?? flow)
+              : flows,
+        };
+      }),
     );
     return {
       flows: this.resolution.offered(read.map(({ flows }) => flows)),
       origins: new Map(
         read.flatMap(({ place, flows, base }) =>
           flows.map((flow) => [
-            flowIdOf(flow.ref),
+            this.entries.idOf(flow.ref),
             { source: sourceOf({ place, flow, base }), dir: flowDirOf(place) },
           ]),
         ),
       ),
+      locals: new Map(
+        read.flatMap(({ locals }) =>
+          [...locals.values()].map((local) => [
+            this.entries.idOf(local.flow.ref),
+            local,
+          ]),
+        ),
+      ),
     };
+  }
+
+  public idOf(ref: FlowRef): string {
+    return this.entries.idOf(ref);
+  }
+
+  public async localOf(id: string): Promise<LocalFlowAt | null> {
+    const found = await this.find(id);
+    if (found === null) {
+      return null;
+    }
+    const { place, base, locals, flow } = found;
+    const local = locals.get(flow.ref.name) ?? null;
+    return local === null || base === null || place.repoPath === null
+      ? null
+      : { root: place.repoPath, base, local, draft: flow.draft };
+  }
+
+  public async changeTargetOf(id: string): Promise<FlowChangeTarget | null> {
+    const found = await this.find(id);
+    if (found?.place.level !== "project") {
+      return null;
+    }
+    const repo = (await this.repos.all()).find(
+      (candidate) => candidate.root === found.place.repoPath,
+    );
+    const flow = found.locals.get(found.flow.ref.name)?.flow ?? found.flow;
+    return repo === undefined
+      ? null
+      : {
+          repoId: repo.id,
+          name: flow.ref.name,
+          file: `${FLOWS_FOLDER}/${flow.file}`,
+          scripts: this.copies.scriptsRunBy(flow.definition),
+        };
   }
 
   public async get(id: string): Promise<FlowDetailResponseDto | null> {
@@ -260,11 +258,28 @@ export class FlowCatalogService implements IEventHandler<
     if (found === null) {
       return null;
     }
-    return this.detailOf({
-      ...found,
-      file: found.flow.file,
-      skills: await this.reader.skillsOf({ ...found.place, flow: found.flow }),
-    });
+    const local = await this.localOf(id);
+    return {
+      ...this.detailOf({
+        ...found,
+        file: found.flow.file,
+        skills: await this.reader.skillsOf({
+          ...found.place,
+          flow: found.flow,
+        }),
+      }),
+      localChanges:
+        local === null
+          ? null
+          : {
+              ...(await this.localChanges.filesOf({
+                root: local.root,
+                base: local.base,
+                files: local.local.files,
+              })),
+              ...this.entries.localCheckOf(local.local.flow),
+            },
+    };
   }
 
   public async fileOf(id: string): Promise<string | null> {
@@ -314,7 +329,7 @@ export class FlowCatalogService implements IEventHandler<
   }: FoundRead & {
     skills: Skill[];
     file: string;
-  }): FlowDetailResponseDto {
+  }): Omit<FlowDetailResponseDto, "localChanges"> {
     const { place, flow } = found;
     const known = new Set(skills.map((skill) => skill.name));
     const descriptions = new Map(
@@ -325,7 +340,10 @@ export class FlowCatalogService implements IEventHandler<
       extension: _extension,
       inputCount: _inputCount,
       ...summary
-    } = entryOf(flow);
+    } = this.entries.entryOf(
+      flow,
+      this.entries.localCopyOf(flow, found.locals.get(flow.ref.name) ?? null),
+    );
     const definition = flow.definition;
     const steps = this.details.stepsOf({
       steps: definition?.steps ?? [],
@@ -352,12 +370,12 @@ export class FlowCatalogService implements IEventHandler<
       },
       inputs: this.details.inputsOf(definition?.inputs ?? []),
       steps,
-      problemDetail: problemDetailOf(flow),
+      problemDetail: this.entries.problemDetailOf(flow),
     };
   }
 
   private async find(id: string): Promise<FoundRead | null> {
-    const ref = flowRefOf(id);
+    const ref = this.entries.refOf(id);
     if (ref === null) {
       return null;
     }
@@ -369,9 +387,9 @@ export class FlowCatalogService implements IEventHandler<
     if (place === undefined) {
       return null;
     }
-    const { flows, base } = await this.read(place);
+    const { flows, base, locals } = await this.read(place);
     const flow = flows.find((candidate) => candidate.ref.name === ref.name);
-    return flow === undefined ? null : { place, flow, base };
+    return flow === undefined ? null : { place, flow, base, locals };
   }
 
   private read(place: Place): Promise<FlowsRead> {

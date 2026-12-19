@@ -115,6 +115,7 @@ export class FlowRunViewService {
       runId: run.id,
       status: run.status,
       flowName: run.snapshot.name,
+      source: run.source,
       steps: run.snapshot.steps.map((step, index): FlowRunStepView => {
         const played =
           viewed?.stepId === step.id && viewed.items === null

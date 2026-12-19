@@ -388,6 +388,11 @@ const EXCEPTION_MESSAGES = {
     detail:
       "The step could not record it either: its name or its size is not one a step output can have.",
   },
+  "FLOW.LOCAL_NOT_DISCARDED": {
+    text: "Some local changes are still there",
+    detail:
+      "Git could not put every file back as it is on the base branch. Look at the files, then try again.",
+  },
   "PROBLEM_REPORT.NOT_SENT": {
     text: "GitHub did not confirm the issue",
     detail:

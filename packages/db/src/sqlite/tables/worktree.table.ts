@@ -4,12 +4,17 @@ export const WORKTREE_STATUSES = ["creating", "ready", "failed"] as const;
 
 export type WorktreeStatus = (typeof WORKTREE_STATUSES)[number];
 
+export const WORKTREE_KINDS = ["worktree", "checkout"] as const;
+
+export type WorktreeKind = (typeof WORKTREE_KINDS)[number];
+
 export interface WorktreeTable {
   task_id: string;
   repo_id: string;
   path: string;
   branch: string;
   status: WorktreeStatus;
+  kind: WorktreeKind;
   failure: string | null;
   created_at: Date;
   updated_at: Date;
@@ -21,6 +26,7 @@ export const WORKTREE_COLUMNS = {
   path: { kind: "text", nullable: false, optional: false },
   branch: { kind: "text", nullable: false, optional: false },
   status: { kind: "text", nullable: false, optional: false },
+  kind: { kind: "text", nullable: false, optional: false },
   failure: { kind: "text", nullable: true, optional: true },
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },

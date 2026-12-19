@@ -19,6 +19,7 @@ import type {
   ListUncommittedResponseDto,
 } from "@repo/core/modules/archive/queries/list-uncommitted/list-uncommitted.response.dto";
 import { MoveTaskToOrganisationCommand } from "@repo/core/modules/sync/commands/move-task-to-organisation/move-task-to-organisation.command";
+import { ChangeFlowCommand } from "@repo/core/modules/task/commands/change-flow/change-flow.command";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
 import { MoveTaskCommand } from "@repo/core/modules/task/commands/move-task/move-task.command";
@@ -70,6 +71,7 @@ import type {
   Worktree,
   WorktreePresence,
 } from "@repo/sdk";
+import type { ChangeFlowInput } from "@repo/sdk/task";
 
 type CoreWorktree = ListTasksTaskDto["worktree"];
 
@@ -185,7 +187,24 @@ export function toCreateTaskCommand(input: CreateTaskInput): CreateTaskCommand {
     id: input.id,
     prompt: input.prompt,
     inputs: input.inputs === null ? null : { ...input.inputs },
+    from: input.from,
     repoId: input.repoId,
+    session: {
+      id: input.session.id,
+      model: input.session.model,
+      effort: input.session.effort,
+      permissionMode: input.session.permissionMode,
+      fastMode: input.session.fastMode,
+    },
+  });
+}
+
+export function toChangeFlowCommand(input: ChangeFlowInput): ChangeFlowCommand {
+  return new ChangeFlowCommand({
+    orgId: input.orgId,
+    id: input.id,
+    flowId: input.flowId,
+    request: input.request,
     session: {
       id: input.session.id,
       model: input.session.model,

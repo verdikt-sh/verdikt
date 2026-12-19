@@ -104,6 +104,7 @@ export async function bootOpenIn({
       await bed.commands.execute(
         new CreateTaskCommand({
           inputs: null,
+          from: "base",
           orgId: null,
           id: taskId,
           prompt: title,

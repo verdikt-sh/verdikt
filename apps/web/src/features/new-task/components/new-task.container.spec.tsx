@@ -351,7 +351,7 @@ it("warns that a local draft may be missing from the task's worktree, and still 
     stepCount: 1,
     launchable: true,
     problem: null,
-    draft: true,
+    local: { files: 1, only: true },
   } as const;
   host.create.mockReturnValue(new Promise(() => undefined));
   const { prompt } = await openNewTask({
@@ -381,7 +381,7 @@ const CHECKED = {
   stepCount: 2,
   launchable: true,
   problem: null,
-  draft: false,
+  local: null,
 } as const;
 
 const CHECK_QUESTION = {
@@ -550,6 +550,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
     inputs: null,
     repoId: PLATFORM.id,
     orgId: null,
+    from: "base",
     session: {
       id: expect.stringMatching(UUID_V7),
       model: "opus",

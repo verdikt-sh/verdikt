@@ -100,6 +100,7 @@ import {
   toArchiveOutcome,
   toArchiveTaskCommand,
   toAwaitArchiveQuery,
+  toChangeFlowCommand,
   toCreateTaskCommand,
   toListArchivedQuery,
   toListTasksQuery,
@@ -200,6 +201,11 @@ export const hostRouter = os.router({
     create: os.task.create.handler(async ({ context, input }) =>
       toCreatedTask(
         await context.commandBus.execute(toCreateTaskCommand(input)),
+      ),
+    ),
+    changeFlow: os.task.changeFlow.handler(async ({ context, input }) =>
+      toCreatedTask(
+        await context.commandBus.execute(toChangeFlowCommand(input)),
       ),
     ),
     rename: os.task.rename.handler(async ({ context, input }) =>

@@ -170,6 +170,6 @@ export class WorktreeLockedCopiesService {
 
   private async readyPath(taskId: string): Promise<string | null> {
     const worktree = await this.worktrees.getById(taskId);
-    return worktree?.isReady() === true ? worktree.path : null;
+    return worktree?.ownsFolder() === true ? worktree.path : null;
   }
 }

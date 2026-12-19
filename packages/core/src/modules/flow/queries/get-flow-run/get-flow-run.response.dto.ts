@@ -8,6 +8,7 @@ import type {
   RunStatus,
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { FlowSourceResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 
 export type FlowRunStepResponseDto =
   | {
@@ -94,6 +95,7 @@ export interface FlowRunResponseDto {
   runId: string;
   status: RunStatus;
   flowName: string;
+  source: FlowSourceResponseDto | null;
   steps: FlowRunStepResponseDto[];
   seq: number;
   stepIndex: number;

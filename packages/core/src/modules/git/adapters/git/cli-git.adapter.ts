@@ -44,6 +44,7 @@ import type {
   GitTreeBlob,
   GitTreeFile,
   GitTreeFileInput,
+  GitRestoreInput,
   GitTreeFilesInput,
   GitUncommitted,
   GitUncommittedInput,
@@ -347,6 +348,35 @@ export class CliGitAdapter implements GitPort {
       cwd: root,
     });
     return succeeded(ran) ? text(ran.output) : null;
+  }
+
+  public async currentBranch({
+    git,
+    root,
+  }: GitRepositoryInput): Promise<string | null> {
+    const ran = await this.executable.internal({
+      git,
+      args: ["symbolic-ref", "--short", "--quiet", "HEAD"],
+      cwd: root,
+    });
+    return succeeded(ran) ? text(ran.output) : null;
+  }
+
+  public async restoreFiles({
+    git,
+    root,
+    commit,
+    paths,
+  }: GitRestoreInput): Promise<boolean> {
+    if (paths.length === 0) {
+      return true;
+    }
+    const ran = await this.executable.internal({
+      git,
+      args: ["restore", `--source=${commit}`, "--worktree", "--", ...paths],
+      cwd: root,
+    });
+    return succeeded(ran);
   }
 
   public baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null> {

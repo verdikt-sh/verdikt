@@ -58,6 +58,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -78,6 +79,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -96,6 +98,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -145,6 +148,7 @@ describe("TaskService", () => {
       await bed.commands.execute(
         new CreateTaskCommand({
           inputs: null,
+          from: "base",
           id: id(index),
           orgId: null,
           prompt: `My task ${String(index)}`,
@@ -171,6 +175,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -195,6 +200,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -270,6 +276,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        from: "base",
         orgId: null,
         id: OTHER_ID,
         prompt: "Add dark mode",
@@ -399,6 +406,7 @@ describe("TaskService", () => {
       await bed.commands.execute(
         new CreateTaskCommand({
           inputs: null,
+          from: "base",
           orgId: null,
           id: OTHER_ID,
           prompt: "Add dark mode",

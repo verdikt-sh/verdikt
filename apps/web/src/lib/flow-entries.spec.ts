@@ -60,6 +60,7 @@ function taskRun(overrides: Partial<TaskRun> = {}): TaskRun {
 function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
   return {
     runId: "run-1",
+    source: null,
     status: "running",
     flowName: "ship",
     steps: [

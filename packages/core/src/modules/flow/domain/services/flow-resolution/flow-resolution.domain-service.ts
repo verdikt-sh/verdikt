@@ -13,6 +13,8 @@ import type {
   FlowFile,
   FlowLevel,
   FlowProblem,
+  LocalFileChange,
+  LocalFlow,
   ScriptPresence,
   ScriptStep,
   SnapshotStep,
@@ -25,6 +27,7 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
+import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 
 const SPACES = /\s+/gu;
@@ -74,10 +77,6 @@ function rankOf({ file }: FlowFile): number {
   return extension === null
     ? FLOW_FILE_EXTENSIONS.length
     : FLOW_FILE_EXTENSIONS.indexOf(extension);
-}
-
-function contentOf({ definition, problem }: FlowFile): string {
-  return JSON.stringify({ definition, problem });
 }
 
 export type ScriptPresences = ReadonlyMap<string, ScriptPresence>;
@@ -153,6 +152,12 @@ export interface BaseSources {
   namespace: string | null;
   base: FlowFolderAt;
   workingTree: FlowFolderAt;
+  changedScripts: ReadonlyMap<string, LocalFileChange["change"]>;
+}
+
+export interface FlowsAtBase {
+  flows: Flow[];
+  locals: Map<string, LocalFlow>;
 }
 
 export interface StepCheck {
@@ -168,6 +173,7 @@ export class FlowResolutionDomainService {
     private readonly ids: StepIdDomainService,
     private readonly references: FlowReferenceDomainService,
     private readonly routes: FlowRouteDomainService,
+    private readonly copies: LocalCopyDomainService,
   ) {}
 
   public snapshotLabelOf(step: SnapshotStep): string {
@@ -217,11 +223,21 @@ export class FlowResolutionDomainService {
       .toSorted((a, b) => a.ref.name.localeCompare(b.ref.name, "en"));
   }
 
-  public atBase({ base, workingTree, ...place }: BaseSources): Flow[] {
-    const drafts = this.draftNames(base.files, workingTree.files);
+  public atBase({
+    base,
+    workingTree,
+    changedScripts,
+    ...place
+  }: BaseSources): FlowsAtBase {
+    const drafts = this.copies.changedNamesOf({
+      base: base.files,
+      workingTree: workingTree.files,
+      changedScripts,
+    });
+    const shared = new Set(base.files.map((file) => file.name));
     const merged = this.inFolder({
       ...place,
-      files: base.files.filter((file) => !drafts.has(file.name)),
+      files: base.files,
       skills: base.skills,
       scripts: base.scripts,
     });
@@ -231,9 +247,33 @@ export class FlowResolutionDomainService {
       skills: [...base.skills, ...workingTree.skills],
       scripts: workingTree.scripts,
     }).map((flow) => ({ ...flow, draft: true }));
-    return [...merged, ...local].toSorted((a, b) =>
-      a.ref.name.localeCompare(b.ref.name, "en"),
+    const onlyLocal = local.filter(
+      (flow) => !shared.has(this.copies.fileNameOf(flow)),
     );
+    const locals = new Map(
+      local.map((flow): [string, LocalFlow] => {
+        const name = this.copies.fileNameOf(flow);
+        return [
+          flow.ref.name,
+          {
+            flow,
+            files: this.copies.localFilesOf({
+              base: base.files.filter((file) => file.name === name),
+              workingTree: workingTree.files.filter(
+                (file) => file.name === name,
+              ),
+              changedScripts,
+            }),
+          },
+        ];
+      }),
+    );
+    return {
+      flows: [...merged, ...onlyLocal].toSorted((a, b) =>
+        a.ref.name.localeCompare(b.ref.name, "en"),
+      ),
+      locals,
+    };
   }
 
   public stepProblem({ step, index, skills, level }: StepCheck): string | null {
@@ -246,18 +286,6 @@ export class FlowResolutionDomainService {
     return level === "organisation"
       ? `Step ${index + 1} calls /${step.skill}, a skill the organisation plugin does not have.`
       : `Step ${index + 1} calls /${step.skill}, a skill this repo does not have.`;
-  }
-
-  private draftNames(
-    base: readonly FlowFile[],
-    workingTree: readonly FlowFile[],
-  ): Set<string> {
-    const merged = new Map(base.map((file) => [file.file, contentOf(file)]));
-    return new Set(
-      workingTree
-        .filter((file) => merged.get(file.file) !== contentOf(file))
-        .map((file) => file.name),
-    );
   }
 
   private oneFileEach(files: readonly FlowFile[]): FlowFile[] {

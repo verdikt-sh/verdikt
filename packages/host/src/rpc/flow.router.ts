@@ -9,7 +9,9 @@ import {
   toAnswerStepCommand,
   toApproveStepCommand,
   toRejectStepCommand,
+  toDiscardLocalCommand,
   toFlowDetailRead,
+  toLocalDiscarded,
   toFlowGroups,
   toFlowList,
   toFlowOpened,
@@ -118,6 +120,11 @@ export const flowRouter = {
   ),
   prepare: os.flow.prepare.handler(async ({ context, input }) =>
     toStartCheck(await context.queryBus.execute(toPrepareFlowQuery(input))),
+  ),
+  discardLocal: os.flow.discardLocal.handler(async ({ context, input }) =>
+    toLocalDiscarded(
+      await context.commandBus.execute(toDiscardLocalCommand(input)),
+    ),
   ),
   trust: os.flow.trust.handler(async ({ context, input }) =>
     toFlowTrusted(
