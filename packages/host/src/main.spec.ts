@@ -19,6 +19,7 @@ import {
   HOST_MIGRATING,
   HOST_PAGE_GONE,
   HOST_SECRET_ANSWER,
+  HOST_SECRET_REQUEST,
   HOST_PTY_CHANNEL,
   HOST_READY,
   HOST_SHUTDOWN,
@@ -80,7 +81,10 @@ function startHost(
   const messages: HostToParentMessage[] = [];
   const bootOutcome = new Promise<HostToParentMessage>((resolve, reject) => {
     child.on("message", (message) => {
-      if (isHostToParentMessage(message)) {
+      if (
+        isHostToParentMessage(message) &&
+        message.type !== HOST_SECRET_REQUEST
+      ) {
         messages.push(message);
         if (message.type !== HOST_MIGRATING) resolve(message);
       }

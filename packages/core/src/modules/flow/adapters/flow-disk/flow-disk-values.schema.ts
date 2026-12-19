@@ -1,3 +1,4 @@
+import { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/flow-secret.service";
 import type {
   FlowInput,
   OutputDeclaration,
@@ -98,3 +99,24 @@ export const inputsSchema = z
 export const INPUT_KEYS: readonly string[] = Object.keys(inputFields);
 
 export const OUTPUT_KEYS: readonly string[] = outputSchema.keyof().options;
+
+export const SECRETS_KEY = "secrets";
+
+export const AGENT_SECRETS_PROBLEM =
+  "an agent step never gets a secret: give its tool the secret instead";
+
+export const secretsSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .regex(
+        SECRET_NAME_PATTERN,
+        "a secret is named like an environment variable, such as SLACK_BOT_TOKEN",
+      ),
+  )
+  .refine(
+    (names) => new Set(names).size === names.length,
+    "a step names each secret once",
+  )
+  .default([]);

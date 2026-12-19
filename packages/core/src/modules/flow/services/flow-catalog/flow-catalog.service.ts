@@ -223,6 +223,13 @@ export class FlowCatalogService implements IEventHandler<
     return groups.filter((group) => group.flows.length > 0);
   }
 
+  public async every(): Promise<Flow[]> {
+    const read = await Promise.all(
+      (await this.places()).map(async (place) => this.read(place)),
+    );
+    return read.flatMap(({ flows }) => flows);
+  }
+
   public async offered(repoId: string): Promise<Flow[]> {
     return (await this.launchable(repoId)).flows;
   }

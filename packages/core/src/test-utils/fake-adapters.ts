@@ -4,3 +4,5 @@ export { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adap
 export { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 export { FakeShellEnvironmentAdapter } from "@repo/core/modules/shell-environment/adapters/shell-environment/fake-shell-environment.adapter";
 export { SHELL_ENVIRONMENT_PORT } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
+export { InMemorySecretStoreAdapter } from "@repo/core/modules/secret-store/adapters/secret-store/in-memory-secret-store.adapter";
+export { SECRET_STORE_PORT } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";

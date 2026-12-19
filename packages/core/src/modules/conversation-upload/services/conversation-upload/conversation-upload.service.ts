@@ -20,6 +20,7 @@ import {
   type ConversationLimits,
   type FollowStep,
 } from "@repo/core/modules/conversation-upload/domain/services/conversation-follow/conversation-follow.domain-service";
+import { MaskedChunkService } from "@repo/core/modules/conversation-upload/services/masked-chunk/masked-chunk.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { SentConversationChunk } from "@repo/core/modules/server/adapters/server-api/server-api.port";
@@ -115,6 +116,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     private readonly tasks: TaskService,
     private readonly sessions: SessionService,
     private readonly clock: ClockService,
+    private readonly masked: MaskedChunkService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "conversation-upload" });
@@ -395,23 +397,20 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
       await this.change(upload, (at) => upload.pending(end, at));
     }
     const tail = this.follow.tailBefore(end);
-    const from = Math.min(start, tail.start);
-    const bytes = await this.files.read(upload.file, {
-      start: from,
-      length: end - from,
-    });
-    if (bytes.length < end - from) {
+    const span = { start, end, tailStart: tail.start };
+    const chunk = await this.masked.read(upload.file, span);
+    if (chunk === "secrets-unreadable") {
+      return "stop";
+    }
+    if (chunk === "changed") {
       this.logger.info("a conversation file changed while it was read", {
         conversationId: upload.conversationId,
       });
-      return "changed";
+      return chunk;
     }
-    const answer = await this.answerTo(upload, {
-      start,
-      raw: bytes.subarray(start - from),
-    });
+    const answer = await this.answerTo(upload, { start, raw: chunk.raw });
     if (answer === "stored") {
-      const hash = this.chunks.hashOf(bytes.subarray(tail.start - from));
+      const hash = this.chunks.hashOf(chunk.tail);
       await this.change(upload, (at) =>
         upload.stored({ end, tail: { start: tail.start, hash } }, at),
       );

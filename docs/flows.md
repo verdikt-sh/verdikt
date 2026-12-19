@@ -112,6 +112,23 @@ The script is frozen when the flow starts: Verdikt keeps its bytes, read at the 
 - on stdin, one JSON object: `{"inputs": {"arguments": "<text of the flow>", "<input>": {"value", "type"}}, "steps": {"<step id>": {"outputs": {…}}}, "task": {"id", "branch", "worktree", "repo"}}`, where `inputs` holds each input that has a value and `steps` every step of the run before it;
 - in its environment, `VERDIKT_INPUT_ARGUMENTS` (the text of the flow), `VERDIKT_FLOW_DIR` (the folder its path is read from), `VERDIKT_PORT` (the base port of the task) and `VERDIKT_STEP_RUN_ID`.
 
+### Secrets
+
+A script step lists the secrets its script reads, by name, under `secrets:`; it receives those, and only those, as environment variables when it starts:
+
+```yaml
+- run: ./scripts/notify.sh
+  secrets: [SLACK_BOT_TOKEN]
+```
+
+A name is made of capital letters, digits and `_`, and does not start with a digit. A skill step has no `secrets:`: an agent never receives a secret, and a flow that gives one to a skill step stays listed with its problem. A secret cannot replace a `VERDIKT_*` variable.
+
+Settings › Secrets sets, replaces and deletes them; it lists their names, never their values. They are kept on this device only, encrypted by the keychain, and are never sent to the organisation's server. A secret may be kept for some flows only. On a Linux without a keyring, Verdikt keeps none until you agree to keep them in `~/.config/verdikt/secrets.env`, in plain text, readable by you only (`0600`). A value shorter than 8 characters is refused: it could not be masked.
+
+Verdikt looks a secret up on this device, then in the environment of your login shell, which agents see too. A missing secret is named before the flow starts, and the flow does not start; a step that reaches a secret deleted since, ends without running and its log says where to add it. A replaced secret reaches the next script that starts.
+
+What a script prints, the step outputs it records and the conversations Verdikt sends to the server show a secret as `•••• NAME`, with its JSON, URL and base64 forms and the values it had before it was replaced, the longest first. Masking is a best effort: a script that prints a secret cut in pieces, or transformed otherwise, still shows it.
+
 ### Step outputs
 
 Any step can hand values to the steps after it. A script records each one with `"$VERDIKT_COMMAND" output key=value`, and the later scripts read it on stdin in `steps.<id>.outputs`:
@@ -146,7 +163,7 @@ Exit code 0 starts the next step, unless a required output is missing. Any other
 
 ### The question at Start
 
-Before a flow starts, Verdikt asks once, in one dialog, about everything it would refuse later: each project or organisation script you have not trusted yet, with its content, or with its diff when a version you trusted changed, and each command of the flow's `requires:` it cannot find on the `PATH` of your login shell. **Trust and start** trusts the listed versions and starts the flow; **Cancel** keeps your prompt and starts nothing. While a command is missing, the dialog offers only Cancel: install it, then start the flow again. A personal script is never asked about.
+Before a flow starts, Verdikt asks once, in one dialog, about everything it would refuse later: each project or organisation script you have not trusted yet, with its content, or with its diff when a version you trusted changed, and each command of the flow's `requires:` it cannot find on the `PATH` of your login shell, and each secret its script steps name that it cannot find. **Trust and start** trusts the listed versions and starts the flow; **Cancel** keeps your prompt and starts nothing. While a command or a secret is missing, the dialog offers only Cancel: install the command, or add the secret in Settings › Secrets, then start the flow again. A personal script is never asked about.
 
 ## How a step ends
 

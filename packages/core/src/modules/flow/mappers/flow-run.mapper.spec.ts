@@ -78,6 +78,33 @@ const SAVED_BEFORE_SCRIPTS = JSON.stringify({
   },
 });
 
+const SAVED_BEFORE_SECRETS = JSON.stringify({
+  v: 7,
+  value: {
+    name: "ship",
+    argument: "add a button",
+    inputs: [],
+    steps: [
+      {
+        kind: "script",
+        id: "check",
+        script: {
+          level: "project",
+          root: "/code/platform",
+          path: "scripts/check.sh",
+          fingerprint: "f1",
+          content: "#!/bin/sh\nexit 0\n",
+        },
+        timeoutMs: 90_000,
+        transition: "goes-on",
+        outputs: null,
+        route: null,
+      },
+    ],
+    launch: null,
+  },
+});
+
 const SAVED_BEFORE_IDS = JSON.stringify({
   v: 2,
   value: {
@@ -239,6 +266,14 @@ describe("FlowRunMapper", () => {
     ).toEqual(route);
   });
 
+  it("reads a script step saved before steps named their secrets with no secret", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SECRETS));
+
+    expect(
+      snapshot.steps.map((step) => step.kind === "script" && step.secrets),
+    ).toEqual([[]]);
+  });
+
   it("keeps a frozen script and a step without a session through a save and a read", () => {
     const [skill] = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS)).snapshot
       .steps;
@@ -268,6 +303,7 @@ describe("FlowRunMapper", () => {
             transition: "goes-on",
             outputs: null,
             route: null,
+            secrets: ["SLACK_BOT_TOKEN"],
           },
         ],
         launch: { permissionMode: "accept-edits", fastMode: true },

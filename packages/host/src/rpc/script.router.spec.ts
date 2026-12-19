@@ -147,6 +147,7 @@ describe("the scripts of a task over the host router", () => {
         seq: 1,
         round: 1,
         taskId: TASK_ID,
+        flow: "check",
         script: {
           level: "personal",
           root: PERSONAL,
@@ -158,6 +159,7 @@ describe("the scripts of a task over the host router", () => {
         argument: "",
         inputs: [],
         declared: null,
+        secrets: [],
         steps: {},
       }),
     );

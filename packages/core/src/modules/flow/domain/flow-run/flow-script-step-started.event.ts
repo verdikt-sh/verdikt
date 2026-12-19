@@ -11,11 +11,13 @@ export class FlowScriptStepStartedEvent {
       seq: number;
       round: number;
       taskId: string;
+      flow: string;
       script: FrozenScript;
       timeoutMs: number;
       argument: string;
       inputs: InputValue[];
       declared: string[] | null;
+      secrets: string[];
       steps: OutputsByStep;
     },
   ) {}

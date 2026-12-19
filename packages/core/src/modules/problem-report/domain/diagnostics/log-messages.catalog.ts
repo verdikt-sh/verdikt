@@ -154,6 +154,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "main process unhandled rejection",
   "move to the Applications folder declined",
   "moving the app to the Applications folder failed",
+  "no conversation is sent while the flow secrets cannot be read",
   "no git on the PATH for the organisation plugin",
   "no update to download",
   "orphan process still running",

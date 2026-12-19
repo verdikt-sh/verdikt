@@ -57,6 +57,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - [Notification](./packages/core/src/modules/notification/GLOSSARY.md): business; the notifications Verdikt shows the user, in its window or through the system, for a finished reply, a session that needs them, a comment on their work or a server running out of storage, which of them the user wants, and the permission the system gives.
 - [Friction](./packages/core/src/modules/friction/GLOSSARY.md): business; what agents report slowed them down, kept on this device with the task, repository and organisation it came from, and sent to the server of that organisation.
 - [Secret store](./packages/core/src/modules/secret-store/GLOSSARY.md): technical; keeps a secret encrypted on this device.
+- [Flow secret](./packages/core/src/modules/flow-secret/GLOSSARY.md): business; the secrets the scripts of flows read from their environment, kept on this device only, handed to the script steps that name them and masked in what leaves a script.
 - [Config](./packages/core/src/modules/config/GLOSSARY.md): technical; the settings a side was started with.
 - [Problem report](./packages/core/src/modules/problem-report/GLOSSARY.md): business; what a user tells Verdikt's maintainers about something that went wrong, with the state of this device cleaned of what is private.
 - [Logging](./packages/core/src/modules/logging/GLOSSARY.md): technical; structured log lines with secrets redacted.
@@ -76,6 +77,11 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Process → Claude Code**: `claude --version` is a short command, and the probe and a print are dialogues, all started, recorded and reaped through `ProcessService`.
 - **Shell environment → Claude Code**: the installation is looked for in the PATH of the agent environment, and the search waits, within its 2 s, for a shell read still under way.
 - **Secret store → Server**: the session is kept as a secret, encrypted by the keychain, and read back through `SecretStoreService` the first time the page asks for the server.
+- **Secret store → Flow secret**: the secret shelf is one entry of the secret store, `flow:secrets`, read and written through `SecretStoreService`, which also says whether this device has a keychain.
+- **Shell environment → Flow secret**: a step secret this device does not keep is read from the shell environment, never from the host's own.
+- **Flow secret → Flow**: `FlowStartCheckService` asks `FlowSecretService.lookup` where each step secret of a flow is found, and refuses the start while one is missing; the secrets list names the flows that use each secret.
+- **Flow secret → Script**: a script step's script gets the step secrets `FlowSecretService.environmentFor` hands it, and ends without running when one is missing; its log lines and step outputs pass through `SecretMaskService`.
+- **Flow secret → Conversation upload**: every chunk of a conversation passes through `SecretMaskService` before it is sent.
 - **Process → Server**: on macOS the device name comes from a short `scutil` command, and the full name of the account, which Join suggests as the member's name, from a short `id -F` command, both started, recorded and reaped through `ProcessService`, which reads what they wrote; elsewhere they are the host name and the user name, read without starting anything (ADR-0134).
 - **Database → Server**: the **Member directory** of each organisation is rows of the `member_directory` table only the host's database has, which the server module claims (ADR-0025, ADR-0105).
 - **Accounts → Server**: the app reaches the server's members and links through `@repo/server-contract`: what Accounts calls a **Link**, the Server module calls an **Access link**, and a **Member** of Accounts is a **Member** listed in Settings.

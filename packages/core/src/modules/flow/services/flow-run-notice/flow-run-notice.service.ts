@@ -73,11 +73,13 @@ export class FlowRunNoticeService {
           seq: step,
           round: run.path().playAt(step).round,
           taskId: run.taskId,
+          flow: run.snapshot.name,
           script: started.script,
           timeoutMs: started.timeoutMs,
           argument: run.snapshot.argument,
           inputs: run.snapshot.inputs,
           declared: started.outputs?.map(({ key }) => key) ?? null,
+          secrets: started.secrets,
           steps: run.outputsBefore(step),
         }),
       );

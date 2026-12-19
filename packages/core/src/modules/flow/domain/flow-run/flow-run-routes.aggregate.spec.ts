@@ -69,6 +69,7 @@ function script(id: string, route: StepRoute | null = null): SnapshotStep {
     transition: "goes-on",
     outputs: null,
     route,
+    secrets: [],
   };
 }
 

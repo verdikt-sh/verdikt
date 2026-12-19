@@ -219,7 +219,7 @@ export class FlowService implements OnApplicationBootstrap {
   public async prepare(input: ExpandInput): Promise<StartCheck> {
     const launch = await this.expand(input);
     return launch === null
-      ? { refused: null, missing: [], questions: [] }
+      ? { flow: null, refused: null, missing: [], questions: [], secrets: [] }
       : this.startCheck.prepare(launch);
   }
 

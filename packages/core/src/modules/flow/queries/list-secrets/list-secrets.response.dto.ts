@@ -1,0 +1,27 @@
+import type { SecretPlace } from "@repo/core/modules/flow-secret/flow-secret.service";
+
+export interface KeptSecretResponseDto {
+  name: string;
+  preview: string;
+  flows: string[] | null;
+  setAt: Date;
+  replacedAt: Date | null;
+  usedAt: Date | null;
+  usedBy: string[];
+}
+
+export interface ShellSecretResponseDto {
+  name: string;
+  usedBy: string[];
+}
+
+export interface SecretsResponseDto {
+  place: SecretPlace | null;
+  fileOffered: boolean;
+  file: string;
+  unreadable: boolean;
+  kept: KeptSecretResponseDto[];
+  shell: ShellSecretResponseDto[];
+  flows: string[];
+  shortest: number;
+}

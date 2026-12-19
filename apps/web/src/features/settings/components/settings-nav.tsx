@@ -8,6 +8,7 @@ import {
   FileTerminal,
   Info,
   Keyboard,
+  KeyRound,
   MessageSquareText,
   Sparkles,
   SunMoon,
@@ -48,6 +49,7 @@ const GROUPS: NavGroup[] = [
     label: "Agents",
     items: [
       { section: "scripts", icon: FileTerminal },
+      { section: "secrets", icon: KeyRound },
       { section: "claude-code", icon: Sparkles },
       { section: "agents", icon: MessageSquareText },
     ],

@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { InMemoryScriptDiskAdapter } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
@@ -57,6 +58,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreTrustModule,
     CoreTaskModule,
     CoreFlowModule,
+    CoreFlowSecretModule,
     CoreSessionModule,
   ],
   providers: [

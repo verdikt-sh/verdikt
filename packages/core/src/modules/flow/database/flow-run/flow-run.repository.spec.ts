@@ -160,6 +160,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
               transition: "goes-on",
               outputs: null,
               route: null,
+              secrets: [],
             },
           ],
           launch: null,

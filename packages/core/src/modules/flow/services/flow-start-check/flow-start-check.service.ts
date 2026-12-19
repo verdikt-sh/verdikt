@@ -1,8 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import {
+  type FoundSecret,
+  FlowSecretService,
+} from "@repo/core/modules/flow-secret/flow-secret.service";
+import {
   FlowCommandsMissingException,
   FlowInputsRefusedException,
   FlowScriptsNotTrustedException,
+  FlowSecretsUnavailableException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { FlowLaunch } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
@@ -26,10 +31,14 @@ export interface StartQuestion {
   diff: ScriptDiff | null;
 }
 
+export type StartSecret = FoundSecret;
+
 export interface StartCheck {
+  flow: string | null;
   refused: string | null;
   missing: string[];
   questions: StartQuestion[];
+  secrets: StartSecret[];
 }
 
 export interface StartTrustInput {
@@ -43,10 +52,11 @@ export class FlowStartCheckService {
     private readonly trusts: TrustService,
     private readonly shell: ShellEnvironmentService,
     private readonly asked: AskedScriptsDomainService,
+    private readonly flowSecrets: FlowSecretService,
   ) {}
 
   public async prepare(launch: FlowLaunch): Promise<StartCheck> {
-    const [missing, questions] = await Promise.all([
+    const [missing, questions, secrets] = await Promise.all([
       this.shell.missing({
         commands: launch.requires,
         path: this.shell.agentEnvironment({}).PATH ?? "",
@@ -56,11 +66,17 @@ export class FlowStartCheckService {
           .scriptsOf(launch.flow.steps)
           .map((script) => this.questionOf(script)),
       ),
+      this.flowSecrets.lookup({
+        flow: launch.flow.name,
+        names: this.secretsOf(launch),
+      }),
     ]);
     return {
+      flow: launch.flow.name,
       refused: launch.refused,
       missing,
       questions: questions.filter((question) => question !== null),
+      secrets,
     };
   }
 
@@ -92,7 +108,7 @@ export class FlowStartCheckService {
     if (launch.refused !== null) {
       throw new FlowInputsRefusedException(launch.refused);
     }
-    const { missing, questions } = await this.prepare(launch);
+    const { missing, questions, secrets } = await this.prepare(launch);
     if (questions.length > 0) {
       throw new FlowScriptsNotTrustedException(
         "a script of the flow is not approved",
@@ -105,6 +121,23 @@ export class FlowStartCheckService {
         { metadata: { commands: missing } },
       );
     }
+    const unfound = secrets.filter(({ ready }) => !ready);
+    if (unfound.length > 0) {
+      throw new FlowSecretsUnavailableException(
+        "a secret a step of the flow names cannot be used",
+        { metadata: { secrets: unfound.map(({ name }) => name) } },
+      );
+    }
+  }
+
+  private secretsOf(launch: FlowLaunch): string[] {
+    return [
+      ...new Set(
+        launch.flow.steps.flatMap((step) =>
+          step.kind === "script" ? step.secrets : [],
+        ),
+      ),
+    ];
   }
 
   private async questionOf(script: AskedScript): Promise<StartQuestion | null> {

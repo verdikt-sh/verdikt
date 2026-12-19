@@ -1,4 +1,5 @@
 import { EventBus, ofType } from "@nestjs/cqrs";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import {
   FLOW_DB,
   type FlowDb,
@@ -8,6 +9,7 @@ import {
   FlowCommandsMissingException,
   FlowInputsRefusedException,
   FlowScriptsNotTrustedException,
+  FlowSecretsUnavailableException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import {
   type FlowChoices,
@@ -49,6 +51,14 @@ steps:
   - skill: implement
     args: \${{ inputs.issue }}
 `;
+
+const SECRETED = `steps:
+  - run: ./scripts/check.sh
+    secrets: [SLACK_BOT_TOKEN, NPM_TOKEN]
+  - skill: implement
+`;
+
+const TOKEN = "xoxb-planted-test-token-5521";
 
 const CHOICES: FlowChoices = {
   model: "opus",
@@ -104,6 +114,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     shell.runnables.add("/fake/bin/jq");
 
     await expect(prepared("/checked add a button")).resolves.toEqual({
+      flow: "checked",
       refused: null,
       missing: [],
       questions: [
@@ -117,6 +128,7 @@ describe("FlowStartCheckService, through FlowService", () => {
           diff: null,
         },
       ],
+      secrets: [],
     });
   });
 
@@ -136,9 +148,11 @@ describe("FlowStartCheckService, through FlowService", () => {
     });
 
     await expect(prepared("/mine")).resolves.toEqual({
+      flow: "mine",
       refused: null,
       missing: [],
       questions: [],
+      secrets: [],
     });
   });
 
@@ -185,9 +199,11 @@ describe("FlowStartCheckService, through FlowService", () => {
       }),
     ).resolves.toBe(1);
     await expect(prepared("/checked")).resolves.toEqual({
+      flow: "checked",
       refused: null,
       missing: [],
       questions: [],
+      secrets: [],
     });
   });
 
@@ -299,9 +315,11 @@ describe("FlowStartCheckService, through FlowService", () => {
     ]);
 
     await expect(prepared("/asking")).resolves.toEqual({
+      flow: "asking",
       refused: "/asking needs its issue: type it after /asking.",
       missing: [],
       questions: [],
+      secrets: [],
     });
     await expect(prepared("/asking NW-482")).resolves.toMatchObject({
       refused: null,
@@ -315,6 +333,90 @@ describe("FlowStartCheckService, through FlowService", () => {
       }),
     ).rejects.toThrow(FlowInputsRefusedException);
     await expect(runsAndTasks()).resolves.toEqual({ runs: [], tasks: [] });
+  });
+
+  describe("with a step that names its secrets", () => {
+    beforeEach(async () => {
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        { name: "secreted", text: SECRETED },
+      ]);
+      const trust = bed.module.get(TrustService);
+      await trust.approve({
+        root: FLOW_BED_ROOT,
+        script: "scripts/check.sh",
+        content: CHECK,
+        fingerprint: trust.fingerprintOf(CHECK),
+      });
+    });
+
+    it("says where it found each secret a step names, and that one is nowhere", async () => {
+      await bed.module.get(FlowSecretService).set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: null,
+      });
+
+      const { secrets } = await prepared("/secreted");
+
+      expect(secrets).toEqual([
+        { name: "SLACK_BOT_TOKEN", found: "device", ready: true },
+        { name: "NPM_TOKEN", found: "missing", ready: false },
+      ]);
+    });
+
+    it("finds a secret of the shell environment, and one kept only for other flows is not found", async () => {
+      shell.launchEnv = { ...shell.launchEnv, NPM_TOKEN: "npm_shell-token-77" };
+      await bed.module.get(FlowSecretService).set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: ["deploy"],
+      });
+
+      const { secrets } = await prepared("/secreted");
+
+      expect(secrets).toEqual([
+        { name: "SLACK_BOT_TOKEN", found: "limited", ready: false },
+        { name: "NPM_TOKEN", found: "shell", ready: true },
+      ]);
+    });
+
+    it("creates neither run nor session while a secret a step names is missing, naming it without any value", async () => {
+      await bed.module.get(FlowSecretService).set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: null,
+      });
+
+      const refused = await createFlowTask(bed, {
+        orgId: null,
+        id: TASK_ID,
+        prompt: "/secreted",
+        session: firstSessionOf(TASK_ID),
+      }).catch((error: unknown) => error);
+
+      expect(refused).toBeInstanceOf(FlowSecretsUnavailableException);
+      expect(refused).toMatchObject({ metadata: { secrets: ["NPM_TOKEN"] } });
+      expect(JSON.stringify(refused)).not.toContain(TOKEN);
+      await expect(runsAndTasks()).resolves.toEqual({ runs: [], tasks: [] });
+    });
+
+    it("starts once every secret a step names is found", async () => {
+      shell.launchEnv = { ...shell.launchEnv, NPM_TOKEN: "npm_shell-token-77" };
+      await bed.module.get(FlowSecretService).set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: ["secreted"],
+      });
+
+      const created = await createFlowTask(bed, {
+        orgId: null,
+        id: TASK_ID,
+        prompt: "/secreted",
+        session: firstSessionOf(TASK_ID),
+      });
+
+      expect(created.flowStep).toMatchObject({ kind: "step", seq: 0 });
+    });
   });
 
   async function startedOnScript(): Promise<FlowStart> {

@@ -2,6 +2,7 @@ import { claudeCodeContract } from "./claude-code.contract.js";
 import { commentContract } from "./comment.contract.js";
 import { documentContract } from "./document.contract.js";
 import { exportContract } from "./export.contract.js";
+import { flowSecretContract } from "./flow-secret.contract.js";
 import { flowContract } from "./flow.contract.js";
 import { insightsContract } from "./insights.contract.js";
 import { notificationContract } from "./notification.contract.js";
@@ -38,6 +39,7 @@ export const hostContract = {
   document: documentContract,
   skill: skillContract,
   flow: flowContract,
+  flowSecret: flowSecretContract,
   organisationPlugin: organisationPluginContract,
   comment: commentContract,
   export: exportContract,
@@ -448,6 +450,7 @@ export * from "./comment.contract.js";
 
 export * from "./problem-report.contract.js";
 
+export type * from "./flow-secret.contract.js";
 export type * from "./flow.contract.js";
 export type * from "./insights.contract.js";
 export type * from "./organisation-plugin.contract.js";

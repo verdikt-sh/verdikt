@@ -1,8 +1,15 @@
 import type { StartCheck, StartQuestion } from "@repo/sdk";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
+import { MESSAGES } from "~/lib/messages";
 
 vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
 
@@ -33,21 +40,31 @@ afterEach(() => {
 async function open(check: StartCheck) {
   const onTrust = vi.fn();
   const onCancel = vi.fn();
-  render(
-    <FlowScriptsTrustDialog
-      check={check}
-      onTrust={onTrust}
-      onCancel={onCancel}
-    />,
-  );
+  const onAddSecret = vi.fn();
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <FlowScriptsTrustDialog
+          check={check}
+          onTrust={onTrust}
+          onCancel={onCancel}
+          onAddSecret={onAddSecret}
+        />
+      ),
+    }),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  render(<RouterProvider router={router} />);
   await screen.findByRole("dialog");
-  return { onTrust, onCancel };
+  return { onTrust, onCancel, onAddSecret };
 }
 
 it("lists every script of the flow it has not run yet, with its place and its whole text", async () => {
   await open({
+    flow: "ship-compare",
     refused: null,
     missing: [],
+    secrets: [],
     questions: [
       question(),
       question({ level: "organisation", script: "scripts/ship.sh" }),
@@ -70,8 +87,10 @@ it("lists every script of the flow it has not run yet, with its place and its wh
 
 it("shows what changed in a new version of an organisation script", async () => {
   await open({
+    flow: "ship-compare",
     refused: null,
     missing: [],
+    secrets: [],
     questions: [
       question({
         level: "organisation",
@@ -100,8 +119,10 @@ it("shows what changed in a new version of an organisation script", async () => 
 
 it("puts the focus on Cancel, which starts nothing", async () => {
   const { onCancel, onTrust } = await open({
+    flow: "ship-compare",
     refused: null,
     missing: [],
+    secrets: [],
     questions: [question()],
   });
 
@@ -115,8 +136,10 @@ it("puts the focus on Cancel, which starts nothing", async () => {
 
 it("cancels on Esc, and trusts on ⌘↵ or Trust and start", async () => {
   const { onCancel, onTrust } = await open({
+    flow: "ship-compare",
     refused: null,
     missing: [],
+    secrets: [],
     questions: [question()],
   });
 
@@ -130,8 +153,10 @@ it("cancels on Esc, and trusts on ⌘↵ or Trust and start", async () => {
 
 it("names the missing commands and offers no way to start", async () => {
   const { onTrust } = await open({
+    flow: "ship-compare",
     refused: null,
     missing: ["jq", "yq"],
+    secrets: [],
     questions: [question()],
   });
 
@@ -154,8 +179,10 @@ it("names the missing commands and offers no way to start", async () => {
 
 it("says why a flow cannot start with what was typed, and offers no way to start", async () => {
   const { onTrust } = await open({
+    flow: "ship-compare",
     refused: "/ship needs its issue: type it after /ship.",
     missing: ["jq"],
+    secrets: [],
     questions: [question()],
   });
 
@@ -171,4 +198,63 @@ it("says why a flow cannot start with what was typed, and offers no way to start
     screen.queryByRole("button", { name: /Trust and start/u }),
   ).not.toBeInTheDocument();
   expect(onTrust).not.toHaveBeenCalled();
+});
+
+it("names the secrets a flow needs, where each was found, and offers no way to start while one is missing", async () => {
+  const { onTrust, onAddSecret } = await open({
+    flow: "ship-compare",
+    refused: null,
+    missing: [],
+    secrets: [
+      { name: "GITHUB_TOKEN", found: "shell", ready: true },
+      { name: "SLACK_BOT_TOKEN", found: "device", ready: true },
+      { name: "NPM_TOKEN", found: "missing", ready: false },
+      { name: "SENTRY_TOKEN", found: "limited", ready: false },
+      { name: "SONAR_TOKEN", found: "unreadable", ready: false },
+    ],
+    questions: [question()],
+  });
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent("/ship-compare needs 5 secrets");
+  expect(dialog).toHaveTextContent(MESSAGES["FLOW_START.SECRETS"].detail);
+  const rows = screen.getAllByRole("listitem");
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "GITHUB_TOKENshell",
+    "SLACK_BOT_TOKENthis Mac",
+    "NPM_TOKENmissingAdd",
+    "SENTRY_TOKENother flows onlyAdd",
+    "SONAR_TOKENunreadable",
+  ]);
+  expect(dialog).toHaveTextContent(
+    "Looked up on this Mac, then in your shell.",
+  );
+  expect(dialog).not.toHaveTextContent("jq --version");
+  expect(
+    screen.queryByRole("button", { name: /Trust and start/u }),
+  ).not.toBeInTheDocument();
+  fireEvent.keyDown(window, { key: "Enter", code: "Enter", metaKey: true });
+  expect(onTrust).not.toHaveBeenCalled();
+
+  const add = screen.getByRole("link", { name: "Add NPM_TOKEN" });
+  expect(add).toHaveAttribute("href", "/settings/secrets");
+  fireEvent.click(add);
+  expect(onAddSecret).toHaveBeenCalledTimes(1);
+});
+
+it("asks only about the scripts when every secret of the flow is found", async () => {
+  await open({
+    flow: "ship-compare",
+    refused: null,
+    missing: [],
+    secrets: [{ name: "SLACK_BOT_TOKEN", found: "device", ready: true }],
+    questions: [question()],
+  });
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent("Run the script of this flow?");
+  expect(dialog).not.toHaveTextContent("SLACK_BOT_TOKEN");
+  expect(
+    screen.getByRole("button", { name: /Trust and start/u }),
+  ).toBeInTheDocument();
 });

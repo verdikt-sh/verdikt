@@ -22,6 +22,7 @@ function scriptStep({
     transition: "goes-on",
     outputs: null,
     route: null,
+    secrets: [],
   };
 }
 

@@ -269,9 +269,25 @@ export const startQuestionSchema = z.strictObject({
   diff: scriptDiffSchema.nullable(),
 });
 
+export const secretFoundSchema = z.enum([
+  "device",
+  "shell",
+  "limited",
+  "missing",
+  "unreadable",
+]);
+
+export const startSecretSchema = z.strictObject({
+  name: z.string(),
+  found: secretFoundSchema,
+  ready: z.boolean(),
+});
+
 export const startCheckSchema = z.strictObject({
+  flow: z.string().nullable(),
   refused: z.string().nullable(),
   missing: z.array(z.string()),
+  secrets: z.array(startSecretSchema),
   questions: z.array(startQuestionSchema),
 });
 
@@ -410,6 +426,8 @@ export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;
 export type PrepareFlowInput = z.infer<typeof prepareFlowInputSchema>;
 export type StartQuestion = z.infer<typeof startQuestionSchema>;
 export type StartCheck = z.infer<typeof startCheckSchema>;
+export type SecretFound = z.infer<typeof secretFoundSchema>;
+export type StartSecret = z.infer<typeof startSecretSchema>;
 export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type StepHandled = z.infer<typeof stepHandledSchema>;

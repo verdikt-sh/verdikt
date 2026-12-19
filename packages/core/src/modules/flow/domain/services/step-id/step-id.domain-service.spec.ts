@@ -16,6 +16,7 @@ function script(path: string) {
     place: null,
     outputs: null,
     route: null,
+    secrets: [],
   };
 }
 

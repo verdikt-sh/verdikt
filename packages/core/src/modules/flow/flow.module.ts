@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFileWatcherModule } from "@repo/core/modules/file-watcher/file-watcher.module";
+import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { FakeFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import {
   FLOW_DISK_PORT,
@@ -31,6 +32,7 @@ import { GetFlowRunQueryHandler } from "@repo/core/modules/flow/queries/get-flow
 import { GetFlowQueryHandler } from "@repo/core/modules/flow/queries/get-flow/get-flow.query-handler";
 import { ListFlowGroupsQueryHandler } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query-handler";
 import { ListFlowsQueryHandler } from "@repo/core/modules/flow/queries/list-flows/list-flows.query-handler";
+import { ListSecretsQueryHandler } from "@repo/core/modules/flow/queries/list-secrets/list-secrets.query-handler";
 import { PrepareFlowQueryHandler } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query-handler";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
@@ -61,6 +63,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     CoreOrganisationPluginModule,
     CoreOpenInModule,
     CoreTrustModule,
+    CoreFlowSecretModule,
   ],
   providers: [
     CoreDatabaseModule.provideTables(FLOW_DB),
@@ -109,6 +112,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     ListFlowGroupsQueryHandler,
     GetFlowQueryHandler,
     PrepareFlowQueryHandler,
+    ListSecretsQueryHandler,
     TrustFlowScriptsCommandHandler,
     TrustSuggestScriptCommandHandler,
   ],
